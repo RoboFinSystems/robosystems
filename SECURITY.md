@@ -133,7 +133,7 @@ Live compliance posture and audit artifacts are published in the [RoboSystems Tr
 
 ### Encryption in Transit
 
-- API load balancer: HTTPS-only listener, TLS 1.2/1.3 (`ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04`)
+- API load balancer: HTTPS-only listener, TLS 1.2/1.3 with hybrid post-quantum key exchange (`ELBSecurityPolicy-TLS13-1-2-FIPS-PQ-2025-09`)
 - CloudFront: `TLSv1.2_2021` minimum protocol when a custom domain is configured; HTTPS redirect always
 - SSL/TLS required for all database connections (`rds.force_ssl: 1`; RDS Proxy `RequireTLS`); OpenSearch enforces HTTPS with a TLS 1.2 minimum
 - Certificate management via AWS Certificate Manager

@@ -1049,9 +1049,10 @@ Resources:
       LoadBalancerArn: !Ref ApiALB
       Port: 443
       Protocol: HTTPS
-      # FIPS-validated ciphers, TLS 1.2+ only. Without an explicit SslPolicy
-      # the ALB default (ELBSecurityPolicy-2016-08) negotiates TLS 1.0/1.1.
-      SslPolicy: ELBSecurityPolicy-TLS13-1-2-FIPS-2023-04
+      # FIPS-validated ciphers, TLS 1.2+ only, hybrid post-quantum key
+      # exchange (ML-KEM) for clients that offer it. Without an explicit
+      # SslPolicy the ALB default (ELBSecurityPolicy-2016-08) negotiates TLS 1.0/1.1.
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-FIPS-PQ-2025-09
       Certificates:
         - CertificateArn: !Ref ApiCertificate
 
