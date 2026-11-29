@@ -10,7 +10,9 @@ on:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         description: 'OAuth token for claude-code-action'
-        required: true
+        # Not required: GitHub withholds secrets from runs a fork's pull request
+        # triggers, and a required secret fails the call before the author gate.
+        required: false
       ACTIONS_TOKEN:
         description: 'PAT for org-level runner queries; falls back to github.token'
         required: false
