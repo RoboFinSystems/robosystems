@@ -17,7 +17,13 @@ Pick a graph in the selector at the top. The rest of the menu follows that graph
 
 ## MCP
 
-**MCP** is the page that connects an AI client to this graph. It shows the general address and the graph's own address, or a subgraph's, and makes a key scoped to that graph for scripts. If you have a graph running RoboLedger, it also shows a **RoboLedger only** address: sign-in only, it offers just your RoboLedger graphs at consent and leaves out the administration tools. See [Connect Claude, ChatGPT or any MCP client](connect-an-mcp-client.md) and [Sign-in and graph access](oauth-and-graph-scope.md).
+**MCP** is the page that connects an AI client to your graphs. It offers three ways in, and each ends in a snippet to copy into your client.
+
+- **Install from a directory** appears on a graph with a listing in a client's own directory, such as the SEC repository in Claude or ChatGPT. Install it there, then sign in when the client asks.
+- **Sign in to one graph** works in any client, claude.ai and ChatGPT included. You pick the graph when you sign in, or the address is fixed to this graph or one of its subgraphs. If you have a graph running RoboLedger, it also offers a RoboLedger address: sign-in lists only your RoboLedger graphs, and the connection leaves out the administration tools.
+- **All your graphs, with an API key** is for Claude Code, Cursor, Claude Desktop and scripts. One connection reaches every graph you can access, read-only if you tick the box, or the key and address can be limited to one graph or subgraph. The page makes the key and shows it once.
+
+See [Connect Claude, ChatGPT or any MCP client](connect-an-mcp-client.md) and [Sign-in and graph access](oauth-and-graph-scope.md).
 
 ## Console, Search, documents and memory
 
