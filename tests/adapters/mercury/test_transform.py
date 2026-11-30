@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
+
 import pytest
 
 from robosystems.adapters.bank_feed.chart import ChartIndex, name_key
 from robosystems.adapters.mercury.pipeline.transform import (
+  balance_readings,
   bank_accounts,
   counterparties,
   own_counterparty_names,
@@ -403,3 +406,52 @@ class TestTransferPairing:
 def test_retracted_ids_are_the_lines_that_did_not_settle():
   raw = _set(raw_pull(), "txn_stripe", status="reversed")
   assert sorted(retracted_ids(raw)) == ["txn_failed", "txn_stripe"]
+
+
+@pytest.mark.unit
+class TestBalanceReadings:
+  def _raw(self):
+    raw = raw_pull()
+    raw["pulled_at"] = "2026-11-29T23:30:00+00:00"
+    balances = {
+      CHECKING_ID: (3452.6, 3400.0),
+      SAVINGS_ID: (125.0, 125.0),
+      TREASURY_ID: (5000.0, 5000.0),
+    }
+    for acct in raw["accounts"]:
+      acct["currentBalance"], acct["availableBalance"] = balances[acct["id"]]
+    raw["credit_accounts"][0].update(currentBalance=-97.54, availableBalance=4902.46)
+    return raw
+
+  def test_cash_keeps_current_and_available_a_card_the_amount_owed(self):
+    readings = balance_readings(self._raw())
+    assert [(r.account_id, r.kind, r.stated_cents) for r in readings] == [
+      (CHECKING_ID, "bank_current", 345260),
+      (CHECKING_ID, "bank_available", 340000),
+      (SAVINGS_ID, "bank_current", 12500),
+      (SAVINGS_ID, "bank_available", 12500),
+      (TREASURY_ID, "bank_current", 500000),
+      (TREASURY_ID, "bank_available", 500000),
+      (CARD_ID, "bank_current", 9754),
+    ]
+
+  def test_treasury_left_out_when_the_connection_excludes_it(self):
+    readings = balance_readings(self._raw(), include_treasury=False)
+    assert TREASURY_ID not in {r.account_id for r in readings}
+
+  def test_a_figure_mercury_did_not_give_is_not_a_reading(self):
+    raw = self._raw()
+    raw["accounts"][0]["availableBalance"] = None
+    del raw["credit_accounts"][0]["currentBalance"]
+    readings = balance_readings(raw)
+    assert (CHECKING_ID, "bank_available") not in {
+      (r.account_id, r.kind) for r in readings
+    }
+    assert CARD_ID not in {r.account_id for r in readings}
+
+  def test_the_pull_dates_every_reading(self):
+    readings = balance_readings(self._raw())
+    assert {r.as_of for r in readings} == {date(2026, 11, 29)}
+    assert {r.observed_at for r in readings} == {
+      datetime(2026, 11, 29, 23, 30, tzinfo=UTC)
+    }
