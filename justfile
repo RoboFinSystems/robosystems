@@ -623,6 +623,10 @@ sec-health verbose="" json="" api_url="http://localhost:8001":
 docs-build out=".local/docs":
     uv run --no-project python robosystems/scripts/publish_docs.py --technical docs/technical --product docs/product --out {{out}}
 
+# Build the public vocabulary catalog (the rs: terms and framework concepts) the way the Publish Docs workflow's vocabulary job does
+vocabulary-build out=".local/vocabulary":
+    uv run --no-project --with "rdflib>=7.0.0,<8.0" python robosystems/scripts/publish_vocabulary.py --frameworks frameworks --out {{out}}
+
 # Forward Stripe webhook events to local API
 stripe-webhook url="http://localhost:8000":
     stripe listen --all-snapshot --forward-to {{url}}/admin/v1/webhooks/stripe

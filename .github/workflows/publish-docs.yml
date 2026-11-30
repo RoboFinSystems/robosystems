@@ -3,6 +3,10 @@ name: Publish Docs
 # Publishes docs/technical/ and docs/product/ to the content CDN as markdown
 # plus index.json, which the apps read with ISR. Runs only where DOCS_BUCKET is
 # set; skips the upload when the built digest is unchanged.
+#
+# A second job publishes the vocabulary catalog (frameworks/) beside the docs.
+# Each job skips its own upload when its digest is unchanged, so a docs-only
+# push uploads no vocabulary and the reverse.
 
 on:
   push:
@@ -11,6 +15,8 @@ on:
       - "docs/technical/**"
       - "docs/product/**"
       - "robosystems/scripts/publish_docs.py"
+      - "frameworks/**"
+      - "robosystems/scripts/publish_vocabulary.py"
       - ".github/workflows/publish-docs.yml"
   workflow_dispatch:
 
@@ -88,3 +94,87 @@ jobs:
           aws s3 sync build/docs "$dest" --delete --exclude "index.json" --size-only \
             --cache-control "$cache"
           echo "Published $(jq '.pages | length' build/docs/index.json) pages to ${DOCS_BASE_URL%/}/index.json"
+
+  # The rs: vocabulary and the framework packages: the files as kept, one JSON
+  # record per robosystems.ai IRI, and an index.json, under vocabulary/ in the
+  # same bucket. A job here rather than its own workflow because the deploy
+  # role's trust admits workflows by name.
+  vocabulary:
+    if: vars.DOCS_BUCKET != '' && vars.DOCS_BASE_URL != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      DOCS_BUCKET: ${{ vars.DOCS_BUCKET }}
+      DOCS_BASE_URL: ${{ vars.DOCS_BASE_URL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: "0.13.7" # keep in step with the ghcr.io/astral-sh/uv tag in Dockerfile and Dockerfile.lambda
+          prune-cache: true
+
+      # The vocabulary sits beside the docs on the same host: .../docs -> .../vocabulary.
+      - name: Resolve the public base
+        id: base
+        run: |
+          docs="${DOCS_BASE_URL%/}"
+          echo "url=${docs%/docs}/vocabulary" >> "$GITHUB_OUTPUT"
+
+      - name: Build the catalog
+        env:
+          BASE_URL: ${{ steps.base.outputs.url }}
+        run: |
+          uv run --no-project --python 3.14 --with "rdflib>=7.0.0,<8.0" \
+            python robosystems/scripts/publish_vocabulary.py \
+            --frameworks frameworks \
+            --asset-base "${BASE_URL}/" \
+            --out build/vocabulary
+
+      - name: Compare with the published catalog
+        id: compare
+        env:
+          BASE_URL: ${{ steps.base.outputs.url }}
+        run: |
+          built=$(jq -r .digest build/vocabulary/index.json)
+          live=$(curl -fsS "${BASE_URL}/index.json" 2>/dev/null | jq -r '.digest // empty' 2>/dev/null || true)
+          echo "built=$built live=${live:-none}"
+          if [ "$built" = "$live" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Published catalog is current; nothing to upload."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure AWS credentials
+        if: steps.compare.outputs.changed == 'true'
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      # Order matters: records and files first, then the index that names them,
+      # then the delete pass, so a reader never gets an index ahead of its records.
+      - name: Upload
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          BASE_URL: ${{ steps.base.outputs.url }}
+        run: |
+          dest="s3://${DOCS_BUCKET}/vocabulary"
+          cache="public, max-age=300"
+          aws s3 sync build/vocabulary "$dest" --exclude "*" --include "*.ttl" \
+            --content-type "text/turtle; charset=utf-8" --cache-control "$cache"
+          aws s3 sync build/vocabulary "$dest" --exclude "*" --include "*.jsonld" \
+            --content-type "application/ld+json" --cache-control "$cache"
+          aws s3 sync build/vocabulary "$dest" --exclude "*" --include "*.txt" \
+            --content-type "text/plain; charset=utf-8" --cache-control "$cache"
+          aws s3 sync build/vocabulary "$dest" --exclude "*" --include "*.json" \
+            --exclude "index.json" \
+            --content-type "application/json" --cache-control "$cache"
+          aws s3 cp build/vocabulary/index.json "$dest/index.json" \
+            --content-type "application/json" --cache-control "$cache"
+          aws s3 sync build/vocabulary "$dest" --delete --exclude "index.json" --size-only \
+            --cache-control "$cache"
+          echo "Published $(jq '.vocabulary.terms | length' build/vocabulary/index.json) terms to ${BASE_URL}/index.json"

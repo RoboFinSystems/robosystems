@@ -1,0 +1,81 @@
+The rs-gaap framework is derived from the US GAAP Financial Reporting
+Taxonomy. The definitions, labels and authoritative references of its elements
+are taken from that Taxonomy, which is copyright Financial Accounting
+Foundation and XBRL US, Inc. RoboSystems is not affiliated with or endorsed by
+the Financial Accounting Foundation, the FASB or XBRL US.
+
+The selection of elements, the rs-gaap namespace they are published under, and
+the calculation, presentation and classification arrangements in these
+packages are not part of that Taxonomy. Its "Notice: Authorized Uses" follows,
+as published at http://xbrl.fasb.org/terms/TaxonomiesTermsConditions.html and
+retrieved on 2026-11-30.
+
+------------------------------------------------------------------------------
+
+Notice: Authorized Uses
+
+© 2010-2027 Financial Accounting Foundation; © 2007-2010 XBRL US, Inc.; ©
+2020-2027 XBRL US, Inc. All Rights Reserved.
+
+To meet the mission requirements of the U.S. Securities and Exchange
+Commission (the “Commission”), the US GAAP Financial Reporting Taxonomy[i]
+(the “Taxonomy”) may be used by the public, royalty-free, in reporting
+financial statements under U.S. generally accepted accounting principles
+(“GAAP”), and may be incorporated without change, in whole or in part, in
+other works (the “Permitted Works”) that comment on, explain, or assist in the
+use or implementation of the Taxonomy. Permitted Works may be copied,
+published and distributed by its creator without restriction of any kind
+imposed hereby; provided, this Authorized Uses notice is included on the first
+page thereof. Under no circumstances may the Taxonomy, or any part of it, be
+modified in any way, such as by removing the copyright notice or references to
+the copyright holder, except as required to translate it into languages other
+than English or with the prior written consent of Financial Accounting
+Foundation (“FAF”).
+
+Copyright in some of the content available in this Taxonomy belongs to third
+parties, including XBRL International, Inc. and XBRL US, Inc. (such third
+party content, “Third Party Documents”), and such content has been produced on
+this website (and in this Taxonomy) with the permission of the Third Party
+Documents copyright holders, including XBRL International, Inc. and XBRL US,
+Inc. Please check copyright notices on or in respect of individual Third Party
+Documents. With respect to XBRL International, Inc., their Third Party
+Documents may only be used in accordance with the terms and conditions of the
+XBRL International, Inc. Intellectual Property Policy located at
+http://www.xbrl.org/Legal2/XBRL-IP-Policy-2007-02-20.pdf (as the same may be
+amended from time to time). With respect to XBRL US, Inc., their Third Party
+Documents may only be used in accordance with the terms and conditions of the
+XBRL US, Inc. Intellectual Property Policy located at https://xbrl.us/wp-
+content/uploads/2007/09/ip-policy.pdf (as the same may be amended from time to
+time). The content located at such websites, or in any other copyright notices
+for Third Party Document copyright holders is the sole property of such Third
+Party Document copyright holder(s) and is provided therein by such Third Party
+Document copyright holder(s), "as is" without warranty of any kind, either
+express or implied by FAF, and FAF has no responsibility for the content or
+obligations therein.
+
+WARRANTY DISCLAIMER
+
+THE TAXONOMY, THE INFORMATION CONTAINED HEREIN, AND ALL INFORMATION PROVIDED
+AS PART OF THIS TAXONOMY AND ITS ASSOCIATED FILES ARE PROVIDED ON AN "AS-IS,
+WHERE-IS AND WITH ALL FAULTS" BASIS, AND THE FINANCIAL ACCOUNTING FOUNDATION,
+XBRL INTERNATIONAL, INC., AND ALL OTHER COPYRIGHT HOLDERS DISCLAIM ALL
+WARRANTIES, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY OF
+MERCHANTABILITY, FITNESS FOR ANY PARTICULAR PURPOSE, OR TITLE; OR ANY WARRANTY
+THAT THE USE OF THE CONTENTS OF THE TAXONOMY OR ITS ASSOCIATED FILES WILL NOT
+INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS.
+
+LIMITATION OF LIABILITY
+
+IN NO EVENT WILL THE FINANCIAL ACCOUNTING FOUNDATION, XBRL INTERNATIONAL,
+INC., OR ANY OTHER COPYRIGHT HOLDER BE LIABLE TO ANY USER OR ANY THIRD PARTY
+FOR THE COST OF PROCURING SUBSTITUTE GOODS OR SERVICES, LOST PROFITS, LOSS OF
+USE, LOSS OF DATA OR ANY DIRECT, INDIRECT, CONSEQUENTIAL, INCIDENTAL, PUNITIVE
+OR SPECIAL DAMAGES, WHETHER UNDER CONTRACT, TORT, WARRANTY OR OTHERWISE,
+ARISING IN ANY WAY OUT OF THE USE OF THIS TAXONOMY OR ITS ASSOCIATED FILES, OR
+THE PERFORMANCE OR IMPLEMENTATION OF THE CONTENTS THEREOF OF ANY TYPE
+WHATSOEVER, WHETHER OR NOT SUCH PARTY HAD ADVANCE NOTICE OF THE POSSIBILITY OF
+SUCH DAMAGES.
+
+[i] This Taxonomy includes by import the SEC Reporting Taxonomy (the “SRT”).
+“Notice: Authorized Uses” for the SRT can be viewed at
+http://xbrl.fasb.org/terms/SRT_TermsConditions.html

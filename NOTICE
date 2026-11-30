@@ -10,3 +10,12 @@ permission to use these names or any associated logos (Section 6).
 Distributions of this software, modified or not, may describe themselves
 as "based on RoboSystems" but may not use these marks as the name of a
 product or service without prior written permission.
+
+Third-party content
+-------------------
+
+frameworks/rs-gaap/ is derived from the US GAAP Financial Reporting Taxonomy,
+copyright Financial Accounting Foundation and XBRL US, Inc. Its notice of
+authorized uses is reproduced in frameworks/rs-gaap/NOTICE and applies to the
+definitions, labels and references carried in the packages under that
+directory.
