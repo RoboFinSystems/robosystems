@@ -51,13 +51,17 @@ RoboSystems ships three frameworks. Two are universal substrate; the third is th
 
 ## The Canonical Ontology
 
-Every JSON-LD seed in the library conforms to one RDF vocabulary, stored at `frameworks/ontology/v1/`. It has three co-located faces:
+Every JSON-LD seed in the library is written in one RDF vocabulary, `https://robosystems.ai/vocab/` (`rs:`). So is every holon, the report serialization. `frameworks/ontology/v1/` holds its three faces:
 
 | File | Purpose |
 | --- | --- |
-| `context.jsonld` | A published copy of the `@context`. Each package inlines the canonical context, and the authority is the one in code (`robosystems/arelle/context.py`), which this file can trail |
-| `ontology.ttl` | OWL class and property declarations |
-| `shapes.ttl` | SHACL shapes that describe the model's constraints. The platform does not run them |
+| `ontology.ttl` | The declaration of every `rs:` class and property a package or a holon uses, each with a label and a definition. RDFS only: no axioms, nothing to reason over |
+| `context.jsonld` | The published `@context`, generated from the one in code (`robosystems/arelle/context.py`). Each package also inlines it |
+| `shapes.ttl` | SHACL shapes for framework packages: what an arc carries, and the retired ways of writing a relationship that no package may use |
+
+None of the three is loaded at runtime, so a test holds them to the code (`tests/taxonomy/test_ontology_declares_the_vocabulary.py`). It fails when a context, a shape, a package or a sample holon uses a term `ontology.ttl` does not declare, when the file declares a term nothing uses, when `context.jsonld` differs from the context in code, and when a package does not conform to `shapes.ttl`.
+
+The ontology says what the terms mean. What a valid holon looks like is a separate definition, kept with the code that runs it: [xbrlkit](https://github.com/RoboFinSystems/xbrlkit) carries one SHACL file per named graph (`xbrlkit/holon/shapes/`) and the format document beside them, and `xbrlkit validate` checks a file against them.
 
 The guiding principle is simple: **model the RoboSystems graph topology, and label it with XBRL's standard vocabulary wherever XBRL already has a term.** Balance type is `xbrli:balance`; arc roles are `xlink:arcrole`; calculation weights are `link:weight`. The `rs:` namespace is reserved only for concepts XBRL lacks. This keeps the seed data interoperable with the wider XBRL ecosystem while letting the graph carry structure XBRL cannot express directly.
 
