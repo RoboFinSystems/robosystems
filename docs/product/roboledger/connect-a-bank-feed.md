@@ -1,13 +1,13 @@
 ---
 title: Connect a bank feed
-description: Bring a bank's posted transactions into the Inbox for a company whose books RoboLedger keeps. What a feed needs, how to connect it, and how to disconnect.
+description: Bring a bank's posted transactions into the Inbox, through Plaid or directly from Mercury. What a feed needs, how to connect it, and how to disconnect.
 order: 8
 section: Get started
 ---
 
 A bank feed brings every transaction the bank has posted into RoboLedger. Each one arrives in **Ledger → Inbox** with a suggested account, and none of them is in the ledger yet: a line posts only once someone sorts it into an account and approves it. The bank never becomes the ledger, and your chart of accounts stays your own.
 
-A feed only reads. It never moves money, and a transaction the bank still shows as pending is left out until it posts. Banks connect through Plaid; **Add Connection** lists the ones you can connect.
+A feed only reads. It never moves money, and a transaction the bank still shows as pending is left out until it posts. Banks connect through Plaid, and Mercury connects directly; **Add Connection** lists what you can connect.
 
 ## Which companies can take a feed
 
@@ -19,13 +19,27 @@ Connecting a bank needs a member or admin role on the graph. Disconnecting one n
 
 ## Connect a bank
 
-1. Open **Entity → Connections** and choose **Add Connection**. The list shows what you can connect; choose **Connect** beside **Bank account (Plaid)**.
+1. Open **Entity → Connections** and choose **Add Connection**. The list shows what you can connect; choose **Connect** beside **Bank account (Plaid)**. For Mercury, see [Connect Mercury](#connect-mercury).
 2. Under **Company**, pick the company whose books the accounts go into. A group with one company has no choice to make, so the field doesn't appear. While QuickBooks keeps the group parent's books, the parent is listed but can't be picked.
 3. Set **Backfill from**: the first sync pulls every posted transaction from this date, at most two years back. It's filled in with January 1 of last year.
 4. Choose **Connect a bank**, sign in to your bank in the window that opens, and choose the accounts to share. Each bank login is its own connection, so connect a second bank, or a second login at the same bank, the same way. A bank already connected to the graph is refused, because its accounts are on the existing connection.
 
 
 If you close the bank's window before finishing, the connection waits on the Connections page with **Continue sign-in**, so you can pick up where you left off, or disconnect it.
+
+## Connect Mercury
+
+Mercury connects directly rather than through Plaid: you sign in at Mercury and approve read-only access for your Mercury organization.
+
+1. Open **Entity → Connections**, choose **Add Connection**, and choose **Connect** beside **Mercury**.
+2. Set **Backfill from**: the first sync pulls every posted transaction from this date.
+3. Leave **Include Mercury Treasury accounts** ticked to bring Treasury accounts in beside the bank and card accounts, or clear it to leave them out.
+4. Under **Company**, pick the company whose books the accounts go into, as for any bank.
+5. Choose **Sign in with Mercury**, sign in, and approve read-only access. Mercury sends you back to Connections, and the first sync starts.
+
+A graph connects one Mercury organization. Its card says **Powered by Mercury**, and its first sync works as below. After that, each sync pulls the last 60 days; for an older window, use **Sync Now**. **Disconnect Mercury** on the card works as for any bank.
+
+*Mercury is a fintech company, not an FDIC-insured bank. Banking services provided through Choice Financial Group and Column N.A., Members FDIC.*
 
 ## What the first sync does
 
