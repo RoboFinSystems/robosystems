@@ -122,7 +122,7 @@ frameworks/
 │   ├── product/v1/
 │   └── consolidation/v1/       a group's eliminations column
 │
-└── ontology/                   NOT a framework — the canonical RDF ontology
+└── ontology/                   NOT a framework — the rs: vocabulary every package and holon is written in
     └── v1/                     context.jsonld · ontology.ttl · shapes.ttl
 ```
 

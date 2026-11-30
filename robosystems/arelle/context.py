@@ -199,9 +199,15 @@ CANONICAL_CONTEXT: dict = {
 
 
 def context_document() -> dict:
-  """Return a JSON-LD document with only the context (for seeds/context.jsonld).
+  """The context as a JSON-LD document: `frameworks/ontology/v1/context.jsonld`.
 
-  Consumers that import the context via a URL reference can point to this
-  file. Sidecar artifact for discoverability.
+  Regenerate that file with `python -m robosystems.arelle.context`; a test
+  fails when the two differ.
   """
   return {"@context": CANONICAL_CONTEXT}
+
+
+if __name__ == "__main__":
+  import json
+
+  print(json.dumps(context_document(), indent=2, sort_keys=True))

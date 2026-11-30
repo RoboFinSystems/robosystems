@@ -6,21 +6,24 @@
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
 
 #################################################################
-# RoboSystems RDF Ontology v1 — SHACL shapes.
+# SHACL shapes for framework packages: what a taxonomy.jsonld under
+# frameworks/ must look like. Terms are declared in ontology.ttl.
 #
-# Authority: this file is the canonical SHACL shape set for RDF Ontology
-# v1 (paired with ``ontology.ttl`` for the class/property declarations).
-# Positive shapes assert the canonical instance/arc shape; NEGATIVE
-# shapes turn the three retired dialects (XBRL context syntax, the
-# reified arc* dialect, the direct-predicate relationship dialect)
-# into hard validation failures so drift cannot recur.
+# Positive shapes say what an arc and a fact carry. Negative shapes
+# reject the three retired ways of writing a relationship (XBRL
+# context syntax, the arcFrom/arcTo dialect, a direct predicate
+# between two elements).
+#
+# tests/taxonomy/test_ontology_declares_the_vocabulary.py runs these
+# over every package. A holon has its own, fuller shapes, one file per
+# named graph, in xbrlkit (xbrlkit/holon/shapes/).
 #################################################################
 
-# ── Positive: a Fact references its aspects directly (no context) ──
+# -- Positive: a Fact references its aspects directly (no context) --
 # A numeric fact carries rs:unit + rs:numericValue; a non-numeric (text /
 # textBlock) fact carries rs:stringValue and no unit. Both are Facts; the
-# value predicate distinguishes them (rs:factType records which). Kept in
-# lockstep with the xbrl-holon converter's vendored copy of this shape.
+# value predicate distinguishes them (rs:factType records which). No package
+# carries facts today; the holon's rs:Fact shape is in xbrlkit.
 rs:FactShape a sh:NodeShape ;
   sh:targetClass rs:Fact ;
   sh:property [

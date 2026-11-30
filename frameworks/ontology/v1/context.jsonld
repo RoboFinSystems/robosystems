@@ -38,6 +38,7 @@
       "@id": "https://robosystems.ai/vocab/classifiedAs",
       "@type": "@id"
     },
+    "cm": "https://github.com/seattlemethod/universal/cm#",
     "cm-roles": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/",
     "conceptArrangementPattern": {
       "@id": "https://robosystems.ai/vocab/conceptArrangementPattern"
@@ -45,6 +46,9 @@
     "conceptArrangementPatternRequiresConcept": {
       "@id": "https://robosystems.ai/vocab/conceptArrangementPatternRequiresConcept",
       "@type": "@id"
+    },
+    "contentType": {
+      "@id": "https://robosystems.ai/vocab/contentType"
     },
     "country": {
       "@id": "https://robosystems.ai/vocab/country"
@@ -112,6 +116,9 @@
       "@id": "https://robosystems.ai/vocab/factSet",
       "@type": "@id"
     },
+    "factType": {
+      "@id": "https://robosystems.ai/vocab/factType"
+    },
     "financialReportPossibleDisclosure": {
       "@id": "https://robosystems.ai/vocab/financialReportPossibleDisclosure",
       "@type": "@id"
@@ -144,6 +151,9 @@
       "@id": "https://robosystems.ai/vocab/internalId"
     },
     "iso4217": "http://www.xbrl.org/2003/iso4217#",
+    "itemType": {
+      "@id": "https://robosystems.ai/vocab/itemType"
+    },
     "label": "rdfs:label",
     "labelLanguage": {
       "@id": "https://robosystems.ai/vocab/labelLanguage"
@@ -236,7 +246,9 @@
       "@id": "https://robosystems.ai/vocab/roleUri"
     },
     "rs": "https://robosystems.ai/vocab/",
+    "rs-driver": "https://robosystems.ai/taxonomy/rs-gaap/drivers/v1/",
     "rs-gaap": "https://robosystems.ai/taxonomy/rs-gaap/v1/",
+    "rs-metric": "https://robosystems.ai/taxonomy/rs-gaap/metrics/v1/",
     "ruleCategory": {
       "@id": "https://robosystems.ai/vocab/ruleCategory"
     },
@@ -286,6 +298,10 @@
     },
     "statementType": {
       "@id": "https://robosystems.ai/vocab/statementType"
+    },
+    "stringValue": {
+      "@id": "https://robosystems.ai/vocab/stringValue",
+      "@type": "xsd:string"
     },
     "structure": {
       "@id": "https://robosystems.ai/vocab/structure",
