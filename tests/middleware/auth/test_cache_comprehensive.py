@@ -127,6 +127,23 @@ class TestEncryptionDecryption:
     decrypted = cache._decrypt_cache_data(encrypted)
     assert decrypted == test_data
 
+  def test_a_due_rotation_rotates_once_even_when_redis_forgets_the_stamp(self, cache):
+    """Validating a rotation re-derives the key; that pass must not rotate
+    again. The mocked Redis never returns the stamped rotation time, which
+    used to nest rotations until the recursion limit."""
+    rotate = APIKeyCache._rotate_encryption_key
+    calls = []
+
+    def counting(self):
+      calls.append(1)
+      return rotate(self)
+
+    with patch.object(APIKeyCache, "_rotate_encryption_key", counting):
+      cache._encrypt_cache_data({"test": "value"})
+
+    assert len(calls) == 1
+    assert cache._rotating_key is False
+
   def test_encrypt_with_metadata(self, cache):
     """Test encryption includes proper metadata."""
     test_data = {"test": "value"}

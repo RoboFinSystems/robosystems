@@ -76,6 +76,7 @@ class APIKeyCache:
     self._cipher_key: bytes | None = None
     self._key_component: str | None = None
     self._key_checked_at = 0.0
+    self._rotating_key = False
 
     self._validation_failures = 0
 
@@ -155,13 +156,18 @@ class APIKeyCache:
         except ValueError, TypeError:
           should_rotate = True
 
-      if should_rotate:
-        # Stamp the rotation time BEFORE rotating: `_rotate_encryption_key`
-        # re-derives the key, and an unset timestamp would recurse forever.
+      # `_rotate_encryption_key` validates the new key by re-deriving it, which
+      # lands back here. The flag stops that inner pass from rotating again even
+      # when Redis does not hand back the timestamp just stamped.
+      if should_rotate and not self._rotating_key:
         self.redis.setex(
           rotation_key, self.KEY_ROTATION_INTERVAL * 2, str(current_time)
         )
-        self._rotate_encryption_key()
+        self._rotating_key = True
+        try:
+          self._rotate_encryption_key()
+        finally:
+          self._rotating_key = False
     except Exception as e:
       logger.warning(f"Key rotation check failed, using default key: {e}")
 
