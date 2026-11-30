@@ -24,9 +24,15 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+from robosystems.adapters.bank_feed.balances import (
+  BANK_AVAILABLE,
+  BANK_CURRENT,
+  FeedBalance,
+)
 from robosystems.adapters.bank_feed.chart import BankAccount, ChartIndex, name_key
 from robosystems.adapters.mercury.pipeline.tier0 import (
   HINTS,
@@ -134,6 +140,54 @@ def bank_accounts(
       )
     )
   return accounts
+
+
+def balance_readings(
+  raw: dict[str, Any], *, include_treasury: bool = True
+) -> list[FeedBalance]:
+  """The balances Mercury returns with its accounts, dated by the pull: the
+  API gives no time a balance was current. Cash accounts keep ``current``
+  and ``available``; a card keeps ``current`` only, as the amount owed —
+  Mercury signs a card balance owed negative — since its ``available`` is
+  the unused limit."""
+  observed_at = _pulled_at(raw.get("pulled_at"))
+  readings: list[FeedBalance] = []
+  for acct in raw.get("accounts") or []:
+    kind = str(acct.get("kind") or acct.get("type") or "checking")
+    if kind in TREASURY_KINDS and not include_treasury:
+      continue
+    for reading_kind, figure in (
+      (BANK_CURRENT, acct.get("currentBalance")),
+      (BANK_AVAILABLE, acct.get("availableBalance")),
+    ):
+      if figure is not None:
+        readings.append(_reading(acct, reading_kind, figure, observed_at))
+  for acct in raw.get("credit_accounts") or []:
+    figure = acct.get("currentBalance")
+    if figure is not None:
+      readings.append(_reading(acct, BANK_CURRENT, -Decimal(str(figure)), observed_at))
+  return readings
+
+
+def _reading(
+  acct: dict[str, Any], kind: str, figure: Any, observed_at: datetime
+) -> FeedBalance:
+  cents = Decimal(str(figure)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+  return FeedBalance(
+    account_id=str(acct["id"]),
+    kind=kind,
+    as_of=observed_at.date(),
+    stated_cents=int(cents * 100),
+    observed_at=observed_at,
+    currency="USD",
+  )
+
+
+def _pulled_at(stamp: Any) -> datetime:
+  parsed = datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+  if parsed.tzinfo is None:
+    parsed = parsed.replace(tzinfo=UTC)
+  return parsed.astimezone(UTC)
 
 
 def own_counterparty_names(accounts: list[BankAccount]) -> set[str]:
