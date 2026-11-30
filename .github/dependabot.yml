@@ -5,6 +5,10 @@ updates:
     directory: "/"
     schedule:
       interval: "monthly"
+    # Version updates wait a week after a release, so a compromised publish is
+    # usually caught upstream before it reaches a PR. Security updates skip it.
+    cooldown:
+      default-days: 7
     labels:
       - "dependencies"
     groups:
@@ -50,6 +54,14 @@ updates:
       # hold: 2.1 changes the default postgresql:// driver to psycopg 3 (see pyproject)
       - dependency-name: "sqlalchemy"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Capped by what depends on them, so a bump can never resolve and only
+      # turns the job red: python-quickbooks pins intuit-oauth exactly, fastembed
+      # caps huggingface-hub <2, and icebug 13 needs the held pyarrow 25.
+      - dependency-name: "intuit-oauth"
+      - dependency-name: "huggingface-hub"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "icebug"
+        update-types: ["version-update:semver-major"]
     groups:
       # The opentelemetry-* family is version-coupled (api/sdk/exporters on
       # 1.x, instrumentations on the paired 0.xxb0) and must move in lockstep
@@ -93,7 +105,7 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # Digest-pinned; moves only with LADYBUG_EXT_VERSION on an engine upgrade.
       - dependency-name: "ladybugdb/extension-repo"
-      # Pinned in six places that must move together: this tag in Dockerfile (twice)
-      # and Dockerfile.lambda, and setup-uv's `version` in test.yml, create-release.yml
-      # and publish-docs.yml.
+      # Pinned in seven places that must move together: this tag in Dockerfile (twice)
+      # and Dockerfile.lambda, and setup-uv's `version` in test.yml (twice),
+      # create-release.yml and publish-docs.yml.
       - dependency-name: "astral-sh/uv"
