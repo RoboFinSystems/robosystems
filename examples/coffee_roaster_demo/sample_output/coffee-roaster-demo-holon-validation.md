@@ -7,10 +7,10 @@
 | Graph | Verdict | Triples | Shapes | Violations | Warnings |
 |---|---|---:|---:|---:|---:|
 | `#scene` | conforms | 1,917 | 12 | 0 | 0 |
-| `#projection` | conforms | 3,535 | 8 | 0 | 0 |
+| `#projection` | conforms | 3,643 | 8 | 0 | 0 |
 | `#boundary` | conforms | 820 | 5 | 0 | 0 |
 | `#lineage` | absent | | | | |
-| dataset | conforms | 5,563 | 11 | 0 | 0 |
+| dataset | conforms | 5,671 | 11 | 0 | 0 |
 
 - **Report**: holds together — 86 facts, 26 of 26 calculations foot, 2 balance-sheet comparison(s) made
 
@@ -19,10 +19,10 @@
 | Graph | Verdict | Triples | Shapes | Violations | Warnings |
 |---|---|---:|---:|---:|---:|
 | `#scene` | conforms | 1,973 | 12 | 0 | 0 |
-| `#projection` | conforms | 3,535 | 8 | 0 | 0 |
+| `#projection` | conforms | 3,643 | 8 | 0 | 0 |
 | `#boundary` | conforms | 820 | 5 | 0 | 0 |
 | `#lineage` | conforms | 29,069 | 13 | 0 | 0 |
-| dataset | conforms | 34,687 | 11 | 0 | 0 |
+| dataset | conforms | 34,795 | 11 | 0 | 0 |
 
 - **Report**: holds together — 86 facts, 26 of 26 calculations foot, 2 balance-sheet comparison(s) made
 
