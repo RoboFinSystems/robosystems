@@ -237,9 +237,10 @@ rs:negatedPeriodEnd a rdf:Property ; rdfs:label "negated period end" ; rdfs:comm
 #################################################################
 # 2. Packages: what only a framework package or chart template says
 #
-# A package's elements carry no rdf:type. An element there is any
-# subject that states rs:elementType, and a structure any subject
-# that states rs:roleUri.
+# A package types and identifies its elements and structures as a
+# holon does (rs:Element, rs:Structure, rs:internalId), and is held
+# to the holon's shapes for those nodes. The terms below are the ones
+# a holon does not carry.
 #################################################################
 
 rs:classification a rdf:Property ;

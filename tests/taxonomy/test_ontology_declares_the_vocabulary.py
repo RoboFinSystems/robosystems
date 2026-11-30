@@ -1,7 +1,7 @@
 """``frameworks/ontology/v1/`` says what is true of the code.
 
 Nothing loads those three files at runtime, which is how ``ontology.ttl``
-came to declare 25 of the 220-odd terms in use. They are published as the
+came to declare 25 of the 226 terms in use. They are published as the
 definition of the ``rs:`` vocabulary, so this holds them to every place the
 vocabulary is actually spoken:
 
@@ -53,7 +53,8 @@ OWL_ONTOLOGY = URIRef("http://www.w3.org/2002/07/owl#Ontology")
 # Shape names live under the vocabulary's IRI; they are not vocabulary.
 SHAPE_NAMES = f"{RS_VOCAB}shapes/"
 # Declared as what `rs:factSet` points at. A fact set is named by an IRI and
-# no document types a node with the class.
+# no document types a node with the class. Remove the entry if a writer ever
+# does: the usage check then covers it like any other term.
 NAMED_ONLY = {"FactSet"}
 
 
@@ -84,8 +85,9 @@ def _context_terms(context: dict) -> set[str]:
 def _graph_terms(graph: Graph) -> set[str]:
   terms: set[str] = set()
   for _, predicate, obj in graph:
-    terms.add(_term(obj if predicate == RDF.type else predicate) or "")
-  return terms - {""}
+    if term := _term(obj if predicate == RDF.type else predicate):
+      terms.add(term)
+  return terms
 
 
 def _flat(path: Path) -> Graph:
@@ -218,6 +220,8 @@ def test_the_published_context_is_the_one_in_code() -> None:
 @pytest.mark.parametrize("package", [str(p.relative_to(REPO_ROOT)) for p in PACKAGES])
 def test_every_framework_package_conforms_to_the_shapes(package: str) -> None:
   shapes = Graph().parse(ONTOLOGY_DIR / "shapes.ttl", format="turtle")
+  # Arcs and the retired dialects. The element and structure node shapes are
+  # the holon's, in test_packages_meet_the_holon_node_shapes.
   conforms, report, _ = validate(
     _package_graphs()[package], shacl_graph=shapes, inference="none"
   )

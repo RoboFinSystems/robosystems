@@ -343,111 +343,147 @@
   "@graph": [
     {
       "@id": "_:fac-pres-bs-classified",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/BS-classified",
       "structureName": "FAC — Balance Sheet — Classified",
-      "blockType": "balance_sheet"
+      "blockType": "balance_sheet",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/BS-classified"
     },
     {
       "@id": "_:fac-pres-bs-unclassified",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/BS-unclassified",
       "structureName": "FAC — Balance Sheet — Unclassified",
-      "blockType": "balance_sheet"
+      "blockType": "balance_sheet",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/BS-unclassified"
     },
     {
       "@id": "_:fac-pres-is-multistep",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-multistep",
       "structureName": "FAC — Income Statement — Multi-step",
-      "blockType": "income_statement"
+      "blockType": "income_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-multistep"
     },
     {
       "@id": "_:fac-pres-is-singlestep",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-singlestep",
       "structureName": "FAC — Income Statement — Single-step",
-      "blockType": "income_statement"
+      "blockType": "income_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-singlestep"
     },
     {
       "@id": "_:fac-pres-is-insurance",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-insurance",
       "structureName": "FAC — Income Statement — Insurance-based",
-      "blockType": "income_statement"
+      "blockType": "income_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-insurance"
     },
     {
       "@id": "_:fac-pres-is-interest",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-interest",
       "structureName": "FAC — Income Statement — Interest-based (Banking)",
-      "blockType": "income_statement"
+      "blockType": "income_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-interest"
     },
     {
       "@id": "_:fac-pres-is-securities",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-securities",
       "structureName": "FAC — Income Statement — Securities-based",
-      "blockType": "income_statement"
+      "blockType": "income_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/IS-securities"
     },
     {
       "@id": "_:fac-pres-comprehensiveincome",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/ComprehensiveIncome",
       "structureName": "FAC — Statement of Comprehensive Income",
-      "blockType": "equity_statement"
+      "blockType": "equity_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/ComprehensiveIncome"
     },
     {
       "@id": "_:fac-pres-cashflow",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/CashFlow",
       "structureName": "FAC — Cash Flow Statement",
-      "blockType": "cash_flow_statement"
+      "blockType": "cash_flow_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/CashFlow"
     },
     {
       "@id": "_:fac-pres-niac-breakdown",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/NIAC-breakdown",
       "structureName": "FAC — Net Income Available to Common Stockholders — Breakdown",
-      "blockType": "income_statement"
+      "blockType": "income_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/NIAC-breakdown"
     },
     {
       "@id": "_:fac-pres-netincome-breakdown",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/NetIncome-breakdown",
       "structureName": "FAC — Net Income — Parent/Noncontrolling Breakdown",
-      "blockType": "income_statement"
+      "blockType": "income_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/NetIncome-breakdown"
     },
     {
       "@id": "_:fac-pres-comprehensiveincome-breakdown",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/ComprehensiveIncome-breakdown",
       "structureName": "FAC — Comprehensive Income — Parent/Noncontrolling Breakdown",
-      "blockType": "equity_statement"
+      "blockType": "equity_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/ComprehensiveIncome-breakdown"
     },
     {
       "@id": "_:fac-pres-cashflow-breakdown",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/CashFlow-breakdown",
       "structureName": "FAC — Cash Flow — Continuing/Discontinued Breakdown",
-      "blockType": "cash_flow_statement"
+      "blockType": "cash_flow_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/CashFlow-breakdown"
     },
     {
       "@id": "_:fac-pres-generalinformation",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/GeneralInformation",
       "structureName": "FAC — General Information Hierarchy",
-      "blockType": "custom"
+      "blockType": "custom",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/GeneralInformation"
     },
     {
       "@id": "_:fac-pres-basicinformation",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/BasicInformation",
       "structureName": "FAC — Basic Information Hierarchy",
-      "blockType": "custom"
+      "blockType": "custom",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/BasicInformation"
     },
     {
       "@id": "_:fac-pres-keyratios",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/KeyRatios",
       "structureName": "FAC — Key Ratios Hierarchy",
-      "blockType": "custom"
+      "blockType": "custom",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/KeyRatios"
     },
     {
       "@id": "_:fac-pres-otherinformation",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/OtherInformation",
       "structureName": "FAC — Other Information Hierarchy",
-      "blockType": "custom"
+      "blockType": "custom",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/OtherInformation"
     },
     {
       "@id": "_:fac-pres-validationresults",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/ValidationResults",
       "structureName": "FAC — Validation Results Hierarchy",
-      "blockType": "custom"
+      "blockType": "custom",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/fac-presentation/ValidationResults"
     },
     {
       "@id": "_:fac-pres-bs-classified-arc-1",

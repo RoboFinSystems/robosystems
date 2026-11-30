@@ -12,6 +12,7 @@
     "elementType": {"@id": "rs:elementType"},
     "substitutionGroup": {"@id": "rs:substitutionGroup", "@type": "@id"},
     "source": {"@id": "rs:source"},
+    "internalId": {"@id": "rs:internalId"},
     "label": "rdfs:label",
     "documentation": "rdfs:comment"
   },
@@ -23,6 +24,8 @@
   "@graph": [
     {
       "@id": "cm:Debit",
+      "@type": "rs:Element",
+      "internalId": "cm:Debit",
       "label": [{"@language": "en", "@value": "Debit"}],
       "documentation": [{"@language": "en", "@value": "Conceptual-model Debit posting role. A has-part arc from cm:Debit to a Chart-of-Accounts element declares that element as the debit leg of the structure's posting template."}],
       "abstract": [{"@type": "xsd:boolean", "@value": true}],
@@ -35,6 +38,8 @@
     },
     {
       "@id": "cm:Credit",
+      "@type": "rs:Element",
+      "internalId": "cm:Credit",
       "label": [{"@language": "en", "@value": "Credit"}],
       "documentation": [{"@language": "en", "@value": "Conceptual-model Credit posting role. A has-part arc from cm:Credit to a Chart-of-Accounts element declares that element as the credit leg of the structure's posting template."}],
       "abstract": [{"@type": "xsd:boolean", "@value": true}],

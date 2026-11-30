@@ -27,6 +27,9 @@
     "elementType": {
       "@id": "https://robosystems.ai/vocab/elementType"
     },
+    "internalId": {
+      "@id": "https://robosystems.ai/vocab/internalId"
+    },
     "itemType": {
       "@id": "https://robosystems.ai/vocab/itemType"
     },
@@ -115,6 +118,10 @@
   "@graph": [
     {
       "@id": "rs-metric:KeyFinancialMetrics",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Key Financial Metrics",
       "documentation": "Container for the seeded metric catalog — an abstract element and the standing metric Structure. compute-metrics fills its FactSets; the metric envelope renders the time series.",
       "elementType": "abstract",
@@ -124,98 +131,129 @@
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/metrics/KeyFinancialMetrics",
       "structureName": "Key Financial Metrics",
       "blockType": "metric",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "rs-metric:KeyFinancialMetrics"
     },
     {
       "@id": "rs-metric:WorkingCapital",
+      "@type": "rs:Element",
       "label": "Working Capital",
       "documentation": "Current assets minus current liabilities — the short-term liquidity cushion.",
       "elementType": "concept",
       "periodType": "instant",
       "balance": "debit",
       "monetary": true,
-      "itemType": "monetary"
+      "itemType": "monetary",
+      "abstract": false,
+      "internalId": "rs-metric:WorkingCapital"
     },
     {
       "@id": "rs-metric:CurrentRatio",
+      "@type": "rs:Element",
       "label": "Current Ratio",
       "documentation": "Current assets over current liabilities.",
       "elementType": "concept",
       "periodType": "instant",
       "monetary": false,
-      "itemType": "ratio"
+      "itemType": "ratio",
+      "abstract": false,
+      "internalId": "rs-metric:CurrentRatio"
     },
     {
       "@id": "rs-metric:QuickRatio",
+      "@type": "rs:Element",
       "label": "Quick Ratio",
       "documentation": "Current assets excluding inventory, over current liabilities (acid test).",
       "elementType": "concept",
       "periodType": "instant",
       "monetary": false,
-      "itemType": "ratio"
+      "itemType": "ratio",
+      "abstract": false,
+      "internalId": "rs-metric:QuickRatio"
     },
     {
       "@id": "rs-metric:DebtToEquity",
+      "@type": "rs:Element",
       "label": "Debt to Equity",
       "documentation": "Total liabilities over stockholders' equity.",
       "elementType": "concept",
       "periodType": "instant",
       "monetary": false,
-      "itemType": "ratio"
+      "itemType": "ratio",
+      "abstract": false,
+      "internalId": "rs-metric:DebtToEquity"
     },
     {
       "@id": "rs-metric:InterestCoverage",
+      "@type": "rs:Element",
       "label": "Interest Coverage",
       "documentation": "Operating income over interest expense. Skips (rather than errors) for debt-free entities with no interest expense fact.",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "multiple"
+      "itemType": "multiple",
+      "abstract": false,
+      "internalId": "rs-metric:InterestCoverage"
     },
     {
       "@id": "rs-metric:ReturnOnEquity",
+      "@type": "rs:Element",
       "label": "Return on Equity",
       "documentation": "Net income over average stockholders' equity — avg($StockholdersEquity) is the period average (begin + end over 2), so the first period of a series skips with a reason (no prior period).",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "percent"
+      "itemType": "percent",
+      "abstract": false,
+      "internalId": "rs-metric:ReturnOnEquity"
     },
     {
       "@id": "rs-metric:NetProfitMargin",
+      "@type": "rs:Element",
       "label": "Net Profit Margin",
       "documentation": "Net income over revenues — the profitability leg of the DuPont identity.",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "percent"
+      "itemType": "percent",
+      "abstract": false,
+      "internalId": "rs-metric:NetProfitMargin"
     },
     {
       "@id": "rs-metric:AssetTurnover",
+      "@type": "rs:Element",
       "label": "Asset Turnover",
       "documentation": "Revenues over average total assets — the efficiency leg of the DuPont identity.",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "multiple"
+      "itemType": "multiple",
+      "abstract": false,
+      "internalId": "rs-metric:AssetTurnover"
     },
     {
       "@id": "rs-metric:EquityMultiplier",
+      "@type": "rs:Element",
       "label": "Equity Multiplier",
       "documentation": "Average total assets over average stockholders' equity — the leverage leg of the DuPont identity.",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "multiple"
+      "itemType": "multiple",
+      "abstract": false,
+      "internalId": "rs-metric:EquityMultiplier"
     },
     {
       "@id": "rs-metric:ReturnOnEquityDuPont",
+      "@type": "rs:Element",
       "label": "Return on Equity (DuPont)",
       "documentation": "Net Profit Margin × Asset Turnover × Equity Multiplier — metric-on-metric composition; agrees with Return on Equity by construction, so a divergence flags an operand inconsistency.",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "percent"
+      "itemType": "percent",
+      "abstract": false,
+      "internalId": "rs-metric:ReturnOnEquityDuPont"
     },
     {
       "@id": "_:rs-metric-pres-arc-1",

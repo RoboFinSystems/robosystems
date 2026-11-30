@@ -346,27 +346,34 @@
   "@graph": [
     {
       "@id": "styles:DefaultStyle",
+      "@type": "rs:Element",
       "label": "Default Style",
       "elementType": "abstract",
       "periodType": "duration",
-      "abstract": true
+      "abstract": true,
+      "internalId": "styles:DefaultStyle"
     },
     {
       "@id": "styles:Partnership",
+      "@type": "rs:Element",
       "label": "Partnership Style",
       "elementType": "abstract",
       "periodType": "duration",
-      "abstract": true
+      "abstract": true,
+      "internalId": "styles:Partnership"
     },
     {
       "@id": "styles:LimitedLiabilityCompany",
+      "@type": "rs:Element",
       "label": "Limited Liability Company Style",
       "elementType": "abstract",
       "periodType": "duration",
-      "abstract": true
+      "abstract": true,
+      "internalId": "styles:LimitedLiabilityCompany"
     },
     {
       "@id": "_:style-default-structure",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/styles/Default",
       "structureName": "Default Style — Composition",
       "blockType": "custom",
@@ -390,10 +397,12 @@
           "statementType": "equity_statement",
           "networkRoleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward"
         }
-      ]
+      ],
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/styles/Default"
     },
     {
       "@id": "_:style-partnership-structure",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/styles/Partnership",
       "structureName": "Partnership Style — Composition (partners' capital equity)",
       "blockType": "custom",
@@ -417,10 +426,12 @@
           "statementType": "equity_statement",
           "networkRoleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward-PART"
         }
-      ]
+      ],
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/styles/Partnership"
     },
     {
       "@id": "_:style-llc-structure",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/styles/LimitedLiabilityCompany",
       "structureName": "Limited Liability Company Style — Composition (members' equity)",
       "blockType": "custom",
@@ -444,7 +455,8 @@
           "statementType": "equity_statement",
           "networkRoleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward-LLC"
         }
-      ]
+      ],
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/styles/LimitedLiabilityCompany"
     },
     {
       "@id": "styles:DefaultStyle",

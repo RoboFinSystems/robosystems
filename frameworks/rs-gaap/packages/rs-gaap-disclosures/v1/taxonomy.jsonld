@@ -345,6 +345,10 @@
   "@graph": [
     {
       "@id": "disclosures:BalanceSheet",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Balance Sheet",
       "elementType": "abstract",
       "periodType": "duration",
@@ -353,10 +357,15 @@
       "structureName": "Balance Sheet",
       "blockType": "balance_sheet",
       "conceptArrangementPattern": "set",
-      "secType": "statement"
+      "secType": "statement",
+      "internalId": "disclosures:BalanceSheet"
     },
     {
       "@id": "disclosures:IncomeStatement",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Income Statement",
       "elementType": "abstract",
       "periodType": "duration",
@@ -365,10 +374,15 @@
       "structureName": "Income Statement",
       "blockType": "income_statement",
       "conceptArrangementPattern": "set",
-      "secType": "statement"
+      "secType": "statement",
+      "internalId": "disclosures:IncomeStatement"
     },
     {
       "@id": "disclosures:CashFlowStatement",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Cash Flow Statement",
       "elementType": "abstract",
       "periodType": "duration",
@@ -377,10 +391,15 @@
       "structureName": "Cash Flow Statement",
       "blockType": "cash_flow_statement",
       "conceptArrangementPattern": "set",
-      "secType": "statement"
+      "secType": "statement",
+      "internalId": "disclosures:CashFlowStatement"
     },
     {
       "@id": "disclosures:StatementOfChangesInEquity",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Statement of Changes in Equity",
       "elementType": "abstract",
       "periodType": "duration",
@@ -389,10 +408,15 @@
       "structureName": "Statement of Changes in Equity",
       "blockType": "equity_statement",
       "conceptArrangementPattern": "roll_forward",
-      "secType": "statement"
+      "secType": "statement",
+      "internalId": "disclosures:StatementOfChangesInEquity"
     },
     {
       "@id": "disclosures:StatementOfComprehensiveIncome",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Statement of Comprehensive Income",
       "elementType": "abstract",
       "periodType": "duration",
@@ -401,10 +425,15 @@
       "structureName": "Statement of Comprehensive Income",
       "blockType": "comprehensive_income",
       "conceptArrangementPattern": "set",
-      "secType": "statement"
+      "secType": "statement",
+      "internalId": "disclosures:StatementOfComprehensiveIncome"
     },
     {
       "@id": "disclosures:AssetsRollUp",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Assets Roll Up",
       "elementType": "abstract",
       "periodType": "duration",
@@ -413,10 +442,15 @@
       "structureName": "Assets Roll Up",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_up",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:AssetsRollUp"
     },
     {
       "@id": "disclosures:LiabilitiesAndEquityRollUp",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Liabilities and Equity Roll Up",
       "elementType": "abstract",
       "periodType": "duration",
@@ -425,10 +459,15 @@
       "structureName": "Liabilities and Equity Roll Up",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_up",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:LiabilitiesAndEquityRollUp"
     },
     {
       "@id": "disclosures:CurrentAssetsRollUp",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Current Assets Roll Up",
       "elementType": "abstract",
       "periodType": "duration",
@@ -437,10 +476,15 @@
       "structureName": "Current Assets Roll Up",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_up",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:CurrentAssetsRollUp"
     },
     {
       "@id": "disclosures:NoncurrentAssetsRollUp",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Noncurrent Assets Roll Up",
       "elementType": "abstract",
       "periodType": "duration",
@@ -449,10 +493,15 @@
       "structureName": "Noncurrent Assets Roll Up",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_up",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:NoncurrentAssetsRollUp"
     },
     {
       "@id": "disclosures:CurrentLiabilitiesRollUp",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Current Liabilities Roll Up",
       "elementType": "abstract",
       "periodType": "duration",
@@ -461,10 +510,15 @@
       "structureName": "Current Liabilities Roll Up",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_up",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:CurrentLiabilitiesRollUp"
     },
     {
       "@id": "disclosures:NoncurrentLiabilitiesRollUp",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Noncurrent Liabilities Roll Up",
       "elementType": "abstract",
       "periodType": "duration",
@@ -473,10 +527,15 @@
       "structureName": "Noncurrent Liabilities Roll Up",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_up",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:NoncurrentLiabilitiesRollUp"
     },
     {
       "@id": "disclosures:RevenuesRollUp",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Revenues Roll Up",
       "elementType": "abstract",
       "periodType": "duration",
@@ -485,10 +544,15 @@
       "structureName": "Revenues Roll Up",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_up",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:RevenuesRollUp"
     },
     {
       "@id": "disclosures:OperatingExpensesRollUp",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Operating Expenses Roll Up",
       "elementType": "abstract",
       "periodType": "duration",
@@ -497,10 +561,15 @@
       "structureName": "Operating Expenses Roll Up",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_up",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:OperatingExpensesRollUp"
     },
     {
       "@id": "disclosures:EquityRollForward",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Equity Roll Forward",
       "elementType": "abstract",
       "periodType": "duration",
@@ -509,10 +578,15 @@
       "structureName": "Equity Roll Forward",
       "blockType": "validation_rules",
       "conceptArrangementPattern": "roll_forward",
-      "secType": "statement_component"
+      "secType": "statement_component",
+      "internalId": "disclosures:EquityRollForward"
     },
     {
       "@id": "disclosures:DocumentAndEntityInformation",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Document and Entity Information",
       "elementType": "abstract",
       "periodType": "duration",
@@ -521,10 +595,15 @@
       "structureName": "Document and Entity Information",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "set",
-      "secType": "document"
+      "secType": "document",
+      "internalId": "disclosures:DocumentAndEntityInformation"
     },
     {
       "@id": "disclosures:NatureOfOperations",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Nature of Operations",
       "elementType": "abstract",
       "periodType": "duration",
@@ -533,10 +612,15 @@
       "structureName": "Nature of Operations",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:NatureOfOperations"
     },
     {
       "@id": "disclosures:SignificantAccountingPolicies",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Significant Accounting Policies",
       "elementType": "abstract",
       "periodType": "duration",
@@ -545,10 +629,15 @@
       "structureName": "Significant Accounting Policies",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:SignificantAccountingPolicies"
     },
     {
       "@id": "disclosures:PropertyPlantAndEquipmentDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Property, Plant and Equipment Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -557,10 +646,15 @@
       "structureName": "Property, Plant and Equipment Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:PropertyPlantAndEquipmentDisclosure"
     },
     {
       "@id": "disclosures:GoodwillRollForward",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Goodwill Roll Forward",
       "elementType": "abstract",
       "periodType": "duration",
@@ -569,10 +663,15 @@
       "structureName": "Goodwill Roll Forward",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "roll_forward",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:GoodwillRollForward"
     },
     {
       "@id": "disclosures:IntangibleAssetsDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Intangible Assets Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -581,10 +680,15 @@
       "structureName": "Intangible Assets Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:IntangibleAssetsDisclosure"
     },
     {
       "@id": "disclosures:DebtDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Debt Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -593,10 +697,15 @@
       "structureName": "Debt Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:DebtDisclosure"
     },
     {
       "@id": "disclosures:LongTermDebtMaturities",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Long-Term Debt Maturities",
       "elementType": "abstract",
       "periodType": "duration",
@@ -605,10 +714,15 @@
       "structureName": "Long-Term Debt Maturities",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "roll_up",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:LongTermDebtMaturities"
     },
     {
       "@id": "disclosures:IncomeTaxDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Income Tax Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -617,10 +731,15 @@
       "structureName": "Income Tax Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:IncomeTaxDisclosure"
     },
     {
       "@id": "disclosures:DeferredTaxAssetsAndLiabilities",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Deferred Tax Assets and Liabilities",
       "elementType": "abstract",
       "periodType": "duration",
@@ -629,10 +748,15 @@
       "structureName": "Deferred Tax Assets and Liabilities",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "roll_up",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:DeferredTaxAssetsAndLiabilities"
     },
     {
       "@id": "disclosures:EarningsPerShareDisclosures",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Earnings Per Share Disclosures",
       "elementType": "abstract",
       "periodType": "duration",
@@ -641,10 +765,15 @@
       "structureName": "Earnings Per Share Disclosures",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:EarningsPerShareDisclosures"
     },
     {
       "@id": "disclosures:SegmentReportingDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Segment Reporting Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -653,10 +782,15 @@
       "structureName": "Segment Reporting Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:SegmentReportingDisclosure"
     },
     {
       "@id": "disclosures:CommitmentsDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Commitments Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -665,10 +799,15 @@
       "structureName": "Commitments Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:CommitmentsDisclosure"
     },
     {
       "@id": "disclosures:ContingenciesDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Contingencies Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -677,10 +816,15 @@
       "structureName": "Contingencies Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:ContingenciesDisclosure"
     },
     {
       "@id": "disclosures:LeasesOfLesseeDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Leases of Lessee Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -689,10 +833,15 @@
       "structureName": "Leases of Lessee Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:LeasesOfLesseeDisclosure"
     },
     {
       "@id": "disclosures:ShareBasedCompensationDisclosure",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Share-Based Compensation Disclosure",
       "elementType": "abstract",
       "periodType": "duration",
@@ -701,10 +850,15 @@
       "structureName": "Share-Based Compensation Disclosure",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:ShareBasedCompensationDisclosure"
     },
     {
       "@id": "disclosures:RelatedPartyDisclosures",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Related Party Disclosures",
       "elementType": "abstract",
       "periodType": "duration",
@@ -713,7 +867,8 @@
       "structureName": "Related Party Disclosures",
       "blockType": "regulatory_disclosure",
       "conceptArrangementPattern": "level1_textblock",
-      "secType": "disclosure"
+      "secType": "disclosure",
+      "internalId": "disclosures:RelatedPartyDisclosures"
     }
   ]
 }

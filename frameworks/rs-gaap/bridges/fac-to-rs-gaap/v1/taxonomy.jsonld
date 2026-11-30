@@ -2109,6 +2109,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/BalanceSheetCapitalization",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/BalanceSheetCapitalization"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/BalanceSheetCapitalization"
@@ -2122,6 +2128,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/BalanceSheetClassified",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/BalanceSheetClassified"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/BalanceSheetClassified"
@@ -2135,6 +2147,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/BalanceSheetClassified4",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/BalanceSheetClassified4"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/BalanceSheetClassified4"
@@ -2148,6 +2166,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/BalanceSheetUnclassified",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/BalanceSheetUnclassified"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/BalanceSheetUnclassified"
@@ -2161,6 +2185,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/Basic",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/Basic"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/Basic"
@@ -2174,6 +2204,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/CashFlowStatement",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/CashFlowStatement"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/CashFlowStatement"
@@ -2187,6 +2223,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/CashFlowStatement2",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/CashFlowStatement2"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/CashFlowStatement2"
@@ -2200,6 +2242,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/ComprehensiveIncomeBreakdown",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/ComprehensiveIncomeBreakdown"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/ComprehensiveIncomeBreakdown"
@@ -2213,6 +2261,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/ContinuingDiscontuedBreakdown",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/ContinuingDiscontuedBreakdown"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/ContinuingDiscontuedBreakdown"
@@ -2226,6 +2280,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/GeneralInformation",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/GeneralInformation"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/GeneralInformation"
@@ -2239,6 +2299,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step"
@@ -2252,6 +2318,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatement3StepGP",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3StepGP"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3StepGP"
@@ -2265,6 +2337,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatement3StepGP2",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3StepGP2"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3StepGP2"
@@ -2278,6 +2356,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step_CostsAndExpenses",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step_CostsAndExpenses"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step_CostsAndExpenses"
@@ -2291,6 +2375,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step_IEMI_Taxes",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step_IEMI_Taxes"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatement3Step_IEMI_Taxes"
@@ -2304,6 +2394,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementInsuranceBasedRevenues",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementInsuranceBasedRevenues"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementInsuranceBasedRevenues"
@@ -2317,6 +2413,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementInsuranceBasedRevenues_IEMI_Taxes",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementInsuranceBasedRevenues_IEMI_Taxes"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementInsuranceBasedRevenues_IEMI_Taxes"
@@ -2330,6 +2432,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementInterestBasedRevenues",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementInterestBasedRevenues"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementInterestBasedRevenues"
@@ -2343,6 +2451,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStep",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStep"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStep"
@@ -2356,6 +2470,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStepWithoutOperatingIncome",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStepWithoutOperatingIncome"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStepWithoutOperatingIncome"
@@ -2369,6 +2489,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStep_IEMI_Taxes",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStep_IEMI_Taxes"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementMultiStep_IEMI_Taxes"
@@ -2382,6 +2508,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementREITSingleStep",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementREITSingleStep"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementREITSingleStep"
@@ -2395,6 +2527,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementREITSingleStep_IEMI_Taxes",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementREITSingleStep_IEMI_Taxes"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementREITSingleStep_IEMI_Taxes"
@@ -2408,6 +2546,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep"
@@ -2421,6 +2565,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome"
@@ -2434,6 +2584,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome_IEMI_Taxes",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome_IEMI_Taxes"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome_IEMI_Taxes"
@@ -2447,6 +2603,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome_NoExpenseTotal",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome_NoExpenseTotal"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStepWithoutOperatingIncome_NoExpenseTotal"
@@ -2460,6 +2622,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1"
@@ -2473,6 +2641,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1A",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1A"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1A"
@@ -2486,6 +2660,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1_IEMI_Taxes",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1_IEMI_Taxes"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special1_IEMI_Taxes"
@@ -2499,6 +2679,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2"
@@ -2512,6 +2698,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2A",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2A"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2A"
@@ -2525,6 +2717,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2_IEMI_Taxes",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2_IEMI_Taxes"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special2_IEMI_Taxes"
@@ -2538,6 +2736,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special4",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special4"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special4"
@@ -2551,6 +2755,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6"
@@ -2564,6 +2774,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6_IEMI_Taxes",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6_IEMI_Taxes"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6_IEMI_Taxes"
@@ -2577,6 +2793,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6_IEMI_Taxes_Excise",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6_IEMI_Taxes_Excise"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special6_IEMI_Taxes_Excise"
@@ -2590,6 +2812,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special8",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special8"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special8"
@@ -2603,6 +2831,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special9",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special9"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/IncomeStatementSingleStep_Special9"
@@ -2616,6 +2850,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/KeyRatios",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/KeyRatios"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/KeyRatios"
@@ -2629,6 +2869,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/NetCashFlowBreakdown",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/NetCashFlowBreakdown"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/NetCashFlowBreakdown"
@@ -2642,6 +2888,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/NetCashFlowBreakdown2",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/NetCashFlowBreakdown2"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/NetCashFlowBreakdown2"
@@ -2655,6 +2907,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/NetIncomeLossAvailableToCommonBreakdown",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/NetIncomeLossAvailableToCommonBreakdown"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/NetIncomeLossAvailableToCommonBreakdown"
@@ -2668,6 +2926,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/NetIncomeLossBreakdown",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/NetIncomeLossBreakdown"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/NetIncomeLossBreakdown"
@@ -2681,6 +2945,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/OtherInformation",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/OtherInformation"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/OtherInformation"
@@ -2694,6 +2964,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/Park",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/Park"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/Park"
@@ -2707,6 +2983,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/StatementOfComprehensiveIncome",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/StatementOfComprehensiveIncome"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/StatementOfComprehensiveIncome"
@@ -2720,6 +3002,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/StatementOfComprehensiveIncome2",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/StatementOfComprehensiveIncome2"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/StatementOfComprehensiveIncome2"
@@ -2733,6 +3021,12 @@
     },
     {
       "@id": "http://www.xbrlsite.com/fac/role/ValidationResults2",
+      "@type": "rs:Structure",
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "http://www.xbrlsite.com/fac/role/ValidationResults2"
+        }
+      ],
       "https://robosystems.ai/vocab/roleUri": [
         {
           "@value": "http://www.xbrlsite.com/fac/role/ValidationResults2"

@@ -792,6 +792,7 @@
     },
     {
       "@id": "fac:Assets",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N9b29fb469a2647148447abbe7dc2caaf"
@@ -860,10 +861,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/asset"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:Assets"
+        }
       ]
     },
     {
       "@id": "fac:AssetsRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -911,10 +918,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:AssetsRollUp"
+        }
       ]
     },
     {
       "@id": "fac:BalanceSheetAbstract",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -962,10 +975,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BalanceSheetAbstract"
+        }
       ]
     },
     {
       "@id": "fac:BalanceSheetClassifiedTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1013,10 +1032,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BalanceSheetClassifiedTable"
+        }
       ]
     },
     {
       "@id": "fac:BalanceSheetDate",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -1070,10 +1095,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BalanceSheetDate"
+        }
       ]
     },
     {
       "@id": "fac:BalanceSheetFormat",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -1127,10 +1158,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BalanceSheetFormat"
+        }
       ]
     },
     {
       "@id": "fac:BalanceSheetLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1178,10 +1215,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BalanceSheetLineItems"
+        }
       ]
     },
     {
       "@id": "fac:BalanceSheetUnclassifiedTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1229,10 +1272,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BalanceSheetUnclassifiedTable"
+        }
       ]
     },
     {
       "@id": "fac:BasicInformationLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1280,10 +1329,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BasicInformationLineItems"
+        }
       ]
     },
     {
       "@id": "fac:BasicInformationTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1331,10 +1386,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BasicInformationTable"
+        }
       ]
     },
     {
       "@id": "fac:BenefitsCostsExpenses",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -1398,10 +1459,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:BenefitsCostsExpenses"
+        }
       ]
     },
     {
       "@id": "fac:Capitalization",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -1465,10 +1532,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/equity"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:Capitalization"
+        }
       ]
     },
     {
       "@id": "fac:CashFlowStatementAbstract",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1516,10 +1589,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CashFlowStatementAbstract"
+        }
       ]
     },
     {
       "@id": "fac:CashFlowStatementLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1567,10 +1646,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CashFlowStatementLineItems"
+        }
       ]
     },
     {
       "@id": "fac:CashFlowStatementTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1618,10 +1703,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CashFlowStatementTable"
+        }
       ]
     },
     {
       "@id": "fac:CommitmentsAndContingencies",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nf799e2de8f5d4bcdaf2f8ffd8ca906de"
@@ -1690,10 +1781,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CommitmentsAndContingencies"
+        }
       ]
     },
     {
       "@id": "fac:ComprehensiveIncomeLoss",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N7cae3abe800f492f99943e58de1b2675"
@@ -1762,10 +1859,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ComprehensiveIncomeLoss"
+        }
       ]
     },
     {
       "@id": "fac:ComprehensiveIncomeLossAttributableToNoncontrollingInterest",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N3f1112db4ccd4c219059a1ae351a4978"
@@ -1839,10 +1942,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ComprehensiveIncomeLossAttributableToNoncontrollingInterest"
+        }
       ]
     },
     {
       "@id": "fac:ComprehensiveIncomeLossAttributableToParent",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N26911a432cca44c99e77c39f7d31de8f"
@@ -1911,10 +2020,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ComprehensiveIncomeLossAttributableToParent"
+        }
       ]
     },
     {
       "@id": "fac:ComprehensiveIncomeLossBreakdownLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -1962,10 +2077,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ComprehensiveIncomeLossBreakdownLineItems"
+        }
       ]
     },
     {
       "@id": "fac:ComprehensiveIncomeLossBreakdownTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -2013,10 +2134,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ComprehensiveIncomeLossBreakdownTable"
+        }
       ]
     },
     {
       "@id": "fac:ComprehensiveIncomeLossRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -2064,10 +2191,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ComprehensiveIncomeLossRollUp"
+        }
       ]
     },
     {
       "@id": "fac:CostOfRevenue",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Na4a6b398d4c143dd89b45472d337fc11"
@@ -2136,10 +2269,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CostOfRevenue"
+        }
       ]
     },
     {
       "@id": "fac:CostOfRevenueGoods",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -2203,10 +2342,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CostOfRevenueGoods"
+        }
       ]
     },
     {
       "@id": "fac:CostOfRevenueServices",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -2270,10 +2415,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CostOfRevenueServices"
+        }
       ]
     },
     {
       "@id": "fac:CostRevenueRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -2321,10 +2472,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CostRevenueRollUp"
+        }
       ]
     },
     {
       "@id": "fac:CostsAndExpenses",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N38538b9afddd4018b441494616206411"
@@ -2393,10 +2550,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CostsAndExpenses"
+        }
       ]
     },
     {
       "@id": "fac:CostsExpensesRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -2444,10 +2607,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CostsExpensesRollUp"
+        }
       ]
     },
     {
       "@id": "fac:CurrentAssets",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N609e1d6483f64558a2258d3a210b58ef"
@@ -2516,10 +2685,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/asset"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CurrentAssets"
+        }
       ]
     },
     {
       "@id": "fac:CurrentLiabilities",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Na1a30b82989f4091a035052d9cef8c65"
@@ -2588,10 +2763,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:CurrentLiabilities"
+        }
       ]
     },
     {
       "@id": "fac:DocumentType",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -2645,10 +2826,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:DocumentType"
+        }
       ]
     },
     {
       "@id": "fac:EntityCentralIndexKey",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -2702,10 +2889,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:EntityCentralIndexKey"
+        }
       ]
     },
     {
       "@id": "fac:EntityFilerCategory",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -2759,10 +2952,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:EntityFilerCategory"
+        }
       ]
     },
     {
       "@id": "fac:EntityRegistrantName",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -2816,10 +3015,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:EntityRegistrantName"
+        }
       ]
     },
     {
       "@id": "fac:Equity",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N6ecec6e474b742a995c63d04e00b6e56"
@@ -2888,10 +3093,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/equity"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:Equity"
+        }
       ]
     },
     {
       "@id": "fac:EquityAttributableToNoncontrollingInterest",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N415f2c1a86734bf9a15b04a6a02b7850"
@@ -2960,10 +3171,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/equity"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:EquityAttributableToNoncontrollingInterest"
+        }
       ]
     },
     {
       "@id": "fac:EquityAttributableToParent",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N30c8a5fe32174cd3b14086a70a7d4eed"
@@ -3032,10 +3249,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/equity"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:EquityAttributableToParent"
+        }
       ]
     },
     {
       "@id": "fac:EquityRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -3083,10 +3306,16 @@
         {
           "@value": "balance_sheet"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:EquityRollUp"
+        }
       ]
     },
     {
       "@id": "fac:ExchangeGainsLosses",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Ne8efb3037523430e8fa36fa227ae1db2"
@@ -3155,10 +3384,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/loss"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ExchangeGainsLosses"
+        }
       ]
     },
     {
       "@id": "fac:ExciseAndSalesTaxes",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -3222,10 +3457,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ExciseAndSalesTaxes"
+        }
       ]
     },
     {
       "@id": "fac:FiscalPeriodFocus",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -3279,10 +3520,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:FiscalPeriodFocus"
+        }
       ]
     },
     {
       "@id": "fac:FiscalYearEnd",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -3336,10 +3583,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:FiscalYearEnd"
+        }
       ]
     },
     {
       "@id": "fac:FiscalYearFocus",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -3393,10 +3646,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:FiscalYearFocus"
+        }
       ]
     },
     {
       "@id": "fac:FixedAssets",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -3460,10 +3719,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/asset"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:FixedAssets"
+        }
       ]
     },
     {
       "@id": "fac:GainLossOnDispositionStockInSubsidiaryOrEquityMethodInvestee",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -3527,10 +3792,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/gain"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:GainLossOnDispositionStockInSubsidiaryOrEquityMethodInvestee"
+        }
       ]
     },
     {
       "@id": "fac:GainLossOnSalePreviouslyUnissuedStockBySubsidiaryOrEquityInvesteeNonoperatingIncome",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -3588,10 +3859,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:GainLossOnSalePreviouslyUnissuedStockBySubsidiaryOrEquityInvesteeNonoperatingIncome"
+        }
       ]
     },
     {
       "@id": "fac:GainLossOnSalePropertiesNetTax",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -3649,10 +3926,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/gain"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:GainLossOnSalePropertiesNetTax"
+        }
       ]
     },
     {
       "@id": "fac:GeneralInformationHierarchy",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -3700,10 +3983,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:GeneralInformationHierarchy"
+        }
       ]
     },
     {
       "@id": "fac:GeneralInformationLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -3751,10 +4040,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:GeneralInformationLineItems"
+        }
       ]
     },
     {
       "@id": "fac:GeneralInformationTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -3802,10 +4097,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:GeneralInformationTable"
+        }
       ]
     },
     {
       "@id": "fac:GrossProfit",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N0b6564d4e22d42598cc4dfa662531269"
@@ -3874,10 +4175,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:GrossProfit"
+        }
       ]
     },
     {
       "@id": "fac:GrossProfitRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -3925,10 +4232,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:GrossProfitRollUp"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossBeforeEquityMethodInvestments",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N54fee3295a754dddb68640d8d2783c34"
@@ -3997,10 +4310,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossBeforeEquityMethodInvestments"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromContinuingOperationsAfterTax",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Ndf9d22fbd7e54809a2f66e24bc6999e6"
@@ -4069,10 +4388,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromContinuingOperationsAfterTax"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromContinuingOperationsAfterTaxRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -4120,10 +4445,16 @@
         {
           "@value": "income_statement"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromContinuingOperationsAfterTaxRollUp"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromContinuingOperationsBeforeTax",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N24e69c58702c4bc9a77e4fde6140655c"
@@ -4192,10 +4523,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromContinuingOperationsBeforeTax"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromContinuingOperationsBeforeTaxRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -4243,10 +4580,16 @@
         {
           "@value": "income_statement"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromContinuingOperationsBeforeTaxRollUp"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromDiscontinuedOperationsNetOfTax",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Na124577ff24148d4bdbaf86d2bc70439"
@@ -4315,10 +4658,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromDiscontinuedOperationsNetOfTax"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromDiscontinuedOperationsNetOfTaxAdjustmentToPriorYearGainLossOnDisposal",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -4382,10 +4731,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromDiscontinuedOperationsNetOfTaxAdjustmentToPriorYearGainLossOnDisposal"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromDiscontinuedOperationsNetOfTaxDuringPhaseOut",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -4449,10 +4804,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromDiscontinuedOperationsNetOfTaxDuringPhaseOut"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromDiscontinuedOperationsNetOfTaxGainLossOnDisposal",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -4516,10 +4877,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromDiscontinuedOperationsNetOfTaxGainLossOnDisposal"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromDiscontinuedOperationsNetOfTaxProvisionForGainLossOnDisposal",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -4583,10 +4950,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromDiscontinuedOperationsNetOfTaxProvisionForGainLossOnDisposal"
+        }
       ]
     },
     {
       "@id": "fac:IncomeLossFromEquityMethodInvestments",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N8c6513718ea7452a960ca4f65d2c8efe"
@@ -4655,10 +5028,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeLossFromEquityMethodInvestments"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementAbstract",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -4706,10 +5085,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementAbstract"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementFormat",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -4763,10 +5148,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementFormat"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementInsuranceBasedRevenuesTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -4814,10 +5205,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementInsuranceBasedRevenuesTable"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementInterestBasedRevenuesTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -4865,10 +5262,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementInterestBasedRevenuesTable"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -4916,10 +5319,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementLineItems"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementMultiStepTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -4967,10 +5376,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementMultiStepTable"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementSecuritiesBasedIncomeTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -5018,10 +5433,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementSecuritiesBasedIncomeTable"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementSingleStepTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -5069,10 +5490,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementSingleStepTable"
+        }
       ]
     },
     {
       "@id": "fac:IncomeStatementStartPeriodYearToDate",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5126,10 +5553,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeStatementStartPeriodYearToDate"
+        }
       ]
     },
     {
       "@id": "fac:IncomeTaxExpenseBenefit",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nfe7d094ad1b64a3eba6a2fa48bc1063d"
@@ -5198,10 +5631,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeTaxExpenseBenefit"
+        }
       ]
     },
     {
       "@id": "fac:IncomeTaxExpenseBenefitCurrent",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5265,10 +5704,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeTaxExpenseBenefitCurrent"
+        }
       ]
     },
     {
       "@id": "fac:IncomeTaxExpenseBenefitDeferred",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5332,10 +5777,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IncomeTaxExpenseBenefitDeferred"
+        }
       ]
     },
     {
       "@id": "fac:IndirectOperatingNonoperatingCostsExpenses",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5399,10 +5850,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:IndirectOperatingNonoperatingCostsExpenses"
+        }
       ]
     },
     {
       "@id": "fac:InterestAndDebtExpense",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N3c7bc693844c40c49ba5a280cf7e4db1"
@@ -5471,10 +5928,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/loss"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:InterestAndDebtExpense"
+        }
       ]
     },
     {
       "@id": "fac:InterestAndDividendIncomeOperating",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5538,10 +6001,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:InterestAndDividendIncomeOperating"
+        }
       ]
     },
     {
       "@id": "fac:InterestExpense",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5605,10 +6074,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/loss"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:InterestExpense"
+        }
       ]
     },
     {
       "@id": "fac:InterestExpenseOperating",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5672,10 +6147,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:InterestExpenseOperating"
+        }
       ]
     },
     {
       "@id": "fac:InterestIncomeExpenseAfterProvisionForLosses",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5739,10 +6220,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:InterestIncomeExpenseAfterProvisionForLosses"
+        }
       ]
     },
     {
       "@id": "fac:InterestIncomeExpenseAfterProvisionForLossesRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -5790,10 +6277,16 @@
         {
           "@value": "income_statement"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:InterestIncomeExpenseAfterProvisionForLossesRollUp"
+        }
       ]
     },
     {
       "@id": "fac:InterestIncomeExpenseNetRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -5841,10 +6334,16 @@
         {
           "@value": "income_statement"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:InterestIncomeExpenseNetRollUp"
+        }
       ]
     },
     {
       "@id": "fac:InterestIncomeExpenseOperatingNet",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -5908,10 +6407,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:InterestIncomeExpenseOperatingNet"
+        }
       ]
     },
     {
       "@id": "fac:KeyRatiosHierarchy",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -5959,10 +6464,16 @@
         {
           "@value": "analysis"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:KeyRatiosHierarchy"
+        }
       ]
     },
     {
       "@id": "fac:KeyRatiosLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -6010,10 +6521,16 @@
         {
           "@value": "analysis"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:KeyRatiosLineItems"
+        }
       ]
     },
     {
       "@id": "fac:KeyRatiosTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -6061,10 +6578,16 @@
         {
           "@value": "analysis"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:KeyRatiosTable"
+        }
       ]
     },
     {
       "@id": "fac:Liabilities",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N114dcbea319b4990b1a05c1ffd822251"
@@ -6133,10 +6656,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:Liabilities"
+        }
       ]
     },
     {
       "@id": "fac:LiabilitiesAndEquity",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N366b9f096ebf4c6887c935db79d2e3f0"
@@ -6205,10 +6734,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/equity"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:LiabilitiesAndEquity"
+        }
       ]
     },
     {
       "@id": "fac:LiabilitiesEquityRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -6256,10 +6791,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:LiabilitiesEquityRollUp"
+        }
       ]
     },
     {
       "@id": "fac:LiabilitiesRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -6307,10 +6848,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:LiabilitiesRollUp"
+        }
       ]
     },
     {
       "@id": "fac:LongTermDebt",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -6374,10 +6921,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:LongTermDebt"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlow",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N2843adc212b645c8b050e3d945361e67"
@@ -6441,10 +6994,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlow"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowBreakdownLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -6492,10 +7051,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowBreakdownLineItems"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowBreakdownTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -6543,10 +7108,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowBreakdownTable"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowContinuing",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N2de4f11e075b4aaba6f2387843619c19"
@@ -6604,10 +7175,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowContinuing"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowContinuingRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -6655,10 +7232,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowContinuingRollUp"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowDiscontinued",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N3d152056631640aaacc2602e860ffb47"
@@ -6716,10 +7299,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowDiscontinued"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowDiscontinuedRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -6767,10 +7356,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowDiscontinuedRollUp"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromFinancingActivities",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nc95ff2e11b8e48d195d3db1a36c6b608"
@@ -6828,10 +7423,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromFinancingActivities"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromFinancingActivitiesContinuing",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N9314cfc080af41afacea9a07368e4e61"
@@ -6889,10 +7490,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromFinancingActivitiesContinuing"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromFinancingActivitiesDiscontinued",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N160d806340ef4ac9ae91af15ca514bb9"
@@ -6950,10 +7557,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromFinancingActivitiesDiscontinued"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromFinancingActivitiesRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -7001,10 +7614,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromFinancingActivitiesRollUp"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromInvestingActivities",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N01f04d1ec91f45a3b92d9282d66f4732"
@@ -7062,10 +7681,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromInvestingActivities"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromInvestingActivitiesContinuing",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Necccaac59670416c9a6a4ec384b082a0"
@@ -7123,10 +7748,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromInvestingActivitiesContinuing"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromInvestingActivitiesDiscontinued",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nfaffdf9dc2a04a34afb6d8a3499f5424"
@@ -7184,10 +7815,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromInvestingActivitiesDiscontinued"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromInvestingActivitiesRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -7235,10 +7872,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromInvestingActivitiesRollUp"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromOperatingActivities",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N719608e0804849518ea373ff344a06e9"
@@ -7296,10 +7939,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromOperatingActivities"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromOperatingActivitiesContinuing",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N3dd217cde6cd4301a21a7ced67a78654"
@@ -7357,10 +8006,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromOperatingActivitiesContinuing"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromOperatingActivitiesDiscontinued",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N63dba4081e4e453380497932cf9665fc"
@@ -7418,10 +8073,16 @@
         {
           "@value": "aggregate"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromOperatingActivitiesDiscontinued"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowFromOperatingActivitiesRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -7469,10 +8130,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowFromOperatingActivitiesRollUp"
+        }
       ]
     },
     {
       "@id": "fac:NetCashFlowRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -7520,10 +8187,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetCashFlowRollUp"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLoss",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N4eb4ce090e8c4f6bb2dae62634b280f5"
@@ -7592,10 +8265,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLoss"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAttributableToNoncontrollingInterest",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nb1d303fc1284439ba15df2eefa756857"
@@ -7664,10 +8343,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAttributableToNoncontrollingInterest"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAttributableToNoncontrollingInterestPlusPreferredStockDividendsAndOtherAdjustments",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -7731,10 +8416,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAttributableToNoncontrollingInterestPlusPreferredStockDividendsAndOtherAdjustments"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAttributableToNonredeemableNoncontrollingInterest",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -7798,10 +8489,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAttributableToNonredeemableNoncontrollingInterest"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAttributableToParent",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nf813011cbc43433c811be3957ddb28b2"
@@ -7870,10 +8567,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAttributableToParent"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAttributableToRedeemableNoncontrollingInterest",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -7937,10 +8640,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAttributableToRedeemableNoncontrollingInterest"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAvailableToCommonBreakdownLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -7988,10 +8697,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAvailableToCommonBreakdownLineItems"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAvailableToCommonBreakdownTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -8039,10 +8754,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAvailableToCommonBreakdownTable"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAvailableToCommonStockholdersBasic",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N1ee8d6cf4ebb48caa85b8bca11b81c90"
@@ -8111,10 +8832,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAvailableToCommonStockholdersBasic"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossAvailableToCommonStockholdersBasicRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -8162,10 +8889,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossAvailableToCommonStockholdersBasicRollUp"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossBreakdownLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -8213,10 +8946,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossBreakdownLineItems"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossBreakdownTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -8264,10 +9003,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossBreakdownTable"
+        }
       ]
     },
     {
       "@id": "fac:NetIncomeLossRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -8315,10 +9060,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NetIncomeLossRollUp"
+        }
       ]
     },
     {
       "@id": "fac:NoncurrentAssets",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N17fa8e03a12f497c8b0d2275f4d40bad"
@@ -8387,10 +9138,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/asset"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NoncurrentAssets"
+        }
       ]
     },
     {
       "@id": "fac:NoncurrentLiabilities",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N701cdab559094419a7da8620673b37c6"
@@ -8459,10 +9216,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NoncurrentLiabilities"
+        }
       ]
     },
     {
       "@id": "fac:NoninterestExpense",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -8526,10 +9289,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NoninterestExpense"
+        }
       ]
     },
     {
       "@id": "fac:NoninterestIncome",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -8593,10 +9362,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NoninterestIncome"
+        }
       ]
     },
     {
       "@id": "fac:NonoperatingGainsLosses",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -8660,10 +9435,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/gain"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NonoperatingGainsLosses"
+        }
       ]
     },
     {
       "@id": "fac:NonoperatingIncomeLoss",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N9fc64cc426224025bf13d9f778a3d756"
@@ -8732,10 +9513,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NonoperatingIncomeLoss"
+        }
       ]
     },
     {
       "@id": "fac:NonoperatingIncomeLossPlusInterestAndDebtExpense",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -8799,10 +9586,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NonoperatingIncomeLossPlusInterestAndDebtExpense"
+        }
       ]
     },
     {
       "@id": "fac:NonoperatingIncomePlusInterestAndDebtExpensePlusIncomeFromEquityMethodInvestments",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -8866,10 +9659,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:NonoperatingIncomePlusInterestAndDebtExpensePlusIncomeFromEquityMethodInvestments"
+        }
       ]
     },
     {
       "@id": "fac:OperatingAndNonoperatingCostsAndExpenses",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -8933,10 +9732,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OperatingAndNonoperatingCostsAndExpenses"
+        }
       ]
     },
     {
       "@id": "fac:OperatingAndNonoperatingRevenues",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -9000,10 +9805,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OperatingAndNonoperatingRevenues"
+        }
       ]
     },
     {
       "@id": "fac:OperatingExpenses",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N07b9903423c6443d831645bc4c619f5b"
@@ -9072,10 +9883,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OperatingExpenses"
+        }
       ]
     },
     {
       "@id": "fac:OperatingIncomeLoss",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nb5b248d0b4c445ad88bb7ef752150627"
@@ -9144,10 +9961,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OperatingIncomeLoss"
+        }
       ]
     },
     {
       "@id": "fac:OperatingIncomeLossRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -9195,10 +10018,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OperatingIncomeLossRollUp"
+        }
       ]
     },
     {
       "@id": "fac:OtherComprehensiveIncomeLoss",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Ne2092409adce4cc39f525e1391c9eddf"
@@ -9267,10 +10096,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/comprehensiveIncome"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherComprehensiveIncomeLoss"
+        }
       ]
     },
     {
       "@id": "fac:OtherComprehensiveIncomeLossAttributableToNoncontrollingInterest",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -9334,10 +10169,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/comprehensiveIncome"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherComprehensiveIncomeLossAttributableToNoncontrollingInterest"
+        }
       ]
     },
     {
       "@id": "fac:OtherComprehensiveIncomeLossAttributableToParent",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -9401,10 +10242,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/comprehensiveIncome"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherComprehensiveIncomeLossAttributableToParent"
+        }
       ]
     },
     {
       "@id": "fac:OtherInformationHierarchy",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -9452,10 +10299,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherInformationHierarchy"
+        }
       ]
     },
     {
       "@id": "fac:OtherInformationLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -9503,10 +10356,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherInformationLineItems"
+        }
       ]
     },
     {
       "@id": "fac:OtherInformationTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -9554,10 +10413,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherInformationTable"
+        }
       ]
     },
     {
       "@id": "fac:OtherNoncurrentAssetsOfRegulatedEntity",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -9621,10 +10486,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/asset"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherNoncurrentAssetsOfRegulatedEntity"
+        }
       ]
     },
     {
       "@id": "fac:OtherNoncurrentLiabilitiesOfRegulatedEntity",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -9688,10 +10559,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherNoncurrentLiabilitiesOfRegulatedEntity"
+        }
       ]
     },
     {
       "@id": "fac:OtherOperatingIncomeExpenses",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nc1465a1416ba489cabf5dab5fab381ce"
@@ -9760,10 +10637,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherOperatingIncomeExpenses"
+        }
       ]
     },
     {
       "@id": "fac:OtherThanFixedNoncurrentAssets",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -9827,10 +10710,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/asset"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:OtherThanFixedNoncurrentAssets"
+        }
       ]
     },
     {
       "@id": "fac:ParticipatingSecuritiesDistributedAndUndistributedEarningsLossBasic",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -9894,10 +10783,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ParticipatingSecuritiesDistributedAndUndistributedEarningsLossBasic"
+        }
       ]
     },
     {
       "@id": "fac:PreferredStockDividendsAndOtherAdjustments",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nb769d61438324089b2a4b0a783fa2ea9"
@@ -9966,10 +10861,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:PreferredStockDividendsAndOtherAdjustments"
+        }
       ]
     },
     {
       "@id": "fac:ProvisionForLoanLeaseAndOtherLosses",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -10033,10 +10934,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/loss"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ProvisionForLoanLeaseAndOtherLosses"
+        }
       ]
     },
     {
       "@id": "fac:PublicUtilitiesPropertyPlantAndEquipmentNet",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -10100,10 +11007,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/asset"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:PublicUtilitiesPropertyPlantAndEquipmentNet"
+        }
       ]
     },
     {
       "@id": "fac:RedeemableNoncontrollingInterest",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -10167,10 +11080,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:RedeemableNoncontrollingInterest"
+        }
       ]
     },
     {
       "@id": "fac:RedeemableNoncontrollingInterestCommon",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -10234,10 +11153,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:RedeemableNoncontrollingInterestCommon"
+        }
       ]
     },
     {
       "@id": "fac:RedeemableNoncontrollingInterestOther",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -10301,10 +11226,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:RedeemableNoncontrollingInterestOther"
+        }
       ]
     },
     {
       "@id": "fac:RedeemableNoncontrollingInterestPreferred",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -10368,10 +11299,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/liability"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:RedeemableNoncontrollingInterestPreferred"
+        }
       ]
     },
     {
       "@id": "fac:ReturnOnAssets",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N3469a5011b7149e49477a7cdc14e1be9"
@@ -10430,10 +11367,16 @@
         {
           "@value": "ratio"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ReturnOnAssets"
+        }
       ]
     },
     {
       "@id": "fac:ReturnOnEquity",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N5da9b28367054499833490802ce61f5f"
@@ -10492,10 +11435,16 @@
         {
           "@value": "ratio"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ReturnOnEquity"
+        }
       ]
     },
     {
       "@id": "fac:ReturnOnSales",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:Nbceae6352747433798fa8ec61b2776aa"
@@ -10554,10 +11503,16 @@
         {
           "@value": "ratio"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ReturnOnSales"
+        }
       ]
     },
     {
       "@id": "fac:Revenues",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N6df37b7e583a4a9ead114d3bd3385fc4"
@@ -10620,10 +11575,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:Revenues"
+        }
       ]
     },
     {
       "@id": "fac:RevenuesExcludingInterestDividends",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -10681,10 +11642,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:RevenuesExcludingInterestDividends"
+        }
       ]
     },
     {
       "@id": "fac:RevenuesNetInterestExpense",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -10742,10 +11709,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/revenue"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:RevenuesNetInterestExpense"
+        }
       ]
     },
     {
       "@id": "fac:RevenuesNetInterestExpenseRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -10793,10 +11766,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:RevenuesNetInterestExpenseRollUp"
+        }
       ]
     },
     {
       "@id": "fac:RevenuesRollUp",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -10844,10 +11823,16 @@
         {
           "@value": "structural"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:RevenuesRollUp"
+        }
       ]
     },
     {
       "@id": "fac:StatementComprehensiveIncomeAbstract",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -10895,10 +11880,16 @@
         {
           "@value": "equity_changes"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:StatementComprehensiveIncomeAbstract"
+        }
       ]
     },
     {
       "@id": "fac:StatementComprehensiveIncomeLossLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -10946,10 +11937,16 @@
         {
           "@value": "equity_changes"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:StatementComprehensiveIncomeLossLineItems"
+        }
       ]
     },
     {
       "@id": "fac:StatementComprehensiveIncomeLossTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -10997,10 +11994,16 @@
         {
           "@value": "equity_changes"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:StatementComprehensiveIncomeLossTable"
+        }
       ]
     },
     {
       "@id": "fac:SustainableGrowthRate",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N15886c1a4377447d96e7a56c7dc9ca5c"
@@ -11059,10 +12062,16 @@
         {
           "@value": "ratio"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:SustainableGrowthRate"
+        }
       ]
     },
     {
       "@id": "fac:TemporaryEquity",
+      "@type": "rs:Element",
       "http://purl.org/dc/terms/references": [
         {
           "@id": "_:N4f84c763a5d1427eaae8362d3ca3d51e"
@@ -11131,10 +12140,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/equity"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:TemporaryEquity"
+        }
       ]
     },
     {
       "@id": "fac:TemporaryEquityAttributableToParent",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -11198,10 +12213,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/equity"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:TemporaryEquityAttributableToParent"
+        }
       ]
     },
     {
       "@id": "fac:TradingSymbol",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -11255,10 +12276,16 @@
         {
           "@value": "identifier"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:TradingSymbol"
+        }
       ]
     },
     {
       "@id": "fac:UndistributedEarningsLossAllocatedToParticipatingSecuritiesBasic",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
@@ -11322,10 +12349,16 @@
         {
           "@id": "https://robosystems.ai/taxonomy/fac-traits/v1/elementsOfFinancialStatements/expense"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:UndistributedEarningsLossAllocatedToParticipatingSecuritiesBasic"
+        }
       ]
     },
     {
       "@id": "fac:ValidationResultsHierarchy",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -11373,10 +12406,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ValidationResultsHierarchy"
+        }
       ]
     },
     {
       "@id": "fac:ValidationResultsLineItems",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -11424,10 +12463,16 @@
         {
           "@value": "disclosure"
         }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ValidationResultsLineItems"
+        }
       ]
     },
     {
       "@id": "fac:ValidationResultsTable",
+      "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
@@ -11474,6 +12519,11 @@
       "https://robosystems.ai/vocab/statementContext": [
         {
           "@value": "disclosure"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "fac:ValidationResultsTable"
         }
       ]
     }
