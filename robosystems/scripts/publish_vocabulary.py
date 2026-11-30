@@ -11,6 +11,7 @@ catalog takes: an index, one small record per IRI, and the source files.
     vocab/{Term}.json                                      one per rs: term
     taxonomy/{...}/{Concept}.json                          one per element of ours
     packages/{standard}/v1/taxonomy.jsonld                 each package as kept
+    notices/{framework}.txt                                a framework's NOTICE, as kept
 
 A record sits at its IRI's path plus ``.json``, so the site finds it without a
 lookup. Only IRIs under ``https://robosystems.ai/`` get a record: an ``fac`` or
@@ -66,6 +67,7 @@ class Build:
   terms: list[dict[str, object]] = field(default_factory=list)
   packages: list[dict[str, object]] = field(default_factory=list)
   namespaces: list[dict[str, object]] = field(default_factory=list)
+  notices: list[dict[str, object]] = field(default_factory=list)
   errors: list[str] = field(default_factory=list)
 
   def add(self, key: str, content: bytes) -> None:
@@ -245,7 +247,30 @@ def _sort_key(relation: dict[str, object]) -> tuple[str, ...]:
   )
 
 
+# A framework's NOTICE opens with our own statement of what the framework is
+# derived from; a line of dashes separates it from the upstream notice it quotes.
+NOTICE_RULE = re.compile(r"^-{20,}$", re.MULTILINE)
+
+
+def build_notices(frameworks_dir: Path, build: Build, asset_base: str) -> None:
+  """Publish each framework's NOTICE and list it in the index."""
+  for path in sorted(frameworks_dir.glob("*/NOTICE")):
+    framework = path.parent.name
+    text = path.read_text(encoding="utf-8")
+    key = f"notices/{framework}.txt"
+    build.add(key, text.encode("utf-8"))
+    summary = NOTICE_RULE.split(text, maxsplit=1)[0]
+    build.notices.append(
+      {
+        "framework": framework,
+        "summary": [" ".join(p.split()) for p in summary.split("\n\n") if p.strip()],
+        "file": f"{asset_base}{key}",
+      }
+    )
+
+
 def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
+  build_notices(frameworks_dir, build, asset_base)
   union = Graph()
   declared_in: dict[URIRef, str] = {}
   for path in sorted(frameworks_dir.rglob("taxonomy.jsonld")):
@@ -255,6 +280,7 @@ def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
     key = f"packages/{standard}/{version}/taxonomy.jsonld"
     build.add(key, path.read_bytes())
     graph = _load(path)
+    framework = path.relative_to(frameworks_dir).parts[0]
     elements = set(graph.subjects(RDF.type, RS.Element))
     for element in elements:
       declared_in.setdefault(element, standard)
@@ -262,7 +288,7 @@ def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
       {
         "standard": standard,
         "version": version,
-        "framework": path.relative_to(frameworks_dir).parts[0],
+        "framework": framework,
         "taxonomy_type": document.get("taxonomy_type"),
         "namespace": document.get("namespace_uri"),
         "description": document.get("description"),
@@ -369,6 +395,7 @@ def catalog(build: Build, asset_base: str) -> dict[str, object]:
       "terms": sorted(build.terms, key=lambda t: str(t["name"])),
     },
     "namespaces": build.namespaces,
+    "notices": build.notices,
     "packages": sorted(build.packages, key=lambda p: (p["framework"], p["standard"])),
   }
   hasher = hashlib.sha256(json.dumps(index, sort_keys=True).encode("utf-8"))

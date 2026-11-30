@@ -126,6 +126,11 @@ frameworks/
     └── v1/                     context.jsonld · ontology.ttl · shapes.ttl
 ```
 
+`rs-gaap/NOTICE` carries the attribution for the US GAAP Financial Reporting
+Taxonomy that `rs-gaap` is derived from, and that Taxonomy's notice of
+authorized uses. It is published with the packages. Keep it when the framework
+is copied or redistributed.
+
 ### `chart-templates/` — stencils, not a framework
 
 The four shipped chart-of-accounts templates that `initialize-chart-of-accounts`

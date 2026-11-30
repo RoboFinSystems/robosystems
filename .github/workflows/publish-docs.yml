@@ -168,6 +168,8 @@ jobs:
             --content-type "text/turtle; charset=utf-8" --cache-control "$cache"
           aws s3 sync build/vocabulary "$dest" --exclude "*" --include "*.jsonld" \
             --content-type "application/ld+json" --cache-control "$cache"
+          aws s3 sync build/vocabulary "$dest" --exclude "*" --include "*.txt" \
+            --content-type "text/plain; charset=utf-8" --cache-control "$cache"
           aws s3 sync build/vocabulary "$dest" --exclude "*" --include "*.json" \
             --exclude "index.json" \
             --content-type "application/json" --cache-control "$cache"

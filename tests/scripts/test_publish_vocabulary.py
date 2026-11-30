@@ -161,6 +161,21 @@ def test_the_cli_writes_a_catalog(tmp_path: Path) -> None:
   assert (out / "vocab" / "v1" / "ontology.ttl").is_file()
 
 
+def test_a_framework_notice_is_published_and_listed_in_the_index() -> None:
+  build = _build()
+  source = (FRAMEWORKS / "rs-gaap" / "NOTICE").read_text(encoding="utf-8")
+  assert build.files["notices/rs-gaap.txt"].decode("utf-8") == source
+  assert "Financial Accounting Foundation" in source
+  assert "Notice: Authorized Uses" in source
+
+  (notice,) = build.notices
+  assert notice["framework"] == "rs-gaap"
+  assert notice["file"] == f"{ASSET_BASE}notices/rs-gaap.txt"
+  assert notice["summary"][0].startswith("The rs-gaap framework is derived from")
+  assert not any("WARRANTY" in paragraph for paragraph in notice["summary"])
+  assert pv.catalog(build, ASSET_BASE)["notices"] == build.notices
+
+
 def test_two_outputs_claiming_one_key_fail_the_build() -> None:
   build = pv.Build()
   build.add("taxonomy/x/v1/index.json", b"a concept named index")
