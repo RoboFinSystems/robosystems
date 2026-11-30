@@ -348,10 +348,12 @@
   "@graph": [
     {
       "@id": "_:bridge-disclosures-to-textblocks",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/bridges/rs-gaap-disclosures-to-rs-gaap-textblocks",
       "structureName": "rs-gaap-disclosures → rs-gaap text-blocks (v1, placeholder)",
       "blockType": "taxonomy_mapping",
-      "conceptArrangementPattern": "set"
+      "conceptArrangementPattern": "set",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/bridges/rs-gaap-disclosures-to-rs-gaap-textblocks"
     }
   ]
 }

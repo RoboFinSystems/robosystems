@@ -346,10 +346,12 @@
   "@graph": [
     {
       "@id": "_:dm-balance-sheet",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/BalanceSheet",
       "structureName": "BalanceSheet — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "set"
+      "conceptArrangementPattern": "set",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/BalanceSheet"
     },
     {
       "@id": "disclosures:BalanceSheet",
@@ -364,10 +366,12 @@
     },
     {
       "@id": "_:dm-income-statement",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/IncomeStatement",
       "structureName": "IncomeStatement — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "set"
+      "conceptArrangementPattern": "set",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/IncomeStatement"
     },
     {
       "@id": "disclosures:IncomeStatement",
@@ -382,10 +386,12 @@
     },
     {
       "@id": "_:dm-changes-equity",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/StatementOfChangesInEquity",
       "structureName": "StatementOfChangesInEquity — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "set"
+      "conceptArrangementPattern": "set",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/StatementOfChangesInEquity"
     },
     {
       "@id": "disclosures:StatementOfChangesInEquity",
@@ -397,10 +403,12 @@
     },
     {
       "@id": "_:dm-assets-rollup",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/AssetsRollUp",
       "structureName": "AssetsRollUp — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/AssetsRollUp"
     },
     {
       "@id": "disclosures:AssetsRollUp",
@@ -420,10 +428,12 @@
     },
     {
       "@id": "_:dm-liab-equity-rollup",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/LiabilitiesAndEquityRollUp",
       "structureName": "LiabilitiesAndEquityRollUp — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/LiabilitiesAndEquityRollUp"
     },
     {
       "@id": "disclosures:LiabilitiesAndEquityRollUp",
@@ -443,10 +453,12 @@
     },
     {
       "@id": "_:dm-current-assets-rollup",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/CurrentAssetsRollUp",
       "structureName": "CurrentAssetsRollUp — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/CurrentAssetsRollUp"
     },
     {
       "@id": "disclosures:CurrentAssetsRollUp",
@@ -458,10 +470,12 @@
     },
     {
       "@id": "_:dm-noncurrent-assets-rollup",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/NoncurrentAssetsRollUp",
       "structureName": "NoncurrentAssetsRollUp — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/NoncurrentAssetsRollUp"
     },
     {
       "@id": "disclosures:NoncurrentAssetsRollUp",
@@ -473,10 +487,12 @@
     },
     {
       "@id": "_:dm-current-liabilities-rollup",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/CurrentLiabilitiesRollUp",
       "structureName": "CurrentLiabilitiesRollUp — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/CurrentLiabilitiesRollUp"
     },
     {
       "@id": "disclosures:CurrentLiabilitiesRollUp",
@@ -488,10 +504,12 @@
     },
     {
       "@id": "_:dm-noncurrent-liabilities-rollup",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/NoncurrentLiabilitiesRollUp",
       "structureName": "NoncurrentLiabilitiesRollUp — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/NoncurrentLiabilitiesRollUp"
     },
     {
       "@id": "disclosures:NoncurrentLiabilitiesRollUp",
@@ -503,10 +521,12 @@
     },
     {
       "@id": "_:dm-revenues-rollup",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/RevenuesRollUp",
       "structureName": "RevenuesRollUp — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/RevenuesRollUp"
     },
     {
       "@id": "disclosures:RevenuesRollUp",
@@ -518,10 +538,12 @@
     },
     {
       "@id": "_:dm-operating-expenses-rollup",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/OperatingExpensesRollUp",
       "structureName": "OperatingExpensesRollUp — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/OperatingExpensesRollUp"
     },
     {
       "@id": "disclosures:OperatingExpensesRollUp",
@@ -533,10 +555,12 @@
     },
     {
       "@id": "_:dm-equity-rollforward",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/EquityRollForward",
       "structureName": "EquityRollForward — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_forward"
+      "conceptArrangementPattern": "roll_forward",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/EquityRollForward"
     },
     {
       "@id": "disclosures:EquityRollForward",
@@ -548,10 +572,12 @@
     },
     {
       "@id": "_:dm-cash-flow",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/CashFlowStatement",
       "structureName": "CashFlowStatement — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "set"
+      "conceptArrangementPattern": "set",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/CashFlowStatement"
     },
     {
       "@id": "disclosures:CashFlowStatement",
@@ -563,10 +589,12 @@
     },
     {
       "@id": "_:dm-comprehensive-income",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/StatementOfComprehensiveIncome",
       "structureName": "StatementOfComprehensiveIncome — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "set"
+      "conceptArrangementPattern": "set",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/StatementOfComprehensiveIncome"
     },
     {
       "@id": "disclosures:StatementOfComprehensiveIncome",
@@ -578,10 +606,12 @@
     },
     {
       "@id": "_:dm-long-term-debt-maturities",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/LongTermDebtMaturities",
       "structureName": "LongTermDebtMaturities — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_up"
+      "conceptArrangementPattern": "roll_up",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/LongTermDebtMaturities"
     },
     {
       "@id": "disclosures:LongTermDebtMaturities",
@@ -593,10 +623,12 @@
     },
     {
       "@id": "_:dm-goodwill-rollforward",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dm/GoodwillRollForward",
       "structureName": "GoodwillRollForward — Disclosure Mechanics",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "roll_forward"
+      "conceptArrangementPattern": "roll_forward",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dm/GoodwillRollForward"
     },
     {
       "@id": "disclosures:GoodwillRollForward",

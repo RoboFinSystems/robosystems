@@ -345,21 +345,27 @@
   "@graph": [
     {
       "@id": "_:rs-gaap-pres-bs",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/rs-gaap-presentation/rs-gaap-pres-bs",
       "structureName": "rs-gaap — Balance Sheet presentation",
-      "blockType": "balance_sheet"
+      "blockType": "balance_sheet",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/rs-gaap-presentation/rs-gaap-pres-bs"
     },
     {
       "@id": "_:rs-gaap-pres-is",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/rs-gaap-presentation/rs-gaap-pres-is",
       "structureName": "rs-gaap — Income Statement presentation",
-      "blockType": "income_statement"
+      "blockType": "income_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/rs-gaap-presentation/rs-gaap-pres-is"
     },
     {
       "@id": "_:rs-gaap-pres-cf",
+      "@type": "rs:Structure",
       "roleUri": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/rs-gaap-presentation/rs-gaap-pres-cf",
       "structureName": "rs-gaap — Cash Flow Statement presentation",
-      "blockType": "cash_flow_statement"
+      "blockType": "cash_flow_statement",
+      "internalId": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/rs-gaap-presentation/rs-gaap-pres-cf"
     },
     {
       "@id": "rs-gaap:AccountsNotesAndLoansReceivableNetCurrent"
@@ -1554,10 +1560,12 @@
     },
     {
       "@id": "_:rs-gaap-pres-bs-classified",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
       "structureName": "rs-gaap — Balance Sheet — Classified",
       "blockType": "balance_sheet",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified"
     },
     {
       "@id": "_:rs-gaap-pres-bs-classified-arc-1",
@@ -1995,10 +2003,12 @@
     },
     {
       "@id": "_:rs-gaap-pres-is-multistep",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-multistep",
       "structureName": "rs-gaap — Income Statement — Multi-step",
       "blockType": "income_statement",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-multistep"
     },
     {
       "@id": "_:rs-gaap-pres-is-multistep-arc-1",
@@ -2296,10 +2306,12 @@
     },
     {
       "@id": "_:rs-gaap-pres-is-singlestep",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-singlestep",
       "structureName": "rs-gaap — Income Statement — Single-step",
       "blockType": "income_statement",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-singlestep"
     },
     {
       "@id": "_:rs-gaap-pres-is-singlestep-arc-1",
@@ -2513,24 +2525,30 @@
     },
     {
       "@id": "_:rs-gaap-pres-cf-indirect",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect",
       "structureName": "rs-gaap — Cash Flow Statement — Indirect",
       "blockType": "cash_flow_statement",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect"
     },
     {
       "@id": "_:rs-gaap-pres-cf-indirect-llc",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-LLC",
       "structureName": "rs-gaap — Cash Flow Statement — Indirect (LLC)",
       "blockType": "cash_flow_statement",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-LLC"
     },
     {
       "@id": "_:rs-gaap-pres-cf-indirect-part",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-PART",
       "structureName": "rs-gaap — Cash Flow Statement — Indirect (Partnership)",
       "blockType": "cash_flow_statement",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-PART"
     },
     {
       "@id": "_:rs-gaap-pres-cf-indirect-arc-1",
@@ -4312,10 +4330,12 @@
     },
     {
       "@id": "_:rs-gaap-pres-equity",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward",
       "structureName": "rs-gaap — Statement of Changes in Equity — Roll Forward (Total)",
       "blockType": "equity_statement",
-      "conceptArrangementPattern": "roll_forward"
+      "conceptArrangementPattern": "roll_forward",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward"
     },
     {
       "@id": "_:rs-gaap-pres-equity-arc-1",
@@ -4487,10 +4507,12 @@
     },
     {
       "@id": "_:rs-gaap-pres-bs-classified-part",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
       "structureName": "rs-gaap — Balance Sheet — Classified (Partnership)",
       "blockType": "balance_sheet",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART"
     },
     {
       "@id": "_:rs-gaap-pres-bs-classified-part-arc-1",
@@ -4858,10 +4880,12 @@
     },
     {
       "@id": "_:rs-gaap-pres-bs-classified-llc",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
       "structureName": "rs-gaap — Balance Sheet — Classified (LLC)",
       "blockType": "balance_sheet",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC"
     },
     {
       "@id": "_:rs-gaap-pres-bs-classified-llc-arc-1",
@@ -5229,10 +5253,12 @@
     },
     {
       "@id": "_:rs-gaap-pres-equity-part",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward-PART",
       "structureName": "rs-gaap — Statement of Changes in Partners' Capital — Roll Forward",
       "blockType": "equity_statement",
-      "conceptArrangementPattern": "roll_forward"
+      "conceptArrangementPattern": "roll_forward",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward-PART"
     },
     {
       "@id": "_:rs-gaap-pres-equity-part-arc-1",
@@ -5390,10 +5416,12 @@
     },
     {
       "@id": "_:rs-gaap-pres-equity-llc",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward-LLC",
       "structureName": "rs-gaap — Statement of Changes in Members' Equity — Roll Forward",
       "blockType": "equity_statement",
-      "conceptArrangementPattern": "roll_forward"
+      "conceptArrangementPattern": "roll_forward",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward-LLC"
     },
     {
       "@id": "_:rs-gaap-pres-equity-llc-arc-1",

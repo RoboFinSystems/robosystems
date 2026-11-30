@@ -15,7 +15,7 @@ from arelle import XbrlConst
 from rdflib import BNode, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import DCTERMS, OWL, RDF, RDFS, SKOS, XSD
 
-from robosystems.arelle.context import RS_VOCAB
+from robosystems.arelle.context import CANONICAL_CONTEXT, RS_VOCAB
 from robosystems.logger import logger
 
 RS = Namespace(RS_VOCAB)
@@ -116,6 +116,19 @@ def _concept_iri(concept: Any) -> URIRef | None:
   return URIRef(f"{ns_uri}{local}")
 
 
+def _qname(iri: URIRef) -> str:
+  """The element's QName under the canonical context, as the loader reads it."""
+  text = str(iri)
+  for sep in ("#", "/"):
+    if sep in text:
+      namespace, local = text.rsplit(sep, 1)
+      for prefix, bound in CANONICAL_CONTEXT.items():
+        if bound == namespace + sep:
+          return f"{prefix}:{local}"
+      return local
+  return text
+
+
 def _classify_concept(concept: Any) -> str:
   """Heuristic classification from balance + periodType (with a name check to
   tell equity from liability); defaults to asset.
@@ -165,6 +178,10 @@ def _add_concept_triples(graph: Graph, concept: Any) -> None:
   iri = _concept_iri(concept)
   if iri is None:
     return
+
+  # Typed and identified as a holon writes an element, so one shape holds both.
+  graph.add((iri, RDF.type, RS.Element))
+  graph.add((iri, RS.internalId, Literal(_qname(iri))))
 
   balance = getattr(concept, "balance", None)
   if balance:
@@ -363,6 +380,8 @@ def _add_structure_metadata(graph: Graph, model_xbrl: Any) -> int:
     for rt in role_entries:
       definition = getattr(rt, "definition", None) or role_uri.rsplit("/", 1)[-1]
       iri = URIRef(role_uri)
+      graph.add((iri, RDF.type, RS.Structure))
+      graph.add((iri, RS.internalId, Literal(role_uri)))
       graph.add((iri, RS.roleUri, Literal(role_uri)))
       graph.add((iri, RS.structureName, Literal(definition)))
       count += 1

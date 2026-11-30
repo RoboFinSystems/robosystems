@@ -346,17 +346,21 @@
   "@graph": [
     {
       "@id": "checklist:GeneralPurposeFinancialReport",
+      "@type": "rs:Element",
       "label": "General Purpose Financial Report",
       "elementType": "abstract",
       "periodType": "duration",
-      "abstract": true
+      "abstract": true,
+      "internalId": "checklist:GeneralPurposeFinancialReport"
     },
     {
       "@id": "_:dr-checklist",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/dr/ReportingChecklist",
       "structureName": "Reporting Checklist — General Purpose Financial Report",
       "blockType": "validation_rules",
-      "conceptArrangementPattern": "set"
+      "conceptArrangementPattern": "set",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/dr/ReportingChecklist"
     },
     {
       "@id": "checklist:GeneralPurposeFinancialReport",

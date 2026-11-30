@@ -345,24 +345,30 @@
   "@graph": [
     {
       "@id": "_:rs-gaap-calc-bs",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
       "structureName": "rs-gaap — Balance Sheet calculation",
       "blockType": "balance_sheet",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet"
     },
     {
       "@id": "_:rs-gaap-calc-is",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/IncomeStatement",
       "structureName": "rs-gaap — Income Statement calculation",
       "blockType": "income_statement",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/IncomeStatement"
     },
     {
       "@id": "_:rs-gaap-calc-cf",
+      "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
       "structureName": "rs-gaap — Cash Flow Statement calculation",
       "blockType": "cash_flow_statement",
-      "conceptArrangementPattern": "arithmetic"
+      "conceptArrangementPattern": "arithmetic",
+      "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement"
     },
     {
       "@id": "_:rs-gaap-calc-is-rev-arc-2",

@@ -27,6 +27,9 @@
     "elementType": {
       "@id": "https://robosystems.ai/vocab/elementType"
     },
+    "internalId": {
+      "@id": "https://robosystems.ai/vocab/internalId"
+    },
     "itemType": {
       "@id": "https://robosystems.ai/vocab/itemType"
     },
@@ -115,6 +118,10 @@
   "@graph": [
     {
       "@id": "rs-driver:DriverCatalog",
+      "@type": [
+        "rs:Element",
+        "rs:Structure"
+      ],
       "label": "Driver Catalog",
       "documentation": "Container for the seeded forecast lever catalog — an abstract element and a reference Structure (block_type='custom', never rendered). Forecast blocks assert lever values against the member concepts; compute-forecast reads the Derive rules for the driven mechanics.",
       "elementType": "abstract",
@@ -124,43 +131,56 @@
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/drivers/DriverCatalog",
       "structureName": "Driver Catalog",
       "blockType": "custom",
-      "conceptArrangementPattern": "set"
+      "conceptArrangementPattern": "set",
+      "internalId": "rs-driver:DriverCatalog"
     },
     {
       "@id": "rs-driver:RevenueGrowthRate",
+      "@type": "rs:Element",
       "label": "Revenue Growth Rate",
       "documentation": "Month-over-month revenue growth (compounding lever): Revenues[t] = Revenues[t-1] x (1 + rate). Decimal per month (0.03 = 3%/month). Derive-backward seam: trailing growth is computable from the actual monthly series; asserted forward per scenario.",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "percent"
+      "itemType": "percent",
+      "abstract": false,
+      "internalId": "rs-driver:RevenueGrowthRate"
     },
     {
       "@id": "rs-driver:CostOfRevenueRate",
+      "@type": "rs:Element",
       "label": "Cost of Revenue Rate",
       "documentation": "Cost of revenue as a fraction of the same month's revenues (rate-on-base lever). Decimal (0.62 = 62% of revenue).",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "percent"
+      "itemType": "percent",
+      "abstract": false,
+      "internalId": "rs-driver:CostOfRevenueRate"
     },
     {
       "@id": "rs-driver:DaysSalesOutstanding",
+      "@type": "rs:Element",
       "label": "Days Sales Outstanding",
       "documentation": "Collection-cycle lever (days-based balance): Accounts Receivable = monthly Revenues / 30 x DSO. Day count (45 = 45 days). Drives the AR working-capital balance from the revenue flow rate.",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "days"
+      "itemType": "days",
+      "abstract": false,
+      "internalId": "rs-driver:DaysSalesOutstanding"
     },
     {
       "@id": "rs-driver:DaysPayableOutstanding",
+      "@type": "rs:Element",
       "label": "Days Payable Outstanding",
       "documentation": "Payment-cycle lever (days-based balance): Accounts Payable = monthly Cost of Revenue / 30 x DPO. Day count (30 = 30 days). COGS-based (the standard DPO definition) — Cost of Revenue is itself rule-driven in the cascade, so the base is always available at eval time.",
       "elementType": "concept",
       "periodType": "duration",
       "monetary": false,
-      "itemType": "days"
+      "itemType": "days",
+      "abstract": false,
+      "internalId": "rs-driver:DaysPayableOutstanding"
     },
     {
       "@id": "_:rs-driver-pres-arc-1",
