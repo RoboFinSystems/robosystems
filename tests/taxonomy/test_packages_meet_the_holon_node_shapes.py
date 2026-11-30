@@ -11,10 +11,10 @@ node may sit in.
 The packages are checked together, because one element is described across
 several of them (declared in ``rs-gaap``, labelled in ``rs-gaap-labels``).
 
-Two gaps are open and counted, so they can only shrink:
-
-- most elements do not state ``rs:itemType`` (the library never recorded it)
-- some arcs end at an element no package describes (mostly dimension members)
+One gap is open and counted, so it can only shrink: most elements do not
+state ``rs:itemType``. The library never recorded it, and the platform reads a
+missing item type as meaning something (a library concept that is not a text
+block), so filling it is a change of behaviour and not of format.
 """
 
 from __future__ import annotations
@@ -36,15 +36,12 @@ HOLON_SHAPES = Path(xbrlkit.__file__).parent / "holon" / "shapes"
 RS = Namespace(RS_VOCAB)
 HS = Namespace(f"{RS_VOCAB}shapes/")
 SH = Namespace("http://www.w3.org/ns/shacl#")
-XLINK = Namespace("http://www.w3.org/1999/xlink#")
 NODE_SHAPES = ("ElementShape", "StructureShape", "AssociationShape")
 
-# The open gaps: (shape, path) -> how many nodes fail today. A number here may
+# The open gap: (shape, path) -> how many nodes fail today. A number here may
 # go down, never up; delete the entry when it reaches zero.
 OPEN_GAPS: dict[tuple[str, URIRef], int] = {
   ("ElementShape", RS.itemType): 2397,
-  ("AssociationShape", XLINK["from"]): 70,
-  ("AssociationShape", XLINK.to): 59,
 }
 
 

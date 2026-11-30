@@ -126822,14 +126822,6 @@
       "arcrole": "http://xbrl.org/int/dim/arcrole/domain-member"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/8bc29ddf53752559",
-      "@type": "rs:Association",
-      "from": "rs-gaap:OilAndGasMember",
-      "to": "http://fasb.org/srt/2020-01-31#NaturalGasLiquidsReservesMember",
-      "associationType": "general-special",
-      "arcrole": "http://xbrl.org/int/dim/arcrole/domain-member"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/d251c3a0ca22ca08",
       "@type": "rs:Association",
       "from": "rs-gaap:OilAndGasMember",
