@@ -1,0 +1,167 @@
+"""Tests for the public vocabulary catalog builder, run over the real frameworks."""
+
+from __future__ import annotations
+
+import json
+from functools import cache
+from pathlib import Path
+
+from rdflib import RDF, RDFS, Graph
+
+from robosystems.scripts import publish_vocabulary as pv
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FRAMEWORKS = REPO_ROOT / "frameworks"
+ASSET_BASE = "https://assets.example.test/vocabulary/"
+
+
+@cache
+def _build() -> pv.Build:
+  build = pv.Build()
+  pv.build_vocabulary(FRAMEWORKS / "ontology" / pv.VOCAB_VERSION, build)
+  pv.build_packages(FRAMEWORKS, build, ASSET_BASE)
+  return build
+
+
+def _record(key: str) -> dict:
+  return json.loads(_build().files[key])
+
+
+def test_the_real_frameworks_build_without_errors() -> None:
+  assert _build().errors == []
+
+
+def test_every_declared_term_has_a_record_at_its_iri() -> None:
+  ontology = Graph().parse(FRAMEWORKS / "ontology" / "v1" / "ontology.ttl")
+  declared = {
+    str(s)[len(pv.VOCAB) :]
+    for kind in (RDFS.Class, RDF.Property)
+    for s in ontology.subjects(RDF.type, kind)
+    if str(s).startswith(pv.VOCAB)
+  }
+  published = {term["name"] for term in _build().terms}
+  assert published == declared
+  for name in declared:
+    assert _record(f"vocab/{name}.json")["iri"] == f"{pv.VOCAB}{name}"
+
+
+def test_a_term_says_what_it_is_and_which_part_it_belongs_to() -> None:
+  contribution = _record("vocab/Contribution.json")
+  assert contribution["kind"] == "class"
+  assert contribution["section"] == "Ledger"
+  assert contribution["subclass_of"] == ["prov:Collection"]
+  assert "substantiates" in contribution["properties"]
+
+  element = _record("vocab/element.json")
+  assert (element["kind"], element["domain"], element["range"]) == (
+    "property",
+    "rs:Fact",
+    "rs:Element",
+  )
+  assert _record("vocab/arcFrom.json")["deprecated"] is True
+  assert {t["section"] for t in _build().terms} == {
+    "Taxonomy",
+    "Packages",
+    "Report",
+    "Ledger",
+    "Retired",
+  }
+
+
+def test_the_ontology_files_are_published_as_kept() -> None:
+  for name in pv.ONTOLOGY_FILES:
+    source = (FRAMEWORKS / "ontology" / "v1" / name).read_bytes()
+    assert _build().files[f"vocab/v1/{name}"] == source
+
+
+def test_a_concept_record_sits_at_its_iri_path() -> None:
+  assets = _record("taxonomy/rs-gaap/v1/Assets.json")
+  assert assets["iri"] == "https://robosystems.ai/taxonomy/rs-gaap/v1/Assets"
+  assert assets["qname"] == "rs-gaap:Assets"
+  assert assets["package"] == "rs-gaap"
+  assert (assets["balance"], assets["period_type"]) == ("debit", "instant")
+  assert assets["label"] == "Assets"
+  assert assets["references"], "references come from the references package"
+  assert any(label["role"] == "total" for label in assets["labels"])
+
+  components = [
+    r["element"]["qname"]
+    for r in assets["relations"]
+    if r["type"] == "calculation" and r["end"] == "to"
+  ]
+  assert "rs-gaap:AssetsCurrent" in components
+  linked = next(
+    r["element"]
+    for r in assets["relations"]
+    if r["element"]["qname"] == "rs-gaap:AssetsCurrent"
+  )
+  assert linked["path"] == "taxonomy/rs-gaap/v1/AssetsCurrent"
+  assert f"{linked['path']}.json" in _build().files
+
+
+def test_only_our_own_iris_get_a_record() -> None:
+  records = [
+    key
+    for key in _build().files
+    if key.endswith(".json") and not key.startswith("vocab/")
+  ]
+  assert records
+  assert all(key.startswith("taxonomy/") for key in records)
+  # fac and cm concepts are named on other domains: in their package, no record.
+  assert not any("xbrlsite" in key or "seattlemethod" in key for key in records)
+  assert "packages/fac/v1/taxonomy.jsonld" in _build().files
+
+
+def test_each_namespace_lists_its_concepts() -> None:
+  namespaces = {n["path"]: n for n in _build().namespaces}
+  assert "taxonomy/rs-gaap/v1" in namespaces
+  listing = _record("taxonomy/rs-gaap/v1/index.json")
+  assert len(listing["concepts"]) == namespaces["taxonomy/rs-gaap/v1"]["concepts"]
+  for concept in listing["concepts"]:
+    assert f"taxonomy/rs-gaap/v1/{concept['name']}.json" in _build().files
+
+
+def test_every_package_is_published_and_counted() -> None:
+  sources = sorted(FRAMEWORKS.rglob("taxonomy.jsonld"))
+  assert len(_build().packages) == len(sources)
+  core = next(p for p in _build().packages if p["standard"] == "rs-gaap")
+  assert core["elements"] > 2000
+  assert core["file"] == f"{ASSET_BASE}packages/rs-gaap/v1/taxonomy.jsonld"
+
+
+def test_the_digest_follows_the_content(tmp_path: Path) -> None:
+  build = _build()
+  index = pv.catalog(build, ASSET_BASE)
+  assert index == pv.catalog(build, ASSET_BASE)
+
+  changed = pv.Build(
+    files={**build.files, "vocab/Fact.json": b"{}"},
+    terms=build.terms,
+    packages=build.packages,
+    namespaces=build.namespaces,
+  )
+  assert pv.catalog(changed, ASSET_BASE)["digest"] != index["digest"]
+
+  pv.write_output(tmp_path / "out", index, {"vocab/v1/ontology.ttl": b"x"})
+  written = json.loads((tmp_path / "out" / "index.json").read_text())
+  assert written["digest"] == index["digest"]
+  assert written["vocabulary"]["iri"] == "https://robosystems.ai/vocab/v1"
+  assert written["vocabulary"]["files"]["ontology.ttl"] == (
+    f"{ASSET_BASE}vocab/v1/ontology.ttl"
+  )
+
+
+def test_the_cli_writes_a_catalog(tmp_path: Path) -> None:
+  out = tmp_path / "vocabulary"
+  code = pv.main(
+    ["--frameworks", str(FRAMEWORKS), "--out", str(out), "--asset-base", ASSET_BASE]
+  )
+  assert code == 0
+  assert json.loads((out / "index.json").read_text())["schema_version"] == 1
+  assert (out / "vocab" / "v1" / "ontology.ttl").is_file()
+
+
+def test_a_missing_ontology_file_fails_the_build(tmp_path: Path) -> None:
+  build = pv.Build()
+  pv.build_vocabulary(tmp_path, build)
+  assert build.errors and "ontology.ttl" in build.errors[0]
