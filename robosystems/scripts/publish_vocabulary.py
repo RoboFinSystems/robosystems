@@ -17,7 +17,7 @@ lookup. Only IRIs under ``https://robosystems.ai/`` get a record: an ``fac`` or
 ``cm`` concept is named on someone else's domain and is listed in its package
 alone.
 
-``digest`` hashes the whole output, so the Publish Docs workflow skips the upload when
+``digest`` hashes the whole output, so the Publish Docs workflow's vocabulary job skips the upload when
 nothing changed.
 
 Usage:
@@ -67,6 +67,15 @@ class Build:
   packages: list[dict[str, object]] = field(default_factory=list)
   namespaces: list[dict[str, object]] = field(default_factory=list)
   errors: list[str] = field(default_factory=list)
+
+  def add(self, key: str, content: bytes) -> None:
+    """Record one output file. Two things that claim the same key is an error:
+    a concept named ``index`` would otherwise be overwritten by its namespace's
+    listing, silently."""
+    if key in self.files:
+      self.errors.append(f"two outputs claim {key}")
+      return
+    self.files[key] = content
 
 
 def _json(record: object) -> bytes:
@@ -118,7 +127,7 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
     if not path.is_file():
       build.errors.append(f"missing {path}")
       return
-    build.files[f"vocab/{VOCAB_VERSION}/{name}"] = path.read_bytes()
+    build.add(f"vocab/{VOCAB_VERSION}/{name}", path.read_bytes())
 
   text = (ontology_dir / "ontology.ttl").read_text(encoding="utf-8")
   graph = Graph().parse(data=text, format="turtle")
@@ -159,7 +168,7 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
       ),
       "properties": sorted(used_by.get(name, [])) if kind == "class" else [],
     }
-    build.files[f"vocab/{name}.json"] = _json(record)
+    build.add(f"vocab/{name}.json", _json(record))
     build.terms.append(
       {
         key: record[key]
@@ -244,7 +253,7 @@ def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
     standard = str(document.get("standard") or path.parts[-3])
     version = str(document.get("version") or path.parts[-2])
     key = f"packages/{standard}/{version}/taxonomy.jsonld"
-    build.files[key] = path.read_bytes()
+    build.add(key, path.read_bytes())
     graph = _load(path)
     elements = set(graph.subjects(RDF.type, RS.Element))
     for element in elements:
@@ -317,7 +326,7 @@ def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
       ),
       "relations": sorted(relations.get(element, []), key=_sort_key),
     }
-    build.files[f"{path}.json"] = _json(record)
+    build.add(f"{path}.json", _json(record))
     by_namespace[namespace_path].append(
       {
         "name": local,
@@ -330,8 +339,9 @@ def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
 
   for namespace_path, concepts in sorted(by_namespace.items()):
     listing = sorted(concepts, key=lambda c: str(c["name"]))
-    build.files[f"{namespace_path}/index.json"] = _json(
-      {"namespace": f"{SITE}{namespace_path}/", "concepts": listing}
+    build.add(
+      f"{namespace_path}/index.json",
+      _json({"namespace": f"{SITE}{namespace_path}/", "concepts": listing}),
     )
     build.namespaces.append(
       {

@@ -161,6 +161,14 @@ def test_the_cli_writes_a_catalog(tmp_path: Path) -> None:
   assert (out / "vocab" / "v1" / "ontology.ttl").is_file()
 
 
+def test_two_outputs_claiming_one_key_fail_the_build() -> None:
+  build = pv.Build()
+  build.add("taxonomy/x/v1/index.json", b"a concept named index")
+  build.add("taxonomy/x/v1/index.json", b"the namespace listing")
+  assert build.errors == ["two outputs claim taxonomy/x/v1/index.json"]
+  assert build.files["taxonomy/x/v1/index.json"] == b"a concept named index"
+
+
 def test_a_missing_ontology_file_fails_the_build(tmp_path: Path) -> None:
   build = pv.Build()
   pv.build_vocabulary(tmp_path, build)
