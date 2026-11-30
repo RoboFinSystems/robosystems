@@ -51,6 +51,8 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "webauthn"
         update-types: ["version-update:semver-major"]
+      - dependency-name: "python-ulid"
+        update-types: ["version-update:semver-major"]
       # hold: 2.1 changes the default postgresql:// driver to psycopg 3 (see pyproject)
       - dependency-name: "sqlalchemy"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
