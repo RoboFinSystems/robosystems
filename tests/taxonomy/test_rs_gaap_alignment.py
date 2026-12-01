@@ -46,7 +46,7 @@ def network_rows() -> dict[str, set[str]]:
   for a in _graph("rs-gaap-presentation"):
     role = a.get("role") or ""
     if role.startswith(PRES_ROLE):
-      rows[role.removeprefix(PRES_ROLE)].add(_qname(a["to"]))
+      rows[role.removeprefix(PRES_ROLE)] |= {_qname(a["from"]), _qname(a["to"])}
   return rows
 
 
@@ -80,3 +80,48 @@ def test_every_cash_flow_presents_the_added_lines(network, network_rows):
     "rs-gaap:ProceedsFromPaymentsForOtherFinancingActivities",
     "rs-gaap:PaymentsForProceedsFromOtherInvestingActivities",
   } <= network_rows[network]
+
+
+# -- rs-gaap-placements: the home of each concept no Style presents ---------
+
+PLACEMENT_KINDS = {
+  f"https://robosystems.ai/arcrole/placement-{kind}"
+  for kind in ("option", "breakdown", "section")
+}
+SECTION_SUBTOTALS = {
+  "rs-gaap:NetCashProvidedByUsedInFinancingActivities",
+  "rs-gaap:NetCashProvidedByUsedInInvestingActivities",
+  "rs-gaap:NetCashProvidedByUsedInOperatingActivities",
+  "rs-gaap:OperatingExpenses",
+}
+
+
+@pytest.fixture(scope="module")
+def placements() -> list[dict]:
+  return _graph("rs-gaap-placements")
+
+
+def test_placements_are_not_seeded() -> None:
+  manifest = json.loads((framework_root("rs-gaap") / "v1.json").read_text())
+  standards = {p["standard"] for p in manifest["packages"]}
+  assert "rs-gaap-placements" not in standards
+
+
+def test_each_concept_is_placed_once_by_a_placement_arc(placements) -> None:
+  targets = [_qname(a["to"]) for a in placements]
+  assert len(targets) == len(set(targets))
+  assert {a["arcrole"] for a in placements} <= PLACEMENT_KINDS
+  assert {a["associationType"] for a in placements} == {"definition"}
+
+
+def test_every_anchor_is_a_style_row_or_a_section_subtotal(
+  placements, network_rows
+) -> None:
+  style_rows = set().union(*network_rows.values())
+  anchors = {_qname(a["from"]) for a in placements}
+  assert anchors <= style_rows | SECTION_SUBTOTALS
+
+
+def test_no_style_row_is_also_placed(placements, network_rows) -> None:
+  style_rows = set().union(*network_rows.values())
+  assert not {_qname(a["to"]) for a in placements} & style_rows
