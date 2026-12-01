@@ -343,3 +343,65 @@ class TestRouting:
     assert SONNET.provider is ModelProvider.ANTHROPIC
     assert SONNET.pricing_key == "anthropic_claude_5_sonnet"
     assert SONNET.supports_effort is True
+
+
+class TestRealSDK:
+  """Through the installed SDK, over a mocked transport: the fake above
+  accepts any keyword, so only this catches a parameter the SDK dropped."""
+
+  @staticmethod
+  def _sdk_over(seen: list[dict]):
+    import json
+
+    import httpx2  # the SDK's own HTTP client since anthropic 2.x
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+      seen.append(json.loads(request.content))
+      return httpx2.Response(
+        200,
+        json={
+          "id": "msg_1",
+          "type": "message",
+          "role": "assistant",
+          "model": "claude-sonnet-4-6",
+          "content": [{"type": "text", "text": "hello"}],
+          "stop_reason": "end_turn",
+          "stop_sequence": None,
+          "usage": {"input_tokens": 10, "output_tokens": 5},
+        },
+      )
+
+    real = anthropic.AsyncAnthropic
+
+    def factory(**kwargs):
+      return real(
+        **kwargs,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)),
+      )
+
+    return factory
+
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize("spec", [SONNET, SONNET_4_6], ids=["5.5", "4.6"])
+  async def test_every_row_calls_the_installed_sdk(self, spec):
+    seen: list[dict] = []
+    with patch.object(anthropic_api.anthropic, "AsyncAnthropic", self._sdk_over(seen)):
+      response = await AnthropicAPIClient("sk-test").create_message(
+        spec, [AIMessage("user", "hi")], "be brief", 100, 0.7, None, False, "low"
+      )
+
+    assert response.content == "hello"
+    body = seen[0]
+    assert body["model"] == spec.model_id
+    if spec.accepts_sampling_params:
+      assert body["temperature"] == 0.7
+    else:
+      assert "temperature" not in body
+
+  def test_a_field_the_sdk_does_not_name_rides_in_extra_body(self):
+    kwargs = anthropic_api.sdk_create_kwargs(
+      {"model": "m", "max_tokens": 1, "messages": [], "temperature": 0.2}
+    )
+    assert "temperature" not in kwargs
+    assert kwargs["extra_body"] == {"temperature": 0.2}
+    assert kwargs["model"] == "m"
