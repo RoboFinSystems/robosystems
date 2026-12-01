@@ -59529,6 +59529,180 @@
           "@value": "rs-gaap:StatementOfCashFlowsAbstract"
         }
       ]
+    },
+    {
+      "@id": "rs-gaap:OperatingLeaseLiabilityCurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Operating Lease, Liability, Current",
+          "@language": "en"
+        }
+      ],
+      "rdfs:comment": [
+        {
+          "@value": "Present value of lessee's discounted obligation for lease payments from operating lease, classified as current.",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:OperatingLeaseLiabilityCurrent"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:InterestExpenseNonoperating",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Interest Expense, Nonoperating",
+          "@language": "en"
+        }
+      ],
+      "rdfs:comment": [
+        {
+          "@value": "Amount of interest expense classified as nonoperating.",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:InterestExpenseNonoperating"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Noncontrolling Interest, Decrease from Deconsolidation",
+          "@language": "en"
+        }
+      ],
+      "rdfs:comment": [
+        {
+          "@value": "The amount of the reduction or elimination during the period of a noncontrolling interest resulting from the parent's loss of control and deconsolidation of the entity in which one or more outside parties had a noncontrolling interest.",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation"
+        }
+      ]
     }
   ]
 }

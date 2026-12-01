@@ -11286,6 +11286,34 @@
           "@id": "trait:operatingNonoperating/operating"
         }
       ]
+    },
+    {
+      "@id": "rs-gaap:OperatingLeaseLiabilityCurrent",
+      "https://robosystems.ai/vocab/hasTrait": [
+        {
+          "@id": "trait:elementsOfFinancialStatements/liability"
+        },
+        {
+          "@id": "trait:leaseType/operatingLease"
+        },
+        {
+          "@id": "trait:liquidity/current"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:InterestExpenseNonoperating",
+      "https://robosystems.ai/vocab/hasTrait": [
+        {
+          "@id": "trait:elementsOfFinancialStatements/expense"
+        },
+        {
+          "@id": "trait:flowClassification/outflow"
+        },
+        {
+          "@id": "trait:operatingNonoperating/nonoperating"
+        }
+      ]
     }
   ]
 }

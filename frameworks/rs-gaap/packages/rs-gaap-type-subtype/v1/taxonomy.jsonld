@@ -8129,6 +8129,22 @@
       "to": "rs-gaap:UnusualOrInfrequentItemInsuranceProceeds",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
+    },
+    {
+      "@id": "https://robosystems.ai/vocab/association/70600307f15ec749",
+      "@type": "rs:Association",
+      "from": "rs-gaap:LiabilitiesCurrentAbstract",
+      "to": "rs-gaap:OperatingLeaseLiabilityCurrent",
+      "associationType": "general-special",
+      "arcrole": "http://xbrl.org/int/dim/arcrole/domain-member"
+    },
+    {
+      "@id": "https://robosystems.ai/vocab/association/6431ec2d23d31723",
+      "@type": "rs:Association",
+      "from": "rs-gaap:InterestExpense",
+      "to": "rs-gaap:InterestExpenseNonoperating",
+      "associationType": "general-special",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     }
   ]
 }

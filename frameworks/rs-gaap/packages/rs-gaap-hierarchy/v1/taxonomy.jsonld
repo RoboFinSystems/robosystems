@@ -2673,6 +2673,14 @@
       "to": "rs-gaap:SalesAndExciseTaxPayableCurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
+    },
+    {
+      "@id": "https://robosystems.ai/vocab/association/3971c176b7ae85f5",
+      "@type": "rs:Association",
+      "from": "rs-gaap:LiabilitiesCurrent",
+      "to": "rs-gaap:OperatingLeaseLiabilityCurrent",
+      "associationType": "general-special",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     }
   ]
 }

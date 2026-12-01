@@ -34600,6 +34600,165 @@
           "@value": "ASC"
         }
       ]
+    },
+    {
+      "@id": "_:N16e36459970c4efbbc92da0186d619b4",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=210; SubTopic=10; Section=45; Paragraph=8; Subparagraph=(c); URI=https://asc.fasb.org/1943274/2147483467/210-10-45-8"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "_:Ne9cd52af86ac44a88087d676d896aba2",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=842; SubTopic=20; Section=45; Paragraph=1; Subparagraph=(b); URI=https://asc.fasb.org/1943274/2147479041/842-20-45-1"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:OperatingLeaseLiabilityCurrent",
+      "http://purl.org/dc/terms/references": [
+        {
+          "@id": "_:N16e36459970c4efbbc92da0186d619b4"
+        },
+        {
+          "@id": "_:Ne9cd52af86ac44a88087d676d896aba2"
+        }
+      ]
+    },
+    {
+      "@id": "_:N0f955682cb2443179b254871745b3875",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=280; SubTopic=10; Section=50; Paragraph=22; Subparagraph=(d); URI=https://asc.fasb.org/1943274/2147482810/280-10-50-22"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "_:N63ad15605fa843f39bb31a03b91a4558",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=220; SubTopic=40; Section=55; Paragraph=4; URI=https://asc.fasb.org/1943274/2147476153/220-40-55-4"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "_:N8facba7202b04b37ae2810ad1264afbe",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=220; SubTopic=40; Section=55; Paragraph=14; URI=https://asc.fasb.org/1943274/2147476153/220-40-55-14"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "_:N78d6d24509ad41e38ff0536b66e2a974",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=220; SubTopic=10; Section=S99; Paragraph=2; Subparagraph=(SX 210.5-03); URI=https://asc.fasb.org/1943274/2147483621/220-10-S99-2"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:InterestExpenseNonoperating",
+      "http://purl.org/dc/terms/references": [
+        {
+          "@id": "_:N0f955682cb2443179b254871745b3875"
+        },
+        {
+          "@id": "_:N63ad15605fa843f39bb31a03b91a4558"
+        },
+        {
+          "@id": "_:N8facba7202b04b37ae2810ad1264afbe"
+        },
+        {
+          "@id": "_:N78d6d24509ad41e38ff0536b66e2a974"
+        }
+      ]
+    },
+    {
+      "@id": "_:N1e817edc262f4173ac218425d1af99e4",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=505; SubTopic=10; Section=S99; Paragraph=1; Subparagraph=(SX 210.3-04); URI=https://asc.fasb.org/1943274/2147480008/505-10-S99-1"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "_:Nc57b7425e7c24e908269f4de88c0a172",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=505; SubTopic=10; Section=S50; Paragraph=1; URI=https://asc.fasb.org/1943274/2147480070/505-10-S50-1"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "_:N88c15d3d712e4b53aaf12cb7e6b532ad",
+      "https://robosystems.ai/vocab/citation": [
+        {
+          "@value": "Publisher=FASB; Name=Accounting Standards Codification; Topic=810; SubTopic=10; Section=50; Paragraph=1A; Subparagraph=(c)(2); URI=https://asc.fasb.org/1943274/2147481203/810-10-50-1A"
+        }
+      ],
+      "https://robosystems.ai/vocab/refType": [
+        {
+          "@value": "ASC"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation",
+      "http://purl.org/dc/terms/references": [
+        {
+          "@id": "_:N1e817edc262f4173ac218425d1af99e4"
+        },
+        {
+          "@id": "_:Nc57b7425e7c24e908269f4de88c0a172"
+        },
+        {
+          "@id": "_:N88c15d3d712e4b53aaf12cb7e6b532ad"
+        }
+      ]
     }
   ]
 }
