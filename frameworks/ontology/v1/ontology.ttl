@@ -243,15 +243,6 @@ rs:negatedPeriodEnd a rdf:Property ; rdfs:label "negated period end" ; rdfs:comm
 # a holon does not carry.
 #################################################################
 
-rs:classification a rdf:Property ;
-  rdfs:label "classification" ;
-  rdfs:comment "A coarse class a package states on an element directly: asset, inflow, outflow." ;
-  rdfs:range xsd:string .
-
-rs:classifiedAs a rdf:Property ;
-  rdfs:label "classified as" ;
-  rdfs:comment "Links an element to a classification it falls under. Bound in the context; no shipped package writes it." .
-
 rs:statementContext a rdf:Property ;
   rdfs:label "statement context" ;
   rdfs:comment "The statement an element belongs to by nature: balance_sheet, income_statement, cash_flow, equity_changes, disclosure, analysis, metadata." ;
@@ -270,11 +261,6 @@ rs:deprecated a rdf:Property ;
 rs:replacedBy a rdf:Property ;
   rdfs:label "replaced by" ;
   rdfs:comment "The element to use in place of a deprecated one." .
-
-rs:orphan2026 a rdf:Property ;
-  rdfs:label "orphan 2026" ;
-  rdfs:comment "A curation flag carried on some rs-gaap elements. Recorded in the package; no platform code reads it." ;
-  rdfs:range xsd:boolean .
 
 rs:secType a rdf:Property ;
   rdfs:label "SEC type" ;
@@ -353,22 +339,6 @@ rs:reportingStyleComposesDisclosure a rdf:Property ;
 rs:conceptArrangementPatternRequiresConcept a rdf:Property ;
   rdfs:label "concept arrangement pattern requires concept" ;
   rdfs:comment "A concept a disclosure's arrangement pattern must contain, such as the total of a roll up." .
-
-rs:disclosureRequiresConcept a rdf:Property ;
-  rdfs:label "disclosure requires concept" ;
-  rdfs:comment "A concept a disclosure must report. Bound in the context; no shipped package writes it." .
-
-rs:disclosureRequiresHypercube a rdf:Property ;
-  rdfs:label "disclosure requires hypercube" ;
-  rdfs:comment "A hypercube a disclosure must be reported in. Bound in the context; no shipped package writes it." .
-
-rs:disclosureEquivalentTextblock a rdf:Property ;
-  rdfs:label "disclosure equivalent text block" ;
-  rdfs:comment "The text-block concept that reports the same disclosure as prose. Bound in the context; no shipped package writes it." .
-
-rs:disclosureAllowedAlternativeDisclosure a rdf:Property ;
-  rdfs:label "disclosure allowed alternative disclosure" ;
-  rdfs:comment "A disclosure that may be reported in place of this one. Bound in the context; no shipped package writes it." .
 
 # Reporting styles: which networks make up the statements for one kind
 # of reporter.
@@ -1034,33 +1004,6 @@ rs:parentEntity a rdf:Property ;
   rdfs:label "parent entity" ;
   rdfs:comment "The entity that owns this one in the group." ;
   rdfs:domain rs:LedgerEntity ; rdfs:range rs:LedgerEntity .
-
-
-#################################################################
-# Retired terms. No document may use them: shapes.ttl here and the
-# holon's shapes in xbrlkit reject each one. They are declared so the
-# namespace says what became of them.
-#################################################################
-
-rs:arcFrom a rdf:Property ; owl:deprecated true ;
-  rdfs:label "arc from (retired)" ;
-  rdfs:comment "Retired, with rs:arcTo. An arc is an rs:Association with xlink:from and xlink:to." .
-
-rs:summationOf a rdf:Property ; owl:deprecated true ;
-  rdfs:label "summation of (retired)" ;
-  rdfs:comment "Retired. A calculation arc is an rs:Association with the summation-item arc role and link:weight." .
-
-rs:parent a rdf:Property ; owl:deprecated true ;
-  rdfs:label "parent (retired)" ;
-  rdfs:comment "Retired. A presentation arc is an rs:Association with the parent-child arc role." .
-
-rs:generalOf a rdf:Property ; owl:deprecated true ;
-  rdfs:label "general of (retired)" ;
-  rdfs:comment "Retired. A definition arc is an rs:Association." .
-
-rs:dimensionOf a rdf:Property ; owl:deprecated true ;
-  rdfs:label "dimension of (retired)" ;
-  rdfs:comment "Retired. A definition arc is an rs:Association." .
 
 
 #################################################################

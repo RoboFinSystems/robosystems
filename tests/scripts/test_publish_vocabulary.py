@@ -58,13 +58,12 @@ def test_a_term_says_what_it_is_and_which_part_it_belongs_to() -> None:
     "rs:Fact",
     "rs:Element",
   )
-  assert _record("vocab/arcFrom.json")["deprecated"] is True
+  assert element["deprecated"] is False
   assert {t["section"] for t in _build().terms} == {
     "Taxonomy",
     "Packages",
     "Report",
     "Ledger",
-    "Retired",
   }
 
 

@@ -28,9 +28,6 @@
     "dei": "http://xbrl.sec.gov/dei/",
     "cm-roles": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/",
     "rs": "https://robosystems.ai/vocab/",
-    "classification": {
-      "@id": "https://robosystems.ai/vocab/classification"
-    },
     "statementContext": {
       "@id": "https://robosystems.ai/vocab/statementContext"
     },
@@ -218,10 +215,6 @@
     "category": {
       "@id": "https://robosystems.ai/vocab/category"
     },
-    "classifiedAs": {
-      "@id": "https://robosystems.ai/vocab/classifiedAs",
-      "@type": "@id"
-    },
     "deprecated": {
       "@id": "https://robosystems.ai/vocab/deprecated",
       "@type": "xsd:boolean"
@@ -229,10 +222,6 @@
     "replacedBy": {
       "@id": "https://robosystems.ai/vocab/replacedBy",
       "@type": "@id"
-    },
-    "orphan2026": {
-      "@id": "https://robosystems.ai/vocab/orphan2026",
-      "@type": "xsd:boolean"
     },
     "identifier": {
       "@id": "https://robosystems.ai/vocab/identifier"
@@ -254,28 +243,12 @@
       "@id": "https://robosystems.ai/vocab/conceptArrangementPatternRequiresConcept",
       "@type": "@id"
     },
-    "disclosureRequiresHypercube": {
-      "@id": "https://robosystems.ai/vocab/disclosureRequiresHypercube",
-      "@type": "@id"
-    },
-    "disclosureRequiresConcept": {
-      "@id": "https://robosystems.ai/vocab/disclosureRequiresConcept",
-      "@type": "@id"
-    },
-    "disclosureEquivalentTextblock": {
-      "@id": "https://robosystems.ai/vocab/disclosureEquivalentTextblock",
-      "@type": "@id"
-    },
     "financialReportRequiresDisclosure": {
       "@id": "https://robosystems.ai/vocab/financialReportRequiresDisclosure",
       "@type": "@id"
     },
     "financialReportPossibleDisclosure": {
       "@id": "https://robosystems.ai/vocab/financialReportPossibleDisclosure",
-      "@type": "@id"
-    },
-    "disclosureAllowedAlternativeDisclosure": {
-      "@id": "https://robosystems.ai/vocab/disclosureAllowedAlternativeDisclosure",
       "@type": "@id"
     },
     "reportingStyleComposesDisclosure": {
@@ -851,12 +824,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Accounts Payable, Related Parties, Current",
@@ -907,12 +874,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -1373,12 +1334,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Accounts Receivable, Related Parties, Current",
@@ -1429,12 +1384,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -4423,11 +4372,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -4498,12 +4442,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -4846,12 +4784,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -5929,11 +5861,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -7270,11 +7197,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -7391,11 +7313,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -7461,11 +7378,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -7540,12 +7452,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Asset Management Fees (Deprecated 2018-01-31)",
@@ -7585,11 +7491,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -7654,11 +7555,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -8841,11 +8737,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -8902,11 +8793,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -10248,12 +10134,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cargo and Freight Revenue (Deprecated 2018-01-31)",
@@ -10538,12 +10418,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cash and Cash Equivalents, Period Increase (Decrease)",
@@ -10594,12 +10468,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -11060,12 +10928,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cash, Period Increase (Decrease)",
@@ -11459,11 +11321,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -11509,11 +11366,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -11574,11 +11426,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -11635,11 +11482,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -11772,12 +11614,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Clearing Fees Revenue (Deprecated 2018-01-31)",
@@ -11814,11 +11650,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -11891,12 +11722,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -12094,11 +11919,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -13352,11 +13172,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -13603,12 +13418,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Construction Materials Revenue (Deprecated 2018-01-31)",
@@ -13645,11 +13454,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -14241,12 +14045,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Contract Revenue Cost (Deprecated 2018-01-31)",
@@ -14688,12 +14486,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -15415,11 +15207,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -15536,11 +15323,6 @@
           "@value": "debit"
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "outflow"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "concept"
@@ -15611,12 +15393,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -15903,12 +15679,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cost of Goods Sold (Deprecated 2018-01-31)",
@@ -15959,12 +15729,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -16019,12 +15783,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cost of Goods Sold, Electric (Deprecated 2018-01-31)",
@@ -16075,12 +15833,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -16135,12 +15887,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cost of Goods Sold, Oil and Gas (Deprecated 2018-01-31)",
@@ -16193,12 +15939,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cost of Merchandise Sales, Buying and Occupancy Costs (Deprecated 2019-01-31)",
@@ -16249,12 +15989,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -16367,12 +16101,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cost of Real Estate Revenue (Deprecated 2018-01-31)",
@@ -16423,12 +16151,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -16541,12 +16263,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cost of Services (Deprecated 2018-01-31)",
@@ -16599,12 +16315,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Cost of Services, Excluding Depreciation, Depletion, and Amortization (Deprecated 2019-01-31)",
@@ -16655,12 +16365,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -16875,11 +16579,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -16996,11 +16695,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -17057,11 +16751,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -17270,11 +16959,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -17333,11 +17017,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -17394,11 +17073,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -17966,11 +17640,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -18245,11 +17914,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -18306,11 +17970,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -18371,11 +18030,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -18427,11 +18081,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -18487,11 +18136,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -18537,11 +18181,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -18595,11 +18234,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -22084,11 +21718,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -23309,12 +22938,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -25849,11 +25472,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -26026,11 +25644,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -26564,12 +26177,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due from Affiliate, Current",
@@ -26620,12 +26227,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -26738,12 +26339,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due from Employees, Current",
@@ -26794,12 +26389,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -26854,12 +26443,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due from Joint Ventures, Current",
@@ -26910,12 +26493,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -26970,12 +26547,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due from Officers or Stockholders, Current",
@@ -27026,12 +26597,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -27086,12 +26651,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due from Other Related Parties, Current",
@@ -27142,12 +26701,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -27202,12 +26755,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due from Related Parties",
@@ -27258,12 +26805,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -27318,12 +26859,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due from Related Parties, Noncurrent",
@@ -27374,12 +26909,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -27434,12 +26963,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due to Affiliate, Noncurrent",
@@ -27490,12 +27013,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -27550,12 +27067,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due to Employees, Noncurrent",
@@ -27606,12 +27117,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -27666,12 +27171,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due to Officers or Stockholders, Noncurrent",
@@ -27722,12 +27221,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -27782,12 +27275,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due to Other Related Parties, Noncurrent",
@@ -27840,12 +27327,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Due to Related Parties, Current",
@@ -27896,12 +27377,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -28072,12 +27547,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Effect of Exchange Rate on Cash",
@@ -28128,12 +27597,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -28188,12 +27651,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Effect of Exchange Rate on Cash and Cash Equivalents, Continuing Operations",
@@ -28244,12 +27701,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -28478,12 +27929,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Effect of Exchange Rate on Cash, Continuing Operations",
@@ -28647,12 +28092,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Electric Domestic Regulated Revenue (Deprecated 2018-01-31)",
@@ -28758,12 +28197,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Electric Revenue (Deprecated 2018-01-31)",
@@ -28814,12 +28247,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -28874,12 +28301,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Electrical Transmission and Distribution Revenue (Deprecated 2018-01-31)",
@@ -28916,11 +28337,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -28981,11 +28397,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -29044,11 +28455,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -29105,11 +28511,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -29400,11 +28801,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -30330,11 +29726,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -30803,12 +30194,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Equity Method Investment, Summarized Financial Information, Net Income (Loss) (Deprecated 2020-01-31)",
@@ -31027,11 +30412,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -31270,12 +30650,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Excess Tax Benefit from Share-based Compensation, Financing Activities",
@@ -31326,12 +30700,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -31671,12 +31039,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Exploration Expense, Mining (Deprecated 2018-01-31)",
@@ -31887,11 +31249,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -32115,11 +31472,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -32532,12 +31884,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Fees and Commissions (Deprecated 2018-01-31)",
@@ -32574,11 +31920,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -33045,11 +32386,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -33106,11 +32442,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -33185,12 +32516,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Financial Services Costs (Deprecated 2018-01-31)",
@@ -33241,12 +32566,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -34504,12 +33823,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Food and Beverage Revenue (Deprecated 2018-01-31)",
@@ -34987,11 +34300,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -35062,12 +34370,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -35166,11 +34468,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -35227,11 +34524,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -35304,12 +34596,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -36280,12 +35566,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -37384,12 +36664,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Gain (Loss) on Sale of Properties, Net of Applicable Income Taxes (Deprecated 2020-01-31)",
@@ -38486,12 +37760,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Gains (Losses) on Recourse Debt",
@@ -38834,12 +38102,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Gas Domestic Regulated Revenue (Deprecated 2018-01-31)",
@@ -38890,12 +38152,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -39110,11 +38366,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -39289,11 +38540,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -39364,12 +38610,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -39748,11 +38988,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -40038,11 +39273,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -40113,12 +39343,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -40231,12 +39455,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Health Care Organization, Revenue (Deprecated 2018-01-31)",
@@ -40333,11 +39551,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -40394,11 +39607,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -40459,11 +39667,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -40520,11 +39723,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -41135,11 +40333,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -41210,12 +40403,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -42241,12 +41428,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Income (Loss) from Operations before Extraordinary Items (Deprecated 2019-01-31)",
@@ -43192,12 +42373,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -59719,12 +58894,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Interest Expense, Related Party",
@@ -61109,12 +60278,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -63561,11 +62724,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -63638,12 +62796,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Investment Advisory, Management and Administrative Fees (Deprecated 2018-01-31)",
@@ -63680,11 +62832,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -64381,11 +63528,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -65207,12 +64349,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -66068,12 +65204,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Liabilities and Partners' Capital",
@@ -66844,11 +65974,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -66905,11 +66030,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -66984,12 +66104,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "License and Services Revenue (Deprecated 2018-01-31)",
@@ -67040,12 +66154,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -69392,11 +68500,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -69803,11 +68906,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -69864,11 +68962,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -69929,11 +69022,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -69990,11 +69078,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -70818,12 +69901,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Membership Dues Revenue, On-going (Deprecated 2018-01-31)",
@@ -70920,11 +69997,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -70981,11 +70053,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -71394,11 +70461,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -71626,11 +70688,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -71689,11 +70746,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -71750,11 +70802,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -71829,12 +70876,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Natural Gas Production Revenue (Deprecated 2018-01-31)",
@@ -71871,11 +70912,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -71934,11 +70970,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -72926,12 +71957,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Net Interest Income (Loss) After Provision for Loan Losses",
@@ -73147,11 +72172,6 @@
       "balance": [
         {
           "@value": "debit"
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "outflow"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -74017,11 +73037,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -74669,12 +73684,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Notes Payable, Related Parties, Current",
@@ -74725,12 +73734,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -74901,12 +73904,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Notes Receivable, Related Parties, Current",
@@ -74957,12 +73954,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -75177,11 +74168,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -75238,11 +74224,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -75419,11 +74400,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -75480,11 +74456,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -76009,11 +74980,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -76070,11 +75036,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -76193,11 +75154,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -76268,12 +75224,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -76386,12 +75336,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Oil and Gas Sales Revenue (Deprecated 2018-01-31)",
@@ -76428,11 +75372,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -77999,11 +76938,6 @@
           "@value": "credit"
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "inflow"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "concept"
@@ -78079,11 +77013,6 @@
           "@value": "credit"
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "inflow"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "concept"
@@ -78154,11 +77083,6 @@
       "balance": [
         {
           "@value": "credit"
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "inflow"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -78234,11 +77158,6 @@
       "balance": [
         {
           "@value": "credit"
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "inflow"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -82232,12 +81151,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Other Revenue, Net (Deprecated 2018-01-31)",
@@ -82730,11 +81643,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -83090,12 +81998,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -93050,11 +91952,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -107289,12 +106186,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Provision for Lease Losses",
@@ -108526,11 +107417,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -108717,12 +107603,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -109227,11 +108107,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -109288,11 +108163,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -109356,11 +108226,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -109420,11 +108285,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -109613,12 +108473,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -110074,12 +108928,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Refining and Marketing Costs (Deprecated 2018-01-31)",
@@ -110130,12 +108978,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -110594,12 +109436,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -112964,12 +111800,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Research and Development in Process",
@@ -113694,11 +112524,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -114351,12 +113176,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Retail Revenue (Deprecated 2018-01-31)",
@@ -114673,11 +113492,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -115027,12 +113841,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Revenue from Enrollment and Registration Fees, Excluding Hospitality Enterprises (Deprecated 2018-01-31)",
@@ -115083,12 +113891,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -115143,12 +113945,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Revenue from Hotels (Deprecated 2018-01-31)",
@@ -115199,12 +113995,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -115259,12 +114049,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Revenue from Related Parties",
@@ -115315,12 +114099,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -115375,12 +114153,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Revenue, Oil and Gas Services (Deprecated 2018-01-31)",
@@ -115433,12 +114205,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Revenue Other Manufactured Products (Deprecated 2018-01-31)",
@@ -115489,12 +114255,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -115837,12 +114597,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -116351,12 +115105,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Sales of Oil and Gas Prospects (Deprecated 2018-01-31)",
@@ -116407,12 +115155,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -116467,12 +115209,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Sales Revenue, Energy Services (Deprecated 2018-01-31)",
@@ -116523,12 +115259,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -116583,12 +115313,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Sales Revenue, Goods, Net (Deprecated 2018-01-31)",
@@ -116641,12 +115365,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Revenue, Net (Deprecated 2018-01-31)",
@@ -116697,12 +115415,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -117103,12 +115815,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -118004,11 +116710,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -118065,11 +116766,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -118365,11 +117061,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -118431,11 +117122,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -118492,11 +117178,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -118685,12 +117366,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -120965,12 +119640,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Subscription and Circulation Revenue (Deprecated 2018-01-31)",
@@ -121574,11 +120243,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -121651,12 +120315,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Technology Services Costs (Deprecated 2018-01-31)",
@@ -121707,12 +120365,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -121927,11 +120579,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -122060,12 +120707,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -122215,11 +120856,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -122616,11 +121252,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -124859,12 +123490,6 @@
           "@value": "rs-gaap"
         }
       ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
       "rdfs:label": [
         {
           "@value": "Electric and Gas Revenue (Deprecated 2018-01-31)",
@@ -124961,11 +123586,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -125022,11 +123642,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -125140,11 +123755,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -125201,11 +123811,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
@@ -125491,11 +124096,6 @@
           "@value": true
         }
       ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
-        }
-      ],
       "https://robosystems.ai/vocab/elementType": [
         {
           "@value": "abstract"
@@ -125619,12 +124219,6 @@
       "https://robosystems.ai/vocab/source": [
         {
           "@value": "rs-gaap"
-        }
-      ],
-      "https://robosystems.ai/vocab/orphan2026": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
         }
       ],
       "rdfs:label": [
@@ -126057,11 +124651,6 @@
         {
           "@type": "xsd:boolean",
           "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/classification": [
-        {
-          "@value": "asset"
         }
       ],
       "https://robosystems.ai/vocab/elementType": [
