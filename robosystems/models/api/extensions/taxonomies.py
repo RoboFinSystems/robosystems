@@ -302,7 +302,8 @@ class UnreachableMapping(BaseModel):
   The reporting layer is closed: every mapping target must trace upward
   through the rs-gaap calc DAG to one of the canonical roots
   (rs-gaap:Assets, rs-gaap:LiabilitiesAndStockholdersEquity,
-  rs-gaap:NetIncomeLoss, rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect).
+  rs-gaap:NetIncomeLoss, and the cash flow's net change in cash and restricted
+  cash).
   When it doesn't, the fact will land on a dead branch — visible in the
   trial balance but invisible to any rendered statement. Surfacing
   these as defects lets operators fix the mapping before the report is

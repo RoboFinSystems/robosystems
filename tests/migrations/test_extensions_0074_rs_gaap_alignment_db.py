@@ -172,3 +172,29 @@ def test_every_replacement_is_a_concept_the_packages_declare():
     for e in load_taxonomy_package(path).elements
   }
   assert set(migration._SWAPS.values()) <= declared
+
+
+def test_a_mapping_stays_when_the_tenant_lacks_the_replacement(
+  engine, tenant, monkeypatch
+):
+  schema = tenant
+  monkeypatch.setattr(
+    migration,
+    "_SWAPS",
+    {"rs-gaap:AccountsReceivableNetCurrent": "rs-gaap:NotInThisTenant"},
+  )
+  mapped_to = f"""
+    SELECT t.qname FROM "{schema}".associations a
+    JOIN "{schema}".elements f ON f.id = a.from_element_id
+    JOIN "{schema}".elements t ON t.id = a.to_element_id
+    WHERE a.association_type = 'mapping' AND f.code = '1100'
+  """
+  with engine.connect() as conn:
+    tx = conn.begin()
+    try:
+      assert migration._remap_mappings(conn, schema) == 0
+      assert [r[0] for r in conn.execute(text(mapped_to))] == [
+        "rs-gaap:AccountsReceivableNetCurrent"
+      ]
+    finally:
+      tx.rollback()

@@ -193,9 +193,22 @@ def _remap_mappings(conn, schema: str) -> int:
         USING "{schema}".elements o
         WHERE a.association_type = 'mapping'
           AND a.to_element_id = o.id AND o.qname = :old
+          AND EXISTS (SELECT 1 FROM "{schema}".elements n WHERE n.qname = :new)
       """),
       params,
     )
+    # A tenant without the replacement keeps its mapping where it was.
+    held = conn.execute(
+      text(f"""
+        SELECT count(*) FROM "{schema}".associations a
+        JOIN "{schema}".elements o ON o.id = a.to_element_id
+        WHERE a.association_type = 'mapping' AND o.qname = :old
+          AND NOT EXISTS (SELECT 1 FROM "{schema}".elements n WHERE n.qname = :new)
+      """),
+      params,
+    ).scalar_one()
+    if held:
+      print(f"  [alignment -> {schema}] {held} mapping(s) kept on {old}: no {new}")
   return moved
 
 
