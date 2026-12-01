@@ -6614,38 +6614,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/bca90be13f59487d",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CostOfGoodsAndServicesSold",
-      "to": "rs-gaap:ContractRevenueCost",
-      "associationType": "presentation",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/5148c42d070e0503",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CostOfGoodsAndServicesSold",
-      "to": "rs-gaap:CostOfGoodsSold",
-      "associationType": "presentation",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8812efedc9c9a91e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CostOfGoodsAndServicesSold",
-      "to": "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization",
-      "associationType": "presentation",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/f060d58ff78a96da",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CostOfGoodsAndServicesSold",
-      "to": "rs-gaap:CostOfServices",
-      "associationType": "presentation",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/5898339163246e63",
       "@type": "rs:Association",
       "from": "rs-gaap:CostOfGoodsAndServicesSoldDepreciationAndAmortization",
@@ -8750,14 +8718,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/7e03bdafcc15cae0",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InterestAndFeeIncomeLoansConsumerInstallmentAutomobilesMarineAndOtherVehicles",
-      "to": "rs-gaap:OtherSalesRevenueNet",
-      "associationType": "presentation",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/7603d474279bcc9a",
       "@type": "rs:Association",
       "from": "rs-gaap:InterestAndFeeIncomeLoansConsumerInstallmentAutomobilesMarineAndOtherVehicles",
@@ -8786,14 +8746,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:InterestAndFeeIncomeLoansConsumerInstallmentAutomobilesMarineAndOtherVehicles",
       "to": "rs-gaap:RoyaltyRevenue",
-      "associationType": "presentation",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/e94f6571b54b21b6",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InterestAndFeeIncomeLoansConsumerInstallmentAutomobilesMarineAndOtherVehicles",
-      "to": "rs-gaap:SalesRevenueNet",
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },

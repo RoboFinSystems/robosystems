@@ -1,16 +1,24 @@
-"""Drop the "(Deprecated …)" suffix from the rs-gaap standard labels.
+"""rs-gaap's us-gaap deprecations: drop the redundant, relabel the rest.
 
-Twenty-two rs-gaap concepts are us-gaap deprecations kept on purpose: the
-pre-ASC 606 revenue and cost leaves and ``AccruedRentNoncurrent``, the only
-way a company with no axes can name those lines. They carried FASB's label
+Twenty-two rs-gaap concepts were us-gaap deprecations carrying FASB's label
 convention, so the library showed "Royalty Revenue (Deprecated 2018-01-31)".
-The committed ``rs-gaap`` package now holds the plain label and records the
-deprecation as ``rs:deprecated`` (with ``rs:replacedBy`` where a successor is
-one-for-one), which the published concept pages render as a badge.
 
-The library seed writes an element's ``name`` and its labels once and never
-updates them, so this rewrites both in ``public`` and in any tenant schema that
-holds one of the concepts.
+Six have a current concept that takes their place and leave the library:
+``SalesRevenueNet``, ``OtherSalesRevenueNet``, ``CostOfGoodsSold``,
+``CostOfServices``, ``ContractRevenueCost`` and
+``CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization``. All six were
+tenant-excluded; the committed packages no longer declare them, and this
+deletes them from ``public`` with their labels, references, traits and arcs.
+A tenant schema that holds one keeps it (posted lines are permanent) and the
+log counts it.
+
+The other sixteen stay on purpose: the specific revenue types and
+``AccruedRentNoncurrent``, the only way a company with no axes can name those
+lines. The committed ``rs-gaap`` package holds their plain label and records
+the deprecation as ``rs:deprecated``, which the published concept pages render
+as a badge. The library seed writes an element's ``name`` and its labels once
+and never updates them, so this rewrites both in ``public`` and in any tenant
+schema that holds one.
 
 Revision ID: 0075
 Revises: 0074
@@ -33,6 +41,50 @@ depends_on = None
 # tenant-fanout: not-required (data only; tenants are reached by the loop below)
 
 _SUFFIX = r" \(Deprecated [0-9-]+\)$"
+
+_REMOVED = (
+  "rs-gaap:SalesRevenueNet",
+  "rs-gaap:OtherSalesRevenueNet",
+  "rs-gaap:CostOfGoodsSold",
+  "rs-gaap:CostOfServices",
+  "rs-gaap:ContractRevenueCost",
+  "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization",
+)
+
+# Everything that keys on a library element, in FK order (the 0074 list).
+_DEPENDENTS = (
+  """DELETE FROM public.rules r
+     USING public.associations a
+     WHERE r.target_association_id = a.id
+       AND (a.from_element_id = ANY(:ids) OR a.to_element_id = ANY(:ids))""",
+  """DELETE FROM public.association_classifications ac
+     USING public.associations a
+     WHERE ac.association_id = a.id
+       AND (a.from_element_id = ANY(:ids) OR a.to_element_id = ANY(:ids))""",
+  """DELETE FROM public.associations
+     WHERE from_element_id = ANY(:ids) OR to_element_id = ANY(:ids)""",
+  "DELETE FROM public.element_labels WHERE element_id = ANY(:ids)",
+  "DELETE FROM public.element_references WHERE element_id = ANY(:ids)",
+  "DELETE FROM public.element_traits WHERE element_id = ANY(:ids)",
+  "DELETE FROM public.rules WHERE target_element_id = ANY(:ids)",
+  "UPDATE public.elements SET parent_id = NULL WHERE parent_id = ANY(:ids)",
+)
+
+
+def _delete_removed(conn) -> int:
+  ids = [
+    str(r[0])
+    for r in conn.execute(
+      text("SELECT id FROM public.elements WHERE qname = ANY(:q)"),
+      {"q": list(_REMOVED)},
+    )
+  ]
+  if not ids:
+    return 0
+  for statement in _DEPENDENTS:
+    conn.execute(text(statement), {"ids": ids})
+  conn.execute(text("DELETE FROM public.elements WHERE id = ANY(:ids)"), {"ids": ids})
+  return len(ids)
 
 
 def _strip(conn, schema: str) -> tuple[int, int]:
@@ -64,13 +116,18 @@ def upgrade() -> None:
   # bypass GUC; SET LOCAL covers public and the tenant loop.
   conn.execute(text(SET_LIBRARY_RESYNC))
 
+  print(f"  [public] removed={_delete_removed(conn)}")
   names, labels = _strip(conn, "public")
   print(f"  [public] names={names} labels={labels}")
 
   def _tenant(conn, schema: str) -> None:
+    held = conn.execute(
+      text(f"SELECT count(*) FROM {schema}.elements WHERE qname = ANY(:q)"),
+      {"q": list(_REMOVED)},
+    ).scalar_one()
     names, labels = _strip(conn, schema)
-    if names or labels:
-      print(f"  [{schema}] names={names} labels={labels}")
+    if held or names or labels:
+      print(f"  [{schema}] held removed={held} names={names} labels={labels}")
 
   for_each_tenant_schema(conn, _tenant)
 

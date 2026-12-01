@@ -367,44 +367,16 @@
       "@id": "fac:CostOfRevenue",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
-          "@id": "rs-gaap:ContractRevenueCost"
-        },
-        {
           "@id": "rs-gaap:CostOfGoodsAndServicesSold"
         },
         {
-          "@id": "rs-gaap:CostOfGoodsSold"
-        },
-        {
-          "@id": "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization"
-        },
-        {
           "@id": "rs-gaap:CostOfRevenue"
-        },
-        {
-          "@id": "rs-gaap:CostOfServices"
         },
         {
           "@id": "rs-gaap:DirectOperatingCosts"
         },
         {
           "@id": "rs-gaap:OtherCostOfOperatingRevenue"
-        }
-      ]
-    },
-    {
-      "@id": "fac:CostOfRevenueGoods",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:CostOfGoodsSold"
-        }
-      ]
-    },
-    {
-      "@id": "fac:CostOfRevenueServices",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:CostOfServices"
         }
       ]
     },
@@ -1319,9 +1291,6 @@
           "@id": "rs-gaap:NetInvestmentIncome"
         },
         {
-          "@id": "rs-gaap:OtherSalesRevenueNet"
-        },
-        {
           "@id": "rs-gaap:ReimbursementRevenue"
         },
         {
@@ -1338,9 +1307,6 @@
         },
         {
           "@id": "rs-gaap:RoyaltyRevenue"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueNet"
         },
         {
           "@id": "rs-gaap:ShippingAndHandlingRevenue"
@@ -1566,9 +1532,6 @@
           "@id": "rs-gaap:NetInvestmentIncome"
         },
         {
-          "@id": "rs-gaap:OtherSalesRevenueNet"
-        },
-        {
           "@id": "rs-gaap:ReimbursementRevenue"
         },
         {
@@ -1591,9 +1554,6 @@
         },
         {
           "@id": "rs-gaap:RoyaltyRevenue"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueNet"
         },
         {
           "@id": "rs-gaap:ShippingAndHandlingRevenue"

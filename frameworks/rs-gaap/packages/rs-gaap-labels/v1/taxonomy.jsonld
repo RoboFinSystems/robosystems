@@ -792,15 +792,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:ContractRevenueCost",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Costs incurred and are directly related to generating contract revenues."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ContractWithCustomerAssetNetCurrent",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -842,37 +833,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:CostOfGoodsSold",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Total costs related to goods produced and sold during the reporting period."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate cost of goods produced and sold during the reporting period, excluding depreciation, depletion, and amortization."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:CostOfRevenue",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N500c344632b24e74bcc6dbb31b464e99"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfServices",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Total costs related to services rendered by an entity during the reporting period."
         }
       ]
     },
@@ -2731,15 +2695,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:OtherSalesRevenueNet",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount, after sales adjustments, returns, allowances, and discounts, of revenue classified as other."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:PartnersCapital",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -3571,15 +3526,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Nb9196bf99e924acf9d89af917944827a"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SalesRevenueNet",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Total revenue from sale of goods and services rendered during the reporting period, in the normal course of business, reduced by sales returns and allowances, and sales discounts."
         }
       ]
     },

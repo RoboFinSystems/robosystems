@@ -1643,19 +1643,6 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/BalanceSheet"
     },
     {
-      "@id": "_:placement-ContractRevenueCost",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:CostOfGoodsAndServicesSold"
-      },
-      "to": {
-        "@id": "rs-gaap:ContractRevenueCost"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
-    },
-    {
       "@id": "_:placement-ContractWithCustomerAssetNetCurrent",
       "@type": "rs:Association",
       "from": {
@@ -1793,45 +1780,6 @@
       },
       "to": {
         "@id": "rs-gaap:CostOfGoodsAndServicesSoldDepreciationAndAmortization"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
-    },
-    {
-      "@id": "_:placement-CostOfGoodsSold",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:CostOfGoodsAndServicesSold"
-      },
-      "to": {
-        "@id": "rs-gaap:CostOfGoodsSold"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
-    },
-    {
-      "@id": "_:placement-CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:CostOfGoodsAndServicesSold"
-      },
-      "to": {
-        "@id": "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
-    },
-    {
-      "@id": "_:placement-CostOfServices",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:CostOfGoodsAndServicesSold"
-      },
-      "to": {
-        "@id": "rs-gaap:CostOfServices"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -6518,19 +6466,6 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
     },
     {
-      "@id": "_:placement-OtherSalesRevenueNet",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:Revenues"
-      },
-      "to": {
-        "@id": "rs-gaap:OtherSalesRevenueNet"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
-    },
-    {
       "@id": "_:placement-OtherSellingAndMarketingExpense",
       "@type": "rs:Association",
       "from": {
@@ -9099,19 +9034,6 @@
       },
       "to": {
         "@id": "rs-gaap:SalesCommissionsAndFees"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
-    },
-    {
-      "@id": "_:placement-SalesRevenueNet",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:Revenues"
-      },
-      "to": {
-        "@id": "rs-gaap:SalesRevenueNet"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",

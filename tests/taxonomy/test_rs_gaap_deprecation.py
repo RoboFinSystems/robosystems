@@ -45,9 +45,8 @@ def test_the_kept_deprecations_are_flagged() -> None:
   flagged = {node["@id"] for node in _elements() if _deprecated(node)}
   assert {
     "rs-gaap:AccruedRentNoncurrent",
-    "rs-gaap:CostOfGoodsSold",
     "rs-gaap:RoyaltyRevenue",
-    "rs-gaap:SalesRevenueNet",
+    "rs-gaap:SubscriptionRevenue",
   } <= flagged
 
 
