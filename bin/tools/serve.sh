@@ -5,6 +5,7 @@
 #   bin/tools/serve.sh launch [<profile> <domain> <allowed-address|me> [stack-name]]
 #   bin/tools/serve.sh status
 #   bin/tools/serve.sh upgrade [<tag>|latest]
+#   bin/tools/serve.sh migrate <tag>|status|cleanup
 #   bin/tools/serve.sh logs <service> [lines]
 #   bin/tools/serve.sh restart [service]
 #   bin/tools/serve.sh reboot
@@ -407,6 +408,39 @@ cmd_upgrade() {
   on_instance 1800 "robosystems-upgrade $tag 2>&1"
 }
 
+# migrate <tag>: an upgrade across a graph-engine storage-format change, which
+# a plain upgrade refuses. A snapshot of the data volume comes first. status
+# and cleanup act on a migration already made; cleanup deletes the original
+# databases kept for going back.
+cmd_migrate() {
+  [ $# -eq 1 ] || die "usage: just serve migrate <tag>|status|cleanup"
+  local engine="cd /data/robosystems && PROFILE=all bin/tools/migrate-engine.sh"
+  case "$1" in
+  status)
+    load_target
+    on_instance 120 "$engine status 2>&1"
+    ;;
+  cleanup)
+    load_target
+    echo "Deletes the original databases kept on $STACK since the engine migration. After this, going back to the old engine is a restore from a snapshot."
+    confirm "Delete them?"
+    on_instance 600 "$engine cleanup 2>&1"
+    ;;
+  latest | v[0-9]*.[0-9]*.[0-9]*)
+    load_target
+    [ -n "$VOLUME" ] || die "stack $STACK reports no data volume"
+    echo "Migrating $STACK to $1 across a graph-engine change: writes pause, every graph is exported, the image moves and the graphs are imported. A snapshot of the data volume is taken first."
+    confirm "Migrate?"
+    aws ec2 create-snapshot --volume-id "$VOLUME" \
+      --description "$STACK data volume, before the engine migration to $1 $(date -u +%Y-%m-%dT%H:%MZ)" \
+      --tag-specifications "ResourceType=snapshot,Tags=[{Key=Name,Value=$STACK-pre-migration}]" \
+      --query '[SnapshotId,State]' --output text
+    on_instance 7200 "robosystems-upgrade $1 --migrate-engine 2>&1"
+    ;;
+  *) die "not a release, status or cleanup: $1" ;;
+  esac
+}
+
 cmd_logs() {
   [ $# -ge 1 ] || die "which service? (api, worker, graph-api, dagster-daemon, dagster-webserver, pg, ...)"
   local service lines=${2:-100}
@@ -643,6 +677,6 @@ command -v aws >/dev/null 2>&1 || die "the AWS CLI is required"
 VERB=$1
 shift
 case "$VERB" in
-launch | status | upgrade | logs | restart | reboot | resize | allow | snapshot | set | unset | tunnel | shell) "cmd_$VERB" "$@" ;;
+launch | status | upgrade | migrate | logs | restart | reboot | resize | allow | snapshot | set | unset | tunnel | shell) "cmd_$VERB" "$@" ;;
 *) usage ;;
 esac
