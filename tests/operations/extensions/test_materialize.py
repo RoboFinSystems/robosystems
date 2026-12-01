@@ -1270,6 +1270,22 @@ class TestScenarioExclusion:
         f"{name} projects fact_sets without filtering scenario rows"
       )
 
+  def test_fact_set_projections_filter_retracted(self):
+    # The FactSet node leaves out a set a reopen retracted; an edge that
+    # kept it would name a node the graph never has.
+    tables = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)
+    for name in self.FACT_SET_TABLES:
+      assert "retracted_at IS NULL" in tables[name], (
+        f"{name} projects fact_sets without filtering retracted sets"
+      )
+
+  def test_joined_fact_projections_filter_retracted(self):
+    tables = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)
+    for name in self.JOINED_FACT_TABLES:
+      assert "fs.retracted_at IS NULL" in tables[name], (
+        f"{name} joins fact_sets without filtering retracted sets"
+      )
+
   def test_joined_fact_projections_filter_scenario(self):
     tables = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)
     for name in self.JOINED_FACT_TABLES:

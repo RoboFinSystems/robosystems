@@ -1234,6 +1234,7 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
       ON fs.id = f.fact_set_id
     WHERE fs.report_id IS NOT NULL
       AND fs.scenario_id IS NULL
+      AND fs.retracted_at IS NULL
       -- Report nodes are published reports only; staged before this table.
       AND fs.report_id IN (SELECT identifier FROM Report)
   """
@@ -1304,6 +1305,7 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
            OR (e.metadata->>'source_entity_id') IS NULL)
     WHERE rd.source_graph_id IS NOT NULL
       AND fs.scenario_id IS NULL
+      AND fs.retracted_at IS NULL
     -- One edge per fact: the keyed row over a row from before the key.
     QUALIFY row_number() OVER (
       PARTITION BY rf.id
@@ -1319,6 +1321,7 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
     FROM postgres_scan('{c}', '{s}', 'fact_sets')
     WHERE structure_id IS NOT NULL
       AND scenario_id IS NULL
+      AND retracted_at IS NULL
   """
 
   tables["REPORT_HAS_FACT_SET"] = f"""
@@ -1329,6 +1332,7 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
     FROM postgres_scan('{c}', '{s}', 'fact_sets')
     WHERE report_id IS NOT NULL
       AND scenario_id IS NULL
+      AND retracted_at IS NULL
       -- Report nodes are published reports only; staged before this table.
       AND report_id IN (SELECT identifier FROM Report)
   """
