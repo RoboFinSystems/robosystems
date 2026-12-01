@@ -1,7 +1,8 @@
 """Migration 0064 and the committed packages it brings to ``public``: the
 noncontrolling interest's deconsolidation row exists in rs-gaap and sits
 under the interest in each equity roll-forward network, and the movement
-emitter names the same concept."""
+emitter names the same concept. Migration 0074 replaced the row with its
+us-gaap 2026 successor; the networks and the emitter now name that one."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _VERSIONS = _ROOT / "migrations" / "extensions" / "versions"
 _PACKAGES = _ROOT / "frameworks" / "rs-gaap" / "packages"
 _ROW = "rs-gaap:MinorityInterestDecreaseFromDeconsolidation"
+_SUCCESSOR = "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation"
 
 
 def _load(name: str):
@@ -40,7 +42,7 @@ def _graph(standard: str) -> list[dict]:
 
 def test_the_migration_brings_the_row_the_emitter_names():
   assert {_ROW} == migration._NEW_CONCEPTS
-  assert fact_grid._NCI_MOVEMENTS["deconsolidation"] == _ROW
+  assert fact_grid._NCI_MOVEMENTS["deconsolidation"] == _SUCCESSOR
   assert set(migration._PINS) == {"rs-gaap", "rs-gaap-presentation"}
 
 
@@ -54,7 +56,7 @@ def test_the_row_sits_under_the_interest_in_every_equity_rollforward():
   arcs = [
     it
     for it in _graph("rs-gaap-presentation")
-    if isinstance(it.get("to"), dict) and it["to"].get("@id") == _ROW
+    if isinstance(it.get("to"), dict) and it["to"].get("@id") == _SUCCESSOR
   ]
   assert {a["role"].rsplit("/", 1)[1] for a in arcs} == {
     "Equity-rollforward",
