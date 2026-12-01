@@ -3348,6 +3348,139 @@
       "order": 1620.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-OperatingLeaseLiabilityCurrent",
+      "from": {
+        "@id": "rs-gaap:LiabilitiesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:OperatingLeaseLiabilityCurrent"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
+      "weight": 1.0,
+      "order": 601.0
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-DeferredIncomeTaxAssetsNet",
+      "from": {
+        "@id": "rs-gaap:AssetsNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
+      "weight": 1.0,
+      "order": 801.0
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-ProceedsFromStockOptionsExercised",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromStockOptionsExercised"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "weight": 1.0,
+      "order": 2201.0
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "weight": 1.0,
+      "order": 2202.0
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-PaymentsOfDebtIssuanceCosts",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsOfDebtIssuanceCosts"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "weight": 1.0,
+      "order": 2203.0
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-ProceedsFromPaymentsForOtherFinancingActivities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromPaymentsForOtherFinancingActivities"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "weight": 1.0,
+      "order": 2204.0
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-PaymentsForProceedsFromOtherInvestingActivities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsForProceedsFromOtherInvestingActivities"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "weight": 1.0,
+      "order": 1621.0
+    },
+    {
+      "associationType": "derivation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "@type": "rs:Association",
+      "@id": "_:align-deriv-IncreaseDecreaseInOperatingLeaseLiability-OperatingLeaseLiabilityCurrent",
+      "from": {
+        "@id": "rs-gaap:IncreaseDecreaseInOperatingLeaseLiability"
+      },
+      "to": {
+        "@id": "rs-gaap:OperatingLeaseLiabilityCurrent"
+      },
+      "weight": 1.0,
+      "order": 101.0
+    },
+    {
+      "associationType": "derivation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "@type": "rs:Association",
+      "@id": "_:align-deriv-DeferredIncomeTaxExpenseBenefit-DeferredIncomeTaxAssetsNet",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "weight": -1.0,
+      "order": 101.0
     }
   ]
 }

@@ -398,7 +398,7 @@
       "@id": "_:rs-gaap-rollup-bs-currentliabilities",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$LiabilitiesCurrent = ($AccountsPayableCurrent + $AccruedLiabilitiesCurrent + $DebtCurrent + $LongTermDebtCurrent + $DeferredRevenueCurrent + $FinanceLeaseLiabilityCurrent + $OtherLiabilitiesCurrent + $DueToAffiliateCurrent)",
+      "ruleExpression": "$LiabilitiesCurrent = ($AccountsPayableCurrent + $AccruedLiabilitiesCurrent + $DebtCurrent + $LongTermDebtCurrent + $DeferredRevenueCurrent + $FinanceLeaseLiabilityCurrent + $OtherLiabilitiesCurrent + $DueToAffiliateCurrent + $OperatingLeaseLiabilityCurrent)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:LiabilitiesCurrent"
@@ -439,6 +439,10 @@
         {
           "variableName": "DueToAffiliateCurrent",
           "variableQname": "rs-gaap:DueToAffiliateCurrent"
+        },
+        {
+          "variableName": "OperatingLeaseLiabilityCurrent",
+          "variableQname": "rs-gaap:OperatingLeaseLiabilityCurrent"
         }
       ],
       "ruleMessage": "Calculation rollup: rs-gaap:LiabilitiesCurrent = Σ rs-gaap current-liability leaves",
@@ -558,7 +562,7 @@
       "@id": "_:rs-gaap-rollup-bs-noncurrentassets",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$AssetsNoncurrent = ($PropertyPlantAndEquipmentNet + $Goodwill + $IntangibleAssetsNetExcludingGoodwill + $LongTermInvestmentsAndReceivablesNet + $OperatingLeaseRightOfUseAsset + $FinanceLeaseRightOfUseAsset + $OtherAssetsNoncurrent + $InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures + $EquityMethodInvestments)",
+      "ruleExpression": "$AssetsNoncurrent = ($PropertyPlantAndEquipmentNet + $Goodwill + $IntangibleAssetsNetExcludingGoodwill + $LongTermInvestmentsAndReceivablesNet + $OperatingLeaseRightOfUseAsset + $FinanceLeaseRightOfUseAsset + $OtherAssetsNoncurrent + $InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures + $EquityMethodInvestments + $DeferredIncomeTaxAssetsNet)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:AssetsNoncurrent"
@@ -603,6 +607,10 @@
         {
           "variableName": "EquityMethodInvestments",
           "variableQname": "rs-gaap:EquityMethodInvestments"
+        },
+        {
+          "variableName": "DeferredIncomeTaxAssetsNet",
+          "variableQname": "rs-gaap:DeferredIncomeTaxAssetsNet"
         }
       ],
       "ruleMessage": "Calculation rollup: rs-gaap:AssetsNoncurrent = Σ rs-gaap noncurrent-asset leaves",
@@ -652,7 +660,7 @@
       "@id": "_:rs-gaap-rollup-cf-financing",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$NetCashProvidedByUsedInFinancingActivities = ($ProceedsFromIssuanceOfCommonStock + $ProceedsFromIssuanceOfLongTermDebt + $RepaymentsOfLongTermDebt + $PaymentsForRepurchaseOfCommonStock + $ProceedsFromIssuanceOfPreferredStockAndPreferenceStock + $PaymentsForRepurchaseOfPreferredStockAndPreferenceStock + $PaymentsOfDividends + $ProceedsFromContributedCapital + $ProceedsFromPartnershipContribution + $PaymentsOfCapitalDistribution + $ProceedsFromShortTermDebt + $RepaymentsOfShortTermDebt + $ProceedsFromNotesPayable + $RepaymentsOfNotesPayable + $ProceedsFromLinesOfCredit + $RepaymentsOfLinesOfCredit + $ProceedsFromRelatedPartyDebt + $RepaymentsOfRelatedPartyDebt + $FinanceLeasePrincipalPayments + $ProceedsFromSaleOfTreasuryStock + $ProceedsFromMinorityShareholders + $PaymentsToMinorityShareholders)",
+      "ruleExpression": "$NetCashProvidedByUsedInFinancingActivities = ($ProceedsFromIssuanceOfCommonStock + $ProceedsFromIssuanceOfLongTermDebt + $RepaymentsOfLongTermDebt + $PaymentsForRepurchaseOfCommonStock + $ProceedsFromIssuanceOfPreferredStockAndPreferenceStock + $PaymentsForRepurchaseOfPreferredStockAndPreferenceStock + $PaymentsOfDividends + $ProceedsFromContributedCapital + $ProceedsFromPartnershipContribution + $PaymentsOfCapitalDistribution + $ProceedsFromShortTermDebt + $RepaymentsOfShortTermDebt + $ProceedsFromNotesPayable + $RepaymentsOfNotesPayable + $ProceedsFromLinesOfCredit + $RepaymentsOfLinesOfCredit + $ProceedsFromRelatedPartyDebt + $RepaymentsOfRelatedPartyDebt + $FinanceLeasePrincipalPayments + $ProceedsFromSaleOfTreasuryStock + $ProceedsFromMinorityShareholders + $PaymentsToMinorityShareholders + $ProceedsFromStockOptionsExercised + $PaymentsRelatedToTaxWithholdingForShareBasedCompensation + $PaymentsOfDebtIssuanceCosts + $ProceedsFromPaymentsForOtherFinancingActivities)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
@@ -749,6 +757,22 @@
         {
           "variableName": "PaymentsToMinorityShareholders",
           "variableQname": "rs-gaap:PaymentsToMinorityShareholders"
+        },
+        {
+          "variableName": "ProceedsFromStockOptionsExercised",
+          "variableQname": "rs-gaap:ProceedsFromStockOptionsExercised"
+        },
+        {
+          "variableName": "PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
+          "variableQname": "rs-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation"
+        },
+        {
+          "variableName": "PaymentsOfDebtIssuanceCosts",
+          "variableQname": "rs-gaap:PaymentsOfDebtIssuanceCosts"
+        },
+        {
+          "variableName": "ProceedsFromPaymentsForOtherFinancingActivities",
+          "variableQname": "rs-gaap:ProceedsFromPaymentsForOtherFinancingActivities"
         }
       ],
       "ruleMessage": "Calculation rollup: rs-gaap:NetCashProvidedByUsedInFinancingActivities = Σ proceeds − Σ payments",
@@ -759,7 +783,7 @@
       "@id": "_:rs-gaap-rollup-cf-investing",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$NetCashProvidedByUsedInInvestingActivities = ($PaymentsToAcquirePropertyPlantAndEquipment + $ProceedsFromSaleOfPropertyPlantAndEquipment + $PaymentsToAcquireInvestments + $ProceedsFromSaleMaturityAndCollectionsOfInvestments + $PaymentsToAcquireIntangibleAssets + $ProceedsFromSaleOfIntangibleAssets + $PaymentsToAcquireShortTermInvestments + $ProceedsFromSaleOfShortTermInvestments + $PaymentsToAcquireOtherInvestments + $ProceedsFromSaleOfOtherInvestments + $PaymentsToAcquireBusinessesNetOfCashAcquired + $PaymentsToAcquireInterestInSubsidiariesAndAffiliates + $ProceedsFromDivestitureOfInterestInSubsidiariesAndAffiliates + $PaymentsToAcquireEquityMethodInvestments + $ProceedsFromSaleOfEquityMethodInvestments + $ProceedsFromEquityMethodInvestmentDividendsOrDistributionsReturnOfCapital + $PaymentsToAcquireNotesReceivable + $ProceedsFromCollectionOfNotesReceivable + $ProceedsFromInsuranceSettlementInvestingActivities)",
+      "ruleExpression": "$NetCashProvidedByUsedInInvestingActivities = ($PaymentsToAcquirePropertyPlantAndEquipment + $ProceedsFromSaleOfPropertyPlantAndEquipment + $PaymentsToAcquireInvestments + $ProceedsFromSaleMaturityAndCollectionsOfInvestments + $PaymentsToAcquireIntangibleAssets + $ProceedsFromSaleOfIntangibleAssets + $PaymentsToAcquireShortTermInvestments + $ProceedsFromSaleOfShortTermInvestments + $PaymentsToAcquireOtherInvestments + $ProceedsFromSaleOfOtherInvestments + $PaymentsToAcquireBusinessesNetOfCashAcquired + $PaymentsToAcquireInterestInSubsidiariesAndAffiliates + $ProceedsFromDivestitureOfInterestInSubsidiariesAndAffiliates + $PaymentsToAcquireEquityMethodInvestments + $ProceedsFromSaleOfEquityMethodInvestments + $ProceedsFromEquityMethodInvestmentDividendsOrDistributionsReturnOfCapital + $PaymentsToAcquireNotesReceivable + $ProceedsFromCollectionOfNotesReceivable + $ProceedsFromInsuranceSettlementInvestingActivities + $PaymentsForProceedsFromOtherInvestingActivities)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
@@ -844,6 +868,10 @@
         {
           "variableName": "ProceedsFromInsuranceSettlementInvestingActivities",
           "variableQname": "rs-gaap:ProceedsFromInsuranceSettlementInvestingActivities"
+        },
+        {
+          "variableName": "PaymentsForProceedsFromOtherInvestingActivities",
+          "variableQname": "rs-gaap:PaymentsForProceedsFromOtherInvestingActivities"
         }
       ],
       "ruleMessage": "Calculation rollup: rs-gaap:NetCashProvidedByUsedInInvestingActivities = Σ Investing leaves (each pre-signed: outflows negative, proceeds positive)",

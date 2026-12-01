@@ -1,0 +1,82 @@
+"""The rs-gaap Style networks after the 2026-11-30 alignment.
+
+The cash flow's indirect lines come from balance sheet changes through
+``derivation`` arcs: ``sum of weight * (balance at end - balance at opening)`` on
+natural-sign balances (``fact_grid._derive_cash_flow_facts``). Two rows that
+move the same cash flow line in opposite directions need opposite weights.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+
+import pytest
+
+from robosystems.taxonomy.discovery import framework_root
+
+PACKAGES = framework_root("rs-gaap") / "packages"
+PRES_ROLE = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/"
+BALANCE_SHEETS = ("BS-classified", "BS-classified-PART", "BS-classified-LLC")
+CASH_FLOWS = ("CashFlow-indirect", "CashFlow-indirect-PART", "CashFlow-indirect-LLC")
+
+
+def _graph(package: str) -> list[dict]:
+  return json.loads((PACKAGES / package / "v1" / "taxonomy.jsonld").read_text())[
+    "@graph"
+  ]
+
+
+def _qname(ref: str | dict) -> str:
+  return ref["@id"] if isinstance(ref, dict) else ref
+
+
+@pytest.fixture(scope="module")
+def derivations() -> dict[tuple[str, str], float]:
+  return {
+    (_qname(a["from"]), _qname(a["to"])): float(a["weight"])
+    for a in _graph("rs-gaap-calculations")
+    if a.get("associationType") == "derivation"
+  }
+
+
+@pytest.fixture(scope="module")
+def network_rows() -> dict[str, set[str]]:
+  rows: dict[str, set[str]] = defaultdict(set)
+  for a in _graph("rs-gaap-presentation"):
+    role = a.get("role") or ""
+    if role.startswith(PRES_ROLE):
+      rows[role.removeprefix(PRES_ROLE)].add(_qname(a["to"]))
+  return rows
+
+
+def test_deferred_tax_asset_and_liability_move_the_line_oppositely(derivations):
+  line = "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+  assert derivations[(line, "rs-gaap:DeferredIncomeTaxLiabilitiesNet")] == 1.0
+  # A rising asset is a deferred tax benefit: it raised net income, not cash.
+  assert derivations[(line, "rs-gaap:DeferredIncomeTaxAssetsNet")] == -1.0
+
+
+def test_both_operating_lease_liabilities_feed_the_lease_line_alike(derivations):
+  line = "rs-gaap:IncreaseDecreaseInOperatingLeaseLiability"
+  assert derivations[(line, "rs-gaap:OperatingLeaseLiabilityNoncurrent")] == 1.0
+  assert derivations[(line, "rs-gaap:OperatingLeaseLiabilityCurrent")] == 1.0
+
+
+@pytest.mark.parametrize("network", BALANCE_SHEETS)
+def test_every_balance_sheet_presents_the_lease_and_tax_rows(network, network_rows):
+  assert {
+    "rs-gaap:OperatingLeaseLiabilityCurrent",
+    "rs-gaap:DeferredIncomeTaxAssetsNet",
+  } <= network_rows[network]
+
+
+@pytest.mark.parametrize("network", CASH_FLOWS)
+def test_every_cash_flow_presents_the_added_lines(network, network_rows):
+  assert {
+    "rs-gaap:ProceedsFromStockOptionsExercised",
+    "rs-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
+    "rs-gaap:PaymentsOfDebtIssuanceCosts",
+    "rs-gaap:ProceedsFromPaymentsForOtherFinancingActivities",
+    "rs-gaap:PaymentsForProceedsFromOtherInvestingActivities",
+  } <= network_rows[network]
