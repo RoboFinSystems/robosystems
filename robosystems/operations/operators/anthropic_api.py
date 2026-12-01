@@ -4,6 +4,8 @@ stays the canonical transcript; this module translates at the edge in both
 directions."""
 
 import asyncio
+import functools
+import inspect
 from typing import Any
 
 import anthropic
@@ -66,9 +68,10 @@ class AnthropicAPIClient:
   async def _create_with_retry(
     client: anthropic.AsyncAnthropic, request: dict[str, Any], spec: ModelSpec
   ) -> Any:
+    kwargs = sdk_create_kwargs(request)
     for attempt in range(1, _UNSTARTED_MAX_ATTEMPTS + 1):
       try:
-        return await client.messages.create(**request)
+        return await client.messages.create(**kwargs)
       except anthropic.APITimeoutError as e:
         raise AIProviderError(
           f"Anthropic API call to {spec.model_id} produced no response within "
@@ -90,6 +93,25 @@ class AnthropicAPIClient:
           "the account's credit balance."
         ) from e
     raise AssertionError("unreachable")
+
+
+@functools.cache
+def _sdk_create_params() -> frozenset[str]:
+  from anthropic.resources.messages import AsyncMessages
+
+  return frozenset(inspect.signature(AsyncMessages.create).parameters) - {"self"}
+
+
+def sdk_create_kwargs(request: dict[str, Any]) -> dict[str, Any]:
+  """The request as ``messages.create`` keywords. A field the installed SDK
+  no longer names (``temperature`` since anthropic 2.x) still goes on the
+  wire, through ``extra_body``: the models that take it still read it."""
+  named = _sdk_create_params()
+  kwargs = {k: v for k, v in request.items() if k in named}
+  extra = {k: v for k, v in request.items() if k not in named}
+  if extra:
+    kwargs["extra_body"] = {**(kwargs.get("extra_body") or {}), **extra}
+  return kwargs
 
 
 def build_messages_request(
