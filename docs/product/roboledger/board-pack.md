@@ -1,6 +1,6 @@
 ---
 title: Build a board pack
-description: Turn a closed quarter into a board deck, as an HTML file and a PDF, with every figure checked. What it needs, and how to ask for it in any client.
+description: Turn a closed quarter into a board deck with every figure checked. What it needs, and how to ask for it in any client.
 order: 13
 section: Work with your books
 ---
@@ -9,7 +9,7 @@ A board pack is your closed books, presented. The RoboSystems plugin has a skill
 
 ## What you get
 
-Two files side by side in the folder you're working in: the deck as an HTML file, and a PDF of it for the board. Unless your company has its own board pack format, the deck runs:
+A deck in whatever form your assistant makes: a PowerPoint file, slides, or a document. Before any slide is drawn, your assistant shows you the outline, every slide with its figures and where each came from, so you change the pack before it's built, not after. Unless your company has its own board pack format, the deck runs:
 
 - a cover saying which period is closed, how current the QuickBooks sync is, and any changed transactions still waiting to be settled
 - where you stand, and a scoreboard of your key metrics
@@ -34,13 +34,13 @@ The skill has your assistant check every figure before it reaches a slide. Each 
 
 ## Where it runs
 
-The skill writes the deck into your working folder and prints the PDF with Google Chrome, so Chrome needs to be installed on your computer. It runs in an assistant that works with files on your machine, such as Claude Code with the RoboSystems plugin installed. See [Skills and the RoboSystems plugin](https://robosystems.ai/docs/guides/skills-and-the-plugin).
+The skill comes with the RoboSystems plugin and needs nothing else on your computer: your assistant draws the slides itself, in whatever form it can make. See [Skills and the RoboSystems plugin](https://robosystems.ai/docs/guides/skills-and-the-plugin).
 
 Building the pack only reads your books. When it's done, your assistant offers to save the pack to your graph as a document and to remember the decisions you asked for. Each needs your yes.
 
 ## After the meeting
 
-Tell your assistant what the board decided. It records the decisions and names the assumptions they move in your plan, such as a hiring date or a price. With your yes, it changes them and runs the plan again, then shows you the new figures before anything goes on a slide. The revised deck keeps the original plan beside the new one and prints to a new PDF, so the one the board saw stays as it was.
+Tell your assistant what the board decided. It records the decisions and names the assumptions they move in your plan, such as a hiring date or a price. With your yes, it changes them and runs the plan again, then shows you the new figures before anything goes on a slide. The revised deck keeps the original plan beside the new one and is saved as a new version, so the one the board saw stays as it was.
 
 ## In other clients
 

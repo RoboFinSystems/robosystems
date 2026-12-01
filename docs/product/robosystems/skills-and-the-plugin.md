@@ -12,7 +12,7 @@ A connection gives your AI assistant the tools. A skill teaches it a job: which 
 - **robosystems** gets your assistant oriented: which graph the connection reaches, which tools answer which kind of question, and how to explore a graph from its schema and example queries.
 - **sec-filing-analysis** reads public companies from their SEC filings: statements by ticker, comparisons across periods and companies, matching a concept in your words to the tags companies report, and searching the text of filings. It carries the rules that decide whether a number is right. See [Analyze SEC filings](sec-filings.md).
 - **roboledger-close** runs a month-end close on RoboLedger: where the books stand, what's blocking the close, the schedule entries for the month, your review, the close and its receipt. It also sets up schedules before a first close. See [Close the month](https://roboledger.ai/docs/month-end-close).
-- **roboledger-board-pack** turns a closed period into a board deck, as an HTML file and a PDF, with every figure checked, then revises the plan from what the board decides. See [Build a board pack](https://roboledger.ai/docs/board-pack).
+- **roboledger-board-pack** turns a closed period into a board deck with every figure checked, in whatever form your assistant makes, then revises the plan from what the board decides. See [Build a board pack](https://roboledger.ai/docs/board-pack).
 - **roboinvestor-receive-report** loads a report a portfolio company sent as a PDF or a spreadsheet onto a RoboInvestor graph: it creates the company as an issuer, reads the statements value by value with the cell or page each came from, names each line with a reporting concept, checks that every total foots, then writes the report and reads it back. See [Reports from a file](https://roboinvestor.ai/docs/reports-from-a-file).
 
 You don't need to name a skill. When what you ask for matches what a skill is for, your assistant uses it.
@@ -30,11 +30,9 @@ The first time a tool runs, your browser opens so you can sign in and choose a g
 
 ## Skills are public
 
-The skills are plain Markdown, plus one HTML template for the board deck, in a public repository, [RoboFinSystems/robosystems-plugin](https://github.com/RoboFinSystems/robosystems-plugin), so you can read exactly what they tell your assistant. The plugin has no hooks and no commands, and nothing in it runs on its own. The only server it reaches is RoboSystems, through your sign-in.
+The skills are plain Markdown in a public repository, [RoboFinSystems/robosystems-plugin](https://github.com/RoboFinSystems/robosystems-plugin), so you can read exactly what they tell your assistant. The plugin has no hooks and no commands, and nothing in it runs on its own. The only server it reaches is RoboSystems, through your sign-in.
 
-The board pack skill does two things the others don't: it writes the deck into your working folder, and it asks your assistant to print it to PDF with Google Chrome on your computer. You see both before they happen.
-
-The report-loading skill reads the file you point it at. For a package with years of history it may also write a short script in your working folder that reads the cells and sends them with the RoboSystems SDK, which uses an API key rather than the plugin's sign-in.
+The report-loading skill reads the file you point it at. For a package with years of history it may also write a short script in your working folder that reads the cells into one request per period, and your assistant sends each one through your sign-in like any other call. No skill asks you for an API key.
 
 ## Without skills
 
