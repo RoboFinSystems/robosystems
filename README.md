@@ -1,6 +1,6 @@
 # RoboSystems
 
-**The open-source knowledge graph for finance.** RoboSystems is an open-source knowledge graph that gives your AI agents your company's books or portfolio, and public companies' filings to compare them against, as structured, traceable data, on your infrastructure, with the model you choose.
+**The open-source knowledge graph for finance.** RoboSystems is an open-source knowledge graph for your company's financial data: the ledger, the bank feeds and the systems around them, on one ontology your AI reads, every number traced to its source. Run it on our platform, or in your own cloud, with the AI inside it.
 
 Three kinds of graph on one platform: a graph for your company (its books or its portfolio), shared repositories of public data to compare it against (today, 8,000+ SEC filers), and graphs you define yourself from your own schema, loaded from Parquet.
 
