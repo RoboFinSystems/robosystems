@@ -789,6 +789,7 @@ class TestClearingAField:
     "entity_type": "corporation",
     "phone": "555-0100",
     "website": "https://harbor.example",
+    "address_line1": "100 Congress Ave",
     "address_city": "Austin",
     "address_state": "TX",
     "address_postal_code": "78701",
@@ -808,6 +809,24 @@ class TestClearingAField:
     for other, value in self.VALUES.items():
       if other != field:
         assert getattr(cleared, other) is not None, other
+
+  def test_every_field_an_update_takes_clears_but_the_named_few(self):
+    from robosystems.operations.roboledger.commands.entity import CLEARABLE_FIELDS
+
+    # The name is required; the group fields are each derived from the others.
+    takes_a_value = {
+      "entity_id",
+      "name",
+      "ownership_pct",
+      "consolidation_method",
+      "entity_role",
+    }
+    assert (
+      set(CLEARABLE_FIELDS) == set(UpdateEntityRequest.model_fields) - takes_a_value
+    )
+    assert set(CLEARABLE_FIELDS) - {"joined_on", "left_on", "industry"} == set(
+      self.VALUES
+    )
 
   def test_the_name_cannot_be_cleared(self, two_entities):
     with pytest.raises(ValueError):

@@ -65,6 +65,7 @@ CLEARABLE_FIELDS = (
   "entity_type",
   "phone",
   "website",
+  "address_line1",
   "address_city",
   "address_state",
   "address_postal_code",
