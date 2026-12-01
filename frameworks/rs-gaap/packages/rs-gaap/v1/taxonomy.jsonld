@@ -2368,8 +2368,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Accrued Rent, Noncurrent (Deprecated 2026)",
+          "@value": "Accrued Rent, Noncurrent",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "rdfs:comment": [
@@ -3412,8 +3418,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Admissions Revenue (Deprecated 2018-01-31)",
+          "@value": "Admissions Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -3754,8 +3766,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Advertising Revenue (Deprecated 2018-01-31)",
+          "@value": "Advertising Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -7879,8 +7897,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Contract Revenue Cost (Deprecated 2018-01-31)",
+          "@value": "Contract Revenue Cost",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -8163,8 +8187,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Contracts Revenue (Deprecated 2018-01-31)",
+          "@value": "Contracts Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -8742,8 +8772,19 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Cost of Goods Sold (Deprecated 2018-01-31)",
+          "@value": "Cost of Goods Sold",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/replacedBy": [
+        {
+          "@id": "rs-gaap:CostOfGoodsAndServicesSold"
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -8794,8 +8835,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Cost of Goods Sold, Excluding Depreciation, Depletion, and Amortization (Deprecated 2019-01-31)",
+          "@value": "Cost of Goods Sold, Excluding Depreciation, Depletion, and Amortization",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -8904,8 +8951,19 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Cost of Services (Deprecated 2018-01-31)",
+          "@value": "Cost of Services",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/replacedBy": [
+        {
+          "@id": "rs-gaap:CostOfGoodsAndServicesSold"
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -17014,8 +17072,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Food and Beverage Revenue (Deprecated 2018-01-31)",
+          "@value": "Food and Beverage Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -17240,8 +17304,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Franchise Revenue (Deprecated 2018-01-31)",
+          "@value": "Franchise Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -17350,8 +17420,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Franchisor Revenue (Deprecated 2018-01-31)",
+          "@value": "Franchisor Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -30020,8 +30096,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "License and Services Revenue (Deprecated 2018-01-31)",
+          "@value": "License and Services Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -31986,8 +32068,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Membership Dues Revenue, On-going (Deprecated 2018-01-31)",
+          "@value": "Membership Dues Revenue, On-going",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -38078,8 +38166,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Other Revenue, Net (Deprecated 2018-01-31)",
+          "@value": "Other Revenue, Net",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -51702,8 +51796,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Reimbursement Revenue (Deprecated 2018-01-31)",
+          "@value": "Reimbursement Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -53958,8 +54058,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Retail Revenue (Deprecated 2018-01-31)",
+          "@value": "Retail Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -54184,8 +54290,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Revenue from Grants (Deprecated 2018-01-31)",
+          "@value": "Revenue from Grants",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -54462,8 +54574,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Royalty Revenue (Deprecated 2018-01-31)",
+          "@value": "Royalty Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -54804,8 +54922,19 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Revenue, Net (Deprecated 2018-01-31)",
+          "@value": "Revenue, Net",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/replacedBy": [
+        {
+          "@id": "rs-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -55726,8 +55855,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Shipping and Handling Revenue (Deprecated 2018-01-31)",
+          "@value": "Shipping and Handling Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -57264,8 +57399,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Subscription and Circulation Revenue (Deprecated 2018-01-31)",
+          "@value": "Subscription and Circulation Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
@@ -57722,8 +57863,14 @@
       ],
       "rdfs:label": [
         {
-          "@value": "Technology Services Revenue (Deprecated 2018-01-31)",
+          "@value": "Technology Services Revenue",
           "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/deprecated": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
         }
       ],
       "https://robosystems.ai/vocab/internalId": [
