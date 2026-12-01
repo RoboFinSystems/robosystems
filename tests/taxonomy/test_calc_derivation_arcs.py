@@ -151,13 +151,10 @@ def test_debt_and_intangible_flows_reach_their_split_successors(
     if node.get("associationType") == "derivation":
       targets[node["from"]["@id"]].add(node["to"]["@id"])
   assert (
-    "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+    "rs-gaap:LongTermDebtNoncurrent"
     in targets["rs-gaap:ProceedsFromIssuanceOfLongTermDebt"]
   )
-  assert (
-    "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
-    in targets["rs-gaap:RepaymentsOfLongTermDebt"]
-  )
+  assert "rs-gaap:LongTermDebtNoncurrent" in targets["rs-gaap:RepaymentsOfLongTermDebt"]
   assert (
     "rs-gaap:IntangibleAssetsNetExcludingGoodwill"
     in targets["rs-gaap:PaymentsToAcquireIntangibleAssets"]

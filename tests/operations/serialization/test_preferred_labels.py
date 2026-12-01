@@ -40,7 +40,7 @@ NS_XLINK = "http://www.w3.org/1999/xlink"
 
 OPERATING = "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
 NET_INCOME = "rs-gaap:NetIncomeLoss"
-GAIN = "rs-gaap:GainLossOnDispositionOfAssets"
+GAIN = "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
 EQUITY = "rs-gaap:StockholdersEquity"
 ISSUED = "rs-gaap:StockIssuedDuringPeriodValueNewIssues"
 DIVIDENDS = "rs-gaap:Dividends"
@@ -249,7 +249,7 @@ def test_xbrl_carries_the_preferred_label_and_a_label_in_its_role() -> None:
     if arc.get("preferredLabel")
   }
   assert preferred == {
-    ("rs-gaap_GainLossOnDispositionOfAssets", NEGATED_LABEL_ROLE),
+    ("rs-gaap_GainLossOnSaleOfPropertyPlantEquipment", NEGATED_LABEL_ROLE),
     ("rs-gaap_StockholdersEquity", PERIOD_START_LABEL_ROLE),
     ("rs-gaap_StockholdersEquity", PERIOD_END_LABEL_ROLE),
   }
@@ -258,7 +258,7 @@ def test_xbrl_carries_the_preferred_label_and_a_label_in_its_role() -> None:
     for label in lab.iter(f"{{{NS_LINK}}}label")
   }
   for concept, role in (
-    ("rs-gaap_GainLossOnDispositionOfAssets", NEGATED_LABEL_ROLE),
+    ("rs-gaap_GainLossOnSaleOfPropertyPlantEquipment", NEGATED_LABEL_ROLE),
     ("rs-gaap_StockholdersEquity", PERIOD_START_LABEL_ROLE),
     ("rs-gaap_StockholdersEquity", PERIOD_END_LABEL_ROLE),
   ):
@@ -418,7 +418,7 @@ def test_the_outside_owners_interest_opens_and_closes_beside_the_capital() -> No
 
 
 CASH_TOTAL = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
-NET_CHANGE = "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+NET_CHANGE = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
 CASH_HEADER = "rs-gaap:StatementOfCashFlowsAbstract"
 
 

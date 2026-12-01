@@ -181,11 +181,11 @@ _FLOWS: dict[tuple[str, str], tuple[str, str]] = {
     "rs-gaap:PaymentsOfDividends",
     "rs-gaap:PaymentsOfDividends",
   ),
-  ("rs-gaap:LongTermDebtAndCapitalLeaseObligations", "elimination_intercompany"): (
+  ("rs-gaap:LongTermDebtNoncurrent", "elimination_intercompany"): (
     "rs-gaap:ProceedsFromRelatedPartyDebt",
     "rs-gaap:RepaymentsOfRelatedPartyDebt",
   ),
-  ("rs-gaap:LongTermInvestmentsAndReceivablesNet", "elimination_intercompany"): (
+  ("rs-gaap:LongTermInvestments", "elimination_intercompany"): (
     "rs-gaap:ProceedsFromSaleMaturityAndCollectionsOfInvestments",
     "rs-gaap:PaymentsToAcquireInvestments",
   ),

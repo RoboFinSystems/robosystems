@@ -135,9 +135,7 @@ class TestBuildEnvelope:
 
     elem_total = MagicMock()
     elem_total.id = "elem_inventory_total"
-    elem_total.qname = (
-      "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
-    )
+    elem_total.qname = "rs-gaap:InventoryNet"
     elem_total.name = "Inventory"
     elem_total.code = None
     elem_total.element_type = "concept"

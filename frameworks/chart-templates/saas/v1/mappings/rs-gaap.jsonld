@@ -25,7 +25,7 @@
     },
     {
       "from": "1100",
-      "to": "rs-gaap:ReceivablesNetCurrent"
+      "to": "rs-gaap:AccountsReceivableNetCurrent"
     },
     {
       "from": "1200",
@@ -53,7 +53,7 @@
     },
     {
       "from": "2300",
-      "to": "rs-gaap:DeferredRevenueCurrent"
+      "to": "rs-gaap:ContractWithCustomerLiabilityCurrent"
     },
     {
       "from": "4000",

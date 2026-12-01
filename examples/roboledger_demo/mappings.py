@@ -21,7 +21,7 @@ The Classified BS admits a richer set of rs-gaap rollups:
 
 - **Cash** → ``rs-gaap:CashAndCashEquivalentsAtCarryingValue`` (its sibling
   ``rs-gaap:ShortTermInvestments`` is unused here)
-- **AR** → ``rs-gaap:ReceivablesNetCurrent``
+- **AR** → ``rs-gaap:AccountsReceivableNetCurrent``
 - **Prepaids** → ``rs-gaap:PrepaidExpenseCurrent``
 - **PP&E gross** → ``rs-gaap:PropertyPlantAndEquipmentGross``
   (separate from the contra-asset so the CF Investing derivation reads

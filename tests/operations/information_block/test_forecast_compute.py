@@ -54,7 +54,7 @@ def _element(
 
 EL_REV = _element("el_rev", "rs-gaap:Revenues")
 EL_COGS = _element("el_cogs", "rs-gaap:CostOfRevenue")
-EL_AR = _element("el_ar", "rs-gaap:ReceivablesNetCurrent", period_type="instant")
+EL_AR = _element("el_ar", "rs-gaap:AccountsReceivableNetCurrent", period_type="instant")
 EL_RENT = _element("el_rent", "rs-gaap:RentExpense")
 EL_GP = _element("el_gp", "rs-gaap:GrossProfit")
 EL_REV_A = _element("el_rev_a", "rs-gaap:RevenueStreamA")
@@ -114,9 +114,9 @@ COGS_RULE = _rule(
 DSO_RULE = _rule(
   "rule_dso",
   EL_AR,
-  "$ReceivablesNetCurrent = (($Revenues / 30) * $DaysSalesOutstanding)",
+  "$AccountsReceivableNetCurrent = (($Revenues / 30) * $DaysSalesOutstanding)",
   [
-    ("ReceivablesNetCurrent", "rs-gaap:ReceivablesNetCurrent"),
+    ("AccountsReceivableNetCurrent", "rs-gaap:AccountsReceivableNetCurrent"),
     ("Revenues", "rs-gaap:Revenues"),
     ("DaysSalesOutstanding", "rs-driver:DaysSalesOutstanding"),
   ],

@@ -164,5 +164,5 @@ class TestEquityFormVariants:
         "rs-gaap:NoncontrollingInterestIncreaseFromSubsidiaryEquityIssuance",
         "rs-gaap:NoncontrollingInterestIncreaseFromBusinessCombination",
         "rs-gaap:MinorityInterestDecreaseFromDistributionsToNoncontrollingInterestHolders",
-        "rs-gaap:MinorityInterestDecreaseFromDeconsolidation",
+        "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation",
       }, role

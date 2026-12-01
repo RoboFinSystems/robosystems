@@ -1311,7 +1311,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:ReceivablesNetCurrent"
+        "@id": "rs-gaap:AccountsReceivableNetCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
@@ -1325,7 +1325,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+        "@id": "rs-gaap:InventoryNet"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
@@ -1353,7 +1353,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:RestrictedCashAndInvestmentsCurrent"
+        "@id": "rs-gaap:RestrictedCashCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
@@ -1409,7 +1409,7 @@
         "@id": "rs-gaap:AssetsNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:LongTermInvestmentsAndReceivablesNet"
+        "@id": "rs-gaap:LongTermInvestments"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
@@ -1507,7 +1507,7 @@
         "@id": "rs-gaap:LiabilitiesCurrent"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueCurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
@@ -1563,7 +1563,7 @@
         "@id": "rs-gaap:LiabilitiesNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+        "@id": "rs-gaap:LongTermDebtNoncurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
@@ -1591,7 +1591,7 @@
         "@id": "rs-gaap:LiabilitiesNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueNoncurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityNoncurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
@@ -1908,7 +1908,7 @@
         "@id": "rs-gaap:NonoperatingIncomeExpense"
       },
       "to": {
-        "@id": "rs-gaap:InterestExpense"
+        "@id": "rs-gaap:InterestExpenseNonoperating"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-multistep",
@@ -1922,7 +1922,7 @@
         "@id": "rs-gaap:NonoperatingIncomeExpense"
       },
       "to": {
-        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-multistep",
@@ -2155,7 +2155,7 @@
         "@id": "rs-gaap:IncomeStatementAbstract"
       },
       "to": {
-        "@id": "rs-gaap:InterestExpense"
+        "@id": "rs-gaap:InterestExpenseNonoperating"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-singlestep",
@@ -2183,7 +2183,7 @@
         "@id": "rs-gaap:IncomeStatementAbstract"
       },
       "to": {
-        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-singlestep",
@@ -2277,7 +2277,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-arc-1",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -2291,7 +2291,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-arc-2",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
@@ -2305,7 +2305,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-arc-3",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
@@ -2319,10 +2319,10 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-arc-4",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
-        "@id": "rs-gaap:EffectOfExchangeRateOnCash"
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect",
@@ -2406,7 +2406,7 @@
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayable"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect",
@@ -2907,7 +2907,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-llc-arc-1",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -2994,7 +2994,7 @@
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayable"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-LLC",
@@ -3047,7 +3047,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-llc-arc-11",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
@@ -3215,7 +3215,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-llc-arc-23",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
@@ -3383,10 +3383,10 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-llc-arc-35",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
-        "@id": "rs-gaap:EffectOfExchangeRateOnCash"
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-LLC",
@@ -3481,7 +3481,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-part-arc-1",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -3568,7 +3568,7 @@
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayable"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-PART",
@@ -3621,7 +3621,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-part-arc-11",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
@@ -3789,7 +3789,7 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-part-arc-23",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
@@ -3957,10 +3957,10 @@
     {
       "@id": "_:rs-gaap-pres-cf-indirect-part-arc-35",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
-        "@id": "rs-gaap:EffectOfExchangeRateOnCash"
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-PART",
@@ -4221,7 +4221,7 @@
         "@id": "rs-gaap:MinorityInterest"
       },
       "to": {
-        "@id": "rs-gaap:MinorityInterestDecreaseFromDeconsolidation"
+        "@id": "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward",
@@ -4258,7 +4258,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:ReceivablesNetCurrent"
+        "@id": "rs-gaap:AccountsReceivableNetCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
@@ -4272,7 +4272,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+        "@id": "rs-gaap:InventoryNet"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
@@ -4300,7 +4300,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:RestrictedCashAndInvestmentsCurrent"
+        "@id": "rs-gaap:RestrictedCashCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
@@ -4356,7 +4356,7 @@
         "@id": "rs-gaap:AssetsNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:LongTermInvestmentsAndReceivablesNet"
+        "@id": "rs-gaap:LongTermInvestments"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
@@ -4454,7 +4454,7 @@
         "@id": "rs-gaap:LiabilitiesCurrent"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueCurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
@@ -4510,7 +4510,7 @@
         "@id": "rs-gaap:LiabilitiesNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+        "@id": "rs-gaap:LongTermDebtNoncurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
@@ -4538,7 +4538,7 @@
         "@id": "rs-gaap:LiabilitiesNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueNoncurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityNoncurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
@@ -4631,7 +4631,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:ReceivablesNetCurrent"
+        "@id": "rs-gaap:AccountsReceivableNetCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
@@ -4645,7 +4645,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+        "@id": "rs-gaap:InventoryNet"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
@@ -4673,7 +4673,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:RestrictedCashAndInvestmentsCurrent"
+        "@id": "rs-gaap:RestrictedCashCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
@@ -4729,7 +4729,7 @@
         "@id": "rs-gaap:AssetsNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:LongTermInvestmentsAndReceivablesNet"
+        "@id": "rs-gaap:LongTermInvestments"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
@@ -4827,7 +4827,7 @@
         "@id": "rs-gaap:LiabilitiesCurrent"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueCurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityCurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
@@ -4883,7 +4883,7 @@
         "@id": "rs-gaap:LiabilitiesNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+        "@id": "rs-gaap:LongTermDebtNoncurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
@@ -4911,7 +4911,7 @@
         "@id": "rs-gaap:LiabilitiesNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueNoncurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityNoncurrent"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
@@ -5130,7 +5130,7 @@
         "@id": "rs-gaap:MinorityInterest"
       },
       "to": {
-        "@id": "rs-gaap:MinorityInterestDecreaseFromDeconsolidation"
+        "@id": "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward-PART",
@@ -5293,7 +5293,7 @@
         "@id": "rs-gaap:MinorityInterest"
       },
       "to": {
-        "@id": "rs-gaap:MinorityInterestDecreaseFromDeconsolidation"
+        "@id": "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward-LLC",
@@ -13955,7 +13955,7 @@
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect",
@@ -14207,7 +14207,7 @@
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-LLC",
@@ -14459,7 +14459,7 @@
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-PART",
@@ -14865,7 +14865,7 @@
         "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
       },
       "to": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect",
@@ -14879,7 +14879,7 @@
         "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
       },
       "to": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-LLC",
@@ -14893,7 +14893,7 @@
         "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
       },
       "to": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-PART",
@@ -15402,6 +15402,90 @@
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect-LLC",
       "order": 30286.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:align-pres-BS-classified-OtherReceivablesNetCurrent",
+      "from": {
+        "@id": "rs-gaap:AssetsCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherReceivablesNetCurrent"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
+      "order": 20122.5,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:align-pres-BS-classified-PART-OtherReceivablesNetCurrent",
+      "from": {
+        "@id": "rs-gaap:AssetsCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherReceivablesNetCurrent"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
+      "order": 20122.5,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:align-pres-BS-classified-LLC-OtherReceivablesNetCurrent",
+      "from": {
+        "@id": "rs-gaap:AssetsCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherReceivablesNetCurrent"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
+      "order": 20122.5,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:align-pres-BS-classified-FinanceLeaseLiabilityNoncurrent",
+      "from": {
+        "@id": "rs-gaap:LiabilitiesNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:FinanceLeaseLiabilityNoncurrent"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified",
+      "order": 20321.5,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:align-pres-BS-classified-PART-FinanceLeaseLiabilityNoncurrent",
+      "from": {
+        "@id": "rs-gaap:LiabilitiesNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:FinanceLeaseLiabilityNoncurrent"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-PART",
+      "order": 20321.5,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:align-pres-BS-classified-LLC-FinanceLeaseLiabilityNoncurrent",
+      "from": {
+        "@id": "rs-gaap:LiabilitiesNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:FinanceLeaseLiabilityNoncurrent"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified-LLC",
+      "order": 20321.5,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     }

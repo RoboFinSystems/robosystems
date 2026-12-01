@@ -1729,6 +1729,7 @@ _CASH_ANCHOR_QNAMES: frozenset[str] = frozenset(
     "rs-gaap:CashAndCashEquivalents",
     # Part of the cash total the statement reconciles to (ASU 2016-18), not a
     # flow: its movement is in ΔCash, never in a section.
+    "rs-gaap:RestrictedCashCurrent",
     "rs-gaap:RestrictedCashAndInvestmentsCurrent",
   }
 )
@@ -1745,7 +1746,7 @@ CASH_ROLLFORWARD_ROOTS: frozenset[str] = frozenset({_CASH_TOTAL_QNAME})
 
 # The reconciling leaf is in both the CF calc DAG and the Indirect
 # presentation, so the adjustment foots the subtotal and renders as a line.
-_CF_NET_CHANGE_QNAME = "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+_CF_NET_CHANGE_QNAME = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
 _CF_RECONCILING_LEAF_QNAME = "rs-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
 _CF_OPERATING_SUBTOTAL_QNAME = "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
 
@@ -2188,14 +2189,15 @@ _CF_CAPEX_UNPAID_QNAME = "rs-gaap:CapitalExpendituresIncurredButNotYetPaid"
 _CF_NONCASH_ACQUISITION_QNAME = (
   "rs-gaap:NoncashOrPartNoncashAcquisitionValueOfAssetsAcquired1"
 )
-_CF_PAYABLES_LEAF_QNAME = (
-  "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
-)
+_CF_PAYABLES_LEAF_QNAME = "rs-gaap:IncreaseDecreaseInAccountsPayable"
 _CF_RECEIVABLES_LEAF_QNAME = "rs-gaap:IncreaseDecreaseInAccountsReceivable"
 # The proceeds row of a disposal gain, for cash the gain alone brings in:
 # insurance on equipment already written off, or the sale of an asset no
 # longer on the books. Tagging the cash line picks another row.
 _CF_DISPOSAL_PROCEEDS: dict[str, str] = {
+  "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment": (
+    "rs-gaap:ProceedsFromSaleOfPropertyPlantAndEquipment"
+  ),
   "rs-gaap:GainLossOnDispositionOfAssets": (
     "rs-gaap:ProceedsFromSaleOfPropertyPlantAndEquipment"
   ),
@@ -2206,6 +2208,7 @@ _CF_TAXES_PAID_QNAME = "rs-gaap:IncomeTaxesPaidNet"
 # Taxes payable is curated out of tenants, so taxes paid reads the expense
 # lines that an entry with cash, or a settled bill, carries.
 _CF_PAID_ROWS: dict[str, str] = {
+  "rs-gaap:InterestExpenseNonoperating": _CF_INTEREST_PAID_QNAME,
   "rs-gaap:InterestExpense": _CF_INTEREST_PAID_QNAME,
   "rs-gaap:InterestExpenseDebt": _CF_INTEREST_PAID_QNAME,
   "rs-gaap:IncomeTaxExpenseBenefit": _CF_TAXES_PAID_QNAME,
@@ -3138,7 +3141,7 @@ def _check_cash_flow_tie_out(
   # Per column: two columns ending the same day carry different net changes.
   net_change_by_column: dict[tuple[date, date], float] = {}
   for f in facts:
-    if f.element_qname == "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease":
+    if f.element_qname == _CF_NET_CHANGE_QNAME:
       key = (f.period_start, f.period_end)
       net_change_by_column[key] = net_change_by_column.get(key, 0.0) + f.value
 
@@ -3216,7 +3219,7 @@ _NCI_MOVEMENTS: dict[str, str] = {
   "distribution": (
     "rs-gaap:MinorityInterestDecreaseFromDistributionsToNoncontrollingInterestHolders"
   ),
-  "deconsolidation": "rs-gaap:MinorityInterestDecreaseFromDeconsolidation",
+  "deconsolidation": "rs-gaap:NoncontrollingInterestDecreaseFromDeconsolidation",
 }
 _NCI_FLOW_KIND: dict[str, str] = {
   "rs-gaap:ProceedsFromMinorityShareholders": "contribution",

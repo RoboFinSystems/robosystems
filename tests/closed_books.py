@@ -221,9 +221,7 @@ def reclassification_books(s: Session) -> dict:
   ppe_net = _library(s, "rs-gaap:PropertyPlantAndEquipmentNet", "PP&E, net")
   ppe_gross = _library(s, "rs-gaap:PropertyPlantAndEquipmentGross", "PP&E, gross")
   orphan = _library(s, "rs-gaap:Orphan", "Presented nowhere")
-  restricted = _library(
-    s, "rs-gaap:RestrictedCashAndInvestmentsCurrent", "Restricted cash"
-  )
+  restricted = _library(s, "rs-gaap:RestrictedCashCurrent", "Restricted cash")
   investments = _library(s, "rs-gaap:ShortTermInvestments", "Short-term investments")
   equity = _library(s, "rs-gaap:StockholdersEquity", "Stockholders' equity")
   retained = _library(s, "rs-gaap:RetainedEarningsAccumulatedDeficit", "Retained")

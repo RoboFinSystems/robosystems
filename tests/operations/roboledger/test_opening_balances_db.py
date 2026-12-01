@@ -207,7 +207,12 @@ def test_the_opening_is_the_books_starting_balance_not_activity(tenant):
     cash_flow = _statement(session, "cash_flow_statement")
     assert [p.start for p in cash_flow.omitted_periods] == [date(2026, 6, 1)]
     flows = _values(cash_flow)
-    assert flows["rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"][0] == 5_000.0
+    assert (
+      flows[
+        "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
+      ][0]
+      == 5_000.0
+    )
     assert "rs-gaap:PaymentsToAcquirePropertyPlantAndEquipment" not in flows
     assert cash_flow.validation.warnings == []
 
@@ -422,7 +427,8 @@ def test_a_report_column_reaching_before_the_books_carries_no_flows(tenant):
   net_change = [
     f.value
     for f in facts
-    if f.element_qname == "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+    if f.element_qname
+    == "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
   ]
   assert net_change == [5_000.0]
 

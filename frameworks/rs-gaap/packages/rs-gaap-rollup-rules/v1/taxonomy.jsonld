@@ -347,7 +347,7 @@
       "@id": "_:rs-gaap-rollup-bs-currentassets",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$AssetsCurrent = ($CashAndCashEquivalentsAtCarryingValue + $ShortTermInvestments + $ReceivablesNetCurrent + $InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings + $PrepaidExpenseCurrent + $RestrictedCashAndInvestmentsCurrent + $OtherAssetsCurrent + $DueFromAffiliateCurrent)",
+      "ruleExpression": "$AssetsCurrent = ($CashAndCashEquivalentsAtCarryingValue + $ShortTermInvestments + $AccountsReceivableNetCurrent + $InventoryNet + $PrepaidExpenseCurrent + $RestrictedCashCurrent + $OtherAssetsCurrent + $DueFromAffiliateCurrent + $OtherReceivablesNetCurrent)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:AssetsCurrent"
@@ -366,20 +366,20 @@
           "variableQname": "rs-gaap:ShortTermInvestments"
         },
         {
-          "variableName": "ReceivablesNetCurrent",
-          "variableQname": "rs-gaap:ReceivablesNetCurrent"
+          "variableName": "AccountsReceivableNetCurrent",
+          "variableQname": "rs-gaap:AccountsReceivableNetCurrent"
         },
         {
-          "variableName": "InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings",
-          "variableQname": "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+          "variableName": "InventoryNet",
+          "variableQname": "rs-gaap:InventoryNet"
         },
         {
           "variableName": "PrepaidExpenseCurrent",
           "variableQname": "rs-gaap:PrepaidExpenseCurrent"
         },
         {
-          "variableName": "RestrictedCashAndInvestmentsCurrent",
-          "variableQname": "rs-gaap:RestrictedCashAndInvestmentsCurrent"
+          "variableName": "RestrictedCashCurrent",
+          "variableQname": "rs-gaap:RestrictedCashCurrent"
         },
         {
           "variableName": "OtherAssetsCurrent",
@@ -388,6 +388,10 @@
         {
           "variableName": "DueFromAffiliateCurrent",
           "variableQname": "rs-gaap:DueFromAffiliateCurrent"
+        },
+        {
+          "variableName": "OtherReceivablesNetCurrent",
+          "variableQname": "rs-gaap:OtherReceivablesNetCurrent"
         }
       ],
       "ruleMessage": "Calculation rollup: rs-gaap:AssetsCurrent = Σ rs-gaap current-asset leaves",
@@ -398,7 +402,7 @@
       "@id": "_:rs-gaap-rollup-bs-currentliabilities",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$LiabilitiesCurrent = ($AccountsPayableCurrent + $AccruedLiabilitiesCurrent + $DebtCurrent + $LongTermDebtCurrent + $DeferredRevenueCurrent + $FinanceLeaseLiabilityCurrent + $OtherLiabilitiesCurrent + $DueToAffiliateCurrent + $OperatingLeaseLiabilityCurrent)",
+      "ruleExpression": "$LiabilitiesCurrent = ($AccountsPayableCurrent + $AccruedLiabilitiesCurrent + $DebtCurrent + $LongTermDebtCurrent + $ContractWithCustomerLiabilityCurrent + $FinanceLeaseLiabilityCurrent + $OtherLiabilitiesCurrent + $DueToAffiliateCurrent + $OperatingLeaseLiabilityCurrent)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:LiabilitiesCurrent"
@@ -425,8 +429,8 @@
           "variableQname": "rs-gaap:LongTermDebtCurrent"
         },
         {
-          "variableName": "DeferredRevenueCurrent",
-          "variableQname": "rs-gaap:DeferredRevenueCurrent"
+          "variableName": "ContractWithCustomerLiabilityCurrent",
+          "variableQname": "rs-gaap:ContractWithCustomerLiabilityCurrent"
         },
         {
           "variableName": "FinanceLeaseLiabilityCurrent",
@@ -562,7 +566,7 @@
       "@id": "_:rs-gaap-rollup-bs-noncurrentassets",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$AssetsNoncurrent = ($PropertyPlantAndEquipmentNet + $Goodwill + $IntangibleAssetsNetExcludingGoodwill + $LongTermInvestmentsAndReceivablesNet + $OperatingLeaseRightOfUseAsset + $FinanceLeaseRightOfUseAsset + $OtherAssetsNoncurrent + $InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures + $EquityMethodInvestments + $DeferredIncomeTaxAssetsNet)",
+      "ruleExpression": "$AssetsNoncurrent = ($PropertyPlantAndEquipmentNet + $Goodwill + $IntangibleAssetsNetExcludingGoodwill + $LongTermInvestments + $OperatingLeaseRightOfUseAsset + $FinanceLeaseRightOfUseAsset + $OtherAssetsNoncurrent + $InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures + $EquityMethodInvestments + $DeferredIncomeTaxAssetsNet)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:AssetsNoncurrent"
@@ -585,8 +589,8 @@
           "variableQname": "rs-gaap:IntangibleAssetsNetExcludingGoodwill"
         },
         {
-          "variableName": "LongTermInvestmentsAndReceivablesNet",
-          "variableQname": "rs-gaap:LongTermInvestmentsAndReceivablesNet"
+          "variableName": "LongTermInvestments",
+          "variableQname": "rs-gaap:LongTermInvestments"
         },
         {
           "variableName": "OperatingLeaseRightOfUseAsset",
@@ -621,7 +625,7 @@
       "@id": "_:rs-gaap-rollup-bs-noncurrentliabilities",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$LiabilitiesNoncurrent = ($LongTermDebtAndCapitalLeaseObligations + $DeferredIncomeTaxLiabilitiesNet + $DeferredRevenueNoncurrent + $OperatingLeaseLiabilityNoncurrent + $OtherLiabilitiesNoncurrent)",
+      "ruleExpression": "$LiabilitiesNoncurrent = ($LongTermDebtNoncurrent + $DeferredIncomeTaxLiabilitiesNet + $ContractWithCustomerLiabilityNoncurrent + $OperatingLeaseLiabilityNoncurrent + $OtherLiabilitiesNoncurrent + $FinanceLeaseLiabilityNoncurrent)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:LiabilitiesNoncurrent"
@@ -632,16 +636,16 @@
           "variableQname": "rs-gaap:LiabilitiesNoncurrent"
         },
         {
-          "variableName": "LongTermDebtAndCapitalLeaseObligations",
-          "variableQname": "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+          "variableName": "LongTermDebtNoncurrent",
+          "variableQname": "rs-gaap:LongTermDebtNoncurrent"
         },
         {
           "variableName": "DeferredIncomeTaxLiabilitiesNet",
           "variableQname": "rs-gaap:DeferredIncomeTaxLiabilitiesNet"
         },
         {
-          "variableName": "DeferredRevenueNoncurrent",
-          "variableQname": "rs-gaap:DeferredRevenueNoncurrent"
+          "variableName": "ContractWithCustomerLiabilityNoncurrent",
+          "variableQname": "rs-gaap:ContractWithCustomerLiabilityNoncurrent"
         },
         {
           "variableName": "OperatingLeaseLiabilityNoncurrent",
@@ -650,6 +654,10 @@
         {
           "variableName": "OtherLiabilitiesNoncurrent",
           "variableQname": "rs-gaap:OtherLiabilitiesNoncurrent"
+        },
+        {
+          "variableName": "FinanceLeaseLiabilityNoncurrent",
+          "variableQname": "rs-gaap:FinanceLeaseLiabilityNoncurrent"
         }
       ],
       "ruleMessage": "Calculation rollup: rs-gaap:LiabilitiesNoncurrent = Σ rs-gaap noncurrent-liability leaves",
@@ -882,15 +890,15 @@
       "@id": "_:rs-gaap-rollup-cf-netchange",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$CashAndCashEquivalentsPeriodIncreaseDecrease = ($NetCashProvidedByUsedInOperatingActivities + $NetCashProvidedByUsedInInvestingActivities + $NetCashProvidedByUsedInFinancingActivities + $EffectOfExchangeRateOnCash)",
+      "ruleExpression": "$CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect = ($NetCashProvidedByUsedInOperatingActivities + $NetCashProvidedByUsedInInvestingActivities + $NetCashProvidedByUsedInFinancingActivities + $EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents)",
       "ruleTarget": {
         "targetKind": "element",
-        "targetRef": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "targetRef": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "ruleVariables": [
         {
-          "variableName": "CashAndCashEquivalentsPeriodIncreaseDecrease",
-          "variableQname": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+          "variableName": "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+          "variableQname": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
         },
         {
           "variableName": "NetCashProvidedByUsedInOperatingActivities",
@@ -905,11 +913,11 @@
           "variableQname": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
         },
         {
-          "variableName": "EffectOfExchangeRateOnCash",
-          "variableQname": "rs-gaap:EffectOfExchangeRateOnCash"
+          "variableName": "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+          "variableQname": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
         }
       ],
-      "ruleMessage": "Calculation rollup: rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease = Op + Inv + Fin + Exchange",
+      "ruleMessage": "Calculation rollup: rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect = Op + Inv + Fin + Exchange",
       "ruleSeverity": "error",
       "ruleOrigin": "native"
     },
@@ -917,7 +925,7 @@
       "@id": "_:rs-gaap-rollup-cf-operating",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$NetCashProvidedByUsedInOperatingActivities = ($NetIncomeLoss + $DepreciationDepletionAndAmortization + $ShareBasedCompensation - $GainLossOnDispositionOfAssets - $GainOrLossOnSaleOfStockInSubsidiary + $AssetImpairmentCharges - $GainsLossesOnExtinguishmentOfDebt - $OtherNoncashIncomeExpense - $IncreaseDecreaseInAccountsReceivable - $IncreaseDecreaseInInventories - $IncreaseDecreaseInPrepaidExpense + $IncreaseDecreaseInAccountsPayableAndAccruedLiabilities + $IncreaseDecreaseInOtherCurrentLiabilities - $IncreaseDecreaseInOtherOperatingCapitalNet + $IncreaseDecreaseInAccruedLiabilities + $IncreaseDecreaseInAccruedIncomeTaxesPayable + $DeferredIncomeTaxExpenseBenefit - $IncreaseDecreaseInOtherCurrentAssets - $IncreaseDecreaseInOtherNoncurrentAssets + $IncreaseDecreaseInContractWithCustomerLiability + $IncreaseDecreaseInOperatingLeaseLiability + $IncreaseDecreaseInOtherNoncurrentLiabilities + $NetIncomeLossAttributableToNoncontrollingInterest - $IncreaseDecreaseInDueFromAffiliatesCurrent + $IncreaseDecreaseInDueToAffiliatesCurrent - $IncomeLossFromEquityMethodInvestments + $EquityMethodInvestmentDividendsOrDistributions)",
+      "ruleExpression": "$NetCashProvidedByUsedInOperatingActivities = ($NetIncomeLoss + $DepreciationDepletionAndAmortization + $ShareBasedCompensation - $GainLossOnSaleOfPropertyPlantEquipment - $GainOrLossOnSaleOfStockInSubsidiary + $AssetImpairmentCharges - $GainsLossesOnExtinguishmentOfDebt - $OtherNoncashIncomeExpense - $IncreaseDecreaseInAccountsReceivable - $IncreaseDecreaseInInventories - $IncreaseDecreaseInPrepaidExpense + $IncreaseDecreaseInAccountsPayable + $IncreaseDecreaseInOtherCurrentLiabilities - $IncreaseDecreaseInOtherOperatingCapitalNet + $IncreaseDecreaseInAccruedLiabilities + $IncreaseDecreaseInAccruedIncomeTaxesPayable + $DeferredIncomeTaxExpenseBenefit - $IncreaseDecreaseInOtherCurrentAssets - $IncreaseDecreaseInOtherNoncurrentAssets + $IncreaseDecreaseInContractWithCustomerLiability + $IncreaseDecreaseInOperatingLeaseLiability + $IncreaseDecreaseInOtherNoncurrentLiabilities + $NetIncomeLossAttributableToNoncontrollingInterest - $IncreaseDecreaseInDueFromAffiliatesCurrent + $IncreaseDecreaseInDueToAffiliatesCurrent - $IncomeLossFromEquityMethodInvestments + $EquityMethodInvestmentDividendsOrDistributions)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -940,8 +948,8 @@
           "variableQname": "rs-gaap:ShareBasedCompensation"
         },
         {
-          "variableName": "GainLossOnDispositionOfAssets",
-          "variableQname": "rs-gaap:GainLossOnDispositionOfAssets"
+          "variableName": "GainLossOnSaleOfPropertyPlantEquipment",
+          "variableQname": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
         },
         {
           "variableName": "GainOrLossOnSaleOfStockInSubsidiary",
@@ -972,8 +980,8 @@
           "variableQname": "rs-gaap:IncreaseDecreaseInPrepaidExpense"
         },
         {
-          "variableName": "IncreaseDecreaseInAccountsPayableAndAccruedLiabilities",
-          "variableQname": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+          "variableName": "IncreaseDecreaseInAccountsPayable",
+          "variableQname": "rs-gaap:IncreaseDecreaseInAccountsPayable"
         },
         {
           "variableName": "IncreaseDecreaseInOtherCurrentLiabilities",
@@ -1156,7 +1164,7 @@
       "@id": "_:rs-gaap-rollup-is-nonop",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$NonoperatingIncomeExpense = ($InvestmentIncomeInterest - $InterestExpense + $GainLossOnDispositionOfAssets + $GainOrLossOnSaleOfStockInSubsidiary + $OtherNonoperatingIncomeExpense + $ForeignCurrencyTransactionGainLossBeforeTax + $GainsLossesOnExtinguishmentOfDebt + $IncomeLossFromEquityMethodInvestments)",
+      "ruleExpression": "$NonoperatingIncomeExpense = ($InvestmentIncomeInterest - $InterestExpenseNonoperating + $GainLossOnSaleOfPropertyPlantEquipment + $GainOrLossOnSaleOfStockInSubsidiary + $OtherNonoperatingIncomeExpense + $ForeignCurrencyTransactionGainLossBeforeTax + $GainsLossesOnExtinguishmentOfDebt + $IncomeLossFromEquityMethodInvestments)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:NonoperatingIncomeExpense"
@@ -1171,12 +1179,12 @@
           "variableQname": "rs-gaap:InvestmentIncomeInterest"
         },
         {
-          "variableName": "InterestExpense",
-          "variableQname": "rs-gaap:InterestExpense"
+          "variableName": "InterestExpenseNonoperating",
+          "variableQname": "rs-gaap:InterestExpenseNonoperating"
         },
         {
-          "variableName": "GainLossOnDispositionOfAssets",
-          "variableQname": "rs-gaap:GainLossOnDispositionOfAssets"
+          "variableName": "GainLossOnSaleOfPropertyPlantEquipment",
+          "variableQname": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
         },
         {
           "variableName": "GainOrLossOnSaleOfStockInSubsidiary",
@@ -1339,7 +1347,7 @@
       "@id": "_:rs-gaap-rollup-cf-cash",
       "ruleCategory": "FundamentalAccountingConceptRelation",
       "rulePattern": "RollUp",
-      "ruleExpression": "$CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents = ($CashAndCashEquivalentsAtCarryingValue + $RestrictedCashAndInvestmentsCurrent)",
+      "ruleExpression": "$CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents = ($CashAndCashEquivalentsAtCarryingValue + $RestrictedCashCurrent)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
@@ -1354,8 +1362,8 @@
           "variableQname": "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
         },
         {
-          "variableName": "RestrictedCashAndInvestmentsCurrent",
-          "variableQname": "rs-gaap:RestrictedCashAndInvestmentsCurrent"
+          "variableName": "RestrictedCashCurrent",
+          "variableQname": "rs-gaap:RestrictedCashCurrent"
         }
       ],
       "ruleMessage": "Calculation rollup: rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents = Σ the balance sheet's cash rows (the total the cash flow opens and closes on)",

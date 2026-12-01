@@ -89,7 +89,7 @@ EL_IC = _element(
 EL_AC = _element("el_ac", "rs-gaap:AssetsCurrent", "Current Assets")
 EL_LC = _element("el_lc", "rs-gaap:LiabilitiesCurrent", "Current Liabilities")
 EL_OIL = _element("el_oil", "rs-gaap:OperatingIncomeLoss", "Operating Income")
-EL_IE = _element("el_ie", "rs-gaap:InterestExpense", "Interest Expense")
+EL_IE = _element("el_ie", "rs-gaap:InterestExpenseNonoperating", "Interest Expense")
 
 
 def _arc(to_element_id: str, order: float) -> SimpleNamespace:
@@ -140,7 +140,7 @@ RULE_IC = _rule(
   [
     ("InterestCoverage", "rs-metric:InterestCoverage"),
     ("OperatingIncomeLoss", "rs-gaap:OperatingIncomeLoss"),
-    ("InterestExpense", "rs-gaap:InterestExpense"),
+    ("InterestExpense", "rs-gaap:InterestExpenseNonoperating"),
   ],
 )
 
@@ -238,7 +238,7 @@ class TestComputeMetrics:
     assert len(response.skipped) == 1
     skip = response.skipped[0]
     assert skip.element_qname == "rs-metric:InterestCoverage"
-    assert skip.missing == ["rs-gaap:InterestExpense"]
+    assert skip.missing == ["rs-gaap:InterestExpenseNonoperating"]
     assert response.fact_set_id is None
     create_fs.assert_not_called()
 

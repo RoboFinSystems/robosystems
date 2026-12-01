@@ -28,7 +28,7 @@ _PRES = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/"
 _CALC = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/"
 
 CASH_TOTAL = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
-NET_CHANGE = "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+NET_CHANGE = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
 CASH_HEADER = "rs-gaap:StatementOfCashFlowsAbstract"
 CASH_FLOW_ROLES = (
   f"{_PRES}CashFlow-indirect",
@@ -37,7 +37,7 @@ CASH_FLOW_ROLES = (
 )
 BALANCE_SHEET_CASH_ROWS = {
   "rs-gaap:CashAndCashEquivalentsAtCarryingValue",
-  "rs-gaap:RestrictedCashAndInvestmentsCurrent",
+  "rs-gaap:RestrictedCashCurrent",
 }
 
 

@@ -37,7 +37,7 @@ PINNED = {
     "Cash and Cash Equivalents, at Carrying Value"
   ),
   "rs-gaap:CostOfGoodsAndServicesSold": "Cost of Product and Service Sold",
-  "rs-gaap:DeferredRevenueCurrent": "Deferred Revenue, Current",
+  "rs-gaap:ContractWithCustomerLiabilityCurrent": "Contract with Customer, Liability, Current",
   "rs-gaap:DepreciationDepletionAndAmortization": (
     "Depreciation, Depletion and Amortization"
   ),
@@ -53,22 +53,16 @@ PINNED = {
   "rs-gaap:IncomeLossFromEquityMethodInvestments": (
     "Income (Loss) from Equity Method Investments"
   ),
-  "rs-gaap:InterestExpense": "Interest Expense, Operating and Nonoperating",
-  "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings": (
-    "Inventory, Net of Allowances, Customer Advances and Progress Billings"
-  ),
+  "rs-gaap:InterestExpenseNonoperating": "Interest Expense, Nonoperating",
+  "rs-gaap:InventoryNet": ("Inventory, Net"),
   "rs-gaap:InvestmentIncomeDividend": "Investment Income, Dividend",
   "rs-gaap:InvestmentIncomeInterest": "Investment Income, Interest",
   "rs-gaap:InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures": (
     "Investments in and Advance to Affiliates, Subsidiaries, Associates, and "
     "Joint Ventures"
   ),
-  "rs-gaap:LongTermDebtAndCapitalLeaseObligations": (
-    "Long-Term Debt and Lease Obligation"
-  ),
-  "rs-gaap:LongTermInvestmentsAndReceivablesNet": (
-    "Long-Term Investments and Receivables, Net"
-  ),
+  "rs-gaap:LongTermDebtNoncurrent": ("Long-Term Debt, Excluding Current Maturities"),
+  "rs-gaap:LongTermInvestments": ("Long-Term Investments"),
   "rs-gaap:MembersEquity": "Members' Equity",
   "rs-gaap:MinorityInterest": (
     "Stockholders' Equity Attributable to Noncontrolling Interest"
@@ -85,7 +79,9 @@ PINNED = {
     "Proceeds from Noncontrolling Interests"
   ),
   "rs-gaap:PropertyPlantAndEquipmentGross": "Property, Plant and Equipment, Gross",
-  "rs-gaap:ReceivablesNetCurrent": "Receivables, Net, Current",
+  "rs-gaap:AccountsReceivableNetCurrent": (
+    "Accounts Receivable, after Allowance for Credit Loss, Current"
+  ),
   "rs-gaap:ResearchAndDevelopmentExpense": "Research and Development Expense",
   "rs-gaap:RetainedEarningsAccumulatedDeficit": (
     "Retained Earnings (Accumulated Deficit)"

@@ -451,6 +451,15 @@
         },
         {
           "@id": "rs-gaap:CashCashEquivalentsAndShortTermInvestments"
+        },
+        {
+          "@id": "rs-gaap:InventoryNet"
+        },
+        {
+          "@id": "rs-gaap:AccountsReceivableNetCurrent"
+        },
+        {
+          "@id": "rs-gaap:RestrictedCashCurrent"
         }
       ]
     },
@@ -483,6 +492,9 @@
         },
         {
           "@id": "rs-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent"
+        },
+        {
+          "@id": "rs-gaap:ContractWithCustomerLiabilityCurrent"
         }
       ]
     },
@@ -765,6 +777,9 @@
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
           "@id": "rs-gaap:InterestExpense"
+        },
+        {
+          "@id": "rs-gaap:InterestExpenseNonoperating"
         }
       ]
     },
@@ -779,6 +794,9 @@
         },
         {
           "@id": "rs-gaap:InterestExpenseShortTermBorrowings"
+        },
+        {
+          "@id": "rs-gaap:InterestExpenseNonoperating"
         }
       ]
     },
@@ -1035,6 +1053,9 @@
         },
         {
           "@id": "rs-gaap:EmployeeBenefitsAndShareBasedCompensationNoncash"
+        },
+        {
+          "@id": "rs-gaap:IncreaseDecreaseInAccountsPayable"
         }
       ]
     },
@@ -1163,6 +1184,9 @@
         },
         {
           "@id": "rs-gaap:AccumulatedDepreciationDepletionAndAmortizationPropertyPlantAndEquipment"
+        },
+        {
+          "@id": "rs-gaap:LongTermInvestments"
         }
       ]
     },
@@ -1186,6 +1210,9 @@
         },
         {
           "@id": "rs-gaap:LiabilitiesOtherThanLongtermDebtNoncurrent"
+        },
+        {
+          "@id": "rs-gaap:ContractWithCustomerLiabilityNoncurrent"
         }
       ]
     },

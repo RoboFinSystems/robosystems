@@ -539,7 +539,7 @@ def list_group_open_items(
 # The concept each kind's control accounts map to in the book framework, the
 # one a tenant chart can map to, and QuickBooks' own account type for it.
 _CONTROL: dict[str, tuple[str, str]] = {
-  "receivables": ("rs-gaap:ReceivablesNetCurrent", "Accounts Receivable"),
+  "receivables": ("rs-gaap:AccountsReceivableNetCurrent", "Accounts Receivable"),
   "payables": ("rs-gaap:AccountsPayableCurrent", "Accounts Payable"),
 }
 

@@ -499,7 +499,7 @@
         "@id": "rs-gaap:NonoperatingIncomeExpense"
       },
       "to": {
-        "@id": "rs-gaap:InterestExpense"
+        "@id": "rs-gaap:InterestExpenseNonoperating"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/IncomeStatement",
@@ -514,7 +514,7 @@
         "@id": "rs-gaap:NonoperatingIncomeExpense"
       },
       "to": {
-        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/IncomeStatement",
@@ -679,7 +679,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:ReceivablesNetCurrent"
+        "@id": "rs-gaap:AccountsReceivableNetCurrent"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
@@ -694,7 +694,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+        "@id": "rs-gaap:InventoryNet"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
@@ -724,7 +724,7 @@
         "@id": "rs-gaap:AssetsCurrent"
       },
       "to": {
-        "@id": "rs-gaap:RestrictedCashAndInvestmentsCurrent"
+        "@id": "rs-gaap:RestrictedCashCurrent"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
@@ -769,7 +769,7 @@
         "@id": "rs-gaap:AssetsNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:LongTermInvestmentsAndReceivablesNet"
+        "@id": "rs-gaap:LongTermInvestments"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
@@ -874,7 +874,7 @@
         "@id": "rs-gaap:LiabilitiesCurrent"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueCurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityCurrent"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
@@ -919,7 +919,7 @@
         "@id": "rs-gaap:LiabilitiesNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+        "@id": "rs-gaap:LongTermDebtNoncurrent"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
@@ -949,7 +949,7 @@
         "@id": "rs-gaap:LiabilitiesNoncurrent"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueNoncurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityNoncurrent"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
@@ -1141,7 +1141,7 @@
     {
       "@id": "_:rs-gaap-calc-cf-net-change-arc-1",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -1156,7 +1156,7 @@
     {
       "@id": "_:rs-gaap-calc-cf-net-change-arc-2",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
@@ -1171,7 +1171,7 @@
     {
       "@id": "_:rs-gaap-calc-cf-net-change-arc-3",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
         "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
@@ -1186,10 +1186,10 @@
     {
       "@id": "_:rs-gaap-calc-cf-net-change-arc-4",
       "from": {
-        "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
       },
       "to": {
-        "@id": "rs-gaap:EffectOfExchangeRateOnCash"
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1279,7 +1279,7 @@
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayable"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1309,7 +1309,7 @@
         "@id": "rs-gaap:IncreaseDecreaseInAccountsReceivable"
       },
       "to": {
-        "@id": "rs-gaap:ReceivablesNetCurrent"
+        "@id": "rs-gaap:AccountsReceivableNetCurrent"
       },
       "associationType": "derivation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1323,7 +1323,7 @@
         "@id": "rs-gaap:IncreaseDecreaseInInventories"
       },
       "to": {
-        "@id": "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+        "@id": "rs-gaap:InventoryNet"
       },
       "associationType": "derivation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1348,7 +1348,7 @@
     {
       "@id": "_:rs-gaap-deriv-cf-ap-arc-2",
       "from": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayable"
       },
       "to": {
         "@id": "rs-gaap:AccountsPayableCurrent"
@@ -1643,7 +1643,7 @@
         "@id": "rs-gaap:IncreaseDecreaseInContractWithCustomerLiability"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueCurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityCurrent"
       },
       "associationType": "derivation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1657,7 +1657,7 @@
         "@id": "rs-gaap:IncreaseDecreaseInContractWithCustomerLiability"
       },
       "to": {
-        "@id": "rs-gaap:DeferredRevenueNoncurrent"
+        "@id": "rs-gaap:ContractWithCustomerLiabilityNoncurrent"
       },
       "associationType": "derivation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1713,7 +1713,7 @@
         "@id": "rs-gaap:PaymentsToAcquireInvestments"
       },
       "to": {
-        "@id": "rs-gaap:LongTermInvestmentsAndReceivablesNet"
+        "@id": "rs-gaap:LongTermInvestments"
       },
       "associationType": "derivation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1727,7 +1727,7 @@
         "@id": "rs-gaap:ProceedsFromSaleMaturityAndCollectionsOfInvestments"
       },
       "to": {
-        "@id": "rs-gaap:LongTermInvestmentsAndReceivablesNet"
+        "@id": "rs-gaap:LongTermInvestments"
       },
       "associationType": "derivation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1769,7 +1769,7 @@
         "@id": "rs-gaap:ProceedsFromIssuanceOfLongTermDebt"
       },
       "to": {
-        "@id": "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+        "@id": "rs-gaap:LongTermDebtNoncurrent"
       },
       "associationType": "derivation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -1783,7 +1783,7 @@
         "@id": "rs-gaap:RepaymentsOfLongTermDebt"
       },
       "to": {
-        "@id": "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+        "@id": "rs-gaap:LongTermDebtNoncurrent"
       },
       "associationType": "derivation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -2999,7 +2999,7 @@
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -3237,7 +3237,7 @@
         "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
       },
       "to": {
-        "@id": "rs-gaap:RestrictedCashAndInvestmentsCurrent"
+        "@id": "rs-gaap:RestrictedCashCurrent"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
@@ -3478,6 +3478,64 @@
       },
       "to": {
         "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "weight": -1.0,
+      "order": 101.0
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-OtherReceivablesNetCurrent",
+      "from": {
+        "@id": "rs-gaap:AssetsCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherReceivablesNetCurrent"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
+      "weight": 1.0,
+      "order": 701.0
+    },
+    {
+      "associationType": "derivation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "@type": "rs:Association",
+      "@id": "_:align-deriv-IncreaseDecreaseInAccountsReceivable-OtherReceivablesNetCurrent",
+      "from": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsReceivable"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherReceivablesNetCurrent"
+      },
+      "weight": 1.0,
+      "order": 101.0
+    },
+    {
+      "associationType": "calculation",
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
+      "@id": "_:align-calc-FinanceLeaseLiabilityNoncurrent",
+      "from": {
+        "@id": "rs-gaap:LiabilitiesNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:FinanceLeaseLiabilityNoncurrent"
+      },
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/BalanceSheet",
+      "weight": 1.0,
+      "order": 501.0
+    },
+    {
+      "associationType": "derivation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
+      "@type": "rs:Association",
+      "@id": "_:align-deriv-FinanceLeasePrincipalPayments-FinanceLeaseLiabilityNoncurrent",
+      "from": {
+        "@id": "rs-gaap:FinanceLeasePrincipalPayments"
+      },
+      "to": {
+        "@id": "rs-gaap:FinanceLeaseLiabilityNoncurrent"
       },
       "weight": -1.0,
       "order": 101.0

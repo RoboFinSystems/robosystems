@@ -49,13 +49,13 @@ RECONCILING = "rs-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
 OPERATING = "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
 OTHER_NONCASH = "rs-gaap:OtherNoncashIncomeExpense"
 CARD_ROW = "rs-gaap:IncreaseDecreaseInOtherCurrentLiabilities"
-PAYABLES_ROW = "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+PAYABLES_ROW = "rs-gaap:IncreaseDecreaseInAccountsPayable"
 REPAYMENTS = "rs-gaap:RepaymentsOfLongTermDebt"
 CAPEX = "rs-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
 PPE_PROCEEDS = "rs-gaap:ProceedsFromSaleOfPropertyPlantAndEquipment"
-DISPOSAL_GAIN = "rs-gaap:GainLossOnDispositionOfAssets"
+DISPOSAL_GAIN = "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
 OTHER_INVESTMENTS = "rs-gaap:PaymentsToAcquireOtherInvestments"
-NET_CHANGE = "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+NET_CHANGE = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
 DISTRIBUTIONS = "rs-gaap:EquityMethodInvestmentDividendsOrDistributions"
 RETURN_OF_CAPITAL = (
   "rs-gaap:ProceedsFromEquityMethodInvestmentDividendsOrDistributionsReturnOfCapital"
@@ -69,11 +69,11 @@ ACCOUNTS = {
   "card": ("rs-gaap:OtherLiabilitiesCurrent", "credit", "instant"),
   "equipment": ("rs-gaap:PropertyPlantAndEquipmentGross", "debit", "instant"),
   "credit_line": (
-    "rs-gaap:LongTermDebtAndCapitalLeaseObligations",
+    "rs-gaap:LongTermDebtNoncurrent",
     "credit",
     "instant",
   ),
-  "metals": ("rs-gaap:LongTermInvestmentsAndReceivablesNet", "debit", "instant"),
+  "metals": ("rs-gaap:LongTermInvestments", "debit", "instant"),
   "clearing": ("rs-gaap:OtherAssetsCurrent", "debit", "instant"),
   "capital": ("rs-gaap:AdditionalPaidInCapital", "credit", "instant"),
   "revenue": (
@@ -81,7 +81,7 @@ ACCOUNTS = {
     "credit",
     "duration",
   ),
-  "interest": ("rs-gaap:InterestExpense", "debit", "duration"),
+  "interest": ("rs-gaap:InterestExpenseNonoperating", "debit", "duration"),
   "income_tax": ("rs-gaap:IncomeTaxExpenseBenefit", "debit", "duration"),
   "other_income": ("rs-gaap:OtherNonoperatingIncomeExpense", "credit", "duration"),
   "disposal_gain": (DISPOSAL_GAIN, "credit", "duration"),
@@ -92,12 +92,12 @@ ACCOUNTS = {
   ),
   "depreciation": ("rs-gaap:DepreciationDepletionAndAmortization", "debit", "duration"),
   "inventory": (
-    "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings",
+    "rs-gaap:InventoryNet",
     "debit",
     "instant",
   ),
   "cogs": ("rs-gaap:CostOfGoodsAndServicesSold", "debit", "duration"),
-  "receivable": ("rs-gaap:ReceivablesNetCurrent", "debit", "instant"),
+  "receivable": ("rs-gaap:AccountsReceivableNetCurrent", "debit", "instant"),
   "due_from": ("rs-gaap:DueFromAffiliateCurrent", "debit", "instant"),
   "due_to": ("rs-gaap:DueToAffiliateCurrent", "credit", "instant"),
   "associate": ("rs-gaap:EquityMethodInvestments", "debit", "instant"),

@@ -67,7 +67,7 @@ _MEMBER_ACCOUNTS: tuple[tuple[str, str, str, str, str, str | None], ...] = (
     "liability",
     "long_term_debt",
     "credit",
-    "rs-gaap:LongTermDebtAndCapitalLeaseObligations",
+    "rs-gaap:LongTermDebtNoncurrent",
   ),
   ("3200", "Member Distributions", "equity", "equity", "debit", None),
   (
@@ -84,7 +84,7 @@ _MEMBER_ACCOUNTS: tuple[tuple[str, str, str, str, str, str | None], ...] = (
     "expense",
     "non_operating_expense",
     "debit",
-    "rs-gaap:InterestExpense",
+    "rs-gaap:InterestExpenseNonoperating",
   ),
 )
 
@@ -112,7 +112,7 @@ _PARENT_ACCOUNTS: tuple[tuple[str, str, str, str, str, str | None], ...] = (
     "asset",
     "other_noncurrent_assets",
     "debit",
-    "rs-gaap:LongTermInvestmentsAndReceivablesNet",
+    "rs-gaap:LongTermInvestments",
   ),
   (
     "4300",
@@ -1661,8 +1661,8 @@ def _read_back(
     ),
     ("rs-gaap:DueFromAffiliateCurrent", "due from affiliates"),
     ("rs-gaap:DueToAffiliateCurrent", "due to affiliates"),
-    ("rs-gaap:LongTermInvestmentsAndReceivablesNet", "note receivable"),
-    ("rs-gaap:LongTermDebtAndCapitalLeaseObligations", "note payable"),
+    ("rs-gaap:LongTermInvestments", "note receivable"),
+    ("rs-gaap:LongTermDebtNoncurrent", "note payable"),
   ):
     check(f"consolidated {label} eliminated", _value(bs, qname, end), 0.0)
 

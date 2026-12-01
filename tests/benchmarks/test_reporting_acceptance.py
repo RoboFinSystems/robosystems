@@ -241,7 +241,7 @@ class TestFlows:
         subtotal=True,
       ),
       _fact(
-        "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease",
+        "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
         change,
         1,
         None,
@@ -339,7 +339,7 @@ ARCS = [
   (
     "calculation",
     "rs-gaap:NetCashProvidedByUsedInOperatingActivities",
-    "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities",
+    "rs-gaap:IncreaseDecreaseInAccountsPayable",
     1,
   ),
   (
@@ -380,7 +380,7 @@ ARCS = [
   ),
   (
     "derivation",
-    "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities",
+    "rs-gaap:IncreaseDecreaseInAccountsPayable",
     "rs-gaap:AccountsPayableCurrent",
     1,
   ),
@@ -404,7 +404,7 @@ CAPEX = "rs-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
 LEDGER_CONCEPTS = {
   **CONCEPTS,
   "2100": "rs-gaap:AccruedLiabilitiesCurrent",
-  "2500": "rs-gaap:LongTermDebtAndCapitalLeaseObligations",
+  "2500": "rs-gaap:LongTermDebtNoncurrent",
 }
 
 
@@ -551,7 +551,7 @@ class TestSettle:
 
 
 class TestOperatingRows:
-  PAYABLES_ROW = "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+  PAYABLES_ROW = "rs-gaap:IncreaseDecreaseInAccountsPayable"
 
   def _ledgers(self):
     before = fold(_tb(("2000", "liability", 0, 100)), LEDGER_CONCEPTS)

@@ -8,7 +8,7 @@ through the FULL forecast preprocessing (``desugar_priors`` then
 ``desugar_aggregates`` — the compute path's exact order) and whose
 targets/operands are rs-gaap anchors present in the core rs-gaap
 package (which the tenant keep-critical curation carries — the DSO
-target is ``ReceivablesNetCurrent``, NOT the tenant-excluded
+target is ``AccountsReceivableNetCurrent``, NOT the tenant-excluded
 ``AccountsReceivableNetCurrent``).
 """
 
@@ -53,7 +53,7 @@ EXPECTED_ITEM_TYPES = {
 EXPECTED_RULE_TARGETS = {
   "rs-gaap:Revenues": "rs-driver:RevenueGrowthRate",
   "rs-gaap:CostOfRevenue": "rs-driver:CostOfRevenueRate",
-  "rs-gaap:ReceivablesNetCurrent": "rs-driver:DaysSalesOutstanding",
+  "rs-gaap:AccountsReceivableNetCurrent": "rs-driver:DaysSalesOutstanding",
   "rs-gaap:AccountsPayableCurrent": "rs-driver:DaysPayableOutstanding",
 }
 
@@ -168,7 +168,7 @@ class TestDriverRules:
     _, priors = desugar_priors(by_target["rs-gaap:Revenues"].rule_expression)
     assert priors == {"__prior_Revenues": "Revenues"}
     # The other three rules are same-month mechanics — no prior refs.
-    for target in ("rs-gaap:CostOfRevenue", "rs-gaap:ReceivablesNetCurrent"):
+    for target in ("rs-gaap:CostOfRevenue", "rs-gaap:AccountsReceivableNetCurrent"):
       _, other_priors = desugar_priors(by_target[target].rule_expression)
       assert other_priors == {}
 

@@ -116,12 +116,12 @@ class TestCashFlowCalcs:
     assert _equation(
       calculations,
       self.STATEMENT,
-      "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease",
+      "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
     ) == {
       "rs-gaap:NetCashProvidedByUsedInOperatingActivities": 1.0,
       "rs-gaap:NetCashProvidedByUsedInInvestingActivities": 1.0,
       "rs-gaap:NetCashProvidedByUsedInFinancingActivities": 1.0,
-      "rs-gaap:EffectOfExchangeRateOnCash": 1.0,
+      "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents": 1.0,
     }
 
 
@@ -230,7 +230,7 @@ class TestSubsidiarySaleGain:
       calculations, "IncomeStatement", "rs-gaap:NonoperatingIncomeExpense"
     )
     assert equation["rs-gaap:GainOrLossOnSaleOfStockInSubsidiary"] == 1.0
-    assert equation["rs-gaap:GainLossOnDispositionOfAssets"] == 1.0
+    assert equation["rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"] == 1.0
 
   def test_the_cash_flow_removes_the_gain(self, calculations: TaxonomyPackage) -> None:
     operating = _equation(

@@ -998,7 +998,7 @@ _CANONICAL_ROOTS: tuple[str, ...] = (
   "rs-gaap:Assets",
   "rs-gaap:LiabilitiesAndStockholdersEquity",
   "rs-gaap:NetIncomeLoss",
-  "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease",
+  "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
 )
 
 

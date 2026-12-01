@@ -10,9 +10,9 @@ concept outside the Networks silently drops the fact as "out of structure".
 The leaves that make a roaster's working-capital story renderable, and that a
 services business never needs, are:
 
-- **Inventory** → ``rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings``
+- **Inventory** → ``rs-gaap:InventoryNet``
   (the exact Classified-BS inventory leaf; *not* the shorter ``InventoryNet``).
-- **Deferred subscription revenue** → ``rs-gaap:DeferredRevenueCurrent``.
+- **Deferred subscription revenue** → ``rs-gaap:ContractWithCustomerLiabilityCurrent``.
 - **COGS** → ``rs-gaap:CostOfGoodsAndServicesSold`` (Multi-step IS leaf; drives
   the ``GrossProfit`` subtotal the "P&L glows" beat leans on).
 
@@ -27,7 +27,7 @@ purchases with depreciation.
 MAPPINGS: list[tuple[str, str]] = [
   # Assets
   ("1000", "rs-gaap:CashAndCashEquivalentsAtCarryingValue"),
-  ("1100", "rs-gaap:ReceivablesNetCurrent"),  # Wholesale AR — the slow-pay reveal
+  ("1100", "rs-gaap:AccountsReceivableNetCurrent"),  # Wholesale AR — the slow-pay reveal
   ("1200", "rs-gaap:PrepaidExpenseCurrent"),  # Prepaid insurance
   ("1210", "rs-gaap:PrepaidExpenseCurrent"),  # Prepaid software
   ("1220", "rs-gaap:PrepaidExpenseCurrent"),  # Prepaid fulfillment
@@ -36,9 +36,9 @@ MAPPINGS: list[tuple[str, str]] = [
   # disclosures.py; the member arcs are created by the disclosure-note
   # runner step), so the BS line and the inventory-components note foot
   # over the same facts.
-  ("1400", "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"),
-  ("1410", "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"),
-  ("1420", "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"),
+  ("1400", "rs-gaap:InventoryNet"),
+  ("1410", "rs-gaap:InventoryNet"),
+  ("1420", "rs-gaap:InventoryNet"),
   ("1500", "rs-gaap:PropertyPlantAndEquipmentGross"),  # Roasting & packaging equipment
   (
     "1550",
@@ -47,7 +47,7 @@ MAPPINGS: list[tuple[str, str]] = [
   # Liabilities
   ("2000", "rs-gaap:AccountsPayableCurrent"),
   ("2100", "rs-gaap:AccruedLiabilitiesCurrent"),
-  ("2300", "rs-gaap:DeferredRevenueCurrent"),  # DTC subscription deferred revenue
+  ("2300", "rs-gaap:ContractWithCustomerLiabilityCurrent"),  # DTC subscription deferred revenue
   # Equity (corporation form)
   ("3000", "rs-gaap:AdditionalPaidInCapital"),
   ("3100", "rs-gaap:RetainedEarningsAccumulatedDeficit"),

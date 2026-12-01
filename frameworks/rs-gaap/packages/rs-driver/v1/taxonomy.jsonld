@@ -292,15 +292,15 @@
       "@id": "_:rs-driver-derive-accounts-receivable",
       "ruleCategory": "ReportingSystemSpecificRule",
       "rulePattern": "Derive",
-      "ruleExpression": "$ReceivablesNetCurrent = (($Revenues / 30) * $DaysSalesOutstanding)",
+      "ruleExpression": "$AccountsReceivableNetCurrent = (($Revenues / 30) * $DaysSalesOutstanding)",
       "ruleTarget": {
         "targetKind": "element",
-        "targetRef": "rs-gaap:ReceivablesNetCurrent"
+        "targetRef": "rs-gaap:AccountsReceivableNetCurrent"
       },
       "ruleVariables": [
         {
-          "variableName": "ReceivablesNetCurrent",
-          "variableQname": "rs-gaap:ReceivablesNetCurrent"
+          "variableName": "AccountsReceivableNetCurrent",
+          "variableQname": "rs-gaap:AccountsReceivableNetCurrent"
         },
         {
           "variableName": "Revenues",
