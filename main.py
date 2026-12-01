@@ -624,6 +624,30 @@ def create_app() -> FastAPI:
   app.include_router(admin_scim_router, include_in_schema=False)
   app.include_router(admin_oauth_router, include_in_schema=False)
 
+  def _declare_error_response_for_422(openapi_schema: dict) -> None:
+    """Point every 422 at ErrorResponse, the body the validation handler
+    above sends, in place of FastAPI's default HTTPValidationError, which no
+    route returns; a generated client parsing the list shape fails on it."""
+    from robosystems.models.api.common import ErrorResponse
+
+    schemas = openapi_schema["components"].setdefault("schemas", {})
+    if "ErrorResponse" not in schemas:
+      schemas["ErrorResponse"] = ErrorResponse.model_json_schema(
+        ref_template="#/components/schemas/{model}"
+      )
+    for methods in openapi_schema.get("paths", {}).values():
+      for operation in methods.values():
+        if not isinstance(operation, dict):
+          continue
+        response = operation.get("responses", {}).get("422")
+        for media in ((response or {}).get("content") or {}).values():
+          ref = media.get("schema", {}).get("$ref", "")
+          if ref == "#/components/schemas/HTTPValidationError":
+            media["schema"] = {"$ref": "#/components/schemas/ErrorResponse"}
+    if "HTTPValidationError" not in json.dumps(openapi_schema["paths"]):
+      schemas.pop("HTTPValidationError", None)
+      schemas.pop("ValidationError", None)
+
   def custom_openapi():
     """Generate the OpenAPI schema, then layer on this API's own conventions.
 
@@ -956,6 +980,8 @@ def create_app() -> FastAPI:
     for tag in existing_tags - set(tag_order):
       ordered_tags.append({"name": tag, "description": f"{tag} operations"})
     openapi_schema["tags"] = ordered_tags
+
+    _declare_error_response_for_422(openapi_schema)
 
     app.openapi_schema = openapi_schema
     return app.openapi_schema
