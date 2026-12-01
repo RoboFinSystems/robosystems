@@ -271,7 +271,10 @@ Cypher writes are for crafting a graph a statement at a time (a list parameter
 holds at most 1,000 items and 50,000 characters). Bulk rows go in as Parquet:
 `create-table-import` presigns one upload per table, the client PUTs the files
 straight to storage, and `run-table-import` copies each into its table in
-incremental mode, so rows are added and nothing is rebuilt. A subgraph has no
+incremental mode, so rows are added and nothing is rebuilt. A run holds the
+graph's materialization lock and refuses during a write pause, and each file
+meets the file pipeline's limits (size, rows per file, the instance's storage
+cap) before it is staged. A subgraph has no
 rebuild or materialize: to start over, create a new subgraph, populate it, and
 delete the old one.
 

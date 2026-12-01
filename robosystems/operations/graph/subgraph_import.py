@@ -6,6 +6,10 @@ swaps it into place, which would discard those writes. This import adds rows
 without a rebuild. Each uploaded Parquet file is staged, copied into the table
 of the same name in incremental mode (only rows whose key is not there yet),
 and the staging table is dropped.
+
+A run holds the graph's materialization lock, so two imports never share a
+staging table, and each file meets the limits the file pipeline enforces: the
+per-file size and row caps and the instance's storage cap.
 """
 
 import re
@@ -14,20 +18,35 @@ import uuid
 from typing import Any
 
 from robosystems.config import env
-from robosystems.config.constants import MAX_FILE_SIZE_MB, PRESIGNED_URL_EXPIRY_SECONDS
+from robosystems.config.constants import (
+  MAX_FILE_SIZE_MB,
+  MAX_ROWS_PER_FILE,
+  PRESIGNED_URL_EXPIRY_SECONDS,
+)
 from robosystems.logger import logger
 
 PARQUET_CONTENT_TYPE = "application/x-parquet"
 MAX_IMPORT_TABLES = 500
-# One call works until this budget is spent, then hands back what is left, so
-# a long import never outlives a request.
-DEFAULT_BUDGET_SECONDS = 40.0
+# One call starts no new table after this budget, then hands back what is
+# left. The tool's timeout (timeout_coordinator) leaves room past it for the
+# table in flight.
+DEFAULT_BUDGET_SECONDS = 20.0
 
 _TABLE_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 
 
 class SubgraphImportError(ValueError):
   """The import request cannot be carried out as given."""
+
+
+class SubgraphImportRefused(Exception):
+  """The import cannot run now: writes paused, another import running, or
+  storage that cannot be verified."""
+
+  def __init__(self, code: str, message: str, retry_after_seconds: int | None = None):
+    super().__init__(message)
+    self.code = code
+    self.retry_after_seconds = retry_after_seconds
 
 
 def _check_table_names(tables: list[str]) -> list[str]:
@@ -104,6 +123,118 @@ def _order_nodes_first(
   ), missing
 
 
+def _refused(exc: Any, code: str, message: str) -> SubgraphImportRefused:
+  retry = (getattr(exc, "headers", None) or {}).get("Retry-After")
+  return SubgraphImportRefused(code, message, int(retry) if retry else None)
+
+
+async def _open_import(graph_id: str) -> tuple[Any, int, str]:
+  """Refuse during a write pause, take the graph's materialization lock, and
+  measure the storage left under the instance's cap, in bytes. Returns the
+  lock, that headroom and the graph's tier.
+
+  The lock is taken before storage is measured, so two imports cannot both
+  spend the same headroom. The caller releases it.
+  """
+  from fastapi import HTTPException
+
+  from robosystems.database import get_db_session
+  from robosystems.middleware.graph.ingestion_limits import IngestionLimitChecker
+  from robosystems.middleware.graph.write_pause import refuse_while_writes_paused
+  from robosystems.models.core.graph import Graph
+  from robosystems.operations.graph.commands.materialize import (
+    acquire_materialize_lock,
+  )
+
+  try:
+    await refuse_while_writes_paused()
+  except HTTPException as exc:
+    raise _refused(
+      exc, "writes_paused", "Graph writes are paused for maintenance; try later."
+    ) from exc
+  try:
+    lock = await acquire_materialize_lock(graph_id)
+  except HTTPException as exc:
+    if exc.status_code == 409:
+      raise _refused(
+        exc,
+        "import_in_progress",
+        "Another import or write into this graph is running; try again shortly.",
+      ) from exc
+    raise _refused(
+      exc, "lock_unavailable", "The import cannot start now; retry shortly."
+    ) from exc
+
+  try:
+    db_gen = get_db_session()
+    db = next(db_gen)
+    try:
+      graph = Graph.get_by_id(graph_id, db)
+      if graph is None:
+        raise SubgraphImportError(f"Graph {graph_id} not found.")
+      scope = str(graph.parent_graph_id) if graph.parent_graph_id else graph_id
+      tier = str(graph.graph_tier) or "ladybug-standard"
+      storage = await IngestionLimitChecker.check_instance_storage(db, scope, tier)
+    finally:
+      db_gen.close()
+    if storage.get("retryable"):
+      raise SubgraphImportRefused(
+        "storage_unverified",
+        "Storage usage could not be verified; retry shortly.",
+        30,
+      )
+    limit = storage["limit_gb"] * 1024**3
+    used = (storage["enforced_storage_gb"] or 0) * 1024**3
+    headroom = int(limit - used) if storage["allowed"] else 0
+    return lock, max(headroom, 0), tier
+  except BaseException:
+    await _close_lock(lock)
+    raise
+
+
+async def _close_lock(lock: Any) -> None:
+  try:
+    await lock.release()
+  finally:
+    await lock.aclose()
+
+
+def _file_facts(s3: Any, bucket: str, key: str, row_cap: int) -> tuple[int, int | None]:
+  """``(size_bytes, row_count)`` of an uploaded Parquet file, from its HEAD
+  and footer; sync, meant for a worker thread."""
+  from robosystems.operations.graph.commands.ingest_file import (
+    _measure_row_count,
+    _object_size,
+  )
+
+  size = _object_size(s3, bucket, key)
+  if size <= 0:
+    return size, 0
+  rows, _exact = _measure_row_count(s3, bucket, key, "parquet", size, row_cap)
+  return size, rows
+
+
+def _limit_refusal(
+  size: int, rows: int | None, row_cap: int, headroom: int
+) -> str | None:
+  max_bytes = MAX_FILE_SIZE_MB * 1024 * 1024
+  if size <= 0:
+    return "The uploaded file is empty."
+  if size > max_bytes:
+    return (
+      f"The file is {size / 1024**2:.1f} MB; one table's file is at most "
+      f"{MAX_FILE_SIZE_MB} MB. Split it into several imports."
+    )
+  if rows is not None and rows > row_cap:
+    return (
+      f"The file has {rows:,} rows; one table's file is at most {row_cap:,}. "
+      "Split it into several imports."
+    )
+  if size > headroom:
+    return "Importing this file would take the graph's instance past its storage limit."
+  return None
+
+
 async def _drop_staging(client: Any, graph_id: str, table_name: str) -> None:
   """The staging table is scratch: left behind, the next import of this table
   would copy this file's rows again."""
@@ -128,6 +259,7 @@ async def run_import(
   table once started is finished: one large file can outrun it. Calling again with ``remaining`` continues;
   repeating a table is safe, since the copy skips rows already present.
   """
+  from robosystems.config.graph_tier import GraphTierConfig
   from robosystems.graph_api.client.factory import GraphClientFactory
   from robosystems.middleware.operations import run_off_loop
   from robosystems.operations.aws.s3 import S3Client
@@ -138,9 +270,47 @@ async def run_import(
   s3 = S3Client()
   started = time.monotonic()
 
-  client = await GraphClientFactory.create_client(
-    graph_id=graph_id, operation_type="write"
-  )
+  lock, headroom, tier = await _open_import(graph_id)
+  try:
+    return await _run_locked(
+      graph_id=graph_id,
+      user_id=user_id,
+      import_id=import_id,
+      names=names,
+      bucket=bucket,
+      s3=s3,
+      started=started,
+      budget_seconds=budget_seconds,
+      headroom=headroom,
+      row_cap=min(
+        MAX_ROWS_PER_FILE,
+        int(
+          GraphTierConfig.get_graph_limits(tier).get("max_single_table_rows", 2_500_000)
+        ),
+      ),
+      client_factory=GraphClientFactory,
+      run_off_loop=run_off_loop,
+    )
+  finally:
+    await _close_lock(lock)
+
+
+async def _run_locked(
+  *,
+  graph_id: str,
+  user_id: str,
+  import_id: str,
+  names: list[str],
+  bucket: str,
+  s3: Any,
+  started: float,
+  budget_seconds: float,
+  headroom: int,
+  row_cap: int,
+  client_factory: Any,
+  run_off_loop: Any,
+) -> dict[str, Any]:
+  client = await client_factory.create_client(graph_id=graph_id, operation_type="write")
   # The factory routes to the graph's writer but leaves the client unbound,
   # and get_schema reads the bound graph (falling back to `sec`).
   client.graph_id = graph_id
@@ -173,6 +343,19 @@ async def run_import(
         )
         continue
 
+      size, rows = await run_off_loop(_file_facts, s3.s3_client, bucket, key, row_cap)
+      refusal = _limit_refusal(size, rows, row_cap, headroom)
+      if refusal:
+        results.append(
+          {
+            "table_name": name,
+            "status": "failed",
+            "stage": "limits",
+            "message": refusal,
+          }
+        )
+        continue
+
       staged = await client.create_table(
         graph_id=graph_id, table_name=name, s3_pattern=[f"s3://{bucket}/{key}"]
       )
@@ -193,6 +376,7 @@ async def run_import(
         copied = await client.materialize_table(
           graph_id=graph_id, table_name=name, incremental=True
         )
+        headroom -= size
         results.append(
           {
             "table_name": name,

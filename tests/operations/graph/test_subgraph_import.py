@@ -8,6 +8,7 @@ import pytest
 from robosystems.operations.graph import subgraph_import
 from robosystems.operations.graph.subgraph_import import (
   SubgraphImportError,
+  SubgraphImportRefused,
   begin_import,
   import_key,
   run_import,
@@ -40,9 +41,39 @@ def graph_client():
   return client
 
 
+MB = 1024 * 1024
+
+
+class Gate:
+  """What run_import's opening gate and file measurement return."""
+
+  def __init__(self):
+    self.lock = MagicMock()
+    self.lock.release = AsyncMock(return_value=True)
+    self.lock.aclose = AsyncMock()
+    self.headroom = 10_000 * MB
+    self.tier = "ladybug-standard"
+    self.files: dict[str, tuple[int, int | None]] = {}
+    self.refusal: Exception | None = None
+
+  async def open_import(self, graph_id):
+    if self.refusal is not None:
+      raise self.refusal
+    return self.lock, self.headroom, self.tier
+
+  def file_facts(self, s3, bucket, key, row_cap):
+    table = key.rsplit("/", 1)[-1].removesuffix(".parquet")
+    return self.files.get(table, (1 * MB, 10))
+
+
 @pytest.fixture
-def wired(graph_client):
-  """run_import with the Graph API client and S3 replaced."""
+def gate():
+  return Gate()
+
+
+@pytest.fixture
+def wired(graph_client, gate):
+  """run_import with the Graph API client, S3 and the limit gate replaced."""
   s3 = MagicMock()
   s3.object_exists.return_value = True
   with (
@@ -51,6 +82,8 @@ def wired(graph_client):
       AsyncMock(return_value=graph_client),
     ),
     patch("robosystems.operations.aws.s3.S3Client", return_value=s3),
+    patch.object(subgraph_import, "_open_import", gate.open_import),
+    patch.object(subgraph_import, "_file_facts", gate.file_facts),
   ):
     yield graph_client, s3
 
@@ -196,3 +229,245 @@ class TestRunImport:
       await run_import(
         graph_id=GRAPH, user_id=USER, import_id="../other", tables=["Person"]
       )
+
+
+class TestImportLimits:
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_file_over_the_size_cap_is_refused_before_staging(self, wired, gate):
+    client, _ = wired
+    gate.files["Person"] = ((subgraph_import.MAX_FILE_SIZE_MB + 1) * MB, 10)
+    result = await run_import(
+      graph_id=GRAPH,
+      user_id=USER,
+      import_id=str(uuid.uuid4()),
+      tables=["Person", "Company"],
+    )
+
+    by_table = {t["table_name"]: t for t in result["tables"]}
+    assert by_table["Person"]["status"] == "failed"
+    assert by_table["Person"]["stage"] == "limits"
+    assert by_table["Company"]["status"] == "imported"
+    staged = [c.kwargs["table_name"] for c in client.create_table.call_args_list]
+    assert staged == ["Company"]
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_file_over_the_row_cap_is_refused(self, wired, gate):
+    client, _ = wired
+    gate.files["Person"] = (1 * MB, 3_000_000)
+    result = await run_import(
+      graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+    )
+
+    assert result["tables"][0]["stage"] == "limits"
+    client.create_table.assert_not_awaited()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_an_empty_file_is_refused(self, wired, gate):
+    gate.files["Person"] = (0, 0)
+    result = await run_import(
+      graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+    )
+
+    assert result["tables"][0]["stage"] == "limits"
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_files_spend_the_storage_headroom_in_turn(self, wired, gate):
+    client, _ = wired
+    gate.headroom = 15 * MB
+    gate.files = {"Person": (10 * MB, 10), "Company": (10 * MB, 10)}
+    result = await run_import(
+      graph_id=GRAPH,
+      user_id=USER,
+      import_id=str(uuid.uuid4()),
+      tables=["Person", "Company"],
+    )
+
+    status = {t["table_name"]: t.get("stage", t["status"]) for t in result["tables"]}
+    assert status == {"Person": "imported", "Company": "limits"}
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_the_lock_is_released_when_the_copy_fails(self, wired, gate):
+    client, _ = wired
+    client.get_schema.side_effect = RuntimeError("graph down")
+    with pytest.raises(RuntimeError):
+      await run_import(
+        graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+      )
+
+    gate.lock.release.assert_awaited_once()
+    gate.lock.aclose.assert_awaited_once()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_the_lock_is_released_after_a_clean_run(self, wired, gate):
+    await run_import(
+      graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+    )
+
+    gate.lock.release.assert_awaited_once()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_refused_gate_stages_nothing(self, wired, gate):
+    client, _ = wired
+    gate.refusal = SubgraphImportRefused("import_in_progress", "busy")
+    with pytest.raises(SubgraphImportRefused):
+      await run_import(
+        graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+      )
+
+    client.create_table.assert_not_awaited()
+
+
+class TestOpenImport:
+  """The gate itself, against its real collaborators' contracts."""
+
+  @staticmethod
+  def _graph(parent=None, tier="ladybug-standard"):
+    graph = MagicMock()
+    graph.parent_graph_id = parent
+    graph.graph_tier = tier
+    return graph
+
+  @pytest.fixture
+  def collaborators(self):
+    lock = MagicMock()
+    lock.release = AsyncMock(return_value=True)
+    lock.aclose = AsyncMock()
+    db = MagicMock()
+
+    def sessions():
+      yield db
+
+    storage = {
+      "allowed": True,
+      "retryable": False,
+      "limit_gb": 10,
+      "enforced_storage_gb": 4,
+    }
+    with (
+      patch(
+        "robosystems.middleware.graph.write_pause.refuse_while_writes_paused",
+        AsyncMock(),
+      ) as paused,
+      patch(
+        "robosystems.operations.graph.commands.materialize.acquire_materialize_lock",
+        AsyncMock(return_value=lock),
+      ) as acquire,
+      patch("robosystems.database.get_db_session", side_effect=sessions),
+      patch(
+        "robosystems.models.core.graph.Graph.get_by_id",
+        return_value=self._graph(parent="kg1234567890abcdef"),
+      ),
+      patch(
+        "robosystems.middleware.graph.ingestion_limits.IngestionLimitChecker.check_instance_storage",
+        AsyncMock(return_value=storage),
+      ) as check,
+    ):
+      yield {
+        "lock": lock,
+        "paused": paused,
+        "acquire": acquire,
+        "check": check,
+        "storage": storage,
+      }
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_headroom_is_measured_on_the_parents_instance(self, collaborators):
+    lock, headroom, tier = await subgraph_import._open_import(GRAPH)
+
+    assert lock is collaborators["lock"]
+    assert headroom == 6 * 1024**3
+    assert tier == "ladybug-standard"
+    assert collaborators["check"].await_args.args[1] == "kg1234567890abcdef"
+    collaborators["acquire"].assert_awaited_once_with(GRAPH)
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_write_pause_refuses_before_the_lock(self, collaborators):
+    from fastapi import HTTPException
+
+    collaborators["paused"].side_effect = HTTPException(
+      status_code=503, detail={"error": "paused"}, headers={"Retry-After": "120"}
+    )
+    with pytest.raises(SubgraphImportRefused) as exc:
+      await subgraph_import._open_import(GRAPH)
+
+    assert exc.value.code == "writes_paused"
+    assert exc.value.retry_after_seconds == 120
+    collaborators["acquire"].assert_not_awaited()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_held_lock_is_an_import_in_progress(self, collaborators):
+    from fastapi import HTTPException
+
+    collaborators["acquire"].side_effect = HTTPException(status_code=409)
+    with pytest.raises(SubgraphImportRefused) as exc:
+      await subgraph_import._open_import(GRAPH)
+
+    assert exc.value.code == "import_in_progress"
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_unverifiable_storage_refuses_and_lets_the_lock_go(self, collaborators):
+    collaborators["storage"].update(retryable=True, allowed=False)
+    with pytest.raises(SubgraphImportRefused) as exc:
+      await subgraph_import._open_import(GRAPH)
+
+    assert exc.value.code == "storage_unverified"
+    collaborators["lock"].release.assert_awaited_once()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_storage_over_the_cap_leaves_no_headroom(self, collaborators):
+    collaborators["storage"].update(allowed=False, enforced_storage_gb=11)
+    _, headroom, _ = await subgraph_import._open_import(GRAPH)
+
+    assert headroom == 0
+
+
+class TestImportTimeout:
+  @pytest.mark.unit
+  def test_the_tool_outlasts_its_budget_inside_the_load_balancer(self):
+    from robosystems.middleware.robustness.timeout_coordinator import (
+      TimeoutCoordinator,
+    )
+
+    coordinator = TimeoutCoordinator()
+    tool_timeout = coordinator.get_tool_timeout("run-table-import")
+    assert tool_timeout >= subgraph_import.DEFAULT_BUDGET_SECONDS + 30
+    assert coordinator.get_timeout_config("run-table-import").endpoint_timeout < 60
+    assert coordinator.validate_timeout_hierarchy("run-table-import")
+
+
+class TestFileFacts:
+  @pytest.mark.unit
+  def test_size_and_rows_come_from_the_head_and_the_footer(self):
+    import io
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    buffer = io.BytesIO()
+    pq.write_table(pa.table({"identifier": [f"p{i}" for i in range(1234)]}), buffer)
+    body = buffer.getvalue()
+
+    class FakeS3:
+      def head_object(self, Bucket, Key):
+        return {"ContentLength": len(body)}
+
+      def get_object(self, Bucket, Key, Range=None):
+        start, end = (int(x) for x in Range.removeprefix("bytes=").split("-"))
+        return {"Body": io.BytesIO(body[start : end + 1])}
+
+    assert subgraph_import._file_facts(FakeS3(), "b", "k", 2_500_000) == (
+      len(body),
+      1234,
+    )

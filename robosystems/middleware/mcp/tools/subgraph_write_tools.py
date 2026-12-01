@@ -7,6 +7,7 @@ structured extension ops.
 import re
 from typing import Any
 
+from robosystems.config.constants import MAX_FILE_SIZE_MB
 from robosystems.logger import logger
 from robosystems.middleware.graph.utils import is_subgraph
 
@@ -546,10 +547,12 @@ class RunTableImportTool(BaseTool):
         "is already in the table is skipped, and so is a relationship between "
         "two nodes that already have one in that table, so repeating a table "
         "is safe. A table once started is finished, so send a very large "
-        "file in a call of its own. A relationship row whose `from` or `to` node does not exist "
+        "file in a call of its own. Each file is at most "
+        f"{MAX_FILE_SIZE_MB} MB and must fit the graph's storage limit. "
+        "A relationship row whose `from` or `to` node does not exist "
         "fails that table's copy. A table's `status` is `imported`, "
         "`not_uploaded`, `no_such_table` or `failed` (with `stage` and "
-        "`message`)."
+        "`message`; stage `limits` means the file was refused before staging)."
       ),
       "inputSchema": {
         "type": "object",
@@ -568,6 +571,7 @@ class RunTableImportTool(BaseTool):
   async def execute(self, arguments: dict[str, Any]) -> dict[str, Any]:
     from robosystems.operations.graph.subgraph_import import (
       SubgraphImportError,
+      SubgraphImportRefused,
       run_import,
     )
 
@@ -589,6 +593,11 @@ class RunTableImportTool(BaseTool):
       )
     except SubgraphImportError as e:
       return {"error": "invalid_input", "message": str(e)}
+    except SubgraphImportRefused as e:
+      refusal: dict[str, Any] = {"error": e.code, "message": str(e)}
+      if e.retry_after_seconds:
+        refusal["retry_after_seconds"] = e.retry_after_seconds
+      return refusal
     except Exception as e:
       logger.error(f"Table import failed: {e}")
       raise GraphAPIError(f"Table import failed: {e}")
