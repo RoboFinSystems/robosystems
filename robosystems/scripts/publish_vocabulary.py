@@ -201,14 +201,19 @@ def _label(graph: Graph, subject: URIRef) -> str | None:
 
 
 def _name(graph: Graph, node: object) -> dict[str, object]:
-  """How one record points at another element: its QName, label and page."""
+  """How one record points at another element: its QName, label and page.
+
+  The page only for an element that gets a record of its own: a replacement
+  or arc end no package declares is named, but has no page to link to.
+  """
   iri = str(node)
+  is_element = isinstance(node, URIRef) and (node, RDF.type, RS.Element) in graph
   qname = graph.value(node, RS.internalId) if isinstance(node, URIRef) else None
   return {
     "iri": iri,
     "qname": _text(qname),
     "label": _label(graph, node) if isinstance(node, URIRef) else None,
-    "path": _site_path(iri),
+    "path": _site_path(iri) if is_element else None,
   }
 
 
