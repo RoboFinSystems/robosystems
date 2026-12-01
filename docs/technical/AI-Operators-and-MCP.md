@@ -49,7 +49,7 @@ claude mcp add --transport http robosystems-sec \
 }
 ```
 
-Every MCP route (the three are listed [below](#the-mcp-tool-surface)) speaks JSON-RPC 2.0 and negotiates MCP revision **2025-06-18** — the only revision offered, because it is exactly the one this dispatch implements. Clients on other revisions negotiate to it at `initialize`. The transport is stateless (no session id), rejects JSON-RPC batching unconditionally, streams long-running tool calls over SSE with progress notifications when the client accepts `text/event-stream`, and runs the identical authorization chain as the rest of the API. A self-hosted stack serves the same routes — see [Self-hosted deployments](#self-hosted-deployments).
+Every MCP route (the four are listed [below](#the-mcp-tool-surface)) speaks JSON-RPC 2.0 and negotiates MCP revision **2025-06-18** — the only revision offered, because it is exactly the one this dispatch implements. Clients on other revisions negotiate to it at `initialize`. The transport is stateless (no session id), rejects JSON-RPC batching unconditionally, streams long-running tool calls over SSE with progress notifications when the client accepts `text/event-stream`, and runs the identical authorization chain as the rest of the API. A self-hosted stack serves the same routes — see [Self-hosted deployments](#self-hosted-deployments).
 
 ---
 
@@ -64,7 +64,6 @@ The surface is served on four routes of the same transport:
 | `POST` | `/v1/mcp` | OAuth bearer | Graph chosen at consent ([see above](#connecting-from-mcp-clients)) |
 | `POST` | `/v1/graphs/{graph_id}/mcp` | `X-API-Key`, or an OAuth bearer bound to this URL | Graph fixed by the URL |
 | `POST` | `/v1/mcp/roboledger` | OAuth bearer | A RoboLedger tenant graph, chosen at consent, with the [route's exclusions](#the-roboledger-route) withheld. It exists because a directory listing freezes one tool list per URL, and a plugin gets one URL |
-
 | `POST` | `/v1/mcp/graphs` | `X-API-Key` (account-wide) | Every graph the key reaches; each call names its graph ([below](#one-connection-for-every-graph)) |
 
 All four take MCP JSON-RPC: `initialize`, `tools/list`, and `tools/call` with a tool `name` plus an `arguments` object.
@@ -305,7 +304,7 @@ Every call names its graph. There is no current graph and nothing to switch, and
 Two query parameters narrow a connection. Both are settings of the connection, not limits on the key:
 
 - `graphs` limits it to named graphs and their subgraphs, as a comma-separated list of graph ids. An entry can carry an alias (`books=kg1a2b…`), which the model can pass as `graph`, and a `:ro` suffix, which withholds that graph's write tools: `?graphs=books=kg1a2b…,sec:ro`
-- `read_only=true` withholds every write tool: `call-write-tool` is not listed and cannot be called
+- `read_only=true` (or a bare `read_only`) withholds every write tool: `call-write-tool` is not listed and cannot be called
 
 Any other query parameter, or one of these given twice, is a `400`: a misspelt setting never leaves a wider connection than the one asked for.
 
