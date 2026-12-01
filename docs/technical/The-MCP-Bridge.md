@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | Runs | Nothing on your machine | On your machine, started by the client |
 | Signs in with | OAuth in the browser, or an API key in a header | An API key in the client's configuration |
-| Reaches | One graph, or every graph at `/v1/mcp/graphs` | The same: every graph the key covers, or one |
-| Works in | Any MCP client with HTTP transport, including claude.ai and ChatGPT | Clients that run local servers: Claude Code, Claude Desktop, Cursor, VS Code |
+| Reaches | One graph by sign-in, or every graph at `/v1/mcp/graphs` with an API key | The same: every graph the key covers, or one |
+| Works in | Any MCP client with HTTP transport; claude.ai and ChatGPT by sign-in, one graph at a time | Clients that run local servers: Claude Code, Claude Desktop, Cursor, VS Code |
 | Needs | Nothing | Node.js 22 or later |
 
 ---

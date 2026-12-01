@@ -67,6 +67,10 @@ DELETE_SUBGRAPH = "delete-subgraph"
 SUMMARY_CHARS = 180
 MAX_DEFINITIONS = 8
 MAX_QUERY_HITS = 25
+# The search runs on the event loop, so its input is bounded: a few words
+# find a tool, and an unbounded query would hold the worker.
+MAX_QUERY_CHARS = 200
+MAX_QUERY_WORDS = 16
 
 _GRAPH_ARGUMENT = {
   "type": "string",
@@ -148,6 +152,7 @@ CATALOG_TOOLS: list[dict[str, Any]] = [
         },
         "query": {
           "type": "string",
+          "maxLength": MAX_QUERY_CHARS,
           "description": (
             "Words to filter the index by, matched against names and descriptions"
           ),
@@ -271,7 +276,10 @@ def parse_connection_scope(
   ``ValueError`` on anything else: a malformed setting must not quietly widen
   the connection to every graph.
   """
-  flag = (read_only or "").strip().lower()
+  if read_only is not None and not read_only.strip():
+    flag = "true"  # a bare ``?read_only``: the holder asked for read-only
+  else:
+    flag = (read_only or "").strip().lower()
   if flag not in ("", "true", "false", "1", "0"):
     raise ValueError("read_only must be true or false")
   entries: list[ScopeEntry] = []
@@ -481,8 +489,12 @@ def _is_read(tool: dict[str, Any]) -> bool:
   return (tool.get("annotations") or {}).get("readOnlyHint") is True
 
 
-def _search(tools: list[dict[str, Any]], query: str) -> list[dict[str, Any]]:
-  words = query.lower().split()
+def _query_words(query: str) -> list[str]:
+  words = dict.fromkeys(query[:MAX_QUERY_CHARS].lower().split())
+  return list(words)[:MAX_QUERY_WORDS]
+
+
+def _search(tools: list[dict[str, Any]], words: list[str]) -> list[dict[str, Any]]:
   scored: list[tuple[int, int, dict[str, Any]]] = []
   for position, tool in enumerate(tools):
     name = tool["name"].lower()
@@ -623,8 +635,9 @@ async def _get_tools(
     return _json_result(msg_id, payload)
 
   raw_query = args.get("query")
-  query = raw_query.strip() if isinstance(raw_query, str) else ""
-  listed = _search(tools, query) if query else tools
+  words = _query_words(raw_query) if isinstance(raw_query, str) else []
+  query = " ".join(words)
+  listed = _search(tools, words) if words else tools
 
   def row(tool: dict[str, Any]) -> dict[str, str]:
     return {"name": tool["name"], "summary": _summarize(tool.get("description"))}

@@ -197,6 +197,16 @@ class TestConnectionScope:
     with pytest.raises(ValueError):
       parse_connection_scope(None, "yes please")
 
+  def test_a_bare_read_only_makes_the_connection_read_only(self):
+    # `?read_only` with no value arrives as "": the holder asked for
+    # read-only, so it must never leave a connection that writes.
+    assert parse_connection_scope(None, "").read_only
+    assert parse_connection_scope(None, " ").read_only
+    assert not parse_connection_scope(None, None).read_only
+    request = Mock()
+    request.query_params = QueryParams(f"graphs={KG}&read_only")
+    assert catalog.get_connection_scope(request).read_only
+
   @pytest.mark.parametrize(
     "query",
     [
@@ -442,6 +452,22 @@ class TestGetTools:
     assert payload["read_tools"] == []
     assert [t["name"] for t in payload["write_tools"]] == ["create-subgraph"]
     assert "instructions" not in payload
+
+  async def test_a_long_query_is_cut_to_its_first_distinct_words(self):
+    query = " ".join(["zq"] * 50_000 + ["subgraph"])
+    with _Gate():
+      payload = _payload(
+        await _dispatch(_call(GET_TOOLS, {"graph": KG, "query": query}))
+      )
+    assert payload["query"] == "zq"
+    assert payload["write_tools"] == []
+
+  def test_the_query_words_are_bounded(self):
+    words = [f"w{i}" for i in range(100)]
+    assert (
+      catalog._query_words(" ".join(words + words)) == words[: catalog.MAX_QUERY_WORDS]
+    )
+    assert catalog._query_words("x" * 10_000) == ["x" * catalog.MAX_QUERY_CHARS]
 
   async def test_a_read_only_graph_leaves_write_tools_out(self):
     scope = parse_connection_scope(f"{KG}:ro", None)
