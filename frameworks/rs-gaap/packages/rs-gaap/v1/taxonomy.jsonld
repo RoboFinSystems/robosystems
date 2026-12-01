@@ -31416,17 +31416,6 @@
           "@language": "en"
         }
       ],
-      "https://robosystems.ai/vocab/deprecated": [
-        {
-          "@type": "xsd:boolean",
-          "@value": true
-        }
-      ],
-      "https://robosystems.ai/vocab/replacedBy": [
-        {
-          "@id": "rs-gaap:LossContingencyAccrualProvision"
-        }
-      ],
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:LossContingencyLossInPeriod"
