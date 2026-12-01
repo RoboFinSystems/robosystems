@@ -71,6 +71,23 @@ Ensure AWS resources are tagged for the dashboard filters:
 Lines without a tag are not dropped: untagged spend is attributed to the AWS product that
 billed it (component) or shown as `shared` (environment).
 
+## Container Insights (ops)
+
+ECS Container Insights is optional (`DAGSTER_CONTAINER_INSIGHTS_{PROD,STAGING}`), and the
+Dagster panels work either way. Daemon, webserver and worker CPU, memory and task counts come
+from the free `AWS/ECS` service metrics. The series that only Container Insights can supply —
+Dagster runs (standalone tasks with no service), the cluster task total, the worker's desired
+count, network throughput — name their task families directly, so with Insights off they show
+no data instead of failing the panel's request.
+
+## Keeping the repo in sync
+
+Edits made in the Grafana UI belong back here. Export the live dashboard (Share > Export >
+View JSON > Copy to clipboard, with "Export for sharing externally" off), set `id` to `null`
+and blank the variables' `current` values, then commit. To publish a change from here,
+Dashboards > New > Import the file and overwrite: the previous version stays in the
+dashboard's version history.
+
 ## Alarm Annotations (ops)
 
 `ops.json` carries CloudWatch alarm state changes as dashboard annotations, so an alarm
