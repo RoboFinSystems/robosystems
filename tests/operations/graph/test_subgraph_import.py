@@ -367,6 +367,65 @@ class TestImportLimits:
 
   @pytest.mark.unit
   @pytest.mark.asyncio
+  async def test_a_copy_with_no_answer_stops_the_run_and_holds_the_lock(
+    self, wired, gate
+  ):
+    from robosystems.graph_api.client.exceptions import GraphTimeoutError
+
+    client, _ = wired
+    client.materialize_table.side_effect = GraphTimeoutError("read timed out")
+    result = await run_import(
+      graph_id=GRAPH,
+      user_id=USER,
+      import_id=str(uuid.uuid4()),
+      tables=["Person", "Company"],
+    )
+
+    assert result["tables"][0]["stage"] == "copy"
+    assert result["remaining"] == ["Person", "Company"]
+    assert result["done"] is False
+    assert result["retry_after_seconds"] == subgraph_import.IMPORT_LOCK_TTL_SECONDS
+    client.delete_table.assert_not_awaited()
+    gate.lock.release.assert_not_awaited()
+    gate.lock.aclose.assert_awaited_once()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_dropped_connection_mid_copy_is_unsettled_too(self, wired, gate):
+    from robosystems.graph_api.client.exceptions import GraphTransientError
+
+    client, _ = wired
+    client.materialize_table.side_effect = GraphTransientError(
+      "connection reset", cause=ConnectionResetError()
+    )
+    await run_import(
+      graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+    )
+
+    gate.lock.release.assert_not_awaited()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_copy_refused_with_an_answer_is_settled(self, wired, gate):
+    from robosystems.graph_api.client.exceptions import GraphTransientError
+
+    client, _ = wired
+    client.materialize_table.side_effect = GraphTransientError("busy", 503)
+    result = await run_import(
+      graph_id=GRAPH,
+      user_id=USER,
+      import_id=str(uuid.uuid4()),
+      tables=["Person", "Company"],
+    )
+
+    assert [t["stage"] for t in result["tables"]] == ["copy", "copy"]
+    assert result["done"] is True
+    assert "retry_after_seconds" not in result
+    assert client.delete_table.await_count == 2
+    gate.lock.release.assert_awaited_once()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
   async def test_the_lock_is_released_after_a_clean_run(self, wired, gate):
     await run_import(
       graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
@@ -481,6 +540,7 @@ class TestOpenImport:
       await subgraph_import._open_import(GRAPH)
 
     assert exc.value.code == "import_in_progress"
+    assert exc.value.retry_after_seconds == 60
 
   @pytest.mark.unit
   @pytest.mark.asyncio

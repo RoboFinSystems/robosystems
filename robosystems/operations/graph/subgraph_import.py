@@ -161,11 +161,14 @@ async def _open_import(graph_id: str) -> tuple[Any, int, str]:
     lock = await acquire_materialize_lock(graph_id, IMPORT_LOCK_TTL_SECONDS)
   except HTTPException as exc:
     if exc.status_code == 409:
-      raise _refused(
+      refusal = _refused(
         exc,
         "import_in_progress",
-        "Another import or write into this graph is running; try again shortly.",
-      ) from exc
+        "Another import or write into this graph is running, or a call cut "
+        "off mid-copy still holds it; try again shortly.",
+      )
+      refusal.retry_after_seconds = refusal.retry_after_seconds or 60
+      raise refusal from exc
     raise _refused(
       exc, "lock_unavailable", "The import cannot start now; retry shortly."
     ) from exc
@@ -218,6 +221,8 @@ def _file_facts(
   if size <= 0:
     return size, 0, None
   try:
+    # A Parquet footer's count is exact; only an unreadable footer falls
+    # back to an estimate, and staging then refuses that file anyway.
     rows, _exact = _measure_row_count(s3, bucket, key, "parquet", size, row_cap)
   except _InvalidColumnName as exc:
     return (
@@ -298,7 +303,7 @@ async def run_import(
   )
   cut_off = False
   try:
-    return await _run_locked(
+    payload, cut_off = await _run_locked(
       graph_id=graph_id,
       user_id=user_id,
       import_id=import_id,
@@ -312,13 +317,15 @@ async def run_import(
       client_factory=GraphClientFactory,
       run_off_loop=run_off_loop,
     )
+    return payload
   except asyncio.CancelledError:
     cut_off = True
     raise
   finally:
     if cut_off:
-      # The Graph API may still be copying: let the lock lapse on its TTL
-      # rather than hand the table to the next writer mid-copy.
+      # Cancelled, or a copy got no answer: the Graph API may still be
+      # copying, so let the lock lapse on its TTL rather than hand the table
+      # to the next writer mid-copy.
       await lock.aclose()
     else:
       await _close_lock(lock)
@@ -338,7 +345,10 @@ async def _run_locked(
   row_cap: int,
   client_factory: Any,
   run_off_loop: Any,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], bool]:
+  """The run under the lock. Also says whether a copy was left unsettled,
+  in which case the lock must lapse rather than be released."""
+  unsettled = False
   client = await client_factory.create_client(graph_id=graph_id, operation_type="write")
   # The factory routes to the graph's writer but leaves the client unbound,
   # and get_schema reads the bound graph (falling back to `sec`).
@@ -403,6 +413,7 @@ async def _run_locked(
         await _drop_staging(client, graph_id, name)
         continue
 
+      drop_staging = True
       try:
         copied = await client.materialize_table(
           graph_id=graph_id, table_name=name, incremental=True
@@ -416,6 +427,26 @@ async def _run_locked(
           }
         )
       except Exception as exc:
+        if _copy_may_still_run(exc):
+          # No answer: the copy may still be reading the staging table, so
+          # it stays, the run stops here, and the lock is left to lapse.
+          logger.warning(f"Import copy unsettled for {graph_id}.{name}: {exc}")
+          drop_staging = False
+          unsettled = True
+          remaining = ordered[index:]
+          results.append(
+            {
+              "table_name": name,
+              "status": "failed",
+              "stage": "copy",
+              "message": (
+                "The copy did not answer and may still be running. Call again "
+                "with `remaining` after retry_after_seconds; rows already "
+                "added are skipped."
+              ),
+            }
+          )
+          break
         logger.warning(f"Import copy failed for {graph_id}.{name}: {exc}")
         results.append(
           {
@@ -426,14 +457,31 @@ async def _run_locked(
           }
         )
       finally:
-        await _drop_staging(client, graph_id, name)
+        if drop_staging:
+          await _drop_staging(client, graph_id, name)
   finally:
     await client.close()
 
-  return {
+  payload: dict[str, Any] = {
     "import_id": import_id,
     "tables": results,
     "rows_ingested": sum(r.get("rows_ingested", 0) for r in results),
     "remaining": remaining,
     "done": not remaining,
   }
+  if unsettled:
+    payload["retry_after_seconds"] = IMPORT_LOCK_TTL_SECONDS
+  return payload, unsettled
+
+
+def _copy_may_still_run(exc: BaseException) -> bool:
+  """A copy that got no answer (a timeout, a dropped connection) may still be
+  running on the Graph API; one it answered, even with an error, is over."""
+  from robosystems.graph_api.client.exceptions import (
+    GraphTimeoutError,
+    GraphTransientError,
+  )
+
+  if isinstance(exc, GraphTimeoutError | asyncio.TimeoutError):
+    return True
+  return isinstance(exc, GraphTransientError) and exc.cause is not None
