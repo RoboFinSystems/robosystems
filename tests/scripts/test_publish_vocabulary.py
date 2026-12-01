@@ -187,3 +187,35 @@ def test_a_missing_ontology_file_fails_the_build(tmp_path: Path) -> None:
   build = pv.Build()
   pv.build_vocabulary(tmp_path, build)
   assert build.errors and "ontology.ttl" in build.errors[0]
+
+
+def _named_elements(record: dict) -> list[dict]:
+  named = list(record["replaced_by"]) + list(record["equivalent"])
+  named += [r["element"] for r in record["relations"]]
+  return named
+
+
+def test_a_link_to_another_concept_names_a_page_that_exists() -> None:
+  """A path is a promise that the site serves a record there: an element
+  named only as the end of an arc, with no record of its own, gets none."""
+  files = _build().files
+  dead = sorted(
+    {
+      f"{key} -> {element['path']}"
+      for key in files
+      if key.startswith("taxonomy/") and not key.endswith("/index.json")
+      for element in _named_elements(json.loads(files[key]))
+      if element["path"] and f"{element['path']}.json" not in files
+    }
+  )
+  assert dead == []
+
+
+def test_an_unrecorded_replacement_is_still_named() -> None:
+  record = _record(
+    "taxonomy/rs-gaap/v1/CapitalizedSoftwareDevelopmentCostsForSoftwareSoldToCustomers.json"
+  )
+  assert record["deprecated"] is True
+  (replacement,) = record["replaced_by"]
+  assert replacement["iri"].endswith("/CapitalizedComputerSoftwareNet")
+  assert replacement["path"] is None
