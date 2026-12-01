@@ -3,7 +3,7 @@
 Every target is a verified leaf of the Default Reporting Style's Networks
 (Classified BS / Multi-step IS). The SaaS-shaped lines this episode leans on:
 
-- **Deferred Revenue** → ``rs-gaap:DeferredRevenueCurrent`` (the annual-prepay
+- **Deferred Revenue** → ``rs-gaap:ContractWithCustomerLiabilityCurrent`` (the annual-prepay
   liability at the heart of the runway reveal).
 - **R&D** → ``rs-gaap:ResearchAndDevelopmentExpense`` and **S&M** →
   ``rs-gaap:SellingAndMarketingExpense`` (the burn, rendered as their own

@@ -30,7 +30,7 @@ PRESENTED_AS = {
 CASH_CONCEPTS = frozenset(
   {
     "rs-gaap:CashAndCashEquivalentsAtCarryingValue",
-    "rs-gaap:RestrictedCashAndInvestmentsCurrent",
+    "rs-gaap:RestrictedCashCurrent",
   }
 )
 

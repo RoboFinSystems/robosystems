@@ -21,7 +21,7 @@ from .expected import (
 
 TOLERANCE = 0.015
 NET_INCOME = "rs-gaap:NetIncomeLoss"
-CASH_CHANGE = "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+CASH_CHANGE = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
 RECONCILING_ITEM = "rs-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
 
 

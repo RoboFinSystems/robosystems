@@ -1503,7 +1503,7 @@ def _plan_series_breaks(
       "opening cash + net change = closing cash",
       end,
       amount(flows, "cash_begin", end)
-      + amount(flows, "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease", end),
+      + amount(flows, "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect", end),
       amount(flows, "cash_end", end),
     )
     tie(
@@ -1706,7 +1706,7 @@ def run_forecast_scenario(
     else {}
   )
   if dso and rev_last:
-    ar = _rendering_value(bs_rendering, "rs-gaap:ReceivablesNetCurrent")
+    ar = _rendering_value(bs_rendering, "rs-gaap:AccountsReceivableNetCurrent")
     if ar is not None:
       implied = ar / (rev_last / 30)
       if abs(implied - dso) < 1e-6:
@@ -1737,7 +1737,7 @@ def run_forecast_scenario(
   if cf_block_id and cash_prev is not None and cash_last is not None:
     cf_rendering = _graphql_rendering(graph_id, cf_block_id, headers, scenario_id)
     net_change = _rendering_value(
-      cf_rendering, "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+      cf_rendering, "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
     )
     if net_change is not None:
       if abs((cash_last - cash_prev) - net_change) < 0.01:

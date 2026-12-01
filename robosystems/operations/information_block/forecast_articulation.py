@@ -82,7 +82,7 @@ _CONTRA_TRAIT_IDENTIFIERS = frozenset(
 # Back-compat for libraries that predate the AccountsPayableCurrent → AP CF
 # derivation arc (until their next resync); otherwise that movement lands in
 # the reconciling plug. A no-op once the arc is present.
-_AP_CF_LEAF_QNAME = "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+_AP_CF_LEAF_QNAME = "rs-gaap:IncreaseDecreaseInAccountsPayable"
 _AP_ALIAS_SOURCE_QNAME = "rs-gaap:AccountsPayableCurrent"
 
 _RECONCILE_TOLERANCE = 0.005

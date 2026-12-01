@@ -1188,7 +1188,7 @@ def _cash_flow_rows(
   rows.append(
     FactRow(
       element_id="net_change",
-      element_qname="rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease",
+      element_qname="rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
       element_name="Net change in cash",
       classification=None,
       balance_type="debit",

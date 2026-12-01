@@ -34,7 +34,12 @@ JAN = PeriodSpec(start=date(2026, 1, 1), end=date(2026, 1, 31), label="Jan")
 # qname, classification, balance_type, period_type
 TARGETS = {
   "cash": ("rs-gaap:Cash", "asset", "debit", "instant"),
-  "gain": ("rs-gaap:GainLossOnDispositionOfAssets", "gain", "credit", "duration"),
+  "gain": (
+    "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment",
+    "gain",
+    "credit",
+    "duration",
+  ),
   "loss": ("rs-gaap:LossOnDispositionOfAssets", "loss", "debit", "duration"),
   "reversal": ("rs-gaap:ReversalOfExpense", "expenseReversal", "credit", "duration"),
   "revenue": ("rs-gaap:Revenues", "revenue", "credit", "duration"),

@@ -97,8 +97,8 @@ _CONCEPTS = {
   "rs-gaap:UtilitiesCosts": ("debit", "duration", "expense"),
   "rs-gaap:DueFromAffiliateCurrent": ("debit", "instant", "asset"),
   "rs-gaap:DueToAffiliateCurrent": ("credit", "instant", "liability"),
-  "rs-gaap:LongTermInvestmentsAndReceivablesNet": ("debit", "instant", "asset"),
-  "rs-gaap:LongTermDebtAndCapitalLeaseObligations": (
+  "rs-gaap:LongTermInvestments": ("debit", "instant", "asset"),
+  "rs-gaap:LongTermDebtNoncurrent": (
     "credit",
     "instant",
     "liability",
@@ -110,7 +110,7 @@ _CONCEPTS = {
   ),
   "rs-gaap:InvestmentIncomeInterest": ("credit", "duration", "revenue"),
   "rs-gaap:GeneralAndAdministrativeExpense": ("debit", "duration", "expense"),
-  "rs-gaap:InterestExpense": ("debit", "duration", "expense"),
+  "rs-gaap:InterestExpenseNonoperating": ("debit", "duration", "expense"),
   "rs-gaap:OtherNonoperatingIncomeExpense": ("credit", "duration", "revenue"),
   engine.INVESTMENT_IN_SUBSIDIARIES: ("debit", "instant", "asset"),
   engine.EQUITY_METHOD_INVESTMENT: ("debit", "instant", "asset"),
@@ -131,7 +131,7 @@ _CHARTS = {
     "investment": engine.INVESTMENT_IN_SUBSIDIARIES,
     "associate": engine.EQUITY_METHOD_INVESTMENT,
     "due_from": "rs-gaap:DueFromAffiliateCurrent",
-    "note": "rs-gaap:LongTermInvestmentsAndReceivablesNet",
+    "note": "rs-gaap:LongTermInvestments",
     "fees": "rs-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
     "interest": "rs-gaap:InvestmentIncomeInterest",
     "distributions": "rs-gaap:OtherNonoperatingIncomeExpense",
@@ -142,9 +142,9 @@ _CHARTS = {
     "equity": "rs-gaap:MembersEquity",
     "sales": "rs-gaap:Revenues",
     "due_to": "rs-gaap:DueToAffiliateCurrent",
-    "note": "rs-gaap:LongTermDebtAndCapitalLeaseObligations",
+    "note": "rs-gaap:LongTermDebtNoncurrent",
     "fees": "rs-gaap:GeneralAndAdministrativeExpense",
-    "interest": "rs-gaap:InterestExpense",
+    "interest": "rs-gaap:InterestExpenseNonoperating",
     "utilities": "rs-gaap:UtilitiesCosts",
   },
   ASSOCIATE: {
@@ -155,10 +155,10 @@ _CHARTS = {
   ADJUSTMENTS: {
     "1150": "rs-gaap:DueFromAffiliateCurrent",
     "1600": engine.INVESTMENT_IN_SUBSIDIARIES,
-    "1650": "rs-gaap:LongTermInvestmentsAndReceivablesNet",
+    "1650": "rs-gaap:LongTermInvestments",
     "1700": engine.EQUITY_METHOD_INVESTMENT,
     "2150": "rs-gaap:DueToAffiliateCurrent",
-    "2600": "rs-gaap:LongTermDebtAndCapitalLeaseObligations",
+    "2600": "rs-gaap:LongTermDebtNoncurrent",
     "3020": "rs-gaap:MembersEquity",
     "3100": "rs-gaap:MembersEquity",  # the close target, on the same concept
     "3200": engine.NONCONTROLLING_INTEREST,
@@ -166,7 +166,7 @@ _CHARTS = {
     "4100": "rs-gaap:InvestmentIncomeInterest",
     "4500": engine.EQUITY_METHOD_INCOME,
     "5000": "rs-gaap:GeneralAndAdministrativeExpense",
-    "5100": "rs-gaap:InterestExpense",
+    "5100": "rs-gaap:InterestExpenseNonoperating",
     "5900": engine.NCI_SHARE_OF_INCOME,
     "4200": "rs-gaap:OtherNonoperatingIncomeExpense",
     "1800": engine.GOODWILL,
@@ -450,8 +450,8 @@ def test_the_month_needs_every_kind_from_the_books(group):
   assert _lines(response, "elimination_intercompany", charges=False) == {
     "rs-gaap:DueToAffiliateCurrent": 17_500,
     "rs-gaap:DueFromAffiliateCurrent": -17_500,
-    "rs-gaap:LongTermDebtAndCapitalLeaseObligations": 500_000,
-    "rs-gaap:LongTermInvestmentsAndReceivablesNet": -500_000,
+    "rs-gaap:LongTermDebtNoncurrent": 500_000,
+    "rs-gaap:LongTermInvestments": -500_000,
   }
   # The fee and the interest; the rebilled utilities stay, being a cost the
   # group really bore.
@@ -459,7 +459,7 @@ def test_the_month_needs_every_kind_from_the_books(group):
     "rs-gaap:RevenueFromContractWithCustomerExcludingAssessedTax": 10_000,
     "rs-gaap:InvestmentIncomeInterest": 2_500,
     "rs-gaap:GeneralAndAdministrativeExpense": -10_000,
-    "rs-gaap:InterestExpense": -2_500,
+    "rs-gaap:InterestExpenseNonoperating": -2_500,
   }
   # The member's month: 2,000 less 100, 25 and 50 is 1,825; 30 % is 547.50.
   assert _lines(response, "nci_allocation") == {
@@ -498,10 +498,8 @@ def test_eliminations_carry_the_flow_they_offset(group):
     engine.NONCONTROLLING_INTEREST: "rs-gaap:ProceedsFromMinorityShareholders",
   }
   assert _flows(response, "elimination_intercompany", charges=False) == {
-    "rs-gaap:LongTermDebtAndCapitalLeaseObligations": (
-      "rs-gaap:ProceedsFromRelatedPartyDebt"
-    ),
-    "rs-gaap:LongTermInvestmentsAndReceivablesNet": "rs-gaap:PaymentsToAcquireInvestments",
+    "rs-gaap:LongTermDebtNoncurrent": ("rs-gaap:ProceedsFromRelatedPartyDebt"),
+    "rs-gaap:LongTermInvestments": "rs-gaap:PaymentsToAcquireInvestments",
   }
 
   _january(group)
@@ -1698,7 +1696,13 @@ def test_an_intercompany_balance_the_consolidation_entity_cannot_post_holds_the_
   _form_the_group(group)
   with extensions_session(GRAPH) as session:
     for qname, balance, trait, entity_id, code in (
-      ("rs-gaap:ReceivablesNetCurrent", "debit", "asset", PARENT_ENTITY_ID, "ar"),
+      (
+        "rs-gaap:AccountsReceivableNetCurrent",
+        "debit",
+        "asset",
+        PARENT_ENTITY_ID,
+        "ar",
+      ),
       ("rs-gaap:AccountsPayableCurrent", "credit", "liability", MEMBER, "ap"),
     ):
       concept = Element(
@@ -1742,7 +1746,7 @@ def test_an_intercompany_balance_the_consolidation_entity_cannot_post_holds_the_
 
   assert response.incomplete
   assert not response.up_to_date
-  assert any("ReceivablesNetCurrent" in n for n in response.notes)
+  assert any("AccountsReceivableNetCurrent" in n for n in response.notes)
   assert any("AccountsPayableCurrent" in n for n in response.notes)
 
 
@@ -1989,9 +1993,7 @@ def test_a_step_up_takes_its_part_of_the_excess(group):
   recorded = _acquire(
     consideration=900_000,
     allocations=[
-      AcquisitionAllocation(
-        concept="rs-gaap:LongTermInvestmentsAndReceivablesNet", amount=50_000
-      )
+      AcquisitionAllocation(concept="rs-gaap:LongTermInvestments", amount=50_000)
     ],
   )
 
@@ -2111,9 +2113,7 @@ def test_a_step_up_names_an_asset_or_liability_never_what_is_computed(group):
     _acquire(
       consideration=900_000,
       allocations=[
-        AcquisitionAllocation(
-          concept="rs-gaap:LongTermInvestmentsAndReceivablesNet", amount=0
-        )
+        AcquisitionAllocation(concept="rs-gaap:LongTermInvestments", amount=0)
       ],
     )
 

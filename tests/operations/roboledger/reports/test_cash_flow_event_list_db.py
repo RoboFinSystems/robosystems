@@ -46,20 +46,20 @@ FINANCING = "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
 # chart maps it to. (qname, balance, period type)
 ACCOUNTS = {
   "cash": ("rs-gaap:CashAndCashEquivalentsAtCarryingValue", "debit", "instant"),
-  "receivable": ("rs-gaap:ReceivablesNetCurrent", "debit", "instant"),
+  "receivable": ("rs-gaap:AccountsReceivableNetCurrent", "debit", "instant"),
   "payable": ("rs-gaap:AccountsPayableCurrent", "credit", "instant"),
   "equipment": ("rs-gaap:PropertyPlantAndEquipmentGross", "debit", "instant"),
   "software": ("rs-gaap:IntangibleAssetsNetExcludingGoodwill", "debit", "instant"),
   "treasuries": ("rs-gaap:ShortTermInvestments", "debit", "instant"),
   "note_receivable": (
-    "rs-gaap:LongTermInvestmentsAndReceivablesNet",
+    "rs-gaap:LongTermInvestments",
     "debit",
     "instant",
   ),
   "deposit_paid": ("rs-gaap:OtherAssetsNoncurrent", "debit", "instant"),
   "goodwill": ("rs-gaap:Goodwill", "debit", "instant"),
   "line_of_credit": ("rs-gaap:DebtCurrent", "credit", "instant"),
-  "term_loan": ("rs-gaap:LongTermDebtAndCapitalLeaseObligations", "credit", "instant"),
+  "term_loan": ("rs-gaap:LongTermDebtNoncurrent", "credit", "instant"),
   "customer_deposit": ("rs-gaap:OtherLiabilitiesNoncurrent", "credit", "instant"),
   "related_party_note": ("rs-gaap:OtherLiabilitiesNoncurrent", "credit", "instant"),
   "gold": ("rs-gaap:OtherAssetsNoncurrent", "debit", "instant"),
@@ -72,7 +72,11 @@ ACCOUNTS = {
     "credit",
     "duration",
   ),
-  "insurance_gain": ("rs-gaap:GainLossOnDispositionOfAssets", "credit", "duration"),
+  "insurance_gain": (
+    "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment",
+    "credit",
+    "duration",
+  ),
 }
 
 
@@ -101,7 +105,7 @@ CASES: dict[str, Case] = {
     (("payable", 300, 0), ("cash", 0, 300)),
     OPERATING,
     -300,
-    "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities",
+    "rs-gaap:IncreaseDecreaseInAccountsPayable",
     "ASC 230-10-45-17(b): cash to suppliers",
   ),
   # -- investing ---------------------------------------------------------------

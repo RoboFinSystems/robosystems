@@ -556,7 +556,7 @@
       "@id": "disclosures:CashFlowStatement",
       "conceptArrangementPatternRequiresConcept": [
         {
-          "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+          "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
         }
       ]
     },

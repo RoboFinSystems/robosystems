@@ -469,7 +469,7 @@
         },
         {
           "variableName": "InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings",
-          "variableQname": "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+          "variableQname": "rs-gaap:InventoryNet"
         },
         {
           "variableName": "LiabilitiesCurrent",
@@ -527,7 +527,7 @@
         },
         {
           "variableName": "InterestExpense",
-          "variableQname": "rs-gaap:InterestExpense"
+          "variableQname": "rs-gaap:InterestExpenseNonoperating"
         }
       ],
       "ruleMessage": "Interest Coverage = Operating Income / Interest Expense",

@@ -124,7 +124,7 @@ def test_every_package_is_published_and_counted() -> None:
   sources = sorted(FRAMEWORKS.rglob("taxonomy.jsonld"))
   assert len(_build().packages) == len(sources)
   core = next(p for p in _build().packages if p["standard"] == "rs-gaap")
-  assert core["elements"] > 2000
+  assert core["elements"] > 1000
   assert core["file"] == f"{ASSET_BASE}packages/rs-gaap/v1/taxonomy.jsonld"
 
 
@@ -211,11 +211,36 @@ def test_a_link_to_another_concept_names_a_page_that_exists() -> None:
   assert dead == []
 
 
-def test_an_unrecorded_replacement_is_still_named() -> None:
-  record = _record(
-    "taxonomy/rs-gaap/v1/CapitalizedSoftwareDevelopmentCostsForSoftwareSoldToCustomers.json"
+def test_an_unrecorded_replacement_is_still_named(tmp_path: Path) -> None:
+  """A deprecated concept whose replacement no package declares still names
+  it, with no page to link to. No shipped concept is deprecated today, so the
+  case is built: one package, one concept, an undeclared replacement."""
+  core = FRAMEWORKS / "rs-gaap" / "packages" / "rs-gaap" / "v1" / "taxonomy.jsonld"
+  package = tmp_path / "rs-gaap" / "packages" / "rs-gaap" / "v1" / "taxonomy.jsonld"
+  package.parent.mkdir(parents=True)
+  vocab = "https://robosystems.ai/vocab/"
+  package.write_text(
+    json.dumps(
+      {
+        "@context": json.loads(core.read_text())["@context"],
+        "standard": "rs-gaap",
+        "version": "v1",
+        "@graph": [
+          {
+            "@id": "rs-gaap:OldConcept",
+            "@type": "rs:Element",
+            "rdfs:label": [{"@value": "Old Concept", "@language": "en"}],
+            f"{vocab}deprecated": [{"@type": "xsd:boolean", "@value": True}],
+            f"{vocab}replacedBy": [{"@id": "rs-gaap:NewConcept"}],
+          }
+        ],
+      }
+    )
   )
+  build = pv.Build()
+  pv.build_packages(tmp_path, build, ASSET_BASE)
+  record = json.loads(build.files["taxonomy/rs-gaap/v1/OldConcept.json"])
   assert record["deprecated"] is True
   (replacement,) = record["replaced_by"]
-  assert replacement["iri"].endswith("/CapitalizedComputerSoftwareNet")
+  assert replacement["iri"].endswith("/NewConcept")
   assert replacement["path"] is None

@@ -39,9 +39,9 @@ FY26 = PeriodSpec(start=date(2026, 1, 1), end=date(2026, 12, 31), label="2026")
 FY25 = PeriodSpec(start=date(2025, 1, 1), end=date(2025, 12, 31), label="2025")
 
 CASH = "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
-RESTRICTED = "rs-gaap:RestrictedCashAndInvestmentsCurrent"
+RESTRICTED = "rs-gaap:RestrictedCashCurrent"
 TOTAL = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
-NET_CHANGE = "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+NET_CHANGE = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
 
 
 @pytest.fixture(scope="module")

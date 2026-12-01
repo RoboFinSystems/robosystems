@@ -6,7 +6,7 @@ ahead of it. Inversion is generic: every driver rule is affine in its lever::
 
     Revenues               = Revenues[t-1] * (1 + RevenueGrowthRate)
     CostOfRevenue          = Revenues * CostOfRevenueRate
-    ReceivablesNetCurrent  = (Revenues / 30) * DaysSalesOutstanding
+    AccountsReceivableNetCurrent = (Revenues / 30) * DaysSalesOutstanding
     AccountsPayableCurrent = (CostOfRevenue / 30) * DaysPayableOutstanding
 
 so evaluating the RHS at ``lever = 0`` and ``lever = 1`` recovers the

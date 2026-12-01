@@ -224,7 +224,7 @@ class TestInitializeChartOfAccounts:
     assert payload.metadata["entity_type"] == "corporation"
 
   def test_library_misses_are_reported_not_fatal(self) -> None:
-    missing = "rs-gaap:DeferredRevenueCurrent"
+    missing = "rs-gaap:ContractWithCustomerLiabilityCurrent"
     session = _session_for("saas", library_misses={missing})
 
     response = initialize_chart_of_accounts(

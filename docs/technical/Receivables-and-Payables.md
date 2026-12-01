@@ -293,7 +293,7 @@ Each `ControlTieOut` sets one entity's open items against its control accounts a
 | Field | Meaning |
 | --- | --- |
 | `entityId` | The entity compared |
-| `accounts` | `[ControlAccount]` (`elementId`, `code`, `name`): the entity's accounts mapped to `rs-gaap:ReceivablesNetCurrent` (receivables) or `rs-gaap:AccountsPayableCurrent` (payables) in its book mapping, and any account whose QuickBooks account type is Accounts Receivable or Accounts Payable |
+| `accounts` | `[ControlAccount]` (`elementId`, `code`, `name`): the entity's accounts mapped to `rs-gaap:AccountsReceivableNetCurrent` (receivables) or `rs-gaap:AccountsPayableCurrent` (payables) in its book mapping, and any account whose QuickBooks account type is Accounts Receivable or Accounts Payable |
 | `controlBalanceCents` | Those accounts' posted balance at `asOf` (entries posted, or posted and reversed, with a posting date on or before it), in the natural sign: debit for receivables, credit for payables. `null` when the entity has no control account |
 | `pendingCloseCents` | What the close will post to those accounts from documents the open items already count: draft entries dated on or before `asOf` whose event is committed or fulfilled, such as a payment committed in a month still open, in the natural sign `controlBalanceCents` uses (so a payment is negative); `0` with no control account |
 | `openItemsCents` | The entity's open items at `asOf`, intercompany included |
@@ -362,7 +362,7 @@ The per-agent fields on `agents` take no `entityId`. For a subsidiary's balances
 
 ### A control account must be mapped to the exact concept
 
-The tie-out finds an entity's receivables accounts by a mapping to `rs-gaap:ReceivablesNetCurrent` (payables: `rs-gaap:AccountsPayableCurrent`) or by QuickBooks' account type. An account mapped to a narrower receivables concept is not a control account, and with none found `controlBalanceCents` and `differenceCents` are `null`.
+The tie-out finds an entity's receivables accounts by a mapping to `rs-gaap:AccountsReceivableNetCurrent` (payables: `rs-gaap:AccountsPayableCurrent`) or by QuickBooks' account type. An account mapped to a narrower receivables concept is not a control account, and with none found `controlBalanceCents` and `differenceCents` are `null`.
 
 ### Settling a QuickBooks payment by hand is refused
 

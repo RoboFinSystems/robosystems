@@ -77,12 +77,13 @@ def test_keep_critical_concepts_are_never_excluded() -> None:
 
 @pytest.mark.unit
 def test_clear_cut_categories_present() -> None:
-  """Sanity: the exclusion set actually contains the clear-cut targets it
-  claims (a dimension member + an industry vertical), so an empty/degenerate
-  regeneration doesn't silently pass."""
+  """Sanity: the exclusion set holds the detail leaves it claims, so an
+  empty or degenerate regeneration doesn't silently pass. (Dimension members
+  and oil-and-gas concepts were removed from rs-gaap itself on 2026-11-30, so
+  they are no longer here to exclude.)"""
   excluded = set(_tenant_exclude_qnames())
-  assert any(q.endswith(("Member", "Domain")) for q in excluded)
-  assert any("OilAndGas" in q for q in excluded)
+  assert "rs-gaap:AccruedBonusesCurrent" in excluded
+  assert len(excluded) > 500
 
 
 @pytest.mark.unit
@@ -91,10 +92,9 @@ def test_wired_concepts_kept_inert_dropped() -> None:
   active Style plus its scaffolding. The 2026-06 split wired the component leaves
   (AccountsPayableCurrent, AccruedLiabilitiesCurrent, Goodwill,
   CashAndCashEquivalentsAtCarryingValue, GeneralAndAdministrativeExpense) into
-  the Default Style, so they stay. An aggregate the Style does NOT render
-  (``InventoryNet`` — the Style uses ``InventoryNetOfAllowances…``) and leaf
-  detail are inert, so they drop; both re-add via resync if a deeper Style wires
-  them."""
+  the Default Style, so they stay; so does ``InventoryNet``, the Style's
+  inventory row since 2026-11-30. Leaf detail is inert, so it drops; it re-adds
+  via resync if a deeper Style wires it."""
   excluded = set(_tenant_exclude_qnames())
   # All 13 lines the 2026-06 split wired into the Default Style — every one must
   # stay kept, or a future Style edit that silently un-wires one goes uncaught.
@@ -114,10 +114,11 @@ def test_wired_concepts_kept_inert_dropped() -> None:
     "rs-gaap:AssetImpairmentCharges",
     "rs-gaap:ForeignCurrencyTransactionGainLossBeforeTax",
     "rs-gaap:GainsLossesOnExtinguishmentOfDebt",
+    # the 2026-11-30 alignment
+    "rs-gaap:InventoryNet",
   ):
     assert kept not in excluded, f"{kept} renders under the Default Style — must stay"
   for dropped in (
-    "rs-gaap:InventoryNet",  # inert; the Style renders InventoryNetOfAllowances…
     "rs-gaap:AccountsPayableTradeCurrent",
     "rs-gaap:AccruedBonusesCurrent",
     "rs-gaap:AccruedPayrollTaxesCurrent",

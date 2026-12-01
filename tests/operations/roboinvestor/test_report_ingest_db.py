@@ -380,7 +380,7 @@ def _values_only(*, opex: float = 300, **extra_sections) -> dict:
       value("rs-gaap:CostOfRevenue", 400, flow=True),
       value("rs-gaap:GrossProfit", 500, flow=True),
       value("rs-gaap:OperatingExpenses", opex, flow=True),
-      value("rs-gaap:InterestExpense", 50, flow=True),
+      value("rs-gaap:InterestExpenseNonoperating", 50, flow=True),
       value("rs-gaap:NetIncomeLoss", 150, flow=True),
     ],
   }
@@ -416,7 +416,7 @@ def test_statements_sent_as_values_are_laid_out_from_the_library(fund):
   # Subtotals the package leaves out are stepped over, signs carried.
   assert arcs[("rs-gaap:NetIncomeLoss", "rs-gaap:GrossProfit")] == 1
   assert arcs[("rs-gaap:NetIncomeLoss", "rs-gaap:OperatingExpenses")] == -1
-  assert arcs[("rs-gaap:NetIncomeLoss", "rs-gaap:InterestExpense")] == -1
+  assert arcs[("rs-gaap:NetIncomeLoss", "rs-gaap:InterestExpenseNonoperating")] == -1
   assert model.concepts["rs-gaap:Assets"].balance == "debit"
 
 

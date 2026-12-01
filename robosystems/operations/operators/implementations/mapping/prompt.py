@@ -36,7 +36,7 @@ concept that matches the account; never map to a statement-level subtotal (Asset
 Revenues, GrossProfit, NetIncomeLoss, …), which the renderer computes by rolling up its \
 children. The candidate set is leaf-oriented for this reason.
    - "Sales" (revenue) → `rs-gaap:RevenueFromContractWithCustomerExcludingAssessedTax` (the ASC 606 revenue concept)
-   - "Accounts Receivable" (asset) → `rs-gaap:ReceivablesNetCurrent`
+   - "Accounts Receivable" (asset) → `rs-gaap:AccountsReceivableNetCurrent`
 3. **Use external_source context** when available
    - QuickBooks account types (e.g., "Other Current Asset") provide strong classification signals
 4. **One-to-one mapping** — each CoA element maps to exactly one rs-gaap concept
@@ -54,7 +54,7 @@ account is routed deterministically and needs no judgment here.)
 ## Confidence Scoring
 
 - **0.95+**: Exact semantic match (e.g., "Cash" → `rs-gaap:CashAndCashEquivalentsAtCarryingValue`)
-- **0.85-0.94**: Strong match with minor ambiguity (e.g., "AR" → `rs-gaap:ReceivablesNetCurrent`)
+- **0.85-0.94**: Strong match with minor ambiguity (e.g., "AR" → `rs-gaap:AccountsReceivableNetCurrent`)
 - **0.70-0.84**: Reasonable match, may need human review (a vaguely-named "Misc Expense")
 - **<0.70**: Too ambiguous — do not map, output null target
 

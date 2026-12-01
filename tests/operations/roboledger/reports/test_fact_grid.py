@@ -2251,7 +2251,7 @@ class TestCheckCashFlowTieOut:
   def _net_change(self, value):
     return ReportFact(
       element_id="cfnc",
-      element_qname="rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease",
+      element_qname="rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
       element_name="Net change in cash",
       classification=None,
       balance_type="debit",
@@ -2320,7 +2320,7 @@ class TestReconcileOperatingToCash:
 
   P0 = date(2024, 12, 31)
   P1 = date(2025, 12, 31)
-  NET_CHANGE_Q = "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
+  NET_CHANGE_Q = "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect"
   RECON_Q = "rs-gaap:IncreaseDecreaseInOtherOperatingCapitalNet"
 
   def _periods(self):
@@ -2990,7 +2990,7 @@ class TestNonContiguousPeriods:
       self._instant("cash", 1850.0, self.Q3.end, qname=cash),
       ReportFact(
         element_id="cfnc",
-        element_qname="rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease",
+        element_qname="rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
         element_name="Net change in cash",
         classification=None,
         balance_type="debit",

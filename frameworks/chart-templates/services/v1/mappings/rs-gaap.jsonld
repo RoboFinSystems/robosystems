@@ -25,7 +25,7 @@
     },
     {
       "from": "1100",
-      "to": "rs-gaap:ReceivablesNetCurrent"
+      "to": "rs-gaap:AccountsReceivableNetCurrent"
     },
     {
       "from": "1200",

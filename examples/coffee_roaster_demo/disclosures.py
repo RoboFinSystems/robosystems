@@ -19,7 +19,7 @@ validated by the auto-emitted RollUp rule.
 from __future__ import annotations
 
 INVENTORY_TOTAL_QNAME = (
-  "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+  "rs-gaap:InventoryNet"
 )
 
 INVENTORY_NOTE: dict = {

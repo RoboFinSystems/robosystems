@@ -30,7 +30,7 @@
     },
     {
       "from": "1650",
-      "to": "rs-gaap:LongTermInvestmentsAndReceivablesNet"
+      "to": "rs-gaap:LongTermInvestments"
     },
     {
       "from": "1700",
@@ -46,7 +46,7 @@
     },
     {
       "from": "2600",
-      "to": "rs-gaap:LongTermDebtAndCapitalLeaseObligations"
+      "to": "rs-gaap:LongTermDebtNoncurrent"
     },
     {
       "from": "3010",
@@ -102,7 +102,7 @@
     },
     {
       "from": "5100",
-      "to": "rs-gaap:InterestExpense"
+      "to": "rs-gaap:InterestExpenseNonoperating"
     },
     {
       "from": "5900",
