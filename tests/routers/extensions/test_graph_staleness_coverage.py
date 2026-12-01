@@ -83,6 +83,11 @@ _EXEMPT: dict[str, str] = {
     "Runs the schedule generator in a savepoint it rolls back and returns "
     "what it made. Nothing it writes outlives the call."
   ),
+  "confirm-mapping-association": (
+    "Writes associations.approved_by and approved_at. The Association SELECT "
+    "in materialize.py carries neither column, so a confirmation changes no "
+    "materialized row; the edge itself is untouched."
+  ),
   "preview-reconciling-item": (
     "Reads a flagged event's posted entries against its accepted payload and "
     "returns the difference. Writes nothing at all — resolve-reconciling-item "

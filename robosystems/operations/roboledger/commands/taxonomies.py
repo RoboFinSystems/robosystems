@@ -19,6 +19,7 @@ from robosystems.db.integrity import violates
 from robosystems.models.api.common import DeleteResult
 from robosystems.models.api.extensions.taxonomies import (
   AssociationResponse,
+  ConfirmMappingAssociationOperation,
   CreateMappingAssociationOperation,
   DeleteAssociationRequest,
   DeleteMappingAssociationOperation,
@@ -328,6 +329,66 @@ def create_mapping_association(
     reclassified_periods=(
       list(reclassified.closed_periods) if reclassified is not None else []
     ),
+  )
+
+
+def confirm_mapping_association(
+  session: Session,
+  body: ConfirmMappingAssociationOperation,
+  created_by: str,
+  surface: str = "rest",
+) -> AssociationResponse:
+  """Record that a person reviewed a mapping edge and it is right: stamps
+  ``approved_by`` and ``approved_at``, which clears it from review.
+
+  The arc itself does not change, so a closed month does not hold it.
+  Confirming again restamps it. Raises ``ApprovalNotAllowedError`` through an
+  AI client (a person confirms what an AI proposed), and
+  ``AssociationNotFoundError`` or ``LibraryImmutableError``.
+  """
+  from robosystems.operations.roboledger.commands.event_handler import (
+    ApprovalNotAllowedError,
+  )
+
+  if surface == "mcp":
+    raise ApprovalNotAllowedError(
+      "A mapping is confirmed by a person, in the app or the API, not through "
+      "an AI client. Ask the user to review and confirm it."
+    )
+  assoc = session.execute(
+    select(Association)
+    .join(Structure, Structure.id == Association.structure_id)
+    .where(
+      Association.id == body.association_id,
+      Association.structure_id == body.mapping_id,
+      Structure.block_type == COA_MAPPING_BLOCK_TYPE,
+    )
+  ).scalar_one_or_none()
+  if assoc is None:
+    raise AssociationNotFoundError(body.association_id)
+  assert_not_library_origin(assoc)
+
+  assoc.approved_by = created_by
+  assoc.approved_at = datetime.now(UTC)
+  session.flush()
+
+  from_elem = session.get(Element, str(assoc.from_element_id))
+  to_elem = session.get(Element, str(assoc.to_element_id))
+  return AssociationResponse(
+    id=assoc.id,
+    structure_id=assoc.structure_id,
+    from_element_id=assoc.from_element_id,
+    from_element_name=from_elem.name if from_elem is not None else None,
+    from_element_qname=from_elem.qname if from_elem is not None else None,
+    to_element_id=assoc.to_element_id,
+    to_element_name=to_elem.name if to_elem is not None else None,
+    to_element_qname=to_elem.qname if to_elem is not None else None,
+    association_type=assoc.association_type,
+    order_value=assoc.order_value,
+    weight=assoc.weight,
+    confidence=assoc.confidence,
+    suggested_by=assoc.suggested_by,
+    approved_by=assoc.approved_by,
   )
 
 

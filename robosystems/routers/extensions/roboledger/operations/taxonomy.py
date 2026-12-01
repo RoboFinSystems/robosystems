@@ -25,6 +25,7 @@ from robosystems.middleware.otel.metrics import endpoint_metrics_decorator
 from robosystems.models.api.common import OPERATION_ERROR_RESPONSES, DeleteResult
 from robosystems.models.api.extensions.taxonomies import (
   AssociationResponse,
+  ConfirmMappingAssociationOperation,
   CreateMappingAssociationOperation,
   DeleteMappingAssociationOperation,
   EntityTaxonomyResponse,
@@ -40,6 +41,9 @@ from robosystems.models.api.taxonomy_block import (
 from robosystems.models.core import User
 from robosystems.operations.locking import RowLockedError
 from robosystems.operations.roboledger.commands._guards import LibraryImmutableError
+from robosystems.operations.roboledger.commands.event_handler import (
+  ApprovalNotAllowedError,
+)
 from robosystems.operations.roboledger.commands.taxonomies import (
   AssociationNotFoundError,
   ElementNotFoundError,
@@ -52,6 +56,9 @@ from robosystems.operations.roboledger.commands.taxonomies import (
 )
 from robosystems.operations.roboledger.commands.taxonomies import (
   TaxonomyNotFoundError as TaxonomyMissingError,  # alias: avoids collision with commands.reports.TaxonomyNotFoundError
+)
+from robosystems.operations.roboledger.commands.taxonomies import (
+  confirm_mapping_association as cmd_confirm_mapping_association,
 )
 from robosystems.operations.roboledger.commands.taxonomies import (
   create_mapping_association as cmd_create_mapping_association,
@@ -264,6 +271,32 @@ create_mapping_association_op = _registrar.register(
       ProtectedFactsError: 422,
     },
     mark_stale_reason="mapping_association_created",
+  )
+)
+
+
+confirm_mapping_association_op = _registrar.register(
+  OperationSpec(
+    name="confirm-mapping-association",
+    summary="Confirm Mapping Association",
+    description=(
+      "Confirm a CoA → reporting-concept mapping edge: a person reviewed it "
+      "and it is right. Stamps `approved_by` and `approved_at`, which clears "
+      "an AI-suggested edge flagged for review (confidence below 0.90). The "
+      "edge itself does not change, so a confirmation goes through in a "
+      "closed month. Confirming again restamps it. Through an AI client it "
+      "is refused (403): a person confirms what an AI proposed, in the app "
+      "or the API. Library-seeded edges cannot be confirmed (403)."
+    ),
+    command=cmd_confirm_mapping_association,
+    request_model=ConfirmMappingAssociationOperation,
+    result_type=AssociationResponse,
+    requires_surface=True,
+    error_map={
+      AssociationNotFoundError: (404, lambda _e: "Association not found"),
+      LibraryImmutableError: 403,
+      ApprovalNotAllowedError: 403,
+    },
   )
 )
 

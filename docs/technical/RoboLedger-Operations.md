@@ -85,7 +85,7 @@ The registered command-write operations, grouped by workflow stage. They live in
 | --- | --- |
 | **Setup** | `initialize`, `initialize-chart-of-accounts`, `record-opening-balance`, `change-calendar-start`, `create-entity`, `update-entity`, `change-reporting-style`, `link-bank-account` |
 | **Taxonomy Blocks** | `create-taxonomy-block`, `update-taxonomy-block`, `delete-taxonomy-block`, `link-entity-taxonomy` |
-| **Mapping** | `create-mapping-association`, `delete-mapping-association`, `auto-map-elements` |
+| **Mapping** | `create-mapping-association`, `confirm-mapping-association`, `delete-mapping-association`, `auto-map-elements` |
 | **Information Blocks** | `create-information-block`, `update-information-block`, `delete-information-block`, `bind-text-block`, `evaluate-rules` |
 | **Forecasting and Metrics** | `compute-forecast`, `backfill-plan-history`, `compute-metrics`, `assert-metrics` |
 | **Agents** | `create-agent`, `update-agent` |
@@ -108,7 +108,7 @@ The registered command-write operations, grouped by workflow stage. They live in
 | Month-end close | `set-close-target`, `promote-obligations`, `terminate-schedule`, `close-period`, `reopen-period` | [Period Close](Period-Close.md) |
 | Account reconciliations | `preview-reconciliations`, `refresh-reconciliations`, `record-statement-balance`, `set-reconciliation-policy`, `sign-off-reconciliation` | [Period Close](Period-Close.md#reconciliations) |
 | QuickBooks write-back and drift | `execute-event-block`, `preview-reconciling-item`, `resolve-reconciling-item` | [QuickBooks Sync and Write Policy](QuickBooks-Sync-and-Write-Policy.md) |
-| Mapping | `create-mapping-association`, `delete-mapping-association`, `auto-map-elements`, `initialize-chart-of-accounts` | [Chart of Accounts Mapping](Chart-of-Accounts-Mapping.md) |
+| Mapping | `create-mapping-association`, `confirm-mapping-association`, `delete-mapping-association`, `auto-map-elements`, `initialize-chart-of-accounts` | [Chart of Accounts Mapping](Chart-of-Accounts-Mapping.md) |
 | Planning and KPIs | `compute-forecast`, `backfill-plan-history`, `compute-metrics`, `assert-metrics` | [Forecasting and Metrics](Forecasting-and-Metrics.md) |
 | Events and journal entries | `create-event-block`, `update-event-block`, `preview-event-block`, `update-journal-entry`, `delete-journal-entry` | [Event-Driven Ledger](Event-Driven-Ledger.md) |
 | Schedules and other blocks | `create-information-block`, `update-information-block`, `evaluate-rules` | [Information Blocks](Information-Blocks.md) |
