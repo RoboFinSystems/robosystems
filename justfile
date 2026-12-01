@@ -50,9 +50,13 @@ teardown profile="robosystems":
 upgrade profile="robosystems" scope="":
     @bin/tools/upgrade.sh {{profile}} {{scope}}
 
-# Move a deployment on published images to a release tag (or `latest`, resolved to the newest one): checkout at the tag, pin the image, upgrade, wait for the version (flags: --dry-run)
-upgrade-to tag flags="":
+# Move a deployment on published images to a release tag (or `latest`, resolved to the newest one): checkout at the tag, pin the image, upgrade, wait for the version (flags: --dry-run, --migrate-engine to carry the graphs across a storage-format change)
+upgrade-to tag *flags:
     @bin/tools/upgrade-to.sh {{tag}} {{flags}}
+
+# A graph-engine migration made by `just upgrade-to <tag> --migrate-engine`: status, or cleanup (delete the original databases once the new release has been used)
+engine-migration verb="status":
+    @bin/tools/migrate-engine.sh {{verb}}
 
 # Settings the .env.example catalog has that this .env lacks (--strict exits 2 when a set key is missing)
 settings-drift env=".env" example=".env.example" flags="":

@@ -1,8 +1,8 @@
 #!/bin/bash
 # Move a deployment that runs the published images to a release.
 #
-#   bin/tools/upgrade-to.sh v1.22.0 [--dry-run]
-#   bin/tools/upgrade-to.sh latest  [--dry-run]   # the newest release tag
+#   bin/tools/upgrade-to.sh v1.22.0 [--dry-run] [--migrate-engine]
+#   bin/tools/upgrade-to.sh latest  [--dry-run] [--migrate-engine]   # the newest release tag
 #
 # For a stack that pins ROBOSYSTEMS_IMAGE to a registry image (a self-hosted
 # server; not a laptop that builds from source). The platform services (API,
@@ -12,6 +12,11 @@
 # "latest", so the deployment stays on a version it can name. In order:
 #   1. preflight: no uncommitted tracked changes, the tag exists, its image is published
 #   2. settings drift: what the release's .env.example has that .env lacks
+#   2a. the graph engine's storage format (graph-storage-format in each ref's
+#       pyproject.toml): a release that changes it cannot open the graphs on
+#       disk, so a plain move is refused and --migrate-engine carries them
+#       across with migrate-engine.sh (export on the old image, import on the
+#       new; back, the originals)
 #   3. the checkout moves to the tag, so compose, scripts and image are one ref
 #   4. ROBOSYSTEMS_IMAGE is pinned to the tag (the old .env is kept under .local/env-backups)
 #   5. upgrade.sh pulls and recreates what changed
@@ -23,21 +28,25 @@
 # release runs the copy.
 set -euo pipefail
 
-USAGE="usage: $0 v<major>.<minor>.<patch>|latest [--dry-run]"
+USAGE="usage: $0 v<major>.<minor>.<patch>|latest [--dry-run] [--migrate-engine]"
 TAG=${1:-}
 DRY_RUN=0
-case "${2:-}" in
-"") ;;
---dry-run) DRY_RUN=1 ;;
-*)
-  echo "$USAGE" >&2
-  exit 2
-  ;;
-esac
-if [ $# -gt 2 ]; then
+MIGRATE=0
+if [ $# -gt 3 ]; then
   echo "$USAGE" >&2
   exit 2
 fi
+[ $# -eq 0 ] || shift
+for flag in ${@+"$@"}; do
+  case "$flag" in
+  --dry-run) DRY_RUN=1 ;;
+  --migrate-engine) MIGRATE=1 ;;
+  *)
+    echo "$USAGE" >&2
+    exit 2
+    ;;
+  esac
+done
 case "$TAG" in
 v[0-9]*.[0-9]*.[0-9]* | latest) ;;
 *)
@@ -86,24 +95,103 @@ trap 'rm -f "$EXAMPLE_TMP"' EXIT
 git show "${TAG}:.env.example" >"$EXAMPLE_TMP"
 "$HERE/settings-drift.sh" .env "$EXAMPLE_TMP" | sed "s#${EXAMPLE_TMP}#.env.example@${TAG}#g"
 
+# The graph engine's on-disk format at each ref, from pyproject.toml's
+# [tool.robosystems] graph-storage-format. A ref without the key predates this
+# check and counts as unchanged. The script that runs this is the installed
+# release's copy, so the check protects only a stack already on a release that
+# carries it.
+storage_format() {
+  git show "$1:pyproject.toml" 2>/dev/null |
+    sed -n 's/^graph-storage-format *= *\([0-9][0-9]*\).*/\1/p' | head -1 || true
+}
+CURRENT_FORMAT=$(storage_format HEAD)
+TARGET_FORMAT=$(storage_format "$TAG")
+ENGINE_STATE=.local/engine-migration.json
+PHASE="" FROM_TAG="" FROM_FORMAT="" TO_TAG="" TO_FORMAT=""
+if [ -f "$ENGINE_STATE" ]; then
+  command -v jq >/dev/null 2>&1 || die "jq is required to read ${ENGINE_STATE}"
+  PHASE=$(jq -r .phase "$ENGINE_STATE")
+  FROM_TAG=$(jq -r .from.tag "$ENGINE_STATE")
+  FROM_FORMAT=$(jq -r .from.format "$ENGINE_STATE")
+  TO_TAG=$(jq -r .to.tag "$ENGINE_STATE")
+  TO_FORMAT=$(jq -r .to.format "$ENGINE_STATE")
+fi
+FORMAT_CHANGES=0
+if [ -n "$CURRENT_FORMAT" ] && [ -n "$TARGET_FORMAT" ] && [ "$CURRENT_FORMAT" != "$TARGET_FORMAT" ]; then
+  FORMAT_CHANGES=1
+fi
+# export: forward, export on this image and import on the target's.
+# resume: an export was switched but not imported; import first.
+# restore: back after an import; the .pre-migration originals return.
+# discard: back before an import; the originals never moved.
+ENGINE_STEP=""
+if [ "$FORMAT_CHANGES" = 1 ]; then
+  echo "🔍 ${TAG} moves the graph engine's storage format: ${CURRENT_FORMAT} → ${TARGET_FORMAT}"
+  case "$PHASE" in
+  "") ENGINE_STEP="export" ;;
+  exported)
+    if [ "$CURRENT_FORMAT" = "$FROM_FORMAT" ]; then
+      ENGINE_STEP="export"
+    elif [ "$TARGET_FORMAT" = "$FROM_FORMAT" ]; then
+      ENGINE_STEP="discard"
+    else
+      die "an export from ${FROM_TAG} to ${TO_TAG} is waiting to be imported; finish it (upgrade-to ${TO_TAG} --migrate-engine) or go back to ${FROM_TAG} first"
+    fi
+    ;;
+  imported)
+    if [ "$TARGET_FORMAT" = "$FROM_FORMAT" ]; then
+      ENGINE_STEP="restore"
+    else
+      die "the move from ${FROM_TAG} (format ${FROM_FORMAT}) still keeps its original databases; once ${TO_TAG} is working, run: just engine-migration cleanup"
+    fi
+    ;;
+  *) die "${ENGINE_STATE} records an unknown phase '${PHASE}'" ;;
+  esac
+elif [ "$PHASE" = "exported" ] && [ "$CURRENT_FORMAT" = "$TO_FORMAT" ]; then
+  echo "🔍 The graphs exported from ${FROM_TAG} have not been imported on this engine (format ${TO_FORMAT})"
+  ENGINE_STEP="resume"
+elif [ "$MIGRATE" = 1 ]; then
+  echo "🔍 ${TAG} keeps the graph engine's storage format${TARGET_FORMAT:+ (${TARGET_FORMAT})}: no engine migration needed"
+fi
+if [ -n "$ENGINE_STEP" ] && [ "$MIGRATE" = 0 ]; then
+  case "$ENGINE_STEP" in
+  export) die "a plain upgrade would leave every graph unreadable, because the new engine cannot open the old format. Run: just upgrade-to ${TAG} --migrate-engine (on RoboSystems Serve: just serve migrate ${TAG}). It pauses writes, exports every graph, moves the image and imports them; back up the data first." ;;
+  resume) die "the graph engine cannot open graphs that were exported but not imported. Finish the import: just upgrade-to ${TAG} --migrate-engine" ;;
+  *) die "going back across the storage format (${CURRENT_FORMAT} → ${TARGET_FORMAT}) needs the original databases put back: just upgrade-to ${TAG} --migrate-engine" ;;
+  esac
+fi
+
 # How to come back. A release older than this tool has no `just upgrade-to`,
 # so the hint names the copy kept outside the tree.
 rollback_hint() {
+  local back=""
+  [ "$FORMAT_CHANGES" = 0 ] || back=" --migrate-engine"
   case "$CURRENT_TAG" in
   v[0-9]*.[0-9]*.[0-9]*)
     if git cat-file -e "${CURRENT_TAG}:bin/tools/upgrade-to.sh" 2>/dev/null; then
-      echo "just upgrade-to ${CURRENT_TAG}"
+      echo "just upgrade-to ${CURRENT_TAG}${back}"
     else
-      echo "bash ${TOOLS}/upgrade-to.sh ${CURRENT_TAG}   (that release predates the command)"
+      echo "bash ${TOOLS}/upgrade-to.sh ${CURRENT_TAG}${back}   (that release predates the command)"
     fi
     ;;
   *) echo "the previous pin was ${IMAGE_REPO}:${CURRENT_TAG}, which names no version to return to; the previous .env is kept under .local/env-backups" ;;
   esac
 }
 
+ENGINE_BEFORE="" ENGINE_AFTER=""
+case "$ENGINE_STEP" in
+export)
+  ENGINE_BEFORE="pause writes and export every graph on ${CURRENT_TAG} (migrate-engine.sh export); "
+  ENGINE_AFTER=" import every graph on ${TAG} (migrate-engine.sh import);"
+  ;;
+resume) ENGINE_BEFORE="import the graphs exported from ${FROM_TAG} (migrate-engine.sh import); " ;;
+restore) ENGINE_BEFORE="put the original databases back (migrate-engine.sh restore); " ;;
+discard) ENGINE_BEFORE="drop the export that was not imported (migrate-engine.sh discard); " ;;
+esac
+
 if [ "$DRY_RUN" = 1 ]; then
   echo ""
-  echo "Dry run. Would: git switch --detach ${TAG}; pin ROBOSYSTEMS_IMAGE=${IMAGE_REPO}:${TAG}; run upgrade.sh ${PROFILE}; wait for ${STATUS_URL} to report ${TAG#v}."
+  echo "Dry run. Would: ${ENGINE_BEFORE}git switch --detach ${TAG}; pin ROBOSYSTEMS_IMAGE=${IMAGE_REPO}:${TAG};${ENGINE_AFTER} run upgrade.sh ${PROFILE}; wait for ${STATUS_URL} to report ${TAG#v}."
   echo "Rollback afterwards: $(rollback_hint)"
   exit 0
 fi
@@ -111,11 +199,21 @@ fi
 mkdir -p "$TOOLS" .local/env-backups
 # Run from the kept copy itself (a rollback does), there is nothing to copy.
 if [ "$HERE" != "$(cd "$TOOLS" && pwd)" ]; then
-  cp "$HERE/upgrade-to.sh" "$HERE/check-release-image.sh" "$HERE/settings-drift.sh" "$HERE/wait-for-version.sh" "$HERE/upgrade.sh" "$TOOLS/"
+  cp "$HERE/upgrade-to.sh" "$HERE/check-release-image.sh" "$HERE/settings-drift.sh" "$HERE/wait-for-version.sh" "$HERE/upgrade.sh" "$HERE/migrate-engine.sh" "$TOOLS/"
 fi
 BACKUP=".local/env-backups/env-$(date +%Y%m%d-%H%M%S)"
 cp .env "$BACKUP"
 ROLLBACK=$(rollback_hint)
+
+# The graphs move before the checkout does: each of these stops on failure
+# with the checkout, .env and the stack where they were (writes stay paused
+# after a failed import, and the message names both ways on).
+case "$ENGINE_STEP" in
+export) PROFILE="$PROFILE" "$TOOLS/migrate-engine.sh" export "$CURRENT_TAG" "$CURRENT_FORMAT" "$TAG" "$TARGET_FORMAT" ;;
+resume) PROFILE="$PROFILE" "$TOOLS/migrate-engine.sh" import ;;
+restore) PROFILE="$PROFILE" "$TOOLS/migrate-engine.sh" restore ;;
+discard) PROFILE="$PROFILE" "$TOOLS/migrate-engine.sh" discard ;;
+esac
 # From here on a failure leaves the checkout and .env on the new tag; say how to come back.
 trap 'echo ""; echo "❌ Stopped before the API reported ${TAG#v}. The checkout and .env are on ${TAG}; the previous .env is ${BACKUP}. Rollback: ${ROLLBACK}" >&2' ERR
 
@@ -128,6 +226,10 @@ awk -v repo="$IMAGE_REPO" -v tag="$TAG" '
 ' .env >"$NEW_ENV"
 mv "$NEW_ENV" .env
 echo "📌 ROBOSYSTEMS_IMAGE=${IMAGE_REPO}:${TAG} (previous .env kept as ${BACKUP})"
+
+if [ "$ENGINE_STEP" = "export" ]; then
+  PROFILE="$PROFILE" "$TOOLS/migrate-engine.sh" import
+fi
 
 echo "🚀 Upgrading"
 if [ -x bin/tools/upgrade.sh ]; then
@@ -143,3 +245,6 @@ docker compose -f compose.yaml --env-file .env --profile "$PROFILE" ps --format 
 trap - ERR
 echo ""
 echo "✅ On ${TAG}. Rollback: ${ROLLBACK}  (migrations run forward only; a release that migrated the database does not roll back)"
+case "$ENGINE_STEP" in
+export | resume) echo "   The original databases are kept as .pre-migration files. Once ${TAG} has been used, delete them: just engine-migration cleanup (on RoboSystems Serve: just serve migrate cleanup). After that, going back is a restore from backup." ;;
+esac

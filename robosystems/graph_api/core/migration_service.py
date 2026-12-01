@@ -21,6 +21,7 @@ from robosystems.config.storage.graph import (
   GRAPH_DB_SUFFIXES,
   get_backup_key,
   graph_db_filename,
+  split_graph_db_filename,
 )
 from robosystems.graph_api.core.task_manager import migration_task_manager
 from robosystems.logger import logger
@@ -553,21 +554,76 @@ class MigrationService:
       for pre_migration, original, imported in renamed_files:
         try:
           if pre_migration.exists():
-            # A partially imported file would block the rename back, and one
-            # under the current suffix would be opened in place of the
-            # restored file. The original keeps its own name: an image rolled
-            # back to the old engine finds it, and the new engine refuses it
-            # until the import is run again.
-            for stale in {original, imported}:
-              if stale.exists():
-                os.remove(stale)
-            os.rename(pre_migration, original)
+            self._put_back(pre_migration, original, imported)
             logger.info(f"Restored {original.name} from .pre-migration")
         except Exception as restore_err:
           logger.error(f"Failed to restore {original.name}: {restore_err}")
 
       _set_migration_in_progress(False)
       await migration_task_manager.fail_task(task_id, str(e))
+
+  @staticmethod
+  def _put_back(pre_migration: Path, original: Path, imported: Path) -> None:
+    """Return a database to the file the import replaced.
+
+    The imported file would block the rename back, or be opened in place of
+    the original under the current suffix, and a write-ahead log beside
+    either one was written by the other engine, which cannot replay it. The
+    original keeps its own name, so the engine that wrote it finds it.
+    """
+    for stale in {original, imported}:
+      for path in (stale, Path(f"{stale}.wal")):
+        if path.exists():
+          os.remove(path)
+    os.rename(pre_migration, original)
+
+  def restore_pre_migration_files(self) -> dict[str, Any]:
+    """Put every ``.pre-migration`` file back, for a return to the engine that
+    wrote it after a completed import.
+
+    Run with the Graph API stopped: the files it replaces may be open there.
+    Refuses while ``migration.json`` exists, since then the import has not
+    completed and the files never moved (or were already put back).
+    """
+    if self.manifest_path.exists():
+      raise RuntimeError(
+        "migration.json exists: the import has not completed, so there is nothing to restore"
+      )
+    restored: list[str] = []
+    if self.base_path.exists():
+      for pre_migration in sorted(self.base_path.glob("*.pre-migration")):
+        original = pre_migration.with_name(pre_migration.name[: -len(".pre-migration")])
+        graph_id = split_graph_db_filename(original.name)
+        if graph_id is None:
+          logger.warning(f"Not a database file, left alone: {pre_migration.name}")
+          continue
+        self._put_back(
+          pre_migration, original, self.base_path / graph_db_filename(graph_id)
+        )
+        restored.append(original.name)
+        logger.info(f"Restored {original.name} from .pre-migration")
+    return {"databases_restored": restored}
+
+  def discard_export(self) -> dict[str, Any]:
+    """Drop an export that will not be imported: the manifest and the Parquet.
+
+    For going back to the engine that wrote the export, where the databases
+    are still the originals (the import never ran, or failed and restored
+    them). Refuses while ``.pre-migration`` files exist: then an import
+    completed for some databases and they have to be restored first.
+    """
+    leftovers = sorted(p.name for p in self.base_path.glob("*.pre-migration"))
+    if leftovers:
+      raise RuntimeError(
+        f"{len(leftovers)} .pre-migration file(s) present; restore them before discarding the export"
+      )
+    removed_manifest = self.manifest_path.exists()
+    if removed_manifest:
+      os.remove(self.manifest_path)
+    removed_exports = self.exports_path.exists()
+    if removed_exports:
+      shutil.rmtree(self.exports_path)
+    return {"manifest_removed": removed_manifest, "exports_removed": removed_exports}
 
   def get_status(self) -> dict[str, Any]:
     """Check migration status on this instance."""
@@ -623,3 +679,29 @@ class MigrationService:
       "files_deleted": deleted,
       "total_freed_bytes": total_freed,
     }
+
+
+def main(argv: list[str] | None = None) -> int:
+  """``restore`` or ``discard``, against the databases on this machine's
+  disk, for a single node moving back across a storage-format change. The
+  Graph API has to be stopped: these move files it may hold open."""
+  import argparse
+
+  parser = argparse.ArgumentParser(prog="python -m " + __name__)
+  parser.add_argument("action", choices=["restore", "discard"])
+  args = parser.parse_args(argv)
+  service = MigrationService()
+  try:
+    if args.action == "restore":
+      result = service.restore_pre_migration_files()
+    else:
+      result = service.discard_export()
+  except RuntimeError as e:
+    print(json.dumps({"error": str(e)}))
+    return 1
+  print(json.dumps(result))
+  return 0
+
+
+if __name__ == "__main__":
+  raise SystemExit(main())

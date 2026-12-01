@@ -393,6 +393,250 @@ class TestUpgradeToDryRun:
     assert "usage" in result.stderr
 
 
+def _releases(
+  tmp_path: Path, formats: dict[str, str | None], current: str
+) -> tuple[Path, dict[str, str]]:
+  """A deployment checkout at ``current`` whose origin has a release tag per
+  entry, each declaring that graph-storage-format in its pyproject.toml (None:
+  a release before the key existed), and a docker that says every image is
+  published."""
+  git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+  origin = tmp_path / "origin.git"
+  subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+  clone = tmp_path / "clone"
+  subprocess.run([*git, "clone", "-q", str(origin), str(clone)], check=True)
+  (clone / "compose.yaml").write_text("services: {}\n")
+  (clone / ".env.example").write_text(
+    "ROBOSYSTEMS_IMAGE=registry.example.internal/robosystems:latest\n"
+  )
+  for tag, storage_format in formats.items():
+    pyproject = '[project]\nname = "x"\ndependencies = [\n    "ladybug==0.0.0",  # graph-storage-format = 1\n]\n'
+    if storage_format is not None:
+      pyproject += f"\n[tool.robosystems]\n# graph-storage-format = 1\ngraph-storage-format = {storage_format}\n"
+    (clone / "pyproject.toml").write_text(pyproject)
+    subprocess.run([*git, "add", "-A"], cwd=clone, check=True)
+    subprocess.run(
+      [*git, "commit", "-q", "--allow-empty", "-m", tag], cwd=clone, check=True
+    )
+    subprocess.run([*git, "tag", tag], cwd=clone, check=True)
+  subprocess.run(
+    [*git, "push", "-q", "origin", "HEAD:main", "--tags"], cwd=clone, check=True
+  )
+  subprocess.run([*git, "switch", "-q", "--detach", current], cwd=clone, check=True)
+  (clone / ".env").write_text(
+    f"ROBOSYSTEMS_IMAGE=registry.example.internal/robosystems:{current}\n"
+  )
+  return clone, _stub_docker(tmp_path, "", 0)
+
+
+def _engine_state(clone: Path, phase: str, frm: tuple, to: tuple) -> None:
+  (clone / ".local").mkdir(exist_ok=True)
+  (clone / ".local" / "engine-migration.json").write_text(
+    json.dumps(
+      {
+        "phase": phase,
+        "from": {"tag": frm[0], "format": frm[1]},
+        "to": {"tag": to[0], "format": to[1]},
+        "databases": 2,
+      }
+    )
+  )
+
+
+class TestUpgradeToStorageFormat:
+  """upgrade-to reads STORAGE_FORMAT at the checkout and at the target tag. A
+  release whose graph engine writes a new format cannot open the graphs on
+  disk, so a plain move across one is refused."""
+
+  FORMATS = {"v1.30.0": "49", "v1.30.1": "49", "v1.31.0": "53"}
+
+  def test_a_plain_upgrade_across_a_format_change_is_refused(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, current="v1.30.0")
+
+    result = run_env("upgrade-to.sh", "v1.31.0", cwd=clone, env=env)
+
+    assert result.returncode == 1
+    assert "storage format: 49 → 53" in result.stdout
+    assert "just upgrade-to v1.31.0 --migrate-engine" in result.stderr
+    assert "just serve migrate v1.31.0" in result.stderr
+    assert ":v1.30.0" in (clone / ".env").read_text()
+    assert not (clone / ".local").exists()
+
+  def test_the_dry_run_refuses_too(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, current="v1.30.0")
+    result = run_env("upgrade-to.sh", "v1.31.0", "--dry-run", cwd=clone, env=env)
+    assert result.returncode == 1
+    assert "--migrate-engine" in result.stderr
+
+  def test_migrate_engine_plans_export_switch_import(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, current="v1.30.0")
+
+    result = run_env(
+      "upgrade-to.sh", "v1.31.0", "--dry-run", "--migrate-engine", cwd=clone, env=env
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (
+      "Would: pause writes and export every graph on v1.30.0 "
+      "(migrate-engine.sh export); git switch --detach v1.31.0"
+    ) in result.stdout
+    assert (
+      "import every graph on v1.31.0 (migrate-engine.sh import); run upgrade.sh"
+      in result.stdout
+    )
+    # Back across the format needs the flag too; these fixture tags predate the
+    # command, so the hint names the kept copy.
+    assert "upgrade-to.sh v1.30.0 --migrate-engine" in result.stdout
+
+  def test_the_flags_come_in_either_order(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, current="v1.30.0")
+    result = run_env(
+      "upgrade-to.sh", "v1.31.0", "--migrate-engine", "--dry-run", cwd=clone, env=env
+    )
+    assert result.returncode == 0, result.stderr
+    assert "Dry run." in result.stdout
+
+  def test_the_same_format_moves_plainly(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, current="v1.30.0")
+
+    plain = run_env("upgrade-to.sh", "v1.30.1", "--dry-run", cwd=clone, env=env)
+    flagged = run_env(
+      "upgrade-to.sh", "v1.30.1", "--dry-run", "--migrate-engine", cwd=clone, env=env
+    )
+
+    assert plain.returncode == 0, plain.stderr
+    assert "Dry run. Would: git switch --detach v1.30.1" in plain.stdout
+    assert "storage format" not in plain.stdout
+    assert flagged.returncode == 0, flagged.stderr
+    assert (
+      "keeps the graph engine's storage format (49): no engine migration needed"
+      in flagged.stdout
+    )
+    assert "Dry run. Would: git switch --detach v1.30.1" in flagged.stdout
+
+  def test_a_release_before_the_check_counts_as_unchanged(self, tmp_path: Path):
+    """The check runs in the installed release's copy of the script, so a
+    stack on a release without STORAGE_FORMAT gets no protection: the guard
+    has to ship one release ahead of an engine change."""
+    clone, env = _releases(
+      tmp_path, {"v1.29.0": None, "v1.31.0": "53"}, current="v1.29.0"
+    )
+    result = run_env("upgrade-to.sh", "v1.31.0", "--dry-run", cwd=clone, env=env)
+    assert result.returncode == 0, result.stderr
+    assert "storage format" not in result.stdout
+
+  def test_going_back_after_an_import_restores_the_originals(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, current="v1.31.0")
+    _engine_state(clone, "imported", ("v1.30.0", "49"), ("v1.31.0", "53"))
+
+    plain = run_env("upgrade-to.sh", "v1.30.0", "--dry-run", cwd=clone, env=env)
+    flagged = run_env(
+      "upgrade-to.sh", "v1.30.0", "--dry-run", "--migrate-engine", cwd=clone, env=env
+    )
+
+    assert plain.returncode == 1
+    assert "original databases put back" in plain.stderr
+    assert flagged.returncode == 0, flagged.stderr
+    assert (
+      "Would: put the original databases back (migrate-engine.sh restore)"
+      in flagged.stdout
+    )
+
+  def test_going_back_before_an_import_discards_the_export(self, tmp_path: Path):
+    """A failed import leaves the stack on the new image with the originals
+    restored; the way back drops the export rather than restoring anything."""
+    clone, env = _releases(tmp_path, self.FORMATS, current="v1.31.0")
+    _engine_state(clone, "exported", ("v1.30.0", "49"), ("v1.31.0", "53"))
+
+    result = run_env(
+      "upgrade-to.sh", "v1.30.0", "--dry-run", "--migrate-engine", cwd=clone, env=env
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (
+      "Would: drop the export that was not imported (migrate-engine.sh discard)"
+      in result.stdout
+    )
+
+  def test_an_export_switched_but_not_imported_must_be_finished(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, current="v1.31.0")
+    _engine_state(clone, "exported", ("v1.30.0", "49"), ("v1.31.0", "53"))
+
+    plain = run_env("upgrade-to.sh", "v1.31.0", "--dry-run", cwd=clone, env=env)
+    flagged = run_env(
+      "upgrade-to.sh", "v1.31.0", "--dry-run", "--migrate-engine", cwd=clone, env=env
+    )
+
+    assert plain.returncode == 1
+    assert "Finish the import: just upgrade-to v1.31.0 --migrate-engine" in plain.stderr
+    assert flagged.returncode == 0, flagged.stderr
+    assert (
+      "Would: import the graphs exported from v1.30.0 (migrate-engine.sh import)"
+      in flagged.stdout
+    )
+
+  def test_an_uncleaned_migration_blocks_the_next_format_change(self, tmp_path: Path):
+    clone, env = _releases(
+      tmp_path, {**self.FORMATS, "v1.32.0": "57"}, current="v1.31.0"
+    )
+    _engine_state(clone, "imported", ("v1.30.0", "49"), ("v1.31.0", "53"))
+
+    result = run_env(
+      "upgrade-to.sh", "v1.32.0", "--dry-run", "--migrate-engine", cwd=clone, env=env
+    )
+
+    assert result.returncode == 1
+    assert "just engine-migration cleanup" in result.stderr
+
+
+class TestMigrateEngineRefusals:
+  def test_usage(self, tmp_path: Path):
+    result = run("migrate-engine.sh", cwd=tmp_path)
+    assert result.returncode == 2
+    assert "migrate-engine.sh status" in result.stderr
+
+  def test_refuses_outside_a_deployment_checkout(self, tmp_path: Path):
+    result = run("migrate-engine.sh", "import", cwd=tmp_path)
+    assert result.returncode == 1
+    assert "run from the checkout of the deployment" in result.stderr
+
+  @pytest.mark.parametrize("verb", ["import", "restore", "cleanup"])
+  def test_a_step_without_a_migration_in_progress_is_refused(
+    self, tmp_path: Path, verb: str
+  ):
+    (tmp_path / "compose.yaml").write_text("services: {}\n")
+    (tmp_path / ".env").write_text("")
+    result = run("migrate-engine.sh", verb, cwd=tmp_path)
+    assert result.returncode == 1
+    assert "no engine migration in progress" in result.stderr
+
+  def test_a_step_out_of_order_is_refused(self, tmp_path: Path):
+    (tmp_path / "compose.yaml").write_text("services: {}\n")
+    (tmp_path / ".env").write_text("")
+    _engine_state(tmp_path, "exported", ("v1.30.0", "49"), ("v1.31.0", "53"))
+    result = run("migrate-engine.sh", "restore", cwd=tmp_path)
+    assert result.returncode == 1
+    assert "at phase 'exported', not 'imported'" in result.stderr
+
+
+def test_graph_storage_format_is_the_pinned_engines():
+  """upgrade-to reads graph-storage-format from the target tag's pyproject.toml
+  to know whether a release moves the graph engine's on-disk format. An engine
+  bump that changes the format cannot merge without changing the key."""
+  import tomllib
+
+  import ladybug
+
+  pyproject = tomllib.loads((TOOLS.parents[1] / "pyproject.toml").read_text())
+  declared = pyproject["tool"]["robosystems"]["graph-storage-format"]
+  engine = ladybug.Database.get_storage_version()
+  assert declared == engine, (
+    f"pyproject.toml's graph-storage-format is {declared}, the pinned ladybug "
+    f"writes {engine}. A new storage version needs the single-node migration: "
+    "see docs/technical/Self-Hosting-on-a-Server.md"
+  )
+
+
 def test_serve_loads_and_prints_its_usage():
   """serve.sh runs on an operator's Mac, whose bash is 3.2. Loading it must
   run nothing: a heredoc inside ``$(...)`` once ended at a case pattern's

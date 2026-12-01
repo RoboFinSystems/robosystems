@@ -46,7 +46,7 @@ dependencies = [
     # OLAP Databases (Graph)
     "duckdb==1.5.6",  # hold: any move needs a Graviton materialization (Arrow-export segfault reproduced only there)
     "lancedb>=0.34.0,<0.35",  # 0.34 made pylance an optional extra (unused here); 0.30<->0.36 format compat verified 2026-08-01
-    "ladybug==0.22.1",
+    "ladybug==0.22.1",  # its on-disk format is [tool.robosystems] graph-storage-format below
     # OLTP Database (Postgres)
     "alembic>=1.18.5,<2.0",
     "psycopg2-binary>=2.9.0,<3.0",
@@ -167,6 +167,13 @@ override-dependencies = ["pillow>=13.0.0"]
 # bin/tools/check_lock.py fails a re-lock that rolls a package back and reports spent entries.
 exclude-newer = "7 days"
 exclude-newer-package = { ladybug = false, xbrlkit = false, robosystems-client = false }
+
+[tool.robosystems]
+# The on-disk format the pinned ladybug writes (ladybug.Database.get_storage_version()).
+# bin/tools/upgrade-to.sh reads it at the target tag: a release that changes it cannot
+# open the graphs on disk, so a self-hosted stack crosses it with --migrate-engine.
+# tests/scripts/test_release_tools.py fails while it disagrees with the pin.
+graph-storage-format = 49
 
 [tool.setuptools]
 packages = ["robosystems"]

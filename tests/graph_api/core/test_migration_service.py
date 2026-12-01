@@ -321,6 +321,82 @@ class TestPreMigrationCleanup:
     }
 
 
+class TestRestoreAfterImport:
+  """A single node going back to the old engine after a completed import:
+  the .pre-migration files are the old databases."""
+
+  def test_puts_each_original_back_and_drops_the_new_engines_files(
+    self, service, tmp_path
+  ):
+    (tmp_path / "kg_a.lbdb.pre-migration").write_bytes(b"old-a")
+    (tmp_path / "kg_a.lbdb").write_bytes(b"new-a")
+    (tmp_path / "kg_a.lbdb.wal").write_bytes(b"new-engine-wal")
+    # A legacy-named original, imported under the current suffix.
+    (tmp_path / "kg_b.lbug.pre-migration").write_bytes(b"old-b")
+    (tmp_path / "kg_b.lbdb").write_bytes(b"new-b")
+
+    result = service.restore_pre_migration_files()
+
+    assert result == {"databases_restored": ["kg_a.lbdb", "kg_b.lbug"]}
+    assert (tmp_path / "kg_a.lbdb").read_bytes() == b"old-a"
+    assert not (tmp_path / "kg_a.lbdb.wal").exists(), (
+      "the old engine cannot replay the new engine's WAL"
+    )
+    assert (tmp_path / "kg_b.lbug").read_bytes() == b"old-b"
+    assert not (tmp_path / "kg_b.lbdb").exists(), (
+      "the imported file would be opened in place of the restored one"
+    )
+    assert not list(tmp_path.glob("*.pre-migration"))
+
+  def test_refuses_while_an_import_is_still_pending(self, service, tmp_path):
+    (tmp_path / "migration.json").write_text("{}")
+    (tmp_path / "kg_a.lbdb.pre-migration").write_bytes(b"old-a")
+
+    with pytest.raises(RuntimeError, match="import has not completed"):
+      service.restore_pre_migration_files()
+    assert (tmp_path / "kg_a.lbdb.pre-migration").exists()
+
+  def test_nothing_to_restore(self, service):
+    assert service.restore_pre_migration_files() == {"databases_restored": []}
+
+
+class TestDiscardExport:
+  def test_removes_the_manifest_and_the_parquet(self, service, tmp_path):
+    (tmp_path / "migration.json").write_text("{}")
+    (tmp_path / "exports" / "kg_a").mkdir(parents=True)
+    (tmp_path / "kg_a.lbdb").write_bytes(b"original")
+
+    assert service.discard_export() == {
+      "manifest_removed": True,
+      "exports_removed": True,
+    }
+    assert not (tmp_path / "migration.json").exists()
+    assert not (tmp_path / "exports").exists()
+    assert (tmp_path / "kg_a.lbdb").read_bytes() == b"original"
+
+  def test_refuses_while_pre_migration_files_exist(self, service, tmp_path):
+    (tmp_path / "migration.json").write_text("{}")
+    (tmp_path / "kg_a.lbdb.pre-migration").write_bytes(b"old-a")
+
+    with pytest.raises(RuntimeError, match="restore them before"):
+      service.discard_export()
+    assert (tmp_path / "migration.json").exists()
+
+
+class TestCommandLine:
+  def test_restore_prints_its_result(self, tmp_path, capsys):
+    (tmp_path / "kg_a.lbdb.pre-migration").write_bytes(b"old-a")
+    with patch.object(ms.env, "LBUG_DATABASE_PATH", str(tmp_path)):
+      assert ms.main(["restore"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"databases_restored": ["kg_a.lbdb"]}
+
+  def test_a_refusal_exits_non_zero_with_the_reason(self, tmp_path, capsys):
+    (tmp_path / "migration.json").write_text("{}")
+    with patch.object(ms.env, "LBUG_DATABASE_PATH", str(tmp_path)):
+      assert ms.main(["restore"]) == 1
+    assert "import has not completed" in json.loads(capsys.readouterr().out)["error"]
+
+
 class TestExportAllDatabases:
   @pytest.mark.asyncio
   async def test_refuses_when_an_export_is_already_running(self, service, task_manager):
@@ -446,6 +522,39 @@ class TestImportAllDatabases:
     assert db_file.read_bytes() == b"original-database"
     assert not Path(f"{db_file}.pre-migration").exists()
     assert ms.is_migration_in_progress() is False
+
+  @pytest.mark.asyncio
+  async def test_a_failed_import_drops_the_new_engines_wal(
+    self, service, task_manager, tmp_path
+  ):
+    """The new engine may have written a WAL beside the file before failing;
+    left there, the old engine would try to replay it onto the original."""
+    (tmp_path / "migration.json").write_text(
+      json.dumps(
+        {
+          "source_version": "0.22.1",
+          "target_version": "0.23.1",
+          "databases": [
+            {"graph_id": "kg_a", "export_path": "exports/kg_a", "node_count": 10}
+          ],
+        }
+      )
+    )
+    (tmp_path / "exports" / "kg_a").mkdir(parents=True)
+    db_file = tmp_path / "kg_a.lbdb"
+    db_file.write_bytes(b"original-database")
+
+    def new_engine_writes_a_wal_then_fails(path):
+      Path(f"{path}.wal").write_bytes(b"new-engine-wal")
+      raise RuntimeError("import failed")
+
+    with patch(
+      f"{TASK_MODULE}.lbug.Database", side_effect=new_engine_writes_a_wal_then_fails
+    ):
+      await service.import_all_databases("task-1")
+
+    assert db_file.read_bytes() == b"original-database"
+    assert not Path(f"{db_file}.wal").exists()
 
   @pytest.mark.asyncio
   async def test_imports_a_legacy_named_database_under_the_current_name(
