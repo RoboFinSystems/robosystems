@@ -128,9 +128,8 @@ class TestFacMappingRoundTrip:
       if a.association_type == "equivalence" and a.from_qname == "fac:CostOfRevenue"
     }
     expected_present = {
-      "rs-gaap:CostOfGoodsSold",
       "rs-gaap:CostOfGoodsAndServicesSold",
-      "rs-gaap:CostOfServices",
+      "rs-gaap:CostOfRevenue",
     }
     missing = expected_present - cost_of_rev_targets
     assert not missing, (

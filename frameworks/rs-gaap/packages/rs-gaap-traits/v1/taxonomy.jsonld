@@ -1976,22 +1976,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:CostOfGoodsSold",
-      "https://robosystems.ai/vocab/hasTrait": [
-        {
-          "@id": "trait:elementsOfFinancialStatements/expense"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization",
-      "https://robosystems.ai/vocab/hasTrait": [
-        {
-          "@id": "trait:elementsOfFinancialStatements/expense"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:CostOfRevenue",
       "https://robosystems.ai/vocab/hasTrait": [
         {
@@ -2002,14 +1986,6 @@
         },
         {
           "@id": "trait:flowClassification/outflow"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfServices",
-      "https://robosystems.ai/vocab/hasTrait": [
-        {
-          "@id": "trait:elementsOfFinancialStatements/expense"
         }
       ]
     },
@@ -11256,34 +11232,6 @@
         },
         {
           "@id": "trait:flowClassification/outflow"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:OtherSalesRevenueNet",
-      "https://robosystems.ai/vocab/hasTrait": [
-        {
-          "@id": "trait:elementsOfFinancialStatements/revenue"
-        },
-        {
-          "@id": "trait:flowClassification/inflow"
-        },
-        {
-          "@id": "trait:operatingNonoperating/operating"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SalesRevenueNet",
-      "https://robosystems.ai/vocab/hasTrait": [
-        {
-          "@id": "trait:elementsOfFinancialStatements/revenue"
-        },
-        {
-          "@id": "trait:flowClassification/inflow"
-        },
-        {
-          "@id": "trait:operatingNonoperating/operating"
         }
       ]
     },

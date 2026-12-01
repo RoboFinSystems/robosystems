@@ -130,9 +130,9 @@ def test_wired_concepts_kept_inert_dropped() -> None:
 def test_revenue_cogs_leaves_are_the_modern_concepts() -> None:
   """The IS revenue/COGS rollups were repointed off the us-gaap-deprecated
   leaves (deprecated 2018/2019) onto their modern ASC 606 / ASC 705
-  equivalents. The deprecated leaves must now be excluded from tenants (they
-  stay in the public mapping mirror) and the modern leaves — the wired calc
-  children a CoA maps to — must be kept."""
+  equivalents, and the deprecated leaves with a one-for-one successor left the
+  library. The modern leaves — the wired calc children a CoA maps to — must be
+  kept, and no deprecated leaf may come back through the exclusion list."""
   excluded = set(_tenant_exclude_qnames())
   for kept in (
     "rs-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
@@ -140,15 +140,13 @@ def test_revenue_cogs_leaves_are_the_modern_concepts() -> None:
     "rs-gaap:OtherCostOfOperatingRevenue",
   ):
     assert kept not in excluded, f"{kept} is a wired IS leaf — must stay"
-  for dropped in (
+  for removed in (
     "rs-gaap:SalesRevenueNet",
     "rs-gaap:OtherSalesRevenueNet",
     "rs-gaap:CostOfGoodsSold",
     "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization",
   ):
-    assert dropped in excluded, (
-      f"{dropped} is a retired deprecated leaf — should be excluded"
-    )
+    assert removed not in excluded, f"{removed} left the library"
 
 
 @pytest.mark.unit

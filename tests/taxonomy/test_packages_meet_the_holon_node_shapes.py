@@ -43,7 +43,7 @@ NODE_SHAPES = ("ElementShape", "StructureShape", "AssociationShape")
 # rs-gaap joins the gap rather than stating an item type: the text-block guard
 # reads a library concept's missing item type as "not a text block".
 OPEN_GAPS: dict[tuple[str, URIRef], int] = {
-  ("ElementShape", RS.itemType): 1245,
+  ("ElementShape", RS.itemType): 1239,
 }
 
 
