@@ -1,6 +1,6 @@
 """Tests for the subgraph write/DDL MCP tools."""
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -560,3 +560,25 @@ class TestTableImportTools:
       {"import_id": "x", "tables": ["Person"]}
     )
     assert result["error"] == "subgraph_required"
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_refused_run_says_why_and_when_to_retry(self, mock_subgraph_client):
+    from robosystems.middleware.mcp.tools.subgraph_write_tools import (
+      RunTableImportTool,
+    )
+    from robosystems.operations.graph.subgraph_import import SubgraphImportRefused
+
+    mock_subgraph_client.user = MagicMock(id="user_1")
+    with patch(
+      "robosystems.operations.graph.subgraph_import.run_import",
+      AsyncMock(side_effect=SubgraphImportRefused("writes_paused", "paused", 120)),
+    ):
+      result = await RunTableImportTool(mock_subgraph_client).execute(
+        {"import_id": "x", "tables": ["Person"]}
+      )
+    assert result == {
+      "error": "writes_paused",
+      "message": "paused",
+      "retry_after_seconds": 120,
+    }

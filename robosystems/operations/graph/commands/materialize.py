@@ -221,13 +221,16 @@ async def materialize_cmd(
     await lock.aclose()
 
 
-async def acquire_materialize_lock(graph_id: str) -> MaterializationLock:
+async def acquire_materialize_lock(
+  graph_id: str, ttl_seconds: int | None = None
+) -> MaterializationLock:
   """Take the per-graph lock every writer into a graph database holds.
 
   The same lock the stale-graph sensor's runs and the Graph API's swap and
   delete take, tried once. Fails closed: 409 when held, 503 + Retry-After when
   the lock service is down. A retry is cheap, while an unlocked double-writer
-  silently duplicates relationship edges.
+  silently duplicates relationship edges. ``ttl_seconds`` overrides the
+  ingestion TTL for a holder that never hands the lock on.
   """
   from robosystems.config.constants import INGESTION_LOCK_TTL
   from robosystems.config.valkey_registry import (
@@ -249,7 +252,9 @@ async def acquire_materialize_lock(graph_id: str) -> MaterializationLock:
   )
   try:
     redis_client = create_async_redis_client(ValkeyDatabase.LOCKS)
-    lock = MaterializationLock(redis_client, graph_id, ttl_seconds=INGESTION_LOCK_TTL)
+    lock = MaterializationLock(
+      redis_client, graph_id, ttl_seconds=ttl_seconds or INGESTION_LOCK_TTL
+    )
     acquired = await lock.acquire(timeout_seconds=0)
   except Exception as e:
     logger.warning(f"Could not acquire materialization lock for {graph_id}: {e}")
