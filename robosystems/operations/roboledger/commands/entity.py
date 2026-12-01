@@ -45,8 +45,31 @@ __all__ = [
 ]
 
 _TICKER_MAX = 10
-# The fields an explicit null clears: membership reopens by clearing left_on.
-CLEARABLE_FIELDS = ("joined_on", "left_on", "industry")
+# The fields an explicit null clears: every descriptive field the entity may
+# lack, and membership, which reopens by clearing left_on. The name, and the
+# group fields each derived from the others, take a value instead.
+CLEARABLE_FIELDS = (
+  "joined_on",
+  "left_on",
+  "industry",
+  "legal_name",
+  "cik",
+  "ticker",
+  "exchange",
+  "sic",
+  "sic_description",
+  "category",
+  "state_of_incorporation",
+  "tax_id",
+  "lei",
+  "entity_type",
+  "phone",
+  "website",
+  "address_city",
+  "address_state",
+  "address_postal_code",
+  "address_country",
+)
 _METHOD_NONE = "none"
 # The methods whose member the group's statements read, summed or picked up.
 _METHODS_READ = ("full", "equity")
@@ -395,7 +418,7 @@ def _apply_updates(session: Session, entity: Entity, updates: dict[str, Any]):
       _refuse_membership_change_in_closed_months(session, entity, updates)
     if updates.get("left_on") is not None and updates["left_on"] != entity.left_on:
       _refuse_exit_while_held(session, entity, updates["left_on"])
-  if "ticker" in updates:
+  if updates.get("ticker") is not None:
     session.execute(_TICKER_LOCK_SQL)
     ticker = str(updates["ticker"]).strip().upper()
     if _ticker_taken(session, ticker, exclude_id=str(entity.id)):
@@ -444,8 +467,8 @@ def update_entity(
 ) -> LedgerEntityResponse:
   """Update an entity of the group from a validated request body.
 
-  Only non-null fields are applied, except that an explicit null clears
-  ``joined_on``, ``left_on`` or ``industry``. Raises `ValueError` for an empty body,
+  Only non-null fields are applied, except that an explicit null clears a
+  field in ``CLEARABLE_FIELDS``. Raises `ValueError` for an empty body,
   `ParentEntityNotFoundError` when the graph has no entity, and
   `EntityNotInGraphError` for an `entity_id` that is not this graph's.
   ``created_by`` is unused (registrar signature).

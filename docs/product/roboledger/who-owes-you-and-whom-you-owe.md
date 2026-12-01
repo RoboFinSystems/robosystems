@@ -29,7 +29,7 @@ When some open items have no due date of their own, the page says how many and a
 
 ## The tie-out to the ledger
 
-**Tie-out to the ledger** sets each company's open items beside the posted balance of its receivables or payables account at the same date. Your receivables account is the one mapped to receivables in your chart of accounts, or QuickBooks' own Accounts Receivable account; your payables account is the one mapped to accounts payable, or QuickBooks' Accounts Payable account. The page names the account it compared with, then shows **Ledger**, **Open items**, and **Ties** when the two agree, or **Difference** and the amount when they don't.
+**Tie-out to the ledger** sets each company's open items beside the posted balance of its receivables or payables account at the same date. Your receivables account is the one mapped to receivables in your chart of accounts, or QuickBooks' own Accounts Receivable account; your payables account is the one mapped to accounts payable, or QuickBooks' Accounts Payable account. The page names the account it compared with, then shows **Ledger**, **Open items**, and **Ties** when the open items match the ledger plus what the month's close will post, or **Difference** and the amount when they don't.
 
 A difference is never plugged. It's whatever moved the account without a document behind it: a write-off, a payment that wasn't linked to the invoice it paid, or an opening balance.
 
