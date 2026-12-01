@@ -25,7 +25,7 @@ A chart of accounts arrives in the graph in one of three ways: a QuickBooks sync
 
 | Surface | Mapping reads | Mapping writes |
 | --- | --- | --- |
-| REST operations | — | `create-mapping-association`, `delete-mapping-association`, `auto-map-elements` |
+| REST operations | — | `create-mapping-association`, `confirm-mapping-association`, `delete-mapping-association`, `auto-map-elements` |
 | GraphQL (`/extensions/{graph_id}/graphql`) | `mappings`, `mapping`, `mappingCoverage`, `unmappedElements`, `mappingCandidates` | — |
 | MCP | `list-mapping-structures`, `get-mapping-summary`, `get-unmapped-elements`, `suggest-mapping` | `create-mapping-association`, `delete-mapping-association` |
 
@@ -77,6 +77,8 @@ The **MappingOperator** is an AI Operator. It works through the unmapped account
 | ≥ 0.90 | Mapped. The association is written. |
 | 0.70 – 0.89 | Mapped and **flagged for review**. The association is written with its confidence recorded, and the review surfaces show it as medium confidence. |
 | < 0.70 | Skipped. The account stays unmapped. |
+
+A flagged association leaves review when a person confirms it with `confirm-mapping-association`, which stamps `approved_by` and `approved_at` and leaves the association itself as it was, so it goes through in a closed month. An AI client cannot confirm one (403): a person confirms what an AI proposed. A wrong one is moved instead, with `create-mapping-association` and `replaces_association_id`.
 
 Unambiguous account names can be pinned to a fixed concept, overriding the model. Today there is one such override: an account whose name contains "accumulated depreciation" maps to the accumulated-depreciation concept, never into net PP&E. An override is always applied as a confident match.
 

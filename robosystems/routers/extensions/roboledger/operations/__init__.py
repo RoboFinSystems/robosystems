@@ -260,6 +260,9 @@ from robosystems.routers.extensions.roboledger.operations.taxonomy import (
   auto_map_elements_op as auto_map_elements_op,
 )
 from robosystems.routers.extensions.roboledger.operations.taxonomy import (
+  confirm_mapping_association_op as confirm_mapping_association_op,
+)
+from robosystems.routers.extensions.roboledger.operations.taxonomy import (
   create_mapping_association_op as create_mapping_association_op,
 )
 from robosystems.routers.extensions.roboledger.operations.taxonomy import (
