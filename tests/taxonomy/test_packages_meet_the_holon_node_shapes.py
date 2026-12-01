@@ -41,7 +41,7 @@ NODE_SHAPES = ("ElementShape", "StructureShape", "AssociationShape")
 # The open gap: (shape, path) -> how many nodes fail today. A number here may
 # go down, never up; delete the entry when it reaches zero.
 OPEN_GAPS: dict[tuple[str, URIRef], int] = {
-  ("ElementShape", RS.itemType): 2397,
+  ("ElementShape", RS.itemType): 1242,
 }
 
 

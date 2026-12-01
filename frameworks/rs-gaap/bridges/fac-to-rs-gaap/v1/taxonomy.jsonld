@@ -329,22 +329,6 @@
       ]
     },
     {
-      "@id": "fac:BenefitsCostsExpenses",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:BenefitsLossesAndExpenses"
-        }
-      ]
-    },
-    {
-      "@id": "fac:Capitalization",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:CapitalizationLongtermDebtAndEquity"
-        }
-      ]
-    },
-    {
       "@id": "fac:CommitmentsAndContingencies",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
@@ -386,37 +370,13 @@
           "@id": "rs-gaap:ContractRevenueCost"
         },
         {
-          "@id": "rs-gaap:CostOfGoldProductsAndServices"
-        },
-        {
           "@id": "rs-gaap:CostOfGoodsAndServicesSold"
         },
         {
           "@id": "rs-gaap:CostOfGoodsSold"
         },
         {
-          "@id": "rs-gaap:CostOfGoodsSoldDirectMaterials"
-        },
-        {
-          "@id": "rs-gaap:CostOfGoodsSoldElectric"
-        },
-        {
           "@id": "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization"
-        },
-        {
-          "@id": "rs-gaap:CostOfGoodsSoldOilAndGas"
-        },
-        {
-          "@id": "rs-gaap:CostOfMerchandiseSalesBuyingAndOccupancyCosts"
-        },
-        {
-          "@id": "rs-gaap:CostOfNaturalGasPurchases"
-        },
-        {
-          "@id": "rs-gaap:CostOfRealEstateRevenue"
-        },
-        {
-          "@id": "rs-gaap:CostOfRealEstateSales"
         },
         {
           "@id": "rs-gaap:CostOfRevenue"
@@ -425,28 +385,7 @@
           "@id": "rs-gaap:CostOfServices"
         },
         {
-          "@id": "rs-gaap:CostOfServicesExcludingDepreciationDepletionAndAmortization"
-        },
-        {
-          "@id": "rs-gaap:CostOfServicesOilAndGas"
-        },
-        {
-          "@id": "rs-gaap:DirectCostsOfHotels"
-        },
-        {
           "@id": "rs-gaap:DirectOperatingCosts"
-        },
-        {
-          "@id": "rs-gaap:ExplorationExpenseMining"
-        },
-        {
-          "@id": "rs-gaap:FinancialServicesCosts"
-        },
-        {
-          "@id": "rs-gaap:RefiningAndMarketingCosts"
-        },
-        {
-          "@id": "rs-gaap:TechnologyServicesCosts"
         },
         {
           "@id": "rs-gaap:OtherCostOfOperatingRevenue"
@@ -472,9 +411,6 @@
     {
       "@id": "fac:CostsAndExpenses",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:BenefitsLossesAndExpenses"
-        },
         {
           "@id": "rs-gaap:CostsAndExpenses"
         },
@@ -574,25 +510,7 @@
           "@id": "rs-gaap:MinorityInterest"
         },
         {
-          "@id": "rs-gaap:MinorityInterestInJointVentures"
-        },
-        {
-          "@id": "rs-gaap:MinorityInterestInLimitedPartnerships"
-        },
-        {
-          "@id": "rs-gaap:MinorityInterestInOperatingPartnerships"
-        },
-        {
-          "@id": "rs-gaap:MinorityInterestInPreferredUnitHolders"
-        },
-        {
           "@id": "rs-gaap:NoncontrollingInterestInVariableInterestEntity"
-        },
-        {
-          "@id": "rs-gaap:NonredeemableNoncontrollingInterest"
-        },
-        {
-          "@id": "rs-gaap:OtherMinorityInterests"
         },
         {
           "@id": "rs-gaap:PartnersCapitalAttributableToNoncontrollingInterest"
@@ -641,15 +559,6 @@
           "@id": "rs-gaap:EffectOfExchangeRateOnCash"
         },
         {
-          "@id": "rs-gaap:EffectOfExchangeRateOnCashAndCashEquivalents"
-        },
-        {
-          "@id": "rs-gaap:EffectOfExchangeRateOnCashAndCashEquivalentsContinuingOperations"
-        },
-        {
-          "@id": "rs-gaap:EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations"
-        },
-        {
           "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
         },
         {
@@ -657,9 +566,6 @@
         },
         {
           "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations"
-        },
-        {
-          "@id": "rs-gaap:EffectOfExchangeRateOnCashContinuingOperations"
         }
       ]
     },
@@ -694,22 +600,6 @@
       ]
     },
     {
-      "@id": "fac:GainLossOnSalePreviouslyUnissuedStockBySubsidiaryOrEquityInvesteeNonoperatingIncome",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:GainLossOnSaleOfPreviouslyUnissuedStockBySubsidiaryOrEquityInvesteeNonoperatingIncome"
-        }
-      ]
-    },
-    {
-      "@id": "fac:GainLossOnSalePropertiesNetTax",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:GainLossOnSaleOfPropertiesNetOfApplicableIncomeTaxes"
-        }
-      ]
-    },
-    {
       "@id": "fac:GrossProfit",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
@@ -728,9 +618,6 @@
     {
       "@id": "fac:IncomeLossFromContinuingOperationsAfterTax",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:IncomeLossBeforeExtraordinaryItemsAndCumulativeEffectOfChangeInAccountingPrinciple"
-        },
         {
           "@id": "rs-gaap:IncomeLossFromContinuingOperations"
         },
@@ -806,9 +693,6 @@
       "@id": "fac:IncomeLossFromEquityMethodInvestments",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
-          "@id": "rs-gaap:EquityMethodInvestmentSummarizedFinancialInformationNetIncomeLoss"
-        },
-        {
           "@id": "rs-gaap:IncomeLossFromEquityMethodInvestments"
         },
         {
@@ -820,16 +704,10 @@
       "@id": "fac:IncomeTaxExpenseBenefit",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
-          "@id": "rs-gaap:FederalHomeLoanBankAssessments"
-        },
-        {
           "@id": "rs-gaap:FederalIncomeTaxExpenseBenefitContinuingOperations"
         },
         {
           "@id": "rs-gaap:IncomeTaxExpenseBenefit"
-        },
-        {
-          "@id": "rs-gaap:IncomeTaxExpenseBenefitContinuingOperations"
         },
         {
           "@id": "rs-gaap:StateAndLocalIncomeTaxExpenseBenefitContinuingOperations"
@@ -900,21 +778,7 @@
           "@id": "rs-gaap:InterestExpenseBorrowings"
         },
         {
-          "@id": "rs-gaap:InterestExpenseDeposits"
-        },
-        {
           "@id": "rs-gaap:InterestExpenseShortTermBorrowings"
-        }
-      ]
-    },
-    {
-      "@id": "fac:InterestIncomeExpenseAfterProvisionForLosses",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:InterestIncomeExpenseAfterProvisionForLoanLoss"
-        },
-        {
-          "@id": "rs-gaap:NetInterestIncomeLossAfterProvisionForLoanLosses"
         }
       ]
     },
@@ -967,9 +831,6 @@
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
           "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecrease"
-        },
-        {
-          "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect"
         },
         {
           "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect"
@@ -1240,9 +1101,6 @@
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
           "@id": "rs-gaap:NetIncomeLossAttributableToNonredeemableNoncontrollingInterest"
-        },
-        {
-          "@id": "rs-gaap:NoncontrollingInterestInNetIncomeLossPreferredUnitHoldersNonredeemable"
         }
       ]
     },
@@ -1262,9 +1120,6 @@
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
           "@id": "rs-gaap:NetIncomeLossAttributableToRedeemableNoncontrollingInterest"
-        },
-        {
-          "@id": "rs-gaap:NoncontrollingInterestInNetIncomeLossOperatingPartnershipsRedeemable"
         }
       ]
     },
@@ -1338,21 +1193,7 @@
       "@id": "fac:NoninterestExpense",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
-          "@id": "rs-gaap:NoninterestExpense"
-        },
-        {
           "@id": "rs-gaap:OperatingExpenses"
-        }
-      ]
-    },
-    {
-      "@id": "fac:NoninterestIncome",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:NoninterestIncome"
-        },
-        {
-          "@id": "rs-gaap:NoninterestIncomeOther"
         }
       ]
     },
@@ -1436,28 +1277,7 @@
           "@id": "rs-gaap:AdvertisingRevenue"
         },
         {
-          "@id": "rs-gaap:CargoAndFreightRevenue"
-        },
-        {
-          "@id": "rs-gaap:ClearingFeesRevenue"
-        },
-        {
-          "@id": "rs-gaap:ConstructionMaterialsRevenue"
-        },
-        {
-          "@id": "rs-gaap:ElectricUtilityRevenue"
-        },
-        {
-          "@id": "rs-gaap:FinancialServicesRevenue"
-        },
-        {
           "@id": "rs-gaap:FranchisorRevenue"
-        },
-        {
-          "@id": "rs-gaap:HealthCareOrganizationRevenue"
-        },
-        {
-          "@id": "rs-gaap:HealthCareOrganizationRevenueNetOfPatientServiceRevenueProvisions"
         },
         {
           "@id": "rs-gaap:InterestAndDividendIncomeOperating"
@@ -1466,43 +1286,13 @@
           "@id": "rs-gaap:InterestIncomeExpenseNet"
         },
         {
-          "@id": "rs-gaap:InvestmentBankingRevenue"
-        },
-        {
-          "@id": "rs-gaap:LicensesRevenue"
-        },
-        {
-          "@id": "rs-gaap:MarketDataRevenue"
-        },
-        {
           "@id": "rs-gaap:MembershipDuesRevenueOnGoing"
         },
         {
           "@id": "rs-gaap:NetInvestmentIncome"
         },
         {
-          "@id": "rs-gaap:OilAndGasRevenue"
-        },
-        {
-          "@id": "rs-gaap:OilAndGasSalesRevenue"
-        },
-        {
           "@id": "rs-gaap:OtherSalesRevenueNet"
-        },
-        {
-          "@id": "rs-gaap:PassengerRevenue"
-        },
-        {
-          "@id": "rs-gaap:PhaseInPlanAmountOfCapitalizedCostsRecovered"
-        },
-        {
-          "@id": "rs-gaap:RealEstateRevenueNet"
-        },
-        {
-          "@id": "rs-gaap:RecyclingRevenue"
-        },
-        {
-          "@id": "rs-gaap:RegulatedAndUnregulatedOperatingRevenue"
         },
         {
           "@id": "rs-gaap:ReimbursementRevenue"
@@ -1514,73 +1304,22 @@
           "@id": "rs-gaap:RevenueFromContractWithCustomerIncludingAssessedTax"
         },
         {
-          "@id": "rs-gaap:RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises"
-        },
-        {
           "@id": "rs-gaap:RevenueFromGrants"
-        },
-        {
-          "@id": "rs-gaap:RevenueFromLeasedAndOwnedHotels"
-        },
-        {
-          "@id": "rs-gaap:RevenueMineralSales"
-        },
-        {
-          "@id": "rs-gaap:RevenueOtherManufacturedProducts"
-        },
-        {
-          "@id": "rs-gaap:RevenueSteamProductsAndServices"
         },
         {
           "@id": "rs-gaap:Revenues"
         },
         {
-          "@id": "rs-gaap:RevenuesExcludingInterestAndDividends"
-        },
-        {
-          "@id": "rs-gaap:RevenuesNetOfInterestExpense"
-        },
-        {
           "@id": "rs-gaap:RoyaltyRevenue"
         },
         {
-          "@id": "rs-gaap:SaleOfTrustAssetsToPayExpenses"
-        },
-        {
-          "@id": "rs-gaap:SalesOfOilAndGasProspects"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueFromEnergyCommoditiesAndServices"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueGoodsNet"
-        },
-        {
           "@id": "rs-gaap:SalesRevenueNet"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueServicesNet"
-        },
-        {
-          "@id": "rs-gaap:SecondaryProcessingRevenue"
         },
         {
           "@id": "rs-gaap:ShippingAndHandlingRevenue"
         },
         {
           "@id": "rs-gaap:SubscriptionRevenue"
-        },
-        {
-          "@id": "rs-gaap:TimberRevenue"
-        },
-        {
-          "@id": "rs-gaap:UnderwritingIncomeLoss"
-        },
-        {
-          "@id": "rs-gaap:UtilityRevenue"
-        },
-        {
-          "@id": "rs-gaap:VehicleTollRevenue"
         }
       ]
     },
@@ -1592,9 +1331,6 @@
         },
         {
           "@id": "rs-gaap:OperatingExpenses"
-        },
-        {
-          "@id": "rs-gaap:UtilitiesOperatingExpense"
         },
         {
           "@id": "rs-gaap:AssetImpairmentCharges"
@@ -1668,20 +1404,6 @@
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
           "@id": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent"
-        },
-        {
-          "@id": "rs-gaap:RegulatoryAssetsNoncurrent"
-        }
-      ]
-    },
-    {
-      "@id": "fac:OtherNoncurrentLiabilitiesOfRegulatedEntity",
-      "http://www.w3.org/2002/07/owl#equivalentClass": [
-        {
-          "@id": "rs-gaap:RegulatoryLiabilityCurrent"
-        },
-        {
-          "@id": "rs-gaap:RegulatoryLiabilityNoncurrent"
         }
       ]
     },
@@ -1750,9 +1472,6 @@
         },
         {
           "@id": "rs-gaap:RedeemableNoncontrollingInterestEquityFairValue"
-        },
-        {
-          "@id": "rs-gaap:RedeemableNoncontrollingInterestEquityOtherFairValue"
         }
       ]
     },
@@ -1790,40 +1509,7 @@
           "@id": "rs-gaap:AdvertisingRevenue"
         },
         {
-          "@id": "rs-gaap:AssetManagementFees1"
-        },
-        {
-          "@id": "rs-gaap:CargoAndFreightRevenue"
-        },
-        {
-          "@id": "rs-gaap:ClearingFeesRevenue"
-        },
-        {
-          "@id": "rs-gaap:CoalProductsAndServicesRevenue"
-        },
-        {
-          "@id": "rs-gaap:ConstructionMaterialsRevenue"
-        },
-        {
           "@id": "rs-gaap:ContractsRevenue"
-        },
-        {
-          "@id": "rs-gaap:ElectricDomesticRegulatedRevenue"
-        },
-        {
-          "@id": "rs-gaap:ElectricUtilityRevenue"
-        },
-        {
-          "@id": "rs-gaap:ElectricalGenerationRevenue"
-        },
-        {
-          "@id": "rs-gaap:ElectricalTransmissionAndDistributionRevenue"
-        },
-        {
-          "@id": "rs-gaap:FeesAndCommissions"
-        },
-        {
-          "@id": "rs-gaap:FinancialServicesRevenue"
         },
         {
           "@id": "rs-gaap:FoodAndBeverageRevenue"
@@ -1835,30 +1521,6 @@
           "@id": "rs-gaap:FranchisorRevenue"
         },
         {
-          "@id": "rs-gaap:GasDomesticRegulatedRevenue"
-        },
-        {
-          "@id": "rs-gaap:GasGatheringTransportationMarketingAndProcessingRevenue"
-        },
-        {
-          "@id": "rs-gaap:GoldProductsAndServicesRevenue"
-        },
-        {
-          "@id": "rs-gaap:HealthCareOrganizationPatientServiceRevenue"
-        },
-        {
-          "@id": "rs-gaap:HealthCareOrganizationPatientServiceRevenueLessProvisionForBadDebts"
-        },
-        {
-          "@id": "rs-gaap:HealthCareOrganizationRevenue"
-        },
-        {
-          "@id": "rs-gaap:HealthCareOrganizationRevenueNetOfPatientServiceRevenueProvisions"
-        },
-        {
-          "@id": "rs-gaap:HomeBuildingRevenue"
-        },
-        {
           "@id": "rs-gaap:InterestAndDividendIncomeOperating"
         },
         {
@@ -1868,61 +1530,16 @@
           "@id": "rs-gaap:InterestIncomeExpenseNet"
         },
         {
-          "@id": "rs-gaap:InvestmentAdvisoryManagementAndAdministrativeFees"
-        },
-        {
-          "@id": "rs-gaap:InvestmentBankingRevenue"
-        },
-        {
-          "@id": "rs-gaap:LandSales"
-        },
-        {
           "@id": "rs-gaap:LicenseAndServicesRevenue"
-        },
-        {
-          "@id": "rs-gaap:LicensesRevenue"
-        },
-        {
-          "@id": "rs-gaap:MarketDataRevenue"
         },
         {
           "@id": "rs-gaap:MembershipDuesRevenueOnGoing"
         },
         {
-          "@id": "rs-gaap:NaturalGasProductionRevenue"
-        },
-        {
           "@id": "rs-gaap:NetInvestmentIncome"
         },
         {
-          "@id": "rs-gaap:OilAndGasRevenue"
-        },
-        {
-          "@id": "rs-gaap:OilAndGasSalesRevenue"
-        },
-        {
-          "@id": "rs-gaap:OperatingLeasesIncomeStatementLeaseRevenue"
-        },
-        {
           "@id": "rs-gaap:OtherSalesRevenueNet"
-        },
-        {
-          "@id": "rs-gaap:PassengerRevenue"
-        },
-        {
-          "@id": "rs-gaap:PhaseInPlanAmountOfCapitalizedCostsRecovered"
-        },
-        {
-          "@id": "rs-gaap:RealEstateRevenueNet"
-        },
-        {
-          "@id": "rs-gaap:RecyclingRevenue"
-        },
-        {
-          "@id": "rs-gaap:RefiningAndMarketingRevenue"
-        },
-        {
-          "@id": "rs-gaap:RegulatedAndUnregulatedOperatingRevenue"
         },
         {
           "@id": "rs-gaap:ReimbursementRevenue"
@@ -1937,70 +1554,19 @@
           "@id": "rs-gaap:RevenueFromContractWithCustomerIncludingAssessedTax"
         },
         {
-          "@id": "rs-gaap:RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises"
-        },
-        {
           "@id": "rs-gaap:RevenueFromGrants"
-        },
-        {
-          "@id": "rs-gaap:RevenueFromLeasedAndOwnedHotels"
-        },
-        {
-          "@id": "rs-gaap:RevenueFromPurchasedOilAndGas"
         },
         {
           "@id": "rs-gaap:RevenueFromRelatedParties"
         },
         {
-          "@id": "rs-gaap:RevenueMineralSales"
-        },
-        {
-          "@id": "rs-gaap:RevenueOilAndGasServices"
-        },
-        {
-          "@id": "rs-gaap:RevenueOtherManufacturedProducts"
-        },
-        {
-          "@id": "rs-gaap:RevenueSteamProductsAndServices"
-        },
-        {
           "@id": "rs-gaap:Revenues"
-        },
-        {
-          "@id": "rs-gaap:RevenuesExcludingInterestAndDividends"
-        },
-        {
-          "@id": "rs-gaap:RevenuesNetOfInterestExpense"
         },
         {
           "@id": "rs-gaap:RoyaltyRevenue"
         },
         {
-          "@id": "rs-gaap:SaleOfTrustAssetsToPayExpenses"
-        },
-        {
-          "@id": "rs-gaap:SalesOfOilAndGasProspects"
-        },
-        {
-          "@id": "rs-gaap:SalesOfRealEstate"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueEnergyServices"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueFromEnergyCommoditiesAndServices"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueGoodsNet"
-        },
-        {
           "@id": "rs-gaap:SalesRevenueNet"
-        },
-        {
-          "@id": "rs-gaap:SalesRevenueServicesNet"
-        },
-        {
-          "@id": "rs-gaap:SecondaryProcessingRevenue"
         },
         {
           "@id": "rs-gaap:ShippingAndHandlingRevenue"
@@ -2010,18 +1576,6 @@
         },
         {
           "@id": "rs-gaap:TechnologyServicesRevenue"
-        },
-        {
-          "@id": "rs-gaap:TimberRevenue"
-        },
-        {
-          "@id": "rs-gaap:UnderwritingIncomeLoss"
-        },
-        {
-          "@id": "rs-gaap:UtilityRevenue"
-        },
-        {
-          "@id": "rs-gaap:VehicleTollRevenue"
         }
       ]
     },
@@ -2029,16 +1583,7 @@
       "@id": "fac:RevenuesExcludingInterestDividends",
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
-          "@id": "rs-gaap:BrokerageCommissionsRevenue"
-        },
-        {
-          "@id": "rs-gaap:InvestmentBankingRevenue"
-        },
-        {
           "@id": "rs-gaap:Revenues"
-        },
-        {
-          "@id": "rs-gaap:RevenuesExcludingInterestAndDividends"
         }
       ]
     },
@@ -2047,9 +1592,6 @@
       "http://www.w3.org/2002/07/owl#equivalentClass": [
         {
           "@id": "rs-gaap:Revenues"
-        },
-        {
-          "@id": "rs-gaap:RevenuesNetOfInterestExpense"
         }
       ]
     },

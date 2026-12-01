@@ -495,14 +495,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:AccumulatedOtherComprehensiveIncomeLossOtherThanTemporaryImpairmentNotCreditLossNetOfTaxDebtSecurities",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N7ee9d6423a1b4514899d3e7dcefc48fb"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:AdditionalPaidInCapital",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -524,17 +516,6 @@
         },
         {
           "@id": "_:N859eb960c2a04027b0342ead344c9962"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:AdditionalPaidInCapitalPreferredStock",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N6a87738f0f2d4745a429a18756487106"
-        },
-        {
-          "@id": "_:Ne28d113c98f0440fb7c8c5ad98538ea0"
         }
       ]
     },
@@ -581,30 +562,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:AgriculturalRelatedInventory",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nd4fc2254ad8e4a6a890663c0294ae675"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:AircraftRentalAndLandingFees",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ned057d653e2444d3922b30e736d8d388"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:AirlineRelatedInventory",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ndc5e9e9a82c74e018bd2313b0f95dd14"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:AmortizationOfDeferredCharges",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -633,15 +590,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Nf5fd0494718c4d8f909368566c97256f"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:AssetManagementFees1",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of fixed fee revenue for the management of an investment fund portfolio. Excludes investment advisory, distribution and servicing, and performance fees."
         }
       ]
     },
@@ -705,27 +653,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:BenefitsLossesAndExpenses",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N91bebab38974435b9d63553868ece85a"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:BuildingsAndImprovementsGross",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N00da1c1845264320be9556ea2eedd6a9"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CargoAndFreightRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from transporting cargo and freight between locations."
         }
       ]
     },
@@ -769,20 +700,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:CashAndCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of increase (decrease) in cash and cash equivalents. Cash and cash equivalents are the amount of currency on hand as well as demand deposits with banks or financial institutions. Includes other kinds of accounts that have the general characteristics of demand deposits. Also includes short-term, highly liquid investments that are both readily convertible to known amounts of cash and so near their maturity that they present insignificant risk of changes in value because of changes in interest rates. Excludes effect from exchange rate changes."
-        }
-      ],
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N539d098d6cad450a8c9d29f44bada9a6"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:CashAndDueFromBanks",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -817,24 +734,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N762ec5098f1646348ce51dcc9cc0caec"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ClearingFeesRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from clearing fees. Clearing fees are charged by an exchange for each contract and trade cleared. There are also clearing fees associated with deliveries, creation of a futures position resulting from an option exercise or assignment, Exchange for Physicals (EFP), block trades, transfer trades and adjustments."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CoalProductsAndServicesRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue derived from sale of coal and related products. Also includes rendering of services and selling of products for exploration, development, mining, and processing, as well as supporting activities."
         }
       ]
     },
@@ -893,23 +792,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:ConstructionMaterialsRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from sale of construction products and materials, including clay and brick products, ceramic floor and wall tile, framing structures and doors, insulation, roofing, wallboard, and other construction products."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ContractReceivableDueAfterOneYear",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N39fda2c930514f52b7e9efdc25d47f79"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ContractRevenueCost",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
@@ -944,23 +826,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:ContractuallySpecifiedServicingFeesLateFeesAndAncillaryFeesEarnedInExchangeForServicingFinancialAssets",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nc2dc81fb2c9c4a2a9d731ee6fbd7c6be"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfGoldProductsAndServices",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Cost incurred related to exploration, development, mining, processing and providing mining support activities related to gold."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:CostOfGoodsAndServicesSold",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -986,74 +851,11 @@
       ]
     },
     {
-      "@id": "rs-gaap:CostOfGoodsSoldDirectMaterials",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Cost of materials used in goods produced and sold during the reporting period."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfGoodsSoldElectric",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Total costs related to electricity produced and sold during the reporting period."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:CostOfGoodsSoldExcludingDepreciationDepletionAndAmortization",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
           "@value": "The aggregate cost of goods produced and sold during the reporting period, excluding depreciation, depletion, and amortization."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfGoodsSoldOilAndGas",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Total costs related to oil and gas produced and sold during the reporting period."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfMerchandiseSalesBuyingAndOccupancyCosts",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate of buying and occupancy costs reported during the period related to merchandise sold. Costs could include, but not be limited to, inbound and outbound freight; costs of operating distribution centers; payroll, benefits, and travel costs directly associated with buying inventory; systems costs related to the buying and tracking of inventory; rent; depreciation; property taxes; and facility operations."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfNaturalGasPurchases",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Cost of natural gas purchased and associated transportation and storage costs during the period."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfRealEstateRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "This element represents the total of the costs related to real estate revenues, including management, leasing, and development services."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfRealEstateSales",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Reflects for the period the total of the carrying amount of the commercial, industrial and residential land and buildings sold plus certain overhead and other costs incurred to place the real estate in saleable condition, capitalized interest costs in the properties sold, and inventory impairment losses recognized. This element would most likely be used by an entity whose principal activities involve real estate or which has significant real estate operations."
         }
       ]
     },
@@ -1071,24 +873,6 @@
         {
           "@language": "en",
           "@value": "Total costs related to services rendered by an entity during the reporting period."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfServicesExcludingDepreciationDepletionAndAmortization",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate cost of services rendered during the reporting period, excluding depreciation, depletion and amortization."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:CostOfServicesOilAndGas",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Costs of generating revenue from oil and gas-related services including well services (such as drilling, rigs and analytic evaluations), transportation, and other supporting contractor services, during the reporting period."
         }
       ]
     },
@@ -1195,22 +979,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:DeferredPolicyAcquisitionCostAmortizationExpense",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb1a357800f1c4536b0ae72ffe9536f44"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:DeferredRentReceivablesNetNoncurrent",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N4c7ec958c65844988c56dae3d9766bc8"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:DeferredRevenueCurrent",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -1227,26 +995,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:DeferredSalesInducementsAmortizationExpense",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb7796994ee494a95a39c0f02a440a6dc"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:DefinedBenefitPlanRecognizedNetGainLossDueToSettlementsAndCurtailments1",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N6eb2efcd728e40e7ac94dafa678b9050"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:Depletion",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N55f6a6058332432b9813250fbb3d4c8a"
         }
       ]
     },
@@ -1331,23 +1083,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:DirectCommunicationsAndUtilitiesCosts",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N55b27a1c95fb4d02a27b7a8883ca217a"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:DirectCostsOfHotels",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate direct costs incurred in operating leased, owned and other hotels."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:DirectOperatingCosts",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -1421,15 +1156,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:DueFromAffiliateNoncurrent",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of receivables due from an entity that is affiliated with the reporting entity by means of direct or indirect ownership, due after 1 year (or 1 business cycle)."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:DueFromEmployeesCurrent",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
@@ -1444,24 +1170,6 @@
         {
           "@language": "en",
           "@value": "Amounts due from an Entity employee, not to include stockholders or officers, which are usually due after 1 year (or 1 business cycle)."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:DueFromJointVenturesCurrent",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amounts due from an entity in which the reporting entity shares joint control with another party or group, due within 1 year (or 1 business cycle)."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:DueFromJointVenturesNoncurrent",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amounts due from an entity in which the reporting entity shares joint control with another party or group, due after 1 year (or 1 business cycle)."
         }
       ]
     },
@@ -1549,15 +1257,6 @@
         {
           "@language": "en",
           "@value": "Amount of payable due to an entity that is affiliated with the reporting entity by means of direct or indirect ownership. Used to reflect the current portion of the liabilities (due within one year or within the normal operating cycle if longer)."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:DueToAffiliateNoncurrent",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of receivables owed to an entity that is affiliated with the reporting entity by means of direct or indirect ownership, which are usually due after one year (or one business cycle, if longer)."
         }
       ]
     },
@@ -1658,83 +1357,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:EffectOfExchangeRateOnCashAndCashEquivalents",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of increase (decrease) from the effect of exchange rate changes on cash and cash equivalent balances held in foreign currencies."
-        }
-      ],
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ncc057c1fdac54fd9acae986bf72b8a49"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:EffectOfExchangeRateOnCashAndCashEquivalentsContinuingOperations",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The effect of exchange rate changes on cash balances in continuing operations held in foreign currencies."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The effect of exchange rate changes on cash balances in discontinuing operations held in foreign currencies."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:EffectOfExchangeRateOnCashContinuingOperations",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of effect of exchange rate changes on cash balances in continuing operations held in foreign currencies. Excludes cash equivalents."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ElectricDomesticRegulatedRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue derived from the regulated (by a federal, state, or local government or agency) generation, transmission and distribution of electricity."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ElectricUtilityRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate revenue, whether regulated or unregulated, derived from the generation, transmission and distribution of electricity."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ElectricalGenerationRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from generation of electricity, a process of producing electric energy by transforming other forms of energy such as nuclear, fossil fuel, solar, geothermal, hydro, and wind."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ElectricalTransmissionAndDistributionRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from (1) electrical transmission, which is the bulk transport of high voltage power, typically over longer distances, between generating plants and distribution systems, and (2) electrical distribution, which is the delivery of electricity to a retail customer's home or business through distribution wires or facilities of regulated public utilities."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:EmployeeBenefitsAndShareBasedCompensationNoncash",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -1747,14 +1369,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N41c5b82f0cf141569ae47239dd4a8092"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:EnergyRelatedInventory",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N2f678832b74645e6aefe83ef07437f53"
         }
       ]
     },
@@ -1775,58 +1389,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:EquityMethodInvestmentSummarizedFinancialInformationNetIncomeLoss",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The amount of net income (loss) reported by an equity method investment of the entity."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ExcessTaxBenefitFromShareBasedCompensationFinancingActivities",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of cash inflow from realized tax benefit related to deductible compensation cost reported on the entity's tax return for equity instruments in excess of the compensation cost for those instruments recognized for financial reporting purposes."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ExcessTaxBenefitFromShareBasedCompensationOperatingActivities",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of cash outflow for realized tax benefit related to deductible compensation cost reported on the entity's tax return for equity instruments in excess of the compensation cost for those instruments recognized for financial reporting purposes."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ExplorationExpenseMining",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Exploration expenses (including prospecting) related to the mining industry would be included in operating expenses. Exploration costs include costs incurred in identifying areas that may warrant examination and in examining specific areas that are considered to have prospects of mineral reserves."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:FederalHomeLoanBankAdvancesMaturitiesSummaryDueWithinOneYearOfBalanceSheetDate",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N41974538df064a80bac013c7ab8a51ac"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:FederalHomeLoanBankAssessments",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N046fdc5de7234952ae018b5d011b2c85"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:FederalIncomeTaxExpenseBenefitContinuingOperations",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -1835,42 +1397,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:FeesAndCommissions",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of fees and commissions from financial services and banking activities and correspondent clearing. Includes fees from depositor accounts, credit cards, merchant discounts, and fiduciary and trust activities, guarantee fees, investment advisory, management, and administrative fees, transfer agent fees, and insurance commissions."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:FinanceLeaseRightOfUseAsset",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Ned2ea74e27e046dfa625513e463dcddc"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:FinancialServicesCosts",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate costs incurred during the reporting period related to financial services rendered by an entity."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:FinancialServicesRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate financial services revenue and operating interest income earned during the reporting period."
-        }
-      ],
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nc3a2c9958e6f43f18102f30c116f21fa"
         }
       ]
     },
@@ -1893,14 +1423,6 @@
         },
         {
           "@id": "_:Nf7f341d4fb5140efb79b9c4e5924ddd1"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:FloorBrokerageExchangeAndClearanceFees",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb6965a1f44664ecf934432622f136fc0"
         }
       ]
     },
@@ -1972,53 +1494,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:GainLossOnNonRecourseDebt",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount represents the difference between the cash acquisition price of the debt and the net carrying amount of the debt at the time of its extinguishment (or deconsolidation of in-substance real estate when an entity defaults on its debt obligations)."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:GainLossOnSaleOfLoansAndLeases",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nbbf6742fad5d4b4587b95d768b9a5e92"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:GainLossOnSaleOfOilAndGasProperty",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N4a4b07ee7f674ebf9f02936aa986b1f3"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:GainLossOnSaleOfPreviouslyUnissuedStockBySubsidiaryOrEquityInvesteeNonoperatingIncome",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N94b0d3402dba4300ae5d64a66440c3d0"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:GainLossOnSaleOfPropertiesNetOfApplicableIncomeTaxes",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "This element represents the amount of gain (loss) on sale of properties during the reporting period net of the applicable income taxes realized."
-        }
-      ],
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N5a564c4fc0594c55b26eb5afc4d06315"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:GainLossOnSaleOfProperty",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2043,14 +1518,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:GainLossOnSalesOfLoansNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N614673e57cd24d99b0d564e5995987f1"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:GainLossRelatedToLitigationSettlement",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2067,20 +1534,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:GainsLossesOnRecourseDebt",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount represents the difference between the cash acquisition price of the debt and the net carrying amount of the debt at the time of its extinguishment."
-        }
-      ],
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N50e7f94e7d8c48119d821304e2928166"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:GainsLossesOnSalesOfAssets",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2089,37 +1542,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:GasDomesticRegulatedRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue derived from the regulated (by a federal, state, or local government or agency) generation, transmission and distribution of [natural] gas."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:GasGatheringTransportationMarketingAndProcessingRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue related to midstream and downstream gas activities. May include the following: gathering from wells, processing to remove impurities, storage, transmission, and the sale of natural gas and related products."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:GeneralAndAdministrativeExpense",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N012314496af14106b1e2566bb692c204"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:GoldProductsAndServicesRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue derived from sale of gold and related products. Also includes rendering of services and selling of products for exploration, development, mining, and processing, as well as supporting activities."
         }
       ]
     },
@@ -2154,49 +1580,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:HealthCareOrganizationPatientServiceRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of revenue recognized for providing services to patients, net of provisions for contractual allowances and discounts."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:HealthCareOrganizationRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of revenues recognized by the entity from providing services to in-patients, outpatients, residents in facilities owned or operated by the entity, from insurance premiums, or from goods provided or services performed."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:HedgingAssetsCurrent",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N4198b4e6d8be46c99b59d1df328d70fd"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:HedgingAssetsNoncurrent",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N652bb315a2954be0951048e90cb446fd"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:HomeBuildingRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue related to the sale of homes and home building activities including design, development, general contracting, and renovation services for residential buildings, including single-family houses, multifamily housing, townhouses, apartments, and modular housing."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ImpairmentOfIntangibleAssetsExcludingGoodwill",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2209,15 +1592,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Naee25cb831944dee8e6ee1d5b6a15d31"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncomeLossBeforeExtraordinaryItemsAndCumulativeEffectOfChangeInAccountingPrinciple",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Income or Loss from continuing operations, net of taxes, including net Income or Loss from discontinued operations but before extraordinary items."
         }
       ]
     },
@@ -2342,14 +1716,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:IncreaseDecreaseInDeferredFuelCosts",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N65232b5d4de54adc9840ea2f65217de3"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:IncreaseDecreaseInDeferredLiabilities",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2362,14 +1728,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N25908bb6a016488d8373ab1068d8fb1e"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInDeposits",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N4a667ca90d7c4bd397dc240326310598"
         }
       ]
     },
@@ -2406,54 +1764,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:IncreaseDecreaseInFederalFundsPurchasedAndSecuritiesSoldUnderAgreementsToRepurchaseNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N8d55e4b6e97b4f63b354e4586e895aec"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInFinancialInstrumentsUsedInOperatingActivities",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N88ea337a2e2d42678a7cda6f522d6279"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInFossilFuelInventories",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N91b2e2ee59b245db8f7d2f3d374f72d5"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInFuelInventories",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N06724605dc37493dbe9a6a2d36472e5e"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInInsuranceAssets",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ndc62aa44c88f4736be5e54f4cac33b3b"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInInsuranceLiabilities",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nf8ece7669166417b8efb2f75009a95ff"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:IncreaseDecreaseInInterestAndDividendsReceivable",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2462,26 +1772,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:IncreaseDecreaseInInterestsContinuedToBeHeldByTransferorCurrent",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb166a1d8d2cd4b0b86c4dfcc5536b4ae"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:IncreaseDecreaseInInventories",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Nd5a194a7ef8049579a8065a206cfaa38"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInLoansHeldForSale",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N0d3738766f51454ea76a84e07eeb86ef"
         }
       ]
     },
@@ -2542,14 +1836,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:IncreaseDecreaseInOverUnderEnergyRecovery",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nba16abd293d84c2c9115d988f8673db3"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:IncreaseDecreaseInPensionAndPostretirementObligations",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2570,30 +1856,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N3f89189e2b7645bf830da713c44fca00"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInRestrictedCashAndInvestmentsForOperatingActivities",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N3e9f32d8e218473983af07fbad5d34b3"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInTimeDeposits",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Na39abbe6dd744565a170c357908fd90a"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:IncreaseDecreaseInTradingSecurities",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N7ce53e1172174823be02e0d8f63e50bd"
         }
       ]
     },
@@ -2668,26 +1930,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:InterestAndFeeIncomeLoansAndLeasesHeldForSale",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N9ec5dac65a59490488226000705b1863"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:InterestAndFeeIncomeLoansAndLeasesHeldInPortfolio",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N0c95c515e8bd4ecfa863fb34db5a6513"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestAndFeeIncomeLoansCommercial",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N1d3d4190c0f04c73a0741f76d58ec57e"
         }
       ]
     },
@@ -2724,30 +1970,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:InterestExpenseDeposits",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nc6b99f2dcfe845cc9d5e898138719a5d"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestExpenseDomesticDeposits",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ne9851308861c464480a7c5ee5da9adf3"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestExpenseFederalFundsPurchasedAndSecuritiesSoldUnderAgreementsToRepurchase",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N82557526e2ef45bd81e168e39795c002"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:InterestExpenseLongTermDebt",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2760,14 +1982,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N7db940f0287d4eb5a4ea3713ea5a042b"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestExpenseNOWAccountsMoneyMarketAccountsAndSavingsDeposits",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nd7deb1c8f73d4443a6bc65c528620afc"
         }
       ]
     },
@@ -2789,58 +2003,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:InterestExpenseShortTermBorrowingsExcludingFederalFundsAndSecuritiesSoldUnderAgreementsToRepurchase",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N7a2b65ba144d4dae993b909cfb546025"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestExpenseTimeDeposits",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N638da7322a3c4f848bfccca3af7312fb"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestIncomeDepositsWithFinancialInstitutions",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nd5b2d2c5a0754b53a8b5076d56548139"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestIncomeDomesticDeposits",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Naf8e2710262f41ee8214fc92757aa865"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestIncomeExpenseAfterProvisionForLoanLoss",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N5954dff0b2fd4733be3bc9bc854f2313"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:InterestIncomeExpenseNet",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N938257248a504a51aac2f08ed60fb3d4"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InterestIncomeFederalFundsSoldAndSecuritiesPurchasedUnderAgreementsToResell",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N51515cd0a5c648e09972fccdb32c29c1"
         }
       ]
     },
@@ -2910,22 +2076,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:InventoryOperativeBuilders",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nf45df4e9c2a14cf3abe8edfe01960907"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InventoryRealEstate",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N5a7ef7d2110743a48e61a0ac004c1f24"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:InventoryValuationReserves",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -2933,15 +2083,6 @@
         },
         {
           "@id": "_:Nb05387e2ae9044f7afe983022fe35fa0"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:InvestmentAdvisoryManagementAndAdministrativeFees",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of revenue from providing investment advisory, asset management and administrative services, including, but not limited to, distribution and shareholder services, accounting, tax, legal, regulatory filing, share registration, and shareholder correspondence activities."
         }
       ]
     },
@@ -2990,31 +2131,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N6b5e5844e5d54a14adf6169f5146f251"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:LandSales",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from the sale of land in the reporting period."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:LeveragedLeasesIncomeStatementNetIncomeFromLeveragedLeases",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb70249f5201f47c8aab07071048e6252"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:LeveragedLeasesNetInvestmentInLeveragedLeasesDisclosureInvestmentInLeveragedLeasesNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N9ae7f852b6924e7db293eb125383b181"
         }
       ]
     },
@@ -3080,15 +2196,6 @@
         {
           "@language": "en",
           "@value": "Revenue from multiple-deliverable arrangements that include licensing fees and services revenue. Licensing revenue is consideration received from another party for the right to use, but not own, certain of the entity's intangible assets. Licensing arrangements include, but are not limited to, rights to use a patent, copyright, technology, manufacturing process, software or trademark. Licensing fees are generally, but not always, fixed as to amount and not dependent upon the revenue generated by the licensing party. An entity may receive licensing fees for licenses that also generate royalty payments to the entity. Services revenue may be derived by providing other, nonspecified, services during the reporting period."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:LicensesRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue earned during the period relating to consideration received from another party for the right to use, but not own, certain of the entity's intangible assets. Licensing arrangements include, but are not limited to, rights to use a patent, copyright, technology, manufacturing process, software or trademark. Licensing fees are generally, but not always, fixed as to amount and not dependent upon the revenue generated by the licensing party. An entity may receive licensing fees for licenses that also generate royalty payments to the entity."
         }
       ]
     },
@@ -3197,14 +2304,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:MalpracticeLossContingencyClaimsIncurredNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N399dc80811a0421eb00f5d34ab551cc6"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:MarketableSecuritiesCurrent",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -3256,15 +2355,6 @@
         },
         {
           "@id": "_:Nc562def8d1b8418ebbb8bae868c611f6"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:NaturalGasProductionRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from natural gas production during the reporting period. Natural gas consists largely of the hydrocarbon methane, and is found in underground formations either by itself or with crude oil."
         }
       ]
     },
@@ -3333,22 +2423,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:NetChangeAnnuitiesAndInvestmentCertificates",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nbf41987deee347459881c78d61f25d5a"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:NetChangeContractHoldersFunds",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nfd78f54cd3204ea6abada7b22a73d651"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:NetIncomeLoss",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -3393,22 +2467,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N0440d5da09db47218419d3b2518fce57"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:NoninterestExpense",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb1b374cb5f274a4bad46769d6a7cd779"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:NoninterestIncome",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Necaf65c044ae4519abe50b1283bc4bda"
         }
       ]
     },
@@ -3513,56 +2571,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:OilAndGasPropertyFullCostMethodNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ndbbeb0e902df40468a4ca20ecfb63178"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:OilAndGasPropertySuccessfulEffortMethodAccumulatedDepreciationDepletionAmortizationAndImpairment",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nc20e458d9f4d4b578479a5ef0121a9c8"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:OilAndGasPropertySuccessfulEffortMethodGross",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N781f48722d014a79a9b8cc67ac8d6716"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:OilAndGasPropertySuccessfulEffortMethodNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N0a5bbc3ca4c6462f8a7f1f9cb6bb6b7c"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:OilAndGasRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Aggregate revenue during the period related to oil and gas business activities."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:OilAndGasSalesRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from the sale of oil and gas during the period."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:OperatingCostsAndExpenses",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -3591,14 +2599,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N73717050ed2444a594529365f8153bef"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:OperatingLeasesIncomeStatementLeaseRevenue",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nd0293d0238da4855b2b048e47fe355c8"
         }
       ]
     },
@@ -3762,15 +2762,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:PassengerRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "A transportation (plane, train, ship) carrier's fare revenue recognized in the period from carrying passengers between destinations."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:PaymentOfFinancingAndStockIssuanceCosts",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -3783,14 +2774,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N22ff588799d748d2b61f740c0746de44"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsForOriginationAndPurchasesOfLoansHeldForSale",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nbc4b27736eff43f4816bf3d99293c1f9"
         }
       ]
     },
@@ -3815,22 +2798,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Ndc4faca4278f4bafada6b58baf82da80"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsForProceedsFromFederalHomeLoanBankStock",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N417646f8ae7e48c6a935c6bb5a84e464"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsForProceedsFromFederalReserveBankStock",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ndab47eb56c8a4ac58f5efb6ab7e93029"
         }
       ]
     },
@@ -3867,38 +2834,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:PaymentsForProceedsFromLoansAndLeases",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ne824c3aa59444b32b31c99fed21a1174"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsForProceedsFromMortgageServicingRights",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N77d624b32a2b46fca882de6535ff2edf"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsForProceedsFromNuclearFuel",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nd9af970471a14d0c9ae0251e0269eaf5"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsForProceedsFromOtherDeposits",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N611fa98f65b04001bfebc8d7e6dfed48"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:PaymentsForProceedsFromPreviousAcquisition",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -3911,22 +2846,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Nae685faab86a4b69bc3c8554633f6fec"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsForProceedsFromRealEstatePartnershipInvestmentNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb7cf9a6585464d1ab4b7c2ef1fbc25f6"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsForProceedsFromRemovalCosts",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N89be53f48f034f64b1262b0b5c4bf40b"
         }
       ]
     },
@@ -4011,26 +2930,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:PaymentsToAcquireLoansAndLeasesHeldForInvestment",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N1d6396c32542496c86005ee925327a46"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:PaymentsToAcquireMarketableSecurities",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N131c4824975c42589262fb872f2f332e"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsToAcquireOilAndGasPropertyAndEquipment",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N5961c6cffcd240769f20189736cee807"
         }
       ]
     },
@@ -4075,22 +2978,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:PaymentsToAcquireWaterAndWasteWaterSystems",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N67bf3e7243df430da1c172dbffb99a49"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PaymentsToPurchaseLoansHeldForSale",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N4cc88dfc35ed46729490afa2f36e06f0"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesNoncurrent",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -4111,14 +2998,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Ne3ac83544fb4466088ec6abd01ad645e"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PolicyholderBenefitsAndClaimsIncurredNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N14a6f16c62f447d6a6e82212d1618808"
         }
       ]
     },
@@ -4145,14 +3024,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:PremiumsEarnedNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb215e10513f847b68d23254c2f12b536"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:PrepaidExpenseCurrent",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -4165,30 +3036,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N318498bb7a454e3bb4b07aeb4707cd5e"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PresentValueOfFutureInsuranceProfitsAmortizationExpense1",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nfbf363e1c4c646caaaa5fc5e9172b72c"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:PrincipalTransactionsRevenue",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ne97598a2b3ea4bbcb84738801e87f6b5"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromCollectionOfLoansHeldForSale",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ne82580517ac74ac0816ad32f3967ad34"
         }
       ]
     },
@@ -4265,14 +3112,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:ProceedsFromLoanAndLeaseOriginationsAndPrincipalCollections1",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N4e066baece9543e4b4c7ae58f58b9476"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ProceedsFromNotesPayable",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -4281,34 +3120,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:ProceedsFromPaymentsForDepositsAppliedToDebtRetirements",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nfd0deee3c29d4c569989d4cf088d91ec"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromPaymentsForFederalFundsSoldAndSecuritiesPurchasedUnderAgreementsToResellNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nde93cb83894841d0980cf4d077931f09"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ProceedsFromPaymentsForLongTermLoansForRelatedParties",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Na2a89d69decd42b2b8cb21e88d199e16"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromPaymentsForSecuritiesPurchasedUnderAgreementsToResell",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N1fd0e8bff19a404b8541184b04ad885a"
         }
       ]
     },
@@ -4385,38 +3200,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:ProceedsFromRepurchaseOfTrustPreferredSecurities",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N7fa27189823c4b48bc365284d91f9e50"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromSaleAndCollectionOfFinanceReceivables",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nd18d4c21d9cf4f58a41d9d9e6b0b7299"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromSaleAndCollectionOfLeaseReceivables",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Neaf1655535184068b2f0b1c7eb715ec0"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromSaleAndCollectionOfLoansHeldforsale",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N48474bc6fb1046f3b66be17421b1862a"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ProceedsFromSaleAndCollectionOfLoansReceivable",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -4429,14 +3212,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:Ne95f8e1e18454795ac4ceefdedc0610c"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromSaleAndCollectionOfOtherReceivables",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N8a997104a64f433bb53ab38671127dfe"
         }
       ]
     },
@@ -4489,22 +3264,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:ProceedsFromSaleOfLoansAndLeasesHeldForInvestment",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Na5a5943ba00246d9928c96259d86e348"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromSaleOfLoansHeldForSale",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb5e7241539184746bf3bad3a2b5f1a25"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ProceedsFromSaleOfProductiveAssets",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -4517,22 +3276,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N1f3dd340737d42479eb9f4f71a0c9aea"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromSaleOfRealEstateHeldforinvestment",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Na4ffe24fe11648948ec61871289b0fb6"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ProceedsFromSecuritizationsOfLoansHeldForInvestment",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N6c2815886a354c55b0cbbacd06f095c9"
         }
       ]
     },
@@ -4589,15 +3332,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:ProvisionForLeaseLosses",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of expense related to estimated loss to be realized from lease transactions."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ProvisionForLoanAndLeaseLosses",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -4618,26 +3352,6 @@
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N0517635d51744a7ab6a3bcf889ff1980"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RealEstateInventoryCapitalizedInterestCosts",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N9c2093e3c5c94974b904e418038e342b"
-        },
-        {
-          "@id": "_:Nf226bcd6184e4cfd9c4184f926e06f96"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RealEstateRevenueNet",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate revenue from real estate operations during the reporting period."
         }
       ]
     },
@@ -4666,15 +3380,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:RecyclingRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from collecting, reselling and reprocessing used or waste materials into new products or materials."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:RedeemableNoncontrollingInterestEquityCarryingAmount",
       "https://robosystems.ai/vocab/labelRole": [
         {
@@ -4691,52 +3396,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:RefiningAndMarketingCosts",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Cost incurred related to the downstream oil and gas activities, including refining of crude oil and marketing and distribution of crude oil, refined petroleum products, and natural gas."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RefiningAndMarketingRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue related to the downstream oil and gas activities, including the refining of crude oil, as well as the marketing and distribution of crude oil, refined petroleum products, and natural gas."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RegulatedAndUnregulatedOperatingRevenue",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nd754150ee6804095bd436009aab4bd12"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N8cc12e26dd4d4f22b6c02d10f096f87c"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RegulatoryLiabilityCurrent",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N9c65f5fd23d94e21bd460547aef2e948"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RegulatoryLiabilityNoncurrent",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nc4b708e8a2814fe98fe803c09684175e"
         }
       ]
     },
@@ -4746,14 +3409,6 @@
         {
           "@language": "en",
           "@value": "Repayment received or receivable for expenses incurred on behalf of a client or customer, other than those reimbursements received by landlords from tenants."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ReinsuranceCostsAndRecoveriesNet",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Ncb2c42df7e644d7796422608c6fe1ca1"
         }
       ]
     },
@@ -4782,27 +3437,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:RepaymentsOfSubordinatedDebt",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N612f9e307cbe4638bb12c8ca7ec43449"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:ResearchAndDevelopmentExpense",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N9943acc780de42ea8c0d9f7e88f2068f"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:ResearchAndDevelopmentInProcess",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The amount of purchased research and development assets that are acquired in a business combination have no alternative future use and are therefore written off in the period of acquisition."
         }
       ]
     },
@@ -4871,14 +3509,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:RetailRelatedInventory",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N8bdacc4cd5db42268041edca1b7454f8"
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:RetailRevenue",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
@@ -4902,38 +3532,11 @@
       ]
     },
     {
-      "@id": "rs-gaap:RevenueFromEnrollmentAndRegistrationFeesExcludingHospitalityEnterprises",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue earned during the period from enrollment, registration and customer start up fees. Commonly used in health and fitness clubs and other membership clubs, but excluding hotel, cruise lines, casinos, and other hospitality concerns which are included in Facility Membership and Operations Revenue."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:RevenueFromGrants",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
           "@value": "Revenue earned during the period from non-repayable sum of money awarded to an entity to carry out a specific purpose as provided in grant agreements."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RevenueFromLeasedAndOwnedHotels",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount, net of promotional allowances, of revenue from managing and operating hotels, including, but not limited to, revenue from occupancy, casino, food and beverage, and retail. Excludes operating lease income."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RevenueFromPurchasedOilAndGas",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from sale of oil and gas purchased from other sources."
         }
       ]
     },
@@ -4947,62 +3550,10 @@
       ]
     },
     {
-      "@id": "rs-gaap:RevenueMineralSales",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Aggregate revenue from the sale of minerals and related products, and from rendering services such as exploration, development, mining, processing and providing mining support activities."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RevenueOilAndGasServices",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from oil and gas-related services including well services (such as drilling, rigs and analytic evaluations), transportation, and other supporting contractor services, during the reporting period."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RevenueOtherManufacturedProducts",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Amount of revenue from the sale of manufactured products, classified as other."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RevenueSteamProductsAndServices",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue generated from providing steam products and services to various industries. Steam is used in oil refineries, pulp and paper mills, chemical production (such as ethylene and ammonia), food and grain processing, and textiles. Steam is also used in the heating and cooling of urban commercial and residential buildings."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:Revenues",
       "https://robosystems.ai/vocab/labelRole": [
         {
           "@id": "_:N65a479fd236b4ae09eabb8f1c8553de9"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RevenuesExcludingInterestAndDividends",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N257b5a9d1616478d9ff6803e847df8c3"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:RevenuesNetOfInterestExpense",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nbbbe6caa99f34ac9b64b886b4982a8f7"
         }
       ]
     },
@@ -5024,81 +3575,11 @@
       ]
     },
     {
-      "@id": "rs-gaap:SalesOfOilAndGasProspects",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue derived from sale of oil and gas exploratory and developmental prospects."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SalesOfRealEstate",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from the sale of commercial, industrial, or residential property during the period. This element is more likely than not relevant to an entity for which real estate operations are a principal activity. If real estate operations are not a principal activity, the reporting entity would likely use a gain (loss) on sale of property, plant, or equipment type element."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SalesRevenueEnergyServices",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue derived from energy-related services such as supplying various forms of energy from the operation of on-site facilities or cogeneration plants and procurement services provided to energy purchasers."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SalesRevenueFromEnergyCommoditiesAndServices",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue derived from energy-related services such supplying various forms of energy (such as steam, electricity and chilled water from the operation of on-site facilities or cogeneration plants), procurement services provided to energy purchasers, and the marketing and trading of energy commodities and derivatives."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SalesRevenueGoodsNet",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Aggregate revenue during the period from the sale of goods in the normal course of business, after deducting returns, allowances and discounts."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:SalesRevenueNet",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
           "@language": "en",
           "@value": "Total revenue from sale of goods and services rendered during the reporting period, in the normal course of business, reduced by sales returns and allowances, and sales discounts."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SalesRevenueServicesNet",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Aggregate revenue during the period from services rendered in the normal course of business, after deducting allowances and discounts."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SecuritiesLoaned",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N3ec9b3a523c14a619d184f499f9fe5ec"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:SecuritiesSoldUnderAgreementsToRepurchase",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nbc6ff77245834587bfdfc8d896a6b520"
         }
       ]
     },
@@ -5229,15 +3710,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:TechnologyServicesCosts",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Costs incurred in providing technology services. The services may include training, installation, engineering or consulting. Consulting services often include implementation support, software design or development, or the customization or modification of the licensed software."
-        }
-      ]
-    },
-    {
       "@id": "rs-gaap:TechnologyServicesRevenue",
       "http://www.w3.org/2000/01/rdf-schema#comment": [
         {
@@ -5257,31 +3729,6 @@
         },
         {
           "@id": "_:Ncd25aab3a25f4c918187ff4c22d80d4f"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:TimberRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "Revenue from sale of timber, mill lumber, wood, and other wood products."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:TradeAndLoansReceivablesHeldForSaleNetNotPartOfDisposalGroup",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N9595dfbe5a83474f902a645501629800"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:TradingGainsLosses",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nce24c73bc65c4b389d5954be7f77f351"
         }
       ]
     },
@@ -5340,49 +3787,6 @@
       ]
     },
     {
-      "@id": "rs-gaap:UtilitiesOperatingExpense",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:Nb200ab70aaf24a6d8f96c3b4fe946117"
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:UtilityRevenue",
-      "http://www.w3.org/2000/01/rdf-schema#comment": [
-        {
-          "@language": "en",
-          "@value": "The aggregate amount of revenues for public and other utilities generated by the sale of electricity, water, gas, and other services."
-        }
-      ]
-    },
-    {
-      "@id": "rs-gaap:WarehouseAgreementBorrowings",
-      "https://robosystems.ai/vocab/labelRole": [
-        {
-          "@id": "_:N0875a40e95d546da96fa93a67d7c6bbe"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nc4b708e8a2814fe98fe803c09684175e",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Regulatory Liability, Noncurrent, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nae03f451bff148f08e0e737fef6407af",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -5401,46 +3805,10 @@
       ]
     },
     {
-      "@id": "_:N0875a40e95d546da96fa93a67d7c6bbe",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Warehouse Agreement Borrowings, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nd450a3771b2443faa80babf819adb283",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Tangible Asset Impairment Charges, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N1d3d4190c0f04c73a0741f76d58ec57e",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest and Fee Income, Loans, Commercial, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -5549,24 +3917,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Proceeds from Divestiture of Businesses and Interests in Affiliates, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Ne82580517ac74ac0816ad32f3967ad34",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Collection of Loans Held-for-sale, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -5725,60 +4075,6 @@
       ]
     },
     {
-      "@id": "_:N89be53f48f034f64b1262b0b5c4bf40b",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for (Proceeds from) Removal Costs, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Ne824c3aa59444b32b31c99fed21a1174",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for (Proceeds from) Loans and Leases, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nbc4b27736eff43f4816bf3d99293c1f9",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for Origination and Purchases of Loans Held-for-sale, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N015ff6cf50c64e1db0fbb8d95aef35cd",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -5819,24 +4115,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Partners' Capital, Including Portion Attributable to Noncontrolling Interest, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nbbf6742fad5d4b4587b95d768b9a5e92",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Gain (Loss) on Sale of Loans and Leases, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -5905,46 +4183,10 @@
       ]
     },
     {
-      "@id": "_:Ncb2c42df7e644d7796422608c6fe1ca1",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Policyholder Benefits and Claims Incurred, Assumed and Ceded, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nfce034f86f1648a1851e73b79fdd3451",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Cost of Goods and Services Sold, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Na4ffe24fe11648948ec61871289b0fb6",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Sale of Real Estate Held-for-investment, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -6085,24 +4327,6 @@
       ]
     },
     {
-      "@id": "_:N06724605dc37493dbe9a6a2d36472e5e",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Fuel Inventories, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N701b756e4ba34a079ca391c396bb3fd9",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -6143,24 +4367,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Accounts and Financing Receivable, after Allowance for Credit Loss, Current, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nb7cf9a6585464d1ab4b7c2ef1fbc25f6",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for (Proceeds from) Real Estate Partnership Investment, Net, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -6337,24 +4543,6 @@
       ]
     },
     {
-      "@id": "_:Ncc057c1fdac54fd9acae986bf72b8a49",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Effect of Exchange Rate on Cash and Cash Equivalents, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N91efd1cbff8141679828aaad678fe531",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -6481,42 +4669,6 @@
       ]
     },
     {
-      "@id": "_:N5a7ef7d2110743a48e61a0ac004c1f24",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Inventory, Real Estate, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N94b0d3402dba4300ae5d64a66440c3d0",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Gain (Loss) on Sale of Previously Unissued Stock by Subsidiary or Equity Investee, Nonoperating Income, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N9475316e4a0a4a6d854d8bc2b3250817",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -6611,24 +4763,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Increase (Decrease) in Receivables, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N55f6a6058332432b9813250fbb3d4c8a",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Depletion, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -6769,24 +4903,6 @@
       ]
     },
     {
-      "@id": "_:N7fa27189823c4b48bc365284d91f9e50",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from (Repurchase of) Trust Preferred Securities, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N92d5d5670656459fa8d01c04342da8f4",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -6823,24 +4939,6 @@
       ]
     },
     {
-      "@id": "_:Ndbbeb0e902df40468a4ca20ecfb63178",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Oil and Gas Property, Full Cost Method, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N8d155544a8c440dd84d3edc597e5e7c7",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -6863,24 +4961,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Proceeds from Sale and Maturity of Other Investments, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nfd0deee3c29d4c569989d4cf088d91ec",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from (Payments for) Deposits Applied to Debt Retirements, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -7129,60 +5209,6 @@
       ]
     },
     {
-      "@id": "_:Nd0293d0238da4855b2b048e47fe355c8",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Operating Leases, Income Statement, Lease Revenue, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N4c7ec958c65844988c56dae3d9766bc8",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Deferred Rent Receivables, Net, Noncurrent, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Ndab47eb56c8a4ac58f5efb6ab7e93029",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for (Proceeds from) Federal Reserve Bank Stock, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N5303370cfa394bcfa0632dca1f434c0a",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -7291,64 +5317,10 @@
       ]
     },
     {
-      "@id": "_:Nb166a1d8d2cd4b0b86c4dfcc5536b4ae",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Interests Continued to be Held by Transferor, Current, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N2d3929c0e0644bf78d7e13db349c0181",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Payments to Acquire Businesses and Interest in Affiliates, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N417646f8ae7e48c6a935c6bb5a84e464",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for (Proceeds from) Federal Home Loan Bank Stock, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N539d098d6cad450a8c9d29f44bada9a6",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Cash and Cash Equivalents, Period Increase (Decrease), Excluding Exchange Rate Effect, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -7471,24 +5443,6 @@
       ]
     },
     {
-      "@id": "_:N51515cd0a5c648e09972fccdb32c29c1",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Income, Federal Funds Sold and Securities Purchased under Agreements to Resell, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N1f3dd340737d42479eb9f4f71a0c9aea",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -7511,24 +5465,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Environmental Expense and Liabilities, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nf8ece7669166417b8efb2f75009a95ff",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Insurance Liabilities, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -7579,24 +5515,6 @@
       ]
     },
     {
-      "@id": "_:N4a667ca90d7c4bd397dc240326310598",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Deposits, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Na8cc2d25c7e94f658d224b443a769a1f",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -7615,46 +5533,10 @@
       ]
     },
     {
-      "@id": "_:N3e9f32d8e218473983af07fbad5d34b3",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Restricted Investments for Operating Activities, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N40cc93d638b8487fb144f24746df51db",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Interest and Fee Income, Loans and Leases, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Ne9851308861c464480a7c5ee5da9adf3",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Expense, Domestic Deposits, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -7849,46 +5731,10 @@
       ]
     },
     {
-      "@id": "_:N9c65f5fd23d94e21bd460547aef2e948",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Regulatory Liability, Current, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N04736f58da614d338f315eb087c23967",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Proceeds from (Repurchase of) Equity, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N48474bc6fb1046f3b66be17421b1862a",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Sale and Collection of Loans Held-for-sale, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -7921,46 +5767,10 @@
       ]
     },
     {
-      "@id": "_:N652bb315a2954be0951048e90cb446fd",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Hedging Assets, Noncurrent, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N954d2e4df7c549da850e44395b95eb6d",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Prepaid Expense, Current, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nc20e458d9f4d4b578479a5ef0121a9c8",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Oil and Gas Property, Successful Effort Method, Accumulated Depreciation, Depletion Amortization and Impairment, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -8011,46 +5821,10 @@
       ]
     },
     {
-      "@id": "_:N7ee9d6423a1b4514899d3e7dcefc48fb",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Accumulated Other Comprehensive Income (Loss), Other than Temporary Impairment, Not Credit Loss, Net of Tax, Debt Securities, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N0c95c515e8bd4ecfa863fb34db5a6513",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Interest and Fee Income, Loans and Leases Held-in-portfolio, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N9ae7f852b6924e7db293eb125383b181",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Leveraged Leases, Net Investment in Leveraged Leases Disclosure, Investment in Leveraged Leases, Net, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -8119,24 +5893,6 @@
       ]
     },
     {
-      "@id": "_:Ned057d653e2444d3922b30e736d8d388",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Aircraft Rental and Landing Fees, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N102d9f1e6169460fad194c0c40cfaaa5",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -8195,24 +5951,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Proceeds from Sale and Maturity of Debt Securities, Available-for-sale, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N4cc88dfc35ed46729490afa2f36e06f0",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments to Purchase Loans Held-for-sale, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -8335,42 +6073,6 @@
       ]
     },
     {
-      "@id": "_:Nbf41987deee347459881c78d61f25d5a",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Net Change Annuities and Investment Certificates, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N65232b5d4de54adc9840ea2f65217de3",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Deferred Fuel Costs, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N0b5820a6538f455ca671d1462173be69",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -8461,24 +6163,6 @@
       ]
     },
     {
-      "@id": "_:N50e7f94e7d8c48119d821304e2928166",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Gains (Losses) on Recourse Debt, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Na1ff94d7e9594857b6e67add687eeaa8",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -8501,24 +6185,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Payment of Financing and Stock Issuance Costs, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nd4fc2254ad8e4a6a890663c0294ae675",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Agricultural Related Inventory, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -8641,24 +6307,6 @@
       ]
     },
     {
-      "@id": "_:N91bebab38974435b9d63553868ece85a",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Benefits, Losses and Expenses, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N46c88c4c83b240259280e55549839633",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -8749,24 +6397,6 @@
       ]
     },
     {
-      "@id": "_:N257b5a9d1616478d9ff6803e847df8c3",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Revenues, Excluding Interest and Dividends, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N0b05c5af7a124dfda23ddc4918e8270a",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -8799,24 +6429,6 @@
       "https://robosystems.ai/vocab/role": [
         {
           "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N6a87738f0f2d4745a429a18756487106",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Additional Paid in Capital, Preferred Stock, Beginning Balance"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "periodStart"
         }
       ]
     },
@@ -8911,24 +6523,6 @@
       ]
     },
     {
-      "@id": "_:N046fdc5de7234952ae018b5d011b2c85",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Federal Home Loan Bank Assessments, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N592aecb5922e4b30b4d54039e182d97b",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -8965,24 +6559,6 @@
       ]
     },
     {
-      "@id": "_:N638da7322a3c4f848bfccca3af7312fb",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Expense, Time Deposits, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N7e3088d9e5e2445599f5d9bc5c0efcbe",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -9005,24 +6581,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Proceeds from (Repayments of) Other Debt, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N9595dfbe5a83474f902a645501629800",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Accounts and Financing Receivables, Held-for-Sale, Not Part of Disposal Group, after Valuation Allowance, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -9127,24 +6685,6 @@
       ]
     },
     {
-      "@id": "_:N399dc80811a0421eb00f5d34ab551cc6",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Malpractice Loss Contingency, Claims Incurred, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N30db0a2a7c954b71b600278c157f0c16",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -9167,24 +6707,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Deferred Compensation Liability, Classified, Noncurrent, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nb70249f5201f47c8aab07071048e6252",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Leveraged Leases, Income (Loss), Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -9235,24 +6757,6 @@
       ]
     },
     {
-      "@id": "_:N4a4b07ee7f674ebf9f02936aa986b1f3",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Gain (Loss) on Disposition of Oil and Gas Property, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N54c0570c97dd455aa6f7894a1088ca61",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -9289,24 +6793,6 @@
       ]
     },
     {
-      "@id": "_:N3ec9b3a523c14a619d184f499f9fe5ec",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Securities Loaned, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nfe313d0ccdd4451f8bbb3cdb4400b74a",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -9329,24 +6815,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Repayments of Long-term Debt, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N67bf3e7243df430da1c172dbffb99a49",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments to Acquire Water and Waste Water Systems, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -9631,24 +7099,6 @@
       ]
     },
     {
-      "@id": "_:N8bdacc4cd5db42268041edca1b7454f8",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Retail Related Inventory, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nd1bd4e173530456198c657307b184921",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -9725,24 +7175,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Inventory, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Ndc5e9e9a82c74e018bd2313b0f95dd14",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Airline Related Inventory, Gross, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -9887,24 +7319,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Restructuring Costs, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nbc6ff77245834587bfdfc8d896a6b520",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Securities Sold under Agreements to Repurchase, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -10099,42 +7513,6 @@
       ]
     },
     {
-      "@id": "_:Nb6965a1f44664ecf934432622f136fc0",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Floor Brokerage, Exchange and Clearance Fees, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N0d3738766f51454ea76a84e07eeb86ef",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Loans Held-for-sale, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Ne9dc5ea7e09c4a499bc7cae695d38d66",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -10229,24 +7607,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Pension and Other Postretirement Benefits Expense (Reversal of Expense), Noncash, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N91b2e2ee59b245db8f7d2f3d374f72d5",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Fossil Fuel Inventories, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -10369,60 +7729,6 @@
       ]
     },
     {
-      "@id": "_:Nd754150ee6804095bd436009aab4bd12",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Regulated and Unregulated Operating Revenue, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nb1a357800f1c4536b0ae72ffe9536f44",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Deferred Policy Acquisition Costs, Amortization Expense, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nfd78f54cd3204ea6abada7b22a73d651",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Net Change Contract Holders Funds, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N0fb2582525cd47639a15f897561522a3",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -10531,24 +7837,6 @@
       ]
     },
     {
-      "@id": "_:N4198b4e6d8be46c99b59d1df328d70fd",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Hedging Assets, Current, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N65a479fd236b4ae09eabb8f1c8553de9",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -10567,46 +7855,10 @@
       ]
     },
     {
-      "@id": "_:N2f678832b74645e6aefe83ef07437f53",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Energy Related Inventory, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N6ec94f1298d54eb9b9563870c88c5565",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Comprehensive Income (Loss), Net of Tax, Including Portion Attributable to Noncontrolling Interest, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N82557526e2ef45bd81e168e39795c002",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Expense, Federal Funds Purchased and Securities Sold under Agreements to Repurchase, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -10657,46 +7909,10 @@
       ]
     },
     {
-      "@id": "_:Ne97598a2b3ea4bbcb84738801e87f6b5",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Principal Transactions Revenue, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N4f0a06b3ead24d4fb1b47ab950936cc7",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Unrealized Gain (Loss) on Derivatives and Commodity Contracts, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Naf8e2710262f41ee8214fc92757aa865",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Income, Domestic Deposits, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -10819,24 +8035,6 @@
       ]
     },
     {
-      "@id": "_:N6c2815886a354c55b0cbbacd06f095c9",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Securitizations of Loans Held-for-investment, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Na5a51968ff8d47b590f7880d9f62740b",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -10859,24 +8057,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Asset Retirement Obligations, Noncurrent, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nb7796994ee494a95a39c0f02a440a6dc",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Deferred Sales Inducement Cost, Amortization Expense, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -11341,24 +8521,6 @@
       ]
     },
     {
-      "@id": "_:Na5a5943ba00246d9928c96259d86e348",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Sale of Loans and Leases Held-for-investment, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N3dae6a5ad34846c2b635a60b28eb60b1",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -11413,42 +8575,6 @@
       ]
     },
     {
-      "@id": "_:Nce24c73bc65c4b389d5954be7f77f351",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Trading Gain (Loss), Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nc2dc81fb2c9c4a2a9d731ee6fbd7c6be",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Contractually Specified Servicing Fee, Late Fee, and Ancillary Fee Earned in Exchange for Servicing Financial Asset, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nf3cef7ce3d714aacada75a13f96c7ee7",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -11485,46 +8611,10 @@
       ]
     },
     {
-      "@id": "_:Ndc62aa44c88f4736be5e54f4cac33b3b",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Insurance Assets, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N0286759cb0a6488794ec1cb262beb415",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Increase (Decrease) in Other Operating Assets and Liabilities, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N5961c6cffcd240769f20189736cee807",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments to Acquire Oil and Gas Property and Equipment, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -11629,42 +8719,6 @@
       ]
     },
     {
-      "@id": "_:Nb215e10513f847b68d23254c2f12b536",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Premiums Earned, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Neaf1655535184068b2f0b1c7eb715ec0",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Sale and Collection of Lease Receivables, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N667a26d1182a4a9a86da6db61e7ce288",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -11683,46 +8737,10 @@
       ]
     },
     {
-      "@id": "_:Nd9af970471a14d0c9ae0251e0269eaf5",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for (Proceeds from) Nuclear Fuel, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N5d7193c863e643d69187a253966064d6",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Payments for (Proceeds from) Businesses and Interest in Affiliates, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N55b27a1c95fb4d02a27b7a8883ca217a",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Direct Communications and Utilities Costs, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -11791,24 +8809,6 @@
       ]
     },
     {
-      "@id": "_:Na39abbe6dd744565a170c357908fd90a",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Time Deposits, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N126b3ed624be4a1797a36893e5ee900b",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -11831,24 +8831,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Interest and Fee Income, Loans, Consumer, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N5954dff0b2fd4733be3bc9bc854f2313",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Income (Expense), after Provision for Loan Loss, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -11917,64 +8899,10 @@
       ]
     },
     {
-      "@id": "_:N77d624b32a2b46fca882de6535ff2edf",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for (Proceeds from) Mortgage Servicing Rights, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N96d8a9143ac541a8bc21e27c3e077058",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Nonoperating Income (Expense), Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N88ea337a2e2d42678a7cda6f522d6279",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Financial Instruments Used in Operating Activities, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N4e066baece9543e4b4c7ae58f58b9476",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Loan and Lease Originations and Principal Collections, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -12029,42 +8957,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Increase (Decrease) in Other Operating Liabilities, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nbbbe6caa99f34ac9b64b886b4982a8f7",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Revenues, Net of Interest Expense, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N1d6396c32542496c86005ee925327a46",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments to Acquire Loans and Leases Held-for-investment, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -12169,24 +9061,6 @@
       ]
     },
     {
-      "@id": "_:N5a564c4fc0594c55b26eb5afc4d06315",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Gain (Loss) on Sale of Properties, Net of Applicable Income Taxes, Total (Deprecated 2020-01-31)"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N9045bc0dee6a4d1587cd3add5970f083",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -12237,24 +9111,6 @@
       "https://robosystems.ai/vocab/role": [
         {
           "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Ne28d113c98f0440fb7c8c5ad98538ea0",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Additional Paid in Capital, Preferred Stock, Ending Balance"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "periodEnd"
         }
       ]
     },
@@ -12335,42 +9191,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Stockholders' Equity Attributable to Parent, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N9ec5dac65a59490488226000705b1863",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest and Fee Income, Loans and Leases Held-for-sale, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N612f9e307cbe4638bb12c8ca7ec43449",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Repayments of Subordinated Debt, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -12493,46 +9313,10 @@
       ]
     },
     {
-      "@id": "_:N8a997104a64f433bb53ab38671127dfe",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Sale and Collection of Other Receivables, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nf88a570bd443479784104c068ea46a5c",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Net Cash Provided by (Used in) Operating Activities, Continuing Operations, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N614673e57cd24d99b0d564e5995987f1",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Gain (Loss) on Sales of Loans, Net, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -12637,24 +9421,6 @@
       ]
     },
     {
-      "@id": "_:Nd18d4c21d9cf4f58a41d9d9e6b0b7299",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Sale and Collection of Finance Receivables, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Ncd25aab3a25f4c918187ff4c22d80d4f",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -12709,24 +9475,6 @@
       ]
     },
     {
-      "@id": "_:Nf45df4e9c2a14cf3abe8edfe01960907",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Inventory, Operative Builders, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N28c201c18bf6414896a6608eafd3a1c2",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -12749,42 +9497,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Interest Expense, Debt, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nb200ab70aaf24a6d8f96c3b4fe946117",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Utilities Operating Expense, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nc6b99f2dcfe845cc9d5e898138719a5d",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Expense, Deposits, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -13033,24 +9745,6 @@
       ]
     },
     {
-      "@id": "_:N0a5bbc3ca4c6462f8a7f1f9cb6bb6b7c",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Oil and Gas Property, Successful Effort Method, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nfad7d3cdadb14fa2ad6d6f475aa73e3e",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -13073,24 +9767,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Inventory, Gross, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nfbf363e1c4c646caaaa5fc5e9172b72c",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Present Value of Future Insurance Profits, Amortization Expense, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -13195,46 +9871,10 @@
       ]
     },
     {
-      "@id": "_:Nc3a2c9958e6f43f18102f30c116f21fa",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Financial Services Revenue, Total (Deprecated 2018-01-31)"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Nf518e0bc5d2b4e5c8b9a8d983c923fa5",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Increase (Decrease) in Accrued Taxes Payable, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N611fa98f65b04001bfebc8d7e6dfed48",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Payments for (Proceeds from) Other Deposits, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -13303,24 +9943,6 @@
       ]
     },
     {
-      "@id": "_:N39fda2c930514f52b7e9efdc25d47f79",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Construction Contractor, Receivable, Excluding Contract Retainage, after Year One, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N859eb960c2a04027b0342ead344c9962",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -13353,24 +9975,6 @@
       "https://robosystems.ai/vocab/role": [
         {
           "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N9c2093e3c5c94974b904e418038e342b",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Real Estate Inventory, Capitalized Interest Costs, Beginning Balance"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "periodStart"
         }
       ]
     },
@@ -13433,24 +10037,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Deferred Revenue, Current, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nd5b2d2c5a0754b53a8b5076d56548139",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Income, Deposits with Financial Institutions, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -13537,42 +10123,6 @@
       ]
     },
     {
-      "@id": "_:Nf226bcd6184e4cfd9c4184f926e06f96",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Real Estate Inventory, Capitalized Interest Costs, Ending Balance"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "periodEnd"
-        }
-      ]
-    },
-    {
-      "@id": "_:Necaf65c044ae4519abe50b1283bc4bda",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Noninterest Income, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N3e4fd583442d444ca300c9052b9135e1",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -13605,24 +10155,6 @@
       "https://robosystems.ai/vocab/role": [
         {
           "@value": "periodStart"
-        }
-      ]
-    },
-    {
-      "@id": "_:N41974538df064a80bac013c7ab8a51ac",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Federal Home Loan Bank, Advance, Maturity, Year One, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
         }
       ]
     },
@@ -13717,24 +10249,6 @@
       ]
     },
     {
-      "@id": "_:N8d55e4b6e97b4f63b354e4586e895aec",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Federal Funds Purchased and Securities Sold under Agreements to Repurchase, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N9c0b73d142ab4e6f8e422444d36c9d5b",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -13749,24 +10263,6 @@
       "https://robosystems.ai/vocab/role": [
         {
           "@value": "periodStart"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nb5e7241539184746bf3bad3a2b5f1a25",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from Sale of Loans Held-for-sale, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
         }
       ]
     },
@@ -13811,24 +10307,6 @@
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Discontinued Operation, Gain (Loss) on Disposal of Discontinued Operation, Net of Tax, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nba16abd293d84c2c9115d988f8673db3",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in over (under) Energy Recovery, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -13933,24 +10411,6 @@
       ]
     },
     {
-      "@id": "_:N781f48722d014a79a9b8cc67ac8d6716",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Oil and Gas Property, Successful Effort Method, Gross, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N9ba3674913c944899e7e0ffbd5b83dd9",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -13987,82 +10447,10 @@
       ]
     },
     {
-      "@id": "_:Nd7deb1c8f73d4443a6bc65c528620afc",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Expense, NOW Accounts, Money Market Accounts, and Savings Deposits, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N7ce53e1172174823be02e0d8f63e50bd",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Increase (Decrease) in Debt Securities, Trading, and Equity Securities, FV-NI, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:Naf8ad288a1e04424a979021a8f8a60fd",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Payments of Ordinary Dividends, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:Nde93cb83894841d0980cf4d077931f09",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from (Payments for) Federal Funds Sold and Securities Purchased under Agreements to Resell, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N7a2b65ba144d4dae993b909cfb546025",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Interest Expense, Short-term Borrowings Excluding Federal Funds and Securities Sold under Agreements to Repurchase, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [
@@ -14365,24 +10753,6 @@
       ]
     },
     {
-      "@id": "_:Nb1b374cb5f274a4bad46769d6a7cd779",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Noninterest Expense, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N901f9e04100d44c6978d98dcef78f993",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -14581,46 +10951,10 @@
       ]
     },
     {
-      "@id": "_:N14a6f16c62f447d6a6e82212d1618808",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Policyholder Benefits and Claims Incurred, Net, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
       "@id": "_:N180a162514f849df9080591fe1d9d8f1",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@value": "Proceeds from Sale, Maturity and Collection of Investments, Total"
-        }
-      ],
-      "https://robosystems.ai/vocab/labelLanguage": [
-        {
-          "@value": "en"
-        }
-      ],
-      "https://robosystems.ai/vocab/role": [
-        {
-          "@value": "total"
-        }
-      ]
-    },
-    {
-      "@id": "_:N1fd0e8bff19a404b8541184b04ad885a",
-      "http://www.w3.org/2000/01/rdf-schema#label": [
-        {
-          "@value": "Proceeds from (Payments for) Securities Purchased under Agreements to Resell, Total"
         }
       ],
       "https://robosystems.ai/vocab/labelLanguage": [

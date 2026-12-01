@@ -57,7 +57,7 @@ class TestArcsPackage:
     """The definition linkbase carries arcs (+ its classification ELR
     structures) and re-defines no concepts — base rs-gaap owns those now."""
     assert arcs.elements == []
-    assert len(arcs.associations) > 1900
+    assert len(arcs.associations) > 900
     assert all(a.association_type == "general-special" for a in arcs.associations)
 
 
@@ -68,7 +68,7 @@ class TestReferenceLinkbase:
   ) -> None:
     assert references.elements == []
     assert references.label_assignments == []
-    assert len(references.reference_assignments) > 3000
+    assert len(references.reference_assignments) > 1800
     # A reference linkbase only references concepts in the base namespace.
     assert all(
       ra.element_qname.startswith("rs-gaap:") for ra in references.reference_assignments
@@ -84,7 +84,7 @@ class TestLabelLinkbase:
   def test_attaches_by_qname_defines_no_concepts(self, labels: TaxonomyPackage) -> None:
     assert labels.elements == []
     assert labels.reference_assignments == []
-    assert len(labels.label_assignments) > 500
+    assert len(labels.label_assignments) > 400
     assert all(
       la.element_qname.startswith("rs-gaap:") for la in labels.label_assignments
     )
@@ -155,8 +155,8 @@ def test_split_assignments_collapse_to_deterministic_seed_rows(
   # Dedup may collapse the emit list, never expand it.
   assert 0 < len(ref_ids) <= len(references.reference_assignments)
   assert 0 < len(lbl_ids) <= len(labels.label_assignments)
-  assert len(ref_ids) > 3000
-  assert len(lbl_ids) > 500
+  assert len(ref_ids) > 1800
+  assert len(lbl_ids) > 400
   # Arcs package contributes no labels/refs; the split is clean.
   assert arcs.label_assignments == []
   assert arcs.reference_assignments == []

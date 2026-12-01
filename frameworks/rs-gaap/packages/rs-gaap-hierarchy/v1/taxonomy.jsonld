@@ -330,12 +330,6 @@
       "@id": "rs-gaap:AccruedLiabilitiesCurrent"
     },
     {
-      "@id": "rs-gaap:AgriculturalRelatedInventory"
-    },
-    {
-      "@id": "rs-gaap:AirlineRelatedInventory"
-    },
-    {
       "@id": "rs-gaap:AssetRetirementObligationsNoncurrent"
     },
     {
@@ -363,9 +357,6 @@
       "@id": "rs-gaap:CashEquivalentsAtCarryingValue"
     },
     {
-      "@id": "rs-gaap:ContractReceivableDueAfterOneYear"
-    },
-    {
       "@id": "rs-gaap:DebtCurrent"
     },
     {
@@ -381,9 +372,6 @@
       "@id": "rs-gaap:DeferredCostsCurrent"
     },
     {
-      "@id": "rs-gaap:DeferredFuelCost"
-    },
-    {
       "@id": "rs-gaap:DerivativeAssetsCurrent"
     },
     {
@@ -394,9 +382,6 @@
     },
     {
       "@id": "rs-gaap:EmployeeRelatedLiabilitiesCurrent"
-    },
-    {
-      "@id": "rs-gaap:EnergyRelatedInventory"
     },
     {
       "@id": "rs-gaap:FiniteLivedIntangibleAssetsGross"
@@ -415,12 +400,6 @@
     },
     {
       "@id": "rs-gaap:InventoryNoncurrent"
-    },
-    {
-      "@id": "rs-gaap:InventoryOperativeBuilders"
-    },
-    {
-      "@id": "rs-gaap:InventoryRealEstate"
     },
     {
       "@id": "rs-gaap:Liabilities"
@@ -453,9 +432,6 @@
       "@id": "rs-gaap:NontradeReceivablesNoncurrent"
     },
     {
-      "@id": "rs-gaap:OilAndGasPropertySuccessfulEffortMethodGross"
-    },
-    {
       "@id": "rs-gaap:PrepaidExpenseCurrent"
     },
     {
@@ -474,9 +450,6 @@
       "@id": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent"
     },
     {
-      "@id": "rs-gaap:RetailRelatedInventory"
-    },
-    {
       "@id": "rs-gaap:ShortTermBorrowings"
     },
     {
@@ -484,14 +457,6 @@
     },
     {
       "@id": "rs-gaap:TaxesPayableCurrent"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/51773f66bc73e6cb",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccountsPayableCurrent",
-      "to": "rs-gaap:AccountsPayableInterestBearingCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
       "@id": "https://robosystems.ai/vocab/association/c0ff1bb7cdfa7962",
@@ -514,54 +479,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:AccountsPayableCurrent",
       "to": "rs-gaap:ConstructionPayableCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/e8625e63a40313e3",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccountsPayableCurrent",
-      "to": "rs-gaap:OilAndGasSalesPayableCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/2cba47abd1b9ff8b",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccountsPayableCurrent",
-      "to": "rs-gaap:GasPurchasePayableCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/2a698431e40a0253",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccountsPayableCurrent",
-      "to": "rs-gaap:GasImbalancePayableCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/85afad09a4af811e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccountsPayableCurrent",
-      "to": "rs-gaap:AccountsPayableUnderwritersPromotersAndEmployeesOtherThanSalariesAndWagesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/5e611c3fed8e4bd9",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccountsReceivableGrossCurrent",
-      "to": "rs-gaap:ContractReceivableDueOneYearOrLess",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/baff6075428082d9",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccountsReceivableGrossNoncurrent",
-      "to": "rs-gaap:ContractReceivableDueAfterOneYear",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -590,14 +507,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/4de61d47429dbfbc",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccruedLiabilitiesCurrent",
-      "to": "rs-gaap:AccruedExchangeFeeRebateCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/a55d0dc34a95632a",
       "@type": "rs:Association",
       "from": "rs-gaap:AccruedLiabilitiesCurrent",
@@ -618,14 +527,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:AccruedLiabilitiesCurrent",
       "to": "rs-gaap:AccruedProfessionalFeesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/21d870754f6cfbd2",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AccruedLiabilitiesCurrent",
-      "to": "rs-gaap:AccruedReclamationCostsCurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -726,86 +627,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/6bfc5e65388e9697",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AgriculturalRelatedInventory",
-      "to": "rs-gaap:AgriculturalRelatedInventoryPlantMaterial",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/cc1393659efc2124",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AgriculturalRelatedInventory",
-      "to": "rs-gaap:AgriculturalRelatedInventoryGrowingCrops",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/3b5bcc5acb495610",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AgriculturalRelatedInventory",
-      "to": "rs-gaap:AgriculturalRelatedInventoryFeedAndSupplies",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/3f769c914846c9c2",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AirlineRelatedInventory",
-      "to": "rs-gaap:AirlineRelatedInventoryAircraftFuel",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/953ee6af6a8df401",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AirlineRelatedInventory",
-      "to": "rs-gaap:AirlineRelatedInventoryAircraftParts",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/faccbe44a2ee0a64",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetRetirementObligationsNoncurrent",
-      "to": "rs-gaap:MineReclamationAndClosingLiabilityNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8c5e841b713dd9b1",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetRetirementObligationsNoncurrent",
-      "to": "rs-gaap:OilAndGasReclamationLiabilityNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/af8c8c5bbce7212e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetRetirementObligationsNoncurrent",
-      "to": "rs-gaap:AccruedCappingClosurePostClosureAndEnvironmentalCostsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/4505e696bbc744a3",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetRetirementObligationsNoncurrent",
-      "to": "rs-gaap:DecommissioningLiabilityNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/7a1613d9d939effa",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetRetirementObligationsNoncurrent",
-      "to": "rs-gaap:SpentNuclearFuelObligationNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/1f380ac4ca439a04",
       "@type": "rs:Association",
       "from": "rs-gaap:Assets",
@@ -818,14 +639,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:Assets",
       "to": "rs-gaap:AssetsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/19d33eb7f12e415b",
-      "@type": "rs:Association",
-      "from": "rs-gaap:Assets",
-      "to": "rs-gaap:LeveragedLeasesNetInvestmentInLeveragedLeasesDisclosureInvestmentInLeveragedLeasesNet",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -894,14 +707,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/8e8cb3d5c3d03380",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:DueFromBanks",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/abe99de3b813b6e8",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsCurrent",
@@ -926,26 +731,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/9f0c2bd167fa13a3",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:RestrictedCashEquivalentsCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/f90d049d54296e4d",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsCurrent",
       "to": "rs-gaap:RestrictedInvestmentsCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/b49767df4497f451",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:OtherRestrictedAssetsCurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1038,50 +827,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/d4e15956ac08f407",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:HedgingAssetsCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/c9e39f8e24b37d4a",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsCurrent",
       "to": "rs-gaap:DerivativeInstrumentsAndHedges",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/a75e08b4968b7a0f",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:RegulatoryAssetsCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/0657aebb132988b7",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:FundsHeldForClients",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/f2070e02210f60f9",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:DeferredRentAssetNetCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/69399f259e471598",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:AssetsHeldInTrustCurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1134,14 +883,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/62c7e1fc8a81906f",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsCurrent",
-      "to": "rs-gaap:BusinessCombinationContingentConsiderationAssetCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/99db08daed1fe9c4",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsCurrent",
@@ -1182,22 +923,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/c871adff08d0ed35",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsHeldForSaleNotPartOfDisposalGroupCurrent",
-      "to": "rs-gaap:TradeAndLoansReceivablesHeldForSaleNetNotPartOfDisposalGroup",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/a0a38c4163dbc317",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsHeldForSaleNotPartOfDisposalGroupCurrent",
-      "to": "rs-gaap:AssetsHeldForSaleNotPartOfDisposalGroupCurrentOther",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/96c631fa94382098",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
@@ -1222,22 +947,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/bf5b085e38f4ccf7",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:NetInvestmentInLeaseNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/b9a57d578d87186e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:LeveragedLeasesNetInvestmentInLeveragedLeasesDisclosureInvestmentInLeveragedLeasesNet",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/9a65214f3fee0bb2",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
@@ -1258,46 +967,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
       "to": "rs-gaap:PropertyPlantAndEquipmentGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/667370780d1b7014",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:OilAndGasPropertySuccessfulEffortMethodNet",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/f7e19fbd28a5e793",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:OtherOilAndGasPropertySuccessfulEffortMethod",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/2ea3b1793018de43",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:OilAndGasPropertySuccessfulEffortMethodGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/80f13e87633b7dbf",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:OilAndGasPropertyFullCostMethodNet",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/d9e923b67c1a5f9e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:OilAndGasPropertyFullCostMethodGross",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1422,14 +1091,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/b6daa3e8e1ffe5f7",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:HedgingAssetsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/b8aec81a3cc257b5",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
@@ -1442,14 +1103,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
       "to": "rs-gaap:DepositsAssetsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/577d2b84a5343760",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:DeferredRentReceivablesNetNoncurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1478,14 +1131,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/62d5461a1707f4e7",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:RestrictedCashEquivalentsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/924a8ba67c3a320d",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
@@ -1498,14 +1143,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
       "to": "rs-gaap:RestrictedInvestmentsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/318afec994250da2",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:OtherRestrictedAssetsNoncurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1534,14 +1171,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/e4a6ba9c762a5582",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:CustomerFunds",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/c52dded36bed713a",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
@@ -1558,26 +1187,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/fa40214003dfdf07",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:BusinessCombinationContingentConsiderationAssetNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/410a3f7be247d61f",
       "@type": "rs:Association",
       "from": "rs-gaap:AssetsNoncurrent",
       "to": "rs-gaap:OtherAssetsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/2f2529d85fcf8f25",
-      "@type": "rs:Association",
-      "from": "rs-gaap:AssetsNoncurrent",
-      "to": "rs-gaap:AmortizationMethodQualifiedAffordableHousingProjectInvestments",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1662,34 +1275,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/92be9ced06ffb5d7",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CashAndCashEquivalentsAtCarryingValue",
-      "to": "rs-gaap:InterestBearingDepositsInBanks",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/d0cf542ee1d26f87",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CashEquivalentsAtCarryingValue",
-      "to": "rs-gaap:AssetBackedSecuritiesAtCarryingValue",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/05baaf2fd31b1091",
       "@type": "rs:Association",
       "from": "rs-gaap:CashEquivalentsAtCarryingValue",
       "to": "rs-gaap:CertificatesOfDepositAtCarryingValue",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/9a72e7c585a0d003",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CashEquivalentsAtCarryingValue",
-      "to": "rs-gaap:CommercialPaperAtCarryingValue",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1710,82 +1299,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/e659c2dd84aaf552",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CashEquivalentsAtCarryingValue",
-      "to": "rs-gaap:MunicipalDebtSecuritiesAtCarryingValue",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/6a1225b7870216f8",
       "@type": "rs:Association",
       "from": "rs-gaap:CashEquivalentsAtCarryingValue",
       "to": "rs-gaap:TimeDepositsAtCarryingValue",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/2b8e61093f59a4e5",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CashEquivalentsAtCarryingValue",
-      "to": "rs-gaap:USGovernmentSecuritiesAtCarryingValue",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/99eb951fe94e9d09",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CashEquivalentsAtCarryingValue",
-      "to": "rs-gaap:USGovernmentAgenciesSecuritiesAtCarryingValue",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/70a38a20e9cf0c9a",
-      "@type": "rs:Association",
-      "from": "rs-gaap:CashEquivalentsAtCarryingValue",
-      "to": "rs-gaap:OtherCashEquivalentsAtCarryingValue",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/93af5d0c5d67635e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ContractReceivableDueAfterOneYear",
-      "to": "rs-gaap:ContractReceivableDueFiveYearsOrMore",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8d156411f35783e2",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ContractReceivableDueAfterOneYear",
-      "to": "rs-gaap:ContractReceivableDueFourToFiveYears",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/ec44839e14097289",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ContractReceivableDueAfterOneYear",
-      "to": "rs-gaap:ContractReceivableDueOneToTwoYears",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/78a611c08cc22266",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ContractReceivableDueAfterOneYear",
-      "to": "rs-gaap:ContractReceivableDueThreeToFourYears",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/328df3ae649de6ec",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ContractReceivableDueAfterOneYear",
-      "to": "rs-gaap:ContractReceivableDueTwoToThreeYears",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1814,22 +1331,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/34a61171d63efe23",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredCompensationLiabilityClassifiedNoncurrent",
-      "to": "rs-gaap:DeferredCompensationCashbasedArrangementsLiabilityClassifiedNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/20a0003bb0432c25",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredCompensationLiabilityClassifiedNoncurrent",
-      "to": "rs-gaap:OtherDeferredCompensationArrangementsLiabilityClassifiedNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/6924ef53298bb3fe",
       "@type": "rs:Association",
       "from": "rs-gaap:DeferredCompensationLiabilityCurrent",
@@ -1846,50 +1347,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/54b7842ba9f00a29",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredCompensationLiabilityCurrent",
-      "to": "rs-gaap:OtherDeferredCompensationArrangementsLiabilityCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/a361b265c3587e6f",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredCosts",
-      "to": "rs-gaap:DeferredCostsLeasingNetNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/4f9109a6d918543a",
       "@type": "rs:Association",
       "from": "rs-gaap:DeferredCosts",
       "to": "rs-gaap:DeferredCompensationPlanAssets",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/c57c615f36904ab5",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredCostsCurrent",
-      "to": "rs-gaap:DeferredCostsLeasingNetCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/b496d5b7a100be05",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredCostsCurrent",
-      "to": "rs-gaap:DeferredFuelCost",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/9a7935b4010680b5",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredCostsCurrent",
-      "to": "rs-gaap:DeferredStormAndPropertyReserveDeficiencyCurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -1902,14 +1363,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/6944d77309fd95ae",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredCostsCurrent",
-      "to": "rs-gaap:OtherDeferredCostsGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/20a05724f233355c",
       "@type": "rs:Association",
       "from": "rs-gaap:DeferredCostsCurrent",
@@ -1918,58 +1371,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/be6810d2d017df41",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DeferredFuelCost",
-      "to": "rs-gaap:DeferredGasCost",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/df0ae1b931fd7051",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DerivativeAssetsCurrent",
-      "to": "rs-gaap:CommodityContractAssetCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/c29aa6442b678e69",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DerivativeAssetsCurrent",
-      "to": "rs-gaap:EnergyMarketingContractsAssetsCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/a3e93a62bc4672b3",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DerivativeAssetsNoncurrent",
-      "to": "rs-gaap:CommodityContractAssetNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/c4c4351136e7b586",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DerivativeAssetsNoncurrent",
-      "to": "rs-gaap:EnergyMarketingContractsAssetsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/71a920ee8c6f9a91",
       "@type": "rs:Association",
       "from": "rs-gaap:DisposalGroupIncludingDiscontinuedOperationAssetsNoncurrent",
       "to": "rs-gaap:DisposalGroupIncludingDiscontinuedOperationOtherNoncurrentAssets",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/452d85b3e1a5f088",
-      "@type": "rs:Association",
-      "from": "rs-gaap:DisposalGroupIncludingDiscontinuedOperationAssetsNoncurrent",
-      "to": "rs-gaap:DisposalGroupIncludingDiscontinuedOperationInventoryNoncurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -2078,102 +1483,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/5bf482629b8fce91",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:EnergyRelatedInventoryPetroleum",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/5667e1c0217ab12e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:EnergyRelatedInventoryNaturalGasLiquids",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/dc9fb295467b6bf1",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:EnergyRelatedInventoryNaturalGasInStorage",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/9e076ed5eed6c8a1",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:EnergyRelatedInventoryGasStoredUnderground",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/86ba5f7c0574b264",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:EnergyRelatedInventoryPropaneGas",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/69737bb95e1e817e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:EnergyRelatedInventoryCoal",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/5c8513bdac6fd469",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:EnergyRelatedInventoryChemicals",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/f13a0c63de8890e4",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:EnergyRelatedInventoryOtherFossilFuel",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/856a1b5efc47d74c",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:CrudeOilAndNaturalGasLiquids",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/7b2e1a534b8aed21",
-      "@type": "rs:Association",
-      "from": "rs-gaap:EnergyRelatedInventory",
-      "to": "rs-gaap:InventoryCrudeOilProductsAndMerchandise",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/0f79160fdb61bf42",
-      "@type": "rs:Association",
-      "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
-      "to": "rs-gaap:FiniteLivedContractualRightsGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/0ea0eb022829b218",
-      "@type": "rs:Association",
-      "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
-      "to": "rs-gaap:FiniteLivedCustomerListsGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/a373f68ce28ca2bc",
       "@type": "rs:Association",
       "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
@@ -2190,22 +1499,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/4a2e867447a84f31",
-      "@type": "rs:Association",
-      "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
-      "to": "rs-gaap:FiniteLivedNoncompeteAgreementsGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/d7ecc98298836d17",
-      "@type": "rs:Association",
-      "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
-      "to": "rs-gaap:FiniteLivedIntangibleAssetOffMarketLeaseFavorableGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/6e8f0ab568d184b8",
       "@type": "rs:Association",
       "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
@@ -2214,50 +1507,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/99883f3e3252107c",
-      "@type": "rs:Association",
-      "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
-      "to": "rs-gaap:FiniteLivedTrademarksGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/d44d2f9fbcf3c6b5",
-      "@type": "rs:Association",
-      "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
-      "to": "rs-gaap:FiniteLivedTradeNamesGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/69a35a836e025414",
-      "@type": "rs:Association",
-      "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
-      "to": "rs-gaap:FiniteLivedIntangibleAssetAcquiredInPlaceLeases",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/6ca6a5846de6659d",
-      "@type": "rs:Association",
-      "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
-      "to": "rs-gaap:FiniteLivedCoreDepositsGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/0949d8e6b980bfe3",
       "@type": "rs:Association",
       "from": "rs-gaap:FiniteLivedIntangibleAssetsGross",
       "to": "rs-gaap:OtherFiniteLivedIntangibleAssetsGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/113f2962ff3ff17d",
-      "@type": "rs:Association",
-      "from": "rs-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill",
-      "to": "rs-gaap:IndefiniteLivedContractualRights",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -2342,214 +1595,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/3c107bbd624519bf",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryGross",
-      "to": "rs-gaap:AirlineRelatedInventory",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/e1e7ad42cc1a25e8",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryGross",
-      "to": "rs-gaap:RetailRelatedInventory",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/b5d76b178a487c99",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryGross",
-      "to": "rs-gaap:EnergyRelatedInventory",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/dd58321e39834aa3",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryGross",
-      "to": "rs-gaap:AgriculturalRelatedInventory",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/930a16a98cc81f37",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryGross",
-      "to": "rs-gaap:PublicUtilitiesInventory",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/ec1a9f3f1fb492d8",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryNoncurrent",
-      "to": "rs-gaap:InventoryRealEstate",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/719f122a44068dde",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryNoncurrent",
-      "to": "rs-gaap:InventoryDrillingNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/9334793e26c0fdb9",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryNoncurrent",
-      "to": "rs-gaap:InventoryGasInStorageUndergroundNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/1b11d9cf4f9e0771",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryNoncurrent",
-      "to": "rs-gaap:OtherInventoryNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8c0b8a090e847c9d",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:InventoryHomesUnderConstruction",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/c546a9a2550e58c4",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:InventoryFinishedHomes",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/89c59eecd40af1e1",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:InventoryLandHeldForDevelopmentAndSale",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/5824a0fca9c67f11",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:InventoryBuildingsAndImprovements",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/1b92941e05ca1eba",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:RealEstateInventoryCapitalizedInterestCosts",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/cd619bc7c1627283",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:LandUnderPurchaseOptionsRecorded",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/ce38ee618f341d41",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:RealEstateInventoryConstructionMaterials",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8a5afdcc8beeffda",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:InventoryLandHeldForSale",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/946ffcca1b7c6f45",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryOperativeBuilders",
-      "to": "rs-gaap:InventoryOperativeBuildersOther",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/f5bcb11e5bf1f7db",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryRealEstate",
-      "to": "rs-gaap:InventoryRealEstateImprovements",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/f967186f5d2af996",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryRealEstate",
-      "to": "rs-gaap:InventoryRealEstateHeldForSale",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/ea7661ef27dde8ce",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryRealEstate",
-      "to": "rs-gaap:InventoryRealEstateLandAndLandDevelopmentCosts",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/737878d31d0fc582",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryRealEstate",
-      "to": "rs-gaap:InventoryRealEstateConstructionInProcess",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/a4d1dd73c2230527",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryRealEstate",
-      "to": "rs-gaap:InventoryRealEstateMortgageLoansHeldInInventory",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/47edec123149c236",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryRealEstate",
-      "to": "rs-gaap:InventoryOperativeBuilders",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/cb27da4c76a83078",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryRealEstate",
-      "to": "rs-gaap:InventoryRealEstateTimeshareAvailableForSale",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/b2a609e7c6920d4d",
-      "@type": "rs:Association",
-      "from": "rs-gaap:InventoryRealEstate",
-      "to": "rs-gaap:InventoryRealEstateOther",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/b3a67785f78af900",
       "@type": "rs:Association",
       "from": "rs-gaap:Liabilities",
@@ -2582,22 +1627,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/bb5eda862d5be626",
-      "@type": "rs:Association",
-      "from": "rs-gaap:Liabilities",
-      "to": "rs-gaap:AccumulatedDeferredInvestmentTaxCredit",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8cc8f388c8229b92",
-      "@type": "rs:Association",
-      "from": "rs-gaap:Liabilities",
-      "to": "rs-gaap:DeferredGainOnSaleOfProperty",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/01189215a0128208",
       "@type": "rs:Association",
       "from": "rs-gaap:Liabilities",
@@ -2610,14 +1639,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:Liabilities",
       "to": "rs-gaap:DerivativeInstrumentsAndHedgesLiabilities",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/800954bba9a55cbc",
-      "@type": "rs:Association",
-      "from": "rs-gaap:Liabilities",
-      "to": "rs-gaap:EnergyMarketingAccountsPayable",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -2638,26 +1659,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/827dd1ce984c23d4",
-      "@type": "rs:Association",
-      "from": "rs-gaap:Liabilities",
-      "to": "rs-gaap:OffMarketLeaseUnfavorable",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/cea3bdbe987c9049",
       "@type": "rs:Association",
       "from": "rs-gaap:Liabilities",
       "to": "rs-gaap:OtherLiabilities",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/cd499b1ee5d0a88d",
-      "@type": "rs:Association",
-      "from": "rs-gaap:Liabilities",
-      "to": "rs-gaap:QualifiedAffordableHousingProjectInvestmentsCommitment",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -2750,22 +1755,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/f5755b178aff457b",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:DeferredGasPurchasesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/1928fdef287f938f",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:DeferredRentCreditCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/332ccc0ed7a75ce8",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesCurrent",
@@ -2774,42 +1763,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/a2bd84b1a4ace84b",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:EnergyMarketingContractLiabilitiesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/658186329666ee29",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:ExtendedProductWarrantyAccrualCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/69ef1d963e1d87ba",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesCurrent",
       "to": "rs-gaap:FinanceLeaseLiabilityCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/0ff0b0001ff9cacf",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:HedgingLiabilitiesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/599a58f1f73a7432",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:LiabilitiesOfBusinessTransferredUnderContractualArrangementCurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -2846,30 +1803,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/e170b21c175ef8a5",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:PostemploymentBenefitsLiabilityCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/900c9a3ef57880c5",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:ProgramRightsObligationsCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/ab515328980817af",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:RegulatoryLiabilityCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/a48e61cbee7551cb",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesCurrent",
@@ -2882,14 +1815,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesCurrent",
       "to": "rs-gaap:SelfInsuranceReserveCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/bc896bef8d9495e8",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesCurrent",
-      "to": "rs-gaap:SharesSubjectToMandatoryRedemptionSettlementTermsAmountCurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -2910,26 +1835,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/02653ba42b761f8c",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:EnergyMarketingContractLiabilitiesNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/becd7724a6f1acf6",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesNoncurrent",
       "to": "rs-gaap:AccountsPayableAndAccruedLiabilitiesNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/5aef9f4cff4201bb",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:AccountsPayableInterestBearingNoncurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -2990,26 +1899,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/0d1e69ca5334715c",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:DecommissioningLiabilityNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/5187831b992fe1e7",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesNoncurrent",
       "to": "rs-gaap:DeferredCompensationLiabilityClassifiedNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/283d1a67fc194ead",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:DeferredRentCreditNoncurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3038,14 +1931,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/a40c10182ae5e89a",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:ExtendedProductWarrantyAccrualNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/76bd17b4ff7af06c",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesNoncurrent",
@@ -3054,26 +1939,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/b8f7c62c567c146f",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:HedgingLiabilitiesNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/e21d2028b56b0e34",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesNoncurrent",
       "to": "rs-gaap:BusinessCombinationContingentConsiderationLiabilityNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/80f5d65b4838a579",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:LiabilitiesOfBusinessTransferredUnderContractualArrangementNoncurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3126,14 +1995,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/fb0308deac805c1d",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:OtherPostretirementBenefitsPayableNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/f297c8224978f9d9",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesNoncurrent",
@@ -3174,22 +2035,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/6cc67b70f60340ca",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:ProgramRightsObligationsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/873ce3aa34af0c31",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:RegulatoryLiabilityNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/15ffa4fbd5de5aba",
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesNoncurrent",
@@ -3202,14 +2047,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:LiabilitiesNoncurrent",
       "to": "rs-gaap:SelfInsuranceReserveNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/d2903a938eef3269",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LiabilitiesNoncurrent",
-      "to": "rs-gaap:SharesSubjectToMandatoryRedemptionSettlementTermsAmountNoncurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3262,54 +2099,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/8baae2e0b577027e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:SubordinatedDebtCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/480f0d88390ae271",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:ConvertibleSubordinatedDebtCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/b42821d5698399cc",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:LongTermCommercialPaperCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/7dc8ebf73c2af7ac",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:LongTermConstructionLoanCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/fcee969611ee3479",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:LongtermTransitionBondCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/3dc90d29342144df",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:LongtermPollutionControlBondCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/78ee1c365c2d2503",
       "@type": "rs:Association",
       "from": "rs-gaap:LongTermDebtCurrent",
@@ -3326,14 +2115,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/c2bee460abd72385",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:MediumtermNotesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/3b6b14ac2217e633",
       "@type": "rs:Association",
       "from": "rs-gaap:LongTermDebtCurrent",
@@ -3346,14 +2127,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:LongTermDebtCurrent",
       "to": "rs-gaap:SeniorNotesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/154b1633a5cf3b96",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:JuniorSubordinatedNotesCurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3398,30 +2171,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/baef5c926a1be325",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:SpecialAssessmentBondCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/9519c951d0ff4674",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtCurrent",
-      "to": "rs-gaap:FederalHomeLoanBankAdvancesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/70b15a35fdead715",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:ConstructionLoanNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/98f9b663c0f93b2c",
       "@type": "rs:Association",
       "from": "rs-gaap:LongTermDebtNoncurrent",
@@ -3454,26 +2203,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/9f7ee713eee3762e",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:CommercialPaperNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/837696fcbfe49dab",
       "@type": "rs:Association",
       "from": "rs-gaap:LongTermDebtNoncurrent",
       "to": "rs-gaap:SecuredLongTermDebt",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/92f14cbf047ee25c",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:SubordinatedLongTermDebt",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3486,58 +2219,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/48b4f3dff9501521",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:ConvertibleSubordinatedDebtNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/656a1d34dda936ed",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:LongTermTransitionBond",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/2124302ab8d854ad",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:LongTermPollutionControlBond",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/2fce618fdbeeacf5",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:JuniorSubordinatedDebentureOwedToUnconsolidatedSubsidiaryTrustNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/021366495a947a19",
       "@type": "rs:Association",
       "from": "rs-gaap:LongTermDebtNoncurrent",
       "to": "rs-gaap:LongTermNotesAndLoans",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/c19e659785933e3a",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:SpecialAssessmentBondNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8c44ba644cf74e71",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermDebtNoncurrent",
-      "to": "rs-gaap:LongtermFederalHomeLoanBankAdvancesNoncurrent",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3582,34 +2267,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/a6520ea19d98d403",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermInvestments",
-      "to": "rs-gaap:InvestmentInPhysicalCommodities",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/5c336671bdac55cb",
       "@type": "rs:Association",
       "from": "rs-gaap:LongTermInvestments",
       "to": "rs-gaap:OtherLongTermInvestments",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8bcc97a7861c1bfd",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermInvestments",
-      "to": "rs-gaap:AuctionRateSecuritiesNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/4cdabc8acd19ea18",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermInvestments",
-      "to": "rs-gaap:LeveragedLeaseInvestment",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3622,34 +2283,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/dc3595d1d877c382",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermLoansPayable",
-      "to": "rs-gaap:OtherLoansPayableLongTerm",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/c39db5a4960ebfab",
       "@type": "rs:Association",
       "from": "rs-gaap:LongTermNotesPayable",
       "to": "rs-gaap:ConvertibleLongTermNotesPayable",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/b893c5130013b16a",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermNotesPayable",
-      "to": "rs-gaap:MediumtermNotesNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/46a241ae86da08bf",
-      "@type": "rs:Association",
-      "from": "rs-gaap:LongTermNotesPayable",
-      "to": "rs-gaap:JuniorSubordinatedLongTermNotes",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3718,30 +2355,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/0e9e518edfe69db3",
-      "@type": "rs:Association",
-      "from": "rs-gaap:NontradeReceivablesCurrent",
-      "to": "rs-gaap:InsuranceReceivableForMalpracticeCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/fe5da3b78a566d82",
-      "@type": "rs:Association",
-      "from": "rs-gaap:NontradeReceivablesCurrent",
-      "to": "rs-gaap:OilAndGasJointInterestBillingReceivablesCurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/648a96c10b74e635",
-      "@type": "rs:Association",
-      "from": "rs-gaap:NontradeReceivablesNoncurrent",
-      "to": "rs-gaap:InterestReceivableNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/c5c9eceedbd0fe2a",
       "@type": "rs:Association",
       "from": "rs-gaap:NontradeReceivablesNoncurrent",
@@ -3758,50 +2371,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/84b7d331a1fe519d",
-      "@type": "rs:Association",
-      "from": "rs-gaap:NontradeReceivablesNoncurrent",
-      "to": "rs-gaap:InsuranceSettlementsReceivableNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/1eed970b72f3a5d8",
       "@type": "rs:Association",
       "from": "rs-gaap:NontradeReceivablesNoncurrent",
       "to": "rs-gaap:GrantsReceivableNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/cbc02ec7348c4814",
-      "@type": "rs:Association",
-      "from": "rs-gaap:NontradeReceivablesNoncurrent",
-      "to": "rs-gaap:InsuranceReceivableForMalpracticeNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/b6c6b307250d0f0c",
-      "@type": "rs:Association",
-      "from": "rs-gaap:NontradeReceivablesNoncurrent",
-      "to": "rs-gaap:OilAndGasJointInterestBillingReceivablesNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/30e0614e06cc9137",
-      "@type": "rs:Association",
-      "from": "rs-gaap:OilAndGasPropertySuccessfulEffortMethodGross",
-      "to": "rs-gaap:UnprovedOilAndGasPropertySuccessfulEffortMethod",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/ddd9e4b8e1dd341b",
-      "@type": "rs:Association",
-      "from": "rs-gaap:OilAndGasPropertySuccessfulEffortMethodGross",
-      "to": "rs-gaap:ProvedOilAndGasPropertySuccessfulEffortMethod",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3846,14 +2419,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/468557b50434515b",
-      "@type": "rs:Association",
-      "from": "rs-gaap:PrepaidExpenseCurrent",
-      "to": "rs-gaap:PrepaidInterest",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/9662bf257897791d",
       "@type": "rs:Association",
       "from": "rs-gaap:PrepaidExpenseCurrent",
@@ -3878,26 +2443,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/13d859f7c4c4d194",
-      "@type": "rs:Association",
-      "from": "rs-gaap:PrepaidExpenseNoncurrent",
-      "to": "rs-gaap:PrepaidMineralRoyaltiesNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/118471bb2177eabe",
       "@type": "rs:Association",
       "from": "rs-gaap:PropertyPlantAndEquipmentGross",
       "to": "rs-gaap:LandAndLandImprovements",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/c7498e92f37b9ed0",
-      "@type": "rs:Association",
-      "from": "rs-gaap:PropertyPlantAndEquipmentGross",
-      "to": "rs-gaap:LandImprovements",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -3954,14 +2503,6 @@
       "@type": "rs:Association",
       "from": "rs-gaap:PropertyPlantAndEquipmentGross",
       "to": "rs-gaap:LeaseholdImprovementsGross",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/6886ec5de5128483",
-      "@type": "rs:Association",
-      "from": "rs-gaap:PropertyPlantAndEquipmentGross",
-      "to": "rs-gaap:TimberAndTimberlands",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -4046,106 +2587,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/8da9abad2f9176f2",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:RegulatoryAssetsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/5a5e8fc2a3b23645",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:SecuritizedRegulatoryTransitionAssetsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/99a6c10b59a8f56b",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:DemandSideManagementProgramCostsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/92a301ed85067372",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:UnamortizedLossReacquiredDebtNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/3c409435ca6deb9a",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:DecommissioningFundInvestments",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/c8dd93e3281d07ac",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:AssetRecoveryDamagedPropertyCostsNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/82f9880b12880089",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:DeferredStormAndPropertyReserveDeficiencyNoncurrent",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/56fd62a565dce4ad",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:InvestmentsInPowerAndDistributionProjects",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/f45d30fb11350d09",
       "@type": "rs:Association",
       "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
       "to": "rs-gaap:UnamortizedDebtIssuanceExpense",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/3f22219de6e8d6a5",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RegulatedEntityOtherAssetsNoncurrent",
-      "to": "rs-gaap:PhaseInPlanAmountOfCostsDeferredForRateMakingPurposes",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/02b83abfb5d634ca",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RetailRelatedInventory",
-      "to": "rs-gaap:RetailRelatedInventoryMerchandise",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/e4b7050243e9d938",
-      "@type": "rs:Association",
-      "from": "rs-gaap:RetailRelatedInventory",
-      "to": "rs-gaap:RetailRelatedInventoryPackagingAndOtherSupplies",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/8d604ad964ac3a74",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ShortTermBorrowings",
-      "to": "rs-gaap:ConstructionLoan",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
@@ -4182,34 +2627,10 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },
     {
-      "@id": "https://robosystems.ai/vocab/association/bc5269e3d17b753b",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ShortTermBorrowings",
-      "to": "rs-gaap:ShortTermNonBankLoansAndNotesPayable",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
       "@id": "https://robosystems.ai/vocab/association/7e420b1bd2fd9d0e",
       "@type": "rs:Association",
       "from": "rs-gaap:ShortTermBorrowings",
       "to": "rs-gaap:OtherShortTermBorrowings",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/65569e77f9e46402",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ShortTermBorrowings",
-      "to": "rs-gaap:WarehouseAgreementBorrowings",
-      "associationType": "general-special",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
-    },
-    {
-      "@id": "https://robosystems.ai/vocab/association/caa3a813f7b2c3c8",
-      "@type": "rs:Association",
-      "from": "rs-gaap:ShortTermBorrowings",
-      "to": "rs-gaap:FederalHomeLoanBankAdvancesMaturitiesSummaryDueWithinOneYearOfBalanceSheetDate",
       "associationType": "general-special",
       "arcrole": "http://www.xbrl.org/2003/arcrole/general-special"
     },

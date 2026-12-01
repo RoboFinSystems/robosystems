@@ -124,7 +124,7 @@ def test_every_package_is_published_and_counted() -> None:
   sources = sorted(FRAMEWORKS.rglob("taxonomy.jsonld"))
   assert len(_build().packages) == len(sources)
   core = next(p for p in _build().packages if p["standard"] == "rs-gaap")
-  assert core["elements"] > 2000
+  assert core["elements"] > 1000
   assert core["file"] == f"{ASSET_BASE}packages/rs-gaap/v1/taxonomy.jsonld"
 
 
@@ -212,10 +212,8 @@ def test_a_link_to_another_concept_names_a_page_that_exists() -> None:
 
 
 def test_an_unrecorded_replacement_is_still_named() -> None:
-  record = _record(
-    "taxonomy/rs-gaap/v1/CapitalizedSoftwareDevelopmentCostsForSoftwareSoldToCustomers.json"
-  )
+  record = _record("taxonomy/rs-gaap/v1/LossContingencyLossInPeriod.json")
   assert record["deprecated"] is True
   (replacement,) = record["replaced_by"]
-  assert replacement["iri"].endswith("/CapitalizedComputerSoftwareNet")
+  assert replacement["iri"].endswith("/LossContingencyAccrualProvision")
   assert replacement["path"] is None
