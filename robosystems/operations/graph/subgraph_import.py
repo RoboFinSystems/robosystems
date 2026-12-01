@@ -12,6 +12,7 @@ staging table, and each file meets the limits the file pipeline enforces: the
 per-file size and row caps and the instance's storage cap.
 """
 
+import asyncio
 import re
 import time
 import uuid
@@ -31,6 +32,10 @@ MAX_IMPORT_TABLES = 500
 # left. The tool's timeout (timeout_coordinator) leaves room past it for the
 # table in flight.
 DEFAULT_BUDGET_SECONDS = 20.0
+# The run's materialization lock. Released at the end of a run; a call cut
+# off by its timeout leaves it to lapse, since the Graph API may still be
+# copying, and a crashed process holds it no longer than this.
+IMPORT_LOCK_TTL_SECONDS = 300
 
 _TABLE_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 
@@ -138,7 +143,7 @@ async def _open_import(graph_id: str) -> tuple[Any, int, str]:
   """
   from fastapi import HTTPException
 
-  from robosystems.database import get_db_session
+  from robosystems.db.platform import platform_session
   from robosystems.middleware.graph.ingestion_limits import IngestionLimitChecker
   from robosystems.middleware.graph.write_pause import refuse_while_writes_paused
   from robosystems.models.core.graph import Graph
@@ -153,7 +158,7 @@ async def _open_import(graph_id: str) -> tuple[Any, int, str]:
       exc, "writes_paused", "Graph writes are paused for maintenance; try later."
     ) from exc
   try:
-    lock = await acquire_materialize_lock(graph_id)
+    lock = await acquire_materialize_lock(graph_id, IMPORT_LOCK_TTL_SECONDS)
   except HTTPException as exc:
     if exc.status_code == 409:
       raise _refused(
@@ -166,17 +171,13 @@ async def _open_import(graph_id: str) -> tuple[Any, int, str]:
     ) from exc
 
   try:
-    db_gen = get_db_session()
-    db = next(db_gen)
-    try:
+    with platform_session() as db:
       graph = Graph.get_by_id(graph_id, db)
       if graph is None:
         raise SubgraphImportError(f"Graph {graph_id} not found.")
       scope = str(graph.parent_graph_id) if graph.parent_graph_id else graph_id
       tier = str(graph.graph_tier) or "ladybug-standard"
       storage = await IngestionLimitChecker.check_instance_storage(db, scope, tier)
-    finally:
-      db_gen.close()
     if storage.get("retryable"):
       raise SubgraphImportRefused(
         "storage_unverified",
@@ -199,19 +200,35 @@ async def _close_lock(lock: Any) -> None:
     await lock.aclose()
 
 
-def _file_facts(s3: Any, bucket: str, key: str, row_cap: int) -> tuple[int, int | None]:
-  """``(size_bytes, row_count)`` of an uploaded Parquet file, from its HEAD
-  and footer; sync, meant for a worker thread."""
+def _file_facts(
+  s3: Any, bucket: str, key: str, row_cap: int
+) -> tuple[int, int | None, str | None]:
+  """``(size_bytes, row_count, refusal)`` of an uploaded Parquet file, from
+  its HEAD and footer; sync, meant for a worker thread. A file the count
+  refuses (a column name staging cannot take) comes back as a refusal for
+  that table, not an error for the run."""
   from robosystems.operations.graph.commands.ingest_file import (
+    _InvalidColumnName,
     _measure_row_count,
     _object_size,
+    _PayloadTooLarge,
   )
 
   size = _object_size(s3, bucket, key)
   if size <= 0:
-    return size, 0
-  rows, _exact = _measure_row_count(s3, bucket, key, "parquet", size, row_cap)
-  return size, rows
+    return size, 0, None
+  try:
+    rows, _exact = _measure_row_count(s3, bucket, key, "parquet", size, row_cap)
+  except _InvalidColumnName as exc:
+    return (
+      size,
+      None,
+      f"Column {exc.name!r} cannot be a table column: letters, digits and "
+      "underscores, starting with a letter or underscore.",
+    )
+  except _PayloadTooLarge:
+    return size, None, f"The file is larger than {MAX_FILE_SIZE_MB} MB."
+  return size, rows, None
 
 
 def _limit_refusal(
@@ -271,6 +288,15 @@ async def run_import(
   started = time.monotonic()
 
   lock, headroom, tier = await _open_import(graph_id)
+  limits = GraphTierConfig.get_graph_limits(tier)
+  # One file is one COPY here, so the per-copy cap binds as well as the
+  # per-table one.
+  row_cap = min(
+    MAX_ROWS_PER_FILE,
+    int(limits.get("max_single_table_rows", 2_500_000)),
+    int(limits.get("max_rows_per_copy", 1_000_000)),
+  )
+  cut_off = False
   try:
     return await _run_locked(
       graph_id=graph_id,
@@ -282,17 +308,20 @@ async def run_import(
       started=started,
       budget_seconds=budget_seconds,
       headroom=headroom,
-      row_cap=min(
-        MAX_ROWS_PER_FILE,
-        int(
-          GraphTierConfig.get_graph_limits(tier).get("max_single_table_rows", 2_500_000)
-        ),
-      ),
+      row_cap=row_cap,
       client_factory=GraphClientFactory,
       run_off_loop=run_off_loop,
     )
+  except asyncio.CancelledError:
+    cut_off = True
+    raise
   finally:
-    await _close_lock(lock)
+    if cut_off:
+      # The Graph API may still be copying: let the lock lapse on its TTL
+      # rather than hand the table to the next writer mid-copy.
+      await lock.aclose()
+    else:
+      await _close_lock(lock)
 
 
 async def _run_locked(
@@ -343,8 +372,10 @@ async def _run_locked(
         )
         continue
 
-      size, rows = await run_off_loop(_file_facts, s3.s3_client, bucket, key, row_cap)
-      refusal = _limit_refusal(size, rows, row_cap, headroom)
+      size, rows, refusal = await run_off_loop(
+        _file_facts, s3.s3_client, bucket, key, row_cap
+      )
+      refusal = refusal or _limit_refusal(size, rows, row_cap, headroom)
       if refusal:
         results.append(
           {

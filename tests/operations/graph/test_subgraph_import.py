@@ -53,7 +53,7 @@ class Gate:
     self.lock.aclose = AsyncMock()
     self.headroom = 10_000 * MB
     self.tier = "ladybug-standard"
-    self.files: dict[str, tuple[int, int | None]] = {}
+    self.files: dict[str, tuple[int, int | None, str | None]] = {}
     self.refusal: Exception | None = None
 
   async def open_import(self, graph_id):
@@ -63,7 +63,7 @@ class Gate:
 
   def file_facts(self, s3, bucket, key, row_cap):
     table = key.rsplit("/", 1)[-1].removesuffix(".parquet")
-    return self.files.get(table, (1 * MB, 10))
+    return self.files.get(table, (1 * MB, 10, None))
 
 
 @pytest.fixture
@@ -236,7 +236,7 @@ class TestImportLimits:
   @pytest.mark.asyncio
   async def test_a_file_over_the_size_cap_is_refused_before_staging(self, wired, gate):
     client, _ = wired
-    gate.files["Person"] = ((subgraph_import.MAX_FILE_SIZE_MB + 1) * MB, 10)
+    gate.files["Person"] = ((subgraph_import.MAX_FILE_SIZE_MB + 1) * MB, 10, None)
     result = await run_import(
       graph_id=GRAPH,
       user_id=USER,
@@ -255,7 +255,7 @@ class TestImportLimits:
   @pytest.mark.asyncio
   async def test_a_file_over_the_row_cap_is_refused(self, wired, gate):
     client, _ = wired
-    gate.files["Person"] = (1 * MB, 3_000_000)
+    gate.files["Person"] = (1 * MB, 3_000_000, None)
     result = await run_import(
       graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
     )
@@ -266,7 +266,7 @@ class TestImportLimits:
   @pytest.mark.unit
   @pytest.mark.asyncio
   async def test_an_empty_file_is_refused(self, wired, gate):
-    gate.files["Person"] = (0, 0)
+    gate.files["Person"] = (0, 0, None)
     result = await run_import(
       graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
     )
@@ -278,7 +278,7 @@ class TestImportLimits:
   async def test_files_spend_the_storage_headroom_in_turn(self, wired, gate):
     client, _ = wired
     gate.headroom = 15 * MB
-    gate.files = {"Person": (10 * MB, 10), "Company": (10 * MB, 10)}
+    gate.files = {"Person": (10 * MB, 10, None), "Company": (10 * MB, 10, None)}
     result = await run_import(
       graph_id=GRAPH,
       user_id=USER,
@@ -300,6 +300,69 @@ class TestImportLimits:
       )
 
     gate.lock.release.assert_awaited_once()
+    gate.lock.aclose.assert_awaited_once()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_refused_file_is_reported_and_the_run_goes_on(self, wired, gate):
+    client, _ = wired
+    gate.files["Person"] = (1 * MB, None, "Column 'unit-price' cannot be")
+    result = await run_import(
+      graph_id=GRAPH,
+      user_id=USER,
+      import_id=str(uuid.uuid4()),
+      tables=["Person", "Company"],
+    )
+
+    by_table = {t["table_name"]: t for t in result["tables"]}
+    assert by_table["Person"]["stage"] == "limits"
+    assert "unit-price" in by_table["Person"]["message"]
+    assert by_table["Company"]["status"] == "imported"
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_the_per_copy_cap_binds_the_row_cap(self, wired, gate):
+    from robosystems.config.graph_tier import GraphTierConfig
+
+    limits = GraphTierConfig.get_graph_limits("ladybug-standard")
+    per_copy = int(limits["max_rows_per_copy"])
+    assert per_copy < int(limits["max_single_table_rows"])
+    seen: list[int] = []
+    gate.file_facts = lambda s3, bucket, key, row_cap: (
+      seen.append(row_cap) or (1 * MB, per_copy + 1, None)
+    )
+    with patch.object(subgraph_import, "_file_facts", gate.file_facts):
+      result = await run_import(
+        graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+      )
+
+    assert seen == [per_copy]
+    assert result["tables"][0]["stage"] == "limits"
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_call_cut_off_mid_copy_leaves_the_lock_to_lapse(self, wired, gate):
+    import asyncio
+
+    client, _ = wired
+    started = asyncio.Event()
+
+    async def slow_copy(**_kwargs):
+      started.set()
+      await asyncio.sleep(60)
+
+    client.materialize_table.side_effect = slow_copy
+    task = asyncio.create_task(
+      run_import(
+        graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+      )
+    )
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+      await task
+
+    gate.lock.release.assert_not_awaited()
     gate.lock.aclose.assert_awaited_once()
 
   @pytest.mark.unit
@@ -341,6 +404,9 @@ class TestOpenImport:
     lock.aclose = AsyncMock()
     db = MagicMock()
 
+    from contextlib import contextmanager
+
+    @contextmanager
     def sessions():
       yield db
 
@@ -359,7 +425,7 @@ class TestOpenImport:
         "robosystems.operations.graph.commands.materialize.acquire_materialize_lock",
         AsyncMock(return_value=lock),
       ) as acquire,
-      patch("robosystems.database.get_db_session", side_effect=sessions),
+      patch("robosystems.db.platform.platform_session", sessions),
       patch(
         "robosystems.models.core.graph.Graph.get_by_id",
         return_value=self._graph(parent="kg1234567890abcdef"),
@@ -386,7 +452,9 @@ class TestOpenImport:
     assert headroom == 6 * 1024**3
     assert tier == "ladybug-standard"
     assert collaborators["check"].await_args.args[1] == "kg1234567890abcdef"
-    collaborators["acquire"].assert_awaited_once_with(GRAPH)
+    collaborators["acquire"].assert_awaited_once_with(
+      GRAPH, subgraph_import.IMPORT_LOCK_TTL_SECONDS
+    )
 
   @pytest.mark.unit
   @pytest.mark.asyncio
@@ -470,4 +538,29 @@ class TestFileFacts:
     assert subgraph_import._file_facts(FakeS3(), "b", "k", 2_500_000) == (
       len(body),
       1234,
+      None,
     )
+
+  @pytest.mark.unit
+  def test_a_column_staging_cannot_take_is_a_refusal_not_an_error(self):
+    import io
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    buffer = io.BytesIO()
+    pq.write_table(pa.table({"unit-price": [1, 2]}), buffer)
+    body = buffer.getvalue()
+
+    class FakeS3:
+      def head_object(self, Bucket, Key):
+        return {"ContentLength": len(body)}
+
+      def get_object(self, Bucket, Key, Range=None):
+        start, end = (int(x) for x in Range.removeprefix("bytes=").split("-"))
+        return {"Body": io.BytesIO(body[start : end + 1])}
+
+    size, rows, refusal = subgraph_import._file_facts(FakeS3(), "b", "k", 100)
+    assert size == len(body)
+    assert rows is None
+    assert refusal and "unit-price" in refusal
