@@ -6,17 +6,19 @@
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
 
 #################################################################
-# SHACL shapes for framework packages: what a taxonomy.jsonld under
-# frameworks/ must look like. Terms are declared in ontology.ttl.
+# SHACL shapes for the rs: vocabulary outside a holon: a framework
+# package (frameworks/**/taxonomy.jsonld) and the JSON-LD xbrlkit's
+# serializer writes. Terms are declared in ontology.ttl.
 #
-# Positive shapes say what an arc and a fact carry. Negative shapes
-# reject the three retired ways of writing a relationship (XBRL
-# context syntax, the arcFrom/arcTo dialect, a direct predicate
-# between two elements).
+# Positive shapes say what a fact, a dimension and an arc carry.
+# Negative shapes reject the three retired ways of writing a
+# relationship (XBRL context syntax, the arcFrom/arcTo dialect, a
+# direct predicate between two elements).
 #
-# tests/taxonomy/test_ontology_declares_the_vocabulary.py runs these
-# over every package. A holon has its own, fuller shapes, one file per
-# named graph, in xbrlkit (xbrlkit/holon/shapes/).
+# One file, two homes: robosystems frameworks/ontology/v1/shapes.ttl
+# is the source; xbrlkit _vendor/ontology/v1/shapes.ttl is a verbatim
+# copy. Edit the source and copy it across. A holon has its own,
+# fuller shapes, one file per named graph, in xbrlkit/holon/shapes/.
 #################################################################
 
 # -- Positive: a Fact references its aspects directly (no context) --
@@ -42,6 +44,22 @@ rs:FactShape a sh:NodeShape ;
     sh:message "rs:Fact may carry at most one rs:stringValue (non-numeric value)." ] ;
   sh:property [
     sh:path rs:factType ; sh:maxCount 1 ] .
+
+# -- Positive: a Dimension carries its axis (+ explicit member or typed value) --
+rs:DimensionShape a sh:NodeShape ;
+  sh:targetClass rs:Dimension ;
+  sh:property [
+    sh:path rs:axis ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+    sh:message "rs:Dimension must reference exactly one rs:axis (the axis Element IRI)." ] ;
+  sh:property [
+    sh:path rs:member ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+    sh:message "rs:Dimension references at most one explicit rs:member (Element IRI); typed dimensions use rs:typedValue instead." ] ;
+  sh:property [
+    sh:path rs:typedValue ; sh:maxCount 1 ] ;
+  sh:property [
+    sh:path rs:isExplicit ; sh:maxCount 1 ] ;
+  sh:property [
+    sh:path rs:isTyped ; sh:maxCount 1 ] .
 
 # ── Positive: a reified Association carries XBRL arc vocabulary ──
 rs:AssociationShape a sh:NodeShape ;
