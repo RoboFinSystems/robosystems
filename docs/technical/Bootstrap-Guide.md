@@ -301,7 +301,7 @@ just ssm-set prod tuning/cache/BALANCE_TTL 600
 
 | Permission set | Contents | Session |
 |---|---|---|
-| `RoboSystemsOperator` | `ReadOnlyAccess`, plus bastion start/stop and port forwarding through it, scaling the Dagster webserver, reading the `robosystems/<env>/postgres` and `robosystems/<env>/admin` secrets, writing `/robosystems/<env>/features/*` and `tuning/*` parameters, and Athena/AMP queries for the cost reviews. Explicitly denied every other secret and the objects in the user-data and audit buckets. | 8 hours |
+| `RoboSystemsOperator` | `ReadOnlyAccess`, plus bastion start/stop and port forwarding through it, scaling the Dagster webserver, reading the `robosystems/<env>/postgres` and `robosystems/<env>/admin` secrets, writing `/robosystems/<env>/features/*` and `tuning/*` parameters, and Athena/AMP queries for the cost reviews. A session on the bastion is port forwarding only. Explicitly denied every other secret, the objects in the user-data and audit buckets, and the flags that switch off a security control (`MFA_ENFORCEMENT_ENABLED`, `SECURITY_AUDIT_ENABLED`, `RATE_LIMIT_ENABLED`, `CAPTCHA_ENABLED`). | 8 hours |
 | `RoboSystemsAuditor` | `SecurityAudit` + `ViewOnlyAccess`: configuration and inventory, no object contents, table items, log events or secrets | 4 hours |
 
 The CLI ends up with two profiles on one SSO session, and the script offers to write both:

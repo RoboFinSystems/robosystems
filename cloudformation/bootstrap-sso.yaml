@@ -64,7 +64,8 @@ Resources:
   #   just tunnel <env> dagster scales the Dagster webserver 0 -> 1 and back
   #   just pg-mcp               reads robosystems/<env>/postgres
   #   just admin <env>          reads robosystems/<env>/admin
-  #   just ssm-set              writes /robosystems/<env>/{features,tuning}/*
+  #   just ssm-set              writes /robosystems/<env>/{features,tuning}/*,
+  #                             except the security-control flags
   #   cost / usage reviews      Athena over the CUR, PromQL against AMP
   # Everything else (CloudFormation, IAM, secrets writes, shells on instances,
   # migrations through the bastion) needs the admin profile.
@@ -80,6 +81,9 @@ Resources:
       InlinePolicy:
         Version: "2012-10-17"
         Statement:
+          # The session must name a document this set allows (the port
+          # forward below); without the check, a session that names none
+          # opens the default shell.
           - Sid: TunnelThroughBastion
             Effect: Allow
             Action: ssm:StartSession
@@ -87,6 +91,8 @@ Resources:
             Condition:
               StringLike:
                 ssm:resourceTag/Name: robosystems-bastion-host-*
+              BoolIfExists:
+                ssm:SessionDocumentAccessCheck: "true"
 
           - Sid: PortForwardingDocumentOnly
             Effect: Allow
@@ -173,6 +179,20 @@ Resources:
             NotResource:
               - !Sub arn:${AWS::Partition}:secretsmanager:*:${AWS::AccountId}:secret:robosystems/*/postgres-??????
               - !Sub arn:${AWS::Partition}:secretsmanager:*:${AWS::AccountId}:secret:robosystems/*/admin-??????
+
+          # The flags that switch a security control off take the admin
+          # profile, whatever FlipFlagsAndTuning allows.
+          - Sid: NoSecurityControlFlags
+            Effect: Deny
+            Action:
+              - ssm:PutParameter
+              - ssm:DeleteParameter
+              - ssm:DeleteParameters
+            Resource:
+              - !Sub arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/robosystems/*/features/MFA_ENFORCEMENT_ENABLED
+              - !Sub arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/robosystems/*/features/SECURITY_AUDIT_ENABLED
+              - !Sub arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/robosystems/*/features/RATE_LIMIT_ENABLED
+              - !Sub arn:${AWS::Partition}:ssm:*:${AWS::AccountId}:parameter/robosystems/*/features/CAPTCHA_ENABLED
 
           - Sid: NoCustomerObjects
             Effect: Deny

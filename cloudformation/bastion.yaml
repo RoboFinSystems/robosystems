@@ -117,8 +117,12 @@ Resources:
                 Action:
                   - ec2:DescribeInstances
                   - ec2:DescribeTags
-                  - ec2:CreateTags
                 Resource: "*"
+              # The user data tags its root volume. Instance tags gate who may
+              # open sessions on an instance, so the bastion cannot write them.
+              - Effect: Allow
+                Action: ec2:CreateTags
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"
               - Effect: Allow
                 Action:
                   - ec2:StopInstances
