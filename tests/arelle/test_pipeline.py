@@ -80,7 +80,7 @@ class TestFacRoundTrip:
     assert not missing, f"Missing FAC elements: {missing}"
 
   def test_has_efs_trait_assignments(self, fac_package: TaxonomyPackage) -> None:
-    # FAC concepts carry rs:classifiedAs arcs pointing at
+    # FAC concepts carry rs:hasTrait arcs pointing at
     # elementsOfFinancialStatements identifiers.
     efs_assignments = [
       a

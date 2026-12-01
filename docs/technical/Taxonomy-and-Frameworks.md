@@ -57,7 +57,7 @@ Every JSON-LD seed in the library is written in one RDF vocabulary, `https://rob
 | --- | --- |
 | `ontology.ttl` | The declaration of every `rs:` class and property a package or a holon uses, each with a label and a definition. RDFS only: no axioms, nothing to reason over |
 | `context.jsonld` | The published `@context`, generated from the one in code (`robosystems/arelle/context.py`). Each package also inlines it |
-| `shapes.ttl` | SHACL shapes for framework packages: what an arc carries, and the retired ways of writing a relationship that no package may use |
+| `shapes.ttl` | SHACL shapes for framework packages: what a fact, a dimension and an arc carry, and no XBRL context syntax. xbrlkit keeps a verbatim copy |
 
 None of the three is loaded at runtime, so a test holds them to the code (`tests/taxonomy/test_ontology_declares_the_vocabulary.py`). It fails when a context, a shape, a package or a sample holon uses a term `ontology.ttl` does not declare, when the file declares a term nothing uses, when `context.jsonld` differs from the context in code, and when a package does not conform to `shapes.ttl`.
 

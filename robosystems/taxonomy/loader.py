@@ -105,18 +105,6 @@ ARC_PREDICATE_TO_ASSOC_TYPE: dict[str, tuple[str, str]] = {
     "definition",
     "https://robosystems.ai/seattle/cm/drules-arcroles/conceptArrangementPattern-requiresConcept",
   ),
-  f"{RS_NS}disclosureRequiresHypercube": (
-    "definition",
-    "https://robosystems.ai/seattle/cm/drules-arcroles/disclosure-requiresHypercube",
-  ),
-  f"{RS_NS}disclosureRequiresConcept": (
-    "definition",
-    "https://robosystems.ai/seattle/cm/drules-arcroles/disclosure-requiresConcept",
-  ),
-  f"{RS_NS}disclosureEquivalentTextblock": (
-    "equivalence",
-    "https://robosystems.ai/seattle/cm/drules-arcroles/disclosure-equivalentTextblock",
-  ),
   # Reporting Checklist
   f"{RS_NS}financialReportRequiresDisclosure": (
     "definition",
@@ -125,10 +113,6 @@ ARC_PREDICATE_TO_ASSOC_TYPE: dict[str, tuple[str, str]] = {
   f"{RS_NS}financialReportPossibleDisclosure": (
     "definition",
     "https://robosystems.ai/seattle/cm/drules-arcroles/financialReport-possibleDisclosure",
-  ),
-  f"{RS_NS}disclosureAllowedAlternativeDisclosure": (
-    "definition",
-    "https://robosystems.ai/seattle/cm/drules-arcroles/disclosure-allowedAlternativeDisclosure",
   ),
   # Reporting Styles
   f"{RS_NS}reportingStyleComposesDisclosure": (

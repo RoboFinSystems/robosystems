@@ -55,9 +55,8 @@ LINK = Namespace("http://www.xbrl.org/2003/linkbase#")
 OWL_DEPRECATED = URIRef("http://www.w3.org/2002/07/owl#deprecated")
 
 ONTOLOGY_FILES = ("ontology.ttl", "context.jsonld", "shapes.ttl")
-# `# 1. Taxonomy: ...` opens a part of ontology.ttl; the retired terms follow.
+# `# 1. Taxonomy: ...` opens a part of ontology.ttl.
 SECTION_HEADING = re.compile(r"^# (\d)\. ([A-Za-z]+)")
-RETIRED_HEADING = re.compile(r"^# Retired terms")
 TERM_SUBJECT = re.compile(r"^rs:([A-Za-z0-9]+) a ")
 
 
@@ -106,8 +105,6 @@ def _sections(ontology_text: str) -> dict[str, str]:
   for line in ontology_text.splitlines():
     if match := SECTION_HEADING.match(line):
       current = match.group(2)
-    elif RETIRED_HEADING.match(line):
-      current = "Retired"
     elif match := TERM_SUBJECT.match(line):
       placed[match.group(1)] = current
   return placed

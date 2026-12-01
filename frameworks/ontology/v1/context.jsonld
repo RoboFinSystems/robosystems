@@ -31,13 +31,6 @@
     "citation": {
       "@id": "https://robosystems.ai/vocab/citation"
     },
-    "classification": {
-      "@id": "https://robosystems.ai/vocab/classification"
-    },
-    "classifiedAs": {
-      "@id": "https://robosystems.ai/vocab/classifiedAs",
-      "@type": "@id"
-    },
     "cm": "https://github.com/seattlemethod/universal/cm#",
     "cm-roles": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/",
     "conceptArrangementPattern": {
@@ -67,22 +60,6 @@
     },
     "dimension": {
       "@id": "https://robosystems.ai/vocab/dimension",
-      "@type": "@id"
-    },
-    "disclosureAllowedAlternativeDisclosure": {
-      "@id": "https://robosystems.ai/vocab/disclosureAllowedAlternativeDisclosure",
-      "@type": "@id"
-    },
-    "disclosureEquivalentTextblock": {
-      "@id": "https://robosystems.ai/vocab/disclosureEquivalentTextblock",
-      "@type": "@id"
-    },
-    "disclosureRequiresConcept": {
-      "@id": "https://robosystems.ai/vocab/disclosureRequiresConcept",
-      "@type": "@id"
-    },
-    "disclosureRequiresHypercube": {
-      "@id": "https://robosystems.ai/vocab/disclosureRequiresHypercube",
       "@type": "@id"
     },
     "disclosures": "https://robosystems.ai/taxonomy/rs-gaap/disclosures/v1/",
@@ -189,10 +166,6 @@
     "order": {
       "@id": "link:order",
       "@type": "xsd:decimal"
-    },
-    "orphan2026": {
-      "@id": "https://robosystems.ai/vocab/orphan2026",
-      "@type": "xsd:boolean"
     },
     "owl": "http://www.w3.org/2002/07/owl#",
     "period": {
