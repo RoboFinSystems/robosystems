@@ -322,7 +322,9 @@ update_entity_op = _registrar.register(
     summary="Update Entity",
     description=(
       "Update an entity of the graph's reporting group. Only provided "
-      "(non-null) fields are updated. Omit `entity_id` to target the group "
+      "fields are updated; an explicit null clears a descriptive field "
+      "(legal name, identifiers, legal form, contact, address, industry) or "
+      "a membership date. Omit `entity_id` to target the group "
       "parent; name a subsidiary's id to edit it. `ownership_pct` is "
       "refused on the group parent (422), and `ticker` must stay unique in "
       "the graph (409). `consolidation_method` overrides the treatment the "

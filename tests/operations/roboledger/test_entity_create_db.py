@@ -770,3 +770,66 @@ class TestFiscalYearEnd:
   def test_create_and_update_no_longer_take_it(self):
     assert "fiscal_year_end" not in UpdateEntityRequest.model_fields
     assert "fiscal_year_end" not in CreateEntityRequest.model_fields
+
+
+class TestClearingAField:
+  """An explicit null clears a descriptive field; an omitted one is kept."""
+
+  VALUES = {
+    "legal_name": "Harbor Holdings, Inc.",
+    "cik": "0001234567",
+    "ticker": "HRBR",
+    "exchange": "NASDAQ",
+    "sic": "6770",
+    "sic_description": "Blank checks",
+    "category": "Non-accelerated Filer",
+    "state_of_incorporation": "DE",
+    "tax_id": "12-3456789",
+    "lei": "5493001KJTIIGC8Y1R12",
+    "entity_type": "corporation",
+    "phone": "555-0100",
+    "website": "https://harbor.example",
+    "address_line1": "100 Congress Ave",
+    "address_city": "Austin",
+    "address_state": "TX",
+    "address_postal_code": "78701",
+    "address_country": "US",
+  }
+
+  @pytest.mark.parametrize("field", sorted(VALUES))
+  def test_a_null_alone_clears_the_field_and_keeps_the_rest(self, two_entities, field):
+    session = two_entities.session
+    update_entity(session, UpdateEntityRequest(**self.VALUES), created_by="u")
+
+    cleared = update_entity(
+      session, UpdateEntityRequest(**{field: None}), created_by="u"
+    )
+
+    assert getattr(cleared, field) is None
+    for other, value in self.VALUES.items():
+      if other != field:
+        assert getattr(cleared, other) is not None, other
+
+  def test_every_field_an_update_takes_clears_but_the_named_few(self):
+    from robosystems.operations.roboledger.commands.entity import CLEARABLE_FIELDS
+
+    # The name is required; the group fields are each derived from the others.
+    takes_a_value = {
+      "entity_id",
+      "name",
+      "ownership_pct",
+      "consolidation_method",
+      "entity_role",
+    }
+    assert (
+      set(CLEARABLE_FIELDS) == set(UpdateEntityRequest.model_fields) - takes_a_value
+    )
+    assert set(CLEARABLE_FIELDS) - {"joined_on", "left_on", "industry"} == set(
+      self.VALUES
+    )
+
+  def test_the_name_cannot_be_cleared(self, two_entities):
+    with pytest.raises(ValueError):
+      update_entity(
+        two_entities.session, UpdateEntityRequest(name=None), created_by="u"
+      )
