@@ -24,10 +24,12 @@ def build_instructions(
   read_only: bool,
   authored_override: str | None = None,
   entities: Sequence[Mapping[str, Any]] | None = None,
+  parent_graph_id: str | None = None,
 ) -> str | None:
   """`authored_override` is used verbatim. None when there is nothing to say.
   `entities` is the ledger graph's reporting group (`mcp.entities`), named so
-  the session knows which books each `entity_id` means."""
+  the session knows which books each `entity_id` means. `parent_graph_id` is
+  set for a subgraph."""
   if authored_override and authored_override.strip():
     return authored_override.strip()
 
@@ -42,6 +44,21 @@ def build_instructions(
     header = (
       f"Connected to shared repository `{graph_id}` — curated, READ-ONLY data "
       "for analysis and exploration."
+    )
+  elif parent_graph_id:
+    # A subgraph serves none of its parent's ledger tools, but it can carry
+    # the parent's tables: never describe it as a bare custom graph.
+    header = (
+      f"Connected to subgraph `{graph_id}` of `{parent_graph_id}`: a workspace "
+      "with its own tables and rows. It may already hold tables you did not "
+      "add (a ledger graph's subgraph starts with the ledger's tables)"
+      + (
+        ", so read `get-graph-schema` before creating any."
+        if has("get-graph-schema")
+        else "."
+      )
+      + " A tool the parent serves and this subgraph does not runs on the "
+      "parent graph."
     )
   elif has_ledger:
     header = (

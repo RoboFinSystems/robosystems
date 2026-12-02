@@ -749,3 +749,26 @@ class TestTaxIdMasking:
       result = await call_tool("get-agent", {"id": "agt_1"})
 
     assert json.loads(result["text"])["agent"]["tax_id"] == expected
+
+
+@pytest.mark.unit
+class TestInstructionsHeader:
+  """The handshake text names a subgraph and its parent."""
+
+  @staticmethod
+  def _instructions(graph_id: str) -> str | None:
+    handler = Mock(graph_id=graph_id, mcp_tools=Mock(read_only=False))
+    tools = [{"name": "read-graph-cypher"}, {"name": "get-graph-schema"}]
+    return MCPHandler.get_instructions(handler, tools)
+
+  def test_a_subgraph_is_introduced_with_its_parent(self):
+    out = self._instructions("kg01234567890abcdef_dev")
+    assert out is not None
+    assert out.startswith(
+      "Connected to subgraph `kg01234567890abcdef_dev` of `kg01234567890abcdef`"
+    )
+
+  def test_a_main_graph_keeps_the_custom_graph_header(self):
+    out = self._instructions("kg01234567890abcdef")
+    assert out is not None
+    assert "custom property graph" in out

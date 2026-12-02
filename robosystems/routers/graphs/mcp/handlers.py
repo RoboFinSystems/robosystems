@@ -307,6 +307,13 @@ class MCPHandler:
 
       entities = ledger_entities(self.graph_id)
 
+    parent_graph_id = None
+    if not is_shared_repo:
+      from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
+
+      subgraph = parse_subgraph_id(self.graph_id)
+      parent_graph_id = subgraph.parent_graph_id if subgraph else None
+
     return build_instructions(
       graph_id=self.graph_id,
       tool_names=tool_names,
@@ -314,6 +321,7 @@ class MCPHandler:
       read_only=read_only,
       authored_override=authored_override,
       entities=entities,
+      parent_graph_id=parent_graph_id,
     )
 
   async def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
