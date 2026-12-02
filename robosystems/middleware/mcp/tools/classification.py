@@ -60,6 +60,12 @@ READ_ONLY_MCP_TOOLS: frozenset[str] = frozenset(
     "list-discharge-candidates",
     "list-bank-accounts",
     "list-reports",
+    "list-entities",
+    "list-industries",
+    "get-transaction",
+    "list-allocation-overrides",
+    "list-taxonomy-blocks",
+    "get-taxonomy-block",
     # Agent reads
     "get-agent",
     "list-agents",

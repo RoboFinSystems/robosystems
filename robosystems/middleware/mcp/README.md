@@ -106,8 +106,9 @@ The GraphQL pair requires `EXTENSIONS_GRAPHQL_ENABLED=true` **and**
 tools without a redeploy. A read that tool text names is a typed tool
 (Layer 2b), so the common reads never need GraphQL. The `/v1/mcp/roboledger`
 route serves the same tools as any tenant connection, less
-`ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS` (`tools/manager.py`): only what a chat client
-cannot use. `ROBOLEDGER_ROUTE` in `tools/route_profile.py` is the cut the
+`ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS` (`tools/manager.py`): what a chat client
+cannot use, and the GraphQL pair, since a directory lists named operations and
+the typed tools carry the route's reads. `ROBOLEDGER_ROUTE` in `tools/route_profile.py` is the cut the
 transport applies. No text the route serves may name a tool it withholds;
 `test_subgraph_tool_profile` checks every one.
 
@@ -201,6 +202,12 @@ delegates to `robosystems.operations.roboledger.{reads,commands}.*`.
 | `list-discharge-candidates` | `reads/ar_ap.list_discharge_candidates` |
 | `list-bank-accounts` | `reads/bank_accounts.list_bank_accounts` |
 | `list-reports` | `reads/reports.list_reports` |
+| `list-entities` | `reads/entity.list_entities` / `get_entity` |
+| `list-industries` | `reads/industries.list_industries` |
+| `get-transaction` | `reads/transactions.get_transaction` |
+| `list-allocation-overrides` | `reads/consolidation.allocation_overrides` / `allocation_share` |
+| `list-taxonomy-blocks` | `operations/taxonomy_block/reads.list_taxonomy_blocks` |
+| `get-taxonomy-block` | `operations/taxonomy_block/reads.get_taxonomy_block` |
 
 Tool names and ops-function names are deliberately *not* kept in lockstep — the
 tool name is the agent-facing contract and the function name is the kernel's,

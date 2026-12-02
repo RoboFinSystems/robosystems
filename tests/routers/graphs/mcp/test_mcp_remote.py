@@ -1141,8 +1141,8 @@ class TestTrialToolList:
 @pytest.mark.asyncio
 class TestRoboLedgerRouteParity:
   """The RoboLedger route runs what any tenant connection runs, less its
-  exclusions: an event block of a tenant's own kind, and the rule and GraphQL
-  tools, reach the operation there too."""
+  exclusions: an event block of a tenant's own kind, the rule tools and the
+  typed reads reach the operation there too."""
 
   async def _call(self, name, arguments):
     from robosystems.middleware.mcp.tools.route_profile import ROBOLEDGER_ROUTE
@@ -1177,7 +1177,7 @@ class TestRoboLedgerRouteParity:
       ("update-event-block", {"event_id": "evt_custom", "transition_to": "committed"}),
       ("create-event-handler", {"event_type": "consignment_shipped"}),
       ("execute-event-block", {"event_id": "evt_custom"}),
-      ("query-graphql", {"query": "{ entity { name } }"}),
+      ("list-entities", {}),
     ],
   )
   async def test_runs_on_the_route(self, tool, arguments):
@@ -1185,7 +1185,15 @@ class TestRoboLedgerRouteParity:
     assert body["result"]["isError"] is False
     execute.assert_awaited_once()
 
-  async def test_an_exclusion_is_still_refused(self):
-    body, execute = await self._call("write-graph-cypher", {"query": "RETURN 1"})
+  @pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+      ("write-graph-cypher", {"query": "RETURN 1"}),
+      ("query-graphql", {"query": "{ entity { name } }"}),
+      ("get-graphql-schema", {}),
+    ],
+  )
+  async def test_an_exclusion_is_still_refused(self, tool, arguments):
+    body, execute = await self._call(tool, arguments)
     assert body["result"]["isError"] is True
     execute.assert_not_awaited()

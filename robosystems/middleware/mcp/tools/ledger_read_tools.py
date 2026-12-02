@@ -1,7 +1,9 @@
 """Ledger reads that each answer one named question from the live ledger:
 the chart, the journal, transactions, trial balances, an account's register,
 reconciliations, the flows a line may carry, a month's classification
-outcomes, the open items a payment may settle, and the group's bank accounts.
+outcomes, the open items a payment may settle, the group's bank accounts, its
+entities, the industry classification, one transaction, and a member's
+allocation overrides.
 
 Each is the GraphQL field of the same name as a tool of its own, delegating
 to the operations function that field's resolver calls.
@@ -26,6 +28,11 @@ from robosystems.operations.roboledger.reads import bank_accounts as reads_bank_
 from robosystems.operations.roboledger.reads import (
   classification as reads_classification,
 )
+from robosystems.operations.roboledger.reads import (
+  consolidation as reads_consolidation,
+)
+from robosystems.operations.roboledger.reads import entity as reads_entity
+from robosystems.operations.roboledger.reads import industries as reads_industries
 from robosystems.operations.roboledger.reads import (
   journal_entries as reads_journal_entries,
 )
@@ -856,15 +863,278 @@ class ListReconciliationsTool:
       return _unexpected("list-reconciliations")
 
 
+class ListEntitiesTool:
+  """The graph's reporting group: every entity with its details."""
+
+  def __init__(self, graph_client):
+    self.client = graph_client
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "list-entities",
+      "description": """The entities of the graph's reporting group, by name: the group parent and every subsidiary, each with its legal details and its place in the group.
+
+**WHEN TO USE:**
+- "Which companies are in this group, and who owns how much of each?"
+- Before `update-entity`: read what an entity holds now
+- To find the `entity_id` another ledger tool takes
+
+**PARAMETERS:**
+- entity_id (optional): only that entity; omit for all of them
+- source (optional): only entities from one source system, e.g. `quickbooks`
+
+**RETURNS:**
+`entities`: each with `id`, `name`, legal name and form, identifiers, `industry`, contact and address fields, `fiscal_year_end`, and its place in the group: `parent_entity_id`, `ownership_pct`, `consolidation_method`, `entity_role`, `joined_on` and `left_on`. `total` counts them.
+
+**RELATED TOOLS:**
+- create-entity / update-entity — add a subsidiary or change an entity
+- list-industries — the ids `industry` takes""",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "description": "Only this entity, by id. Omit for every entity.",
+          },
+          "source": {
+            "type": "string",
+            "description": "Only entities from this source system, e.g. `quickbooks`.",
+          },
+        },
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> Any:
+    return await run_off_loop(self._execute_sync, arguments)
+
+  def _execute_sync(self, arguments: dict[str, Any]) -> Any:
+    entity_id = arguments.get("entity_id") or None
+    try:
+      with extensions_session(self.client.graph_id) as session:
+        if entity_id is not None:
+          one = reads_entity.get_entity(session, entity_id)
+          rows = [one] if one is not None else []
+        else:
+          rows = reads_entity.list_entities(
+            session, source=arguments.get("source") or None
+          )
+        return {
+          "entities": [row.model_dump(mode="json") for row in rows],
+          "total": len(rows),
+        }
+    except EntityNotInGraphError as exc:
+      return {"error": "entity_not_found", "message": str(exc)}
+    except SQLAlchemyError as exc:
+      return database_failure("list-entities", exc)
+    except Exception:
+      return _unexpected("list-entities")
+
+
+class ListIndustriesTool:
+  """The industry classification an entity's `industry` names a node of."""
+
+  def __init__(self, graph_client):
+    self.client = graph_client
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "list-industries",
+      "description": """The industry classification: every node an entity's `industry` can name, parents before children.
+
+**WHEN TO USE:**
+- Before `create-entity` or `update-entity` with `industry`: find the id to give
+- To read the name behind an entity's stored `industry` id
+
+**PARAMETERS:**
+- under (optional): only that node and the nodes below it, e.g. `technology` or `technology/software`; omit for the top-level sectors only
+- all (optional, default false): the whole classification, every level
+
+**RETURNS:**
+`industries`: each with `id` (the value `industry` takes), `parent_id`, `level`, `label`, `path` (the labels from the sector down) and `replaced_by` (set on a retired node, naming the id that took its place). `total` counts them.
+
+**RELATED TOOLS:**
+- list-entities — each entity's current `industry`""",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "under": {
+            "type": "string",
+            "description": "A node id; returns it and everything below it.",
+          },
+          "all": {"type": "boolean", "default": False},
+        },
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> Any:
+    return await run_off_loop(self._execute_sync, arguments)
+
+  def _execute_sync(self, arguments: dict[str, Any]) -> Any:
+    under = arguments.get("under") or None
+    if under is not None and not isinstance(under, str):
+      return _invalid("under must be an industry id")
+    try:
+      everything = bool(_optional_bool(arguments, "all"))
+    except ValueError as exc:
+      return _invalid(str(exc))
+    try:
+      with extensions_session(self.client.graph_id) as session:
+        rows = reads_industries.list_industries(session)
+    except SQLAlchemyError as exc:
+      return database_failure("list-industries", exc)
+    except Exception:
+      return _unexpected("list-industries")
+    if under is not None:
+      rows = [r for r in rows if r.id == under or r.id.startswith(f"{under}/")]
+    elif not everything:
+      rows = [r for r in rows if r.parent_id is None]
+    return {
+      "industries": [row.model_dump(mode="json") for row in rows],
+      "total": len(rows),
+    }
+
+
+class GetTransactionTool:
+  """One transaction with its entries and their lines."""
+
+  def __init__(self, graph_client):
+    self.client = graph_client
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "get-transaction",
+      "description": """One transaction with every journal entry it wrote and each entry's lines.
+
+**WHEN TO USE:**
+- After `list-transactions` or `get-account-register` names a transaction: read what it posted
+- "What did this invoice (bill, payment, deposit) do to the books?"
+
+**PARAMETERS:**
+- transaction_id (required): the transaction's id
+
+**RETURNS:**
+The transaction (`id`, `number`, `type`, `date`, `amount` in dollars, `currency`, `merchant_name`, `source` and `status`) with `entries`: each entry's id, posting date, type, status and memo, and its `line_items` with the account's id, code and name, `debit_amount` and `credit_amount`.
+
+**RELATED TOOLS:**
+- list-transactions — find a transaction
+- list-journal-entries — entries across transactions""",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "transaction_id": {
+            "type": "string",
+            "description": "The transaction's id.",
+          },
+        },
+        "required": ["transaction_id"],
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> Any:
+    return await run_off_loop(self._execute_sync, arguments)
+
+  def _execute_sync(self, arguments: dict[str, Any]) -> Any:
+    transaction_id = arguments.get("transaction_id")
+    if not isinstance(transaction_id, str) or not transaction_id:
+      return _invalid("transaction_id is required")
+    try:
+      with extensions_session(self.client.graph_id) as session:
+        response = reads_transactions.get_transaction(session, transaction_id)
+        if response is None:
+          return {
+            "error": "not_found",
+            "message": f"No transaction {transaction_id!r} in this graph",
+          }
+        return response.model_dump(mode="json")
+    except SQLAlchemyError as exc:
+      return database_failure("get-transaction", exc)
+    except Exception:
+      return _unexpected("get-transaction")
+
+
+class ListAllocationOverridesTool:
+  """A member's allocation overrides, and one month's share in full."""
+
+  def __init__(self, graph_client):
+    self.client = graph_client
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "list-allocation-overrides",
+      "description": """Every month a member's allocation override is set for, oldest first; with `period`, also that month's share in full: the pro-rata figure its ownership gives, the override if one is set, and the share the consolidating entries use.
+
+**WHEN TO USE:**
+- Before `set-allocation-override`: what is set already, and what pro-rata gives for the month
+- "Why is the outside owners' share of this subsidiary's result what it is?"
+
+**PARAMETERS:**
+- entity_id (required): the member
+- period (optional): a month, `YYYY-MM`, to also return its share
+
+**RETURNS:**
+`entity_id` and `overrides`: each month's `period` with the share set for it (`amount` in cents, or `percentage` of the month's result), its `basis` and `set_by`. With `period`, `share`: the month's pro-rata share, its override, and the share in use; null for an entity that is not a member consolidated in full that month.
+
+**RELATED TOOLS:**
+- set-allocation-override — set or clear a month's override
+- preview-consolidation-entries — the entries the share feeds""",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity_id": {"type": "string", "description": "The member, by id."},
+          "period": {
+            "type": "string",
+            "description": "A month, YYYY-MM, to also return its share.",
+          },
+        },
+        "required": ["entity_id"],
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> Any:
+    return await run_off_loop(self._execute_sync, arguments)
+
+  def _execute_sync(self, arguments: dict[str, Any]) -> Any:
+    entity_id = arguments.get("entity_id")
+    if not isinstance(entity_id, str) or not entity_id:
+      return _invalid("entity_id is required")
+    period = arguments.get("period") or None
+    if period is not None:
+      try:
+        parse_period(period if isinstance(period, str) else "")
+      except ValueError as exc:
+        return _invalid(str(exc))
+    try:
+      with extensions_session(self.client.graph_id) as session:
+        result = reads_consolidation.allocation_overrides(
+          session, entity_id=entity_id
+        ).model_dump(mode="json")
+        if period is not None:
+          share = reads_consolidation.allocation_share(
+            session, entity_id=entity_id, period=period
+          )
+          result["share"] = share.model_dump(mode="json") if share else None
+        return result
+    except EntityNotInGraphError as exc:
+      return {"error": "entity_not_found", "message": str(exc)}
+    except SQLAlchemyError as exc:
+      return database_failure("list-allocation-overrides", exc)
+    except Exception:
+      return _unexpected("list-allocation-overrides")
+
+
 __all__ = [
   "GetAccountRegisterTool",
   "GetClassificationStatsTool",
   "GetMappedTrialBalanceTool",
+  "GetTransactionTool",
   "GetTrialBalanceTool",
   "ListAccountsTool",
+  "ListAllocationOverridesTool",
   "ListBankAccountsTool",
   "ListDischargeCandidatesTool",
+  "ListEntitiesTool",
   "ListFlowCandidatesTool",
+  "ListIndustriesTool",
   "ListJournalEntriesTool",
   "ListReconciliationsTool",
   "ListTransactionsTool",
