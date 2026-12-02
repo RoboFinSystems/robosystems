@@ -119,6 +119,44 @@ class TestLedgerGraph:
     assert "`disclosures`" not in out
 
 
+class TestSubgraph:
+  def test_a_subgraph_is_named_with_its_parent(self) -> None:
+    out = build_instructions(
+      graph_id="kgPARENT_dev",
+      tool_names=_CORE | {"write-graph-cypher"},
+      is_shared_repo=False,
+      read_only=False,
+      parent_graph_id="kgPARENT",
+    )
+    assert out is not None
+    assert out.startswith("Connected to subgraph `kgPARENT_dev` of `kgPARENT`")
+    assert "custom property graph" not in out
+    assert "No financial schema" not in out
+    assert "read `get-graph-schema` before creating any" in out
+
+  def test_the_schema_tool_is_named_only_when_served(self) -> None:
+    out = build_instructions(
+      graph_id="kgPARENT_dev",
+      tool_names={"read-graph-cypher"},
+      is_shared_repo=False,
+      read_only=False,
+      parent_graph_id="kgPARENT",
+    )
+    assert out is not None
+    assert "get-graph-schema" not in out
+
+  def test_a_shared_repository_subgraph_keeps_its_own_header(self) -> None:
+    out = build_instructions(
+      graph_id="sec_historical",
+      tool_names=_CORE,
+      is_shared_repo=True,
+      read_only=True,
+      parent_graph_id="sec",
+    )
+    assert out is not None
+    assert "shared repository" in out
+
+
 class TestGenericGraph:
   def test_generic_header_and_no_ledger_routing(self) -> None:
     out = build_instructions(
