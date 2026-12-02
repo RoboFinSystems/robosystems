@@ -204,11 +204,9 @@ class TestRoboLedgerRouteToolProfile:
     ):
       assert tool in kept, tool
 
-  # The event-block design whole: rules a tenant writes, the event that runs
-  # them, and the GraphQL pair. One tool set on every route.
+  # The event-block design whole: rules a tenant writes and the event that
+  # runs them, on every route.
   _SERVED_ON_EVERY_ROUTE = (
-    "query-graphql",
-    "get-graphql-schema",
     "create-event-handler",
     "update-event-handler",
     "execute-event-block",
@@ -229,6 +227,12 @@ class TestRoboLedgerRouteToolProfile:
     "list-bank-accounts",
     "list-reports",
     "list-element-arcs",
+    "list-entities",
+    "list-industries",
+    "get-transaction",
+    "list-allocation-overrides",
+    "list-taxonomy-blocks",
+    "get-taxonomy-block",
   )
 
   @staticmethod
@@ -257,7 +261,18 @@ class TestRoboLedgerRouteToolProfile:
       if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text)
     )
 
-  def test_rule_event_and_graphql_tools_are_on_the_route(self, all_flags_on):
+  def test_free_form_graphql_stays_off_the_route(self, all_flags_on):
+    """A directory lists named operations: the route's reads are the typed
+    tools, and the GraphQL pair is served on the other routes only."""
+    real = {t["name"] for t in _tools_for(PARENT).get_tool_definitions_as_dict()}
+    route = {
+      t["name"] for t in self._route(_tools_for(PARENT).get_tool_definitions_as_dict())
+    }
+    for name in ("query-graphql", "get-graphql-schema"):
+      assert name in real, name
+      assert name not in route, name
+
+  def test_rule_and_event_tools_are_on_the_route(self, all_flags_on):
     real = {t["name"] for t in _tools_for(PARENT).get_tool_definitions_as_dict()}
     route = {
       t["name"] for t in self._route(_tools_for(PARENT).get_tool_definitions_as_dict())

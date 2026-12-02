@@ -105,6 +105,10 @@ GRAPH_BACKED_READ_TOOLS = frozenset(
 # default. Applied in `routers/graphs/mcp/remote.py`.
 ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS = frozenset(
   {
+    # A directory lists named operations; the route's reads are the typed
+    # tools. Free-form GraphQL stays on the per-graph and universal routes.
+    "query-graphql",
+    "get-graphql-schema",
     # Subgraph-only; a chat user cannot add a subgraph connector mid-conversation.
     "write-graph-cypher",
     "create-subgraph-node-table",
@@ -152,6 +156,12 @@ TYPED_READ_TOOL_NAMES: tuple[str, ...] = (
   "list-reports",
   "list-element-arcs",
   "search-library-elements",
+  "list-entities",
+  "list-industries",
+  "get-transaction",
+  "list-allocation-overrides",
+  "list-taxonomy-blocks",
+  "get-taxonomy-block",
 )
 
 
@@ -479,17 +489,26 @@ class GraphMCPTools:
         GetAccountRegisterTool,
         GetClassificationStatsTool,
         GetMappedTrialBalanceTool,
+        GetTransactionTool,
         GetTrialBalanceTool,
         ListAccountsTool,
+        ListAllocationOverridesTool,
         ListBankAccountsTool,
         ListDischargeCandidatesTool,
+        ListEntitiesTool,
         ListFlowCandidatesTool,
+        ListIndustriesTool,
         ListJournalEntriesTool,
         ListReconciliationsTool,
         ListTransactionsTool,
       )
       from .report_tools import ListReportsTool
-      from .taxonomy_tools import ListElementArcsTool, SearchLibraryElementsTool
+      from .taxonomy_tools import (
+        GetTaxonomyBlockTool,
+        ListElementArcsTool,
+        ListTaxonomyBlocksTool,
+        SearchLibraryElementsTool,
+      )
 
       built = {
         tool.get_tool_definition()["name"]: tool
@@ -508,6 +527,12 @@ class GraphMCPTools:
           ListBankAccountsTool(graph_client),
           ListReportsTool(graph_client),
           ListElementArcsTool(graph_client),
+          ListEntitiesTool(graph_client),
+          ListIndustriesTool(graph_client),
+          GetTransactionTool(graph_client),
+          ListAllocationOverridesTool(graph_client),
+          ListTaxonomyBlocksTool(graph_client),
+          GetTaxonomyBlockTool(graph_client),
         )
       }
       # A name missing from either side fails here, not on a client's call.

@@ -32,6 +32,7 @@ from robosystems.operations.roboledger.reads.taxonomies import (
   list_unmapped_elements,
   suggest_mapping_candidates,
 )
+from robosystems.operations.taxonomy_block import reads as taxonomy_block_reads
 from robosystems.operations.taxonomy_block.coa_mappings import mapping_owner_id
 from robosystems.operations.taxonomy_block.immutability import ProtectedFactsError
 
@@ -443,6 +444,187 @@ class ListElementArcsTool:
       return database_failure("list-element-arcs", exc)
     except Exception:
       return unexpected("list-element-arcs")
+
+
+# The parts of a taxonomy block envelope that grow with the taxonomy.
+_BLOCK_SECTIONS = ("elements", "structures", "associations", "rules")
+_BLOCK_PAGE_DEFAULT = 200
+_BLOCK_PAGE_MAX = 1000
+
+
+class ListTaxonomyBlocksTool:
+  """The graph's taxonomy blocks, each as a summary row."""
+
+  def __init__(self, graph_client):
+    self.client = graph_client
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "list-taxonomy-blocks",
+      "description": """List the taxonomy blocks this graph can read: its own charts of accounts and custom taxonomies first, then the library's reporting standards. One summary row each; `get-taxonomy-block` reads one in full.
+
+**WHEN TO USE:**
+- Before `update-taxonomy-block`: find the block's id
+- "Which charts and taxonomies does this company have?"
+
+**PARAMETERS:**
+- taxonomy_type (optional): one registered type, e.g. `chart_of_accounts`
+- parent_taxonomy_id (optional): only extensions of that library taxonomy
+- category (optional): `Chart`, `Reporting`, `Library`, `Custom` or `Close`
+- limit (optional, default 50) / offset (optional)
+
+**RETURNS:**
+`blocks`: each with `id`, `name`, `taxonomy_type`, `display_name`, `category`, its parent taxonomy, `version`, `standard`, `is_locked`, and `element_count`, `structure_count` and `association_count`. `total` counts the rows returned.
+
+**RELATED TOOLS:**
+- get-taxonomy-block — one block's elements, structures, associations and rules
+- create-taxonomy-block / update-taxonomy-block — author or change one""",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taxonomy_type": {
+            "type": "string",
+            "description": "One registered type, e.g. `chart_of_accounts`.",
+          },
+          "parent_taxonomy_id": {
+            "type": "string",
+            "description": "Only extensions of this library taxonomy.",
+          },
+          "category": {
+            "type": "string",
+            "enum": ["Chart", "Reporting", "Library", "Custom", "Close"],
+          },
+          "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50},
+          "offset": {"type": "integer", "minimum": 0, "default": 0},
+        },
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> Any:
+    return await run_off_loop(self._execute_sync, arguments)
+
+  def _execute_sync(self, arguments: dict[str, Any]) -> Any:
+    try:
+      limit = bounded_int(arguments, "limit", default=50, low=1, high=200)
+      offset = bounded_int(arguments, "offset", default=0, low=0, high=1_000_000)
+    except ValueError as exc:
+      return invalid(str(exc))
+    try:
+      with extensions_session(self.client.graph_id) as session:
+        rows = taxonomy_block_reads.list_taxonomy_blocks(
+          session,
+          taxonomy_type=arguments.get("taxonomy_type") or None,
+          parent_taxonomy_id=arguments.get("parent_taxonomy_id") or None,
+          category=arguments.get("category") or None,
+          limit=limit,
+          offset=offset,
+        )
+        blocks = [
+          row.model_dump(
+            mode="json", exclude={*_BLOCK_SECTIONS, "verification_results"}
+          )
+          for row in rows
+        ]
+        return {"blocks": blocks, "total": len(blocks)}
+    except ValueError as exc:
+      return invalid(str(exc))
+    except SQLAlchemyError as exc:
+      return database_failure("list-taxonomy-blocks", exc)
+    except Exception:
+      return unexpected("list-taxonomy-blocks")
+
+
+class GetTaxonomyBlockTool:
+  """One taxonomy block, its growing parts a page at a time."""
+
+  def __init__(self, graph_client):
+    self.client = graph_client
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "get-taxonomy-block",
+      "description": """Read one taxonomy block: a chart of accounts, a custom taxonomy or a reporting standard, with its elements, structures, associations and rules.
+
+**WHEN TO USE:**
+- Before `update-taxonomy-block`: the ids of the elements, structures, associations and rules a change names
+- To read a chart of accounts or a custom taxonomy as authored
+
+**PARAMETERS:**
+- id (required): the taxonomy block's id, from `list-taxonomy-blocks`
+- sections (optional): which of `elements`, `structures`, `associations`, `rules` to return; omit for all four
+- limit (optional, default 200) / offset (optional): a page of each returned section. A reporting standard holds thousands of elements: page through it, or use `search-library-elements` to find a concept
+
+**RETURNS:**
+The block's `id`, `name`, `taxonomy_type`, `display_name`, `category`, parent taxonomy, `version`, `standard`, `is_locked` and the three counts, then each requested section as a list. `truncated` names every section with more rows past this page.
+
+**RELATED TOOLS:**
+- list-taxonomy-blocks — find a block
+- search-library-elements — find one concept without reading a whole taxonomy""",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The taxonomy block's id."},
+          "sections": {
+            "type": "array",
+            "items": {"type": "string", "enum": list(_BLOCK_SECTIONS)},
+            "description": "The sections to return. Omit for all four.",
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": _BLOCK_PAGE_MAX,
+            "default": _BLOCK_PAGE_DEFAULT,
+          },
+          "offset": {"type": "integer", "minimum": 0, "default": 0},
+        },
+        "required": ["id"],
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> Any:
+    return await run_off_loop(self._execute_sync, arguments)
+
+  def _execute_sync(self, arguments: dict[str, Any]) -> Any:
+    block_id = arguments.get("id")
+    if not isinstance(block_id, str) or not block_id:
+      return invalid("id is required")
+    sections = arguments.get("sections")
+    if sections is None:
+      sections = list(_BLOCK_SECTIONS)
+    elif not isinstance(sections, list) or any(
+      name not in _BLOCK_SECTIONS for name in sections
+    ):
+      return invalid(f"sections must be a list drawn from {list(_BLOCK_SECTIONS)}")
+    try:
+      limit = bounded_int(
+        arguments, "limit", default=_BLOCK_PAGE_DEFAULT, low=1, high=_BLOCK_PAGE_MAX
+      )
+      offset = bounded_int(arguments, "offset", default=0, low=0, high=1_000_000)
+    except ValueError as exc:
+      return invalid(str(exc))
+    try:
+      with extensions_session(self.client.graph_id) as session:
+        envelope = taxonomy_block_reads.get_taxonomy_block(session, block_id)
+        if envelope is None:
+          return {
+            "error": "not_found",
+            "message": f"No taxonomy block {block_id!r} in this graph",
+          }
+        result = envelope.model_dump(mode="json")
+    except SQLAlchemyError as exc:
+      return database_failure("get-taxonomy-block", exc)
+    except Exception:
+      return unexpected("get-taxonomy-block")
+    truncated = []
+    for name in _BLOCK_SECTIONS:
+      rows = result.pop(name)
+      if name not in sections:
+        continue
+      result[name] = rows[offset : offset + limit]
+      if len(rows) > offset + limit:
+        truncated.append(name)
+    result["truncated"] = truncated
+    return result
 
 
 def _brief(element: Any) -> dict[str, Any]:

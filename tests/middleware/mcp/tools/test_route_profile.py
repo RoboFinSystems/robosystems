@@ -51,18 +51,24 @@ class TestRouteProfile:
       "update-event-block",
       "create-event-handler",
       "execute-event-block",
-      "query-graphql",
     ],
   )
   def test_the_event_block_design_is_served_whole(self, name):
     assert not ROBOLEDGER_ROUTE.withholds(name)
+
+  @pytest.mark.parametrize("name", ["query-graphql", "get-graphql-schema"])
+  def test_free_form_graphql_is_withheld(self, name):
+    assert ROBOLEDGER_ROUTE.withholds(name)
+    assert not UNIVERSAL_ROUTE.withholds(name)
 
   def test_served_tools_are_the_definitions_unchanged(self):
     tools = _tools()
     before = copy.deepcopy(tools)
     served = ROBOLEDGER_ROUTE.serve(tools)
     assert tools == before
-    assert served == [t for t in before if t["name"] != "write-graph-cypher"]
+    assert served == [
+      t for t in before if t["name"] not in {"write-graph-cypher", "query-graphql"}
+    ]
 
   def test_also_excluded_adds_to_the_route_s_own(self):
     served = ROBOLEDGER_ROUTE.serve(_tools(), frozenset({"query-graphql"}))

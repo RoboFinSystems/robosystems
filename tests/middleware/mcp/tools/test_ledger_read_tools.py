@@ -19,18 +19,24 @@ from robosystems.middleware.mcp.tools.ledger_read_tools import (
   GetAccountRegisterTool,
   GetClassificationStatsTool,
   GetMappedTrialBalanceTool,
+  GetTransactionTool,
   GetTrialBalanceTool,
   ListAccountsTool,
+  ListAllocationOverridesTool,
   ListBankAccountsTool,
   ListDischargeCandidatesTool,
+  ListEntitiesTool,
   ListFlowCandidatesTool,
+  ListIndustriesTool,
   ListJournalEntriesTool,
   ListReconciliationsTool,
   ListTransactionsTool,
 )
 from robosystems.middleware.mcp.tools.report_tools import ListReportsTool
 from robosystems.middleware.mcp.tools.taxonomy_tools import (
+  GetTaxonomyBlockTool,
   ListElementArcsTool,
+  ListTaxonomyBlocksTool,
   SearchLibraryElementsTool,
 )
 from robosystems.models.api.common import PaginationInfo
@@ -52,7 +58,16 @@ from robosystems.models.api.extensions.bank_accounts import (
   BankAccountListResponse,
   BankAccountResponse,
 )
+from robosystems.models.api.extensions.consolidation import (
+  AllocationOverrideListResponse,
+  AllocationOverrideRecord,
+  AllocationShareResponse,
+)
 from robosystems.models.api.extensions.dimensions import LineDimension
+from robosystems.models.api.extensions.entity import (
+  IndustryResponse,
+  LedgerEntityResponse,
+)
 from robosystems.models.api.extensions.reconciliations import (
   ReconciliationListResponse,
   ReconciliationSummary,
@@ -69,9 +84,11 @@ from robosystems.models.api.extensions.taxonomies import (
   MappedTrialBalanceRow,
 )
 from robosystems.models.api.extensions.transactions import (
+  LedgerEntryResponse,
   LedgerJournalEntryListResponse,
   LedgerJournalEntryResponse,
   LedgerLineItemResponse,
+  LedgerTransactionDetailResponse,
   LedgerTransactionListResponse,
   LedgerTransactionSummaryResponse,
 )
@@ -82,6 +99,11 @@ from robosystems.models.api.extensions.trial_balance import (
 from robosystems.models.api.library import (
   LibraryElementArcResponse,
   LibraryElementResponse,
+)
+from robosystems.models.api.taxonomy_block import (
+  TaxonomyBlockElement,
+  TaxonomyBlockEnvelope,
+  TaxonomyBlockStructure,
 )
 from robosystems.operations.roboledger.entity_scope import EntityNotInGraphError
 
@@ -1072,12 +1094,365 @@ class TestTheLedgerAsItStands:
       (ListReconciliationsTool, {"period": "2026-9"}, "Invalid period format"),
       (SearchLibraryElementsTool, {"query": "cash", "limit": 501}, "between 1 and 500"),
       (SearchLibraryElementsTool, {"query": "  "}, "query is required"),
+      (GetTransactionTool, {}, "transaction_id is required"),
+      (ListAllocationOverridesTool, {}, "entity_id is required"),
+      (
+        ListAllocationOverridesTool,
+        {"entity_id": "ent_s", "period": "2026-9"},
+        "Invalid period format",
+      ),
+      (ListIndustriesTool, {"all": "yes"}, "all must be true or false"),
+      (ListTaxonomyBlocksTool, {"limit": 201}, "limit must be between 1 and 200"),
+      (GetTaxonomyBlockTool, {}, "id is required"),
+      (GetTaxonomyBlockTool, {"id": "tax_coa", "sections": ["facts"]}, "sections"),
     ],
   )
   def test_bad_arguments_are_named(self, tool_class, arguments, message):
     result = tool_class(_client())._execute_sync(arguments)
     assert result["error"] == "invalid_arguments"
     assert message in result["message"]
+
+
+_BLOCK_READS = "robosystems.operations.taxonomy_block.reads"
+_BLOCK_FIELDS = "robosystems.graphql.resolvers.taxonomy_block"
+
+_ENTITIES = [
+  LedgerEntityResponse(
+    id="ent_p",
+    name="Driftline Holdings",
+    legal_name="Driftline Holdings LLC",
+    industry="consumer/food-and-beverage",
+    is_parent=True,
+    source="native",
+  ),
+  LedgerEntityResponse(
+    id="ent_s",
+    name="Driftline Cafe",
+    parent_entity_id="ent_p",
+    ownership_pct=80.0,
+    consolidation_method="full",
+    source="quickbooks",
+  ),
+]
+
+
+@pytest.mark.unit
+class TestListEntities:
+  def test_answers_what_the_field_answers(self):
+    with (
+      _sessions() as session,
+      patch(f"{_READS}.entity.list_entities", return_value=_ENTITIES) as read,
+    ):
+      field = _graphql(f"{{ entities {{ {_selection('LedgerEntity')} }} }}")["entities"]
+      tool = ListEntitiesTool(_client())._execute_sync({})
+
+    _assert_answers(_snake(field), tool["entities"])
+    assert tool["total"] == 2
+    assert read.call_args.args == (session,)
+    assert read.call_args.kwargs == {"source": None}
+
+  def test_one_entity_by_id(self):
+    with (
+      _sessions() as session,
+      patch(f"{_READS}.entity.get_entity", return_value=_ENTITIES[1]) as read,
+    ):
+      tool = ListEntitiesTool(_client())._execute_sync({"entity_id": "ent_s"})
+
+    assert [row["id"] for row in tool["entities"]] == ["ent_s"]
+    assert read.call_args.args == (session, "ent_s")
+
+  def test_an_entity_of_another_graph_is_named(self):
+    with (
+      _sessions(),
+      patch(
+        f"{_READS}.entity.get_entity",
+        side_effect=EntityNotInGraphError("ent_x is not an entity of this graph"),
+      ),
+    ):
+      tool = ListEntitiesTool(_client())._execute_sync({"entity_id": "ent_x"})
+    assert tool["error"] == "entity_not_found"
+
+
+_INDUSTRIES = [
+  IndustryResponse(
+    id="technology",
+    parent_id=None,
+    level="sector",
+    carried=False,
+    label="Technology",
+    path=["Technology"],
+  ),
+  IndustryResponse(
+    id="technology/software",
+    parent_id="technology",
+    level="subsector",
+    carried=False,
+    label="Software",
+    path=["Technology", "Software"],
+  ),
+  IndustryResponse(
+    id="health-care",
+    parent_id=None,
+    level="sector",
+    carried=False,
+    label="Health Care",
+    path=["Health Care"],
+  ),
+]
+
+
+@pytest.mark.unit
+class TestListIndustries:
+  def _run(self, arguments):
+    with (
+      _sessions(),
+      patch(f"{_READS}.industries.list_industries", return_value=_INDUSTRIES),
+    ):
+      return ListIndustriesTool(_client())._execute_sync(arguments)
+
+  def test_all_answers_what_the_field_answers(self):
+    with (
+      _sessions(),
+      patch(f"{_READS}.industries.list_industries", return_value=_INDUSTRIES),
+    ):
+      field = _graphql(f"{{ industries {{ {_selection('Industry')} }} }}")["industries"]
+      tool = ListIndustriesTool(_client())._execute_sync({"all": True})
+    _assert_answers(_snake(field), tool["industries"])
+
+  def test_the_default_is_the_sectors(self):
+    tool = self._run({})
+    assert [row["id"] for row in tool["industries"]] == ["technology", "health-care"]
+
+  def test_an_unknown_under_is_refused(self):
+    tool = self._run({"under": "technology/sofware"})
+    assert tool["error"] == "invalid_arguments"
+    assert "technology/sofware" in tool["message"]
+
+  def test_under_and_all_together_are_refused(self):
+    tool = self._run({"under": "technology", "all": True})
+    assert tool == {
+      "error": "invalid_arguments",
+      "message": "give under or all, not both",
+    }
+
+  def test_under_takes_a_node_and_what_is_below_it(self):
+    tool = self._run({"under": "technology"})
+    assert [row["id"] for row in tool["industries"]] == [
+      "technology",
+      "technology/software",
+    ]
+
+
+_TRANSACTION = LedgerTransactionDetailResponse(
+  id="txn_1",
+  number="INV-1001",
+  type="invoice",
+  amount=1200.0,
+  currency="USD",
+  date=date(2026, 9, 3),
+  merchant_name="Harbor Roasters",
+  source="quickbooks",
+  status="posted",
+  entries=[
+    LedgerEntryResponse(
+      id="je_1",
+      type="standard",
+      posting_date=date(2026, 9, 3),
+      status="posted",
+      line_items=[
+        LedgerLineItemResponse(
+          id="li_1",
+          account_id="el_ar",
+          account_name="Accounts Receivable",
+          account_code="1200",
+          debit_amount=1200.0,
+          credit_amount=0.0,
+          line_order=0,
+        ),
+        LedgerLineItemResponse(
+          id="li_2",
+          account_id="el_rev",
+          account_name="Sales",
+          account_code="4000",
+          debit_amount=0.0,
+          credit_amount=1200.0,
+          line_order=1,
+        ),
+      ],
+    )
+  ],
+)
+
+
+@pytest.mark.unit
+class TestGetTransaction:
+  def test_answers_what_the_field_answers(self):
+    with (
+      _sessions() as session,
+      patch(
+        f"{_READS}.transactions.get_transaction", return_value=_TRANSACTION
+      ) as read,
+    ):
+      field = _graphql(
+        '{ transaction(transactionId: "txn_1") '
+        f"{{ {_selection('LedgerTransactionDetail')} }} }}"
+      )["transaction"]
+      tool = GetTransactionTool(_client())._execute_sync({"transaction_id": "txn_1"})
+
+    _assert_answers(_snake(field), tool)
+    assert read.call_args.args == (session, "txn_1")
+
+  def test_a_missing_transaction_is_not_found(self):
+    with (
+      _sessions(),
+      patch(f"{_READS}.transactions.get_transaction", return_value=None),
+    ):
+      tool = GetTransactionTool(_client())._execute_sync({"transaction_id": "txn_x"})
+    assert tool["error"] == "not_found"
+
+
+_OVERRIDES = AllocationOverrideListResponse(
+  entity_id="ent_s",
+  overrides=[
+    AllocationOverrideRecord(
+      period="2026-08", percentage=25.0, basis="Preferred return", set_by="usr_1"
+    )
+  ],
+)
+_SHARE = AllocationShareResponse(
+  entity_id="ent_s",
+  entity_name="Driftline Cafe",
+  period="2026-08",
+  consolidation_method="full",
+  ownership_pct=80.0,
+  outside_pct=20.0,
+  month_result=100_000,
+  pro_rata_amount=20_000,
+  override=_OVERRIDES.overrides[0],
+  effective_amount=25_000,
+)
+
+
+@pytest.mark.unit
+class TestListAllocationOverrides:
+  def test_answers_what_the_fields_answer(self):
+    with (
+      _sessions() as session,
+      patch(
+        f"{_READS}.consolidation.allocation_overrides", return_value=_OVERRIDES
+      ) as overrides,
+      patch(f"{_READS}.consolidation.allocation_share", return_value=_SHARE) as share,
+    ):
+      field = _graphql(
+        '{ allocationOverrides(entityId: "ent_s") '
+        f"{{ {_selection('AllocationOverrideList')} }} "
+        'allocationShare(entityId: "ent_s", period: "2026-08") '
+        f"{{ {_selection('AllocationShare')} }} }}"
+      )
+      tool = ListAllocationOverridesTool(_client())._execute_sync(
+        {"entity_id": "ent_s", "period": "2026-08"}
+      )
+
+    _assert_answers(_snake(field["allocationOverrides"]), tool)
+    _assert_answers(_snake(field["allocationShare"]), tool["share"])
+    assert overrides.call_args.args == (session,)
+    assert share.call_args.kwargs == {"entity_id": "ent_s", "period": "2026-08"}
+
+  def test_without_a_period_no_share_is_read(self):
+    with (
+      _sessions(),
+      patch(f"{_READS}.consolidation.allocation_overrides", return_value=_OVERRIDES),
+      patch(f"{_READS}.consolidation.allocation_share") as share,
+    ):
+      tool = ListAllocationOverridesTool(_client())._execute_sync(
+        {"entity_id": "ent_s"}
+      )
+    assert "share" not in tool
+    share.assert_not_called()
+
+
+def _block(elements: int = 3) -> TaxonomyBlockEnvelope:
+  return TaxonomyBlockEnvelope(
+    id="tax_coa",
+    name="Driftline chart",
+    taxonomy_type="chart_of_accounts",
+    display_name="Chart of Accounts",
+    category="Chart",
+    elements=[
+      TaxonomyBlockElement(id=f"el_{n}", name=f"Account {n}", origin="tenant")
+      for n in range(elements)
+    ],
+    structures=[
+      TaxonomyBlockStructure(id="str_1", name="Chart", block_type="chart_of_accounts")
+    ],
+    element_count=elements,
+    structure_count=1,
+  )
+
+
+@pytest.mark.unit
+class TestTaxonomyBlocks:
+  def test_the_list_answers_the_field_without_the_atoms(self):
+    with (
+      _sessions() as session,
+      patch(f"{_BLOCK_FIELDS}.list_taxonomy_blocks", return_value=[_block()]),
+      patch(f"{_BLOCK_READS}.list_taxonomy_blocks", return_value=[_block()]) as read,
+    ):
+      field = _graphql(
+        "{ taxonomyBlocks { id name taxonomyType displayName category "
+        "isLocked elementCount structureCount associationCount } }"
+      )["taxonomyBlocks"]
+      tool = ListTaxonomyBlocksTool(_client())._execute_sync(
+        {"taxonomy_type": "chart_of_accounts"}
+      )
+
+    _assert_answers(_snake(field), tool["blocks"])
+    assert "elements" not in tool["blocks"][0]
+    assert read.call_args.args == (session,)
+    assert read.call_args.kwargs == {
+      "taxonomy_type": "chart_of_accounts",
+      "parent_taxonomy_id": None,
+      "category": None,
+      "limit": 50,
+      "offset": 0,
+    }
+
+  def test_one_block_answers_the_field(self):
+    with (
+      _sessions() as session,
+      patch(f"{_BLOCK_FIELDS}.get_taxonomy_block", return_value=_block()),
+      patch(f"{_BLOCK_READS}.get_taxonomy_block", return_value=_block()) as read,
+    ):
+      field = _graphql(
+        f'{{ taxonomyBlock(id: "tax_coa") {{ {_selection("TaxonomyBlock")} }} }}'
+      )["taxonomyBlock"]
+      tool = GetTaxonomyBlockTool(_client())._execute_sync({"id": "tax_coa"})
+
+    _assert_answers(_snake(field), tool)
+    assert tool["truncated"] == []
+    assert read.call_args.args == (session, "tax_coa")
+
+  def test_a_long_section_comes_a_page_at_a_time(self):
+    with (
+      _sessions(),
+      patch(f"{_BLOCK_READS}.get_taxonomy_block", return_value=_block(elements=5)),
+    ):
+      tool = GetTaxonomyBlockTool(_client())._execute_sync(
+        {"id": "tax_coa", "sections": ["elements"], "limit": 2, "offset": 2}
+      )
+
+    assert [row["id"] for row in tool["elements"]] == ["el_2", "el_3"]
+    assert tool["truncated"] == ["elements"]
+    assert tool["element_count"] == 5
+    assert "structures" not in tool
+
+  def test_a_missing_block_is_not_found(self):
+    with (
+      _sessions(),
+      patch(f"{_BLOCK_READS}.get_taxonomy_block", return_value=None),
+    ):
+      tool = GetTaxonomyBlockTool(_client())._execute_sync({"id": "tax_x"})
+    assert tool["error"] == "not_found"
 
 
 _TOOLS_UNDER_TEST = (
@@ -1095,6 +1470,12 @@ _TOOLS_UNDER_TEST = (
   ListBankAccountsTool,
   ListReportsTool,
   ListElementArcsTool,
+  ListEntitiesTool,
+  ListIndustriesTool,
+  GetTransactionTool,
+  ListAllocationOverridesTool,
+  ListTaxonomyBlocksTool,
+  GetTaxonomyBlockTool,
 )
 
 
@@ -1209,6 +1590,20 @@ class TestFaultsAndBounds:
         "robosystems.operations.library.reads.search_elements",
         {"query": "cash"},
       ),
+      (ListEntitiesTool, f"{_READS}.entity.list_entities", {}),
+      (ListIndustriesTool, f"{_READS}.industries.list_industries", {}),
+      (
+        GetTransactionTool,
+        f"{_READS}.transactions.get_transaction",
+        {"transaction_id": "txn_1"},
+      ),
+      (
+        ListAllocationOverridesTool,
+        f"{_READS}.consolidation.allocation_overrides",
+        {"entity_id": "ent_s"},
+      ),
+      (ListTaxonomyBlocksTool, f"{_BLOCK_READS}.list_taxonomy_blocks", {}),
+      (GetTaxonomyBlockTool, f"{_BLOCK_READS}.get_taxonomy_block", {"id": "tax_coa"}),
     ],
   )
   def test_an_unexpected_fault_answers_a_fixed_message(

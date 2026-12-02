@@ -3,7 +3,8 @@
 The universal and per-graph routes serve every tool as it is. The
 `/v1/mcp/roboledger` route serves the same tools, less
 `ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS`: what a chat client cannot use, such as
-subgraph and workspace administration.
+subgraph and workspace administration, and free-form GraphQL, whose reads the
+route serves as named tools.
 """
 
 from __future__ import annotations

@@ -221,8 +221,8 @@ class UpdateEntityRequest(BaseModel):
   industry: str | None = Field(
     None,
     description=(
-      "Industry, as an id from the industry classification (the `industries` "
-      "GraphQL field), at any level: `technology`, `health-care/biotechnology`, "
+      "Industry, as an id from the industry classification (`list-industries` "
+      "over MCP, the `industries` GraphQL field), at any level: `technology`, `health-care/biotechnology`, "
       "`technology/software/application/payroll-and-hcm`. An unknown value is "
       "refused with the closest ids."
     ),
@@ -396,8 +396,8 @@ class CreateEntityRequest(BaseModel):
   industry: str | None = Field(
     None,
     description=(
-      "Industry, as an id from the industry classification (the `industries` "
-      "GraphQL field), at any level: `technology`, `health-care/biotechnology`, "
+      "Industry, as an id from the industry classification (`list-industries` "
+      "over MCP, the `industries` GraphQL field), at any level: `technology`, `health-care/biotechnology`, "
       "`technology/software/application/payroll-and-hcm`. An unknown value is "
       "refused with the closest ids."
     ),
