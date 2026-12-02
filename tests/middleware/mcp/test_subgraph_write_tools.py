@@ -40,6 +40,21 @@ def mock_parent_client():
   return client
 
 
+def _graph_tables(*names):
+  """The Graph API client start_import reads the table list through."""
+  from unittest.mock import patch
+
+  client = MagicMock()
+  client.get_schema = AsyncMock(
+    return_value=[{"name": name, "type": "NODE"} for name in names]
+  )
+  client.close = AsyncMock()
+  return patch(
+    "robosystems.graph_api.client.factory.GraphClientFactory.create_client",
+    AsyncMock(return_value=client),
+  )
+
+
 class TestValidateSubgraphContext:
   """Tests for subgraph-only enforcement."""
 
@@ -626,9 +641,11 @@ class TestTableImportTools:
     )
 
     mock_subgraph_client.user = MagicMock(id="user_1")
-    mock_subgraph_client.execute_query = AsyncMock(return_value=[{"name": "Person"}])
-    with patch(
-      "robosystems.operations.uploads.presign_upload", return_value="https://put"
+    with (
+      _graph_tables("Person"),
+      patch(
+        "robosystems.operations.uploads.presign_upload", return_value="https://put"
+      ),
     ):
       result = await CreateTableImportTool(mock_subgraph_client).execute(
         {"tables": ["Person"]}
@@ -647,8 +664,10 @@ class TestTableImportTools:
     )
 
     mock_subgraph_client.user = MagicMock(id="user_1")
-    mock_subgraph_client.execute_query = AsyncMock(return_value=[{"name": "Person"}])
-    with patch("robosystems.operations.uploads.presign_upload") as presign:
+    with (
+      _graph_tables("Person"),
+      patch("robosystems.operations.uploads.presign_upload") as presign,
+    ):
       result = await CreateTableImportTool(mock_subgraph_client).execute(
         {"tables": ["Person", "Widget"]}
       )

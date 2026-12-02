@@ -99,7 +99,7 @@ def begin_import(
   if unknown:
     raise SubgraphImportError(
       f"No table named {', '.join(unknown)} in this graph. Create it first "
-      "with add-node-table or add-relationship-table."
+      "with the subgraph's add-node-table or add-relationship-table MCP tool."
     )
   import_id = str(uuid.uuid4())
   uploads = [
@@ -121,6 +121,30 @@ def begin_import(
     "max_file_mb": MAX_FILE_SIZE_MB,
     "uploads": uploads,
   }
+
+
+async def start_import(
+  *, graph_id: str, user_id: str, tables: list[str]
+) -> dict[str, Any]:
+  """begin_import against the graph's own table list, read from the graph."""
+  from robosystems.graph_api.client.factory import GraphClientFactory
+
+  _check_table_names(tables)
+  client = await GraphClientFactory.create_client(
+    graph_id=graph_id, operation_type="read"
+  )
+  # Unbound, get_schema reads `sec`; see _run_locked.
+  client.graph_id = graph_id
+  try:
+    schema = await client.get_schema()
+  finally:
+    await client.close()
+  return begin_import(
+    graph_id=graph_id,
+    user_id=user_id,
+    tables=tables,
+    existing_tables={str(table.get("name")) for table in schema},
+  )
 
 
 def _order_nodes_first(

@@ -655,7 +655,7 @@ class CreateTableImportTool(BaseTool):
   async def execute(self, arguments: dict[str, Any]) -> dict[str, Any]:
     from robosystems.operations.graph.subgraph_import import (
       SubgraphImportError,
-      begin_import,
+      start_import,
     )
 
     self._log_tool_execution("create-table-import", arguments)
@@ -668,12 +668,10 @@ class CreateTableImportTool(BaseTool):
       return _NO_USER
 
     try:
-      catalog = await self.client.execute_query("CALL SHOW_TABLES() RETURN name")
-      result = begin_import(
+      result = await start_import(
         graph_id=self.client.graph_id,
         user_id=user_id,
         tables=arguments.get("tables") or [],
-        existing_tables={str(t.get("name")) for t in catalog},
       )
     except SubgraphImportError as e:
       return {"error": "invalid_input", "message": str(e)}

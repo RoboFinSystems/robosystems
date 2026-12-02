@@ -69,8 +69,8 @@ _AUDIT_EVENT = "graph.operation"
 _SUBGRAPH_NO_STAGING = (
   "The file staging pipeline is not available on subgraphs. Staging rebuilds "
   "the database and swaps it into place, which would discard the direct writes "
-  "a subgraph exists for. Upload to the parent graph, or write to the subgraph "
-  "directly through its own MCP connector."
+  "a subgraph exists for. Upload to the parent graph, or load the subgraph "
+  "with create-table-import and run-table-import, which append to its tables."
 )
 
 # A subgraph is cheap and disposable; its own memory store would just be a

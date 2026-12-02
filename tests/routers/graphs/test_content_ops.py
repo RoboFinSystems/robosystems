@@ -13,10 +13,12 @@ from fastapi import HTTPException
 from robosystems.models.api.graphs.operations import (
   CompleteDocumentUploadOp,
   CreateDocumentUploadOp,
+  CreateTableImportOp,
   DeleteDocumentOp,
   DeleteFileOp,
   IndexDocumentOp,
   IngestFileOp,
+  RunTableImportOp,
   UpdateMemoryOp,
 )
 from robosystems.models.api.graphs.tables import (
@@ -29,10 +31,12 @@ from robosystems.routers.graphs.content_ops import (
   complete_document_upload_op,
   create_document_upload_op,
   create_file_upload_op,
+  create_table_import_op,
   delete_document_op,
   delete_file_op,
   index_document_op,
   ingest_file_op,
+  run_table_import_op,
   update_memory_op,
 )
 
@@ -770,3 +774,104 @@ async def test_starting_a_document_upload_does_not_hold_the_event_loop():
     await _run(create_document_upload_op, _upload_body())
 
   assert seen and seen[0] != threading.get_ident()
+
+
+# ── Table imports: subgraphs only ──────────────────────────────────────────
+#
+# The reverse of the staging gate above: the import appends to a subgraph's
+# live tables, and a main graph keeps the staging pipeline.
+
+START_IMPORT = "robosystems.operations.graph.subgraph_import.start_import"
+RUN_IMPORT = "robosystems.operations.graph.subgraph_import.run_import"
+
+
+def _import_guards():
+  return (
+    patch(f"{MODULE}._block_shared_repo"),
+    patch(f"{MODULE}._require_graph_write_access"),
+  )
+
+
+async def _create_import(graph_id, start):
+  shared, access = _import_guards()
+  with shared, access, patch(START_IMPORT, new=start):
+    return await create_table_import_op(
+      CreateTableImportOp(tables=["Person"]),
+      graph_id=graph_id,
+      user=_user(),
+      idempotency_key=None,
+      cache=MagicMock(),
+    )
+
+
+async def _run_import(graph_id, run):
+  shared, access = _import_guards()
+  with shared, access, patch(RUN_IMPORT, new=run):
+    return await run_table_import_op(
+      RunTableImportOp(import_id="imp_1", tables=["Person"]),
+      graph_id=graph_id,
+      user=_user(),
+      idempotency_key=None,
+      cache=MagicMock(),
+    )
+
+
+async def test_create_table_import_refused_on_a_main_graph():
+  start = AsyncMock()
+  with pytest.raises(HTTPException) as e:
+    await _create_import(PARENT_ID, start)
+  assert e.value.status_code == 403
+  assert "ingest-file" in e.value.detail
+  start.assert_not_awaited()
+
+
+async def test_run_table_import_refused_on_a_main_graph():
+  run = AsyncMock()
+  with pytest.raises(HTTPException) as e:
+    await _run_import(PARENT_ID, run)
+  assert e.value.status_code == 403
+  run.assert_not_awaited()
+
+
+async def test_create_table_import_returns_the_uploads():
+  uploads = {"import_id": "imp_1", "uploads": [{"table_name": "Person"}]}
+  env = await _create_import(SUBGRAPH_ID, AsyncMock(return_value=uploads))
+  assert env.status == "completed"
+  assert env.result == uploads
+
+
+async def test_an_unknown_table_is_a_bad_request():
+  from robosystems.operations.graph.subgraph_import import SubgraphImportError
+
+  start = AsyncMock(side_effect=SubgraphImportError("No table named Widget"))
+  with pytest.raises(HTTPException) as e:
+    await _create_import(SUBGRAPH_ID, start)
+  assert e.value.status_code == 400
+  assert "Widget" in e.value.detail
+
+
+async def test_run_table_import_returns_the_per_table_results():
+  result = {"tables": [{"table_name": "Person", "status": "imported"}], "done": True}
+  env = await _run_import(SUBGRAPH_ID, AsyncMock(return_value=result))
+  assert env.status == "completed"
+  assert env.result == result
+
+
+async def test_a_running_import_is_a_conflict_with_retry_after():
+  from robosystems.operations.graph.subgraph_import import SubgraphImportRefused
+
+  refusal = SubgraphImportRefused("import_in_progress", "running", 60)
+  with pytest.raises(HTTPException) as e:
+    await _run_import(SUBGRAPH_ID, AsyncMock(side_effect=refusal))
+  assert e.value.status_code == 409
+  assert e.value.headers == {"Retry-After": "60"}
+
+
+async def test_paused_writes_are_service_unavailable():
+  from robosystems.operations.graph.subgraph_import import SubgraphImportRefused
+
+  refusal = SubgraphImportRefused("writes_paused", "paused")
+  with pytest.raises(HTTPException) as e:
+    await _run_import(SUBGRAPH_ID, AsyncMock(side_effect=refusal))
+  assert e.value.status_code == 503
+  assert e.value.headers is None

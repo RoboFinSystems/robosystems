@@ -140,6 +140,41 @@ class TestBeginImport:
     presign.assert_not_called()
 
 
+class TestStartImport:
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_reads_the_bound_graphs_tables(self, graph_client):
+    with (
+      patch(
+        "robosystems.graph_api.client.factory.GraphClientFactory.create_client",
+        AsyncMock(return_value=graph_client),
+      ),
+      patch("robosystems.operations.uploads.presign_upload", return_value="u"),
+    ):
+      result = await subgraph_import.start_import(
+        graph_id=GRAPH, user_id=USER, tables=["Person"]
+      )
+
+    assert [u["table_name"] for u in result["uploads"]] == ["Person"]
+    graph_client.close.assert_awaited_once()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_bad_name_is_refused_before_the_graph_is_read(self):
+    factory = AsyncMock()
+    with (
+      patch(
+        "robosystems.graph_api.client.factory.GraphClientFactory.create_client",
+        factory,
+      ),
+      pytest.raises(SubgraphImportError),
+    ):
+      await subgraph_import.start_import(
+        graph_id=GRAPH, user_id=USER, tables=["bad name"]
+      )
+    factory.assert_not_awaited()
+
+
 class TestRunImport:
   @pytest.mark.unit
   @pytest.mark.asyncio
