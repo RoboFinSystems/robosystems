@@ -403,3 +403,76 @@ class TestCheckpointWithRetry:
     assert exc.value.status_code == 500
     assert "parent DuckDB" in exc.value.detail
     assert conn.execute.call_count == CHECKPOINT_MAX_RETRIES
+
+
+class TestCountValuesNulled:
+  """TRY_CAST turns a value the target type cannot read into NULL; the count
+  is how a caller learns that happened instead of seeing a clean import."""
+
+  @staticmethod
+  def _staged(rows_sql: str):
+    import duckdb
+
+    conn = duckdb.connect()
+    conn.execute(f"CREATE TABLE Person AS {rows_sql}")
+    source = conn.execute(
+      "SELECT column_name, data_type FROM information_schema.columns "
+      "WHERE table_name = 'Person' ORDER BY ordinal_position"
+    ).fetchall()
+    return conn, [(c[0], c[1]) for c in source]
+
+  @staticmethod
+  def _count(conn, source, target, where="", params=None, exclude=(), nulls=()):
+    from robosystems.graph_api.routers.databases.tables.materialize import (
+      _count_values_nulled,
+    )
+
+    return _count_values_nulled(
+      conn, target, source, "Person", where, params or [], set(exclude), set(nulls)
+    )
+
+  @pytest.mark.unit
+  def test_text_in_an_integer_column_is_counted(self):
+    conn, source = self._staged(
+      "SELECT * FROM (VALUES ('a', 'forty'), ('b', '10'), ('c', NULL)) "
+      "t(identifier, hours)"
+    )
+    counts = self._count(conn, source, [("identifier", "STRING"), ("hours", "INT64")])
+    # 'forty' is lost; '10' reads as 10; NULL was already empty.
+    assert counts == {"hours": 1}
+
+  @pytest.mark.unit
+  def test_matching_types_are_not_scanned(self):
+    conn, source = self._staged("SELECT 'a' AS identifier, 40::BIGINT AS hours")
+    spy = MagicMock(wraps=conn)
+    counts = self._count(spy, source, [("identifier", "STRING"), ("hours", "INT64")])
+    assert counts == {}
+    spy.execute.assert_not_called()
+
+  @pytest.mark.unit
+  def test_only_the_rows_being_copied_are_counted(self):
+    conn, source = self._staged(
+      "SELECT * FROM (VALUES ('a', 'x'), ('b', 'y')) t(identifier, hours)"
+    )
+    counts = self._count(
+      conn,
+      source,
+      [("identifier", "STRING"), ("hours", "INT64")],
+      where=" WHERE t.identifier = ?",
+      params=["a"],
+    )
+    assert counts == {"hours": 1}
+
+  @pytest.mark.unit
+  def test_excluded_and_nulled_columns_are_skipped(self):
+    conn, source = self._staged(
+      "SELECT 'a' AS identifier, 'x' AS hours, 'y' AS file_id"
+    )
+    counts = self._count(
+      conn,
+      source,
+      [("identifier", "STRING"), ("hours", "INT64"), ("file_id", "INT64")],
+      exclude={"file_id"},
+      nulls={"hours"},
+    )
+    assert counts == {}

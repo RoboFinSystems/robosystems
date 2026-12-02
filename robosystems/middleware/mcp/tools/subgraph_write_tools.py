@@ -637,7 +637,9 @@ class CreateTableImportTool(BaseTool):
         "**PARAMETERS:** each file has columns named as the table's properties. A node "
         "table's file must carry its primary key column, named `identifier`. A "
         "relationship table's file carries `from` and `to` (the two nodes' "
-        "`identifier` values), then its properties.\n\n"
+        "`identifier` values), then its properties. Write each column with the "
+        "property's own type: a value that cannot be read as that type is "
+        "stored as empty. Every table named must already exist.\n\n"
         "**RETURNS:** `import_id`, `content_type`, `expires_in`, and `uploads` "
         "(`table_name`, `upload_url`). Nothing is recorded until "
         "run-table-import; an import never run expires with its files."
@@ -666,10 +668,12 @@ class CreateTableImportTool(BaseTool):
       return _NO_USER
 
     try:
+      catalog = await self.client.execute_query("CALL SHOW_TABLES() RETURN name")
       result = begin_import(
         graph_id=self.client.graph_id,
         user_id=user_id,
         tables=arguments.get("tables") or [],
+        existing_tables={str(t.get("name")) for t in catalog},
       )
     except SubgraphImportError as e:
       return {"error": "invalid_input", "message": str(e)}
@@ -693,10 +697,11 @@ class RunTableImportTool(BaseTool):
         "**WHEN TO USE:**\n"
         "- After every file of a create-table-import has been PUT\n"
         "- Again, with `remaining`, while the result says `done` is false\n\n"
-        "**RETURNS:** `tables` (per table: `status` and `rows_ingested`), the "
-        "total `rows_ingested`, and `remaining` — the tables a single call did "
-        "not reach. While `done` is false, call again with `tables` set to "
-        "`remaining`.\n\n"
+        "**RETURNS:** `tables` (per table: `status` and `rows_ingested`, plus "
+        "`values_nulled` and a `warning` when values could not be read as their "
+        "column's type and were stored as empty), the total `rows_ingested`, "
+        "and `remaining` — the tables a single call did not reach. While "
+        "`done` is false, call again with `tables` set to `remaining`.\n\n"
         "**NOTES:** Rows are added, never replaced: a node whose `identifier` "
         "is already in the table is skipped, and so is a relationship between "
         "two nodes that already have one in that table, so repeating a table "

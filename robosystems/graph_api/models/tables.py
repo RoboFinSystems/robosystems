@@ -181,3 +181,10 @@ class TableMaterializationResponse(BaseModel):
   execution_time_ms: float = Field(
     ..., description="Materialization time in milliseconds"
   )
+  values_nulled: dict[str, int] = Field(
+    default_factory=dict,
+    description=(
+      "Per column, values present in the staged data that could not be read "
+      "as the column's type and were stored as NULL. Omitted columns lost none."
+    ),
+  )

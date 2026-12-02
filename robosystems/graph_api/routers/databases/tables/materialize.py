@@ -304,6 +304,49 @@ def _build_reconciled_select(
   return ", ".join(parts)
 
 
+def _count_values_nulled(
+  duck_conn,
+  target_columns: list[tuple[str, str]],
+  source_columns: list[tuple[str, str]],
+  table_name: str,
+  where: str,
+  query_params: list[str],
+  exclude_cols: set[str],
+  null_cols: set[str],
+) -> dict[str, int]:
+  """Per column, the rows about to be copied whose value TRY_CAST turns into
+  NULL: present in the file, unreadable as the table's type. Only columns
+  whose staged type differs from the target's are checked, so a staging
+  table written with the table's own types costs no extra scan."""
+  source_types = {name: str(dtype).upper() for name, dtype in source_columns}
+  checks: list[tuple[str, str]] = []
+  for col_name, lbug_type in target_columns:
+    if col_name in exclude_cols or col_name in null_cols:
+      continue
+    source_type = source_types.get(col_name)
+    duck_type = _lbug_type_to_duck(lbug_type)
+    # Anything reads as text, and a wrong-length array is NULLed on purpose.
+    if source_type is None or duck_type == "VARCHAR" or "[" in duck_type:
+      continue
+    if source_type == duck_type.upper():
+      continue
+    checks.append((col_name, duck_type))
+  if not checks:
+    return {}
+
+  counts = ", ".join(
+    f"count(*) FILTER (WHERE t.{quote_identifier(c)} IS NOT NULL "
+    f"AND TRY_CAST(t.{quote_identifier(c)} AS {t}) IS NULL)"
+    for c, t in checks
+  )
+  row = duck_conn.execute(
+    f"SELECT {counts} FROM {table_name} AS t{where}", query_params
+  ).fetchone()
+  if row is None:
+    return {}
+  return {col: int(n) for (col, _), n in zip(checks, row, strict=True) if n}
+
+
 CHECKPOINT_MAX_RETRIES = 3
 CHECKPOINT_RETRY_DELAY_SECONDS = 1
 
@@ -380,6 +423,7 @@ async def _materialize_table_impl(
   # Bound up front: the cleanup section reads both.
   incremental = False
   snapshot_path: FilePath | None = None
+  values_nulled: dict[str, int] = {}
 
   try:
     # Blue-green: read DuckDB from source graph if specified, otherwise from target
@@ -531,6 +575,29 @@ async def _materialize_table_impl(
           )
           array_casts = _fixed_array_casts(typed_source, exclude_cols)
 
+        if target_columns:
+          try:
+            values_nulled = _count_values_nulled(
+              duck_conn,
+              target_columns,
+              [(col[0], col[1]) for col in source_columns],
+              table_name,
+              where,
+              query_params,
+              exclude_cols,
+              null_cols,
+            )
+          except Exception as count_err:
+            # The count only reports; it never stops the copy.
+            logger.warning(
+              f"Could not count unconverted values in {table_name}: {count_err}"
+            )
+          if values_nulled:
+            logger.warning(
+              f"Values stored as NULL in {graph_id}.{table_name}, not readable "
+              f"as the column's type: {values_nulled}"
+            )
+
         # Aliased `t` so the incremental anti-join can qualify outer columns.
         select_sql = f"SELECT {select_expr} FROM {table_name} AS t{where}"
         if query_params:
@@ -630,6 +697,7 @@ async def _materialize_table_impl(
       table_name=table_name,
       rows_ingested=rows_ingested,
       execution_time_ms=execution_time_ms,
+      values_nulled=values_nulled,
     )
 
   except Exception as outer_err:

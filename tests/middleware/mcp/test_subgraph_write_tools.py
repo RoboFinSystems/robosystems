@@ -626,6 +626,7 @@ class TestTableImportTools:
     )
 
     mock_subgraph_client.user = MagicMock(id="user_1")
+    mock_subgraph_client.execute_query = AsyncMock(return_value=[{"name": "Person"}])
     with patch(
       "robosystems.operations.uploads.presign_upload", return_value="https://put"
     ):
@@ -635,6 +636,26 @@ class TestTableImportTools:
 
     assert result["uploads"] == [{"table_name": "Person", "upload_url": "https://put"}]
     assert "run-table-import" in result["next"]
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_create_refuses_a_table_the_graph_lacks(self, mock_subgraph_client):
+    from unittest.mock import patch
+
+    from robosystems.middleware.mcp.tools.subgraph_write_tools import (
+      CreateTableImportTool,
+    )
+
+    mock_subgraph_client.user = MagicMock(id="user_1")
+    mock_subgraph_client.execute_query = AsyncMock(return_value=[{"name": "Person"}])
+    with patch("robosystems.operations.uploads.presign_upload") as presign:
+      result = await CreateTableImportTool(mock_subgraph_client).execute(
+        {"tables": ["Person", "Widget"]}
+      )
+
+    assert result["error"] == "invalid_input"
+    assert "Widget" in result["message"]
+    presign.assert_not_called()
 
   @pytest.mark.unit
   @pytest.mark.asyncio

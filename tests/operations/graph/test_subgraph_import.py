@@ -94,7 +94,12 @@ class TestBeginImport:
     with patch(
       "robosystems.operations.uploads.presign_upload", return_value="https://put"
     ) as presign:
-      result = begin_import(graph_id=GRAPH, user_id=USER, tables=["Person", "Company"])
+      result = begin_import(
+        graph_id=GRAPH,
+        user_id=USER,
+        tables=["Person", "Company"],
+        existing_tables={"Person", "Company", "PERSON_WORKS_AT_COMPANY"},
+      )
 
     uuid.UUID(result["import_id"])
     assert [u["table_name"] for u in result["uploads"]] == ["Person", "Company"]
@@ -110,13 +115,29 @@ class TestBeginImport:
   )
   def test_bad_table_lists_are_refused(self, tables):
     with pytest.raises(SubgraphImportError):
-      begin_import(graph_id=GRAPH, user_id=USER, tables=tables)
+      begin_import(graph_id=GRAPH, user_id=USER, tables=tables, existing_tables=set())
 
   @pytest.mark.unit
   def test_too_many_tables_is_refused(self):
     tables = [f"T{i}" for i in range(subgraph_import.MAX_IMPORT_TABLES + 1)]
     with pytest.raises(SubgraphImportError):
-      begin_import(graph_id=GRAPH, user_id=USER, tables=tables)
+      begin_import(
+        graph_id=GRAPH, user_id=USER, tables=tables, existing_tables=set(tables)
+      )
+
+  @pytest.mark.unit
+  def test_a_table_the_graph_lacks_is_refused_before_any_upload(self):
+    with (
+      patch("robosystems.operations.uploads.presign_upload") as presign,
+      pytest.raises(SubgraphImportError, match="Widget"),
+    ):
+      begin_import(
+        graph_id=GRAPH,
+        user_id=USER,
+        tables=["Person", "Widget"],
+        existing_tables={"Person"},
+      )
+    presign.assert_not_called()
 
 
 class TestRunImport:
@@ -179,6 +200,33 @@ class TestRunImport:
       "Person": "imported",
       "Company": "not_uploaded",
     }
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_values_stored_as_empty_come_back_as_a_warning(self, wired):
+    client, _ = wired
+    client.materialize_table.return_value = {
+      "rows_ingested": 2,
+      "values_nulled": {"hours": 2},
+    }
+    result = await run_import(
+      graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+    )
+
+    (table,) = result["tables"]
+    assert table["status"] == "imported"
+    assert table["values_nulled"] == {"hours": 2}
+    assert "hours" in table["warning"]
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_clean_copy_carries_no_warning(self, wired):
+    result = await run_import(
+      graph_id=GRAPH, user_id=USER, import_id=str(uuid.uuid4()), tables=["Person"]
+    )
+
+    assert "warning" not in result["tables"][0]
+    assert "values_nulled" not in result["tables"][0]
 
   @pytest.mark.unit
   @pytest.mark.asyncio
