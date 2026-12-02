@@ -19,31 +19,31 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [
+            28,
+            29,
+            119
+          ]
+        },
         "hide": true,
         "iconColor": "red",
         "name": "API ALB 5xx alarm",
-        "filter": {
-          "exclude": false,
-          "ids": [
-            28,
-            29,
-            119
-          ]
-        },
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "AWS/ApplicationELB",
-          "metricName": "HTTPCode_ELB_5XX_Count",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "LoadBalancer": "$api_alb"
           },
-          "statistic": "Sum",
+          "metricName": "HTTPCode_ELB_5XX_Count",
+          "namespace": "AWS/ApplicationELB",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Sum"
         }
       },
       {
@@ -52,31 +52,31 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [
+            28,
+            29,
+            119
+          ]
+        },
         "hide": true,
         "iconColor": "red",
         "name": "API ALB latency alarm",
-        "filter": {
-          "exclude": false,
-          "ids": [
-            28,
-            29,
-            119
-          ]
-        },
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "AWS/ApplicationELB",
-          "metricName": "TargetResponseTime",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "LoadBalancer": "$api_alb"
           },
-          "statistic": "Average",
+          "metricName": "TargetResponseTime",
+          "namespace": "AWS/ApplicationELB",
           "period": "60",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Average"
         }
       },
       {
@@ -85,28 +85,28 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [
+            113,
+            62
+          ]
+        },
         "hide": true,
         "iconColor": "yellow",
         "name": "Worker DLQ alarm",
-        "filter": {
-          "exclude": false,
-          "ids": [
-            113,
-            62
-          ]
-        },
         "target": {
+          "actionPrefix": "arn:aws:sns:",
+          "alarmNamePrefix": "robosystems-worker-",
+          "dimensions": {},
+          "metricName": "",
+          "namespace": "$worker_queue_cloudwatch",
+          "period": "",
+          "prefixMatching": true,
           "queryMode": "Annotations",
           "refId": "Anno",
           "region": "default",
-          "namespace": "$worker_queue_cloudwatch",
-          "metricName": "",
-          "dimensions": {},
-          "statistic": "Maximum",
-          "period": "",
-          "prefixMatching": true,
-          "actionPrefix": "arn:aws:sns:",
-          "alarmNamePrefix": "robosystems-worker-"
+          "statistic": "Maximum"
         }
       },
       {
@@ -115,28 +115,28 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [
+            113,
+            62
+          ]
+        },
         "hide": true,
         "iconColor": "yellow",
         "name": "Worker graph-write failures",
-        "filter": {
-          "exclude": false,
-          "ids": [
-            113,
-            62
-          ]
-        },
         "target": {
+          "actionPrefix": "arn:aws:sns:",
+          "alarmNamePrefix": "robosystems-worker-",
+          "dimensions": {},
+          "metricName": "",
+          "namespace": "$worker_queue_cloudwatch",
+          "period": "",
+          "prefixMatching": true,
           "queryMode": "Annotations",
           "refId": "Anno",
           "region": "default",
-          "namespace": "$worker_queue_cloudwatch",
-          "metricName": "",
-          "dimensions": {},
-          "statistic": "Sum",
-          "period": "",
-          "prefixMatching": true,
-          "actionPrefix": "arn:aws:sns:",
-          "alarmNamePrefix": "robosystems-worker-"
+          "statistic": "Sum"
         }
       },
       {
@@ -145,9 +145,6 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "yellow",
-        "name": "Dagster alarms",
         "filter": {
           "exclude": false,
           "ids": [
@@ -157,18 +154,21 @@
             63
           ]
         },
+        "hide": true,
+        "iconColor": "yellow",
+        "name": "Dagster alarms",
         "target": {
+          "actionPrefix": "arn:aws:sns:",
+          "alarmNamePrefix": "robosystems-dagster-",
+          "dimensions": {},
+          "metricName": "",
+          "namespace": "RoboSystems/Dagster/${env}",
+          "period": "",
+          "prefixMatching": true,
           "queryMode": "Annotations",
           "refId": "Anno",
           "region": "default",
-          "namespace": "RoboSystems/Dagster/${env}",
-          "metricName": "",
-          "dimensions": {},
-          "statistic": "Sum",
-          "period": "",
-          "prefixMatching": true,
-          "actionPrefix": "arn:aws:sns:",
-          "alarmNamePrefix": "robosystems-dagster-"
+          "statistic": "Sum"
         }
       },
       {
@@ -177,29 +177,29 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "blue",
-        "name": "Writer CPU alarm",
         "filter": {
           "exclude": false,
           "ids": [
             97
           ]
         },
+        "hide": true,
+        "iconColor": "blue",
+        "name": "Writer CPU alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "AWS/EC2",
-          "metricName": "CPUUtilization",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "AutoScalingGroupName": "$graph_user_asg"
           },
-          "statistic": "Average",
+          "metricName": "CPUUtilization",
+          "namespace": "AWS/EC2",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Average"
         }
       },
       {
@@ -208,29 +208,29 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "blue",
-        "name": "Writer memory alarm",
         "filter": {
           "exclude": false,
           "ids": [
             98
           ]
         },
+        "hide": true,
+        "iconColor": "blue",
+        "name": "Writer memory alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "RoboSystems/Graph/${env}",
-          "metricName": "mem_used_percent",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "AutoScalingGroupName": "$graph_user_asg"
           },
-          "statistic": "Average",
+          "metricName": "mem_used_percent",
+          "namespace": "RoboSystems/Graph/${env}",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Average"
         }
       },
       {
@@ -239,29 +239,29 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "blue",
-        "name": "Shared writer CPU alarm",
         "filter": {
           "exclude": false,
           "ids": [
             94
           ]
         },
+        "hide": true,
+        "iconColor": "blue",
+        "name": "Shared writer CPU alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "AWS/EC2",
-          "metricName": "CPUUtilization",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "AutoScalingGroupName": "$graph_shared_master"
           },
-          "statistic": "Average",
+          "metricName": "CPUUtilization",
+          "namespace": "AWS/EC2",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Average"
         }
       },
       {
@@ -270,29 +270,29 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "blue",
-        "name": "Shared writer memory alarm",
         "filter": {
           "exclude": false,
           "ids": [
             95
           ]
         },
+        "hide": true,
+        "iconColor": "blue",
+        "name": "Shared writer memory alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "RoboSystems/Graph/${env}",
-          "metricName": "mem_used_percent",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "AutoScalingGroupName": "$graph_shared_master"
           },
-          "statistic": "Average",
+          "metricName": "mem_used_percent",
+          "namespace": "RoboSystems/Graph/${env}",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Average"
         }
       },
       {
@@ -301,30 +301,30 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [
+            122,
+            39
+          ]
+        },
         "hide": true,
         "iconColor": "blue",
         "name": "Tenant slots alarm",
-        "filter": {
-          "exclude": false,
-          "ids": [
-            122,
-            39
-          ]
-        },
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "RoboSystems/Graph/${env}",
-          "metricName": "TenantSlotsFree",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "ClusterTier": "ladybug-standard"
           },
-          "statistic": "Minimum",
+          "metricName": "TenantSlotsFree",
+          "namespace": "RoboSystems/Graph/${env}",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Minimum"
         }
       },
       {
@@ -333,30 +333,30 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
+        "filter": {
+          "exclude": false,
+          "ids": [
+            122,
+            39
+          ]
+        },
         "hide": true,
         "iconColor": "blue",
         "name": "Database capacity alarm",
-        "filter": {
-          "exclude": false,
-          "ids": [
-            122,
-            39
-          ]
-        },
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "RoboSystems/Graph/${env}",
-          "metricName": "DatabaseUtilizationPercent",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "NodeType": "writer"
           },
-          "statistic": "Average",
+          "metricName": "DatabaseUtilizationPercent",
+          "namespace": "RoboSystems/Graph/${env}",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Average"
         }
       },
       {
@@ -365,9 +365,6 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "blue",
-        "name": "Allocation failures alarm",
         "filter": {
           "exclude": false,
           "ids": [
@@ -375,20 +372,23 @@
             39
           ]
         },
+        "hide": true,
+        "iconColor": "blue",
+        "name": "Allocation failures alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "RoboSystems/Graph/${env}",
-          "metricName": "AllocationFailures",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "Environment": "${env}"
           },
-          "statistic": "Sum",
+          "metricName": "AllocationFailures",
+          "namespace": "RoboSystems/Graph/${env}",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Sum"
         }
       },
       {
@@ -397,29 +397,29 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "orange",
-        "name": "PostgreSQL CPU alarm",
         "filter": {
           "exclude": false,
           "ids": [
             16
           ]
         },
+        "hide": true,
+        "iconColor": "orange",
+        "name": "PostgreSQL CPU alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "AWS/RDS",
-          "metricName": "CPUUtilization",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "DBInstanceIdentifier": "$rds_instance"
           },
-          "statistic": "Average",
+          "metricName": "CPUUtilization",
+          "namespace": "AWS/RDS",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Average"
         }
       },
       {
@@ -428,29 +428,29 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "orange",
-        "name": "PostgreSQL connections alarm",
         "filter": {
           "exclude": false,
           "ids": [
             19
           ]
         },
+        "hide": true,
+        "iconColor": "orange",
+        "name": "PostgreSQL connections alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "AWS/RDS",
-          "metricName": "DatabaseConnections",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "DBInstanceIdentifier": "$rds_instance"
           },
-          "statistic": "Maximum",
+          "metricName": "DatabaseConnections",
+          "namespace": "AWS/RDS",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Maximum"
         }
       },
       {
@@ -459,29 +459,29 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "orange",
-        "name": "PostgreSQL memory alarm",
         "filter": {
           "exclude": false,
           "ids": [
             48
           ]
         },
+        "hide": true,
+        "iconColor": "orange",
+        "name": "PostgreSQL memory alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "AWS/RDS",
-          "metricName": "FreeableMemory",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "DBInstanceIdentifier": "$rds_instance"
           },
-          "statistic": "Minimum",
+          "metricName": "FreeableMemory",
+          "namespace": "AWS/RDS",
           "period": "300",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Minimum"
         }
       },
       {
@@ -490,29 +490,29 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "orange",
-        "name": "PostgreSQL storage alarm",
         "filter": {
           "exclude": false,
           "ids": [
             49
           ]
         },
+        "hide": true,
+        "iconColor": "orange",
+        "name": "PostgreSQL storage alarm",
         "target": {
-          "queryMode": "Annotations",
-          "refId": "Anno",
-          "region": "default",
-          "namespace": "AWS/RDS",
-          "metricName": "FreeStorageSpace",
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
           "dimensions": {
             "DBInstanceIdentifier": "$rds_instance"
           },
-          "statistic": "Minimum",
+          "metricName": "FreeStorageSpace",
+          "namespace": "AWS/RDS",
           "period": "60",
           "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "queryMode": "Annotations",
+          "refId": "Anno",
+          "region": "default",
+          "statistic": "Minimum"
         }
       },
       {
@@ -521,30 +521,30 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "purple",
-        "name": "OpenSearch cluster red",
         "filter": {
           "exclude": false,
           "ids": [
             111
           ]
         },
+        "hide": true,
+        "iconColor": "purple",
+        "name": "OpenSearch cluster red",
         "target": {
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
+          "dimensions": {
+            "ClientId": "$aws_account_id",
+            "DomainName": "$opensearch_domain"
+          },
+          "metricName": "ClusterStatus.red",
+          "namespace": "AWS/ES",
+          "period": "60",
+          "prefixMatching": false,
           "queryMode": "Annotations",
           "refId": "Anno",
           "region": "default",
-          "namespace": "AWS/ES",
-          "metricName": "ClusterStatus.red",
-          "dimensions": {
-            "DomainName": "$opensearch_domain",
-            "ClientId": "$aws_account_id"
-          },
-          "statistic": "Maximum",
-          "period": "60",
-          "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "statistic": "Maximum"
         }
       },
       {
@@ -553,30 +553,30 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "purple",
-        "name": "OpenSearch JVM pressure alarm",
         "filter": {
           "exclude": false,
           "ids": [
             83
           ]
         },
+        "hide": true,
+        "iconColor": "purple",
+        "name": "OpenSearch JVM pressure alarm",
         "target": {
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
+          "dimensions": {
+            "ClientId": "$aws_account_id",
+            "DomainName": "$opensearch_domain"
+          },
+          "metricName": "JVMMemoryPressure",
+          "namespace": "AWS/ES",
+          "period": "300",
+          "prefixMatching": false,
           "queryMode": "Annotations",
           "refId": "Anno",
           "region": "default",
-          "namespace": "AWS/ES",
-          "metricName": "JVMMemoryPressure",
-          "dimensions": {
-            "DomainName": "$opensearch_domain",
-            "ClientId": "$aws_account_id"
-          },
-          "statistic": "Maximum",
-          "period": "300",
-          "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "statistic": "Maximum"
         }
       },
       {
@@ -585,30 +585,30 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "purple",
-        "name": "OpenSearch storage alarm",
         "filter": {
           "exclude": false,
           "ids": [
             43
           ]
         },
+        "hide": true,
+        "iconColor": "purple",
+        "name": "OpenSearch storage alarm",
         "target": {
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
+          "dimensions": {
+            "ClientId": "$aws_account_id",
+            "DomainName": "$opensearch_domain"
+          },
+          "metricName": "FreeStorageSpace",
+          "namespace": "AWS/ES",
+          "period": "300",
+          "prefixMatching": false,
           "queryMode": "Annotations",
           "refId": "Anno",
           "region": "default",
-          "namespace": "AWS/ES",
-          "metricName": "FreeStorageSpace",
-          "dimensions": {
-            "DomainName": "$opensearch_domain",
-            "ClientId": "$aws_account_id"
-          },
-          "statistic": "Minimum",
-          "period": "300",
-          "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "statistic": "Minimum"
         }
       },
       {
@@ -617,9 +617,6 @@
           "uid": "${cloudwatch}"
         },
         "enable": true,
-        "hide": true,
-        "iconColor": "purple",
-        "name": "OpenSearch writes blocked",
         "filter": {
           "exclude": false,
           "ids": [
@@ -627,21 +624,24 @@
             109
           ]
         },
+        "hide": true,
+        "iconColor": "purple",
+        "name": "OpenSearch writes blocked",
         "target": {
+          "actionPrefix": "",
+          "alarmNamePrefix": "",
+          "dimensions": {
+            "ClientId": "$aws_account_id",
+            "DomainName": "$opensearch_domain"
+          },
+          "metricName": "ClusterIndexWritesBlocked",
+          "namespace": "AWS/ES",
+          "period": "300",
+          "prefixMatching": false,
           "queryMode": "Annotations",
           "refId": "Anno",
           "region": "default",
-          "namespace": "AWS/ES",
-          "metricName": "ClusterIndexWritesBlocked",
-          "dimensions": {
-            "DomainName": "$opensearch_domain",
-            "ClientId": "$aws_account_id"
-          },
-          "statistic": "Maximum",
-          "period": "300",
-          "prefixMatching": false,
-          "actionPrefix": "",
-          "alarmNamePrefix": ""
+          "statistic": "Maximum"
         }
       }
     ]
@@ -1024,10 +1024,12 @@
       "options": {
         "legend": {
           "calcs": [
-            "lastNotNull"
+            "lastNotNull",
+            "mean",
+            "max"
           ],
           "displayMode": "table",
-          "placement": "right",
+          "placement": "bottom",
           "showLegend": true,
           "sortBy": "Last *",
           "sortDesc": true
@@ -1122,10 +1124,12 @@
       "options": {
         "legend": {
           "calcs": [
-            "lastNotNull"
+            "lastNotNull",
+            "mean",
+            "max"
           ],
           "displayMode": "table",
-          "placement": "right",
+          "placement": "bottom",
           "showLegend": true,
           "sortBy": "Last *",
           "sortDesc": true
@@ -1283,6 +1287,7 @@
         "legend": {
           "calcs": [
             "lastNotNull",
+            "mean",
             "max"
           ],
           "displayMode": "table",
@@ -1379,10 +1384,12 @@
       "options": {
         "legend": {
           "calcs": [
-            "lastNotNull"
+            "lastNotNull",
+            "mean",
+            "max"
           ],
           "displayMode": "table",
-          "placement": "right",
+          "placement": "bottom",
           "showLegend": true,
           "sortBy": "Last *",
           "sortDesc": true
@@ -1776,8 +1783,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -1882,8 +1888,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -1904,7 +1909,7 @@
             "lastNotNull"
           ],
           "displayMode": "table",
-          "placement": "right",
+          "placement": "bottom",
           "showLegend": true,
           "sortBy": "Last *",
           "sortDesc": true
@@ -2008,8 +2013,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -2080,6 +2084,7 @@
         "legend": {
           "calcs": [
             "lastNotNull",
+            "mean",
             "max"
           ],
           "displayMode": "table",
@@ -2194,8 +2199,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -2243,10 +2247,11 @@
         "legend": {
           "calcs": [
             "lastNotNull",
+            "mean",
             "max"
           ],
           "displayMode": "table",
-          "placement": "right",
+          "placement": "bottom",
           "showLegend": true,
           "sortBy": "Last *",
           "sortDesc": true
@@ -2350,8 +2355,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -2403,9 +2407,9 @@
           "expression": "",
           "hide": false,
           "id": "",
-          "label": "RoboSystems API",
+          "label": "${PROP('Dim.ServiceName')}",
           "logGroups": [],
-          "matchExact": true,
+          "matchExact": false,
           "metricEditorMode": 0,
           "metricName": "CPUUtilization",
           "metricQueryType": 0,
@@ -2423,14 +2427,15 @@
             "uid": "${cloudwatch}"
           },
           "dimensions": {
+            "ServiceID": "*",
             "ServiceName": "robosystems-app-${env}"
           },
           "expression": "",
           "hide": false,
           "id": "",
-          "label": "RoboSystems App",
+          "label": "${PROP('Dim.ServiceName')}",
           "logGroups": [],
-          "matchExact": false,
+          "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "CPUUtilization",
           "metricQueryType": 0,
@@ -2448,14 +2453,15 @@
             "uid": "${cloudwatch}"
           },
           "dimensions": {
+            "ServiceID": "*",
             "ServiceName": "roboledger-${env}"
           },
           "expression": "",
           "hide": false,
           "id": "",
-          "label": "RoboLedger App",
+          "label": "${PROP('Dim.ServiceName')}",
           "logGroups": [],
-          "matchExact": false,
+          "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "CPUUtilization",
           "metricQueryType": 0,
@@ -2473,14 +2479,15 @@
             "uid": "${cloudwatch}"
           },
           "dimensions": {
+            "ServiceID": "*",
             "ServiceName": "roboinvestor-${env}"
           },
           "expression": "",
           "hide": false,
           "id": "",
-          "label": "RoboInvestor App",
+          "label": "${PROP('Dim.ServiceName')}",
           "logGroups": [],
-          "matchExact": false,
+          "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "CPUUtilization",
           "metricQueryType": 0,
@@ -2546,8 +2553,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -2599,9 +2605,9 @@
           "expression": "",
           "hide": false,
           "id": "",
-          "label": "RoboSystems API",
+          "label": "${PROP('Dim.ServiceName')}",
           "logGroups": [],
-          "matchExact": true,
+          "matchExact": false,
           "metricEditorMode": 0,
           "metricName": "MemoryUtilization",
           "metricQueryType": 0,
@@ -2619,14 +2625,15 @@
             "uid": "${cloudwatch}"
           },
           "dimensions": {
+            "ServiceID": "*",
             "ServiceName": "robosystems-app-${env}"
           },
           "expression": "",
           "hide": false,
           "id": "",
-          "label": "RoboSystems App",
+          "label": "${PROP('Dim.ServiceName')}",
           "logGroups": [],
-          "matchExact": false,
+          "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "MemoryUtilization",
           "metricQueryType": 0,
@@ -2644,14 +2651,15 @@
             "uid": "${cloudwatch}"
           },
           "dimensions": {
+            "ServiceID": "*",
             "ServiceName": "roboledger-${env}"
           },
           "expression": "",
           "hide": false,
           "id": "",
-          "label": "RoboLedger App",
+          "label": "${PROP('Dim.ServiceName')}",
           "logGroups": [],
-          "matchExact": false,
+          "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "MemoryUtilization",
           "metricQueryType": 0,
@@ -2669,14 +2677,15 @@
             "uid": "${cloudwatch}"
           },
           "dimensions": {
+            "ServiceID": "*",
             "ServiceName": "roboinvestor-${env}"
           },
           "expression": "",
           "hide": false,
           "id": "",
-          "label": "RoboInvestor App",
+          "label": "${PROP('Dim.ServiceName')}",
           "logGroups": [],
-          "matchExact": false,
+          "matchExact": true,
           "metricEditorMode": 0,
           "metricName": "MemoryUtilization",
           "metricQueryType": 0,
@@ -2697,7 +2706,7 @@
         "type": "cloudwatch",
         "uid": "${cloudwatch}"
       },
-      "description": "Daemon and webserver from ECS service metrics; run and worker tasks as utilised ÷ reserved CPU from Container Insights. Run shows gaps while no run is active.",
+      "description": "Daemon, webserver and worker from ECS service metrics. Runs are standalone tasks with no service, so the Run series is utilised ÷ reserved CPU from Container Insights: it shows only while Container Insights is enabled on the Dagster cluster and a run is active.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2742,8 +2751,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -2842,18 +2850,18 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_run_task"
+            "ServiceName": "robosystems-worker-${env}"
           },
           "expression": "",
-          "hide": true,
-          "id": "run_used",
-          "label": "",
+          "hide": false,
+          "id": "",
+          "label": "Worker",
           "logGroups": [],
           "matchExact": true,
           "metricEditorMode": 0,
-          "metricName": "CpuUtilized",
+          "metricName": "CPUUtilization",
           "metricQueryType": 0,
-          "namespace": "ECS/ContainerInsights",
+          "namespace": "AWS/ECS",
           "period": "300",
           "queryMode": "Metrics",
           "refId": "C",
@@ -2868,16 +2876,16 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_run_task"
+            "TaskDefinitionFamily": "robosystems-dagster-run-${env}"
           },
           "expression": "",
           "hide": true,
-          "id": "run_reserved",
+          "id": "run_used",
           "label": "",
           "logGroups": [],
           "matchExact": true,
           "metricEditorMode": 0,
-          "metricName": "CpuReserved",
+          "metricName": "CpuUtilized",
           "metricQueryType": 0,
           "namespace": "ECS/ContainerInsights",
           "period": "300",
@@ -2894,37 +2902,11 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_worker_task"
+            "TaskDefinitionFamily": "robosystems-dagster-run-${env}"
           },
           "expression": "",
           "hide": true,
-          "id": "worker_used",
-          "label": "",
-          "logGroups": [],
-          "matchExact": true,
-          "metricEditorMode": 0,
-          "metricName": "CpuUtilized",
-          "metricQueryType": 0,
-          "namespace": "ECS/ContainerInsights",
-          "period": "300",
-          "queryMode": "Metrics",
-          "refId": "E",
-          "region": "${aws_region}",
-          "sqlExpression": "",
-          "statistic": "Average"
-        },
-        {
-          "datasource": {
-            "type": "cloudwatch",
-            "uid": "${cloudwatch}"
-          },
-          "dimensions": {
-            "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_worker_task"
-          },
-          "expression": "",
-          "hide": true,
-          "id": "worker_reserved",
+          "id": "run_reserved",
           "label": "",
           "logGroups": [],
           "matchExact": true,
@@ -2934,7 +2916,7 @@
           "namespace": "ECS/ContainerInsights",
           "period": "300",
           "queryMode": "Metrics",
-          "refId": "F",
+          "refId": "E",
           "region": "${aws_region}",
           "sqlExpression": "",
           "statistic": "Average"
@@ -2957,30 +2939,7 @@
           "namespace": "",
           "period": "300",
           "queryMode": "Metrics",
-          "refId": "G",
-          "region": "${aws_region}",
-          "sqlExpression": "",
-          "statistic": "Average"
-        },
-        {
-          "datasource": {
-            "type": "cloudwatch",
-            "uid": "${cloudwatch}"
-          },
-          "dimensions": {},
-          "expression": "100 * worker_used / worker_reserved",
-          "hide": false,
-          "id": "",
-          "label": "Worker",
-          "logGroups": [],
-          "matchExact": true,
-          "metricEditorMode": 1,
-          "metricName": "",
-          "metricQueryType": 0,
-          "namespace": "",
-          "period": "300",
-          "queryMode": "Metrics",
-          "refId": "H",
+          "refId": "F",
           "region": "${aws_region}",
           "sqlExpression": "",
           "statistic": "Average"
@@ -2994,7 +2953,7 @@
         "type": "cloudwatch",
         "uid": "${cloudwatch}"
       },
-      "description": "Peak memory. Daemon and webserver from ECS service metrics; run and worker tasks as utilised ÷ reserved memory from Container Insights.",
+      "description": "Peak memory. Daemon, webserver and worker from ECS service metrics. Runs are standalone tasks with no service, so the Run series is utilised ÷ reserved memory from Container Insights: it shows only while Container Insights is enabled on the Dagster cluster and a run is active.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3039,8 +2998,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -3139,18 +3097,18 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_run_task"
+            "ServiceName": "robosystems-worker-${env}"
           },
           "expression": "",
-          "hide": true,
-          "id": "run_used",
-          "label": "",
+          "hide": false,
+          "id": "",
+          "label": "Worker",
           "logGroups": [],
           "matchExact": true,
           "metricEditorMode": 0,
-          "metricName": "MemoryUtilized",
+          "metricName": "MemoryUtilization",
           "metricQueryType": 0,
-          "namespace": "ECS/ContainerInsights",
+          "namespace": "AWS/ECS",
           "period": "300",
           "queryMode": "Metrics",
           "refId": "C",
@@ -3165,16 +3123,16 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_run_task"
+            "TaskDefinitionFamily": "robosystems-dagster-run-${env}"
           },
           "expression": "",
           "hide": true,
-          "id": "run_reserved",
+          "id": "run_used",
           "label": "",
           "logGroups": [],
           "matchExact": true,
           "metricEditorMode": 0,
-          "metricName": "MemoryReserved",
+          "metricName": "MemoryUtilized",
           "metricQueryType": 0,
           "namespace": "ECS/ContainerInsights",
           "period": "300",
@@ -3191,37 +3149,11 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_worker_task"
+            "TaskDefinitionFamily": "robosystems-dagster-run-${env}"
           },
           "expression": "",
           "hide": true,
-          "id": "worker_used",
-          "label": "",
-          "logGroups": [],
-          "matchExact": true,
-          "metricEditorMode": 0,
-          "metricName": "MemoryUtilized",
-          "metricQueryType": 0,
-          "namespace": "ECS/ContainerInsights",
-          "period": "300",
-          "queryMode": "Metrics",
-          "refId": "E",
-          "region": "${aws_region}",
-          "sqlExpression": "",
-          "statistic": "Maximum"
-        },
-        {
-          "datasource": {
-            "type": "cloudwatch",
-            "uid": "${cloudwatch}"
-          },
-          "dimensions": {
-            "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_worker_task"
-          },
-          "expression": "",
-          "hide": true,
-          "id": "worker_reserved",
+          "id": "run_reserved",
           "label": "",
           "logGroups": [],
           "matchExact": true,
@@ -3231,7 +3163,7 @@
           "namespace": "ECS/ContainerInsights",
           "period": "300",
           "queryMode": "Metrics",
-          "refId": "F",
+          "refId": "E",
           "region": "${aws_region}",
           "sqlExpression": "",
           "statistic": "Maximum"
@@ -3254,199 +3186,13 @@
           "namespace": "",
           "period": "300",
           "queryMode": "Metrics",
-          "refId": "G",
-          "region": "${aws_region}",
-          "sqlExpression": "",
-          "statistic": "Average"
-        },
-        {
-          "datasource": {
-            "type": "cloudwatch",
-            "uid": "${cloudwatch}"
-          },
-          "dimensions": {},
-          "expression": "100 * worker_used / worker_reserved",
-          "hide": false,
-          "id": "",
-          "label": "Worker",
-          "logGroups": [],
-          "matchExact": true,
-          "metricEditorMode": 1,
-          "metricName": "",
-          "metricQueryType": 0,
-          "namespace": "",
-          "period": "300",
-          "queryMode": "Metrics",
-          "refId": "H",
+          "refId": "F",
           "region": "${aws_region}",
           "sqlExpression": "",
           "statistic": "Average"
         }
       ],
       "title": "Dagster Memory Utilization",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "cloudwatch",
-        "uid": "${cloudwatch}"
-      },
-      "description": "Tasks on the Dagster cluster (daemon, webserver, worker and runs, from Container Insights) plus desired vs running for the worker service. Desired above running is a scale-out in progress.",
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 2,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "never",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
-          },
-          "decimals": 0,
-          "mappings": [],
-          "min": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 9,
-        "w": 8,
-        "x": 0,
-        "y": 71
-      },
-      "id": 62,
-      "options": {
-        "legend": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "pluginVersion": "10.4.7",
-      "targets": [
-        {
-          "datasource": {
-            "type": "cloudwatch",
-            "uid": "${cloudwatch}"
-          },
-          "dimensions": {
-            "ClusterName": "$dagster_cluster"
-          },
-          "expression": "",
-          "hide": false,
-          "id": "",
-          "label": "Dagster cluster",
-          "logGroups": [],
-          "matchExact": true,
-          "metricEditorMode": 0,
-          "metricName": "TaskCount",
-          "metricQueryType": 0,
-          "namespace": "ECS/ContainerInsights",
-          "period": "",
-          "queryMode": "Metrics",
-          "refId": "A",
-          "region": "${aws_region}",
-          "sqlExpression": "",
-          "statistic": "Average"
-        },
-        {
-          "datasource": {
-            "type": "cloudwatch",
-            "uid": "${cloudwatch}"
-          },
-          "dimensions": {
-            "ClusterName": "$dagster_cluster",
-            "ServiceName": "robosystems-worker-${env}"
-          },
-          "expression": "",
-          "hide": false,
-          "id": "",
-          "label": "Worker desired",
-          "logGroups": [],
-          "matchExact": true,
-          "metricEditorMode": 0,
-          "metricName": "DesiredTaskCount",
-          "metricQueryType": 0,
-          "namespace": "ECS/ContainerInsights",
-          "period": "",
-          "queryMode": "Metrics",
-          "refId": "B",
-          "region": "${aws_region}",
-          "sqlExpression": "",
-          "statistic": "Average"
-        },
-        {
-          "datasource": {
-            "type": "cloudwatch",
-            "uid": "${cloudwatch}"
-          },
-          "dimensions": {
-            "ClusterName": "$dagster_cluster",
-            "ServiceName": "robosystems-worker-${env}"
-          },
-          "expression": "",
-          "hide": false,
-          "id": "",
-          "label": "Worker running",
-          "logGroups": [],
-          "matchExact": true,
-          "metricEditorMode": 0,
-          "metricName": "RunningTaskCount",
-          "metricQueryType": 0,
-          "namespace": "ECS/ContainerInsights",
-          "period": "",
-          "queryMode": "Metrics",
-          "refId": "C",
-          "region": "${aws_region}",
-          "sqlExpression": "",
-          "statistic": "Average"
-        }
-      ],
-      "title": "ECS Tasks",
       "type": "timeseries"
     },
     {
@@ -3499,8 +3245,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -3527,7 +3272,7 @@
       "gridPos": {
         "h": 9,
         "w": 8,
-        "x": 8,
+        "x": 0,
         "y": 71
       },
       "id": 113,
@@ -3649,7 +3394,290 @@
         "type": "cloudwatch",
         "uid": "${cloudwatch}"
       },
-      "description": "Bytes per second in and out of each Dagster task family (Container Insights).",
+      "description": "Running tasks per Dagster service, counted from ECS service metric samples (one per task per minute). With Container Insights enabled on the Dagster cluster it adds the cluster total, runs included, and the worker's desired count: desired above running is a scale-out in progress.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 0,
+          "mappings": [],
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 8,
+        "y": 71
+      },
+      "id": 62,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "10.4.7",
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "ServiceName": "$dagster_daemon_service"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "daemon_samples",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "CPUUtilization",
+          "metricQueryType": 0,
+          "namespace": "AWS/ECS",
+          "period": "",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "SampleCount"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "ServiceName": "$dagster_webserver_service"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "webserver_samples",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "CPUUtilization",
+          "metricQueryType": 0,
+          "namespace": "AWS/ECS",
+          "period": "",
+          "queryMode": "Metrics",
+          "refId": "B",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "SampleCount"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "ServiceName": "robosystems-worker-${env}"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "worker_samples",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "CPUUtilization",
+          "metricQueryType": 0,
+          "namespace": "AWS/ECS",
+          "period": "",
+          "queryMode": "Metrics",
+          "refId": "C",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "SampleCount"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {},
+          "expression": "daemon_samples / (PERIOD(daemon_samples) / 60)",
+          "hide": false,
+          "id": "",
+          "label": "Daemon",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 1,
+          "metricName": "",
+          "metricQueryType": 0,
+          "namespace": "",
+          "period": "",
+          "queryMode": "Metrics",
+          "refId": "D",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {},
+          "expression": "webserver_samples / (PERIOD(webserver_samples) / 60)",
+          "hide": false,
+          "id": "",
+          "label": "Webserver",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 1,
+          "metricName": "",
+          "metricQueryType": 0,
+          "namespace": "",
+          "period": "",
+          "queryMode": "Metrics",
+          "refId": "E",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {},
+          "expression": "worker_samples / (PERIOD(worker_samples) / 60)",
+          "hide": false,
+          "id": "",
+          "label": "Worker",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 1,
+          "metricName": "",
+          "metricQueryType": 0,
+          "namespace": "",
+          "period": "",
+          "queryMode": "Metrics",
+          "refId": "F",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster"
+          },
+          "expression": "",
+          "hide": false,
+          "id": "",
+          "label": "Dagster cluster",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "TaskCount",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "",
+          "queryMode": "Metrics",
+          "refId": "G",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "ServiceName": "robosystems-worker-${env}"
+          },
+          "expression": "",
+          "hide": false,
+          "id": "",
+          "label": "Worker desired",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "DesiredTaskCount",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "",
+          "queryMode": "Metrics",
+          "refId": "H",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        }
+      ],
+      "title": "ECS Tasks",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${cloudwatch}"
+      },
+      "description": "Bytes per second in and out of each Dagster task family. Container Insights only: no data while it is disabled on the Dagster cluster.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3693,8 +3721,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -3732,7 +3759,7 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_daemon_service"
+            "TaskDefinitionFamily": "robosystems-dagster-daemon-${env}"
           },
           "expression": "",
           "hide": false,
@@ -3758,7 +3785,7 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_daemon_service"
+            "TaskDefinitionFamily": "robosystems-dagster-daemon-${env}"
           },
           "expression": "",
           "hide": false,
@@ -3784,7 +3811,7 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_webserver_service"
+            "TaskDefinitionFamily": "robosystems-dagster-webserver-${env}"
           },
           "expression": "",
           "hide": false,
@@ -3810,7 +3837,7 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_webserver_service"
+            "TaskDefinitionFamily": "robosystems-dagster-webserver-${env}"
           },
           "expression": "",
           "hide": false,
@@ -3836,7 +3863,7 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_run_task"
+            "TaskDefinitionFamily": "robosystems-dagster-run-${env}"
           },
           "expression": "",
           "hide": false,
@@ -3862,7 +3889,7 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_run_task"
+            "TaskDefinitionFamily": "robosystems-dagster-run-${env}"
           },
           "expression": "",
           "hide": false,
@@ -3888,7 +3915,7 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_worker_task"
+            "TaskDefinitionFamily": "robosystems-worker-${env}"
           },
           "expression": "",
           "hide": false,
@@ -3914,7 +3941,7 @@
           },
           "dimensions": {
             "ClusterName": "$dagster_cluster",
-            "TaskDefinitionFamily": "$dagster_worker_task"
+            "TaskDefinitionFamily": "robosystems-worker-${env}"
           },
           "expression": "",
           "hide": false,
@@ -4039,8 +4066,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -4233,8 +4259,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -4375,8 +4400,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -4543,8 +4567,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -4686,8 +4709,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -4828,8 +4850,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -4996,8 +5017,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -5189,8 +5209,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -5330,8 +5349,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -5497,8 +5515,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -5607,8 +5624,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -5718,8 +5734,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -5826,8 +5841,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -6034,8 +6048,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -6407,8 +6420,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -6780,8 +6792,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -7180,8 +7191,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -7299,8 +7309,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -7410,8 +7419,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -7521,8 +7529,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -7674,8 +7681,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -7785,8 +7791,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -7896,8 +7901,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -8032,8 +8036,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -8168,8 +8171,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -8331,8 +8333,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -8452,8 +8453,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -8573,8 +8573,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -8746,8 +8745,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -8858,8 +8856,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -9020,8 +9017,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -9131,8 +9127,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -9243,8 +9238,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -9404,8 +9398,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -9518,8 +9511,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -9707,8 +9699,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -9819,8 +9810,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -10040,8 +10030,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -10179,8 +10168,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -10429,8 +10417,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           }
@@ -10642,8 +10629,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -10787,8 +10773,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               },
               {
                 "color": "orange",
@@ -10906,8 +10891,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -11017,8 +11001,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -11129,8 +11112,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -11288,8 +11270,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -11400,8 +11381,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -11528,8 +11508,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -11687,8 +11666,7 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
-                "value": null
+                "color": "green"
               }
             ]
           },
@@ -11821,7 +11799,7 @@
       "type": "timeseries"
     }
   ],
-  "refresh": "30s",
+  "refresh": "",
   "schemaVersion": 39,
   "tags": [
     "robosystems",
@@ -12248,37 +12226,6 @@
         "includeAll": false,
         "label": "",
         "multi": false,
-        "name": "dagster_run_task",
-        "options": [],
-        "query": {
-          "dimensionKey": "TaskDefinitionFamily",
-          "metricName": "CpuUtilized",
-          "namespace": "ECS/ContainerInsights",
-          "queryType": "dimensionValues",
-          "refId": "CloudWatchVariableQueryEditor-VariableQuery",
-          "region": "default"
-        },
-        "refresh": 1,
-        "regex": "robosystems-dagster-run-${env}",
-        "skipUrlSync": false,
-        "sort": 0,
-        "type": "query"
-      },
-      {
-        "current": {
-          "selected": false,
-          "text": "",
-          "value": ""
-        },
-        "datasource": {
-          "type": "cloudwatch",
-          "uid": "${cloudwatch}"
-        },
-        "definition": "",
-        "hide": 2,
-        "includeAll": false,
-        "label": "",
-        "multi": false,
         "name": "dagster_webserver_service",
         "options": [],
         "query": {
@@ -12292,37 +12239,6 @@
         },
         "refresh": 1,
         "regex": "robosystems-dagster-webserver-${env}",
-        "skipUrlSync": false,
-        "sort": 0,
-        "type": "query"
-      },
-      {
-        "current": {
-          "selected": false,
-          "text": "",
-          "value": ""
-        },
-        "datasource": {
-          "type": "cloudwatch",
-          "uid": "${cloudwatch}"
-        },
-        "definition": "",
-        "hide": 2,
-        "includeAll": false,
-        "label": "",
-        "multi": false,
-        "name": "dagster_worker_task",
-        "options": [],
-        "query": {
-          "dimensionKey": "TaskDefinitionFamily",
-          "metricName": "CpuUtilized",
-          "namespace": "ECS/ContainerInsights",
-          "queryType": "dimensionValues",
-          "refId": "CloudWatchVariableQueryEditor-VariableQuery",
-          "region": "default"
-        },
-        "refresh": 1,
-        "regex": "robosystems-worker-${env}",
         "skipUrlSync": false,
         "sort": 0,
         "type": "query"
@@ -12478,13 +12394,13 @@
     ]
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-24h",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "",
   "title": "RoboSystems Platform Observability",
   "uid": "0b9a085a53200598",
-  "version": 242,
+  "version": 262,
   "weekStart": ""
 }
