@@ -446,6 +446,119 @@ class TestSharedRepoWriteProtection:
 
 
 @pytest.mark.unit
+def _catalog(tables, columns, connections=()):
+  """An execute_query that answers SHOW_TABLES, TABLE_INFO and SHOW_CONNECTION."""
+
+  async def run(query, parameters=None):
+    if "SHOW_TABLES" in query:
+      return tables
+    if "TABLE_INFO" in query:
+      return [{"name": c} for c in columns]
+    if "SHOW_CONNECTION" in query:
+      return [
+        {"source table name": f, "destination table name": t} for f, t in connections
+      ]
+    return []
+
+  return AsyncMock(side_effect=run)
+
+
+_PERSON = {
+  "table_name": "Person",
+  "properties": [
+    {"name": "identifier", "type": "STRING", "is_primary_key": True},
+    {"name": "name", "type": "STRING"},
+  ],
+}
+
+
+class TestExistingTable:
+  """The DDL is IF NOT EXISTS: a repeat call must say what the table really
+  holds, never report requested properties it did not add."""
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_same_node_table_is_unchanged(self, mock_subgraph_client):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "Person", "type": "NODE"}], ["identifier", "name"]
+    )
+    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
+    assert result["success"] is True
+    assert result["created"] is False
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_new_property_on_existing_node_table_is_refused(
+    self, mock_subgraph_client
+  ):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "Person", "type": "NODE"}], ["identifier"]
+    )
+    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
+    assert result["error"] == "table_exists"
+    assert result["missing_properties"] == ["name"]
+    assert result["properties"] == ["identifier"]
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_node_table_named_like_a_relationship_is_refused(
+    self, mock_subgraph_client
+  ):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "PERSON", "type": "REL"}], []
+    )
+    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
+    assert result["error"] == "table_exists"
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_same_relationship_table_is_unchanged(self, mock_subgraph_client):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "WORKS_ON", "type": "REL"}], ["since"], [("Person", "Project")]
+    )
+    result = await AddRelationshipTableTool(mock_subgraph_client).execute(
+      {
+        "table_name": "WORKS_ON",
+        "from_node": "Person",
+        "to_node": "Project",
+        "properties": [{"name": "since", "type": "STRING"}],
+      }
+    )
+    assert result["success"] is True
+    assert result["created"] is False
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_relationship_table_with_other_endpoints_is_refused(
+    self, mock_subgraph_client
+  ):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "WORKS_ON", "type": "REL"}], [], [("Person", "Project")]
+    )
+    result = await AddRelationshipTableTool(mock_subgraph_client).execute(
+      {"table_name": "WORKS_ON", "from_node": "Person", "to_node": "Team"}
+    )
+    assert result["error"] == "table_exists"
+    assert result["connections"] == [{"from_node": "Person", "to_node": "Project"}]
+    assert "Person -> Project" in result["message"]
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_new_table_is_created(self, mock_subgraph_client):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "Project", "type": "NODE"}], ["identifier"]
+    )
+    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
+    assert result["success"] is True
+    assert result["created"] is True
+    mock_subgraph_client.graph_client.install_schema.assert_called_once()
+
+
 class TestDdlClearsSchemaCache:
   """A successful DDL tool call through the dispatcher drops the schema cache."""
 

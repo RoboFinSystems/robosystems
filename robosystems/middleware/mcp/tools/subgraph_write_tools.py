@@ -34,6 +34,126 @@ TABLE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 PROPERTY_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 
+async def _existing_table(client: Any, table_name: str) -> dict[str, Any] | None:
+  """The table already in the catalog under this name, with its columns, and
+  for a relationship table its endpoint pairs; None when there is none.
+
+  The DDL is IF NOT EXISTS, so without this a repeat call would report the
+  requested properties as created while the table kept its old ones.
+  """
+  tables = await client.execute_query("CALL SHOW_TABLES() RETURN name, type")
+  match = next(
+    (t for t in tables if str(t.get("name", "")).lower() == table_name.lower()),
+    None,
+  )
+  if match is None:
+    return None
+  name = match["name"]
+  # Both names passed TABLE_NAME_PATTERN, so interpolation is safe.
+  columns = await client.execute_query(f"CALL TABLE_INFO('{name}') RETURN name")
+  existing: dict[str, Any] = {
+    "name": name,
+    "type": str(match.get("type", "")).upper(),
+    "properties": [c["name"] for c in columns if c.get("name")],
+  }
+  if existing["type"] == "REL":
+    pairs = await client.execute_query(f"CALL SHOW_CONNECTION('{name}') RETURN *")
+    existing["connections"] = [
+      (p.get("source table name"), p.get("destination table name")) for p in pairs
+    ]
+  return existing
+
+
+_FIXED_COLUMNS = (
+  "A table's properties are fixed when it is created: write with the ones it "
+  "has, or create a table under another name."
+)
+
+
+def _missing(requested: list[dict[str, Any]], existing: dict[str, Any]) -> list[str]:
+  have = {p.lower() for p in existing["properties"]}
+  return [p["name"] for p in requested if p["name"].lower() not in have]
+
+
+def _existing_node_table_result(
+  existing: dict[str, Any], properties: list[dict[str, Any]]
+) -> dict[str, Any]:
+  name = existing["name"]
+  if existing["type"] != "NODE":
+    return {
+      "error": "table_exists",
+      "message": f"'{name}' is already a relationship table. Name the node table "
+      "something else.",
+    }
+  missing = _missing(properties, existing)
+  if missing:
+    return {
+      "error": "table_exists",
+      "table_name": name,
+      "properties": existing["properties"],
+      "missing_properties": missing,
+      "message": f"Node table '{name}' already exists without "
+      f"{', '.join(missing)}, and was left unchanged. {_FIXED_COLUMNS}",
+    }
+  return {
+    "success": True,
+    "created": False,
+    "table_name": name,
+    "properties": existing["properties"],
+    "message": f"Node table '{name}' already exists with these properties; "
+    "nothing changed.",
+  }
+
+
+def _existing_rel_table_result(
+  existing: dict[str, Any],
+  from_node: str,
+  to_node: str,
+  properties: list[dict[str, Any]],
+) -> dict[str, Any]:
+  name = existing["name"]
+  if existing["type"] != "REL":
+    return {
+      "error": "table_exists",
+      "message": f"'{name}' is already a node table. Name the relationship "
+      "table something else.",
+    }
+  connections = existing.get("connections", [])
+  joins = any(
+    str(f).lower() == from_node.lower() and str(t).lower() == to_node.lower()
+    for f, t in connections
+  )
+  missing = _missing(properties, existing)
+  if not joins or missing:
+    problems = []
+    if not joins:
+      problems.append(
+        "joins "
+        + ", ".join(f"{f} -> {t}" for f, t in connections)
+        + f", not {from_node} -> {to_node}"
+      )
+    if missing:
+      problems.append(f"has no {', '.join(missing)}")
+    return {
+      "error": "table_exists",
+      "table_name": name,
+      "connections": [{"from_node": f, "to_node": t} for f, t in connections],
+      "properties": existing["properties"],
+      "message": f"Relationship table '{name}' already exists and "
+      f"{' and '.join(problems)}; it was left unchanged. {_FIXED_COLUMNS}",
+    }
+  return {
+    "success": True,
+    "created": False,
+    "table_name": name,
+    "from_node": from_node,
+    "to_node": to_node,
+    "properties": existing["properties"],
+    "message": f"Relationship table '{name}' already exists with these "
+    "properties; nothing changed.",
+  }
+
+
 def _validate_subgraph_context(graph_id: str) -> dict[str, Any] | None:
   """Error dict unless the graph is a non-shared subgraph."""
   if not is_subgraph(graph_id):
@@ -110,11 +230,26 @@ class WriteCypherTool(BaseTool):
         "**RETURNS:** `success`, plus `result` — the rows the query itself "
         "RETURNs, which is empty for a bare CREATE or SET. There is no "
         "affected-row count; to confirm a write, RETURN what you wrote.\n\n"
-        "**NOTES:** Built for crafting a graph a statement at a time. Many "
-        "rows go in one call as a list parameter (`UNWIND $rows AS r MERGE "
-        "...`): at most 1,000 items and 50,000 characters across them, and "
-        "10,000 characters in any one string. Past a few hundred rows, or for "
-        "long text, use create-table-import instead.\n\n"
+        "**NOTES:**\n"
+        "- Built for crafting a graph a statement at a time. Many rows go in "
+        "one call as a list parameter (`UNWIND $rows AS r MERGE ...`): at most "
+        "1,000 items and 50,000 characters across them, and 10,000 characters "
+        "in any one string. Past a few hundred rows, or for long text, use "
+        "create-table-import instead.\n"
+        "- The dialect is LadybugDB, not Neo4j, and a refused statement comes "
+        "back as one generic validation error, so check the rules below "
+        "first.\n"
+        "- Every label and relationship type must already exist "
+        "(`get-graph-schema`; add one with `add-node-table` / "
+        "`add-relationship-table`), and a relationship only joins the node "
+        "tables it was declared between, in that direction.\n"
+        "- Only the properties a table declares can be set; there are no "
+        "ad-hoc properties.\n"
+        "- CREATE needs the node's primary key, and fails if a node with that "
+        "key exists: upsert with `MERGE (n:Label {identifier: $id}) SET ...`.\n"
+        "- A node's or relationship's type is `label(n)` / `label(r)`: "
+        "`type(r)` does not parse, and `labels(n)` returns a string, so "
+        "`labels(n)[0]` is not the label.\n\n"
         "**Examples:**\n"
         "```cypher\n"
         "// Create a node\n"
@@ -186,9 +321,14 @@ class AddNodeTableTool(BaseTool):
         "**WHEN TO USE:**\n"
         "- To extend a subgraph's schema with a new node table\n"
         "- Only on subgraphs — the parent graph's schema is fixed\n\n"
-        "**RETURNS:** Confirmation that the node table exists.\n\n"
-        "**NOTES:** Uses IF NOT EXISTS, so repeat calls are safe. Example — "
-        "add a CompanyProfile node type:\n"
+        "**RETURNS:** The table and its properties, with `created: false` when "
+        "it already existed.\n\n"
+        "**NOTES:**\n"
+        "- Declare every property now: a table's properties are fixed once it "
+        "exists, and a repeat call that asks for new ones is refused.\n"
+        "- DOUBLE is binary floating point (budget * 1.1 can store "
+        "49500.00000000001). Keep money as INT64 in minor units (cents).\n\n"
+        "Example — add a CompanyProfile node type:\n"
         "```json\n"
         '{"table_name": "CompanyProfile", "properties": [\n'
         '  {"name": "identifier", "type": "STRING", "is_primary_key": true},\n'
@@ -280,6 +420,10 @@ class AddNodeTableTool(BaseTool):
     ddl = f"CREATE NODE TABLE IF NOT EXISTS `{table_name}`({props_str})"
 
     try:
+      existing = await _existing_table(self.client, table_name)
+      if existing is not None:
+        return _existing_node_table_result(existing, properties)
+
       result = await self.client.graph_client.install_schema(
         graph_id=self.client.graph_id,
         custom_ddl=ddl,
@@ -288,6 +432,7 @@ class AddNodeTableTool(BaseTool):
       if success:
         return {
           "success": True,
+          "created": True,
           "table_name": table_name,
           "properties": [p["name"] for p in properties],
           "primary_key": pk_names,
@@ -317,9 +462,13 @@ class AddRelationshipTableTool(BaseTool):
         "**WHEN TO USE:**\n"
         "- To extend a subgraph's schema with a new relationship table\n"
         "- Only on subgraphs — the parent graph's schema is fixed\n\n"
-        "**RETURNS:** Confirmation that the relationship table exists.\n\n"
-        "**NOTES:** Uses IF NOT EXISTS, so repeat calls are safe. Example — "
-        "add a FINDING_SUPPORTS relationship:\n"
+        "**RETURNS:** The table and its properties, with `created: false` when "
+        "it already existed.\n\n"
+        "**NOTES:** Both node tables must exist first. The table joins only "
+        "`from_node` to `to_node`, in that direction, and its properties are "
+        "fixed once it exists: a repeat call with other endpoints or new "
+        "properties is refused.\n\n"
+        "Example — add a FINDING_SUPPORTS relationship:\n"
         "```json\n"
         '{"table_name": "FINDING_SUPPORTS", "from_node": "ResearchFinding", '
         '"to_node": "Concept", "properties": [\n'
@@ -414,6 +563,10 @@ class AddRelationshipTableTool(BaseTool):
     ddl = f"CREATE REL TABLE IF NOT EXISTS `{table_name}`(FROM `{from_node}` TO `{to_node}`{props_str})"
 
     try:
+      existing = await _existing_table(self.client, table_name)
+      if existing is not None:
+        return _existing_rel_table_result(existing, from_node, to_node, properties)
+
       result = await self.client.graph_client.install_schema(
         graph_id=self.client.graph_id,
         custom_ddl=ddl,
@@ -422,6 +575,7 @@ class AddRelationshipTableTool(BaseTool):
       if success:
         return {
           "success": True,
+          "created": True,
           "table_name": table_name,
           "from_node": from_node,
           "to_node": to_node,

@@ -74,12 +74,8 @@ SUBGRAPH_TOOL_PROFILE = frozenset(
     # Bulk rows by file, appended without the rebuild the staging pipeline does
     "create-table-import",
     "run-table-import",
-    # Semantic memory. A subgraph gets no memory store, so remember and
-    # update-memory are never registered on one; recall and forget are.
-    "recall",
-    "remember",
-    "forget",
-    "update-memory",
+    # No semantic memory: a subgraph has no memory store; memory lives on the
+    # parent.
     # Navigation back out
     "list-subgraphs",
   }
@@ -534,10 +530,12 @@ class GraphMCPTools:
     self.semantic_recall_tool = None
     self.semantic_update_memory_tool = None
     self.semantic_forget_tool = None
+    # A subgraph has no memory store, so it gets none of the four.
     if (
       env.SEMANTIC_MEMORY_ENABLED
       and env.MCP_SEMANTIC_MEMORY_ENABLED
       and not self._is_shared_repository()
+      and not self._is_subgraph()
     ):
       from .semantic_memory_tools import (
         SemanticForgetTool,
@@ -548,11 +546,8 @@ class GraphMCPTools:
 
       self.semantic_recall_tool = SemanticRecallTool(graph_client)
       if not read_only:
-        # A subgraph gets no memory store, so the tools that would create
-        # one are withheld; forget stays so older entries remain removable.
-        if not self._is_subgraph():
-          self.semantic_remember_tool = SemanticRememberTool(graph_client)
-          self.semantic_update_memory_tool = SemanticUpdateMemoryTool(graph_client)
+        self.semantic_remember_tool = SemanticRememberTool(graph_client)
+        self.semantic_update_memory_tool = SemanticUpdateMemoryTool(graph_client)
         self.semantic_forget_tool = SemanticForgetTool(graph_client)
 
     # Documents: shared repos use OpenSearch directly and have no PG rows.

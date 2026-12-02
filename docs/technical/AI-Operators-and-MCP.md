@@ -142,9 +142,11 @@ The tool names below are the exact `name` strings for `tools/call`, grouped by f
 
 | Tool | Purpose | Served on |
 | --- | --- | --- |
-| `recall` | Stored memories ranked by meaning | Your own graphs and their subgraphs |
-| `remember` / `update-memory` | Store a memory, or revise one in place | Writable graphs that are not subgraphs (a subgraph gets no store of its own) |
-| `forget` | Delete a memory by id | Writable graphs, subgraphs included |
+| `recall` | Stored memories ranked by meaning | Your own graphs |
+| `remember` / `update-memory` | Store a memory, or revise one in place | Writable graphs |
+| `forget` | Delete a memory by id | Writable graphs |
+
+None of the four is served on a subgraph: a subgraph gets no memory store of its own.
 
 **Workspace** — the lifecycle subset of `/v1/graphs/{g}/operations/*`, plus the sync edges:
 
@@ -280,7 +282,7 @@ Most extension writes are generated from the `OperationSpec`s that back `/extens
 
 #### Subgraphs
 
-A tenant subgraph has no extensions OLTP schema, no connections and no materialization, so it serves a fixed profile — schema and Cypher in both directions, plus memory and the way back out: `get-graph-info`, `get-graph-schema`, `get-example-queries`, `read-graph-cypher`, `write-graph-cypher`, `add-node-table`, `add-relationship-table`, `create-table-import`, `run-table-import`, `recall`, `forget`, and `list-subgraphs`. Any other tool is withheld from `tools/list` and refused on call. (`remember` and `update-memory` are in the profile but not served, since a subgraph has no memory store of its own.) A subgraph of a shared repository follows the repository's catalog instead.
+A tenant subgraph has no extensions OLTP schema, no connections and no materialization, so it serves a fixed profile — schema and Cypher in both directions, plus the way back out: `get-graph-info`, `get-graph-schema`, `get-example-queries`, `read-graph-cypher`, `write-graph-cypher`, `add-node-table`, `add-relationship-table`, `create-table-import`, `run-table-import`, and `list-subgraphs`. Any other tool is withheld from `tools/list` and refused on call, memory included, since a subgraph has no memory store of its own. A subgraph of a shared repository follows the repository's catalog instead.
 
 #### One connection for every graph
 
