@@ -88,35 +88,148 @@ def _incr_keyset_path(graph_id: str, table_name: str) -> FilePath:
   )
 
 
+class _TargetKeys:
+  """A target table's keys as the catalog declares them: a node table's primary
+  key, and for a relationship table each FROM/TO pair with its endpoints' keys.
+  Platform tables key on ``identifier``; a subgraph's own tables may not."""
+
+  def __init__(
+    self,
+    node_key: str | None = None,
+    rel_pairs: list[tuple[str, str, str, str]] | None = None,
+  ):
+    self.node_key = node_key
+    self.rel_pairs = rel_pairs or []
+
+  @property
+  def rel_keyed_on_identifier(self) -> bool:
+    return all(
+      sk == "identifier" and dk == "identifier" for _, _, sk, dk in self.rel_pairs
+    )
+
+
+def _get_target_keys(ladybug_service, graph_id: str, table_name: str) -> _TargetKeys:
+  """Read the target table's keys from the catalog; empty when unavailable, so
+  callers fall back to ``identifier``."""
+  try:
+    with ladybug_service.db_manager.connection_pool.get_connection(graph_id) as conn:
+      # TABLE_INFO rows: [property id, name, type, default, primary key] on a
+      # node table; the last column is the storage direction on a rel table.
+      info = result_rows(conn.execute(f"CALL TABLE_INFO('{table_name}') RETURN *"))
+      for row in info:
+        if isinstance(row, (list, tuple)) and len(row) >= 5 and row[4] is True:
+          return _TargetKeys(node_key=str(row[1]))
+      if (
+        any(
+          isinstance(row, (list, tuple)) and len(row) >= 5 and isinstance(row[4], str)
+          for row in info
+        )
+        or not info
+      ):
+        # SHOW_CONNECTION rows: [from table, to table, from key, to key].
+        pairs = result_rows(
+          conn.execute(f"CALL SHOW_CONNECTION('{table_name}') RETURN *")
+        )
+        return _TargetKeys(
+          rel_pairs=[
+            (str(r[0]), str(r[1]), str(r[2]), str(r[3]))
+            for r in pairs
+            if isinstance(r, (list, tuple)) and len(r) >= 4
+          ]
+        )
+  except Exception as exc:
+    logger.debug(f"Could not read target keys for {table_name}: {exc}")
+  return _TargetKeys()
+
+
+def _staged_node_key(keys: _TargetKeys, column_names: list[str]) -> str | None:
+  """The staged column holding a node table's key: the catalog's declared key
+  when the file carries it (any name, on a subgraph's own tables), else
+  ``identifier``; None when the staged table is not a node table's."""
+  if keys.node_key and keys.node_key in column_names:
+    return keys.node_key
+  return "identifier" if "identifier" in column_names else None
+
+
+def _quote_cypher(name: str) -> str:
+  return "`" + name.replace("`", "``") + "`"
+
+
+def _keyset_query(table_name: str, is_rel: bool, keys: _TargetKeys) -> str:
+  """The Cypher that lists the target's existing keys. Platform tables keep
+  the original ``identifier`` query; other keys are cast to STRING so the
+  anti-join compares like with like."""
+  if is_rel:
+    if not keys.rel_pairs or keys.rel_keyed_on_identifier:
+      return f"MATCH (a)-[:{table_name}]->(b) RETURN a.identifier AS src, b.identifier AS dst"
+    rel = _quote_cypher(table_name)
+    return " UNION ALL ".join(
+      f"MATCH (a:{_quote_cypher(f)})-[:{rel}]->(b:{_quote_cypher(t)}) "
+      f"RETURN CAST(a.{_quote_cypher(sk)} AS STRING) AS src, "
+      f"CAST(b.{_quote_cypher(dk)} AS STRING) AS dst"
+      for f, t, sk, dk in keys.rel_pairs
+    )
+  key = keys.node_key or "identifier"
+  if key == "identifier":
+    return f"MATCH (n:{table_name}) RETURN n.identifier AS identifier"
+  return (
+    f"MATCH (n:{_quote_cypher(table_name)}) "
+    f"RETURN CAST(n.{_quote_cypher(key)} AS STRING) AS identifier"
+  )
+
+
 def _export_incremental_keyset(
   ladybug_service,
   graph_id: str,
   table_name: str,
   is_rel: bool,
   snapshot_path: FilePath,
+  keys: _TargetKeys | None = None,
 ) -> None:
   """Stream the target graph's existing keys for ``table_name`` into a parquet
   snapshot the DuckDB export SELECT can anti-join against, so only new rows are
   COPYed.
 
-  Node keyset = ``identifier``; relationship keyset = ``(src, dst)``. The
-  server-side ``COPY (query) TO`` keeps the keyset out of Python memory. An
-  empty graph writes a 0-row parquet, so the first run is a full load.
+  Node keyset = the table's primary key (column ``identifier`` in the snapshot);
+  relationship keyset = ``(src, dst)``, the endpoints' keys. The server-side
+  ``COPY (query) TO`` keeps the keyset out of Python memory. An empty graph
+  writes a 0-row parquet, so the first run is a full load.
   """
   snapshot_path.parent.mkdir(parents=True, exist_ok=True)
   esc_path = str(snapshot_path).replace("'", "''")
-  if is_rel:
-    query = (
-      f"MATCH (a)-[:{table_name}]->(b) RETURN a.identifier AS src, b.identifier AS dst"
-    )
-  else:
-    query = f"MATCH (n:{table_name}) RETURN n.identifier AS identifier"
+  query = _keyset_query(table_name, is_rel, keys or _TargetKeys())
   with ladybug_service.db_manager.connection_pool.get_connection(graph_id) as conn:
     conn.execute(_copy_timeout_call())
     try:
       conn.execute(f"COPY ({query}) TO '{esc_path}'")
     finally:
       conn.execute(_query_timeout_call())
+
+
+def _incremental_clause(
+  snapshot_path: FilePath,
+  is_rel: bool,
+  node_key: str | None,
+  keys: _TargetKeys,
+) -> str:
+  """The anti-join that keeps only staged rows whose key the target lacks.
+  Platform tables keep the original comparison; other keys compare as text,
+  the form the keyset snapshot stores them in."""
+  esc_snapshot = str(snapshot_path).replace("'", "''")
+  if is_rel:
+    match = (
+      "k.src = t.src AND k.dst = t.dst"
+      if not keys.rel_pairs or keys.rel_keyed_on_identifier
+      else "k.src = CAST(t.src AS VARCHAR) AND k.dst = CAST(t.dst AS VARCHAR)"
+    )
+  else:
+    key = node_key or "identifier"
+    match = (
+      "k.identifier = t.identifier"
+      if key == "identifier"
+      else f"k.identifier = CAST(t.{quote_identifier(key)} AS VARCHAR)"
+    )
+  return f"NOT EXISTS (SELECT 1 FROM read_parquet('{esc_snapshot}') k WHERE {match})"
 
 
 _LBUG_TO_DUCK_TYPE = {
@@ -436,6 +549,7 @@ async def _materialize_table_impl(
     # Reconciling to the target schema absorbs staging tables missing new
     # columns and all-NULL columns DuckDB inferred as INT32.
     target_columns = _get_target_columns(ladybug_service, graph_id, table_name)
+    target_keys = _get_target_keys(ladybug_service, graph_id, table_name)
 
     try:
       with duckdb_pool.get_connection(duckdb_graph_id) as duck_conn:
@@ -468,7 +582,8 @@ async def _materialize_table_impl(
         ).fetchall()
         column_names = [col[0] for col in source_columns]
         has_file_id = "file_id" in column_names
-        is_node = "identifier" in column_names
+        node_key = _staged_node_key(target_keys, column_names)
+        is_node = node_key is not None
         is_rel = "src" in column_names and "dst" in column_names
         incremental = request.incremental and (is_node or is_rel)
 
@@ -490,7 +605,8 @@ async def _materialize_table_impl(
           assert request.batch_num is not None and request.num_batches is not None
 
           if is_node:
-            hash_col = "identifier"
+            assert node_key is not None
+            hash_col = quote_identifier(node_key)
           elif is_rel:
             hash_col = "src || '|' || dst"
           else:
@@ -526,19 +642,16 @@ async def _materialize_table_impl(
           )
           if need_export:
             _export_incremental_keyset(
-              ladybug_service, graph_id, table_name, is_rel, snapshot_path
+              ladybug_service,
+              graph_id,
+              table_name,
+              is_rel,
+              snapshot_path,
+              target_keys,
             )
-          esc_snapshot = str(snapshot_path).replace("'", "''")
-          if is_rel:
-            incr_clause = (
-              f"NOT EXISTS (SELECT 1 FROM read_parquet('{esc_snapshot}') k "
-              "WHERE k.src = t.src AND k.dst = t.dst)"
-            )
-          else:
-            incr_clause = (
-              f"NOT EXISTS (SELECT 1 FROM read_parquet('{esc_snapshot}') k "
-              "WHERE k.identifier = t.identifier)"
-            )
+          incr_clause = _incremental_clause(
+            snapshot_path, is_rel, node_key, target_keys
+          )
 
         where_fragments: list[str] = []
         if file_filter:
