@@ -947,7 +947,7 @@ class ListIndustriesTool:
 
 **PARAMETERS:**
 - under (optional): only that node and the nodes below it, e.g. `technology` or `technology/software`; omit for the top-level sectors only
-- all (optional, default false): the whole classification, every level
+- all (optional, default false): the whole classification, every level; not with `under`
 
 **RETURNS:**
 `industries`: each with `id` (the value `industry` takes), `parent_id`, `level`, `label`, `path` (the labels from the sector down) and `replaced_by` (set on a retired node, naming the id that took its place). `total` counts them.
@@ -977,6 +977,8 @@ class ListIndustriesTool:
       everything = bool(_optional_bool(arguments, "all"))
     except ValueError as exc:
       return _invalid(str(exc))
+    if under is not None and everything:
+      return _invalid("give under or all, not both")
     try:
       with extensions_session(self.client.graph_id) as session:
         rows = reads_industries.list_industries(session)
@@ -985,7 +987,13 @@ class ListIndustriesTool:
     except Exception:
       return _unexpected("list-industries")
     if under is not None:
+      known = {r.id for r in rows}
       rows = [r for r in rows if r.id == under or r.id.startswith(f"{under}/")]
+      if under not in known:
+        return _invalid(
+          f"under names no industry: {under!r}. Call list-industries with no "
+          "arguments for the sectors, then `under` one of their ids."
+        )
     elif not everything:
       rows = [r for r in rows if r.parent_id is None]
     return {

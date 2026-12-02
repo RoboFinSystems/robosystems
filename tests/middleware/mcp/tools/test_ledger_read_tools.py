@@ -1223,6 +1223,18 @@ class TestListIndustries:
     tool = self._run({})
     assert [row["id"] for row in tool["industries"]] == ["technology", "health-care"]
 
+  def test_an_unknown_under_is_refused(self):
+    tool = self._run({"under": "technology/sofware"})
+    assert tool["error"] == "invalid_arguments"
+    assert "technology/sofware" in tool["message"]
+
+  def test_under_and_all_together_are_refused(self):
+    tool = self._run({"under": "technology", "all": True})
+    assert tool == {
+      "error": "invalid_arguments",
+      "message": "give under or all, not both",
+    }
+
   def test_under_takes_a_node_and_what_is_below_it(self):
     tool = self._run({"under": "technology"})
     assert [row["id"] for row in tool["industries"]] == [
