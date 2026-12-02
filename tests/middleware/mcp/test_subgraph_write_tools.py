@@ -616,17 +616,17 @@ class TestDdlClearsSchemaCache:
     assert tools.schema_tool._schema_cache is None
 
 
-class TestTableImportTools:
+class TestSubgraphImportTools:
   """The two bulk-import tools: subgraph-only, and thin over the operation."""
 
   @pytest.mark.unit
   @pytest.mark.asyncio
   async def test_create_is_refused_on_a_parent_graph(self, mock_parent_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      CreateTableImportTool,
+      CreateSubgraphImportTool,
     )
 
-    result = await CreateTableImportTool(mock_parent_client).execute(
+    result = await CreateSubgraphImportTool(mock_parent_client).execute(
       {"tables": ["Person"]}
     )
     assert result["error"] == "subgraph_required"
@@ -637,7 +637,7 @@ class TestTableImportTools:
     from unittest.mock import patch
 
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      CreateTableImportTool,
+      CreateSubgraphImportTool,
     )
 
     mock_subgraph_client.user = MagicMock(id="user_1")
@@ -647,12 +647,12 @@ class TestTableImportTools:
         "robosystems.operations.uploads.presign_upload", return_value="https://put"
       ),
     ):
-      result = await CreateTableImportTool(mock_subgraph_client).execute(
+      result = await CreateSubgraphImportTool(mock_subgraph_client).execute(
         {"tables": ["Person"]}
       )
 
     assert result["uploads"] == [{"table_name": "Person", "upload_url": "https://put"}]
-    assert "run-table-import" in result["next"]
+    assert "run-subgraph-import" in result["next"]
 
   @pytest.mark.unit
   @pytest.mark.asyncio
@@ -660,7 +660,7 @@ class TestTableImportTools:
     from unittest.mock import patch
 
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      CreateTableImportTool,
+      CreateSubgraphImportTool,
     )
 
     mock_subgraph_client.user = MagicMock(id="user_1")
@@ -668,7 +668,7 @@ class TestTableImportTools:
       _graph_tables("Person"),
       patch("robosystems.operations.uploads.presign_upload") as presign,
     ):
-      result = await CreateTableImportTool(mock_subgraph_client).execute(
+      result = await CreateSubgraphImportTool(mock_subgraph_client).execute(
         {"tables": ["Person", "Widget"]}
       )
 
@@ -680,11 +680,11 @@ class TestTableImportTools:
   @pytest.mark.asyncio
   async def test_a_bad_table_name_is_an_input_error(self, mock_subgraph_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      CreateTableImportTool,
+      CreateSubgraphImportTool,
     )
 
     mock_subgraph_client.user = MagicMock(id="user_1")
-    result = await CreateTableImportTool(mock_subgraph_client).execute(
+    result = await CreateSubgraphImportTool(mock_subgraph_client).execute(
       {"tables": ["bad name"]}
     )
     assert result["error"] == "invalid_input"
@@ -693,11 +693,11 @@ class TestTableImportTools:
   @pytest.mark.asyncio
   async def test_run_needs_a_user(self, mock_subgraph_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      RunTableImportTool,
+      RunSubgraphImportTool,
     )
 
     mock_subgraph_client.user = None
-    result = await RunTableImportTool(mock_subgraph_client).execute(
+    result = await RunSubgraphImportTool(mock_subgraph_client).execute(
       {"import_id": "x", "tables": ["Person"]}
     )
     assert result["error"] == "authentication_required"
@@ -706,10 +706,10 @@ class TestTableImportTools:
   @pytest.mark.asyncio
   async def test_run_is_refused_on_a_parent_graph(self, mock_parent_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      RunTableImportTool,
+      RunSubgraphImportTool,
     )
 
-    result = await RunTableImportTool(mock_parent_client).execute(
+    result = await RunSubgraphImportTool(mock_parent_client).execute(
       {"import_id": "x", "tables": ["Person"]}
     )
     assert result["error"] == "subgraph_required"
@@ -718,7 +718,7 @@ class TestTableImportTools:
   @pytest.mark.asyncio
   async def test_a_refused_run_says_why_and_when_to_retry(self, mock_subgraph_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      RunTableImportTool,
+      RunSubgraphImportTool,
     )
     from robosystems.operations.graph.subgraph_import import SubgraphImportRefused
 
@@ -727,7 +727,7 @@ class TestTableImportTools:
       "robosystems.operations.graph.subgraph_import.run_import",
       AsyncMock(side_effect=SubgraphImportRefused("writes_paused", "paused", 120)),
     ):
-      result = await RunTableImportTool(mock_subgraph_client).execute(
+      result = await RunSubgraphImportTool(mock_subgraph_client).execute(
         {"import_id": "x", "tables": ["Person"]}
       )
     assert result == {

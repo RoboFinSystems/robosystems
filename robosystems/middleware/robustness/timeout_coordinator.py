@@ -49,7 +49,7 @@ class TimeoutCoordinator:
       # Starts no new table after its 20 s budget (subgraph_import), so the
       # limit leaves room for the table in flight, inside the load
       # balancer's 60 s idle timeout.
-      "run-table-import": TimeoutConfiguration(
+      "run-subgraph-import": TimeoutConfiguration(
         endpoint_timeout=58.0,
         queue_timeout=57.0,
         tool_timeout=55.0,

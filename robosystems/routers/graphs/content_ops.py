@@ -37,14 +37,14 @@ from robosystems.models.api.common import OPERATION_ERROR_RESPONSES
 from robosystems.models.api.graphs.operations import (
   CompleteDocumentUploadOp,
   CreateDocumentUploadOp,
-  CreateTableImportOp,
+  CreateSubgraphImportOp,
   DeleteDocumentOp,
   DeleteFileOp,
   ForgetOp,
   IndexDocumentOp,
   IngestFileOp,
   RememberOp,
-  RunTableImportOp,
+  RunSubgraphImportOp,
   UpdateMemoryOp,
 )
 from robosystems.models.api.graphs.tables import FileUploadRequest
@@ -786,8 +786,8 @@ async def delete_file_op(
 # import appends to the live tables, and a main graph keeps the staging
 # pipeline, whose rebuild would discard an append.
 
-_TABLE_IMPORT_SUBGRAPH_ONLY = (
-  "Table imports are available on subgraphs only. A main graph is loaded "
+_SUBGRAPH_IMPORT_ONLY = (
+  "Subgraph imports are available on subgraphs only. A main graph is loaded "
   "through the staging pipeline: create-file-upload, then ingest-file."
 )
 
@@ -797,7 +797,7 @@ def _require_subgraph(graph_id: str) -> None:
 
   if not is_subgraph(graph_id):
     raise HTTPException(
-      status_code=status.HTTP_403_FORBIDDEN, detail=_TABLE_IMPORT_SUBGRAPH_ONLY
+      status_code=status.HTTP_403_FORBIDDEN, detail=_SUBGRAPH_IMPORT_ONLY
     )
 
 
@@ -818,28 +818,29 @@ def _import_http_error(exc: Exception) -> HTTPException:
 
 
 @router.post(
-  "/create-table-import",
+  "/create-subgraph-import",
   response_model=OperationEnvelope,
-  operation_id="createTableImport",
-  summary="Start a Table Import",
-  description="Start a bulk import into a subgraph's tables: one presigned "
-  "Parquet upload per table, under one `import_id`. PUT each file with the "
-  "returned `content_type`, then call `POST /operations/run-table-import`. A "
-  "node table's file carries `identifier` and its properties; a relationship "
-  "table's carries `from` and `to` (the two nodes' identifiers), then its "
-  "properties. Every table named must already exist in the subgraph. Subgraphs "
-  "only: a main graph loads through `create-file-upload` and `ingest-file`.",
+  operation_id="createSubgraphImport",
+  summary="Start a Subgraph Import",
+  description="Subgraphs only: refused with 403 on a main graph, which loads "
+  "through `create-file-upload` and `ingest-file`. Starts a bulk load of rows "
+  "into the subgraph's own tables: one presigned Parquet upload per table, under "
+  "one `import_id`. PUT each file with the returned `content_type`, then call "
+  "`POST /operations/run-subgraph-import`. A node table's file carries "
+  "`identifier` and its properties; a relationship table's carries `from` and "
+  "`to` (the two nodes' identifiers), then its properties. Every table named "
+  "must already exist in the subgraph.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},
 )
 @endpoint_metrics_decorator(
-  f"{_GRAPH_OPS_PATH}/create-table-import",
+  f"{_GRAPH_OPS_PATH}/create-subgraph-import",
   method="POST",
-  business_event_type="graph_create_table_import",
+  business_event_type="graph_create_subgraph_import",
 )
-async def create_table_import_op(
-  body: CreateTableImportOp,
+async def create_subgraph_import_op(
+  body: CreateSubgraphImportOp,
   graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
   user: User = Depends(get_current_user_with_graph),
   idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
@@ -854,7 +855,7 @@ async def create_table_import_op(
   _require_subgraph(graph_id)
   _require_graph_write_access(graph_id, str(user.id))
 
-  op_name = "create-table-import"
+  op_name = "create-subgraph-import"
   user_id = str(user.id)
   ctx = _ctx(
     graph_id=graph_id,
@@ -874,12 +875,13 @@ async def create_table_import_op(
 
 
 @router.post(
-  "/run-table-import",
+  "/run-subgraph-import",
   response_model=OperationEnvelope,
-  operation_id="runTableImport",
-  summary="Run a Table Import",
-  description="Add each uploaded file's rows to its table, node tables before "
-  "relationship tables. Rows are appended, never replaced: a node whose "
+  operation_id="runSubgraphImport",
+  summary="Run a Subgraph Import",
+  description="Subgraphs only: refused with 403 on a main graph. Appends each "
+  "file uploaded for a `create-subgraph-import` to its table in the subgraph, "
+  "node tables before relationship tables. Rows are added, never replaced: a node whose "
   "`identifier` is already present is skipped, and so is a relationship between "
   "two nodes that already have one in that table, so repeating a table is safe. "
   "Each table's result has a `status` (`imported`, `not_uploaded`, "
@@ -888,18 +890,18 @@ async def create_table_import_op(
   "stored as empty. The call stops between tables after about "
   "20 seconds; while `done` is false, call again with `tables` set to "
   "`remaining`. Returns 409 while another import or materialization of the "
-  "graph is running. Subgraphs only.",
+  "subgraph is running.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},
 )
 @endpoint_metrics_decorator(
-  f"{_GRAPH_OPS_PATH}/run-table-import",
+  f"{_GRAPH_OPS_PATH}/run-subgraph-import",
   method="POST",
-  business_event_type="graph_run_table_import",
+  business_event_type="graph_run_subgraph_import",
 )
-async def run_table_import_op(
-  body: RunTableImportOp,
+async def run_subgraph_import_op(
+  body: RunSubgraphImportOp,
   graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
   user: User = Depends(get_current_user_with_graph),
   idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
@@ -915,7 +917,7 @@ async def run_table_import_op(
   _require_subgraph(graph_id)
   _require_graph_write_access(graph_id, str(user.id))
 
-  op_name = "run-table-import"
+  op_name = "run-subgraph-import"
   user_id = str(user.id)
   ctx = _ctx(
     graph_id=graph_id,

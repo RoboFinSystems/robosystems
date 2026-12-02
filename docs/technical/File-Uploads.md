@@ -50,7 +50,7 @@ Three graph types are explicitly **not** supported, and the operations reject th
 | --- | --- | --- |
 | **Entity graphs** | HTTP 400 | Entity graph data is managed through the extensions pipeline (connectors and OLTP APIs). Use `POST /v1/graphs/{graph_id}/operations/materialize` with `{"source": "extensions"}` instead. |
 | **Shared repositories** (and their subgraphs) | HTTP 403 | Shared repositories such as the SEC repo are read-only. File uploads and data ingestion are not allowed. |
-| **Subgraphs** | HTTP 403 | Staging rebuilds the database and swaps it into place, which would discard the direct writes a subgraph exists for. Upload to the parent graph, or load the subgraph with `create-table-import` and `run-table-import`, which append to its tables. |
+| **Subgraphs** | HTTP 403 | Staging rebuilds the database and swaps it into place, which would discard the direct writes a subgraph exists for. Upload to the parent graph, or load the subgraph with `create-subgraph-import` and `run-subgraph-import`, which append to its tables. |
 
 The subgraph block applies to `create-file-upload` and `ingest-file`. `delete-file` deliberately stays open on subgraphs so files staged before the block was introduced remain removable.
 
@@ -341,7 +341,7 @@ For the full request and response schemas (`FileUploadRequest`, `IngestFileOp`, 
 
 - **Entity graphs are rejected (HTTP 400).** Their data is managed through the extensions pipeline; use `POST /v1/graphs/{graph_id}/operations/materialize` with `{"source": "extensions"}` instead. This is the load-bearing scope boundary for this surface.
 - **Shared repositories are rejected (HTTP 403)** on all three operations — they are read-only.
-- **Subgraphs are rejected (HTTP 403)** on `create-file-upload` and `ingest-file`. Upload to the parent graph, or load the subgraph with `create-table-import` and `run-table-import`. `delete-file` still works on a subgraph.
+- **Subgraphs are rejected (HTTP 403)** on `create-file-upload` and `ingest-file`. Upload to the parent graph, or load the subgraph with `create-subgraph-import` and `run-subgraph-import`. `delete-file` still works on a subgraph.
 - **`table_name` is required** in the `create-file-upload` body. Omitting it returns a 400.
 - **Extension must match content type.** A `.csv` uploaded with `application/x-parquet` returns a 400.
 - **Filename safety.** A path separator, a leading dot, a double quote or a control character is rejected with 400; the name is capped at 255 characters.

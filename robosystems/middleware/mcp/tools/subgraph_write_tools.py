@@ -235,7 +235,7 @@ class WriteCypherTool(BaseTool):
         "one call as a list parameter (`UNWIND $rows AS r MERGE ...`): at most "
         "1,000 items and 50,000 characters across them, and 10,000 characters "
         "in any one string. Past a few hundred rows, or for long text, use "
-        "create-table-import instead.\n"
+        "create-subgraph-import instead.\n"
         "- The dialect is LadybugDB, not Neo4j, and a refused statement comes "
         "back as one generic validation error, so check the rules below "
         "first.\n"
@@ -613,15 +613,16 @@ _IMPORT_TABLES_SCHEMA = {
 }
 
 
-class CreateTableImportTool(BaseTool):
+class CreateSubgraphImportTool(BaseTool):
   """Presign Parquet uploads for a bulk import into a subgraph's tables."""
 
   def get_tool_definition(self) -> dict[str, Any]:
     return {
-      "name": "create-table-import",
+      "name": "create-subgraph-import",
       "description": (
-        "Start a bulk import: get one upload URL per table, for a Parquet file "
-        "of rows to add to that table.\n\n"
+        "Start a bulk import into this subgraph's own tables: get one upload "
+        "URL per table, for a Parquet file of rows to add to that table. "
+        "Subgraphs only; a main graph loads through the staging pipeline.\n\n"
         "**WHEN TO USE:**\n"
         "- To load more rows than write-graph-cypher is comfortable with "
         "(hundreds or more), or rows carrying long text\n"
@@ -633,7 +634,7 @@ class CreateTableImportTool(BaseTool):
         "3. PUT one Parquet file to each `upload_url` with the returned "
         "`content_type` header. The bytes go straight to storage, not through "
         "this connection.\n"
-        "4. Call run-table-import with the `import_id` and the table names.\n\n"
+        "4. Call run-subgraph-import with the `import_id` and the table names.\n\n"
         "**PARAMETERS:** each file has columns named as the table's properties. A node "
         "table's file must carry its primary key column, named `identifier`. A "
         "relationship table's file carries `from` and `to` (the two nodes' "
@@ -642,7 +643,7 @@ class CreateTableImportTool(BaseTool):
         "stored as empty. Every table named must already exist.\n\n"
         "**RETURNS:** `import_id`, `content_type`, `expires_in`, and `uploads` "
         "(`table_name`, `upload_url`). Nothing is recorded until "
-        "run-table-import; an import never run expires with its files."
+        "run-subgraph-import; an import never run expires with its files."
       ),
       "inputSchema": {
         "type": "object",
@@ -658,7 +659,7 @@ class CreateTableImportTool(BaseTool):
       start_import,
     )
 
-    self._log_tool_execution("create-table-import", arguments)
+    self._log_tool_execution("create-subgraph-import", arguments)
 
     error = _validate_subgraph_context(self.client.graph_id)
     if error:
@@ -677,23 +678,23 @@ class CreateTableImportTool(BaseTool):
       return {"error": "invalid_input", "message": str(e)}
     result["next"] = (
       "PUT a Parquet file to each upload_url with the Content-Type header set "
-      "to content_type, then call run-table-import with import_id and tables."
+      "to content_type, then call run-subgraph-import with import_id and tables."
     )
     return result
 
 
-class RunTableImportTool(BaseTool):
+class RunSubgraphImportTool(BaseTool):
   """Copy the uploaded Parquet files into the subgraph's tables."""
 
   def get_tool_definition(self) -> dict[str, Any]:
     return {
-      "name": "run-table-import",
+      "name": "run-subgraph-import",
       "description": (
-        "Run a bulk import started with create-table-import: add each "
-        "uploaded file's rows to its table, node tables before relationship "
-        "tables.\n\n"
+        "Run a bulk import started with create-subgraph-import: add each "
+        "uploaded file's rows to its table in this subgraph, node tables before "
+        "relationship tables. Subgraphs only.\n\n"
         "**WHEN TO USE:**\n"
-        "- After every file of a create-table-import has been PUT\n"
+        "- After every file of a create-subgraph-import has been PUT\n"
         "- Again, with `remaining`, while the result says `done` is false\n\n"
         "**RETURNS:** `tables` (per table: `status` and `rows_ingested`, plus "
         "`values_nulled` and a `warning` when values could not be read as their "
@@ -716,7 +717,7 @@ class RunTableImportTool(BaseTool):
         "properties": {
           "import_id": {
             "type": "string",
-            "description": "The import_id create-table-import returned",
+            "description": "The import_id create-subgraph-import returned",
           },
           "tables": _IMPORT_TABLES_SCHEMA,
         },
@@ -732,7 +733,7 @@ class RunTableImportTool(BaseTool):
       run_import,
     )
 
-    self._log_tool_execution("run-table-import", arguments)
+    self._log_tool_execution("run-subgraph-import", arguments)
 
     error = _validate_subgraph_context(self.client.graph_id)
     if error:
@@ -756,5 +757,5 @@ class RunTableImportTool(BaseTool):
         refusal["retry_after_seconds"] = e.retry_after_seconds
       return refusal
     except Exception as e:
-      logger.error(f"Table import failed: {e}")
-      raise GraphAPIError(f"Table import failed: {e}")
+      logger.error(f"Subgraph import failed: {e}")
+      raise GraphAPIError(f"Subgraph import failed: {e}")

@@ -52,8 +52,8 @@ The rest move content and memory in and out of the graph, using the identical en
 | **create-file-upload** | Presigns an upload target for a staging file | Sync |
 | **ingest-file** | Stages an uploaded file into a columnar table | Sync, or async for a large file or with `ingest_to_graph` |
 | **delete-file** | Removes a staged file | Sync |
-| **create-table-import** | Presigns one Parquet upload per table of a subgraph | Sync |
-| **run-table-import** | Appends the uploaded rows to a subgraph's tables | Sync |
+| **create-subgraph-import** | Presigns one Parquet upload per table of a subgraph | Sync |
+| **run-subgraph-import** | Appends the uploaded rows to a subgraph's tables | Sync |
 | **index-document** | Adds a document to the search index | Sync |
 | **delete-document** | Removes a document from the index | Sync |
 | **create-document-upload** | Presigns an upload target for a document file (PDF, PNG, JPEG) | Sync |
@@ -259,7 +259,7 @@ Deletes the graph itself. **Synchronous** in the envelope — it comes back `com
 The content and memory operations share the surface and the contract, and all but `ingest-file` are synchronous:
 
 - **`create-file-upload` / `ingest-file` / `delete-file`** — the staging-file path: presign an upload target, stage the uploaded file into a columnar table, then `materialize` to move it into the graph.
-- **`create-table-import` / `run-table-import`** — a subgraph's bulk load: presign one Parquet file per table, `PUT` the files, then append their rows to the subgraph's live tables. See [Custom Graph Schema](Custom-Graph-Schema.md).
+- **`create-subgraph-import` / `run-subgraph-import`** — a subgraph's bulk load: presign one Parquet file per table, `PUT` the files, then append their rows to the subgraph's live tables. See [Custom Graph Schema](Custom-Graph-Schema.md).
 - **`index-document` / `delete-document`** — add and remove documents in the search index. See [Search and AI Retrieval](Search-and-AI-Retrieval.md).
 - **`create-document-upload` / `complete-document-upload`** — store a PDF, PNG or JPEG as a document: presign, `PUT` the file, then complete. See [Document Management](Document-Management.md).
 - **`remember` / `update-memory` / `forget`** — the per-graph semantic memory store an Operator writes to. See [AI Operators and MCP](AI-Operators-and-MCP.md).

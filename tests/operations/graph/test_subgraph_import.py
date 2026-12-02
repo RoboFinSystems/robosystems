@@ -652,10 +652,10 @@ class TestImportTimeout:
     )
 
     coordinator = TimeoutCoordinator()
-    tool_timeout = coordinator.get_tool_timeout("run-table-import")
+    tool_timeout = coordinator.get_tool_timeout("run-subgraph-import")
     assert tool_timeout >= subgraph_import.DEFAULT_BUDGET_SECONDS + 30
-    assert coordinator.get_timeout_config("run-table-import").endpoint_timeout < 60
-    assert coordinator.validate_timeout_hierarchy("run-table-import")
+    assert coordinator.get_timeout_config("run-subgraph-import").endpoint_timeout < 60
+    assert coordinator.validate_timeout_hierarchy("run-subgraph-import")
 
 
 class TestFileFacts:

@@ -367,8 +367,8 @@ class DeleteFileOp(BaseModel):
   )
 
 
-class CreateTableImportOp(BaseModel):
-  """Body for create-table-import (bulk rows into a subgraph's tables)."""
+class CreateSubgraphImportOp(BaseModel):
+  """Body for create-subgraph-import (bulk rows into a subgraph's tables)."""
 
   tables: list[str] = Field(
     ...,
@@ -381,18 +381,18 @@ class CreateTableImportOp(BaseModel):
   )
 
 
-class RunTableImportOp(BaseModel):
-  """Body for run-table-import (copy the uploaded files into their tables)."""
+class RunSubgraphImportOp(BaseModel):
+  """Body for run-subgraph-import (copy the uploaded files into their tables)."""
 
   import_id: str = Field(
-    ..., min_length=1, description="The import_id create-table-import returned"
+    ..., min_length=1, description="The import_id create-subgraph-import returned"
   )
   tables: list[str] = Field(
     ...,
     min_length=1,
     max_length=500,
     description=(
-      "The tables to copy, as named in create-table-import; while a result "
+      "The tables to copy, as named in create-subgraph-import; while a result "
       "says `done` is false, the `remaining` it lists."
     ),
   )
