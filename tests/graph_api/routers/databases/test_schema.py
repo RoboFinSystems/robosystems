@@ -887,3 +887,117 @@ class TestEscapeIdentifier:
 
     with pytest.raises(ValueError):
       escape_identifier("Person UNION SELECT * FROM passwords")
+
+
+SUBGRAPH_DB = "kg1234567890abcdef_scratch"
+
+
+class TestAlterSchema:
+  """POST /databases/{graph_id}/schema/alter: one change, built from fields,
+  on a subgraph only."""
+
+  def _post(self, schema_client, body, graph_id=SUBGRAPH_DB, conn=None, **svc):
+    conn = conn or FakeConnection()
+    service = FakeLadybugService(databases=[graph_id], connection=conn, **svc)
+    return schema_client(service).post(
+      f"/databases/{graph_id}/schema/alter", json=body
+    ), conn
+
+  @pytest.mark.unit
+  @pytest.mark.parametrize(
+    ("body", "statement"),
+    [
+      (
+        {
+          "action": "add_property",
+          "table_name": "Person",
+          "property_name": "age",
+          "property_type": "INT64",
+        },
+        "ALTER TABLE `Person` ADD `age` INT64",
+      ),
+      (
+        {"action": "drop_property", "table_name": "Person", "property_name": "age"},
+        "ALTER TABLE `Person` DROP `age`",
+      ),
+      (
+        {
+          "action": "rename_property",
+          "table_name": "Person",
+          "property_name": "age",
+          "new_property_name": "years",
+        },
+        "ALTER TABLE `Person` RENAME `age` TO `years`",
+      ),
+      ({"action": "drop_table", "table_name": "Person"}, "DROP TABLE `Person`"),
+    ],
+  )
+  def test_each_change_runs_one_statement(self, schema_client, body, statement):
+    response, conn = self._post(schema_client, body)
+    assert response.status_code == 200
+    assert response.json()["success"] is True
+    assert conn.executed == [statement]
+
+  @pytest.mark.unit
+  def test_a_main_graph_is_refused(self, schema_client):
+    response, conn = self._post(
+      schema_client,
+      {"action": "drop_table", "table_name": "Person"},
+      graph_id="kg1234567890abcdef",
+    )
+    assert response.status_code == 403
+    assert conn.executed == []
+
+  @pytest.mark.unit
+  def test_a_read_only_node_is_refused(self, schema_client):
+    response, conn = self._post(
+      schema_client, {"action": "drop_table", "table_name": "Person"}, read_only=True
+    )
+    assert response.status_code == 403
+    assert conn.executed == []
+
+  @pytest.mark.unit
+  @pytest.mark.parametrize(
+    "body",
+    [
+      {"action": "drop_table", "table_name": "Person; DROP TABLE x"},
+      {"action": "drop_property", "table_name": "Person", "property_name": "a` b"},
+      {
+        "action": "add_property",
+        "table_name": "P",
+        "property_name": "a",
+        "property_type": "BLOB",
+      },
+      {"action": "detach_delete", "table_name": "Person"},
+    ],
+  )
+  def test_names_and_actions_outside_the_patterns_are_rejected(
+    self, schema_client, body
+  ):
+    response, conn = self._post(schema_client, body)
+    assert response.status_code == 422
+    assert conn.executed == []
+
+  @pytest.mark.unit
+  @pytest.mark.parametrize(
+    "body",
+    [
+      {"action": "add_property", "table_name": "Person", "property_name": "age"},
+      {"action": "rename_property", "table_name": "Person", "property_name": "age"},
+      {"action": "drop_property", "table_name": "Person"},
+    ],
+  )
+  def test_a_change_missing_its_fields_is_rejected(self, schema_client, body):
+    response, conn = self._post(schema_client, body)
+    assert response.status_code == 400
+    assert conn.executed == []
+
+  @pytest.mark.unit
+  def test_the_engine_refusing_comes_back_as_failure(self, schema_client):
+    conn = FakeConnection(fail_on_statement="DROP TABLE")
+    response, _ = self._post(
+      schema_client, {"action": "drop_table", "table_name": "Person"}, conn=conn
+    )
+    assert response.status_code == 200
+    assert response.json()["success"] is False
+    assert "Schema change failed" in response.json()["message"]

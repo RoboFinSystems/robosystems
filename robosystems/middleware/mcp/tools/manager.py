@@ -41,9 +41,11 @@ from .graphql_tool import GraphqlQueryTool, GraphqlSchemaTool
 from .schema_tool import SchemaTool
 from .sensitive import drop_withheld_arguments
 from .subgraph_write_tools import (
-  AddNodeTableTool,
-  AddRelationshipTableTool,
+  AlterSubgraphTableTool,
   CreateSubgraphImportTool,
+  CreateSubgraphNodeTableTool,
+  CreateSubgraphRelationshipTableTool,
+  DropSubgraphTableTool,
   RunSubgraphImportTool,
   WriteCypherTool,
 )
@@ -58,11 +60,20 @@ if TYPE_CHECKING:
 # parent's `schema_extensions` but has no extensions OLTP schema, no
 # connections and no materialization, so every other tool would fail or
 # answer about machinery that isn't there. It is schema plus Cypher.
+SUBGRAPH_SCHEMA_TOOLS = (
+  "create-subgraph-node-table",
+  "create-subgraph-relationship-table",
+  "alter-subgraph-table",
+  "drop-subgraph-table",
+)
+
 SUBGRAPH_TOOL_PROFILE = frozenset(
   {
     # Schema DDL — the point of a subgraph
-    "add-node-table",
-    "add-relationship-table",
+    "create-subgraph-node-table",
+    "create-subgraph-relationship-table",
+    "alter-subgraph-table",
+    "drop-subgraph-table",
     "get-graph-schema",
     # Registered outside this manager (routers/graphs/mcp); listed so the
     # call_tool guard allows it.
@@ -96,8 +107,10 @@ ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS = frozenset(
   {
     # Subgraph-only; a chat user cannot add a subgraph connector mid-conversation.
     "write-graph-cypher",
-    "add-node-table",
-    "add-relationship-table",
+    "create-subgraph-node-table",
+    "create-subgraph-relationship-table",
+    "alter-subgraph-table",
+    "drop-subgraph-table",
     "create-subgraph-import",
     "run-subgraph-import",
     # Workspace administration — a new subgraph needs its own connector.
@@ -291,14 +304,20 @@ class GraphMCPTools:
         self.create_backup_tool = CreateBackupTool(graph_client)
 
     self.write_cypher_tool = None
-    self.add_node_table_tool = None
-    self.add_relationship_table_tool = None
+    self.schema_tools: dict[str, Any] = {}
     self.create_subgraph_import_tool = None
     self.run_subgraph_import_tool = None
     if env.MCP_SUBGRAPH_OPS_ENABLED and not read_only:
       self.write_cypher_tool = WriteCypherTool(graph_client)
-      self.add_node_table_tool = AddNodeTableTool(graph_client)
-      self.add_relationship_table_tool = AddRelationshipTableTool(graph_client)
+      self.schema_tools = {
+        tool.get_tool_definition()["name"]: tool
+        for tool in (
+          CreateSubgraphNodeTableTool(graph_client),
+          CreateSubgraphRelationshipTableTool(graph_client),
+          AlterSubgraphTableTool(graph_client),
+          DropSubgraphTableTool(graph_client),
+        )
+      }
       self.create_subgraph_import_tool = CreateSubgraphImportTool(graph_client)
       self.run_subgraph_import_tool = RunSubgraphImportTool(graph_client)
 
@@ -760,8 +779,7 @@ class GraphMCPTools:
       return []
     return [
       self.write_cypher_tool.get_tool_definition(),
-      self.add_node_table_tool.get_tool_definition(),
-      self.add_relationship_table_tool.get_tool_definition(),
+      *(tool.get_tool_definition() for tool in self.schema_tools.values()),
       self.create_subgraph_import_tool.get_tool_definition(),
       self.run_subgraph_import_tool.get_tool_definition(),
     ]
@@ -1314,24 +1332,13 @@ class GraphMCPTools:
         result = await tool.execute(arguments)
         return result if return_raw else json.dumps(result, indent=2)
 
-      elif name == "add-node-table":
-        if self.add_node_table_tool is None:
+      elif name in SUBGRAPH_SCHEMA_TOOLS:
+        tool = self.schema_tools.get(name)
+        if tool is None:
           raise ValueError(
-            self._tool_unavailable_reason("add-node-table", "MCP_SUBGRAPH_OPS_ENABLED")
+            self._tool_unavailable_reason(name, "MCP_SUBGRAPH_OPS_ENABLED")
           )
-        result = await self.add_node_table_tool.execute(arguments)
-        if isinstance(result, dict) and result.get("success"):
-          self.clear_schema_cache()
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "add-relationship-table":
-        if self.add_relationship_table_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason(
-              "add-relationship-table", "MCP_SUBGRAPH_OPS_ENABLED"
-            )
-          )
-        result = await self.add_relationship_table_tool.execute(arguments)
+        result = await tool.execute(arguments)
         if isinstance(result, dict) and result.get("success"):
           self.clear_schema_cache()
         return result if return_raw else json.dumps(result, indent=2)

@@ -4,12 +4,12 @@ The parent graph is read-only to raw statements; its writes go through
 structured extension ops.
 """
 
-import re
 from typing import Any
 
 from robosystems.config.constants import MAX_FILE_SIZE_MB
 from robosystems.logger import logger
 from robosystems.middleware.graph.utils import is_subgraph
+from robosystems.operations.graph.subgraph_schema import VALID_PROPERTY_TYPES
 
 from ..exceptions import GraphAPIError
 from .base_tool import BaseTool
@@ -25,133 +25,6 @@ def _get_is_shared_repository_or_subgraph():
 
     _is_shared_repository_or_subgraph = is_shared_repository_or_subgraph
   return _is_shared_repository_or_subgraph
-
-
-VALID_PROPERTY_TYPES = {"STRING", "INT32", "INT64", "DOUBLE", "BOOLEAN"}
-
-TABLE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
-
-PROPERTY_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
-
-
-async def _existing_table(client: Any, table_name: str) -> dict[str, Any] | None:
-  """The table already in the catalog under this name, with its columns, and
-  for a relationship table its endpoint pairs; None when there is none.
-
-  The DDL is IF NOT EXISTS, so without this a repeat call would report the
-  requested properties as created while the table kept its old ones.
-  """
-  tables = await client.execute_query("CALL SHOW_TABLES() RETURN name, type")
-  match = next(
-    (t for t in tables if str(t.get("name", "")).lower() == table_name.lower()),
-    None,
-  )
-  if match is None:
-    return None
-  name = match["name"]
-  # Both names passed TABLE_NAME_PATTERN, so interpolation is safe.
-  columns = await client.execute_query(f"CALL TABLE_INFO('{name}') RETURN name")
-  existing: dict[str, Any] = {
-    "name": name,
-    "type": str(match.get("type", "")).upper(),
-    "properties": [c["name"] for c in columns if c.get("name")],
-  }
-  if existing["type"] == "REL":
-    pairs = await client.execute_query(f"CALL SHOW_CONNECTION('{name}') RETURN *")
-    existing["connections"] = [
-      (p.get("source table name"), p.get("destination table name")) for p in pairs
-    ]
-  return existing
-
-
-_FIXED_COLUMNS = (
-  "A table's properties are fixed when it is created: write with the ones it "
-  "has, or create a table under another name."
-)
-
-
-def _missing(requested: list[dict[str, Any]], existing: dict[str, Any]) -> list[str]:
-  have = {p.lower() for p in existing["properties"]}
-  return [p["name"] for p in requested if p["name"].lower() not in have]
-
-
-def _existing_node_table_result(
-  existing: dict[str, Any], properties: list[dict[str, Any]]
-) -> dict[str, Any]:
-  name = existing["name"]
-  if existing["type"] != "NODE":
-    return {
-      "error": "table_exists",
-      "message": f"'{name}' is already a relationship table. Name the node table "
-      "something else.",
-    }
-  missing = _missing(properties, existing)
-  if missing:
-    return {
-      "error": "table_exists",
-      "table_name": name,
-      "properties": existing["properties"],
-      "missing_properties": missing,
-      "message": f"Node table '{name}' already exists without "
-      f"{', '.join(missing)}, and was left unchanged. {_FIXED_COLUMNS}",
-    }
-  return {
-    "success": True,
-    "created": False,
-    "table_name": name,
-    "properties": existing["properties"],
-    "message": f"Node table '{name}' already exists with these properties; "
-    "nothing changed.",
-  }
-
-
-def _existing_rel_table_result(
-  existing: dict[str, Any],
-  from_node: str,
-  to_node: str,
-  properties: list[dict[str, Any]],
-) -> dict[str, Any]:
-  name = existing["name"]
-  if existing["type"] != "REL":
-    return {
-      "error": "table_exists",
-      "message": f"'{name}' is already a node table. Name the relationship "
-      "table something else.",
-    }
-  connections = existing.get("connections", [])
-  joins = any(
-    str(f).lower() == from_node.lower() and str(t).lower() == to_node.lower()
-    for f, t in connections
-  )
-  missing = _missing(properties, existing)
-  if not joins or missing:
-    problems = []
-    if not joins:
-      problems.append(
-        "joins "
-        + ", ".join(f"{f} -> {t}" for f, t in connections)
-        + f", not {from_node} -> {to_node}"
-      )
-    if missing:
-      problems.append(f"has no {', '.join(missing)}")
-    return {
-      "error": "table_exists",
-      "table_name": name,
-      "connections": [{"from_node": f, "to_node": t} for f, t in connections],
-      "properties": existing["properties"],
-      "message": f"Relationship table '{name}' already exists and "
-      f"{' and '.join(problems)}; it was left unchanged. {_FIXED_COLUMNS}",
-    }
-  return {
-    "success": True,
-    "created": False,
-    "table_name": name,
-    "from_node": from_node,
-    "to_node": to_node,
-    "properties": existing["properties"],
-    "message": f"Relationship table '{name}' already exists with these "
-    "properties; nothing changed.",
-  }
 
 
 def _validate_subgraph_context(graph_id: str) -> dict[str, Any] | None:
@@ -240,8 +113,8 @@ class WriteCypherTool(BaseTool):
         "back as one generic validation error, so check the rules below "
         "first.\n"
         "- Every label and relationship type must already exist "
-        "(`get-graph-schema`; add one with `add-node-table` / "
-        "`add-relationship-table`), and a relationship only joins the node "
+        "(`get-graph-schema`; add one with `create-subgraph-node-table` / "
+        "`create-subgraph-relationship-table`), and a relationship only joins the node "
         "tables it was declared between, in that direction.\n"
         "- Only the properties a table declares can be set; there are no "
         "ad-hoc properties.\n"
@@ -310,25 +183,45 @@ class WriteCypherTool(BaseTool):
       raise GraphAPIError(f"Write query failed: {e}")
 
 
-class AddNodeTableTool(BaseTool):
-  """Dynamically add a new node table to a subgraph."""
+_PROPERTY_TYPE_SCHEMA = {"type": "string", "enum": list(VALID_PROPERTY_TYPES)}
+
+
+async def _schema_call(name: str, arguments: dict[str, Any], run) -> dict[str, Any]:
+  """Run one schema operation: a refusal comes back as an error result, any
+  other failure as a GraphAPIError."""
+  from robosystems.operations.graph.subgraph_schema import SubgraphSchemaError
+
+  try:
+    return await run()
+  except SubgraphSchemaError as e:
+    return e.as_dict()
+  except Exception as e:
+    logger.error(
+      f"{name} failed: {e}",
+      extra={"table_name": arguments.get("table_name"), "error_type": type(e).__name__},
+    )
+    raise GraphAPIError(f"{name} failed: {e}")
+
+
+class CreateSubgraphNodeTableTool(BaseTool):
+  """Create a node table in the subgraph."""
 
   def get_tool_definition(self) -> dict[str, Any]:
     return {
-      "name": "add-node-table",
+      "name": "create-subgraph-node-table",
       "description": (
-        "Add a new node type to the subgraph schema.\n\n"
+        "Create a node table in this subgraph's schema. Subgraphs only.\n\n"
         "**WHEN TO USE:**\n"
-        "- To extend a subgraph's schema with a new node table\n"
-        "- Only on subgraphs — the parent graph's schema is fixed\n\n"
+        "- To add a node type the subgraph does not have yet\n\n"
         "**RETURNS:** The table and its properties, with `created: false` when "
-        "it already existed.\n\n"
+        "it already existed with them.\n\n"
         "**NOTES:**\n"
-        "- Declare every property now: a table's properties are fixed once it "
-        "exists, and a repeat call that asks for new ones is refused.\n"
+        "- Declare the properties you know now. A repeat call asking for "
+        "properties the table lacks is refused; add them with "
+        "alter-subgraph-table.\n"
         "- DOUBLE is binary floating point (budget * 1.1 can store "
         "49500.00000000001). Keep money as INT64 in minor units (cents).\n\n"
-        "Example — add a CompanyProfile node type:\n"
+        "Example — a CompanyProfile node type:\n"
         "```json\n"
         '{"table_name": "CompanyProfile", "properties": [\n'
         '  {"name": "identifier", "type": "STRING", "is_primary_key": true},\n'
@@ -342,23 +235,17 @@ class AddNodeTableTool(BaseTool):
         "properties": {
           "table_name": {
             "type": "string",
-            "description": "Name for the node table (e.g., 'CompanyProfile', 'ResearchFinding')",
+            "description": "Name for the node table (e.g., 'CompanyProfile')",
           },
           "properties": {
             "type": "array",
-            "description": "Property definitions for the node",
+            "description": "Property definitions; mark one is_primary_key",
             "items": {
               "type": "object",
               "properties": {
                 "name": {"type": "string"},
-                "type": {
-                  "type": "string",
-                  "enum": list(VALID_PROPERTY_TYPES),
-                },
-                "is_primary_key": {
-                  "type": "boolean",
-                  "default": False,
-                },
+                "type": _PROPERTY_TYPE_SCHEMA,
+                "is_primary_key": {"type": "boolean", "default": False},
               },
               "required": ["name", "type"],
             },
@@ -370,105 +257,41 @@ class AddNodeTableTool(BaseTool):
     }
 
   async def execute(self, arguments: dict[str, Any]) -> dict[str, Any]:
-    self._log_tool_execution("add-node-table", arguments)
+    from robosystems.operations.graph.subgraph_schema import create_node_table
 
+    self._log_tool_execution("create-subgraph-node-table", arguments)
     error = _validate_subgraph_context(self.client.graph_id)
     if error:
       return error
-
-    table_name = arguments.get("table_name", "")
-    properties = arguments.get("properties", [])
-
-    if not TABLE_NAME_PATTERN.match(table_name):
-      return {
-        "error": "invalid_table_name",
-        "message": "Table name must start with a letter, contain only letters/numbers/underscores, and be 1-64 characters",
-      }
-
-    if not properties:
-      return {
-        "error": "invalid_properties",
-        "message": "At least one property is required",
-      }
-
-    has_pk = any(p.get("is_primary_key") for p in properties)
-    if not has_pk:
-      return {
-        "error": "missing_primary_key",
-        "message": "At least one property must be marked as is_primary_key: true",
-      }
-
-    for prop in properties:
-      name = prop.get("name", "")
-      ptype = prop.get("type", "")
-      if not PROPERTY_NAME_PATTERN.match(name):
-        return {
-          "error": "invalid_property_name",
-          "message": f"Property name '{name}' must start with a lowercase letter and contain only lowercase letters/numbers/underscores",
-        }
-      if ptype not in VALID_PROPERTY_TYPES:
-        return {
-          "error": "invalid_property_type",
-          "message": f"Property type '{ptype}' is not valid. Use one of: {', '.join(sorted(VALID_PROPERTY_TYPES))}",
-        }
-
-    # Build DDL with backtick-quoted identifiers for defense-in-depth
-    prop_parts = [f"`{p['name']}` {p['type']}" for p in properties]
-    pk_names = [p["name"] for p in properties if p.get("is_primary_key")]
-    prop_parts.append(f"PRIMARY KEY({', '.join(f'`{n}`' for n in pk_names)})")
-    props_str = ", ".join(prop_parts)
-    ddl = f"CREATE NODE TABLE IF NOT EXISTS `{table_name}`({props_str})"
-
-    try:
-      existing = await _existing_table(self.client, table_name)
-      if existing is not None:
-        return _existing_node_table_result(existing, properties)
-
-      result = await self.client.graph_client.install_schema(
+    return await _schema_call(
+      "create-subgraph-node-table",
+      arguments,
+      lambda: create_node_table(
         graph_id=self.client.graph_id,
-        custom_ddl=ddl,
-      )
-      success = result.get("success", False)
-      if success:
-        return {
-          "success": True,
-          "created": True,
-          "table_name": table_name,
-          "properties": [p["name"] for p in properties],
-          "primary_key": pk_names,
-          "message": f"Node table '{table_name}' created successfully",
-        }
-      else:
-        return {
-          "error": "schema_install_failed",
-          "message": result.get("message", "Schema installation failed"),
-        }
-    except Exception as e:
-      logger.error(
-        f"Failed to create node table {table_name}: {e}",
-        extra={"table_name": table_name, "ddl": ddl, "error_type": type(e).__name__},
-      )
-      raise GraphAPIError(f"Failed to create node table '{table_name}': {e}")
+        table_name=arguments.get("table_name", ""),
+        properties=arguments.get("properties") or [],
+      ),
+    )
 
 
-class AddRelationshipTableTool(BaseTool):
-  """Dynamically add a new relationship table to a subgraph."""
+class CreateSubgraphRelationshipTableTool(BaseTool):
+  """Create a relationship table in the subgraph."""
 
   def get_tool_definition(self) -> dict[str, Any]:
     return {
-      "name": "add-relationship-table",
+      "name": "create-subgraph-relationship-table",
       "description": (
-        "Add a new relationship type to the subgraph schema.\n\n"
+        "Create a relationship table in this subgraph's schema, joining one "
+        "node table to another. Subgraphs only.\n\n"
         "**WHEN TO USE:**\n"
-        "- To extend a subgraph's schema with a new relationship table\n"
-        "- Only on subgraphs — the parent graph's schema is fixed\n\n"
+        "- To add a relationship type the subgraph does not have yet\n\n"
         "**RETURNS:** The table and its properties, with `created: false` when "
-        "it already existed.\n\n"
+        "it already existed with them.\n\n"
         "**NOTES:** Both node tables must exist first. The table joins only "
-        "`from_node` to `to_node`, in that direction, and its properties are "
-        "fixed once it exists: a repeat call with other endpoints or new "
-        "properties is refused.\n\n"
-        "Example — add a FINDING_SUPPORTS relationship:\n"
+        "`from_node` to `to_node`, in that direction. A repeat call with other "
+        "endpoints or new properties is refused; add properties with "
+        "alter-subgraph-table.\n\n"
+        "Example — a FINDING_SUPPORTS relationship:\n"
         "```json\n"
         '{"table_name": "FINDING_SUPPORTS", "from_node": "ResearchFinding", '
         '"to_node": "Concept", "properties": [\n'
@@ -483,25 +306,16 @@ class AddRelationshipTableTool(BaseTool):
             "type": "string",
             "description": "Name for the relationship table (e.g., 'FINDING_SUPPORTS')",
           },
-          "from_node": {
-            "type": "string",
-            "description": "Source node table name",
-          },
-          "to_node": {
-            "type": "string",
-            "description": "Target node table name",
-          },
+          "from_node": {"type": "string", "description": "Source node table name"},
+          "to_node": {"type": "string", "description": "Target node table name"},
           "properties": {
             "type": "array",
-            "description": "Optional property definitions for the relationship",
+            "description": "Optional property definitions",
             "items": {
               "type": "object",
               "properties": {
                 "name": {"type": "string"},
-                "type": {
-                  "type": "string",
-                  "enum": list(VALID_PROPERTY_TYPES),
-                },
+                "type": _PROPERTY_TYPE_SCHEMA,
               },
               "required": ["name", "type"],
             },
@@ -513,86 +327,134 @@ class AddRelationshipTableTool(BaseTool):
     }
 
   async def execute(self, arguments: dict[str, Any]) -> dict[str, Any]:
-    self._log_tool_execution("add-relationship-table", arguments)
+    from robosystems.operations.graph.subgraph_schema import (
+      create_relationship_table,
+    )
 
+    self._log_tool_execution("create-subgraph-relationship-table", arguments)
     error = _validate_subgraph_context(self.client.graph_id)
     if error:
       return error
-
-    table_name = arguments.get("table_name", "")
-    from_node = arguments.get("from_node", "")
-    to_node = arguments.get("to_node", "")
-    properties = arguments.get("properties", [])
-
-    if not TABLE_NAME_PATTERN.match(table_name):
-      return {
-        "error": "invalid_table_name",
-        "message": "Relationship table name must start with a letter, contain only letters/numbers/underscores, and be 1-64 characters",
-      }
-
-    if not TABLE_NAME_PATTERN.match(from_node):
-      return {
-        "error": "invalid_from_node",
-        "message": f"from_node '{from_node}' is not a valid table name",
-      }
-    if not TABLE_NAME_PATTERN.match(to_node):
-      return {
-        "error": "invalid_to_node",
-        "message": f"to_node '{to_node}' is not a valid table name",
-      }
-
-    for prop in properties:
-      name = prop.get("name", "")
-      ptype = prop.get("type", "")
-      if not PROPERTY_NAME_PATTERN.match(name):
-        return {
-          "error": "invalid_property_name",
-          "message": f"Property name '{name}' must start with a lowercase letter and contain only lowercase letters/numbers/underscores",
-        }
-      if ptype not in VALID_PROPERTY_TYPES:
-        return {
-          "error": "invalid_property_type",
-          "message": f"Property type '{ptype}' is not valid. Use one of: {', '.join(sorted(VALID_PROPERTY_TYPES))}",
-        }
-
-    # Build DDL with backtick-quoted identifiers for defense-in-depth
-    props_str = ""
-    if properties:
-      prop_parts = [f"`{p['name']}` {p['type']}" for p in properties]
-      props_str = ", " + ", ".join(prop_parts)
-    ddl = f"CREATE REL TABLE IF NOT EXISTS `{table_name}`(FROM `{from_node}` TO `{to_node}`{props_str})"
-
-    try:
-      existing = await _existing_table(self.client, table_name)
-      if existing is not None:
-        return _existing_rel_table_result(existing, from_node, to_node, properties)
-
-      result = await self.client.graph_client.install_schema(
+    return await _schema_call(
+      "create-subgraph-relationship-table",
+      arguments,
+      lambda: create_relationship_table(
         graph_id=self.client.graph_id,
-        custom_ddl=ddl,
-      )
-      success = result.get("success", False)
-      if success:
-        return {
-          "success": True,
-          "created": True,
-          "table_name": table_name,
-          "from_node": from_node,
-          "to_node": to_node,
-          "properties": [p["name"] for p in properties],
-          "message": f"Relationship table '{table_name}' created successfully",
-        }
-      else:
-        return {
-          "error": "schema_install_failed",
-          "message": result.get("message", "Schema installation failed"),
-        }
-    except Exception as e:
-      logger.error(
-        f"Failed to create relationship table {table_name}: {e}",
-        extra={"table_name": table_name, "ddl": ddl, "error_type": type(e).__name__},
-      )
-      raise GraphAPIError(f"Failed to create relationship table '{table_name}': {e}")
+        table_name=arguments.get("table_name", ""),
+        from_node=arguments.get("from_node", ""),
+        to_node=arguments.get("to_node", ""),
+        properties=arguments.get("properties") or [],
+      ),
+    )
+
+
+class AlterSubgraphTableTool(BaseTool):
+  """Add, drop or rename one property of a subgraph table."""
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "alter-subgraph-table",
+      "description": (
+        "Change one property of a table in this subgraph: add it, drop it, or "
+        "rename it. Subgraphs only.\n\n"
+        "**WHEN TO USE:**\n"
+        "- A table needs a property it was created without\n"
+        "- A property is misnamed or no longer wanted\n\n"
+        "**RETURNS:** The table's properties after the change.\n\n"
+        "**NOTES:** An added property is empty on existing rows. Dropping a "
+        "property deletes its values. A node table's primary key cannot be "
+        "dropped or renamed. Refused while an import into the subgraph is "
+        "running."
+      ),
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "table_name": {"type": "string", "description": "The table to change"},
+          "action": {
+            "type": "string",
+            "enum": ["add_property", "drop_property", "rename_property"],
+          },
+          "property_name": {
+            "type": "string",
+            "description": "The property to add, drop or rename",
+          },
+          "property_type": {
+            **_PROPERTY_TYPE_SCHEMA,
+            "description": "Type of the property to add (add_property only)",
+          },
+          "new_property_name": {
+            "type": "string",
+            "description": "The new name (rename_property only)",
+          },
+        },
+        "required": ["table_name", "action", "property_name"],
+        "additionalProperties": False,
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> dict[str, Any]:
+    from robosystems.operations.graph.subgraph_schema import alter_table
+
+    self._log_tool_execution("alter-subgraph-table", arguments)
+    error = _validate_subgraph_context(self.client.graph_id)
+    if error:
+      return error
+    return await _schema_call(
+      "alter-subgraph-table",
+      arguments,
+      lambda: alter_table(
+        graph_id=self.client.graph_id,
+        table_name=arguments.get("table_name", ""),
+        action=arguments.get("action", ""),
+        property_name=arguments.get("property_name", ""),
+        property_type=arguments.get("property_type"),
+        new_property_name=arguments.get("new_property_name"),
+      ),
+    )
+
+
+class DropSubgraphTableTool(BaseTool):
+  """Drop a subgraph table and its rows."""
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "drop-subgraph-table",
+      "description": (
+        "Drop a table from this subgraph, with every row in it. Subgraphs "
+        "only.\n\n"
+        "**WHEN TO USE:**\n"
+        "- A table was created by mistake or is no longer needed\n"
+        "- To recreate a table with a different primary key or endpoints\n\n"
+        "**RETURNS:** `dropped: true` and the table name.\n\n"
+        "**NOTES:** Cannot be undone. A node table that a relationship table "
+        "still joins is refused: drop the relationship table first. Refused "
+        "while an import into the subgraph is running."
+      ),
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "table_name": {"type": "string", "description": "The table to drop"},
+        },
+        "required": ["table_name"],
+        "additionalProperties": False,
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> dict[str, Any]:
+    from robosystems.operations.graph.subgraph_schema import drop_table
+
+    self._log_tool_execution("drop-subgraph-table", arguments)
+    error = _validate_subgraph_context(self.client.graph_id)
+    if error:
+      return error
+    return await _schema_call(
+      "drop-subgraph-table",
+      arguments,
+      lambda: drop_table(
+        graph_id=self.client.graph_id,
+        table_name=arguments.get("table_name", ""),
+      ),
+    )
 
 
 def _import_user_id(client) -> str | None:
@@ -629,7 +491,8 @@ class CreateSubgraphImportTool(BaseTool):
         "- You can run shell commands, so you can write Parquet files and PUT "
         "them. Without a shell, use write-graph-cypher\n\n"
         "**WORKFLOW:**\n"
-        "1. Create the tables first (add-node-table, add-relationship-table).\n"
+        "1. Create the tables first (create-subgraph-node-table, "
+        "create-subgraph-relationship-table).\n"
         "2. Call this with the table names.\n"
         "3. PUT one Parquet file to each `upload_url` with the returned "
         "`content_type` header. The bytes go straight to storage, not through "

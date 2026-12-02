@@ -355,6 +355,23 @@ class TestLadybugClientExtended:
       assert result["nodes_created"] == 5
       assert result["relationships_created"] == 3
 
+  @pytest.mark.asyncio
+  async def test_alter_schema_posts_the_change(self, client):
+    mock_response = Mock(spec=httpx.Response)
+    mock_response.status_code = 200
+    mock_response.json.return_value = {"success": True, "message": "Schema changed"}
+    change = {"action": "drop_table", "table_name": "Person"}
+
+    with patch.object(client.client, "request", return_value=mock_response) as req:
+      result = await client.alter_schema("kg1_scratch", change)
+
+    assert result["success"] is True
+    call = req.call_args
+    sent = {**dict(zip(("method", "url"), call.args, strict=False)), **call.kwargs}
+    assert sent["method"] == "POST"
+    assert str(sent["url"]).endswith("/databases/kg1_scratch/schema/alter")
+    assert sent["json"] == change
+
   # Test get_database_info method
   @pytest.mark.asyncio
   async def test_get_database_info(self, client):

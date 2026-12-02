@@ -263,7 +263,10 @@ Graph lifecycle (`graph_tools.py`, `MCP_WORKSPACE_ENABLED`): `create-subgraph`,
 `get-graph-sync-status`, `set-write-policy`.
 
 Subgraph writes (`MCP_SUBGRAPH_OPS_ENABLED`, writable subgraphs only):
-`write-graph-cypher`, `add-node-table`, `add-relationship-table`, and the bulk
+`write-graph-cypher`; the table tools `create-subgraph-node-table`,
+`create-subgraph-relationship-table`, `alter-subgraph-table` and
+`drop-subgraph-table` (also REST content operations, logic in
+`operations/graph/subgraph_schema.py`); and the bulk
 pair `create-subgraph-import` / `run-subgraph-import`. The main graph is read-only
 from MCP; these apply to subgraphs.
 

@@ -1,5 +1,5 @@
-"""Content operations (memory, corpus documents, file staging, subgraph table
-imports) at
+"""Content operations (memory, corpus documents, file staging, and a
+subgraph's tables and imports) at
 ``POST /v1/graphs/{graph_id}/operations/{op_name}``.
 
 Same envelope machinery as ``operations.py`` (graph lifecycle), under its own
@@ -35,11 +35,15 @@ from robosystems.middleware.operations import (
 from robosystems.middleware.otel.metrics import endpoint_metrics_decorator
 from robosystems.models.api.common import OPERATION_ERROR_RESPONSES
 from robosystems.models.api.graphs.operations import (
+  AlterSubgraphTableOp,
   CompleteDocumentUploadOp,
   CreateDocumentUploadOp,
   CreateSubgraphImportOp,
+  CreateSubgraphNodeTableOp,
+  CreateSubgraphRelationshipTableOp,
   DeleteDocumentOp,
   DeleteFileOp,
+  DropSubgraphTableOp,
   ForgetOp,
   IndexDocumentOp,
   IngestFileOp,
@@ -792,13 +796,12 @@ _SUBGRAPH_IMPORT_ONLY = (
 )
 
 
-def _require_subgraph(graph_id: str) -> None:
+def _block_main_graph(graph_id: str, detail: str) -> None:
+  """Refuse a surface that only a subgraph has (the reverse of `_block_subgraph`)."""
   from robosystems.middleware.graph.utils import is_subgraph
 
   if not is_subgraph(graph_id):
-    raise HTTPException(
-      status_code=status.HTTP_403_FORBIDDEN, detail=_SUBGRAPH_IMPORT_ONLY
-    )
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
 
 
 def _import_http_error(exc: Exception) -> HTTPException:
@@ -852,7 +855,7 @@ async def create_subgraph_import_op(
   )
 
   _block_shared_repo(graph_id)
-  _require_subgraph(graph_id)
+  _block_main_graph(graph_id, _SUBGRAPH_IMPORT_ONLY)
   _require_graph_write_access(graph_id, str(user.id))
 
   op_name = "create-subgraph-import"
@@ -914,7 +917,7 @@ async def run_subgraph_import_op(
   )
 
   _block_shared_repo(graph_id)
-  _require_subgraph(graph_id)
+  _block_main_graph(graph_id, _SUBGRAPH_IMPORT_ONLY)
   _require_graph_write_access(graph_id, str(user.id))
 
   op_name = "run-subgraph-import"
@@ -939,3 +942,246 @@ async def run_subgraph_import_op(
       raise _import_http_error(exc) from exc
 
   return await _dispatch(ctx, _runner, cache)
+
+
+# ── A subgraph's tables ─────────────────────────────────────────────────────
+#
+# Create, change and drop the tables a subgraph's rows go into. Subgraphs only,
+# like the import: a main graph's schema is rebuilt from its sources.
+
+_SUBGRAPH_SCHEMA_ONLY = (
+  "Tables can be created, changed and dropped on subgraphs only. A main "
+  "graph's schema is set when the graph is created."
+)
+
+_SCHEMA_ERROR_STATUS = {
+  "subgraph_required": status.HTTP_403_FORBIDDEN,
+  "read_only": status.HTTP_403_FORBIDDEN,
+  "no_such_table": status.HTTP_404_NOT_FOUND,
+  "no_such_property": status.HTTP_404_NOT_FOUND,
+  "table_exists": status.HTTP_409_CONFLICT,
+  "property_exists": status.HTTP_409_CONFLICT,
+  "primary_key_fixed": status.HTTP_409_CONFLICT,
+  "graph_busy": status.HTTP_409_CONFLICT,
+  "writes_paused": status.HTTP_503_SERVICE_UNAVAILABLE,
+  "lock_unavailable": status.HTTP_503_SERVICE_UNAVAILABLE,
+  "graph_tier_outdated": status.HTTP_503_SERVICE_UNAVAILABLE,
+}
+
+
+def _schema_http_error(exc) -> HTTPException:
+  headers = (
+    {"Retry-After": str(exc.retry_after_seconds)} if exc.retry_after_seconds else None
+  )
+  return HTTPException(
+    status_code=_SCHEMA_ERROR_STATUS.get(exc.code, status.HTTP_400_BAD_REQUEST),
+    detail=str(exc),
+    headers=headers,
+  )
+
+
+async def _subgraph_schema_op(
+  op_name: str,
+  body,
+  graph_id: str,
+  user: User,
+  idempotency_key: str | None,
+  cache: IdempotencyCache,
+  run,
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_schema import SubgraphSchemaError
+
+  _block_shared_repo(graph_id)
+  _block_main_graph(graph_id, _SUBGRAPH_SCHEMA_ONLY)
+  _require_graph_write_access(graph_id, str(user.id))
+
+  ctx = _ctx(
+    graph_id=graph_id,
+    user_id=str(user.id),
+    op=op_name,
+    idempotency_key=idempotency_key,
+    body=body,
+  )
+
+  async def _runner():
+    try:
+      return await run()
+    except SubgraphSchemaError as exc:
+      raise _schema_http_error(exc) from exc
+
+  return await _dispatch(ctx, _runner, cache)
+
+
+@router.post(
+  "/create-subgraph-node-table",
+  response_model=OperationEnvelope,
+  operation_id="createSubgraphNodeTable",
+  summary="Create a Subgraph Node Table",
+  description="Subgraphs only: refused with 403 on a main graph. Creates a node "
+  "table in the subgraph's schema; mark one property `is_primary_key`. A table "
+  "that already exists with every requested property answers `created: false`; "
+  "one missing any is refused with 409 (add them with `alter-subgraph-table`). "
+  "DOUBLE is binary floating point, so keep money as INT64 in minor units.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/create-subgraph-node-table",
+  method="POST",
+  business_event_type="graph_create_subgraph_node_table",
+)
+async def create_subgraph_node_table_op(
+  body: CreateSubgraphNodeTableOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_schema import create_node_table
+
+  return await _subgraph_schema_op(
+    "create-subgraph-node-table",
+    body,
+    graph_id,
+    user,
+    idempotency_key,
+    cache,
+    lambda: create_node_table(
+      graph_id=graph_id,
+      table_name=body.table_name,
+      properties=[p.model_dump() for p in body.properties],
+    ),
+  )
+
+
+@router.post(
+  "/create-subgraph-relationship-table",
+  response_model=OperationEnvelope,
+  operation_id="createSubgraphRelationshipTable",
+  summary="Create a Subgraph Relationship Table",
+  description="Subgraphs only: refused with 403 on a main graph. Creates a "
+  "relationship table joining `from_node` to `to_node`, in that direction; both "
+  "node tables must exist. A table that already exists with the same endpoints "
+  "and properties answers `created: false`; other endpoints or new properties "
+  "are refused with 409.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/create-subgraph-relationship-table",
+  method="POST",
+  business_event_type="graph_create_subgraph_relationship_table",
+)
+async def create_subgraph_relationship_table_op(
+  body: CreateSubgraphRelationshipTableOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_schema import (
+    create_relationship_table,
+  )
+
+  return await _subgraph_schema_op(
+    "create-subgraph-relationship-table",
+    body,
+    graph_id,
+    user,
+    idempotency_key,
+    cache,
+    lambda: create_relationship_table(
+      graph_id=graph_id,
+      table_name=body.table_name,
+      from_node=body.from_node,
+      to_node=body.to_node,
+      properties=[p.model_dump() for p in body.properties],
+    ),
+  )
+
+
+@router.post(
+  "/alter-subgraph-table",
+  response_model=OperationEnvelope,
+  operation_id="alterSubgraphTable",
+  summary="Alter a Subgraph Table",
+  description="Subgraphs only: refused with 403 on a main graph. Adds, drops or "
+  "renames one property of a subgraph table. An added property is empty on "
+  "existing rows; a dropped one takes its values with it. A node table's "
+  "primary key cannot be dropped or renamed (409). Returns 409 with "
+  "`Retry-After` while an import into the subgraph is running.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/alter-subgraph-table",
+  method="POST",
+  business_event_type="graph_alter_subgraph_table",
+)
+async def alter_subgraph_table_op(
+  body: AlterSubgraphTableOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_schema import alter_table
+
+  return await _subgraph_schema_op(
+    "alter-subgraph-table",
+    body,
+    graph_id,
+    user,
+    idempotency_key,
+    cache,
+    lambda: alter_table(
+      graph_id=graph_id,
+      table_name=body.table_name,
+      action=body.action,
+      property_name=body.property_name,
+      property_type=body.property_type,
+      new_property_name=body.new_property_name,
+    ),
+  )
+
+
+@router.post(
+  "/drop-subgraph-table",
+  response_model=OperationEnvelope,
+  operation_id="dropSubgraphTable",
+  summary="Drop a Subgraph Table",
+  description="Subgraphs only: refused with 403 on a main graph. Drops a table "
+  "from the subgraph with every row in it; this cannot be undone. A node table "
+  "that a relationship table still joins is refused (drop the relationship "
+  "table first). Returns 409 with `Retry-After` while an import into the "
+  "subgraph is running.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/drop-subgraph-table",
+  method="POST",
+  business_event_type="graph_drop_subgraph_table",
+)
+async def drop_subgraph_table_op(
+  body: DropSubgraphTableOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_schema import drop_table
+
+  return await _subgraph_schema_op(
+    "drop-subgraph-table",
+    body,
+    graph_id,
+    user,
+    idempotency_key,
+    cache,
+    lambda: drop_table(graph_id=graph_id, table_name=body.table_name),
+  )

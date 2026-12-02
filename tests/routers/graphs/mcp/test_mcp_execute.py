@@ -42,7 +42,10 @@ class TestWriteClassificationFailClosed:
       "promote-obligations",
       # hand-written writes
       "write-graph-cypher",
-      "add-node-table",
+      "create-subgraph-node-table",
+      "create-subgraph-relationship-table",
+      "alter-subgraph-table",
+      "drop-subgraph-table",
       "remember",
       "update-memory",
       "forget",
@@ -498,60 +501,6 @@ class TestExecuteToolToJson:
         handler, "kg1", tool_call, MCPExecutionStrategy.INFO_CACHED, 30
       )
     store.assert_not_awaited()
-
-
-class TestSchemaChangeInvalidatesCache:
-  """A table added on a graph drops its cached schema and info, so the next
-  get-graph-schema lists the table instead of serving the old copy for the
-  cache's hour."""
-
-  @staticmethod
-  async def _run(tool_name: str, result: dict):
-    from robosystems.routers.graphs.mcp.execute import execute_tool_to_json
-    from robosystems.routers.graphs.mcp.strategies import MCPExecutionStrategy
-
-    redis = Mock()
-    redis.delete = AsyncMock()
-    with (
-      patch(
-        "robosystems.routers.graphs.mcp.execute._get_mcp_redis_client",
-        return_value=redis,
-      ),
-      patch(
-        "robosystems.routers.graphs.mcp.execute.execute_tool_directly",
-        AsyncMock(return_value=result),
-      ),
-    ):
-      await execute_tool_to_json(
-        Mock(),
-        "kg1_scratch",
-        MCPToolCall(name=tool_name, arguments={}),
-        MCPExecutionStrategy.JSON_COMPLETE,
-        30,
-      )
-    return redis.delete
-
-  @pytest.mark.asyncio
-  @pytest.mark.parametrize("tool_name", ["add-node-table", "add-relationship-table"])
-  async def test_table_added_drops_schema_and_info(self, tool_name):
-    delete = await self._run(tool_name, {"success": True})
-    delete.assert_awaited_once_with(
-      "mcp:kg1_scratch:get-graph-schema", "mcp:kg1_scratch:get-graph-info"
-    )
-
-  @pytest.mark.asyncio
-  async def test_failed_ddl_leaves_cache(self):
-    from robosystems.routers.graphs.mcp.handlers import tool_error_result
-
-    delete = await self._run(
-      "add-node-table", tool_error_result("backend down", "backend")
-    )
-    delete.assert_not_awaited()
-
-  @pytest.mark.asyncio
-  async def test_other_writes_leave_cache(self):
-    delete = await self._run("write-graph-cypher", {"success": True})
-    delete.assert_not_awaited()
 
 
 class TestMcpCacheKey:

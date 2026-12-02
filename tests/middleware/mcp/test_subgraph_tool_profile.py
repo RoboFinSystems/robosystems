@@ -104,8 +104,10 @@ class TestSubgraphToolProfile:
     for essential in (
       "read-graph-cypher",
       "get-graph-schema",
-      "add-node-table",
-      "add-relationship-table",
+      "create-subgraph-node-table",
+      "create-subgraph-relationship-table",
+      "alter-subgraph-table",
+      "drop-subgraph-table",
     ):
       assert essential in names, f"{essential} must survive the subgraph cut"
 

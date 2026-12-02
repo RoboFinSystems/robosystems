@@ -5,8 +5,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-  AddNodeTableTool,
-  AddRelationshipTableTool,
+  AlterSubgraphTableTool,
+  CreateSubgraphNodeTableTool,
+  CreateSubgraphRelationshipTableTool,
+  DropSubgraphTableTool,
   WriteCypherTool,
   _validate_subgraph_context,
   _validate_write_query,
@@ -229,173 +231,134 @@ class TestWriteCypherTool:
     assert result["error"] == "invalid_query"
 
 
-class TestAddNodeTableTool:
-  """Tests for AddNodeTableTool."""
+SCHEMA_OPS = "robosystems.operations.graph.subgraph_schema"
+
+_SCHEMA_TOOLS = [
+  (
+    CreateSubgraphNodeTableTool,
+    "create-subgraph-node-table",
+    "create_node_table",
+    {
+      "table_name": "Person",
+      "properties": [{"name": "identifier", "type": "STRING", "is_primary_key": True}],
+    },
+  ),
+  (
+    CreateSubgraphRelationshipTableTool,
+    "create-subgraph-relationship-table",
+    "create_relationship_table",
+    {"table_name": "KNOWS", "from_node": "Person", "to_node": "Person"},
+  ),
+  (
+    AlterSubgraphTableTool,
+    "alter-subgraph-table",
+    "alter_table",
+    {
+      "table_name": "Person",
+      "action": "add_property",
+      "property_name": "age",
+      "property_type": "INT64",
+    },
+  ),
+  (
+    DropSubgraphTableTool,
+    "drop-subgraph-table",
+    "drop_table",
+    {"table_name": "Person"},
+  ),
+]
+
+
+class TestSubgraphSchemaTools:
+  """The four table tools are thin: each refuses a non-subgraph and hands the
+  call to the operations layer, whose refusals come back as error results."""
+
+  @pytest.mark.unit
+  @pytest.mark.parametrize(("tool_cls", "name", "op", "args"), _SCHEMA_TOOLS)
+  def test_definition_names_the_subgraph_scope(
+    self, mock_subgraph_client, tool_cls, name, op, args
+  ):
+    defn = tool_cls(mock_subgraph_client).get_tool_definition()
+    assert defn["name"] == name
+    assert "Subgraphs only" in defn["description"]
 
   @pytest.mark.asyncio
   @pytest.mark.unit
-  async def test_tool_definition(self, mock_subgraph_client):
-    tool = AddNodeTableTool(mock_subgraph_client)
-    defn = tool.get_tool_definition()
-    assert defn["name"] == "add-node-table"
-    assert "table_name" in defn["inputSchema"]["properties"]
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_create_node_table_success(self, mock_subgraph_client):
-    tool = AddNodeTableTool(mock_subgraph_client)
-    result = await tool.execute(
-      {
-        "table_name": "CompanyProfile",
-        "properties": [
-          {"name": "identifier", "type": "STRING", "is_primary_key": True},
-          {"name": "ticker", "type": "STRING"},
-          {"name": "sector", "type": "STRING"},
-        ],
-      }
-    )
-    assert result["success"] is True
-    assert result["table_name"] == "CompanyProfile"
-    mock_subgraph_client.graph_client.install_schema.assert_called_once()
-    call_args = mock_subgraph_client.graph_client.install_schema.call_args
-    ddl = call_args.kwargs["custom_ddl"]
-    assert "CREATE NODE TABLE IF NOT EXISTS `CompanyProfile`" in ddl
-    assert "PRIMARY KEY(`identifier`)" in ddl
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_blocked_on_parent_graph(self, mock_parent_client):
-    tool = AddNodeTableTool(mock_parent_client)
-    result = await tool.execute(
-      {
-        "table_name": "Foo",
-        "properties": [
-          {"name": "identifier", "type": "STRING", "is_primary_key": True}
-        ],
-      }
-    )
+  @pytest.mark.parametrize(("tool_cls", "name", "op", "args"), _SCHEMA_TOOLS)
+  async def test_refused_on_a_parent_graph(
+    self, mock_parent_client, tool_cls, name, op, args
+  ):
+    with patch(f"{SCHEMA_OPS}.{op}", new=AsyncMock()) as run:
+      result = await tool_cls(mock_parent_client).execute(args)
     assert result["error"] == "subgraph_required"
+    run.assert_not_awaited()
 
   @pytest.mark.asyncio
   @pytest.mark.unit
-  async def test_invalid_table_name(self, mock_subgraph_client):
-    tool = AddNodeTableTool(mock_subgraph_client)
-    result = await tool.execute(
-      {
-        "table_name": "123bad",
-        "properties": [
-          {"name": "identifier", "type": "STRING", "is_primary_key": True}
-        ],
-      }
+  @pytest.mark.parametrize(("tool_cls", "name", "op", "args"), _SCHEMA_TOOLS)
+  async def test_refused_on_a_shared_repository_subgraph(
+    self, tool_cls, name, op, args
+  ):
+    client = MagicMock()
+    client.graph_id = "sec_historical"
+    with patch(f"{SCHEMA_OPS}.{op}", new=AsyncMock()) as run:
+      result = await tool_cls(client).execute(args)
+    assert result["error"] == "read_only"
+    run.assert_not_awaited()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  @pytest.mark.parametrize(("tool_cls", "name", "op", "args"), _SCHEMA_TOOLS)
+  async def test_delegates_to_the_operation(
+    self, mock_subgraph_client, tool_cls, name, op, args
+  ):
+    done = {"success": True, "table_name": args["table_name"]}
+    with patch(f"{SCHEMA_OPS}.{op}", new=AsyncMock(return_value=done)) as run:
+      result = await tool_cls(mock_subgraph_client).execute(args)
+    assert result == done
+    assert run.await_args.kwargs["graph_id"] == mock_subgraph_client.graph_id
+    assert run.await_args.kwargs["table_name"] == args["table_name"]
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_refusal_comes_back_as_an_error_result(self, mock_subgraph_client):
+    from robosystems.operations.graph.subgraph_schema import SubgraphSchemaError
+
+    refusal = SubgraphSchemaError(
+      "graph_busy", "An import is running", 30, table_name="Person"
     )
-    assert result["error"] == "invalid_table_name"
+    with patch(f"{SCHEMA_OPS}.drop_table", new=AsyncMock(side_effect=refusal)):
+      result = await DropSubgraphTableTool(mock_subgraph_client).execute(
+        {"table_name": "Person"}
+      )
+    assert result == {
+      "error": "graph_busy",
+      "message": "An import is running",
+      "table_name": "Person",
+      "retry_after_seconds": 30,
+    }
 
   @pytest.mark.asyncio
   @pytest.mark.unit
-  async def test_missing_primary_key(self, mock_subgraph_client):
-    tool = AddNodeTableTool(mock_subgraph_client)
-    result = await tool.execute(
-      {
-        "table_name": "Foo",
-        "properties": [{"name": "name", "type": "STRING"}],
-      }
-    )
-    assert result["error"] == "missing_primary_key"
+  async def test_any_other_failure_raises(self, mock_subgraph_client):
+    from robosystems.middleware.mcp.exceptions import GraphAPIError
 
-  @pytest.mark.asyncio
+    with patch(
+      f"{SCHEMA_OPS}.drop_table", new=AsyncMock(side_effect=RuntimeError("down"))
+    ):
+      with pytest.raises(GraphAPIError):
+        await DropSubgraphTableTool(mock_subgraph_client).execute(
+          {"table_name": "Person"}
+        )
+
   @pytest.mark.unit
-  async def test_invalid_property_type(self, mock_subgraph_client):
-    tool = AddNodeTableTool(mock_subgraph_client)
-    result = await tool.execute(
-      {
-        "table_name": "Foo",
-        "properties": [
-          {"name": "identifier", "type": "BIGINT", "is_primary_key": True}
-        ],
-      }
-    )
-    assert result["error"] == "invalid_property_type"
+  def test_drop_and_alter_are_marked_destructive(self):
+    from robosystems.middleware.mcp.tools.annotations import tool_hints
 
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_empty_properties(self, mock_subgraph_client):
-    tool = AddNodeTableTool(mock_subgraph_client)
-    result = await tool.execute({"table_name": "Foo", "properties": []})
-    assert result["error"] == "invalid_properties"
-
-
-class TestAddRelationshipTableTool:
-  """Tests for AddRelationshipTableTool."""
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_tool_definition(self, mock_subgraph_client):
-    tool = AddRelationshipTableTool(mock_subgraph_client)
-    defn = tool.get_tool_definition()
-    assert defn["name"] == "add-relationship-table"
-    assert "from_node" in defn["inputSchema"]["properties"]
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_create_relationship_success(self, mock_subgraph_client):
-    tool = AddRelationshipTableTool(mock_subgraph_client)
-    result = await tool.execute(
-      {
-        "table_name": "FINDING_SUPPORTS",
-        "from_node": "ResearchFinding",
-        "to_node": "Concept",
-        "properties": [{"name": "strength", "type": "DOUBLE"}],
-      }
-    )
-    assert result["success"] is True
-    assert result["table_name"] == "FINDING_SUPPORTS"
-    call_args = mock_subgraph_client.graph_client.install_schema.call_args
-    ddl = call_args.kwargs["custom_ddl"]
-    assert "CREATE REL TABLE IF NOT EXISTS `FINDING_SUPPORTS`" in ddl
-    assert "FROM `ResearchFinding` TO `Concept`" in ddl
-    assert "`strength` DOUBLE" in ddl
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_relationship_without_properties(self, mock_subgraph_client):
-    tool = AddRelationshipTableTool(mock_subgraph_client)
-    result = await tool.execute(
-      {
-        "table_name": "LINKS_TO",
-        "from_node": "Concept",
-        "to_node": "Concept",
-      }
-    )
-    assert result["success"] is True
-    call_args = mock_subgraph_client.graph_client.install_schema.call_args
-    ddl = call_args.kwargs["custom_ddl"]
-    assert "FROM `Concept` TO `Concept`)" in ddl
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_blocked_on_parent_graph(self, mock_parent_client):
-    tool = AddRelationshipTableTool(mock_parent_client)
-    result = await tool.execute(
-      {
-        "table_name": "REL",
-        "from_node": "A",
-        "to_node": "B",
-      }
-    )
-    assert result["error"] == "subgraph_required"
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_invalid_from_node(self, mock_subgraph_client):
-    tool = AddRelationshipTableTool(mock_subgraph_client)
-    result = await tool.execute(
-      {
-        "table_name": "REL",
-        "from_node": "123bad",
-        "to_node": "Concept",
-      }
-    )
-    assert result["error"] == "invalid_from_node"
+    for name in ("alter-subgraph-table", "drop-subgraph-table"):
+      assert tool_hints(name).destructive is True
+    for name in ("create-subgraph-node-table", "create-subgraph-relationship-table"):
+      assert tool_hints(name).destructive is False
 
 
 @pytest.fixture
@@ -430,190 +393,51 @@ class TestSharedRepoWriteProtection:
     assert result["error"] == "read_only"
     mock_shared_subgraph_client.execute_query.assert_not_called()
 
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_add_node_table_blocked_on_shared_subgraph(
-    self, mock_shared_subgraph_client
-  ):
-    tool = AddNodeTableTool(mock_shared_subgraph_client)
-    result = await tool.execute(
-      {
-        "table_name": "TestNode",
-        "properties": [
-          {"name": "identifier", "type": "STRING", "is_primary_key": True}
-        ],
-      }
-    )
-    assert result["error"] == "read_only"
-    mock_shared_subgraph_client.graph_client.install_schema.assert_not_called()
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_add_relationship_table_blocked_on_shared_subgraph(
-    self, mock_shared_subgraph_client
-  ):
-    tool = AddRelationshipTableTool(mock_shared_subgraph_client)
-    result = await tool.execute(
-      {"table_name": "TEST_REL", "from_node": "Entity", "to_node": "Entity"}
-    )
-    assert result["error"] == "read_only"
-    mock_shared_subgraph_client.graph_client.install_schema.assert_not_called()
-
-
-@pytest.mark.unit
-def _catalog(tables, columns, connections=()):
-  """An execute_query that answers SHOW_TABLES, TABLE_INFO and SHOW_CONNECTION."""
-
-  async def run(query, parameters=None):
-    if "SHOW_TABLES" in query:
-      return tables
-    if "TABLE_INFO" in query:
-      return [{"name": c} for c in columns]
-    if "SHOW_CONNECTION" in query:
-      return [
-        {"source table name": f, "destination table name": t} for f, t in connections
-      ]
-    return []
-
-  return AsyncMock(side_effect=run)
-
-
-_PERSON = {
-  "table_name": "Person",
-  "properties": [
-    {"name": "identifier", "type": "STRING", "is_primary_key": True},
-    {"name": "name", "type": "STRING"},
-  ],
-}
-
-
-class TestExistingTable:
-  """The DDL is IF NOT EXISTS: a repeat call must say what the table really
-  holds, never report requested properties it did not add."""
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_same_node_table_is_unchanged(self, mock_subgraph_client):
-    mock_subgraph_client.execute_query = _catalog(
-      [{"name": "Person", "type": "NODE"}], ["identifier", "name"]
-    )
-    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
-    assert result["success"] is True
-    assert result["created"] is False
-    mock_subgraph_client.graph_client.install_schema.assert_not_called()
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_new_property_on_existing_node_table_is_refused(
-    self, mock_subgraph_client
-  ):
-    mock_subgraph_client.execute_query = _catalog(
-      [{"name": "Person", "type": "NODE"}], ["identifier"]
-    )
-    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
-    assert result["error"] == "table_exists"
-    assert result["missing_properties"] == ["name"]
-    assert result["properties"] == ["identifier"]
-    mock_subgraph_client.graph_client.install_schema.assert_not_called()
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_node_table_named_like_a_relationship_is_refused(
-    self, mock_subgraph_client
-  ):
-    mock_subgraph_client.execute_query = _catalog(
-      [{"name": "PERSON", "type": "REL"}], []
-    )
-    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
-    assert result["error"] == "table_exists"
-    mock_subgraph_client.graph_client.install_schema.assert_not_called()
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_same_relationship_table_is_unchanged(self, mock_subgraph_client):
-    mock_subgraph_client.execute_query = _catalog(
-      [{"name": "WORKS_ON", "type": "REL"}], ["since"], [("Person", "Project")]
-    )
-    result = await AddRelationshipTableTool(mock_subgraph_client).execute(
-      {
-        "table_name": "WORKS_ON",
-        "from_node": "Person",
-        "to_node": "Project",
-        "properties": [{"name": "since", "type": "STRING"}],
-      }
-    )
-    assert result["success"] is True
-    assert result["created"] is False
-    mock_subgraph_client.graph_client.install_schema.assert_not_called()
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_relationship_table_with_other_endpoints_is_refused(
-    self, mock_subgraph_client
-  ):
-    mock_subgraph_client.execute_query = _catalog(
-      [{"name": "WORKS_ON", "type": "REL"}], [], [("Person", "Project")]
-    )
-    result = await AddRelationshipTableTool(mock_subgraph_client).execute(
-      {"table_name": "WORKS_ON", "from_node": "Person", "to_node": "Team"}
-    )
-    assert result["error"] == "table_exists"
-    assert result["connections"] == [{"from_node": "Person", "to_node": "Project"}]
-    assert "Person -> Project" in result["message"]
-    mock_subgraph_client.graph_client.install_schema.assert_not_called()
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_new_table_is_created(self, mock_subgraph_client):
-    mock_subgraph_client.execute_query = _catalog(
-      [{"name": "Project", "type": "NODE"}], ["identifier"]
-    )
-    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
-    assert result["success"] is True
-    assert result["created"] is True
-    mock_subgraph_client.graph_client.install_schema.assert_called_once()
-
 
 class TestDdlClearsSchemaCache:
-  """A successful DDL tool call through the dispatcher drops the schema cache."""
+  """A successful table tool call through the dispatcher drops the in-process
+  schema cache; a refused one leaves it."""
 
   @pytest.mark.asyncio
-  @pytest.mark.parametrize(
-    ("tool_name", "attr", "tool_cls", "arguments"),
-    [
-      (
-        "add-node-table",
-        "add_node_table_tool",
-        AddNodeTableTool,
-        {
-          "table_name": "CompanyProfile",
-          "properties": [
-            {"name": "identifier", "type": "STRING", "is_primary_key": True}
-          ],
-        },
-      ),
-      (
-        "add-relationship-table",
-        "add_relationship_table_tool",
-        AddRelationshipTableTool,
-        {"table_name": "OWNS", "from_node": "Company", "to_node": "Asset"},
-      ),
-    ],
-  )
+  @pytest.mark.unit
+  @pytest.mark.parametrize(("tool_cls", "name", "op", "args"), _SCHEMA_TOOLS)
   async def test_schema_cache_cleared(
-    self, mock_subgraph_client, tool_name, attr, tool_cls, arguments
+    self, mock_subgraph_client, tool_cls, name, op, args
   ):
     from robosystems.middleware.mcp.tools.manager import GraphMCPTools
 
     tools = GraphMCPTools(mock_subgraph_client)
-    setattr(tools, attr, tool_cls(mock_subgraph_client))
+    tools.schema_tools = {name: tool_cls(mock_subgraph_client)}
     tools.schema_tool._schema_cache = [{"label": "Stale"}]
     tools.schema_tool._schema_cache_time = 1e18
 
-    result = await tools.call_tool(tool_name, arguments, return_raw=True)
+    with patch(f"{SCHEMA_OPS}.{op}", new=AsyncMock(return_value={"success": True})):
+      result = await tools.call_tool(name, args, return_raw=True)
 
     assert result["success"] is True
     assert tools.schema_tool._schema_cache is None
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_refusal_keeps_the_cache(self, mock_subgraph_client):
+    from robosystems.middleware.mcp.tools.manager import GraphMCPTools
+    from robosystems.operations.graph.subgraph_schema import SubgraphSchemaError
+
+    tools = GraphMCPTools(mock_subgraph_client)
+    tools.schema_tools = {
+      "drop-subgraph-table": DropSubgraphTableTool(mock_subgraph_client)
+    }
+    tools.schema_tool._schema_cache = [{"label": "Kept"}]
+    tools.schema_tool._schema_cache_time = 1e18
+
+    refusal = SubgraphSchemaError("no_such_table", "No table named 'Nope'")
+    with patch(f"{SCHEMA_OPS}.drop_table", new=AsyncMock(side_effect=refusal)):
+      result = await tools.call_tool(
+        "drop-subgraph-table", {"table_name": "Nope"}, return_raw=True
+      )
+
+    assert result["error"] == "no_such_table"
+    assert tools.schema_tool._schema_cache == [{"label": "Kept"}]
 
 
 class TestSubgraphImportTools:

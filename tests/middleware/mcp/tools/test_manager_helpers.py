@@ -368,13 +368,17 @@ class TestCallToolErrors:
     assert "not available" in result or "Error" in result
 
   @pytest.mark.asyncio
-  async def test_disabled_add_node_table_raises(self, tools):
-    result = await tools.call_tool("add-node-table", {})
-    assert "not available" in result or "Error" in result
-
-  @pytest.mark.asyncio
-  async def test_disabled_add_relationship_table_raises(self, tools):
-    result = await tools.call_tool("add-relationship-table", {})
+  @pytest.mark.parametrize(
+    "name",
+    [
+      "create-subgraph-node-table",
+      "create-subgraph-relationship-table",
+      "alter-subgraph-table",
+      "drop-subgraph-table",
+    ],
+  )
+  async def test_disabled_subgraph_schema_tool_raises(self, tools, name):
+    result = await tools.call_tool(name, {})
     assert "not available" in result or "Error" in result
 
   @pytest.mark.asyncio

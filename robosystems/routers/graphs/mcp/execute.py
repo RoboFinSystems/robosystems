@@ -21,6 +21,12 @@ from robosystems.middleware.graph.statement_kernel import (
   statement_kernel,
 )
 from robosystems.middleware.graph.utils import MultiTenantUtils
+from robosystems.middleware.mcp.cache import (
+  get_mcp_cache_client as _get_mcp_redis_client,
+)
+from robosystems.middleware.mcp.cache import (
+  mcp_cache_key as _mcp_cache_key,
+)
 from robosystems.middleware.mcp.tools.classification import (
   EXPORT_MCP_TOOLS,
   READ_ONLY_MCP_TOOLS,
@@ -45,27 +51,6 @@ circuit_breaker = CircuitBreakerManager()
 # MCP result cache TTLs (seconds). Flush with: just admin dev cache flush mcp_cache
 _MCP_INFO_CACHE_TTL = 1800  # 30 minutes
 _MCP_SCHEMA_CACHE_TTL = 3600  # 1 hour
-
-# Created lazily to avoid import-time URL resolution.
-_mcp_redis_client: Any = None
-
-
-def _get_mcp_redis_client() -> Any:
-  """Return the shared async Redis client for MCP_CACHE, creating it on first call."""
-  global _mcp_redis_client
-  if _mcp_redis_client is None:
-    from robosystems.config.valkey_registry import (
-      ValkeyDatabase,
-      create_async_redis_client,
-    )
-
-    _mcp_redis_client = create_async_redis_client(ValkeyDatabase.MCP_CACHE)
-  return _mcp_redis_client
-
-
-def _mcp_cache_key(graph_id: str, tool_name: str) -> str:
-  """Only argument-free tools are cached, so graph_id + tool_name is unique."""
-  return f"mcp:{graph_id}:{tool_name}"
 
 
 async def _get_mcp_cache(graph_id: str, tool_name: str) -> dict[str, Any] | None:
@@ -96,20 +81,6 @@ async def _set_mcp_cache(
 
 
 # Tools that change a graph's tables, and the cached results that list them.
-_SCHEMA_CHANGING_TOOLS = frozenset({"add-node-table", "add-relationship-table"})
-_SCHEMA_LISTING_TOOLS = ("get-graph-schema", "get-graph-info")
-
-
-async def _invalidate_schema_cache(graph_id: str) -> None:
-  """Drop the cached schema and info so the next read shows the new table."""
-  try:
-    await _get_mcp_redis_client().delete(
-      *(_mcp_cache_key(graph_id, name) for name in _SCHEMA_LISTING_TOOLS)
-    )
-  except Exception as e:
-    logger.warning(f"MCP schema cache invalidation failed on {graph_id}: {e}")
-
-
 def _get_user_priority(user: User) -> int:
   """Get query priority based on user subscription tier."""
   if hasattr(user, "subscription") and user.subscription:
@@ -353,7 +324,4 @@ async def execute_tool_to_json(
     ]
     return aggregate_streamed_results(events)
 
-  result = await execute_tool_directly(handler, tool_call, timeout)
-  if tool_call.name in _SCHEMA_CHANGING_TOOLS and not is_tool_error_result(result):
-    await _invalidate_schema_cache(graph_id)
-  return result
+  return await execute_tool_directly(handler, tool_call, timeout)
