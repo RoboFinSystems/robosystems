@@ -365,3 +365,34 @@ class DeleteFileOp(BaseModel):
     default=False,
     description="Also delete the file's rows from DuckDB tables and mark the graph stale",
   )
+
+
+class CreateSubgraphImportOp(BaseModel):
+  """Body for create-subgraph-import (bulk rows into a subgraph's tables)."""
+
+  tables: list[str] = Field(
+    ...,
+    min_length=1,
+    max_length=500,
+    description=(
+      "The tables to import into, each already in the subgraph. One Parquet "
+      "file is uploaded per table."
+    ),
+  )
+
+
+class RunSubgraphImportOp(BaseModel):
+  """Body for run-subgraph-import (copy the uploaded files into their tables)."""
+
+  import_id: str = Field(
+    ..., min_length=1, description="The import_id create-subgraph-import returned"
+  )
+  tables: list[str] = Field(
+    ...,
+    min_length=1,
+    max_length=500,
+    description=(
+      "The tables to copy, as named in create-subgraph-import; while a result "
+      "says `done` is false, the `remaining` it lists."
+    ),
+  )

@@ -1,4 +1,5 @@
-"""Content operations (memory, corpus documents, file staging) at
+"""Content operations (memory, corpus documents, file staging, subgraph table
+imports) at
 ``POST /v1/graphs/{graph_id}/operations/{op_name}``.
 
 Same envelope machinery as ``operations.py`` (graph lifecycle), under its own
@@ -36,12 +37,14 @@ from robosystems.models.api.common import OPERATION_ERROR_RESPONSES
 from robosystems.models.api.graphs.operations import (
   CompleteDocumentUploadOp,
   CreateDocumentUploadOp,
+  CreateSubgraphImportOp,
   DeleteDocumentOp,
   DeleteFileOp,
   ForgetOp,
   IndexDocumentOp,
   IngestFileOp,
   RememberOp,
+  RunSubgraphImportOp,
   UpdateMemoryOp,
 )
 from robosystems.models.api.graphs.tables import FileUploadRequest
@@ -773,5 +776,166 @@ async def delete_file_op(
       db=db,
     )
     return result.model_dump(mode="json")
+
+  return await _dispatch(ctx, _runner, cache)
+
+
+# ── Bulk import into a subgraph's tables ────────────────────────────────────
+#
+# The reverse of the staging gate: a subgraph is written to in place, so its
+# import appends to the live tables, and a main graph keeps the staging
+# pipeline, whose rebuild would discard an append.
+
+_SUBGRAPH_IMPORT_ONLY = (
+  "Subgraph imports are available on subgraphs only. A main graph is loaded "
+  "through the staging pipeline: create-file-upload, then ingest-file."
+)
+
+
+def _require_subgraph(graph_id: str) -> None:
+  from robosystems.middleware.graph.utils import is_subgraph
+
+  if not is_subgraph(graph_id):
+    raise HTTPException(
+      status_code=status.HTTP_403_FORBIDDEN, detail=_SUBGRAPH_IMPORT_ONLY
+    )
+
+
+def _import_http_error(exc: Exception) -> HTTPException:
+  from robosystems.operations.graph.subgraph_import import SubgraphImportRefused
+
+  if not isinstance(exc, SubgraphImportRefused):
+    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+  code = (
+    status.HTTP_409_CONFLICT
+    if exc.code == "import_in_progress"
+    else status.HTTP_503_SERVICE_UNAVAILABLE
+  )
+  headers = (
+    {"Retry-After": str(exc.retry_after_seconds)} if exc.retry_after_seconds else None
+  )
+  return HTTPException(status_code=code, detail=str(exc), headers=headers)
+
+
+@router.post(
+  "/create-subgraph-import",
+  response_model=OperationEnvelope,
+  operation_id="createSubgraphImport",
+  summary="Start a Subgraph Import",
+  description="Subgraphs only: refused with 403 on a main graph, which loads "
+  "through `create-file-upload` and `ingest-file`. Starts a bulk load of rows "
+  "into the subgraph's own tables: one presigned Parquet upload per table, under "
+  "one `import_id`. PUT each file with the returned `content_type`, then call "
+  "`POST /operations/run-subgraph-import`. A node table's file carries "
+  "`identifier` and its properties; a relationship table's carries `from` and "
+  "`to` (the two nodes' identifiers), then its properties. Every table named "
+  "must already exist in the subgraph.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/create-subgraph-import",
+  method="POST",
+  business_event_type="graph_create_subgraph_import",
+)
+async def create_subgraph_import_op(
+  body: CreateSubgraphImportOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_import import (
+    SubgraphImportError,
+    start_import,
+  )
+
+  _block_shared_repo(graph_id)
+  _require_subgraph(graph_id)
+  _require_graph_write_access(graph_id, str(user.id))
+
+  op_name = "create-subgraph-import"
+  user_id = str(user.id)
+  ctx = _ctx(
+    graph_id=graph_id,
+    user_id=user_id,
+    op=op_name,
+    idempotency_key=idempotency_key,
+    body=body,
+  )
+
+  async def _runner():
+    try:
+      return await start_import(graph_id=graph_id, user_id=user_id, tables=body.tables)
+    except SubgraphImportError as exc:
+      raise _import_http_error(exc) from exc
+
+  return await _dispatch(ctx, _runner, cache)
+
+
+@router.post(
+  "/run-subgraph-import",
+  response_model=OperationEnvelope,
+  operation_id="runSubgraphImport",
+  summary="Run a Subgraph Import",
+  description="Subgraphs only: refused with 403 on a main graph. Appends each "
+  "file uploaded for a `create-subgraph-import` to its table in the subgraph, "
+  "node tables before relationship tables. Rows are added, never replaced: a node whose "
+  "`identifier` is already present is skipped, and so is a relationship between "
+  "two nodes that already have one in that table, so repeating a table is safe. "
+  "Each table's result has a `status` (`imported`, `not_uploaded`, "
+  "`no_such_table` or `failed`) and `rows_ingested`, plus `values_nulled` and a "
+  "`warning` when values could not be read as their column's type and were "
+  "stored as empty. The call stops between tables after about "
+  "20 seconds; while `done` is false, call again with `tables` set to "
+  "`remaining`. Returns 409 while another import or materialization of the "
+  "subgraph is running.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/run-subgraph-import",
+  method="POST",
+  business_event_type="graph_run_subgraph_import",
+)
+async def run_subgraph_import_op(
+  body: RunSubgraphImportOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_import import (
+    SubgraphImportError,
+    SubgraphImportRefused,
+    run_import,
+  )
+
+  _block_shared_repo(graph_id)
+  _require_subgraph(graph_id)
+  _require_graph_write_access(graph_id, str(user.id))
+
+  op_name = "run-subgraph-import"
+  user_id = str(user.id)
+  ctx = _ctx(
+    graph_id=graph_id,
+    user_id=user_id,
+    op=op_name,
+    idempotency_key=idempotency_key,
+    body=body,
+  )
+
+  async def _runner():
+    try:
+      return await run_import(
+        graph_id=graph_id,
+        user_id=user_id,
+        import_id=body.import_id,
+        tables=body.tables,
+      )
+    except (SubgraphImportError, SubgraphImportRefused) as exc:
+      raise _import_http_error(exc) from exc
 
   return await _dispatch(ctx, _runner, cache)

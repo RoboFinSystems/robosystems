@@ -280,7 +280,7 @@ ORDER BY t.date DESC LIMIT 25""",
           {
             "category": "relationships",
             "description": "Find relationships from a node type",
-            "query": f"MATCH (n:{node_types[0] if node_types else 'Node'})-[r]->(m) RETURN type(r) as rel_type, labels(m)[0] as target_type LIMIT 25",
+            "query": f"MATCH (n:{node_types[0] if node_types else 'Node'})-[r]->(m) RETURN label(r) AS rel_type, label(m) AS target_type LIMIT 25",
             "explanation": "Discover what a node type is connected to",
           }
         )

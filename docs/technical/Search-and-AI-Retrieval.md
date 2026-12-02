@@ -295,7 +295,7 @@ curl -X POST "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/memory/recall" \
 
 **Different flags gate it.** A deployment controls memory with `SEMANTIC_MEMORY_ENABLED`, with `MCP_SEMANTIC_MEMORY_ENABLED` as an additional sub-gate on the four MCP tools — **not** with `SEMANTIC_SEARCH_ENABLED`. A deployment can run document search with memory off, or memory with document search off. The memory reads, `recall` included, live under `/memory` and mount with `SEMANTIC_MEMORY_ENABLED`.
 
-**Scope rules.** Memory is blocked on shared repositories. `remember` and `update-memory` are additionally blocked on subgraphs — a subgraph exists to be cheap to create and throw away, so memories belong on the parent graph — while `forget` stays open so existing memories remain removable.
+**Scope rules.** Memory is blocked on shared repositories. It is also absent on subgraphs — a subgraph exists to be cheap to create and throw away, so memories belong on the parent graph: a subgraph's MCP tool list carries none of the four tools, and REST refuses `remember` and `update-memory` there while `forget` stays open so existing memories remain removable.
 
 ## Response Shapes
 

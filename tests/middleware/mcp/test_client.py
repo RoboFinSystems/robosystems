@@ -185,6 +185,52 @@ class TestGraphMCPClient:
 
   @pytest.mark.asyncio
   @pytest.mark.unit
+  async def test_get_schema_reads_custom_relationship_from_catalog(
+    self, mock_async_graph_client
+  ):
+    """A table added on a subgraph has no declaration and a name the patterns
+    cannot read: its endpoints and properties come from the catalog."""
+    responses = {
+      "SHOW_TABLES": [{"name": "WORKS_ON", "type": "REL"}],
+      "SHOW_CONNECTION": [
+        {"source table name": "Person", "destination table name": "Project"}
+      ],
+      "TABLE_INFO": [{"name": "allocation"}, {"name": "since"}],
+    }
+
+    async def query(*args, **kwargs):
+      cypher = (
+        kwargs.get("cypher")
+        or kwargs.get("query")
+        or next((a for a in args if isinstance(a, str) and "CALL" in a), "")
+      )
+      for key, data in responses.items():
+        if key in cypher:
+          return {"data": data, "execution_time_ms": 1}
+      return {"data": [], "execution_time_ms": 1}
+
+    mock_async_graph_client.query.side_effect = query
+
+    with patch("robosystems.middleware.mcp.client.httpx.AsyncClient"):
+      client = GraphMCPClient(api_base_url="http://test:8001", graph_id="test")
+      client.graph_client = mock_async_graph_client
+
+      schema = await client.get_schema()
+
+    assert schema == [
+      {
+        "label": "WORKS_ON",
+        "type": "relationship",
+        "comment": "",
+        "from_node": "Person",
+        "to_node": "Project",
+        "description": schema[0]["description"],
+        "properties": ["allocation", "since"],
+      }
+    ]
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
   async def test_get_graph_info(self, mock_async_graph_client, mock_httpx_client):
     """Test graph info retrieval (optimized, no relationship counts)."""
     mock_async_graph_client.get_info = AsyncMock(
@@ -616,6 +662,16 @@ class TestGraphMCPConfigurableSchema:
       {"data": table_info_response, "execution_time_ms": 5},  # CustomTable1
       {"data": table_info_response, "execution_time_ms": 5},  # CustomTable2
       {"data": table_info_response, "execution_time_ms": 5},  # OtherTable
+      {  # HAS_CUSTOM: SHOW_CONNECTION
+        "data": [
+          {
+            "source table name": "CustomTable1",
+            "destination table name": "CustomTable2",
+          }
+        ],
+        "execution_time_ms": 5,
+      },
+      {"data": [{"name": "weight"}], "execution_time_ms": 5},  # HAS_CUSTOM
     ]
 
     with patch("robosystems.middleware.mcp.client.httpx.AsyncClient"):
@@ -643,12 +699,14 @@ class TestGraphMCPConfigurableSchema:
       # Check relationship is listed
       has_custom = next(s for s in schema if s["label"] == "HAS_CUSTOM")
       assert has_custom["type"] == "relationship"
-      assert "from_node" in has_custom
-      assert "to_node" in has_custom
+      assert has_custom["from_node"] == "CustomTable1"
+      assert has_custom["to_node"] == "CustomTable2"
+      assert has_custom["properties"] == ["weight"]
 
-      # 1 SHOW_TABLES + 1 TABLE_INFO per uncurated node table (no data scans).
+      # 1 SHOW_TABLES, 1 TABLE_INFO per uncurated node table, and SHOW_CONNECTION
+      # + TABLE_INFO for the undeclared relationship (catalog only, no scans).
       query_calls = list(mock_async_graph_client.query.call_args_list)
-      assert len(query_calls) == 4
+      assert len(query_calls) == 6
 
 
 class TestGraphMCPFactory:

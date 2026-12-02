@@ -375,6 +375,16 @@ class GraphMCPClient:
 
         elif table_type.upper() == "REL":
           from_node, to_node = self._infer_relationship_nodes(table_name)
+          declared = self._declared_relationship(table_name)
+          catalog_properties: list[str] = []
+          # A table added on a subgraph has no declaration and a name the
+          # patterns cannot read: ask the catalog.
+          if declared is None and (from_node, to_node) == ("Unknown", "Unknown"):
+            (
+              from_node,
+              to_node,
+              catalog_properties,
+            ) = await self._introspect_relationship(table_name)
 
           relationship: dict[str, Any] = {
             "label": table_name,
@@ -384,9 +394,10 @@ class GraphMCPClient:
             "to_node": to_node,
             "description": self._get_relationship_description(table_name),
           }
-          declared = self._declared_relationship(table_name)
           if declared is not None and declared.properties:
             relationship["properties"] = [p.name for p in declared.properties]
+          elif catalog_properties:
+            relationship["properties"] = catalog_properties
           relationships.append(relationship)
 
       # Nodes before edges, each alphabetical: byte-stable output keeps
@@ -463,6 +474,21 @@ class GraphMCPClient:
         continue
       properties.append(col_name)
     return properties or ["identifier"]
+
+  async def _introspect_relationship(self, rel_name: str) -> tuple[str, str, list[str]]:
+    """Endpoints via ``SHOW_CONNECTION`` and properties via ``TABLE_INFO``.
+    A table joining several pairs reports its first."""
+    try:
+      pairs = await self.execute_query(f"CALL SHOW_CONNECTION('{rel_name}') RETURN *")
+      columns = await self.execute_query(f"CALL TABLE_INFO('{rel_name}') RETURN name")
+    except Exception as e:  # pragma: no cover - defensive catalog fallback
+      logger.warning(f"Relationship introspection failed for {rel_name}: {e}")
+      return ("Unknown", "Unknown", [])
+    from_node, to_node = ("Unknown", "Unknown")
+    if pairs:
+      from_node = pairs[0].get("source table name") or from_node
+      to_node = pairs[0].get("destination table name") or to_node
+    return (from_node, to_node, [c["name"] for c in columns if c.get("name")])
 
   def _get_node_description(self, node_name: str) -> str:
     descriptions = {

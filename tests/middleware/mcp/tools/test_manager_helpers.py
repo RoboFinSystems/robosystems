@@ -752,21 +752,35 @@ class TestSubgraphToolGating:
   def test_materialize_offered_on_parent(self):
     assert self._tools("kg0123456789abcdef").materialize_tool is not None
 
-  def test_memory_writes_withheld_from_subgraph(self):
+  def test_memory_withheld_from_subgraph(self):
+    """A subgraph has no memory store: none of the four tools is built."""
     tools = self._tools("kg0123456789abcdef_dev")
     assert tools.semantic_remember_tool is None
     assert tools.semantic_update_memory_tool is None
+    assert tools.semantic_recall_tool is None
+    assert tools.semantic_forget_tool is None
 
-  def test_memory_cleanup_survives_on_subgraph(self):
-    """Forget stays reachable so anything already stored can be removed."""
+  def test_memory_absent_from_subgraph_profile(self):
+    from robosystems.middleware.mcp.tools.manager import SUBGRAPH_TOOL_PROFILE
+
+    assert not {"remember", "recall", "update-memory", "forget"} & (
+      SUBGRAPH_TOOL_PROFILE
+    )
+
+  @pytest.mark.asyncio
+  async def test_memory_call_on_subgraph_is_refused_as_not_applicable(self):
+    """A stale client calling remember gets the subgraph answer, not a
+    feature-flag hint that would send it to the wrong fix."""
     tools = self._tools("kg0123456789abcdef_dev")
-    assert tools.semantic_forget_tool is not None
-    assert tools.semantic_recall_tool is not None
+    result = await tools.call_tool("remember", {"content": "x"}, return_raw=True)
+    assert result["error"] == "not_applicable_on_subgraph"
 
-  def test_memory_writes_offered_on_parent(self):
+  def test_memory_offered_on_parent(self):
     tools = self._tools("kg0123456789abcdef")
     assert tools.semantic_remember_tool is not None
     assert tools.semantic_update_memory_tool is not None
+    assert tools.semantic_recall_tool is not None
+    assert tools.semantic_forget_tool is not None
 
   def test_sync_connection_withheld_from_subgraph(self):
     """Connections belong to the parent, and a sync feeds the staging

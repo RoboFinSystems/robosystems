@@ -95,6 +95,21 @@ async def _set_mcp_cache(
     logger.debug(f"MCP cache write error for {tool_name} on {graph_id}: {e}")
 
 
+# Tools that change a graph's tables, and the cached results that list them.
+_SCHEMA_CHANGING_TOOLS = frozenset({"add-node-table", "add-relationship-table"})
+_SCHEMA_LISTING_TOOLS = ("get-graph-schema", "get-graph-info")
+
+
+async def _invalidate_schema_cache(graph_id: str) -> None:
+  """Drop the cached schema and info so the next read shows the new table."""
+  try:
+    await _get_mcp_redis_client().delete(
+      *(_mcp_cache_key(graph_id, name) for name in _SCHEMA_LISTING_TOOLS)
+    )
+  except Exception as e:
+    logger.warning(f"MCP schema cache invalidation failed on {graph_id}: {e}")
+
+
 def _get_user_priority(user: User) -> int:
   """Get query priority based on user subscription tier."""
   if hasattr(user, "subscription") and user.subscription:
@@ -338,4 +353,7 @@ async def execute_tool_to_json(
     ]
     return aggregate_streamed_results(events)
 
-  return await execute_tool_directly(handler, tool_call, timeout)
+  result = await execute_tool_directly(handler, tool_call, timeout)
+  if tool_call.name in _SCHEMA_CHANGING_TOOLS and not is_tool_error_result(result):
+    await _invalidate_schema_cache(graph_id)
+  return result

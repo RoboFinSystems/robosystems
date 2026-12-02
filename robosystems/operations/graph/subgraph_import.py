@@ -86,11 +86,21 @@ def import_key(user_id: str, graph_id: str, import_id: str, table_name: str) -> 
   return f"user-staging/{user_id}/{graph_id}/_imports/{import_id}/{table_name}.parquet"
 
 
-def begin_import(*, graph_id: str, user_id: str, tables: list[str]) -> dict[str, Any]:
-  """Issue an import id and one presigned Parquet upload per table."""
+def begin_import(
+  *, graph_id: str, user_id: str, tables: list[str], existing_tables: set[str]
+) -> dict[str, Any]:
+  """Issue an import id and one presigned Parquet upload per table.
+  ``existing_tables`` is the graph's table names; a name outside it is
+  refused here, before anything is uploaded for it."""
   from robosystems.operations.uploads import presign_upload
 
   names = _check_table_names(tables)
+  unknown = [name for name in names if name not in existing_tables]
+  if unknown:
+    raise SubgraphImportError(
+      f"No table named {', '.join(unknown)} in this graph. Create it first "
+      "with the subgraph's add-node-table or add-relationship-table MCP tool."
+    )
   import_id = str(uuid.uuid4())
   uploads = [
     {
@@ -111,6 +121,30 @@ def begin_import(*, graph_id: str, user_id: str, tables: list[str]) -> dict[str,
     "max_file_mb": MAX_FILE_SIZE_MB,
     "uploads": uploads,
   }
+
+
+async def start_import(
+  *, graph_id: str, user_id: str, tables: list[str]
+) -> dict[str, Any]:
+  """begin_import against the graph's own table list, read from the graph."""
+  from robosystems.graph_api.client.factory import GraphClientFactory
+
+  _check_table_names(tables)
+  client = await GraphClientFactory.create_client(
+    graph_id=graph_id, operation_type="read"
+  )
+  # Unbound, get_schema reads `sec`; see _run_locked.
+  client.graph_id = graph_id
+  try:
+    schema = await client.get_schema()
+  finally:
+    await client.close()
+  return begin_import(
+    graph_id=graph_id,
+    user_id=user_id,
+    tables=tables,
+    existing_tables={str(table.get("name")) for table in schema},
+  )
 
 
 def _order_nodes_first(
@@ -419,13 +453,21 @@ async def _run_locked(
           graph_id=graph_id, table_name=name, incremental=True
         )
         headroom -= size
-        results.append(
-          {
-            "table_name": name,
-            "status": "imported",
-            "rows_ingested": int(copied.get("rows_ingested", 0)),
-          }
-        )
+        imported: dict[str, Any] = {
+          "table_name": name,
+          "status": "imported",
+          "rows_ingested": int(copied.get("rows_ingested", 0)),
+        }
+        nulled = copied.get("values_nulled") or {}
+        if nulled:
+          imported["values_nulled"] = nulled
+          imported["warning"] = (
+            f"{sum(nulled.values()):,} value(s) in {', '.join(sorted(nulled))} "
+            "could not be read as the column's type and were stored as empty. "
+            "Fix them in the file and set them with write-graph-cypher; "
+            "importing the file again skips rows already present."
+          )
+        results.append(imported)
       except Exception as exc:
         if _copy_may_still_run(exc):
           # No answer: the copy may still be reading the staging table, so

@@ -73,16 +73,19 @@ verbs are rejected before execution, and query complexity is monitored.
 ```cypher
 // Count nodes by type
 MATCH (n)
-WITH labels(n) AS label, count(n) AS count
-RETURN label, count ORDER BY count DESC
+RETURN label(n) AS label, count(*) AS count ORDER BY count DESC
 
 // Explore node properties
 MATCH (n:Entity) RETURN keys(n) LIMIT 1
 
 // Find relationships between node types
 MATCH (a)-[r]->(b)
-RETURN DISTINCT labels(a)[0] AS from_type, type(r) AS rel_type, labels(b)[0] AS to_type
+RETURN DISTINCT label(a) AS from_type, label(r) AS rel_type, label(b) AS to_type
 ```
+
+The dialect is LadybugDB, not Neo4j: a node's or relationship's type is
+`label(n)` / `label(r)`. `type(r)` does not parse, and `labels(n)` returns a
+string, so `labels(n)[0]` is not the label.
 
 **RELATED TOOLS:** `get-graph-schema` for what is in the graph, and
 `get-example-queries` for patterns that already work against it."""

@@ -40,6 +40,21 @@ def mock_parent_client():
   return client
 
 
+def _graph_tables(*names):
+  """The Graph API client start_import reads the table list through."""
+  from unittest.mock import patch
+
+  client = MagicMock()
+  client.get_schema = AsyncMock(
+    return_value=[{"name": name, "type": "NODE"} for name in names]
+  )
+  client.close = AsyncMock()
+  return patch(
+    "robosystems.graph_api.client.factory.GraphClientFactory.create_client",
+    AsyncMock(return_value=client),
+  )
+
+
 class TestValidateSubgraphContext:
   """Tests for subgraph-only enforcement."""
 
@@ -446,6 +461,119 @@ class TestSharedRepoWriteProtection:
 
 
 @pytest.mark.unit
+def _catalog(tables, columns, connections=()):
+  """An execute_query that answers SHOW_TABLES, TABLE_INFO and SHOW_CONNECTION."""
+
+  async def run(query, parameters=None):
+    if "SHOW_TABLES" in query:
+      return tables
+    if "TABLE_INFO" in query:
+      return [{"name": c} for c in columns]
+    if "SHOW_CONNECTION" in query:
+      return [
+        {"source table name": f, "destination table name": t} for f, t in connections
+      ]
+    return []
+
+  return AsyncMock(side_effect=run)
+
+
+_PERSON = {
+  "table_name": "Person",
+  "properties": [
+    {"name": "identifier", "type": "STRING", "is_primary_key": True},
+    {"name": "name", "type": "STRING"},
+  ],
+}
+
+
+class TestExistingTable:
+  """The DDL is IF NOT EXISTS: a repeat call must say what the table really
+  holds, never report requested properties it did not add."""
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_same_node_table_is_unchanged(self, mock_subgraph_client):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "Person", "type": "NODE"}], ["identifier", "name"]
+    )
+    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
+    assert result["success"] is True
+    assert result["created"] is False
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_new_property_on_existing_node_table_is_refused(
+    self, mock_subgraph_client
+  ):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "Person", "type": "NODE"}], ["identifier"]
+    )
+    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
+    assert result["error"] == "table_exists"
+    assert result["missing_properties"] == ["name"]
+    assert result["properties"] == ["identifier"]
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_node_table_named_like_a_relationship_is_refused(
+    self, mock_subgraph_client
+  ):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "PERSON", "type": "REL"}], []
+    )
+    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
+    assert result["error"] == "table_exists"
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_same_relationship_table_is_unchanged(self, mock_subgraph_client):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "WORKS_ON", "type": "REL"}], ["since"], [("Person", "Project")]
+    )
+    result = await AddRelationshipTableTool(mock_subgraph_client).execute(
+      {
+        "table_name": "WORKS_ON",
+        "from_node": "Person",
+        "to_node": "Project",
+        "properties": [{"name": "since", "type": "STRING"}],
+      }
+    )
+    assert result["success"] is True
+    assert result["created"] is False
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_relationship_table_with_other_endpoints_is_refused(
+    self, mock_subgraph_client
+  ):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "WORKS_ON", "type": "REL"}], [], [("Person", "Project")]
+    )
+    result = await AddRelationshipTableTool(mock_subgraph_client).execute(
+      {"table_name": "WORKS_ON", "from_node": "Person", "to_node": "Team"}
+    )
+    assert result["error"] == "table_exists"
+    assert result["connections"] == [{"from_node": "Person", "to_node": "Project"}]
+    assert "Person -> Project" in result["message"]
+    mock_subgraph_client.graph_client.install_schema.assert_not_called()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_new_table_is_created(self, mock_subgraph_client):
+    mock_subgraph_client.execute_query = _catalog(
+      [{"name": "Project", "type": "NODE"}], ["identifier"]
+    )
+    result = await AddNodeTableTool(mock_subgraph_client).execute(_PERSON)
+    assert result["success"] is True
+    assert result["created"] is True
+    mock_subgraph_client.graph_client.install_schema.assert_called_once()
+
+
 class TestDdlClearsSchemaCache:
   """A successful DDL tool call through the dispatcher drops the schema cache."""
 
@@ -488,17 +616,17 @@ class TestDdlClearsSchemaCache:
     assert tools.schema_tool._schema_cache is None
 
 
-class TestTableImportTools:
+class TestSubgraphImportTools:
   """The two bulk-import tools: subgraph-only, and thin over the operation."""
 
   @pytest.mark.unit
   @pytest.mark.asyncio
   async def test_create_is_refused_on_a_parent_graph(self, mock_parent_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      CreateTableImportTool,
+      CreateSubgraphImportTool,
     )
 
-    result = await CreateTableImportTool(mock_parent_client).execute(
+    result = await CreateSubgraphImportTool(mock_parent_client).execute(
       {"tables": ["Person"]}
     )
     assert result["error"] == "subgraph_required"
@@ -509,29 +637,54 @@ class TestTableImportTools:
     from unittest.mock import patch
 
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      CreateTableImportTool,
+      CreateSubgraphImportTool,
     )
 
     mock_subgraph_client.user = MagicMock(id="user_1")
-    with patch(
-      "robosystems.operations.uploads.presign_upload", return_value="https://put"
+    with (
+      _graph_tables("Person"),
+      patch(
+        "robosystems.operations.uploads.presign_upload", return_value="https://put"
+      ),
     ):
-      result = await CreateTableImportTool(mock_subgraph_client).execute(
+      result = await CreateSubgraphImportTool(mock_subgraph_client).execute(
         {"tables": ["Person"]}
       )
 
     assert result["uploads"] == [{"table_name": "Person", "upload_url": "https://put"}]
-    assert "run-table-import" in result["next"]
+    assert "run-subgraph-import" in result["next"]
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_create_refuses_a_table_the_graph_lacks(self, mock_subgraph_client):
+    from unittest.mock import patch
+
+    from robosystems.middleware.mcp.tools.subgraph_write_tools import (
+      CreateSubgraphImportTool,
+    )
+
+    mock_subgraph_client.user = MagicMock(id="user_1")
+    with (
+      _graph_tables("Person"),
+      patch("robosystems.operations.uploads.presign_upload") as presign,
+    ):
+      result = await CreateSubgraphImportTool(mock_subgraph_client).execute(
+        {"tables": ["Person", "Widget"]}
+      )
+
+    assert result["error"] == "invalid_input"
+    assert "Widget" in result["message"]
+    presign.assert_not_called()
 
   @pytest.mark.unit
   @pytest.mark.asyncio
   async def test_a_bad_table_name_is_an_input_error(self, mock_subgraph_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      CreateTableImportTool,
+      CreateSubgraphImportTool,
     )
 
     mock_subgraph_client.user = MagicMock(id="user_1")
-    result = await CreateTableImportTool(mock_subgraph_client).execute(
+    result = await CreateSubgraphImportTool(mock_subgraph_client).execute(
       {"tables": ["bad name"]}
     )
     assert result["error"] == "invalid_input"
@@ -540,11 +693,11 @@ class TestTableImportTools:
   @pytest.mark.asyncio
   async def test_run_needs_a_user(self, mock_subgraph_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      RunTableImportTool,
+      RunSubgraphImportTool,
     )
 
     mock_subgraph_client.user = None
-    result = await RunTableImportTool(mock_subgraph_client).execute(
+    result = await RunSubgraphImportTool(mock_subgraph_client).execute(
       {"import_id": "x", "tables": ["Person"]}
     )
     assert result["error"] == "authentication_required"
@@ -553,10 +706,10 @@ class TestTableImportTools:
   @pytest.mark.asyncio
   async def test_run_is_refused_on_a_parent_graph(self, mock_parent_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      RunTableImportTool,
+      RunSubgraphImportTool,
     )
 
-    result = await RunTableImportTool(mock_parent_client).execute(
+    result = await RunSubgraphImportTool(mock_parent_client).execute(
       {"import_id": "x", "tables": ["Person"]}
     )
     assert result["error"] == "subgraph_required"
@@ -565,7 +718,7 @@ class TestTableImportTools:
   @pytest.mark.asyncio
   async def test_a_refused_run_says_why_and_when_to_retry(self, mock_subgraph_client):
     from robosystems.middleware.mcp.tools.subgraph_write_tools import (
-      RunTableImportTool,
+      RunSubgraphImportTool,
     )
     from robosystems.operations.graph.subgraph_import import SubgraphImportRefused
 
@@ -574,7 +727,7 @@ class TestTableImportTools:
       "robosystems.operations.graph.subgraph_import.run_import",
       AsyncMock(side_effect=SubgraphImportRefused("writes_paused", "paused", 120)),
     ):
-      result = await RunTableImportTool(mock_subgraph_client).execute(
+      result = await RunSubgraphImportTool(mock_subgraph_client).execute(
         {"import_id": "x", "tables": ["Person"]}
       )
     assert result == {

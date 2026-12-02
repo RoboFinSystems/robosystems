@@ -34,6 +34,126 @@ TABLE_NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
 PROPERTY_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 
 
+async def _existing_table(client: Any, table_name: str) -> dict[str, Any] | None:
+  """The table already in the catalog under this name, with its columns, and
+  for a relationship table its endpoint pairs; None when there is none.
+
+  The DDL is IF NOT EXISTS, so without this a repeat call would report the
+  requested properties as created while the table kept its old ones.
+  """
+  tables = await client.execute_query("CALL SHOW_TABLES() RETURN name, type")
+  match = next(
+    (t for t in tables if str(t.get("name", "")).lower() == table_name.lower()),
+    None,
+  )
+  if match is None:
+    return None
+  name = match["name"]
+  # Both names passed TABLE_NAME_PATTERN, so interpolation is safe.
+  columns = await client.execute_query(f"CALL TABLE_INFO('{name}') RETURN name")
+  existing: dict[str, Any] = {
+    "name": name,
+    "type": str(match.get("type", "")).upper(),
+    "properties": [c["name"] for c in columns if c.get("name")],
+  }
+  if existing["type"] == "REL":
+    pairs = await client.execute_query(f"CALL SHOW_CONNECTION('{name}') RETURN *")
+    existing["connections"] = [
+      (p.get("source table name"), p.get("destination table name")) for p in pairs
+    ]
+  return existing
+
+
+_FIXED_COLUMNS = (
+  "A table's properties are fixed when it is created: write with the ones it "
+  "has, or create a table under another name."
+)
+
+
+def _missing(requested: list[dict[str, Any]], existing: dict[str, Any]) -> list[str]:
+  have = {p.lower() for p in existing["properties"]}
+  return [p["name"] for p in requested if p["name"].lower() not in have]
+
+
+def _existing_node_table_result(
+  existing: dict[str, Any], properties: list[dict[str, Any]]
+) -> dict[str, Any]:
+  name = existing["name"]
+  if existing["type"] != "NODE":
+    return {
+      "error": "table_exists",
+      "message": f"'{name}' is already a relationship table. Name the node table "
+      "something else.",
+    }
+  missing = _missing(properties, existing)
+  if missing:
+    return {
+      "error": "table_exists",
+      "table_name": name,
+      "properties": existing["properties"],
+      "missing_properties": missing,
+      "message": f"Node table '{name}' already exists without "
+      f"{', '.join(missing)}, and was left unchanged. {_FIXED_COLUMNS}",
+    }
+  return {
+    "success": True,
+    "created": False,
+    "table_name": name,
+    "properties": existing["properties"],
+    "message": f"Node table '{name}' already exists with these properties; "
+    "nothing changed.",
+  }
+
+
+def _existing_rel_table_result(
+  existing: dict[str, Any],
+  from_node: str,
+  to_node: str,
+  properties: list[dict[str, Any]],
+) -> dict[str, Any]:
+  name = existing["name"]
+  if existing["type"] != "REL":
+    return {
+      "error": "table_exists",
+      "message": f"'{name}' is already a node table. Name the relationship "
+      "table something else.",
+    }
+  connections = existing.get("connections", [])
+  joins = any(
+    str(f).lower() == from_node.lower() and str(t).lower() == to_node.lower()
+    for f, t in connections
+  )
+  missing = _missing(properties, existing)
+  if not joins or missing:
+    problems = []
+    if not joins:
+      problems.append(
+        "joins "
+        + ", ".join(f"{f} -> {t}" for f, t in connections)
+        + f", not {from_node} -> {to_node}"
+      )
+    if missing:
+      problems.append(f"has no {', '.join(missing)}")
+    return {
+      "error": "table_exists",
+      "table_name": name,
+      "connections": [{"from_node": f, "to_node": t} for f, t in connections],
+      "properties": existing["properties"],
+      "message": f"Relationship table '{name}' already exists and "
+      f"{' and '.join(problems)}; it was left unchanged. {_FIXED_COLUMNS}",
+    }
+  return {
+    "success": True,
+    "created": False,
+    "table_name": name,
+    "from_node": from_node,
+    "to_node": to_node,
+    "properties": existing["properties"],
+    "message": f"Relationship table '{name}' already exists with these "
+    "properties; nothing changed.",
+  }
+
+
 def _validate_subgraph_context(graph_id: str) -> dict[str, Any] | None:
   """Error dict unless the graph is a non-shared subgraph."""
   if not is_subgraph(graph_id):
@@ -110,11 +230,26 @@ class WriteCypherTool(BaseTool):
         "**RETURNS:** `success`, plus `result` — the rows the query itself "
         "RETURNs, which is empty for a bare CREATE or SET. There is no "
         "affected-row count; to confirm a write, RETURN what you wrote.\n\n"
-        "**NOTES:** Built for crafting a graph a statement at a time. Many "
-        "rows go in one call as a list parameter (`UNWIND $rows AS r MERGE "
-        "...`): at most 1,000 items and 50,000 characters across them, and "
-        "10,000 characters in any one string. Past a few hundred rows, or for "
-        "long text, use create-table-import instead.\n\n"
+        "**NOTES:**\n"
+        "- Built for crafting a graph a statement at a time. Many rows go in "
+        "one call as a list parameter (`UNWIND $rows AS r MERGE ...`): at most "
+        "1,000 items and 50,000 characters across them, and 10,000 characters "
+        "in any one string. Past a few hundred rows, or for long text, use "
+        "create-subgraph-import instead.\n"
+        "- The dialect is LadybugDB, not Neo4j, and a refused statement comes "
+        "back as one generic validation error, so check the rules below "
+        "first.\n"
+        "- Every label and relationship type must already exist "
+        "(`get-graph-schema`; add one with `add-node-table` / "
+        "`add-relationship-table`), and a relationship only joins the node "
+        "tables it was declared between, in that direction.\n"
+        "- Only the properties a table declares can be set; there are no "
+        "ad-hoc properties.\n"
+        "- CREATE needs the node's primary key, and fails if a node with that "
+        "key exists: upsert with `MERGE (n:Label {identifier: $id}) SET ...`.\n"
+        "- A node's or relationship's type is `label(n)` / `label(r)`: "
+        "`type(r)` does not parse, and `labels(n)` returns a string, so "
+        "`labels(n)[0]` is not the label.\n\n"
         "**Examples:**\n"
         "```cypher\n"
         "// Create a node\n"
@@ -186,9 +321,14 @@ class AddNodeTableTool(BaseTool):
         "**WHEN TO USE:**\n"
         "- To extend a subgraph's schema with a new node table\n"
         "- Only on subgraphs — the parent graph's schema is fixed\n\n"
-        "**RETURNS:** Confirmation that the node table exists.\n\n"
-        "**NOTES:** Uses IF NOT EXISTS, so repeat calls are safe. Example — "
-        "add a CompanyProfile node type:\n"
+        "**RETURNS:** The table and its properties, with `created: false` when "
+        "it already existed.\n\n"
+        "**NOTES:**\n"
+        "- Declare every property now: a table's properties are fixed once it "
+        "exists, and a repeat call that asks for new ones is refused.\n"
+        "- DOUBLE is binary floating point (budget * 1.1 can store "
+        "49500.00000000001). Keep money as INT64 in minor units (cents).\n\n"
+        "Example — add a CompanyProfile node type:\n"
         "```json\n"
         '{"table_name": "CompanyProfile", "properties": [\n'
         '  {"name": "identifier", "type": "STRING", "is_primary_key": true},\n'
@@ -280,6 +420,10 @@ class AddNodeTableTool(BaseTool):
     ddl = f"CREATE NODE TABLE IF NOT EXISTS `{table_name}`({props_str})"
 
     try:
+      existing = await _existing_table(self.client, table_name)
+      if existing is not None:
+        return _existing_node_table_result(existing, properties)
+
       result = await self.client.graph_client.install_schema(
         graph_id=self.client.graph_id,
         custom_ddl=ddl,
@@ -288,6 +432,7 @@ class AddNodeTableTool(BaseTool):
       if success:
         return {
           "success": True,
+          "created": True,
           "table_name": table_name,
           "properties": [p["name"] for p in properties],
           "primary_key": pk_names,
@@ -317,9 +462,13 @@ class AddRelationshipTableTool(BaseTool):
         "**WHEN TO USE:**\n"
         "- To extend a subgraph's schema with a new relationship table\n"
         "- Only on subgraphs — the parent graph's schema is fixed\n\n"
-        "**RETURNS:** Confirmation that the relationship table exists.\n\n"
-        "**NOTES:** Uses IF NOT EXISTS, so repeat calls are safe. Example — "
-        "add a FINDING_SUPPORTS relationship:\n"
+        "**RETURNS:** The table and its properties, with `created: false` when "
+        "it already existed.\n\n"
+        "**NOTES:** Both node tables must exist first. The table joins only "
+        "`from_node` to `to_node`, in that direction, and its properties are "
+        "fixed once it exists: a repeat call with other endpoints or new "
+        "properties is refused.\n\n"
+        "Example — add a FINDING_SUPPORTS relationship:\n"
         "```json\n"
         '{"table_name": "FINDING_SUPPORTS", "from_node": "ResearchFinding", '
         '"to_node": "Concept", "properties": [\n'
@@ -414,6 +563,10 @@ class AddRelationshipTableTool(BaseTool):
     ddl = f"CREATE REL TABLE IF NOT EXISTS `{table_name}`(FROM `{from_node}` TO `{to_node}`{props_str})"
 
     try:
+      existing = await _existing_table(self.client, table_name)
+      if existing is not None:
+        return _existing_rel_table_result(existing, from_node, to_node, properties)
+
       result = await self.client.graph_client.install_schema(
         graph_id=self.client.graph_id,
         custom_ddl=ddl,
@@ -422,6 +575,7 @@ class AddRelationshipTableTool(BaseTool):
       if success:
         return {
           "success": True,
+          "created": True,
           "table_name": table_name,
           "from_node": from_node,
           "to_node": to_node,
@@ -459,15 +613,16 @@ _IMPORT_TABLES_SCHEMA = {
 }
 
 
-class CreateTableImportTool(BaseTool):
+class CreateSubgraphImportTool(BaseTool):
   """Presign Parquet uploads for a bulk import into a subgraph's tables."""
 
   def get_tool_definition(self) -> dict[str, Any]:
     return {
-      "name": "create-table-import",
+      "name": "create-subgraph-import",
       "description": (
-        "Start a bulk import: get one upload URL per table, for a Parquet file "
-        "of rows to add to that table.\n\n"
+        "Start a bulk import into this subgraph's own tables: get one upload "
+        "URL per table, for a Parquet file of rows to add to that table. "
+        "Subgraphs only; a main graph loads through the staging pipeline.\n\n"
         "**WHEN TO USE:**\n"
         "- To load more rows than write-graph-cypher is comfortable with "
         "(hundreds or more), or rows carrying long text\n"
@@ -479,14 +634,16 @@ class CreateTableImportTool(BaseTool):
         "3. PUT one Parquet file to each `upload_url` with the returned "
         "`content_type` header. The bytes go straight to storage, not through "
         "this connection.\n"
-        "4. Call run-table-import with the `import_id` and the table names.\n\n"
+        "4. Call run-subgraph-import with the `import_id` and the table names.\n\n"
         "**PARAMETERS:** each file has columns named as the table's properties. A node "
         "table's file must carry its primary key column, named `identifier`. A "
         "relationship table's file carries `from` and `to` (the two nodes' "
-        "`identifier` values), then its properties.\n\n"
+        "`identifier` values), then its properties. Write each column with the "
+        "property's own type: a value that cannot be read as that type is "
+        "stored as empty. Every table named must already exist.\n\n"
         "**RETURNS:** `import_id`, `content_type`, `expires_in`, and `uploads` "
         "(`table_name`, `upload_url`). Nothing is recorded until "
-        "run-table-import; an import never run expires with its files."
+        "run-subgraph-import; an import never run expires with its files."
       ),
       "inputSchema": {
         "type": "object",
@@ -499,10 +656,10 @@ class CreateTableImportTool(BaseTool):
   async def execute(self, arguments: dict[str, Any]) -> dict[str, Any]:
     from robosystems.operations.graph.subgraph_import import (
       SubgraphImportError,
-      begin_import,
+      start_import,
     )
 
-    self._log_tool_execution("create-table-import", arguments)
+    self._log_tool_execution("create-subgraph-import", arguments)
 
     error = _validate_subgraph_context(self.client.graph_id)
     if error:
@@ -512,7 +669,7 @@ class CreateTableImportTool(BaseTool):
       return _NO_USER
 
     try:
-      result = begin_import(
+      result = await start_import(
         graph_id=self.client.graph_id,
         user_id=user_id,
         tables=arguments.get("tables") or [],
@@ -521,28 +678,29 @@ class CreateTableImportTool(BaseTool):
       return {"error": "invalid_input", "message": str(e)}
     result["next"] = (
       "PUT a Parquet file to each upload_url with the Content-Type header set "
-      "to content_type, then call run-table-import with import_id and tables."
+      "to content_type, then call run-subgraph-import with import_id and tables."
     )
     return result
 
 
-class RunTableImportTool(BaseTool):
+class RunSubgraphImportTool(BaseTool):
   """Copy the uploaded Parquet files into the subgraph's tables."""
 
   def get_tool_definition(self) -> dict[str, Any]:
     return {
-      "name": "run-table-import",
+      "name": "run-subgraph-import",
       "description": (
-        "Run a bulk import started with create-table-import: add each "
-        "uploaded file's rows to its table, node tables before relationship "
-        "tables.\n\n"
+        "Run a bulk import started with create-subgraph-import: add each "
+        "uploaded file's rows to its table in this subgraph, node tables before "
+        "relationship tables. Subgraphs only.\n\n"
         "**WHEN TO USE:**\n"
-        "- After every file of a create-table-import has been PUT\n"
+        "- After every file of a create-subgraph-import has been PUT\n"
         "- Again, with `remaining`, while the result says `done` is false\n\n"
-        "**RETURNS:** `tables` (per table: `status` and `rows_ingested`), the "
-        "total `rows_ingested`, and `remaining` — the tables a single call did "
-        "not reach. While `done` is false, call again with `tables` set to "
-        "`remaining`.\n\n"
+        "**RETURNS:** `tables` (per table: `status` and `rows_ingested`, plus "
+        "`values_nulled` and a `warning` when values could not be read as their "
+        "column's type and were stored as empty), the total `rows_ingested`, "
+        "and `remaining` — the tables a single call did not reach. While "
+        "`done` is false, call again with `tables` set to `remaining`.\n\n"
         "**NOTES:** Rows are added, never replaced: a node whose `identifier` "
         "is already in the table is skipped, and so is a relationship between "
         "two nodes that already have one in that table, so repeating a table "
@@ -559,7 +717,7 @@ class RunTableImportTool(BaseTool):
         "properties": {
           "import_id": {
             "type": "string",
-            "description": "The import_id create-table-import returned",
+            "description": "The import_id create-subgraph-import returned",
           },
           "tables": _IMPORT_TABLES_SCHEMA,
         },
@@ -575,7 +733,7 @@ class RunTableImportTool(BaseTool):
       run_import,
     )
 
-    self._log_tool_execution("run-table-import", arguments)
+    self._log_tool_execution("run-subgraph-import", arguments)
 
     error = _validate_subgraph_context(self.client.graph_id)
     if error:
@@ -599,5 +757,5 @@ class RunTableImportTool(BaseTool):
         refusal["retry_after_seconds"] = e.retry_after_seconds
       return refusal
     except Exception as e:
-      logger.error(f"Table import failed: {e}")
-      raise GraphAPIError(f"Table import failed: {e}")
+      logger.error(f"Subgraph import failed: {e}")
+      raise GraphAPIError(f"Subgraph import failed: {e}")
