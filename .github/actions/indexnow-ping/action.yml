@@ -1,8 +1,10 @@
 name: IndexNow Ping
 description: >-
   Announce a site's new and changed URLs to IndexNow by diffing its live sitemap
-  against the previous run. Reaches Bing (and therefore Copilot and DuckDuckGo),
-  Yandex, Seznam, Naver and Yep within minutes. Google ignores IndexNow.
+  against the previous run. A URL counts as changed when its <lastmod> moves, so
+  a page rewritten in place is announced as well as a page that is new. Reaches
+  Bing (and therefore Copilot and DuckDuckGo), Yandex, Seznam, Naver and Yep
+  within minutes. Google ignores IndexNow.
 
 inputs:
   host:
@@ -33,7 +35,7 @@ inputs:
 
 outputs:
   submitted:
-    description: Number of URLs submitted (0 when there was nothing new).
+    description: Number of URLs submitted (0 when nothing was new or changed).
     value: ${{ steps.ping.outputs.submitted || '0' }}
   total:
     description: Number of URLs in the sitemap this run.
@@ -90,13 +92,22 @@ runs:
         set -euo pipefail
         SITEMAP="${SITEMAP_URL:-https://${HOST}/sitemap.xml}"
         curl -sS --max-time 60 --fail "$SITEMAP" -o "${RUNNER_TEMP}/sitemap.xml"
-        # One <loc> per line, whatever the file's whitespace. A sitemap index is not
-        # followed: every site here publishes a flat sitemap, and quietly submitting
-        # nothing for an index would be worse than the empty diff that results.
-        grep -o '<loc>[^<]*</loc>' "${RUNNER_TEMP}/sitemap.xml" \
-          | sed -e 's|<loc>||g' -e 's|</loc>||g' \
-          | sed 's/[[:space:]]//g' \
-          | grep . \
+        # One "<loc><TAB><lastmod>" line per entry, whatever the file's whitespace; the
+        # lastmod is empty where the entry has none. Carrying the lastmod is what makes
+        # an edited page count as changed. A sitemap index is not followed: every site
+        # here publishes a flat sitemap, and quietly submitting nothing for an index
+        # would be worse than the empty diff that results.
+        perl -0777 -ne '
+          while (m{<(url|sitemap)\b[^>]*>(.*?)</\1>}gs) {
+            my $entry = $2;
+            my ($loc) = $entry =~ m{<loc>(.*?)</loc>}s;
+            next unless defined $loc;
+            my ($lastmod) = $entry =~ m{<lastmod>(.*?)</lastmod>}s;
+            $lastmod //= "";
+            s/\s//g for $loc, $lastmod;
+            print "$loc\t$lastmod\n" if length $loc;
+          }
+        ' "${RUNNER_TEMP}/sitemap.xml" \
           | sort -u > "${RUNNER_TEMP}/indexnow-current.txt"
         COUNT=$(wc -l < "${RUNNER_TEMP}/indexnow-current.txt" | tr -d ' ')
         if [[ "$COUNT" -eq 0 ]]; then
@@ -135,13 +146,17 @@ runs:
         echo "total=${TOTAL}" >> "$GITHUB_OUTPUT"
 
         if [[ -f "$PREVIOUS" ]]; then
-          comm -13 "$PREVIOUS" "$CURRENT" > "$NEW_FILE"
+          # A line the previous run did not have is a new URL or a moved lastmod. A
+          # snapshot from before lastmods were tracked holds bare URLs, so it matches
+          # no line and the first run after the upgrade announces the whole sitemap
+          # once, the same as a cache eviction.
+          comm -13 "$PREVIOUS" "$CURRENT" | cut -f1 | sort -u > "$NEW_FILE"
           echo "Previous run saw $(wc -l < "$PREVIOUS" | tr -d ' ') URLs."
         else
           # No snapshot: either the first run or a cache eviction. Announce the whole
           # sitemap. Bing throttles repeated submission of unchanged URLs, which is why
           # this is the exception rather than the every-run behaviour.
-          cp "$CURRENT" "$NEW_FILE"
+          cut -f1 "$CURRENT" | sort -u > "$NEW_FILE"
           echo "No previous snapshot — treating the whole sitemap as new."
         fi
 
@@ -150,11 +165,11 @@ runs:
           echo "### IndexNow — ${HOST}"
           echo ""
           echo "- Sitemap: ${TOTAL} URLs"
-          echo "- New since the last run: ${NEW}"
+          echo "- New or changed since the last run: ${NEW}"
         } >> "$GITHUB_STEP_SUMMARY"
 
         if [[ "$NEW" -eq 0 ]]; then
-          echo "Nothing new to announce."
+          echo "Nothing new or changed to announce."
           echo "submitted=0" >> "$GITHUB_OUTPUT"
           cp "$CURRENT" "$PREVIOUS"
           exit 0
