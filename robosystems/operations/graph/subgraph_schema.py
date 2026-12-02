@@ -357,14 +357,35 @@ async def _take_schema_lock(graph_id: str) -> Any:
 
 
 async def _release(lock: Any) -> None:
+  """Release the lock without masking the call's own outcome: a lock left
+  behind expires with its TTL."""
   try:
     await lock.release()
+  except Exception as exc:
+    logger.warning(f"Schema lock release failed: {exc}")
   finally:
-    await lock.aclose()
+    try:
+      await lock.aclose()
+    except Exception as exc:
+      logger.warning(f"Schema lock close failed: {exc}")
 
 
 async def _apply(client: Any, graph_id: str, change: dict[str, Any]) -> None:
-  result = await client.alter_schema(graph_id, change)
+  from robosystems.graph_api.client.exceptions import GraphAPIError
+
+  try:
+    result = await client.alter_schema(graph_id, change)
+  except GraphAPIError as exc:
+    # A route the graph tier does not have yet answers FastAPI's bare 404.
+    if exc.status_code == 404 and (exc.response_data or {}).get("detail") == (
+      "Not Found"
+    ):
+      raise SubgraphSchemaError(
+        "graph_tier_outdated",
+        "The graph tier serving this subgraph does not support table changes "
+        "yet; retry after it is upgraded.",
+      ) from exc
+    raise
   if not result.get("success", False):
     raise SubgraphSchemaError(
       "schema_change_failed", result.get("message", "Schema change failed")
@@ -449,7 +470,7 @@ async def alter_table(
           "new_property_name": new_property_name,
         },
       )
-      after = await _existing_table(client, name)
+      after = await _read_after_change(client, name)
     finally:
       await client.close()
   finally:
@@ -462,6 +483,16 @@ async def alter_table(
     "properties": (after or existing)["properties"],
     "message": f"Table '{name}' changed.",
   }
+
+
+async def _read_after_change(client: Any, name: str) -> dict[str, Any] | None:
+  """The table as it stands after a change that has already landed; a failed
+  read is logged rather than reported, so the result matches the outcome."""
+  try:
+    return await _existing_table(client, name)
+  except Exception as exc:
+    logger.warning(f"Re-reading '{name}' after its change failed: {exc}")
+    return None
 
 
 async def drop_table(*, graph_id: str, table_name: str) -> dict[str, Any]:

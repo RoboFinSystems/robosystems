@@ -968,6 +968,7 @@ async def test_node_table_properties_reach_the_operation_as_dicts():
     ("primary_key_fixed", 409, None),
     ("graph_busy", 409, 30),
     ("writes_paused", 503, None),
+    ("graph_tier_outdated", 503, None),
     ("invalid_property_name", 400, None),
     ("schema_change_failed", 400, None),
   ],

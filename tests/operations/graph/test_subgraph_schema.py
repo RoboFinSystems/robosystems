@@ -400,6 +400,83 @@ class TestDropTable:
     wired.lock.release.assert_awaited_once()
 
 
+class TestAfterTheChange:
+  """Once the change has landed, nothing afterwards turns it into a failure."""
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_failed_re_read_still_reports_the_change(self, wire):
+    catalog = Catalog(Person=_node("identifier", "name"))
+    wired = wire(catalog)
+    reads = 0
+    original = catalog._query
+
+    async def query(q, params=None):
+      nonlocal reads
+      if "SHOW_TABLES" in q:
+        reads += 1
+        if reads > 1:
+          raise RuntimeError("catalog read failed")
+      return await original(q, params)
+
+    catalog.client.execute_query.side_effect = query
+    result = await alter_table(
+      graph_id=SUBGRAPH,
+      table_name="Person",
+      action="drop_property",
+      property_name="name",
+    )
+    assert result["success"] is True
+    assert result["properties"] == ["identifier", "name"]  # the pre-change read
+    wired.invalidate.assert_awaited_once_with(SUBGRAPH)
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_failed_lock_release_does_not_mask_the_result(self, wire):
+    wired = wire(Catalog(Person=_node("identifier")))
+    wired.lock.release.side_effect = RuntimeError("valkey down")
+    result = await drop_table(graph_id=SUBGRAPH, table_name="Person")
+    assert result["dropped"] is True
+    wired.lock.aclose.assert_awaited_once()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_failed_lock_release_does_not_mask_a_refusal(self, wire):
+    wired = wire(Catalog())
+    wired.lock.release.side_effect = RuntimeError("valkey down")
+    with pytest.raises(SubgraphSchemaError) as e:
+      await drop_table(graph_id=SUBGRAPH, table_name="Person")
+    assert e.value.code == "no_such_table"
+
+
+class TestGraphTierNotUpgraded:
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_a_missing_endpoint_says_the_tier_is_behind(self, wire):
+    from robosystems.graph_api.client.exceptions import GraphClientError
+
+    wired = wire(Catalog(Person=_node("identifier")))
+    wired.catalog.client.alter_schema.side_effect = GraphClientError(
+      "Not Found", 404, {"detail": "Not Found"}
+    )
+    with pytest.raises(SubgraphSchemaError) as e:
+      await drop_table(graph_id=SUBGRAPH, table_name="Person")
+    assert e.value.code == "graph_tier_outdated"
+    wired.invalidate.assert_not_awaited()
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_the_endpoints_own_404_is_not_mistaken_for_it(self, wire):
+    from robosystems.graph_api.client.exceptions import GraphClientError
+
+    wired = wire(Catalog(Person=_node("identifier")))
+    wired.catalog.client.alter_schema.side_effect = GraphClientError(
+      "missing", 404, {"detail": f"Database '{SUBGRAPH}' not found"}
+    )
+    with pytest.raises(GraphClientError):
+      await drop_table(graph_id=SUBGRAPH, table_name="Person")
+
+
 @pytest.mark.unit
 def test_error_as_dict_carries_details_and_retry():
   err = SubgraphSchemaError("graph_busy", "busy", 30, table_name="Person")

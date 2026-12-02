@@ -965,6 +965,7 @@ _SCHEMA_ERROR_STATUS = {
   "graph_busy": status.HTTP_409_CONFLICT,
   "writes_paused": status.HTTP_503_SERVICE_UNAVAILABLE,
   "lock_unavailable": status.HTTP_503_SERVICE_UNAVAILABLE,
+  "graph_tier_outdated": status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 
