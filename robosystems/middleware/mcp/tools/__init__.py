@@ -21,20 +21,24 @@ from .manager import GraphMCPTools
 from .resolve_element_tool import ResolveElementTool
 from .schema_tool import SchemaTool
 from .subgraph_write_tools import (
-  AddNodeTableTool,
-  AddRelationshipTableTool,
+  AlterSubgraphTableTool,
+  CreateSubgraphNodeTableTool,
+  CreateSubgraphRelationshipTableTool,
+  DropSubgraphTableTool,
   WriteCypherTool,
 )
 
 __all__ = [
-  "AddNodeTableTool",
-  "AddRelationshipTableTool",
+  "AlterSubgraphTableTool",
   "BaseTool",
   "BuildFactGridTool",
   "CreateBackupTool",
+  "CreateSubgraphNodeTableTool",
+  "CreateSubgraphRelationshipTableTool",
   "CreateSubgraphTool",
   "CypherTool",
   "DeleteSubgraphTool",
+  "DropSubgraphTableTool",
   "ExampleQueriesTool",
   "GetGraphSyncStatusTool",
   "GraphMCPTools",

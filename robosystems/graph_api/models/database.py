@@ -2,7 +2,7 @@
 Database-related Pydantic models for the Graph API.
 """
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, SecretStr
 
@@ -51,6 +51,17 @@ class SchemaInstallResponse(BaseModel):
   success: bool = Field(..., description="Whether schema was installed successfully")
   message: str = Field(..., description="Success or error message")
   statements_executed: int = Field(0, description="Number of DDL statements executed")
+
+
+class SchemaAlterRequest(BaseModel):
+  """One change to a subgraph table. The endpoint builds the statement from
+  these fields; raw ALTER or DROP text is never accepted."""
+
+  action: Literal["add_property", "drop_property", "rename_property", "drop_table"]
+  table_name: str = Field(..., pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+  property_name: str | None = Field(None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
+  property_type: Literal["STRING", "INT32", "INT64", "DOUBLE", "BOOLEAN"] | None = None
+  new_property_name: str | None = Field(None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
 
 
 class S3Destination(BaseModel):

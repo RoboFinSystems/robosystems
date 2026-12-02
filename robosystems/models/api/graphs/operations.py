@@ -396,3 +396,82 @@ class RunSubgraphImportOp(BaseModel):
       "says `done` is false, the `remaining` it lists."
     ),
   )
+
+
+SubgraphPropertyType = Literal["STRING", "INT32", "INT64", "DOUBLE", "BOOLEAN"]
+
+
+class SubgraphNodeProperty(BaseModel):
+  """One property of a subgraph node table."""
+
+  name: str = Field(
+    ...,
+    pattern=r"^[a-z][a-z0-9_]{0,63}$",
+    description="Lowercase letters, numbers and underscores; starts with a letter",
+  )
+  type: SubgraphPropertyType = Field(..., description="The property's type")
+  is_primary_key: bool = Field(
+    default=False, description="Mark exactly the property that keys the node"
+  )
+
+
+class SubgraphRelationshipProperty(BaseModel):
+  """One property of a subgraph relationship table."""
+
+  name: str = Field(
+    ...,
+    pattern=r"^[a-z][a-z0-9_]{0,63}$",
+    description="Lowercase letters, numbers and underscores; starts with a letter",
+  )
+  type: SubgraphPropertyType = Field(..., description="The property's type")
+
+
+_TABLE_NAME = r"^[A-Za-z][A-Za-z0-9_]{0,63}$"
+
+
+class CreateSubgraphNodeTableOp(BaseModel):
+  """Body for create-subgraph-node-table."""
+
+  table_name: str = Field(..., pattern=_TABLE_NAME, description="The node table")
+  properties: list[SubgraphNodeProperty] = Field(
+    ..., min_length=1, description="Its properties, one marked is_primary_key"
+  )
+
+
+class CreateSubgraphRelationshipTableOp(BaseModel):
+  """Body for create-subgraph-relationship-table."""
+
+  table_name: str = Field(
+    ..., pattern=_TABLE_NAME, description="The relationship table"
+  )
+  from_node: str = Field(..., pattern=_TABLE_NAME, description="Source node table")
+  to_node: str = Field(..., pattern=_TABLE_NAME, description="Target node table")
+  properties: list[SubgraphRelationshipProperty] = Field(
+    default_factory=list, description="Optional properties"
+  )
+
+
+class AlterSubgraphTableOp(BaseModel):
+  """Body for alter-subgraph-table: one property added, dropped or renamed."""
+
+  table_name: str = Field(..., pattern=_TABLE_NAME, description="The table to change")
+  action: Literal["add_property", "drop_property", "rename_property"]
+  property_name: str = Field(
+    ...,
+    pattern=r"^[a-z][a-z0-9_]{0,63}$",
+    description="The property to add, drop or rename",
+  )
+  property_type: SubgraphPropertyType | None = Field(
+    default=None, description="Type of the property to add (add_property only)"
+  )
+  new_property_name: str | None = Field(
+    default=None,
+    pattern=r"^[a-z][a-z0-9_]{0,63}$",
+    description="The new name (rename_property only)",
+  )
+
+
+class DropSubgraphTableOp(BaseModel):
+  """Body for drop-subgraph-table."""
+
+  table_name: str = Field(..., pattern=_TABLE_NAME, description="The table to drop")

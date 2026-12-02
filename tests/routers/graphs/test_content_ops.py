@@ -11,11 +11,15 @@ import pytest
 from fastapi import HTTPException
 
 from robosystems.models.api.graphs.operations import (
+  AlterSubgraphTableOp,
   CompleteDocumentUploadOp,
   CreateDocumentUploadOp,
   CreateSubgraphImportOp,
+  CreateSubgraphNodeTableOp,
+  CreateSubgraphRelationshipTableOp,
   DeleteDocumentOp,
   DeleteFileOp,
+  DropSubgraphTableOp,
   IndexDocumentOp,
   IngestFileOp,
   RunSubgraphImportOp,
@@ -28,12 +32,16 @@ from robosystems.models.api.graphs.tables import (
 )
 from robosystems.models.api.search import DocumentUploadResponse
 from robosystems.routers.graphs.content_ops import (
+  alter_subgraph_table_op,
   complete_document_upload_op,
   create_document_upload_op,
   create_file_upload_op,
   create_subgraph_import_op,
+  create_subgraph_node_table_op,
+  create_subgraph_relationship_table_op,
   delete_document_op,
   delete_file_op,
+  drop_subgraph_table_op,
   index_document_op,
   ingest_file_op,
   run_subgraph_import_op,
@@ -875,3 +883,117 @@ async def test_paused_writes_are_service_unavailable():
     await _run_import(SUBGRAPH_ID, AsyncMock(side_effect=refusal))
   assert e.value.status_code == 503
   assert e.value.headers is None
+
+
+# ── A subgraph's tables: subgraphs only ────────────────────────────────────
+
+SCHEMA_OPS = "robosystems.operations.graph.subgraph_schema"
+
+_SCHEMA_OP_CASES = [
+  (
+    create_subgraph_node_table_op,
+    "create_node_table",
+    CreateSubgraphNodeTableOp(
+      table_name="Person",
+      properties=[{"name": "identifier", "type": "STRING", "is_primary_key": True}],
+    ),
+  ),
+  (
+    create_subgraph_relationship_table_op,
+    "create_relationship_table",
+    CreateSubgraphRelationshipTableOp(
+      table_name="KNOWS", from_node="Person", to_node="Person"
+    ),
+  ),
+  (
+    alter_subgraph_table_op,
+    "alter_table",
+    AlterSubgraphTableOp(
+      table_name="Person",
+      action="add_property",
+      property_name="age",
+      property_type="INT64",
+    ),
+  ),
+  (drop_subgraph_table_op, "drop_table", DropSubgraphTableOp(table_name="Person")),
+]
+
+
+async def _schema_op(handler, op, body, graph_id, run):
+  shared, access = _import_guards()
+  with shared, access, patch(f"{SCHEMA_OPS}.{op}", new=run):
+    return await handler(
+      body,
+      graph_id=graph_id,
+      user=_user(),
+      idempotency_key=None,
+      cache=MagicMock(),
+    )
+
+
+@pytest.mark.parametrize(("handler", "op", "body"), _SCHEMA_OP_CASES)
+async def test_schema_ops_are_refused_on_a_main_graph(handler, op, body):
+  run = AsyncMock()
+  with pytest.raises(HTTPException) as e:
+    await _schema_op(handler, op, body, PARENT_ID, run)
+  assert e.value.status_code == 403
+  assert "subgraphs only" in e.value.detail
+  run.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("handler", "op", "body"), _SCHEMA_OP_CASES)
+async def test_schema_ops_return_the_operation_result(handler, op, body):
+  done = {"success": True, "table_name": body.table_name}
+  run = AsyncMock(return_value=done)
+  env = await _schema_op(handler, op, body, SUBGRAPH_ID, run)
+  assert env.status == "completed"
+  assert env.result == done
+  assert run.await_args.kwargs["graph_id"] == SUBGRAPH_ID
+
+
+async def test_node_table_properties_reach_the_operation_as_dicts():
+  run = AsyncMock(return_value={"success": True})
+  handler, op, body = _SCHEMA_OP_CASES[0]
+  await _schema_op(handler, op, body, SUBGRAPH_ID, run)
+  assert run.await_args.kwargs["properties"] == [
+    {"name": "identifier", "type": "STRING", "is_primary_key": True}
+  ]
+
+
+@pytest.mark.parametrize(
+  ("code", "status", "retry"),
+  [
+    ("no_such_table", 404, None),
+    ("table_exists", 409, None),
+    ("primary_key_fixed", 409, None),
+    ("graph_busy", 409, 30),
+    ("writes_paused", 503, None),
+    ("invalid_property_name", 400, None),
+    ("schema_change_failed", 400, None),
+  ],
+)
+async def test_schema_refusals_map_to_http(code, status, retry):
+  from robosystems.operations.graph.subgraph_schema import SubgraphSchemaError
+
+  run = AsyncMock(side_effect=SubgraphSchemaError(code, "why", retry))
+  handler, op, body = _SCHEMA_OP_CASES[3]
+  with pytest.raises(HTTPException) as e:
+    await _schema_op(handler, op, body, SUBGRAPH_ID, run)
+  assert e.value.status_code == status
+  assert e.value.detail == "why"
+  assert e.value.headers == ({"Retry-After": str(retry)} if retry else None)
+
+
+def test_schema_bodies_reject_names_outside_the_patterns():
+  from pydantic import ValidationError
+
+  with pytest.raises(ValidationError):
+    DropSubgraphTableOp(table_name="Person; DROP")
+  with pytest.raises(ValidationError):
+    AlterSubgraphTableOp(
+      table_name="Person", action="drop_property", property_name="Bad Name"
+    )
+  with pytest.raises(ValidationError):
+    CreateSubgraphNodeTableOp(
+      table_name="Person", properties=[{"name": "x", "type": "FLOAT"}]
+    )

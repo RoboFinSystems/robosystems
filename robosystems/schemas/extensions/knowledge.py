@@ -5,8 +5,8 @@ Provides a starter schema for agent-built knowledge subgraphs. It gives AI
 agents a structured knowledge graph for storing concepts, observations, and
 session context.
 
-AI agents can extend this schema dynamically using the add-node-table and
-add-relationship-table MCP tools.
+AI agents can extend this schema dynamically using the create-subgraph-node-table
+and create-subgraph-relationship-table MCP tools.
 
 The name "memory" also resolves to this extension (see `schemas/aliases.py`).
 """

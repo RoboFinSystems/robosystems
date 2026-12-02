@@ -1133,6 +1133,13 @@ class GraphClient(BaseGraphClient):
     )
     return response.json()
 
+  async def alter_schema(self, graph_id: str, change: dict[str, Any]) -> dict[str, Any]:
+    """Change or drop one table of a subgraph (see SchemaAlterRequest)."""
+    response = await self._request(
+      "POST", f"/databases/{graph_id}/schema/alter", json_data=change
+    )
+    return response.json()
+
   async def get_storage_breakdown(self, graph_id: str) -> dict[str, Any]:
     """Get itemized disk usage for a graph and everything it owns.
 

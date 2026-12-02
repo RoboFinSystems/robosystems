@@ -76,7 +76,7 @@ A subgraph is a graph with its own, smaller tool list: schema changes, Cypher re
 
 ```text
 call-write-tool  graph: kg1a2b…          name: create-subgraph   arguments: { "name": "scratch" }
-call-write-tool  graph: kg1a2b…_scratch  name: add-node-table    arguments: { … }
+call-write-tool  graph: kg1a2b…_scratch  name: create-subgraph-node-table  arguments: { … }
 call-write-tool  graph: kg1a2b…_scratch  name: write-graph-cypher arguments: { … }
 call-read-tool   graph: kg1a2b…_scratch  name: read-graph-cypher  arguments: { … }
 ```

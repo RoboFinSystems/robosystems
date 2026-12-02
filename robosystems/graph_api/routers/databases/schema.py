@@ -2,7 +2,9 @@
 
 Installed DDL is checked against an allowlist of CREATE NODE/REL TABLE, CREATE
 INDEX, and COMMENT ON forms before anything executes; everything else — DROP,
-ALTER, DML, file and system calls — is rejected.
+ALTER, DML, file and system calls — is rejected. Changing or dropping a table
+has its own endpoint, subgraphs only, which takes the change as fields and
+builds the statement itself.
 """
 
 import re
@@ -16,6 +18,7 @@ from robosystems.graph_api.core.ladybug import get_ladybug_service
 from robosystems.graph_api.core.utils import validate_database_name
 from robosystems.graph_api.models.database import (
   QueryRequest,
+  SchemaAlterRequest,
   SchemaInstallRequest,
   SchemaInstallResponse,
 )
@@ -186,6 +189,71 @@ async def install_schema(
       message=f"Schema installation failed: {e!s}",
       statements_executed=0,
     )
+
+
+def _alter_statement(request: SchemaAlterRequest) -> str:
+  """The one statement a change maps to. Every name has passed its pattern."""
+  table = f"`{request.table_name}`"
+  if request.action == "drop_table":
+    return f"DROP TABLE {table}"
+  if not request.property_name:
+    raise ValueError("property_name is required")
+  prop = f"`{request.property_name}`"
+  if request.action == "add_property":
+    if not request.property_type:
+      raise ValueError("property_type is required to add a property")
+    return f"ALTER TABLE {table} ADD {prop} {request.property_type}"
+  if request.action == "drop_property":
+    return f"ALTER TABLE {table} DROP {prop}"
+  if not request.new_property_name:
+    raise ValueError("new_property_name is required to rename a property")
+  return f"ALTER TABLE {table} RENAME {prop} TO `{request.new_property_name}`"
+
+
+@router.post("/{graph_id}/schema/alter", response_model=SchemaInstallResponse)
+async def alter_schema(
+  request: SchemaAlterRequest,
+  graph_id: str = Path(..., description="Subgraph database identifier"),
+  ladybug_service=Depends(get_ladybug_service),
+) -> SchemaInstallResponse:
+  """Change or drop one table of a subgraph. Refused on any other database:
+  a main graph's schema is rebuilt from its sources, so a change made here
+  would not survive and could break the rebuild."""
+  from robosystems.middleware.graph.utils import is_subgraph
+
+  if not is_subgraph(graph_id):
+    raise HTTPException(
+      status_code=http_status.HTTP_403_FORBIDDEN,
+      detail="Tables can be changed on subgraphs only",
+    )
+  if ladybug_service.read_only:
+    raise HTTPException(
+      status_code=http_status.HTTP_403_FORBIDDEN,
+      detail="Schema changes not allowed on read-only nodes",
+    )
+  db_path = ladybug_service.db_manager.base_path / graph_db_filename(graph_id)
+  if not db_path.exists():
+    raise HTTPException(
+      status_code=http_status.HTTP_404_NOT_FOUND,
+      detail=f"Database '{graph_id}' not found",
+    )
+  try:
+    statement = _alter_statement(request)
+  except ValueError as e:
+    raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+  try:
+    with ladybug_service.db_manager.get_connection(graph_id, read_only=False) as conn:
+      conn.execute(statement)
+  except Exception as e:
+    logger.warning(f"Schema change refused on {graph_id}: {e}")
+    return SchemaInstallResponse(
+      success=False, message=f"Schema change failed: {e!s}", statements_executed=0
+    )
+  logger.info(f"Schema change on {graph_id}: {request.action} {request.table_name}")
+  return SchemaInstallResponse(
+    success=True, message="Schema changed", statements_executed=1
+  )
 
 
 @router.get("/{graph_id}/schema")

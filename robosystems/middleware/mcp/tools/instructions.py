@@ -387,7 +387,9 @@ def build_instructions(
     explore_lines.append("- " + "; ".join(query_bits) + ".")
   if not read_only and has("write-graph-cypher"):
     explore_lines.append(
-      "- Writes → `write-graph-cypher`, `add-node-table`, `add-relationship-table`."
+      "- Writes → `write-graph-cypher`. Tables → `create-subgraph-node-table`, "
+      "`create-subgraph-relationship-table`, `alter-subgraph-table`, "
+      "`drop-subgraph-table`."
     )
   if not read_only and has("create-subgraph-import"):
     explore_lines.append(

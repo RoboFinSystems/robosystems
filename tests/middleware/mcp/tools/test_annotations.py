@@ -18,18 +18,20 @@ from robosystems.middleware.mcp.tools.registrar import build_tools_for_extension
 # Hand-written tools outside READ_ONLY_MCP_TOOLS (registrar tools are
 # discovered below).
 _HAND_WRITTEN_WRITES = {
-  "add-node-table",
-  "add-relationship-table",
+  "alter-subgraph-table",
   "backfill-plan-history",
   "bind-text-block",
   "close-period",
   "create-backup",
   "create-document",
   "create-mapping-association",
+  "create-subgraph-node-table",
+  "create-subgraph-relationship-table",
   "create-subgraph",
   "delete-document",
   "delete-report",
   "delete-subgraph",
+  "drop-subgraph-table",
   "forget",
   "materialize",
   "remember",

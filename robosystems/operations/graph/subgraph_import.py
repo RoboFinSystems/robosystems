@@ -99,7 +99,7 @@ def begin_import(
   if unknown:
     raise SubgraphImportError(
       f"No table named {', '.join(unknown)} in this graph. Create it first "
-      "with the subgraph's add-node-table or add-relationship-table MCP tool."
+      "with create-subgraph-node-table or create-subgraph-relationship-table."
     )
   import_id = str(uuid.uuid4())
   uploads = [
@@ -395,7 +395,8 @@ async def _run_locked(
         {
           "table_name": name,
           "status": "no_such_table",
-          "message": "Create it first with add-node-table or add-relationship-table.",
+          "message": "Create it first with create-subgraph-node-table or "
+          "create-subgraph-relationship-table.",
         }
       )
 
