@@ -76,7 +76,8 @@ _TEXT_ITEM_TYPES = frozenset({"stringItemType", "textBlockItemType"})
 
 # Tenant notes are markdown but XBRL text blocks are rendered as HTML. Raw HTML
 # is escaped: the narrative is untrusted input bound for other people's browsers.
-_MARKDOWN = MarkdownIt("commonmark", {"html": False})
+# Tables and strikethrough are GFM, off in the commonmark preset.
+_MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
 
 
 def bundle_to_xbrl_model(bundle: StatementBundle) -> XbrlModel:

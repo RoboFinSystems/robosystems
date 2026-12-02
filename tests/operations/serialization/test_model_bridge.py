@@ -428,6 +428,17 @@ def test_markdown_notes_become_html_with_raw_html_escaped() -> None:
 
 
 @pytest.mark.unit
+def test_markdown_tables_become_html_tables() -> None:
+  html = markdown_to_html(
+    "| Channel | Terms |\n|---|---|\n| Wholesale | **Net 30** |\n"
+  )
+  assert "<table>" in html
+  assert "<th>Channel</th>" in html
+  assert "<td><strong>Net 30</strong></td>" in html
+  assert "| Channel |" not in html
+
+
+@pytest.mark.unit
 def test_plain_text_passes_through_and_a_missing_narrative_is_nil() -> None:
   model = bundle_to_xbrl_model(_bundle())
   commentary = next(f for f in model.facts if f.id == "f_commentary")
