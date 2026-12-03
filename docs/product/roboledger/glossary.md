@@ -51,7 +51,7 @@ The words RoboLedger and your AI assistant use, in plain terms. Where the techni
 
 **Information block.** A statement, note, schedule, set of metrics or forecast, held together with the accounts and concepts it's built from, how its lines add up, and the checks it must pass. See [How RoboLedger works](how-roboledger-works.md#information-blocks). In the technical docs: [information block](https://robosystems.ai/docs/technical/information-blocks).
 
-**Library.** The reporting concepts your accounts map to, with their definitions and where each sits on the statements. Most of it is **rs-gaap**, drawn from the US GAAP taxonomy public companies report in. See [The reporting library](the-library.md). In the technical docs: [frameworks and taxonomies](https://robosystems.ai/docs/technical/taxonomy-and-frameworks#the-three-frameworks).
+**Library.** The reporting concepts your accounts map to, with their definitions and where each sits on the statements. Most of it is **rs-gaap**, drawn from the US GAAP taxonomy public companies report in. See [The reporting library](the-library.md). In the technical docs: [frameworks and taxonomies](https://robosystems.ai/docs/technical/taxonomy-and-frameworks#the-frameworks).
 
 **Mapping.** The link from one of your accounts to a reporting concept, which decides where the account lands on the statements. See [Map your chart of accounts](map-your-chart-of-accounts.md). In the technical docs: [mapping association](https://robosystems.ai/docs/technical/chart-of-accounts-mapping).
 

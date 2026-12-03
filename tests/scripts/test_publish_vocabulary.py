@@ -106,9 +106,16 @@ def test_only_our_own_iris_get_a_record() -> None:
   ]
   assert records
   assert all(key.startswith("taxonomy/") for key in records)
-  # fac and cm concepts are named on other domains: in their package, no record.
-  assert not any("xbrlsite" in key or "seattlemethod" in key for key in records)
+  # fac concepts are named on another domain: in their package, no record.
+  assert not any("xbrlsite" in key for key in records)
   assert "packages/fac/v1/taxonomy.jsonld" in _build().files
+
+
+def test_an_unpublished_framework_leaves_no_trace() -> None:
+  assert "cm" in pv.UNPUBLISHED_FRAMEWORKS
+  assert not any(p["framework"] == "cm" for p in _build().packages)
+  assert not any(key.startswith("packages/cm/") for key in _build().files)
+  assert not any("seattlemethod" in key for key in _build().files)
 
 
 def test_each_namespace_lists_its_concepts() -> None:
@@ -120,8 +127,12 @@ def test_each_namespace_lists_its_concepts() -> None:
     assert f"taxonomy/rs-gaap/v1/{concept['name']}.json" in _build().files
 
 
-def test_every_package_is_published_and_counted() -> None:
-  sources = sorted(FRAMEWORKS.rglob("taxonomy.jsonld"))
+def test_every_published_package_is_counted() -> None:
+  sources = [
+    path
+    for path in FRAMEWORKS.rglob("taxonomy.jsonld")
+    if path.relative_to(FRAMEWORKS).parts[0] not in pv.UNPUBLISHED_FRAMEWORKS
+  ]
   assert len(_build().packages) == len(sources)
   core = next(p for p in _build().packages if p["standard"] == "rs-gaap")
   assert core["elements"] > 1000

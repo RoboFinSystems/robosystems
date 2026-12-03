@@ -45,7 +45,8 @@ class MaterializationLockError(RuntimeError):
 #   equivalence      — FAC ↔ rs-gaap bridge
 #   definition       — XBRL definition arcs (dimensions, hypercubes)
 #   derivation       — derived-from arcs
-#   has-part         — cm:Debit/cm:Credit posting-role arcs (schedule legs)
+# `has-part` (the cm:Debit/cm:Credit arcs earlier schedules carry) is left
+# out: nothing in the graph reads it.
 _MATERIALIZED_ASSOCIATION_TYPES: tuple[str, ...] = (
   "presentation",
   "mapping",
@@ -54,7 +55,6 @@ _MATERIALIZED_ASSOCIATION_TYPES: tuple[str, ...] = (
   "equivalence",
   "definition",
   "derivation",
-  "has-part",
 )
 _MATERIALIZED_ASSOCIATION_TYPES_SQL = (
   "(" + ", ".join(f"'{t}'" for t in _MATERIALIZED_ASSOCIATION_TYPES) + ")"

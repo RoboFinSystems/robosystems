@@ -53,7 +53,7 @@ Names below are the REST and MCP spelling (snake_case). GraphQL serves the same 
 
 **Element** (`elements[]`): `id`, `qname` (null for tenant chart-of-accounts accounts), `name`, `code`, `element_type`, `is_abstract`, `is_monetary`, `balance_type` (`debit` / `credit`), `period_type` (`instant` / `duration`), `item_type` (the value-domain format family), `documentation`.
 
-**Connection** (`connections[]`): `id`, `from_element_id`, `to_element_id`, `association_type` (`presentation`, `calculation`, `mapping`, `equivalence`, `general-special`, `essence-alias`, `definition`, `derivation`, `has-part`), `arcrole`, `order_value`, `weight`, and `classifications[]` (each `id`, `category`, `identifier`, `is_primary`, `confidence`, `source`).
+**Connection** (`connections[]`): `id`, `from_element_id`, `to_element_id`, `association_type` (`presentation`, `calculation`, `mapping`, `equivalence`, `general-special`, `essence-alias`, `definition`, `derivation`), `arcrole`, `order_value`, `weight`, and `classifications[]` (each `id`, `category`, `identifier`, `is_primary`, `confidence`, `source`).
 
 **Fact** (`facts[]`):
 

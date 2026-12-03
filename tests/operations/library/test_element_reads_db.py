@@ -30,6 +30,7 @@ from robosystems.operations.library.reads.elements import (
   list_elements,
   search_elements,
 )
+from robosystems.operations.library.reads.taxonomies import list_taxonomies
 from tests.tenant_schema import claim_tenant_schema, release_tenant_schema
 
 pytestmark = pytest.mark.unit
@@ -87,6 +88,9 @@ def library(ext_session):
         standard="us-gaap-bridge",
       ),
       Taxonomy(id="tax_coa", name="Chart", taxonomy_type="chart_of_accounts"),
+      Taxonomy(
+        id="tax_cm", name="cm", taxonomy_type="reporting_standard", standard="cm"
+      ),
       Trait(
         id="trt_asset", category="elementsOfFinancialStatements", identifier="Asset"
       ),
@@ -122,6 +126,7 @@ def library(ext_session):
         element_type="abstract",
       ),
       _el("el_old", "rs-gaap:Retired", source="rs-gaap", is_active=False),
+      _el("el_cm_debit", "cm:Debit", name="Debit", source="cm", taxonomy_id="tax_cm"),
       Element(id="el_checking", name="Checking", code="1010", taxonomy_id="tax_coa"),
       Structure(
         id="bs_classified",
@@ -343,3 +348,24 @@ class TestElementArcs:
   def test_outgoing_direction_is_from_this_side(self, library):
     [arc] = get_element_arcs(library, "el_usgaap_cash")
     assert (arc.direction, arc.peer.id) == ("outgoing", "el_cash")
+
+
+class TestUnlistedSources:
+  """cm is seeded but left off every listing; asking for it by name works."""
+
+  def test_listings_leave_cm_out(self, library):
+    assert "el_cm_debit" not in {e.id for e in list_elements(library, limit=500)}
+    assert "el_cm_debit" not in {e.id for e in search_elements(library, "debit")}
+    assert "tax_cm" not in {t.id for t in list_taxonomies(library, shared_only=False)}
+
+  def test_asking_for_cm_still_finds_it(self, library):
+    assert [e.id for e in list_elements(library, source="cm")] == ["el_cm_debit"]
+    assert [e.id for e in list_elements(library, taxonomy_id="tax_cm")] == [
+      "el_cm_debit"
+    ]
+    assert [e.id for e in search_elements(library, "debit", source="cm")] == [
+      "el_cm_debit"
+    ]
+    assert [
+      t.id for t in list_taxonomies(library, standard="cm", shared_only=False)
+    ] == ["tax_cm"]

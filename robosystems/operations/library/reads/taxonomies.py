@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from robosystems.models.api.library import (
@@ -15,6 +15,7 @@ from robosystems.models.extensions import (
   Structure,
   Taxonomy,
 )
+from robosystems.models.extensions.element import UNLISTED_ELEMENT_SOURCES
 from robosystems.operations.library.reads.elements import efs_trait_by_element
 
 
@@ -55,6 +56,13 @@ def list_taxonomies(
     query = query.where(Taxonomy.is_shared.is_(True))
   if standard is not None:
     query = query.where(Taxonomy.standard == standard)
+  else:
+    query = query.where(
+      or_(
+        Taxonomy.standard.is_(None),
+        Taxonomy.standard.not_in(UNLISTED_ELEMENT_SOURCES),
+      )
+    )
   query = query.order_by(Taxonomy.standard.asc().nulls_last(), Taxonomy.version.asc())
 
   taxonomies = session.execute(query).scalars().all()

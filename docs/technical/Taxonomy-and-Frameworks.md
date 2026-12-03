@@ -1,13 +1,13 @@
 # Taxonomy & Frameworks
 
-RoboSystems treats accounting taxonomies as data: concepts, hierarchies, calculation arcs, and rules are versioned rows seeded from JSON-LD packages. This page explains the substrate — the `fac`, `cm`, and `rs-gaap` frameworks, the canonical ontology, the Element and Association atoms, and traits — and shows you how to contribute your own vocabulary through the Taxonomy Block write path.
+RoboSystems treats accounting taxonomies as data: concepts, hierarchies, calculation arcs, and rules are versioned rows seeded from JSON-LD packages. This page explains the substrate — the `fac` and `rs-gaap` frameworks, the canonical ontology, the Element and Association atoms, and traits — and shows you how to contribute your own vocabulary through the Taxonomy Block write path.
 
 > **Running your own stack?** Every example here works against a local deployment: use `http://localhost:8000` and the key from `just demo-user`. See [Local Development](Local-Development.md).
 
 ## Table of Contents
 
 - [Overview](#overview)
-- [The Three Frameworks](#the-three-frameworks)
+- [The Frameworks](#the-frameworks)
 - [The Canonical Ontology](#the-canonical-ontology)
 - [The Element Atom and Associations](#the-element-atom-and-associations)
 - [Traits](#traits)
@@ -31,23 +31,20 @@ Two ideas anchor the entire taxonomy substrate:
 
 Structure — the shape of a financial statement, the way subtotals roll up — lives in `Association` rows typed by an `association_type` (the XBRL "linkbase" model). Per-element semantics (asset vs. liability, operating vs. nonoperating, cash-flow classification) live in `traits` bound to elements through a junction table. The whole thing is seeded from a JSON-LD package library that every tenant graph copies from at provision time.
 
-## The Three Frameworks
+## The Frameworks
 
-RoboSystems ships three frameworks. Two are universal substrate; the third is the curated US-GAAP reporting taxonomy built on top of them.
+RoboSystems ships two frameworks: a universal accounting substrate, and the curated US-GAAP reporting taxonomy built on top of it.
 
-| Framework | Role | Depends on | Contents |
-| --- | --- | --- | --- |
-| **`fac`** | Universal accounting substrate | — | Fundamental Accounting Concepts plus the trait set |
-| **`cm`** | Universal posting-role substrate | — | The `cm:Debit` / `cm:Credit` posting-role concepts |
-| **`rs-gaap`** | Canonical US-GAAP reporting taxonomy | `fac@v1`, `cm@v1` | About 1,000 curated concepts plus presentation, calculation, labels, disclosures, and rules |
+| Framework | Role | Contents |
+| --- | --- | --- |
+| **`fac`** | Universal accounting substrate | Fundamental Accounting Concepts plus the trait set |
+| **`rs-gaap`** | Canonical US-GAAP reporting taxonomy | About 1,000 curated concepts plus presentation, calculation, labels, disclosures, and rules |
 
 **`fac`** (Fundamental Accounting Concepts) is a set of fundamental concepts plus the trait set that every other framework reuses. It is deliberately framework-neutral: codification references and validation rules that target a specific regime's concepts live with that regime, never here, so a downstream framework inheriting `fac` never drags another regime's rules along.
 
-**`cm`** (Conceptual Model) is the smallest framework by a wide margin — two concepts. Bootstrapped from a published XBRL conceptual model and now maintained natively, it seeds the `cm:Debit` and `cm:Credit` posting roles that anchor `has-part` arcs from chart-of-accounts elements, making double-entry posting structure a first-class queryable atom rather than opaque mechanics metadata. It is not a reporting taxonomy; it expands additively (Thing, Event, Transaction, LineItem) as event serialization pulls those concepts in.
-
 **`rs-gaap`** is the working reporting taxonomy. Every renderable presentation parent and calculation child is an `rs-gaap:*` concept. It is a curated RoboSystems framework — a frozen, intentionally narrow set of concepts chosen for clean rendering and mapping — not a live mirror of the full FASB US-GAAP taxonomy. Each tenant receives a curated subset of `rs-gaap` rather than the full public catalog (see [The JSON-LD Package Library](#the-json-ld-package-library)).
 
-`fac` and `cm` are both dependency roots with empty `depends_on` lists; `rs-gaap` declares `depends_on: [fac@v1, cm@v1]`. So pinning `rs-gaap@v1` resolves three frameworks, not two.
+`fac` is a dependency root with an empty `depends_on` list, and `rs-gaap` depends on it, so pinning `rs-gaap@v1` brings `fac@v1` with it.
 
 ## The Canonical Ontology
 
@@ -87,9 +84,8 @@ Key element columns include `qname`, `name`, `balance_type` (`debit | credit`), 
 | `equivalence` | Two elements are interchangeable |
 | `general-special` | A general concept refined by a more specific one |
 | `essence-alias` | One element is an alias for another |
-| `has-part` | The Conceptual Model posting arcs — `cm:Debit` / `cm:Credit` to a CoA element, declaring a posting template's legs as first-class atoms |
 
-Six of these are authorable from the public write path; `derivation` and `has-part` are system-emitted, so `create-taxonomy-block` rejects them. The column admits a ninth value, `definition`, which the write path rejects as well.
+Six of these are authorable from the public write path; `derivation` is system-emitted, so `create-taxonomy-block` rejects it. The column also admits `definition`, which the write path rejects as well.
 
 Associations are unique on `(structure_id, from, to, association_type)`, so the same two elements can participate in several linkbases at once — a concept can sit in a presentation tree *and* a calculation rollup with different parents. The `calculation` linkbase is the DAG the renderer walks to derive and foot subtotals; see [Reporting & Rendering](Reporting-and-Rendering.md) for how that projection works.
 
@@ -108,7 +104,6 @@ frameworks/
 ├── README.md
 ├── ontology/v1/   → context.jsonld, ontology.ttl, shapes.ttl
 ├── fac/           → v1.json + packages/{fac-traits, fac, fac-presentation, fac-calculations}
-├── cm/            → v1.json + packages/cm
 ├── chart-templates/ → saas/, services/, product/, consolidation/ (chart-of-accounts stencils; never seeded)
 └── rs-gaap/       → v1.json + tenant-exclude/ + bridges/ + packages/{rs-gaap, rs-gaap-traits,
                       rs-gaap-hierarchy, rs-gaap-presentation, rs-gaap-calculations,

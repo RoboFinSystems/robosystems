@@ -9,7 +9,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from robosystems.operations.roboledger.schedules.service import (
-  CM_HAS_PART_ARCROLE,
   EntryTemplate,
   ScheduleMetadata,
   ScheduleService,
@@ -112,9 +111,8 @@ def _mock_session():
 
   session = MagicMock()
   session.execute.return_value = MagicMock()
-  # The cm:Debit/cm:Credit posting-role lookup (for has-part arcs) iterates
-  # execute().scalars(); default to empty so schedules in the mock simply skip
-  # the arcs unless a test wires the roles in explicitly.
+  # Lookups that iterate execute().scalars() see an empty result unless a test
+  # wires one in.
   session.execute.return_value.scalars.return_value = []
 
   def _stamp_structure_id(obj):
@@ -367,7 +365,7 @@ class TestCreateSchedule:
 class TestCreateScheduleExistingStructure:
   """create_schedule(existing_structure=...) regenerates facts + the
   obligation chain on an existing Structure WITHOUT re-creating the
-  structure row, its element associations, or its cm has-part arcs."""
+  structure row or its element associations."""
 
   def test_existing_structure_path_skips_structure_and_associations(self):
     from robosystems.models.extensions.roboledger import Association, Structure
@@ -407,7 +405,7 @@ class TestCreateScheduleExistingStructure:
     added = [c[0][0] for c in session.add.call_args_list]
     # No new Structure created — we reused the existing one.
     assert not any(isinstance(o, Structure) for o in added)
-    # No presentation/has-part associations created (preserved on rebuild).
+    # No associations created (preserved on rebuild).
     assert not any(isinstance(o, Association) for o in added)
     # Facts WERE regenerated.
     facts = [o for o in added if type(o).__name__ == "Fact"]
@@ -523,22 +521,13 @@ class TestCreateScheduleExistingStructure:
     assert len(pending) == 3
 
 
-class TestCreateScheduleHasPartArcs:
-  """create_schedule emits cm:Debit/cm:Credit has-part posting arcs so the
-  debit/credit pairing is a first-class, queryable atom of the schedule IB."""
+class TestCreateScheduleWritesNoPostingRoleArcs:
+  """The posting pair lives in entry_template; create_schedule writes no
+  cm:Debit/cm:Credit has-part arcs."""
 
-  def test_emits_has_part_arcs_when_cm_roles_present(self):
+  def test_no_has_part_arcs(self):
     session = _mock_session()
     svc = ScheduleService()
-
-    cm_debit = MagicMock(id="elem_cm_debit", qname="cm:Debit")
-    cm_credit = MagicMock(id="elem_cm_credit", qname="cm:Credit")
-    cm_result = MagicMock()
-    cm_result.scalars.return_value = [cm_debit, cm_credit]
-    # taxonomy_id provided (no taxonomy lookup) and no original_amount (no
-    # SumEquals rule), so the cm role lookup is the only execute() call.
-    session.execute.return_value = cm_result
-
     with patch(f"{_SVC_MOD}.ensure_entity_id", return_value="ent_01"):
       svc.create_schedule(
         session,
@@ -554,44 +543,10 @@ class TestCreateScheduleHasPartArcs:
         ),
         created_by="usr_test",
       )
-
     added = [call[0][0] for call in session.add.call_args_list]
-    has_part = [
-      o
-      for o in added
-      if type(o).__name__ == "Association" and o.association_type == "has-part"
-    ]
-    assert len(has_part) == 2
-    by_from = {a.from_element_id: a for a in has_part}
-    assert by_from["elem_cm_debit"].to_element_id == "elem_expense"
-    assert by_from["elem_cm_credit"].to_element_id == "elem_prepaid"
-    for a in has_part:
-      assert a.arcrole == CM_HAS_PART_ARCROLE
-      assert a.structure_id is not None
-
-  def test_no_has_part_arcs_when_cm_roles_absent(self):
-    session = _mock_session()  # default execute().scalars() → []
-    svc = ScheduleService()
-    with patch(f"{_SVC_MOD}.ensure_entity_id", return_value="ent_01"):
-      svc.create_schedule(
-        session,
-        name="No CM Roles",
-        taxonomy_id="tax_01",
-        element_ids=["elem_a", "elem_b"],
-        period_start=date(2026, 1, 1),
-        period_end=date(2026, 1, 31),
-        monthly_amount=5000,
-        entry_template=_make_entry_template(),
-        created_by="usr_test",
-      )
-    added = [call[0][0] for call in session.add.call_args_list]
-    has_part = [
-      o
-      for o in added
-      if type(o).__name__ == "Association"
-      and getattr(o, "association_type", None) == "has-part"
-    ]
-    assert has_part == []
+    associations = [o for o in added if type(o).__name__ == "Association"]
+    assert associations
+    assert all(a.association_type == "presentation" for a in associations)
 
 
 class TestCreateScheduleCreditDirection:
@@ -609,19 +564,17 @@ class TestCreateScheduleCreditDirection:
     original_amount=120_000,
   ):
     svc = ScheduleService()
-    # execute order: (1) cm role lookup, (2) credit balance_type lookup,
-    # (3) credit contraAsset-trait lookup — ONLY when balance_type=='debit'
-    # (the service short-circuits the trait query for credit-balance
-    # accounts), (4) SumEquals qname lookup.
-    cm_roles_row = MagicMock()
-    cm_roles_row.scalars.return_value = []
+    # execute order: (1) credit balance_type lookup, (2) credit
+    # contraAsset-trait lookup — ONLY when balance_type=='debit' (the service
+    # short-circuits the trait query for credit-balance accounts), (3)
+    # SumEquals qname lookup.
     balance_row = MagicMock()
     balance_row.scalar.return_value = credit_balance_type
     contra_row = MagicMock()
     contra_row.scalar.return_value = "elem_cr" if is_contra else None
     qname_row = MagicMock()
     qname_row.scalar.return_value = "fac:Expense"
-    seq = [cm_roles_row, balance_row]
+    seq = [balance_row]
     if credit_balance_type == "debit":
       seq.append(contra_row)
     seq.append(qname_row)
@@ -710,21 +663,16 @@ class TestCreateScheduleSumEqualsRule:
   def _run(self, session, *, original_amount: int | None = 120_000):
     svc = ScheduleService()
     # taxonomy_id is provided so _ensure_schedule_taxonomy is skipped.
-    # Three execute() calls: (1) the cm:Debit/cm:Credit posting-role lookup
-    # for has-part arcs (no roles in the mock → arcs skipped), (2) the credit
-    # element's balance_type lookup (a credit-balance contra here → credit
-    # fact accumulates), then (3) the Element.qname lookup for the SumEquals
-    # rule. The contraAsset-trait lookup is short-circuited because the
-    # credit account is credit-balance.
-    cm_roles_row = MagicMock()
-    cm_roles_row.scalars.return_value = []
+    # Two execute() calls: (1) the credit element's balance_type lookup (a
+    # credit-balance contra here → credit fact accumulates), then (2) the
+    # Element.qname lookup for the SumEquals rule. The contraAsset-trait
+    # lookup is short-circuited because the credit account is credit-balance.
     credit_balance_row = MagicMock()
     credit_balance_row.scalar.return_value = "credit"
     debit_qname_row = MagicMock()
     debit_qname_row.scalar.return_value = "fac:DeprExpense"
 
     session.execute.side_effect = [
-      cm_roles_row,
       credit_balance_row,
       debit_qname_row,
     ]
@@ -781,17 +729,15 @@ class TestCreateScheduleSumEqualsRule:
     session = _mock_session()
     svc = ScheduleService()
     # debit-balance, non-contra credit element ⇒ draws down ⇒ original is
-    # derived ⇒ SumEquals fires. execute order: cm, balance(debit),
+    # derived ⇒ SumEquals fires. execute order: balance(debit),
     # contra-trait(None), qname.
-    cm_roles_row = MagicMock()
-    cm_roles_row.scalars.return_value = []
     balance_row = MagicMock()
     balance_row.scalar.return_value = "debit"
     contra_row = MagicMock()
     contra_row.scalar.return_value = None
     qname_row = MagicMock()
     qname_row.scalar.return_value = "fac:Expense"
-    session.execute.side_effect = [cm_roles_row, balance_row, contra_row, qname_row]
+    session.execute.side_effect = [balance_row, contra_row, qname_row]
 
     with patch(f"{_SVC_MOD}.ensure_entity_id", return_value="ent_01"):
       svc.create_schedule(
@@ -2420,13 +2366,11 @@ class TestCreateScheduleResidualValue:
   ):
     session = _mock_session()
     svc = ScheduleService()
-    cm_roles_row = MagicMock()
-    cm_roles_row.scalars.return_value = []
     balance_row = MagicMock()
     balance_row.scalar.return_value = "credit"  # contra accumulates
     qname_row = MagicMock()
     qname_row.scalar.return_value = "fac:DeprExpense"
-    session.execute.side_effect = [cm_roles_row, balance_row, qname_row]
+    session.execute.side_effect = [balance_row, qname_row]
 
     with patch(f"{_SVC_MOD}.ensure_entity_id", return_value="ent_01"):
       svc.create_schedule(
