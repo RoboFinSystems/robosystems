@@ -14,9 +14,10 @@ catalog takes: an index, one small record per IRI, and the source files.
     notices/{framework}.txt                                a framework's NOTICE, as kept
 
 A record sits at its IRI's path plus ``.json``, so the site finds it without a
-lookup. Only IRIs under ``https://robosystems.ai/`` get a record: an ``fac`` or
-``cm`` concept is named on someone else's domain and is listed in its package
-alone.
+lookup. Only IRIs under ``https://robosystems.ai/`` get a record: an ``fac``
+concept is named on someone else's domain and is listed in its package alone.
+A framework in ``UNPUBLISHED_FRAMEWORKS`` is seeded but not published: ``cm``'s
+two posting-role concepts are read by nothing a customer sees.
 
 ``digest`` hashes the whole output, so the Publish Docs workflow's vocabulary job skips the upload when
 nothing changed.
@@ -47,6 +48,7 @@ SITE = "https://robosystems.ai/"
 VOCAB = f"{SITE}vocab/"
 VOCAB_VERSION = "v1"
 DEFAULT_ASSET_BASE = "https://assets.robosystems.ai/vocabulary/"
+UNPUBLISHED_FRAMEWORKS = frozenset({"cm"})
 
 RS = Namespace(VOCAB)
 XBRLI = Namespace("http://www.xbrl.org/2003/instance#")
@@ -276,6 +278,8 @@ def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
   union = Graph()
   declared_in: dict[URIRef, str] = {}
   for path in sorted(frameworks_dir.rglob("taxonomy.jsonld")):
+    if path.relative_to(frameworks_dir).parts[0] in UNPUBLISHED_FRAMEWORKS:
+      continue
     document = json.loads(path.read_text(encoding="utf-8"))
     standard = str(document.get("standard") or path.parts[-3])
     version = str(document.get("version") or path.parts[-2])

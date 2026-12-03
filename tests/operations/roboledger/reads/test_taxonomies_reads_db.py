@@ -32,6 +32,7 @@ from robosystems.operations.roboledger.reads.taxonomies import (
   get_mapping_detail,
   is_target_reachable,
   list_elements,
+  list_taxonomies,
 )
 from tests.tenant_schema import claim_tenant_schema, release_tenant_schema
 
@@ -77,6 +78,9 @@ def ledger(ext_session):
       Taxonomy(id="tax_coa", name="Chart", taxonomy_type="chart_of_accounts"),
       Taxonomy(id="tax_map", name="Mapping", taxonomy_type="mapping"),
       Taxonomy(id="tax_rs", name="rs-gaap", taxonomy_type="reporting"),
+      Taxonomy(
+        id="tax_cm", name="cm", taxonomy_type="reporting_standard", standard="cm"
+      ),
       Trait(
         id="trt_asset", category="elementsOfFinancialStatements", identifier="Asset"
       ),
@@ -89,6 +93,13 @@ def ledger(ext_session):
   s.add_all(
     [
       Element(id="el_cash_acct", name="Checking", code="1010", taxonomy_id="tax_coa"),
+      Element(
+        id="el_cm_debit",
+        name="Debit",
+        qname="cm:Debit",
+        source="cm",
+        taxonomy_id="tax_cm",
+      ),
       Element(id="el_rent_acct", name="Rent", code="6100", taxonomy_id="tax_coa"),
       Element(id="el_ar_acct", name="Receivables", code="1200", taxonomy_id="tax_coa"),
       Element(
@@ -244,6 +255,20 @@ class TestListElements:
     assert [e.code for e in first.elements] == ["1000", "1010"]
     assert [e.code for e in second.elements] == ["1200", "6100"]
     assert first.pagination.total == second.pagination.total == 8
+
+
+class TestUnlistedSources:
+  """cm is seeded but left off the listings; asking for it by name works."""
+
+  def test_listings_leave_cm_out(self, ledger):
+    assert "el_cm_debit" not in {e.id for e in list_elements(ledger).elements}
+    assert "tax_cm" not in {t.id for t in list_taxonomies(ledger).taxonomies}
+
+  def test_asking_for_cm_still_finds_it(self, ledger):
+    by_source = list_elements(ledger, source="cm")
+    assert [e.id for e in by_source.elements] == ["el_cm_debit"]
+    by_taxonomy = list_elements(ledger, taxonomy_id="tax_cm")
+    assert [e.id for e in by_taxonomy.elements] == ["el_cm_debit"]
 
 
 class TestMappingDetail:

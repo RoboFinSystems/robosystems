@@ -586,9 +586,14 @@ def load_base_envelope_atoms(
     if structure.block_type in STATEMENT_BLOCK_TYPES
     else [structure_id]
   )
+  # Earlier schedules carry cm:Debit/cm:Credit has-part arcs that nothing reads
+  # and no block documents; they stay in the rows and out of the envelope.
   associations = list(
     session.execute(
-      select(Association).where(Association.structure_id.in_(structure_ids))
+      select(Association).where(
+        Association.structure_id.in_(structure_ids),
+        Association.association_type != "has-part",
+      )
     )
     .scalars()
     .all()

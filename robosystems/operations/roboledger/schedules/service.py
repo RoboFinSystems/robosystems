@@ -56,11 +56,6 @@ from robosystems.operations.roboledger.schedules.curves import (
 )
 from robosystems.utils.ulid import generate_prefixed_ulid
 
-# Charlie Hoffman's Seattle Method "universal" conceptual-model has-part
-# arcrole. A cm:Debit / cm:Credit ─has-part→ CoA-element arc declares that
-# element as the debit / credit leg of a schedule's posting template.
-CM_HAS_PART_ARCROLE = "https://github.com/seattlemethod/universal/cm/arcrole/has-part"
-
 # The ``void_reason`` of an obligation whose month precedes a calendar with
 # nothing closed: retired only while the calendar's start is after it.
 BEFORE_CALENDAR = "before_calendar"
@@ -164,9 +159,8 @@ class ScheduleService:
     booked_through: date | None = None,
     loan_columns: dict[str, list[int]] | None = None,
   ) -> tuple[Structure, dict, dict, str]:
-    """Create the Structure, its element associations, and the
-    cm:Debit/cm:Credit has-part posting arcs. Not called on rebuild, which
-    keeps all three.
+    """Create the Structure and its element associations. Not called on
+    rebuild, which keeps both. The posting pair lives in ``entry_template``.
     """
     if not taxonomy_id:
       taxonomy_id = self._ensure_schedule_taxonomy(session, created_by)
@@ -209,41 +203,6 @@ class ScheduleService:
         created_by=created_by,
       )
       session.add(assoc)
-
-    # cm:Debit / cm:Credit ─has-part→ account arcs make the posting pair
-    # queryable. Best-effort: skipped when the library lacks the cm concepts;
-    # entry_template remains the generation source of truth.
-    cm_role_ids = {
-      e.qname: e.id
-      for e in session.execute(
-        select(Element).where(
-          Element.source == "cm",
-          Element.qname.in_(("cm:Debit", "cm:Credit")),
-        )
-      ).scalars()
-    }
-    posting_pairs = {
-      ("cm:Debit", entry_template.debit_element_id),
-      ("cm:Credit", entry_template.credit_element_id),
-      *(
-        ("cm:Debit" if leg["side"] == "debit" else "cm:Credit", leg["element_id"])
-        for leg in entry_template.legs
-      ),
-    }
-    for role_qname, account_element_id in sorted(posting_pairs):
-      role_id = cm_role_ids.get(role_qname)
-      if role_id is None or account_element_id is None:
-        continue
-      session.add(
-        Association(
-          structure_id=structure.id,
-          from_element_id=role_id,
-          to_element_id=account_element_id,
-          association_type="has-part",
-          arcrole=CM_HAS_PART_ARCROLE,
-          created_by=created_by,
-        )
-      )
 
     return structure, metadata, artifact_mechanics, taxonomy_id
 

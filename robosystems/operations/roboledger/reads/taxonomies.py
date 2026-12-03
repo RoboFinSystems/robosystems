@@ -33,6 +33,7 @@ from robosystems.models.extensions import (
   Taxonomy,
   Trait,
 )
+from robosystems.models.extensions.element import UNLISTED_ELEMENT_SOURCES
 from robosystems.operations.library.reads import (
   efs_trait_by_element,
   liquidity_by_element,
@@ -86,7 +87,13 @@ def list_taxonomies(
   session: Session, taxonomy_type: str | None = None
 ) -> TaxonomyListResponse:
   """List all active taxonomies, optionally filtered by type."""
-  query = select(Taxonomy).where(Taxonomy.is_active.is_(True))
+  query = select(Taxonomy).where(
+    Taxonomy.is_active.is_(True),
+    or_(
+      Taxonomy.standard.is_(None),
+      Taxonomy.standard.not_in(UNLISTED_ELEMENT_SOURCES),
+    ),
+  )
   if taxonomy_type:
     query = query.where(Taxonomy.taxonomy_type == taxonomy_type)
   rows = session.execute(query.order_by(Taxonomy.name)).scalars().all()
@@ -164,6 +171,9 @@ def list_elements(
   if source:
     query = query.where(Element.source == source)
     count_query = count_query.where(Element.source == source)
+  elif not taxonomy_id:
+    query = query.where(Element.source.not_in(UNLISTED_ELEMENT_SOURCES))
+    count_query = count_query.where(Element.source.not_in(UNLISTED_ELEMENT_SOURCES))
   if trait:
     subquery = (
       select(ElementTrait.element_id)

@@ -24,6 +24,7 @@ from robosystems.models.extensions import (
   Taxonomy,
   Trait,
 )
+from robosystems.models.extensions.element import UNLISTED_ELEMENT_SOURCES
 
 DEFAULT_ELEMENT_LIMIT = 50
 MAX_ELEMENT_LIMIT = 500
@@ -221,6 +222,8 @@ def list_elements(
     query = query.where(Element.taxonomy_id == taxonomy_id)
   if source is not None:
     query = query.where(Element.source == source)
+  elif taxonomy_id is None:
+    query = query.where(Element.source.not_in(UNLISTED_ELEMENT_SOURCES))
   if trait is not None:
     query = query.where(
       Element.id.in_(_trait_filter_subquery("elementsOfFinancialStatements", trait))
@@ -330,6 +333,8 @@ def search_elements(
     )
   if source is not None:
     q = q.where(Element.source == source)
+  else:
+    q = q.where(Element.source.not_in(UNLISTED_ELEMENT_SOURCES))
   rank = case(
     (func.lower(Element.name) == plain, 0),
     (Element.name.ilike(f"{compact}%", escape="\\"), 1),

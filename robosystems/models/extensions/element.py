@@ -29,7 +29,8 @@ from robosystems.utils.ulid import generate_prefixed_ulid
 # 'system': internal FK-anchor elements from the taxonomy seed; not in
 #   COA_SOURCES, so they never appear in the chart of accounts.
 # 'disclosures' / 'checklist' / 'styles': rs-gaap extension packages.
-# 'cm': Conceptual Model posting-role concepts (cm:Debit/cm:Credit).
+# 'cm': Conceptual Model posting-role concepts (cm:Debit/cm:Credit); seeded
+#   but unlisted (UNLISTED_ELEMENT_SOURCES).
 # 'rs-metric' / 'rs-driver': the metric and forecast-lever catalogs.
 # 'linked': arrived with a report shared from another graph; not in
 #   COA_SOURCES, since the sender's accounts are not the recipient's chart.
@@ -52,6 +53,11 @@ ELEMENT_SOURCE_VALUES: tuple[str, ...] = (
   "cm",
   "linked",
 )
+
+# Seeded into every library but left off every listing: cm's two posting-role
+# concepts are read by nothing a customer sees. A lookup by id or qname still
+# resolves them.
+UNLISTED_ELEMENT_SOURCES: tuple[str, ...] = ("cm",)
 
 
 class Element(ExtensionsBase):

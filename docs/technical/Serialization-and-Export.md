@@ -50,7 +50,7 @@ Every format is built from the same contents:
 | Entity | The reporting entity: name, legal name, tax id, country |
 | Periods | The report's period columns, and each distinct period its facts use (instant or duration) |
 | Reporting style | The entity's Reporting Style, by **id** (a UUID). The four-segment code such as `BSC-CORP-IS02-CF1` belongs to the Style itself; resolve the id against it to get the code. |
-| Framework pins | The framework versions the report was built against. `rs-gaap@v1` depends on `fac@v1` and `cm@v1`, so there are three. |
+| Framework pins | The framework versions the report was built against: `rs-gaap@v1` and the frameworks it depends on. |
 | Concepts | A declaration for each concept the report uses: qname, label, balance type, period type, abstract or not, monetary or not |
 | Networks | The presentation, calculation, and definition arcs, grouped by network |
 | Units | For example `iso4217:USD` |
