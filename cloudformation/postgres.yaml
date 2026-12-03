@@ -408,7 +408,7 @@ Resources:
       SourceAccount: !Ref AWS::AccountId
 
   # Rotation Schedule - links Lambda to secret and enables on-demand rotation
-  # Actual rotation timing is managed via GitHub Actions (secrets-rotation.yml)
+  # Actual rotation timing is managed by the rotation state machine (secrets-rotation.yaml)
   # The AutomaticallyAfterDays is set to max (1000 days) as a fallback only
   PostgresSecretRotationSchedule:
     Type: AWS::SecretsManager::RotationSchedule

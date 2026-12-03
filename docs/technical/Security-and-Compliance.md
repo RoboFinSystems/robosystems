@@ -46,7 +46,7 @@ Everything below is **off by default** to keep costs down, and gated by a GitHub
 | **VPC Flow Logs** | `VPC_FLOW_LOGS_ENABLED` | Network traffic capture → S3 |
 | **Security Baseline** | `SECURITY_ENABLED` (+ `SECURITY_CONFIG_ENABLED`) | Account-global detective controls: GuardDuty, Security Hub (FSBP), IAM Access Analyzer, Amazon Inspector, and — gated separately — AWS Config |
 | **Audit Retention** | `AUDIT_ENABLED_{PROD,STAGING}` | Forwards security-audit records to a long-retention (~13-month) S3 bucket via a CloudWatch Logs → Firehose pipeline |
-| **Secrets Rotation** | `SECRETS_ROTATION_ENABLED_{PROD,STAGING}` | Monthly Lambda rotation of the Postgres password, the Valkey token, and the platform's internal service keys (Graph API and admin). Customer API keys are never rotated for you; they are revoked or expired by their owners |
+| **Secrets Rotation** | SSM flag `features/SECRETS_ROTATION_ENABLED` (the stack always deploys; the flag switches its schedule) | Monthly Lambda rotation of the Postgres password, the Valkey token, and the platform's internal service keys (Graph API and admin). Customer API keys are never rotated for you; they are revoked or expired by their owners |
 
 A few of these are **account-global singletons** (CloudTrail, the security baseline) — deployed once and shared across your prod and staging environments, so their variables are single-valued rather than per-environment.
 

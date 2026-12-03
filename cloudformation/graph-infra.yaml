@@ -34,6 +34,9 @@ Parameters:
     Description: Component tag for resource identification and billing
     ConstraintDescription: Must be a valid tag value
 
+Conditions:
+  IsProd: !Equals [!Ref Environment, prod]
+
 Resources:
   # ===== DynamoDB Tables =====
   # Single instance registry for all graph database instances
@@ -458,7 +461,7 @@ Resources:
           Value: CloudFormation
 
   # Associates the rotation Lambda with the secret. Cadence is driven by
-  # secrets-rotation.yml (rotation + service refresh together); the high
+  # secrets-rotation.yaml (rotation + service restart together); the high
   # AutomaticallyAfterDays keeps Secrets Manager from rotating on its own.
   SecretRotationSchedule:
     Type: AWS::SecretsManager::RotationSchedule
@@ -1128,6 +1131,241 @@ Resources:
       AlarmActions:
         - !Ref InfraAlertTopic
 
+  # ========================================
+  # GRAPH MAINTENANCE
+  # ========================================
+  # Two scheduled jobs on the fleet: pin the latest AMI once a month, prune
+  # Docker on the writers once a week. Both are one short Lambda call.
+
+  # Stack-owned for the same reason as GraphRefreshDocument: the failure rule
+  # filters on its name and the Lambda role's SendCommand is scoped to it.
+  GraphDockerCleanupDocument:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: !Sub "${AWS::StackName}-docker-cleanup"
+      DocumentType: Command
+      UpdateMethod: NewVersion
+      TargetType: /AWS::EC2::Instance
+      Content:
+        schemaVersion: "2.2"
+        description: >-
+          Remove unused Docker images, containers and build cache on this
+          instance, then report root disk usage. Exits with the prune's own
+          status, so a prune that fails is a failed invocation.
+        mainSteps:
+          - action: aws:runShellScript
+            name: dockerCleanup
+            inputs:
+              timeoutSeconds: "900"
+              runCommand:
+                - 'LOG=/var/log/graph-docker-cleanup-last.log'
+                - 'docker system prune -af >"$LOG" 2>&1; rc=$?'
+                - 'tail -3 "$LOG"'
+                - 'df -h / | tail -1'
+                - 'exit $rc'
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-docker-cleanup"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Service
+          Value: !Ref ServiceTag
+        - Key: Component
+          Value: !Ref ComponentTag
+        - Key: CreatedBy
+          Value: CloudFormation
+
+  GraphMaintenanceFunction:
+    Type: AWS::Lambda::Function
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-graph-maintenance"
+      Description: "Scheduled graph fleet maintenance: pin the latest AMI, prune Docker on the writers"
+      PackageType: Image
+      Architectures:
+        - arm64
+      Timeout: 60
+      MemorySize: 256
+      Role: !GetAtt GraphMaintenanceRole.Arn
+      Environment:
+        Variables:
+          ENVIRONMENT: !Ref Environment
+          ALERT_TOPIC_ARN: !Ref InfraAlertTopic
+          CLEANUP_DOCUMENT_NAME: !Ref GraphDockerCleanupDocument
+      Code:
+        ImageUri: !Ref LambdaImageUri
+      ImageConfig:
+        Command:
+          - graph_maintenance.lambda_handler
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-graph-maintenance"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Service
+          Value: !Ref ServiceTag
+        - Key: Component
+          Value: !Ref ComponentTag
+        - Key: CreatedBy
+          Value: CloudFormation
+
+  GraphMaintenanceRole:
+    Type: AWS::IAM::Role
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: GraphMaintenancePolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              # The public AMI pointer, this environment's pin, and its switch.
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::parameter/aws/service/ami-amazon-linux-latest/*"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/robosystems/${Environment}/graph/ami-id"
+                  - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/robosystems/${Environment}/features/GRAPH_AMI_AUTO_UPDATE"
+              - Effect: Allow
+                Action: ssm:PutParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/robosystems/${Environment}/graph/ami-id"
+              - Effect: Allow
+                Action: ec2:DescribeImages
+                Resource: "*"
+              # Scoped like the refresh role: this document, this environment's
+              # instances, never arbitrary shell.
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:document/${GraphDockerCleanupDocument}"
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/Environment: !Ref Environment
+                    ssm:resourceTag/Service: !Ref ServiceTag
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref InfraAlertTopic
+      Tags:
+        - Key: Name
+          Value: !Sub "${AWS::StackName}-graph-maintenance-role"
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Service
+          Value: !Ref ServiceTag
+        - Key: Component
+          Value: !Ref ComponentTag
+        - Key: CreatedBy
+          Value: CloudFormation
+
+  # Staging on the 1st, prod on the 2nd, an hour after that day's secrets
+  # rotation. A scheduled run pins only while the SSM flag
+  # /robosystems/{env}/features/GRAPH_AMI_AUTO_UPDATE is true.
+  GraphAmiUpdateRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "${AWS::StackName}-ami-update"
+      Description: Pin the latest graph AMI once a month
+      ScheduleExpression: !If [IsProd, "cron(0 7 2 * ? *)", "cron(0 7 1 * ? *)"]
+      State: ENABLED
+      Targets:
+        - Id: graph-maintenance
+          Arn: !GetAtt GraphMaintenanceFunction.Arn
+          Input: '{"action": "update-ami", "trigger": "schedule"}'
+
+  GraphAmiUpdatePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref GraphMaintenanceFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt GraphAmiUpdateRule.Arn
+
+  # Sundays 06:00 UTC, before typical work hours.
+  GraphDockerCleanupRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "${AWS::StackName}-docker-cleanup"
+      Description: Prune Docker on the graph writers once a week
+      ScheduleExpression: "cron(0 6 ? * SUN *)"
+      State: ENABLED
+      Targets:
+        - Id: graph-maintenance
+          Arn: !GetAtt GraphMaintenanceFunction.Arn
+          Input: '{"action": "docker-cleanup", "trigger": "schedule"}'
+
+  GraphDockerCleanupPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref GraphMaintenanceFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt GraphDockerCleanupRule.Arn
+
+  # The Lambda dispatches the cleanup and returns; each instance's result
+  # arrives here.
+  GraphDockerCleanupFailureRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "${AWS::StackName}-docker-cleanup-failure"
+      Description: Page when a graph docker cleanup invocation fails or times out
+      State: ENABLED
+      EventPattern:
+        source:
+          - aws.ssm
+        detail-type:
+          - EC2 Command Invocation Status-change Notification
+        detail:
+          document-name:
+            - !Ref GraphDockerCleanupDocument
+          status:
+            - Failed
+            - TimedOut
+      Targets:
+        - Id: infra-alerts-sns
+          Arn: !Ref InfraAlertTopic
+          InputTransformer:
+            InputPathsMap:
+              instance: $.detail.instance-id
+              command: $.detail.command-id
+              state: $.detail.status
+            InputTemplate: !Sub >-
+              "Graph docker cleanup <state> on instance <instance> (SSM command <command>)
+              in ${Environment}. Check the command output and the instance's root disk."
+
+  # A scheduled run that raised: the AMI lookup, the pin, or the dispatch.
+  GraphMaintenanceErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      AlarmName: !Sub ${AWS::StackName}-graph-maintenance-errors
+      AlarmDescription: Graph maintenance Lambda failed — the AMI pin or the docker cleanup dispatch
+      MetricName: Errors
+      Namespace: AWS/Lambda
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref GraphMaintenanceFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref InfraAlertTopic
+
   # A TopicPolicy replaces the topic's access policy wholesale, so the SNS
   # default same-account owner statement must be reproduced here — every
   # CloudWatch alarm in this stack publishes to this topic through it, and
@@ -1235,3 +1473,7 @@ Outputs:
     Value: !Ref GraphContainerRefreshFunction
     Export:
       Name: !Sub "${AWS::StackName}-GraphContainerRefreshFunctionName"
+
+  GraphMaintenanceFunctionName:
+    Description: Lambda that pins the graph AMI and dispatches the weekly docker cleanup
+    Value: !Ref GraphMaintenanceFunction

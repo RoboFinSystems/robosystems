@@ -530,7 +530,7 @@ Parameters are stored at `/robosystems/{env}/{category}/{NAME}` in SSM Parameter
 
 - **AWS Secrets Manager Base**: `robosystems/{staging|prod}`
 - **Components**: `robosystems/{staging|prod}/{postgres|valkey|admin|graph-api}`
-- Monthly rotation via GitHub Actions (`secrets-rotation.yml`) using Lambda functions
+- Monthly rotation inside AWS: a Step Functions state machine (`cloudformation/secrets-rotation.yaml`) drives the rotation Lambdas and the service restart. A run is started by hand with `aws stepfunctions start-execution` on the stack's `RotationStateMachineArn` output
 - Never commit secrets to code
 
 ## Public Documentation

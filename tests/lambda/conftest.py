@@ -40,6 +40,8 @@ def aws_env(monkeypatch):
   )
   monkeypatch.setenv("ALERT_TOPIC_ARN", "arn:aws:sns:us-east-1:123456789012:test-topic")
   monkeypatch.setenv("REFRESH_DOCUMENT_NAME", "robosystems-graph-test-graph-refresh")
+  monkeypatch.setenv("CLEANUP_DOCUMENT_NAME", "robosystems-graph-test-docker-cleanup")
+  monkeypatch.setenv("GRAPH_REFRESH_FUNCTION", "robosystems-graph-test-refresh")
   monkeypatch.setenv(
     "VOLUME_MANAGER_FUNCTION_ARN",
     "arn:aws:lambda:us-east-1:123456789012:function:test-volume-manager",
@@ -104,6 +106,18 @@ def gvmon(aws):
 def gcr(aws):
   """graph_container_refresh module under mock_aws."""
   yield _import_lambda("graph_container_refresh")
+
+
+@pytest.fixture
+def secrot(aws):
+  """secrets_rotation module under mock_aws."""
+  yield _import_lambda("secrets_rotation")
+
+
+@pytest.fixture
+def gmaint(aws):
+  """graph_maintenance module under mock_aws."""
+  yield _import_lambda("graph_maintenance")
 
 
 @pytest.fixture

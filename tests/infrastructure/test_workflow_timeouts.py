@@ -5,9 +5,10 @@ introduced while collapsing code that carried the arithmetic:
 
   * `service-refresh.yml` set `timeout-minutes` to `max_wait_minutes` while its
     poll loop budgeted `max_wait_minutes + 15`.
-  * `graph-asg-refresh.yml` used a fixed 45 against a worst case of 3 tiers x 30m
-    plus a 20m completion wait.
-  * `graph-maintenance.yml`'s cleanup used a fixed 15 against 20m per environment.
+  * `graph-asg-refresh.yml` (since removed) used a fixed 45 against a worst case
+    of 3 tiers x 30m plus a 20m completion wait.
+  * `graph-maintenance.yml` (since moved into AWS) gave its cleanup a fixed 15
+    against 20m per environment.
 
 The symptom is nasty because it is silent and inverted: GitHub force-cancels the
 runner *before* the job's own graceful timeout branch can fire, so a healthy but
@@ -78,7 +79,8 @@ def _job_consumes_a_wait_budget(job: dict[str, Any]) -> str | None:
     scopes.append(("a step's env", step.get("env") or {}))
 
     # Handing the budget to a composite action that does the waiting counts too —
-    # that is exactly how graph-asg-refresh.yml hid its budget from the workflow.
+    # that is exactly how the removed graph-asg-refresh.yml hid its budget from
+    # the workflow.
     with_block = step.get("with") or {}
     if isinstance(with_block, dict):
       for name in WAIT_BUDGET_ACTION_INPUTS:
@@ -112,10 +114,9 @@ def _budgeted_jobs() -> list[tuple[str, str, dict[str, Any], str]]:
 def test_budgeted_jobs_are_discovered():
   """A silent discovery miss would make the guard below vacuously pass."""
   found = _budgeted_jobs()
-  assert len(found) >= 2, f"expected at least 2 wait-budgeted jobs, found {found}"
+  assert found, "expected at least one wait-budgeted job"
   names = {(w, j) for w, j, _, _ in found}
   assert ("service-refresh.yml", "refresh-graph") in names
-  assert ("graph-asg-refresh.yml", "refresh-asgs") in names
 
 
 @pytest.mark.parametrize(

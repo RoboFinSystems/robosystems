@@ -19,6 +19,7 @@ Infrastructure as Code for deploying RoboSystems to AWS. All templates are deplo
 | `opensearch.yaml` | Document search | `deploy-opensearch.yml` | VPC, Bastion |
 | `bastion.yaml` | Secure SSM access | `deploy-bastion.yml` | VPC, S3, Valkey |
 | `graph-infra.yaml` | Graph DB registries | `deploy-graph-infra.yml` | None |
+| `secrets-rotation.yaml` | Scheduled secrets rotation | `deploy-graph-infra.yml` (second step) | graph-infra |
 | `graph-volumes.yaml` | EBS management | `deploy-graph-volumes.yml` | VPC, graph-infra |
 | `graph-ladybug.yaml` | LadybugDB writers | `deploy-graph.yml` → `deploy-graph-ladybug.yml` | VPC, S3, Valkey, Postgres, graph-volumes |
 | `graph-ladybug-replicas.yaml` | LadybugDB readers | `deploy-graph.yml` → `deploy-graph-replicas.yml` | VPC, S3, Valkey, Postgres, graph-ladybug (shared) |
@@ -368,8 +369,9 @@ The graph database system uses a modular architecture with separate templates fo
 - `AWS::DynamoDB::Table` × 3 - `robosystems-graph-{env}-instance-registry`, `-graph-registry`, `-volume-registry`
 - `AWS::SecretsManager::Secret` + `RotationSchedule` - Graph API authentication, rotated by Lambda
 - `AWS::SSM::Document` + `AWS::Lambda::Function` - fleet container refresh (`{StackName}-graph-container-refresh`)
+- `AWS::SSM::Document` + `AWS::Lambda::Function` + two schedules - graph maintenance (`{StackName}-graph-maintenance`): pins the latest AMI in SSM once a month (the fleet moves onto it at the next deploy) and prunes Docker on the writers once a week. Either runs by hand with `aws lambda invoke --function-name <GraphMaintenanceFunctionName> --payload '{"action": "update-ami"}'` (or `docker-cleanup`)
 - `AWS::Logs::LogGroup` - unified `/robosystems/{env}/graph-api` log group
-- 15 CloudWatch alarms covering registry read/write throttles, consumed capacity, database capacity, and Lambda errors
+- 19 CloudWatch alarms covering registry read/write throttles, consumed capacity, database capacity, and Lambda errors
 
 **DynamoDB Table Schemas**:
 | Table | Partition Key | GSIs | Purpose |
@@ -384,6 +386,21 @@ The graph database system uses a modular architecture with separate templates fo
 - `{StackName}-VolumeRegistryTable`, `-VolumeRegistryTableArn`
 - `{StackName}-SecretArn` - Graph API authentication secret
 - `{StackName}-AlertTopicArn`, `-GraphContainerRefreshFunctionName`, `-unified-log-group`
+
+---
+
+#### `secrets-rotation.yaml`
+**Purpose**: Rotates the environment's four secrets (PostgreSQL password, Valkey auth token, Graph API key, admin API key) once a month and restarts every service that holds one. Each secret and its rotation Lambda stay in the secret's own stack; this stack owns the order, the schedule and the report.
+
+**Dependencies**: graph-infra (its alert topic and container-refresh Lambda are parameters). Secrets, rotation Lambdas and ECS services are found by name when a run starts, and one that does not exist is reported as skipped, so the stack does not wait on the stacks that deploy after it.
+
+**Key Resources**:
+- `AWS::StepFunctions::StateMachine` - `robosystems-secrets-rotation-{env}`: preflight, the three keys in parallel, PostgreSQL, the restart (ECS services and graph writers), the report
+- `AWS::Lambda::Function` - `{StackName}-rotation`, one short step per call (`bin/lambda/secrets_rotation.py`)
+- `AWS::Events::Rule` × 2 - the monthly run (staging on the 1st, prod on the 2nd, 06:00 UTC) and a check on the 3rd that every secret rotated that month
+- 2 CloudWatch alarms - any run that failed, timed out or was aborted, and errors in the worker
+
+**Operation**: a scheduled run rotates only while `/robosystems/{env}/features/SECRETS_ROTATION_ENABLED` is `true`. A run waits up to two hours for in-flight Dagster runs to finish and alerts instead of rotating if they do not. Start a run by hand with `aws stepfunctions start-execution --state-machine-arn <RotationStateMachineArn> --input '{"trigger": "manual"}'` (input fields: `secrets`, `skip_refresh`, `ignore_busy`); `aws stepfunctions list-executions` shows recent runs, and every run emails a report.
 
 ---
 
@@ -625,7 +642,7 @@ just deploy staging
 gh workflow run prod.yml --ref <branch-or-tag>
 ```
 
-There is no per-stack entry point. To redeploy a single stack, run the environment workflow — jobs whose inputs are unchanged converge to no-ops — or, for a container-only refresh, use `service-refresh.yml` / `graph-asg-refresh.yml`.
+There is no per-stack entry point. To redeploy a single stack, run the environment workflow — jobs whose inputs are unchanged converge to no-ops — or, for a container-only refresh, use `service-refresh.yml`.
 
 ### Local Validation
 

@@ -151,12 +151,10 @@ Resources:
                 # subject above is what binds the repository.
                 token.actions.githubusercontent.com:job_workflow_ref:
                   - !Sub ${GitHubOrg}*/${GitHubRepoName}*/.github/workflows/deploy-*.yml@*
-                  - !Sub ${GitHubOrg}*/${GitHubRepoName}*/.github/workflows/graph-*.yml@*
                   - !Sub ${GitHubOrg}*/${GitHubRepoName}*/.github/workflows/build.yml@*
                   - !Sub ${GitHubOrg}*/${GitHubRepoName}*/.github/workflows/prod.yml@*
                   - !Sub ${GitHubOrg}*/${GitHubRepoName}*/.github/workflows/staging.yml@*
                   - !Sub ${GitHubOrg}*/${GitHubRepoName}*/.github/workflows/publish-docs.yml@*
-                  - !Sub ${GitHubOrg}*/${GitHubRepoName}*/.github/workflows/secrets-rotation.yml@*
                   - !Sub ${GitHubOrg}*/${GitHubRepoName}*/.github/workflows/service-refresh.yml@*
       Policies:
         - PolicyName: !Sub ${ServiceTag}DeploymentPolicy
@@ -247,6 +245,8 @@ Resources:
                       - grafana.amazonaws.com
                       - cloudfront.amazonaws.com
                       - config.amazonaws.com
+                      - states.amazonaws.com
+                      - events.amazonaws.com
 
               # PassRole for audit-stack service roles — the Firehose delivery
               # role and the CloudWatch Logs subscription-filter role. Scoped to
@@ -487,6 +487,15 @@ Resources:
                 Action:
                   - events:*
                 Resource: "*"
+
+              # Step Functions - the secrets rotation state machine
+              - Sid: StepFunctions
+                Effect: Allow
+                Action:
+                  - states:*
+                Resource:
+                  - !Sub arn:aws:states:*:${AWS::AccountId}:stateMachine:robosystems-*
+                  - !Sub arn:aws:states:*:${AWS::AccountId}:execution:robosystems-*:*
 
               # Data Lifecycle Manager (EBS snapshots)
               - Sid: DLM

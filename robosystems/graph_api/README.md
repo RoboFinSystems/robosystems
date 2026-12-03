@@ -237,10 +237,14 @@ CloudFormation, deployed through GitHub Actions — never by hand.
 | `cloudformation/graph-ladybug.yaml` | `deploy-graph-ladybug.yml` | Writer ASGs, one stack per tier (matrix) |
 | `cloudformation/graph-ladybug-replicas.yaml` | `deploy-graph-replicas.yml` | Shared read-replica fleet + ALB |
 
-`deploy-graph.yml` orchestrates all four. `graph-asg-refresh.yml` cycles
-instances when only the S3 userdata changed — CloudFormation does not track
-external S3 content, so a template-free userdata change needs an explicit
-refresh.
+`deploy-graph.yml` orchestrates all four. CloudFormation does not track
+external S3 content, so a userdata change with no template change reaches the
+writers only when they are cycled. A deploy with `cycle_writers` rolls them
+when it changes their launch template; otherwise by hand, per writer ASG: wait for it to go idle
+(`bin/tools/wait-graph-writers-idle.sh <env> <region> <asg-name> <minutes>`),
+remove scale-in protection from its instances, then
+`aws autoscaling start-instance-refresh`. Never the shared replicas: they are
+replaced by the instance refresh the shared-repository publish starts.
 
 Three DynamoDB registries back instance discovery:
 

@@ -158,16 +158,17 @@ Live compliance posture and audit artifacts are published in the [RoboSystems Tr
 
 ### Secrets Rotation
 
-**Implementation:** `.github/workflows/secrets-rotation.yml`
+**Implementation:** `cloudformation/secrets-rotation.yaml` (a Step Functions state machine) and `bin/lambda/secrets_rotation.py`
 
-- Monthly schedule via GitHub Actions (staging: 1st of month, prod: 2nd of month)
+- Monthly schedule inside AWS, by EventBridge (staging: 1st of month, prod: 2nd of month)
 - Lambda-based rotation functions (PostgreSQL, Valkey, and one shared API-key function for the Graph API and Admin keys)
 - Rotated secrets: PostgreSQL password, Valkey auth token, Graph API key, Admin API key
-- Pre-rotation cleanup for stuck AWSPENDING versions
+- Waits for in-flight Dagster runs to finish, and alerts instead of rotating if they do not
+- An unfinished PostgreSQL or Valkey rotation stops the run for a manual finish; a leftover pending label on an API key is cleared
 - Post-rotation verification with timeout handling (5 min for Postgres/API keys, 30 min for Valkey)
-- Automatic service refresh after successful rotation
-- SNS email notifications on completion
-- Controlled by `SECRETS_ROTATION_ENABLED_STAGING` and `SECRETS_ROTATION_ENABLED_PROD` GitHub variables (disabled by default)
+- Automatic service restart after successful rotation
+- SNS email report for every run, an alarm on any failed run, and a check on the 3rd that every secret rotated that month
+- Scheduled runs are controlled by the SSM flag `/robosystems/{env}/features/SECRETS_ROTATION_ENABLED` (off by default); a run started by hand (`aws stepfunctions start-execution`) always runs
 
 ## Application Security
 

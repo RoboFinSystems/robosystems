@@ -412,7 +412,7 @@ Resources:
       SourceAccount: !Ref AWS::AccountId
 
   # Rotation Schedule - links Lambda to secret and enables on-demand rotation
-  # Actual rotation timing is managed via GitHub Actions (secrets-rotation.yml)
+  # Actual rotation timing is managed by the rotation state machine (secrets-rotation.yaml)
   # The AutomaticallyAfterDays is set to max (1000 days) as a fallback only
   ValkeySecretRotationSchedule:
     Type: AWS::SecretsManager::RotationSchedule
@@ -651,4 +651,4 @@ Outputs:
       Name: !Sub "${AWS::StackName}-${Environment}-ValkeyRotationLambdaArn"
 
   # NOTE: ValkeyRotationScheduleArn and ValkeyRotationDaysConfigured outputs removed
-  # Rotation is now managed via GitHub Actions workflow (secrets-rotation.yml)
+  # Rotation is managed by the rotation state machine (secrets-rotation.yaml)
