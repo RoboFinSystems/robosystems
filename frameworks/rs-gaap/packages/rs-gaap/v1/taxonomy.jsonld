@@ -318,7 +318,7 @@
     "format": "XBRL taxonomy (FASB authoritative)"
   },
   "forked_at": "2026-04-20",
-  "description": "rs-gaap v1 — RoboSystems canonical reporting taxonomy. ~2,000 elements curated from FASB us-gaap 2026. Each concept carries only XBRL-intrinsic attributes (balance, periodType, abstract, monetary, elementType, substitutionGroup) plus labels, documentation, and deprecation status. Trait vocabulary lives in fac-traits/v1/ (inherited via the framework's depends_on); per-element trait bindings live in rs-gaap-traits/v1/; hierarchy in rs-gaap-hierarchy/v1/.",
+  "description": "rs-gaap v1 — RoboSystems canonical reporting taxonomy. ~1,000 elements curated from FASB us-gaap 2026. Each concept carries only XBRL-intrinsic attributes (balance, periodType, abstract, monetary, elementType, substitutionGroup) plus labels, documentation, and deprecation status. Trait vocabulary lives in fac-traits/v1/ (inherited via the framework's depends_on); per-element trait bindings live in rs-gaap-traits/v1/; hierarchy in rs-gaap-hierarchy/v1/.",
   "@graph": [
     {
       "@id": "rs-gaap:AccountsNotesAndLoansReceivableNetCurrent",

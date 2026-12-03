@@ -67,7 +67,7 @@ Each package declares its provenance in its top-level JSON-LD metadata:
 
 ```
 packages/
-├── rs-gaap/v1/                       forked  — RoboSystems canonical us-gaap (~2,000 leaves)
+├── rs-gaap/v1/                       forked  — RoboSystems canonical us-gaap (~1,000 concepts)
 ├── rs-gaap-traits/v1/                native  — per-element trait bindings for rs-gaap leaves;
 │                                               seeds `element_traits` junction (binds rs-gaap
 │                                               elements to fac-traits axes)

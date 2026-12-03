@@ -47,7 +47,7 @@ The general ledger and its financial reporting. Everything written is a block: t
 
 - **[Event Blocks](https://robosystems.ai/docs/technical/event-driven-ledger)**: record what happened (a sale, a payment, a disposal) and the ledger derives the debits and credits
 - **[Information Blocks](https://robosystems.ai/docs/technical/information-blocks)**: statements, schedules, metrics and disclosures, each with its facts and the arithmetic rules that check them
-- **[Taxonomy Blocks](https://robosystems.ai/docs/technical/taxonomy-and-frameworks)**: accounting frameworks as data. Ships `rs-gaap` (about 2,000 curated US GAAP concepts) and `fac`, with the chart of accounts mapped to them, by hand or by the mapping operator
+- **[Taxonomy Blocks](https://robosystems.ai/docs/technical/taxonomy-and-frameworks)**: accounting frameworks as data. Ships `rs-gaap` (about 1,000 curated US GAAP concepts) and `fac`, with the chart of accounts mapped to them, by hand or by the mapping operator
 - **Close**: a fiscal calendar and a period close that names whatever is holding it up
 - **[Reporting](https://robosystems.ai/docs/technical/reporting-and-rendering)**: multi-period reports through a reporting style, with a draft-to-filed lifecycle, forecasts through the same statement structures, and statements read live from the ledger
 - **[Serialization](https://robosystems.ai/docs/technical/serialization-and-export)**: a report is stored as a holon (RDF in named graphs) and downloads as that, as a DataBook (the holon as a Markdown document, every figure linked to its fact), with its ledger lineage, as an Excel workbook, as a compiled JSON model, or as XBRL 2.1. [xbrlkit](https://xbrlkit.com) checks and reads the files with no account

@@ -858,7 +858,7 @@ def create_mappings(
   mapping_id = structures[0].id
 
   # Resolve rs-gaap qnames → element IDs via the library in the entity graph.
-  # rs-gaap has ~2000 elements; list_elements caps at 1000 per page, so paginate.
+  # rs-gaap has ~1,000 elements; list_elements caps at 1000 per page, so paginate.
   rs_gaap_by_qname: dict[str, str] = {}
   offset = 0
   while True:
