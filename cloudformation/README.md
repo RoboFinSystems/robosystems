@@ -34,7 +34,7 @@ Infrastructure as Code for deploying RoboSystems to AWS. All templates are deplo
 
 Five templates have no workflow of their own and ride a sibling's: `waf.yaml` and `audit.yaml` deploy from `deploy-api.yml`, `cloudtrail.yaml` and `security.yaml` from `deploy-vpc.yml`, and `worker.yaml` from `deploy-dagster.yml`.
 
-**Cost**: templates that can state a meaningful figure publish an `EstimatedMonthlyCost` output (`waf.yaml`, `audit.yaml`, `security.yaml`); everything else is dominated by instance sizing, which is set per environment by GitHub variables. Use `/cost-review` for actual spend rather than an estimate table here.
+**Cost**: the templates publish no cost-estimate outputs. Most spend is set by instance sizing, which comes from per-environment GitHub variables; use `/cost-review` for actual spend.
 
 ### Feature-gated stacks
 

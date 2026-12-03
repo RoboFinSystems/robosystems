@@ -562,7 +562,3 @@ Outputs:
     Value: !Ref ConfigBucket
     Export:
       Name: !Sub ${AWS::StackName}-ConfigBucket
-
-  EstimatedMonthlyCost:
-    Description: Rough monthly cost at low account volume
-    Value: "~$5-15/mo without Config; Config adds cost scaling with resource count (DAILY keeps it low)"

@@ -36,7 +36,7 @@ Parameters:
 
   EnableAwsManagedRules:
     Type: String
-    Description: Enable AWS Managed Core Rule Set (adds $1/month but provides better protection)
+    Description: Enable the AWS Managed Core Rule Set
     Default: "true"
     AllowedValues:
       - "true"
@@ -429,7 +429,7 @@ Resources:
               MetricName: GeoBlocking
           - !Ref AWS::NoValue
 
-        # Rule 6: AWS Managed Core Rule Set (optional - adds protection but costs $1/month)
+        # Rule 6: AWS Managed Core Rule Set (optional)
         - !If
           - EnableAwsManagedRulesCondition
           - Name: AWSManagedRulesCommonRuleSet
@@ -550,10 +550,3 @@ Outputs:
     Value: !GetAtt AllowedIPSet.Arn
     Export:
       Name: !Sub ${AWS::StackName}-AllowedIPSetArn
-
-  EstimatedMonthlyCost:
-    Description: Estimated monthly cost for WAF
-    Value: !If
-      - EnableAwsManagedRulesCondition
-      - "$6-7 (WebACL $5 + AWS Managed Rules $1 + requests ~$0.60-1.20)"
-      - "$5.60-6.20 (WebACL $5 + requests ~$0.60-1.20)"
