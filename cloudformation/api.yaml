@@ -1459,8 +1459,8 @@ Resources:
       Principal: secretsmanager.amazonaws.com
       SourceAccount: !Ref AWS::AccountId
 
-  # Rotation schedule — cadence managed by secrets-rotation.yml workflow;
-  # high AutomaticallyAfterDays prevents SM from auto-triggering outside the workflow.
+  # Rotation schedule — cadence managed by the rotation state machine (secrets-rotation.yaml);
+  # high AutomaticallyAfterDays prevents SM from auto-triggering outside it.
   AdminKeyRotationSchedule:
     Type: AWS::SecretsManager::RotationSchedule
     Condition: HasLambdaImage

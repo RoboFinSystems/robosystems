@@ -156,7 +156,7 @@ While bootstrap sets the core OIDC variables (`AWS_ROLE_ARN`, `AWS_ACCOUNT_ID`, 
 | Valkey | `VALKEY_NODE_TYPE_*`, `VALKEY_ENCRYPTION_ENABLED_*` | Cache configuration |
 | OpenSearch | `OPENSEARCH_ENABLED_*`, `OPENSEARCH_INSTANCE_TYPE_*`, `OPENSEARCH_EBS_SIZE_*` | Document search (disabled by default) |
 | Observability | `OBSERVABILITY_ENABLED_*` | Managed Prometheus / Grafana stacks (optional) |
-| Security | `WAF_ENABLED_*`, `CLOUDTRAIL_ENABLED`, `VPC_FLOW_LOGS_ENABLED`, `SECURITY_ENABLED`, `AUDIT_ENABLED_*`, `SECRETS_ROTATION_ENABLED_*` | WAF, CloudTrail, flow logs, detective baseline, audit retention, key rotation (all off by default) |
+| Security | `WAF_ENABLED_*`, `CLOUDTRAIL_ENABLED`, `VPC_FLOW_LOGS_ENABLED`, `SECURITY_ENABLED`, `AUDIT_ENABLED_*` | WAF, CloudTrail, flow logs, detective baseline, audit retention (all off by default) |
 | Infrastructure | `VPC_ENDPOINT_MODE`, `VPC_SECOND_OCTET`, `VPC_MAX_AVAILABILITY_ZONES` | VPC and networking |
 
 **When to run:**

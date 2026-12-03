@@ -33,9 +33,6 @@ paths:
       # rather than failing. Harmless, and cleaning it touches three actions
       # unrelated to whatever change is in flight.
       - 'unexpected key "type" for definition of input'
-      # graph-asg-refresh.yml offers an empty `tier` choice on purpose — it means
-      # "all tiers".
-      - 'string should not be empty'
       # A required workflow_call input with a default: the default is unreachable,
       # which is untidy but not wrong.
       - 'but it is also required'

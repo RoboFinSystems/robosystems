@@ -122,7 +122,7 @@ Org 2FA (`gh api orgs/<org>`), branch protection / rulesets on `main` (required 
 
 Read `SECURITY.md` (control catalog) and the `robosystems/security/` modules.
 
-The optional compliance stacks and their GitHub-variable toggles: `SECURITY_ENABLED` (`cloudformation/security.yaml` — the detective baseline; needs `just bootstrap` re-run first so the deploy role carries the IAM), `SECURITY_CONFIG_ENABLED` (AWS Config — the cost outlier, and the one most often left off deliberately), `CLOUDTRAIL_ENABLED` (`cloudformation/cloudtrail.yaml`), `AUDIT_ENABLED_*`, `VPC_FLOW_LOGS_ENABLED`, `SECRETS_ROTATION_ENABLED_*`, `WAF_ENABLED_*`.
+The optional compliance stacks and their GitHub-variable toggles: `SECURITY_ENABLED` (`cloudformation/security.yaml` — the detective baseline; needs `just bootstrap` re-run first so the deploy role carries the IAM), `SECURITY_CONFIG_ENABLED` (AWS Config — the cost outlier, and the one most often left off deliberately), `CLOUDTRAIL_ENABLED` (`cloudformation/cloudtrail.yaml`), `AUDIT_ENABLED_*`, `VPC_FLOW_LOGS_ENABLED`, `WAF_ENABLED_*`. Scheduled secrets rotation is switched by an SSM flag instead (`features/SECRETS_ROTATION_ENABLED`, read with `just ssm-get <env> features/SECRETS_ROTATION_ENABLED`).
 
 **Which of these are currently on is a runtime question — read it, don't assume it:**
 

@@ -363,8 +363,7 @@ configures, in script order:
 | OpenSearch                 | `OPENSEARCH_*` (off by default)                                                                                                        |
 | LadybugDB writers          | `LBUG_{STANDARD,LARGE,XLARGE,SHARED}_*`                                                                                                |
 | Shared replicas            | `SHARED_REPLICAS_*`, `SHARED_REPOSITORIES_*`                                                                                           |
-| Graph AMI                  | `GRAPH_AMI_AUTO_UPDATE`, `GRAPH_AMI_AUTO_DEPLOY`                                                                                       |
-| Compliance & security      | `VPC_FLOW_LOGS_*`, `CLOUDTRAIL_*`, `SECURITY_ENABLED`, `SECURITY_CONFIG_ENABLED`, `AUDIT_*`, `SECRETS_ROTATION_ENABLED_*`              |
+| Compliance & security      | `VPC_FLOW_LOGS_*`, `CLOUDTRAIL_*`, `SECURITY_ENABLED`, `SECURITY_CONFIG_ENABLED`, `AUDIT_*`                                            |
 | WAF                        | `WAF_*`                                                                                                                                |
 | Networking                 | `VPC_MAX_AVAILABILITY_ZONES`, `VPC_ENDPOINT_MODE`, `VPC_SECOND_OCTET`                                                                  |
 | Runners & alerting         | `RUNNER_LABELS`, `RUNNER_SCOPE`, `AWS_SNS_ALERT_EMAIL`, `API_TARGET_ERROR_THRESHOLD`                                                   |

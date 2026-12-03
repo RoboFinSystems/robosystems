@@ -40,10 +40,12 @@ RUN python -m pip uninstall -y --root-user-action=ignore pip
 # Each function has a lambda_handler entry point
 COPY bin/lambda/api_key_rotation.py ./
 COPY bin/lambda/graph_container_refresh.py ./
+COPY bin/lambda/graph_maintenance.py ./
 COPY bin/lambda/graph_volume_detachment.py ./
 COPY bin/lambda/graph_volume_manager.py ./
 COPY bin/lambda/graph_volume_monitor.py ./
 COPY bin/lambda/postgres_rotation.py ./
+COPY bin/lambda/secrets_rotation.py ./
 COPY bin/lambda/valkey_rotation.py ./
 
 # Default handler (overridden per function in CloudFormation via ImageConfig.Command)

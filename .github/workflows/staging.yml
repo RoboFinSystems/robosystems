@@ -443,6 +443,8 @@ jobs:
       aws_region: ${{ vars.AWS_REGION || 'us-east-1' }}
       # Lambda Configuration (container-based)
       lambda_image_uri: ${{ needs.build.outputs.lambda_image }}
+      # Holds the uploaded template (graph-infra.yaml is over the inline limit)
+      deployment_bucket_arn: ${{ needs.deploy-s3.outputs.deployment_bucket_arn }}
       # Other Configuration
       aws_sns_alert_email: ${{ vars.AWS_SNS_ALERT_EMAIL }}
     secrets: inherit

@@ -31,6 +31,10 @@ on:
         description: "ECR image URI for Lambda functions (container-based deployment)"
         required: true
         type: string
+      deployment_bucket_arn:
+        description: "ARN of the S3 bucket for deployment artifacts (holds the uploaded template)"
+        required: true
+        type: string
 
       # Notification Configuration
       aws_sns_alert_email:
@@ -81,6 +85,25 @@ jobs:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
           aws-region: ${{ inputs.aws_region }}
 
+      # Deployed from S3: graph-infra.yaml exceeds the inline --template-body
+      # limit (51,200 bytes). Keyed by commit SHA so concurrent deploys can't
+      # overwrite each other and a re-run deploys its own template.
+      - name: Upload Graph Infrastructure template to S3
+        id: upload-template
+        run: |
+          # arn:aws:s3:::robosystems-deployment-<env> -> robosystems-deployment-<env>
+          BUCKET_ARN="${{ inputs.deployment_bucket_arn }}"
+          BUCKET="${BUCKET_ARN##*:}"
+          if [ -z "$BUCKET" ]; then
+            echo "ERROR: could not derive a bucket name from deployment_bucket_arn='${BUCKET_ARN}'"
+            exit 1
+          fi
+          KEY="cloudformation/${{ github.sha }}/graph-infra.yaml"
+          aws s3 cp cloudformation/graph-infra.yaml "s3://${BUCKET}/${KEY}" \
+            --region "${{ inputs.aws_region }}"
+          echo "template_url=https://${BUCKET}.s3.${{ inputs.aws_region }}.amazonaws.com/${KEY}" >> $GITHUB_OUTPUT
+          echo "Template uploaded: s3://${BUCKET}/${KEY}"
+
       - name: Deploy Graph Infrastructure CloudFormation stack
         id: deploy-stack
         run: |
@@ -106,7 +129,7 @@ jobs:
             # Create new stack
             aws cloudformation $STACK_ACTION \
               --stack-name ${{ inputs.stack_name }} \
-              --template-body file://cloudformation/graph-infra.yaml \
+              --template-url ${{ steps.upload-template.outputs.template_url }} \
               --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
               --parameters $INFRA_STACK_PARAMS \
               --tags \
@@ -119,7 +142,7 @@ jobs:
             # Update existing stack, handling "No updates" error
             UPDATE_OUTPUT=$(aws cloudformation $STACK_ACTION \
               --stack-name ${{ inputs.stack_name }} \
-              --template-body file://cloudformation/graph-infra.yaml \
+              --template-url ${{ steps.upload-template.outputs.template_url }} \
               --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
               --parameters $INFRA_STACK_PARAMS \
               --tags \
@@ -163,6 +186,8 @@ jobs:
           INSTANCE_REGISTRY_TABLE=$(echo "$STACK_OUTPUTS" | jq -r '.[] | select(.OutputKey=="InstanceRegistryTableName") | .OutputValue // empty')
           GRAPH_REGISTRY_TABLE=$(echo "$STACK_OUTPUTS" | jq -r '.[] | select(.OutputKey=="GraphRegistryTableName") | .OutputValue // empty')
           VOLUME_REGISTRY_TABLE=$(echo "$STACK_OUTPUTS" | jq -r '.[] | select(.OutputKey=="VolumeRegistryTableName") | .OutputValue // empty')
+          ALERT_TOPIC_ARN=$(echo "$STACK_OUTPUTS" | jq -r '.[] | select(.OutputKey=="AlertTopicArn") | .OutputValue // empty')
+          REFRESH_FUNCTION=$(echo "$STACK_OUTPUTS" | jq -r '.[] | select(.OutputKey=="GraphContainerRefreshFunctionName") | .OutputValue // empty')
 
           # Set outputs
           echo "secret_arn=${SECRET_ARN}" >> $GITHUB_OUTPUT
@@ -170,12 +195,73 @@ jobs:
           echo "graph_registry_table=${GRAPH_REGISTRY_TABLE}" >> $GITHUB_OUTPUT
           echo "volume_registry_table=${VOLUME_REGISTRY_TABLE}" >> $GITHUB_OUTPUT
           echo "stack_name=${{ inputs.stack_name }}" >> $GITHUB_OUTPUT
+          echo "alert_topic_arn=${ALERT_TOPIC_ARN}" >> $GITHUB_OUTPUT
+          echo "refresh_function=${REFRESH_FUNCTION}" >> $GITHUB_OUTPUT
 
           # Display outputs
           [ -n "$SECRET_ARN" ] && echo "🔐 Secret ARN: ${SECRET_ARN}"
           [ -n "$INSTANCE_REGISTRY_TABLE" ] && echo "📊 Instance Registry Table: ${INSTANCE_REGISTRY_TABLE}"
           [ -n "$GRAPH_REGISTRY_TABLE" ] && echo "📊 Graph Registry Table: ${GRAPH_REGISTRY_TABLE}"
           [ -n "$VOLUME_REGISTRY_TABLE" ] && echo "📊 Volume Registry Table: ${VOLUME_REGISTRY_TABLE}"
+
+      # The secrets rotation stack rides this job: it needs the Lambda image,
+      # and the alert topic and refresh Lambda the stack above just produced.
+      # Everything else it touches is found by name when a rotation runs, so it
+      # does not wait on the stacks that deploy later.
+      - name: Deploy Secrets Rotation CloudFormation stack
+        id: deploy-rotation
+        env:
+          ENV_NAME: ${{ inputs.environment }}
+          ALERT_TOPIC_ARN: ${{ steps.get-outputs.outputs.alert_topic_arn }}
+          REFRESH_FUNCTION: ${{ steps.get-outputs.outputs.refresh_function }}
+          LAMBDA_IMAGE_URI: ${{ inputs.lambda_image_uri }}
+        run: |
+          set -uo pipefail
+          STACK=$(bash bin/tools/stack-config.sh "$ENV_NAME" secrets_rotation)
+          if [ -z "$STACK" ] || [ -z "$ALERT_TOPIC_ARN" ] || [ -z "$REFRESH_FUNCTION" ]; then
+            echo "::error::Cannot deploy secrets rotation: stack='${STACK}' topic='${ALERT_TOPIC_ARN}' refresh='${REFRESH_FUNCTION}'"
+            exit 1
+          fi
+          echo "stack_name=$STACK" >> $GITHUB_OUTPUT
+
+          if aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then
+            STACK_ACTION="update-stack"
+          else
+            STACK_ACTION="create-stack"
+          fi
+          echo "${STACK_ACTION} ${STACK}"
+
+          OUTPUT=$(aws cloudformation "$STACK_ACTION" \
+            --stack-name "$STACK" \
+            --template-body file://cloudformation/secrets-rotation.yaml \
+            --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
+            --parameters \
+              ParameterKey=Environment,ParameterValue="$ENV_NAME" \
+              ParameterKey=LambdaImageUri,ParameterValue="$LAMBDA_IMAGE_URI" \
+              ParameterKey=AlertTopicArn,ParameterValue="$ALERT_TOPIC_ARN" \
+              ParameterKey=GraphRefreshFunctionName,ParameterValue="$REFRESH_FUNCTION" \
+            --tags \
+              Key=Environment,Value="$ENV_NAME" \
+              Key=Service,Value=RoboSystems \
+              Key=Component,Value=SecretsRotation \
+              Key=Repository,Value=${{ github.repository }} \
+              Key=CreatedBy,Value=GitHubActions 2>&1) && RC=0 || RC=$?
+
+          if [ "$RC" -eq 0 ]; then
+            echo "Stack ${STACK_ACTION} initiated"
+          elif echo "$OUTPUT" | grep -q "No updates are to be performed"; then
+            echo "Stack is already up to date - no changes needed"
+          else
+            echo "::error::${STACK_ACTION} failed: $OUTPUT"
+            exit 1
+          fi
+
+      - name: Monitor Secrets Rotation Stack Deployment
+        uses: ./.github/actions/monitor-stack-deployment
+        with:
+          stack-name: ${{ steps.deploy-rotation.outputs.stack_name }}
+          timeout: "900"
+          interval: "10"
 
       - name: Update Deployment Status
         if: always()

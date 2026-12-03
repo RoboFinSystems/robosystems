@@ -390,12 +390,8 @@ function setup_full_config() {
     gh variable set SECURITY_ENABLED --body "false"
     gh variable set SECURITY_CONFIG_ENABLED --body "false"
 
-    # Secrets Rotation Configuration (monthly automatic rotation via secrets-rotation.yml)
-    # Disabled by default - enable after testing in staging
-    gh variable set SECRETS_ROTATION_ENABLED_PROD --body "false"
-    if $setup_staging; then
-        gh variable set SECRETS_ROTATION_ENABLED_STAGING --body "false"
-    fi
+    # Secrets rotation is scheduled inside AWS (cloudformation/secrets-rotation.yaml);
+    # its switch is the SSM flag features/SECRETS_ROTATION_ENABLED, not a variable here.
 
     # Valkey Configuration
     gh variable set VALKEY_NODE_TYPE_PROD --body "cache.t4g.micro"
@@ -518,12 +514,10 @@ function setup_full_config() {
 
     # Graph AMI: Auto-initialized by get-graph-ami action on first deploy
     # Stored in SSM: /robosystems/{env}/graph/ami-id
-    # Updated via: graph-maintenance.yml workflow
-    # AUTO_UPDATE: monthly scheduled refresh of the AMI variable (staging 1st, prod 2nd)
-    # AUTO_DEPLOY: whether that scheduled run also dispatches a deploy
-    # Unset reads as "not true" in graph-maintenance.yml.
-    gh variable set GRAPH_AMI_AUTO_UPDATE --body "true"
-    gh variable set GRAPH_AMI_AUTO_DEPLOY --body "false"
+    # Updated monthly by the graph maintenance Lambda in graph-infra.yaml
+    # (staging 1st, prod 2nd); its switch is the SSM flag
+    # features/GRAPH_AMI_AUTO_UPDATE. The fleet moves onto a new AMI at the
+    # next deploy.
 
     # Graph container refresh is now controlled via workflow_dispatch input
     # (graph_container_refresh parameter, defaults to true)

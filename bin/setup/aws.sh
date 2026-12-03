@@ -238,6 +238,12 @@ function create_ssm_feature_flags() {
         # Kill switch for the hourly sweep that syncs every connection on its
         # cadence. Read per run, so flipping it takes effect on the next run.
         "CONNECTION_SCHEDULED_SYNC_ENABLED=true"
+        # Switches for the scheduled maintenance jobs that run inside AWS, read
+        # by their Lambdas per run. They gate the schedule only: a run started
+        # by hand always runs. Rotation starts off; enable it after a first
+        # rotation by hand (see cloudformation/secrets-rotation.yaml).
+        "SECRETS_ROTATION_ENABLED=false"
+        "GRAPH_AMI_AUTO_UPDATE=true"
         "CONNECTION_EXTERNAL_ENABLED=true"
         "CONNECTION_MERCURY_ENABLED=false"
         "MERCURY_API_KEY_CONNECTIONS_ENABLED=false"

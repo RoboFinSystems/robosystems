@@ -408,7 +408,7 @@ Resources:
       SourceAccount: !Ref AWS::AccountId
 
   # Rotation Schedule - links Lambda to secret and enables on-demand rotation
-  # Actual rotation timing is managed via GitHub Actions (secrets-rotation.yml)
+  # Actual rotation timing is managed by the rotation state machine (secrets-rotation.yaml)
   # The AutomaticallyAfterDays is set to max (1000 days) as a fallback only
   PostgresSecretRotationSchedule:
     Type: AWS::SecretsManager::RotationSchedule
@@ -418,7 +418,7 @@ Resources:
       SecretId: !Ref DBPasswordSecret
       RotationLambdaARN: !GetAtt PostgresSecretRotationLambda.Arn
       RotationRules:
-        AutomaticallyAfterDays: 1000 # Fallback only - GHA triggers monthly
+        AutomaticallyAfterDays: 1000 # Fallback only - the rotation state machine triggers monthly
       RotateImmediatelyOnUpdate: false
 
   # CloudWatch Alarms for Rotation Monitoring
@@ -943,7 +943,7 @@ Outputs:
     Export:
       Name: !Sub ${AWS::StackName}-${Environment}-PostgresRotationLambdaArn
 
-  # NOTE: Rotation schedule/days outputs removed - rotation is managed via GitHub Actions
+  # NOTE: Rotation schedule/days outputs removed - rotation is managed by the rotation state machine (secrets-rotation.yaml)
   # with a 1000-day automatic fallback in the RotationSchedule resource
 
   MultiAZEnabled:

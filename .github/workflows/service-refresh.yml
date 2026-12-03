@@ -332,7 +332,7 @@ jobs:
           # container deliberately untouched; a warning, not a failed deploy.
           SKIPPED=$(jq '[.outcomes[] | select(.result | startswith("skipped-"))] | length' /tmp/state.json)
           if [ "$SKIPPED" -gt 0 ]; then
-            echo "::warning::Some instances were skipped — not yet cycled onto the new refresh scripts. The refresh function's CloudWatch log names them; cycle them (graph-asg-refresh.yml) to pick them up."
+            echo "::warning::Some instances were skipped — not yet cycled onto the new refresh scripts. The refresh function's CloudWatch log names them; cycle them (a deploy with cycle_writers, or an instance refresh by hand) to pick them up."
           fi
 
           case "$PHASE" in

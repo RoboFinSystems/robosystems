@@ -162,8 +162,6 @@ deploy-graph.yml               # Orchestrator
 └── deploy-graph-replicas.yml  # Read replicas behind an ALB
 
 Utilities:
-├── graph-asg-refresh.yml      # Rolling instance refresh
-└── graph-maintenance.yml      # Maintenance operations
 ```
 
 Confirm the set with `ls .github/workflows/ | grep graph` before acting on it — workflows get added and retired.
