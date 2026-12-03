@@ -497,6 +497,18 @@ def plan_refresh(event: dict[str, Any]) -> dict[str, Any]:
   }
 
 
+def _execution_link(execution_arn: str) -> str:
+  """The execution's console page, or the ARN itself if it is not one."""
+  parts = execution_arn.split(":")
+  if len(parts) < 7 or parts[2] != "states":
+    return execution_arn
+  region = parts[3]
+  return (
+    f"https://{region}.console.aws.amazon.com/states/home"
+    f"?region={region}#/v2/executions/details/{execution_arn}"
+  )
+
+
 def report(event: dict[str, Any]) -> dict[str, Any]:
   """Email the run's result. `outcome` is `success`, `failed` or `skipped`.
 
@@ -529,7 +541,7 @@ def report(event: dict[str, Any]) -> dict[str, Any]:
     f"Environment: {ENVIRONMENT}",
     f"Trigger: {preflight_result.get('trigger', 'unknown')}",
     f"Timestamp: {datetime.now(UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}",
-    f"Execution: {event.get('execution_arn', 'unknown')}",
+    f"Run: {_execution_link(event.get('execution_arn', 'unknown'))}",
     "",
   ]
   if preflight_result.get("message"):

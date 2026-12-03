@@ -416,6 +416,14 @@ class TestReport:
     outcome, _ = self._report(rot, error={"Error": "States.TaskFailed"})
     assert outcome == "failed"
 
+  def test_the_email_links_to_the_run_in_the_console(self, rot):
+    arn = "arn:aws:states:us-east-1:123456789012:execution:robosystems-secrets-rotation-test:abc"
+    rot.report({"run": {"keys": self._items(admin="success")}, "execution_arn": arn})
+    assert (
+      "Run: https://us-east-1.console.aws.amazon.com/states/home"
+      f"?region=us-east-1#/v2/executions/details/{arn}"
+    ) in rot.sns.publish.call_args.kwargs["Message"]
+
   def test_nothing_rotated_is_a_skip(self, rot):
     outcome, sent = self._report(rot, keys=self._items(admin="skipped"))
     assert outcome == "skipped"
