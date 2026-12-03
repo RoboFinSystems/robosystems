@@ -39,7 +39,7 @@ RoboSystems ships three frameworks. Two are universal substrate; the third is th
 | --- | --- | --- | --- |
 | **`fac`** | Universal accounting substrate | — | Fundamental Accounting Concepts plus the trait vocabulary |
 | **`cm`** | Universal posting-role substrate | — | The `cm:Debit` / `cm:Credit` posting-role concepts |
-| **`rs-gaap`** | Canonical US-GAAP reporting vocabulary | `fac@v1`, `cm@v1` | Roughly 2,000 curated concepts plus presentation, calculation, labels, disclosures, and rules |
+| **`rs-gaap`** | Canonical US-GAAP reporting vocabulary | `fac@v1`, `cm@v1` | About 1,000 curated concepts plus presentation, calculation, labels, disclosures, and rules |
 
 **`fac`** (Fundamental Accounting Concepts) is a set of fundamental concepts plus the trait vocabulary that every other framework reuses. It is deliberately framework-neutral: codification references and validation rules that target a specific regime's concepts live with that regime, never here, so a downstream framework inheriting `fac` never drags another regime's rules along.
 

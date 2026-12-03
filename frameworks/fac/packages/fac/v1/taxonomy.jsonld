@@ -319,7 +319,7 @@
   },
   "forked_at": "2026-04-19",
   "upstream_tracking": "frozen",
-  "description": "FAC (Fundamental Accounting Concepts) — 199 fundamental concepts under the fac: namespace. RoboSystems canonical fork (frozen 2026-04-19). Originally derived from Charlie Hoffman's FAC ConceptMap; edits happen in this JSON-LD, upstream XBRL is not tracked. Equivalence arcs into rs-gaap live in the sibling fac-to-rs-gaap/v1 mapping.",
+  "description": "FAC (Fundamental Accounting Concepts) — 175 fundamental concepts under the fac: namespace. RoboSystems canonical fork (frozen 2026-04-19). Originally derived from Charlie Hoffman's FAC ConceptMap; edits happen in this JSON-LD, upstream XBRL is not tracked. Equivalence arcs into rs-gaap live in the sibling fac-to-rs-gaap/v1 mapping.",
   "@graph": [
     {
       "@id": "_:N01f04d1ec91f45a3b92d9282d66f4732",

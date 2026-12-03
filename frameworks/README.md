@@ -167,9 +167,9 @@ manifest — _not_ a package. Packages are JSON-LD taxonomy content **seeded int
 the DB** and listed in the manifest's `packages[]`; this artifact is a flat
 qname list **consumed by the copy path** (`taxonomy/writer.py`) at provision
 time to decide which rs-gaap concepts a _tenant_ receives. The full rs-gaap
-catalog (~2,183 concepts) stays in the **public** library (it backs the future
-SEC us-gaap bridge); a tenant gets the keep-critical curation (~227) under the
-`tenant_exclude_keep_critical` policy (public ~2,183 → tenant ~227) — the
+catalog (~1,025 concepts) stays in the **public** library (it backs the future
+SEC us-gaap bridge); a tenant gets the keep-critical curation (~255) under the
+`tenant_exclude_keep_critical` policy (public ~1,025 → tenant ~255) — the
 high-level aggregates that render/foot/map today. Omitted: XBRL dimension members/domains,
 general-special-disconnected concepts, industry verticals (peer-framework
 material), and the general-special **leaf** level — the finest disaggregation
