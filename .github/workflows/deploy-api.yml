@@ -591,18 +591,11 @@ jobs:
 
           echo "WAF stack deployed successfully"
 
-          # Get WAF outputs for summary
-          ESTIMATED_COST=$(aws cloudformation describe-stacks \
-            --stack-name ${{ inputs.waf_stack_name }} \
-            --query "Stacks[0].Outputs[?OutputKey=='EstimatedMonthlyCost'].OutputValue" \
-            --output text)
-
           echo "WAF Deployment Summary"
           echo "======================"
           echo "Rate Limit: ${{ inputs.waf_rate_limit_per_ip }} requests/5min"
           echo "Geo Blocking: ${{ inputs.waf_enable_geo_blocking }}"
           echo "AWS Managed Rules: ${{ inputs.waf_enable_aws_managed_rules }}"
-          echo "Estimated monthly cost: $ESTIMATED_COST"
 
   # Audit-log retention as separate job (only runs when enabled).
   # Needs the API stack so the /robosystems/{env}/api log group exists before

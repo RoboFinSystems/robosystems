@@ -216,7 +216,3 @@ Outputs:
     Value: !GetAtt AuditFirehose.Arn
     Export:
       Name: !Sub ${AWS::StackName}-AuditFirehoseArn
-
-  EstimatedMonthlyCost:
-    Description: Rough monthly cost (Firehose + S3 at audit-event volume)
-    Value: "~$1-3/month (Firehose ingestion + S3 storage at low audit volume)"
