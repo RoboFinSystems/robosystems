@@ -261,7 +261,7 @@ def _rotate_start(item: dict[str, Any]) -> dict[str, Any]:
   pending = [vid for vid in _stages(versions, "AWSPENDING") if vid != current]
   if pending:
     if name in MANUAL_FINISH_SECRETS:
-      logger.error("Unfinished rotation on %s version %s", secret_id, pending[0])
+      logger.error("Unfinished %s rotation on version %s", name, pending[0])
       return _done(item, "stuck", "Unfinished rotation needs a manual finish")
     for version_id in pending:
       secretsmanager.update_secret_version_stage(
@@ -273,7 +273,7 @@ def _rotate_start(item: dict[str, Any]) -> dict[str, Any]:
       SecretId=secret_id, RotationLambdaARN=info["RotationLambdaARN"]
     )
   except ClientError as e:
-    logger.error("Could not start rotation of %s: %s", secret_id, e)
+    logger.error("Could not start the %s rotation: %s", name, e)
     return _done(item, "failed", "Failed to trigger rotation")
   return {
     **item,
@@ -307,7 +307,9 @@ def _rotate_check(item: dict[str, Any]) -> dict[str, Any]:
         SecretId=secret_id, VersionStage="AWSPENDING", RemoveFromVersionId=version_id
       )
     except ClientError as e:
-      logger.warning("Could not remove AWSPENDING from %s: %s", secret_id, e)
+      logger.warning(
+        "Could not remove AWSPENDING after the %s rotation: %s", item["name"], e
+      )
   return _done(item, "success", "Rotated (leftover AWSPENDING label removed)")
 
 
