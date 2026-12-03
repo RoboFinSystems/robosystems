@@ -423,7 +423,7 @@ Resources:
       SecretId: !Ref ValkeyAuthSecret
       RotationLambdaARN: !GetAtt ValkeySecretRotationLambda.Arn
       RotationRules:
-        AutomaticallyAfterDays: 1000 # Fallback only - GHA triggers monthly
+        AutomaticallyAfterDays: 1000 # Fallback only - the rotation state machine triggers monthly
       RotateImmediatelyOnUpdate: false
 
   # CloudWatch Alarms for Rotation Monitoring
