@@ -1,6 +1,6 @@
 # Taxonomy & Frameworks
 
-RoboSystems treats accounting vocabulary as data: concepts, hierarchies, calculation arcs, and rules are versioned rows seeded from JSON-LD packages. This page explains the substrate — the `fac`, `cm`, and `rs-gaap` frameworks, the canonical ontology, the Element and Association atoms, and traits — and shows you how to contribute your own vocabulary through the Taxonomy Block write path.
+RoboSystems treats accounting taxonomies as data: concepts, hierarchies, calculation arcs, and rules are versioned rows seeded from JSON-LD packages. This page explains the substrate — the `fac`, `cm`, and `rs-gaap` frameworks, the canonical ontology, the Element and Association atoms, and traits — and shows you how to contribute your own vocabulary through the Taxonomy Block write path.
 
 > **Running your own stack?** Every example here works against a local deployment: use `http://localhost:8000` and the key from `just demo-user`. See [Local Development](Local-Development.md).
 
@@ -33,19 +33,19 @@ Structure — the shape of a financial statement, the way subtotals roll up — 
 
 ## The Three Frameworks
 
-RoboSystems ships three frameworks. Two are universal substrate; the third is the curated US-GAAP reporting vocabulary built on top of them.
+RoboSystems ships three frameworks. Two are universal substrate; the third is the curated US-GAAP reporting taxonomy built on top of them.
 
 | Framework | Role | Depends on | Contents |
 | --- | --- | --- | --- |
-| **`fac`** | Universal accounting substrate | — | Fundamental Accounting Concepts plus the trait vocabulary |
+| **`fac`** | Universal accounting substrate | — | Fundamental Accounting Concepts plus the trait set |
 | **`cm`** | Universal posting-role substrate | — | The `cm:Debit` / `cm:Credit` posting-role concepts |
-| **`rs-gaap`** | Canonical US-GAAP reporting vocabulary | `fac@v1`, `cm@v1` | About 1,000 curated concepts plus presentation, calculation, labels, disclosures, and rules |
+| **`rs-gaap`** | Canonical US-GAAP reporting taxonomy | `fac@v1`, `cm@v1` | About 1,000 curated concepts plus presentation, calculation, labels, disclosures, and rules |
 
-**`fac`** (Fundamental Accounting Concepts) is a set of fundamental concepts plus the trait vocabulary that every other framework reuses. It is deliberately framework-neutral: codification references and validation rules that target a specific regime's concepts live with that regime, never here, so a downstream framework inheriting `fac` never drags another regime's rules along.
+**`fac`** (Fundamental Accounting Concepts) is a set of fundamental concepts plus the trait set that every other framework reuses. It is deliberately framework-neutral: codification references and validation rules that target a specific regime's concepts live with that regime, never here, so a downstream framework inheriting `fac` never drags another regime's rules along.
 
 **`cm`** (Conceptual Model) is the smallest framework by a wide margin — two concepts. Bootstrapped from a published XBRL conceptual model and now maintained natively, it seeds the `cm:Debit` and `cm:Credit` posting roles that anchor `has-part` arcs from chart-of-accounts elements, making double-entry posting structure a first-class queryable atom rather than opaque mechanics metadata. It is not a reporting taxonomy; it expands additively (Thing, Event, Transaction, LineItem) as event serialization pulls those concepts in.
 
-**`rs-gaap`** is the working reporting vocabulary. Every renderable presentation parent and calculation child is an `rs-gaap:*` concept. It is a curated RoboSystems framework — a frozen, intentionally narrow set of concepts chosen for clean rendering and mapping — not a live mirror of the full FASB US-GAAP taxonomy. Each tenant receives a curated subset of `rs-gaap` rather than the full public catalog (see [The JSON-LD Package Library](#the-json-ld-package-library)).
+**`rs-gaap`** is the working reporting taxonomy. Every renderable presentation parent and calculation child is an `rs-gaap:*` concept. It is a curated RoboSystems framework — a frozen, intentionally narrow set of concepts chosen for clean rendering and mapping — not a live mirror of the full FASB US-GAAP taxonomy. Each tenant receives a curated subset of `rs-gaap` rather than the full public catalog (see [The JSON-LD Package Library](#the-json-ld-package-library)).
 
 `fac` and `cm` are both dependency roots with empty `depends_on` lists; `rs-gaap` declares `depends_on: [fac@v1, cm@v1]`. So pinning `rs-gaap@v1` resolves three frameworks, not two.
 
@@ -95,7 +95,7 @@ Associations are unique on `(structure_id, from, to, association_type)`, so the 
 
 ## Traits
 
-Per-element accounting semantics are kept out of the Element row and stored in a `traits` vocabulary bound to elements through an `element_traits` junction. There are 26 trait categories: 24 FASB metamodel axes (elements of financial statements, liquidity, operating-vs-nonoperating, and so on), plus `flowClassification` (which cash-flow section a flow belongs to) and the RoboSystems `recurrence` axis.
+Per-element accounting semantics are kept out of the Element row and stored in a `traits` table bound to elements through an `element_traits` junction. There are 26 trait categories: 24 FASB metamodel axes (elements of financial statements, liquidity, operating-vs-nonoperating, and so on), plus `flowClassification` (which cash-flow section a flow belongs to) and the RoboSystems `recurrence` axis.
 
 Keeping traits separate from the Element lets the semantic coverage evolve independently of the concept catalog — you can enrich how an element is classified without touching the element itself. Traits also drive rendering decisions: cash-flow classification, for example, routes a flow to the correct statement section.
 
@@ -135,7 +135,7 @@ The pin manifest (`frameworks/{name}/v1.json`) declares the framework, its versi
 
 ## Contributing: The Taxonomy Block Write Path
 
-The **Taxonomy Block** is the single public write path for vocabulary. It is modeled directly on the [Information Block](Information-Blocks.md): a molecule (the envelope) crosses the API boundary in one transaction, never a raw atom. "No raw element writes" is the taxonomy-side twin of "no raw fact writes" — there is no per-row element or association CRUD on the public surface.
+The **Taxonomy Block** is the single public write path for taxonomy content. It is modeled directly on the [Information Block](Information-Blocks.md): a molecule (the envelope) crosses the API boundary in one transaction, never a raw atom. "No raw element writes" is the taxonomy-side twin of "no raw fact writes" — there is no per-row element or association CRUD on the public surface.
 
 A Taxonomy Block envelope carries everything needed to stand up a piece of vocabulary atomically: the taxonomy itself, its `structures`, its `elements`, the `associations` that wire them together, and any user `rules`. The system also auto-generates structural rules (unique qnames, no cycles, no orphan arcs, parent-before-child, leaf classification for charts of accounts, and library-immutability for extensions).
 
