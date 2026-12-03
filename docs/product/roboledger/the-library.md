@@ -5,7 +5,7 @@ order: 19
 section: Keep the books right
 ---
 
-**Library** is the reporting vocabulary your chart of accounts maps into. Each concept has a name, a definition and a place on the statements. When you are deciding where an account belongs, look here first, then apply the mapping in **Ledger → Chart of Accounts**. See [Map your chart of accounts](map-your-chart-of-accounts.md).
+**Library** is the reporting taxonomy your chart of accounts maps into. Each concept has a name, a definition and a place on the statements. When you are deciding where an account belongs, look here first, then apply the mapping in **Ledger → Chart of Accounts**. See [Map your chart of accounts](map-your-chart-of-accounts.md).
 
 ## What you will see
 
