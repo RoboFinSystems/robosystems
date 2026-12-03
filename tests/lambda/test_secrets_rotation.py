@@ -343,6 +343,11 @@ class TestGraphWalk:
     self._respond(rot, phase="complete", outcomes=[{"result": "refreshed"}])
     assert rot.check({"item": self._item(rot)})["status"] == "success"
 
+  def test_an_empty_fleet_is_a_skip_not_a_success(self, rot):
+    self._respond(rot, phase="complete")
+    item = rot.start({"item": {"kind": "graph", "name": "graph-writers"}})
+    assert (item["status"], item["message"]) == ("skipped", "No writers running")
+
   def test_a_failed_walk_names_the_instance(self, rot):
     self._respond(
       rot,

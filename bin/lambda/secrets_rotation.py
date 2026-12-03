@@ -395,6 +395,8 @@ def _graph_settle(item: dict[str, Any], walk: dict[str, Any]) -> dict[str, Any]:
   phase = walk["phase"]
   if phase == "complete":
     outcomes = walk.get("outcomes", [])
+    if not outcomes:
+      return _done(item, "skipped", "No writers running")
     skipped = sum(
       1 for o in outcomes if str(o.get("result", "")).startswith("skipped-")
     )
