@@ -1,4 +1,4 @@
-name: Claude Review (shared)
+name: Claude Review
 
 # Shared implementation behind each repo's claude.yml: callers keep only their
 # triggers and permissions; the author gate, runner selection and action pins
