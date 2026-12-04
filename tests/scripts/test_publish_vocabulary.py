@@ -255,6 +255,14 @@ def test_a_framework_notice_is_published_and_listed_in_the_index() -> None:
   assert pv.catalog(build, ASSET_BASE)["notices"] == build.notices
 
 
+def test_an_unpublished_framework_publishes_no_notice() -> None:
+  assert (FRAMEWORKS / "rs-acfr" / "NOTICE").exists()
+  assert "rs-acfr" in pv.UNPUBLISHED_FRAMEWORKS
+  build = _build()
+  assert "notices/rs-acfr.txt" not in build.files
+  assert not [key for key in build.files if "rs-acfr" in key]
+
+
 def test_two_outputs_claiming_one_key_fail_the_build() -> None:
   build = pv.Build()
   build.add("taxonomy/x/v1/index.json", b"a concept named index")

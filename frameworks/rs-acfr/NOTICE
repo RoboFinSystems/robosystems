@@ -1,0 +1,18 @@
+The rs-acfr framework is written against the Governmental Accounting Standards
+Board's 2026 exposure draft taxonomy for digital financial reporting. That
+taxonomy belongs to its owners. RoboSystems is not affiliated with or endorsed
+by the Governmental Accounting Standards Board or the Financial Accounting
+Foundation.
+
+What is taken from that taxonomy is names only: the local names of the
+elements rs-acfr shares with it, each with its period type and balance, and the
+names of the concepts the gasb-to-rs-acfr bridge points from. No label,
+definition, reference or linkbase of that taxonomy is reproduced here.
+
+The labels, the selection of elements, the elements that taxonomy does not
+have, the rs-acfr namespace they are published under, and the calculation and
+presentation arrangements in these packages are not part of that taxonomy.
+
+The terms that taxonomy is published under have not been added to this notice.
+This framework is a draft that nothing seeds or publishes; the terms are to be
+confirmed, and their wording added here, before that changes.

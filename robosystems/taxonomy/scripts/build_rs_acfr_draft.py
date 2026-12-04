@@ -5,7 +5,7 @@
 the lines and ships no calculations; this framework says what adds up to what,
 so a report's own lines derive the same subtotals whatever it prints.
 
-The curation is the ``TREE`` and ``BRIDGE`` tables in this file. Running the
+The curation is the tree tables and the ``BRIDGE`` rules in this file. Running the
 script rewrites the packages under ``frameworks/rs-acfr/``:
 
   uv run python -m robosystems.taxonomy.scripts.build_rs_acfr_draft \
@@ -25,6 +25,8 @@ import json
 import re
 from pathlib import Path
 
+from lxml import etree
+
 from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
 
 NS = "https://robosystems.ai/taxonomy/rs-acfr/v1/"
@@ -33,56 +35,57 @@ ROLE = "https://robosystems.ai/taxonomy/rs-acfr/roles/"
 SUMMATION = "http://www.xbrl.org/2003/arcrole/summation-item"
 PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
 
-# One line per element: indentation nests it under its total. A leading "-"
-# subtracts. Columns: name | balance (d, c or n for none) | label.
+# One line per element: indentation nests it under its total. Columns:
+# name | balance (d, c or n for none) | label. An element GASB's taxonomy also
+# has carries GASB's name, so a report tagged with it has stated the element.
 # Sections: (structure key, title, block type, period type, lines).
 NET_POSITION = """
 Assets | d | Total assets
-  CashAndInvestments | d | Cash, cash equivalents and investments
+  CashCashEquivalentsAndInvestments | d | Cash, cash equivalents and investments
   ReceivablesNet | d | Receivables, net
-  InternalBalances | d | Internal balances
+  InternalBalanceAssets | d | Internal balances
   InventoriesAndPrepaidAssets | d | Inventories and prepaid assets
   RestrictedAssets | d | Restricted assets
   CapitalAssets | d | Capital assets, net
     NondepreciableCapitalAssets | d | Capital assets not being depreciated
     DepreciableCapitalAssetsNet | d | Capital assets being depreciated, net
-  NetPensionAndOpebAssets | d | Net pension and OPEB assets
+  NetPensionAndOtherPostemploymentBenefitsAssets | d | Net pension and OPEB assets
   OtherAssets | d | Other assets
 DeferredOutflowsOfResources | d | Total deferred outflows of resources
-  DeferredOutflowsRelatedToPensions | d | Deferred outflows related to pensions
-  DeferredOutflowsRelatedToOpeb | d | Deferred outflows related to OPEB
-  DeferredOutflowsFromRefundingsOfDebt | d | Deferred outflows from refundings of debt
+  DeferredOutflowsOfResourcesAssociatedWithPensions | d | Deferred outflows related to pensions
+  DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits | d | Deferred outflows related to OPEB
+  DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt | d | Deferred outflows from refundings of debt
   OtherDeferredOutflowsOfResources | d | Other deferred outflows of resources
 Liabilities | c | Total liabilities
   PayablesAndAccruedLiabilities | c | Payables and accrued liabilities
   UnearnedRevenues | c | Unearned revenues
   OtherLiabilities | c | Other liabilities
   LongTermLiabilities | c | Long-term liabilities
-    LongTermLiabilitiesDueWithinOneYear | c | Long-term liabilities due within one year
+    LongTermLiabilitiesDueInOneYear | c | Long-term liabilities due within one year
     LongTermLiabilitiesDueInMoreThanOneYear | c | Long-term liabilities due in more than one year
 DeferredInflowsOfResources | c | Total deferred inflows of resources
-  DeferredInflowsRelatedToPensions | c | Deferred inflows related to pensions
-  DeferredInflowsRelatedToOpeb | c | Deferred inflows related to OPEB
-  DeferredInflowsRelatedToLeases | c | Deferred inflows related to leases
-  DeferredInflowsFromRefundingsOfDebt | c | Deferred inflows from refundings of debt
+  DeferredInflowsOfResourcesAssociatedWithPensions | c | Deferred inflows related to pensions
+  DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits | c | Deferred inflows related to OPEB
+  DeferredInflowsOfResourcesAssociatedWithLeases | c | Deferred inflows related to leases
+  DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt | c | Deferred inflows from refundings of debt
   OtherDeferredInflowsOfResources | c | Other deferred inflows of resources
 NetPosition | c | Total net position
   NetInvestmentInCapitalAssets | c | Net investment in capital assets
-  RestrictedNetPosition | c | Restricted net position
-  UnrestrictedNetPosition | n | Unrestricted net position (deficit)
+  NetPositionRestricted | c | Restricted net position
+  NetPositionUnrestrictedDeficit | n | Unrestricted net position (deficit)
 """
 
 ACTIVITIES = """
 ChangeInNetPosition | c | Change in net position
-  NetExpenseRevenue | c | Net (expense) revenue
+  NetExpenseRevenueAndChangesInNetPosition | c | Net (expense) revenue
   GeneralRevenuesAndTransfers | c | General revenues, contributions, special items and transfers
     GeneralRevenues | c | Total general revenues
       Taxes | c | Taxes
-        IncomeTaxes | c | Income taxes
-          PersonalIncomeTaxes | c | Personal income taxes
-          CorporateIncomeTaxes | c | Corporate income and franchise taxes
+        IncomeTax | c | Income taxes
+          PersonalIncomeTax | c | Personal income taxes
+          CorporateIncomeTax | c | Corporate income taxes
           OtherIncomeTaxes | c | Other income taxes
-        SalesAndUseTaxes | c | Sales and use taxes
+        SalesAndUseTax | c | Sales and use taxes
         PropertyTaxes | c | Property taxes
         MotorFuelAndTransportationTaxes | c | Motor fuel and other transportation taxes
         OtherTaxes | c | Other taxes
@@ -91,7 +94,7 @@ ChangeInNetPosition | c | Change in net position
       OtherGeneralRevenues | c | Other general revenues
     ContributionsToEndowmentsAndPermanentFunds | c | Contributions to endowments and permanent funds
     SpecialAndExtraordinaryItems | c | Special and extraordinary items
-    Transfers | n | Transfers
+    TransfersNet | n | Transfers
 """
 
 # A second way of reaching a total, each its own structure so the two do not add.
@@ -110,7 +113,7 @@ IDENTITIES = [
   (
     "net-expense-revenue",
     "Net (expense) revenue = program revenues - expenses",
-    "NetExpenseRevenue",
+    "NetExpenseRevenueAndChangesInNetPosition",
     [("ProgramRevenues", 1), ("Expenses", -1)],
   ),
   (
@@ -146,21 +149,29 @@ EXTRA = [
 
 # Axes and their members. A report states each value for one member of each.
 AXES = {
-  "ReportingEntityAxis": (
+  "FinancialReportingEntityAxis": (
     "Reporting entity",
     [
-      ("PrimaryGovernmentMember", "Primary government", None),
+      (
+        "PrimaryGovernmentIncludingBlendedComponentUnitsMember",
+        "Primary government",
+        None,
+      ),
       (
         "GovernmentalActivitiesMember",
         "Governmental activities",
-        "PrimaryGovernmentMember",
+        "PrimaryGovernmentIncludingBlendedComponentUnitsMember",
       ),
       (
         "BusinessTypeActivitiesMember",
         "Business-type activities",
-        "PrimaryGovernmentMember",
+        "PrimaryGovernmentIncludingBlendedComponentUnitsMember",
       ),
-      ("ComponentUnitsMember", "Discretely presented component units", None),
+      (
+        "DiscretelyPresentedComponentUnitsMember",
+        "Discretely presented component units",
+        None,
+      ),
     ],
   ),
   "FunctionAxis": (
@@ -223,24 +234,15 @@ AXES = {
   ),
 }
 
-# GASB concept -> the rs-acfr element it rolls into. First match wins; a
-# pattern is matched against the whole local name. Gross amounts, allowances
-# and accumulated depreciation are left out: the tree is net.
+# GASB concept -> the rs-acfr element it is a part of. An element that GASB
+# also has carries GASB's own name, so those need no rule: `build` leaves a
+# concept with an element's name out of the bridge. First match wins; a pattern
+# is matched against the whole local name. A target of "" leaves the concept
+# out on purpose: gross amounts, allowances and accumulated depreciation, since
+# the tree is net.
 BRIDGE: list[tuple[str, str]] = [
-  # same thing, GASB's name
-  (r"Assets", "Assets"),
-  (r"DeferredOutflowsOfResources", "DeferredOutflowsOfResources"),
-  (r"Liabilities", "Liabilities"),
-  (r"DeferredInflowsOfResources", "DeferredInflowsOfResources"),
-  (r"NetPosition", "NetPosition"),
-  (r"NetInvestmentInCapitalAssets", "NetInvestmentInCapitalAssets"),
-  (r"NetPositionUnrestrictedDeficit", "UnrestrictedNetPosition"),
-  (r"NetPositionRestricted.*", "RestrictedNetPosition"),
-  (r"ChangeInNetPosition", "ChangeInNetPosition"),
-  (r"NetExpenseRevenueAndChangesInNetPosition", "NetExpenseRevenue"),
-  (r"ProgramRevenues", "ProgramRevenues"),
-  (r"Expenses|ExpensesAfterAllocationOfIndirectExpenses", "Expenses"),
-  (r"TransfersNet", "Transfers"),
+  (r"NetPositionRestricted.+", "NetPositionRestricted"),
+  (r"ExpensesAfterAllocationOfIndirectExpenses", "Expenses"),
   (
     r"UnusualOrInfrequentItems|SpecialItems|ExtraordinaryItems",
     "SpecialAndExtraordinaryItems",
@@ -249,71 +251,44 @@ BRIDGE: list[tuple[str, str]] = [
   (r".*(Gross|AllowanceForUncollectibleAmounts)", ""),
   (r".*AccumulatedDepreciation.*", ""),
   (
-    r"CashCashEquivalentsAndInvestments|Cash|CashAndCashEquivalents.*|Pooled.*",
-    "CashAndInvestments",
+    r"Cash|CashAndCashEquivalents.*|Pooled.*",
+    "CashCashEquivalentsAndInvestments",
   ),
-  (r"Investments|InvestmentsHeld.*|EquityInterestOwnerships", "CashAndInvestments"),
-  (r"ReceivablesNet|.*Receivable.*Net|DueFromFiduciaryFunds", "ReceivablesNet"),
-  (r"InternalBalanceAssets", "InternalBalances"),
-  (r"Inventories|PrepaidAssets", "InventoriesAndPrepaidAssets"),
-  (r"CapitalAssets", "CapitalAssets"),
   (
-    r"NondepreciableCapitalAssets|.*NotBeingDepreciated|ConstructionInProgress|SoftwareInProgress",
+    r"Investments|InvestmentsHeld.*|EquityInterestOwnerships",
+    "CashCashEquivalentsAndInvestments",
+  ),
+  (r".*Receivable.*Net|DueFromFiduciaryFunds", "ReceivablesNet"),
+  (r"Inventories|PrepaidAssets", "InventoriesAndPrepaidAssets"),
+  (
+    r".*NotBeingDepreciated|ConstructionInProgress|SoftwareInProgress",
     "NondepreciableCapitalAssets",
   ),
   (
-    r"DepreciableCapitalAssetsNet|(Buildings.*|Software|.*Improvements|LandAndWaterRights|"
+    r"(Buildings.*|Software|.*Improvements|LandAndWaterRights|"
     r"VehiclesMachineryAndEquipment|IntangibleCapitalAssets|IntangibleRightToUseAssets|"
     r"InfrastructureAssets|TangibleCapitalAssets|WorksOfArtAndHistoricalTreasures)Net",
     "DepreciableCapitalAssetsNet",
   ),
   (
-    r"Net(Pension|OtherPostemploymentBenefits|PensionAndOtherPostemploymentBenefits)Assets",
-    "NetPensionAndOpebAssets",
+    r"Net(Pension|OtherPostemploymentBenefits)Assets",
+    "NetPensionAndOtherPostemploymentBenefitsAssets",
   ),
   (
     r".*AssetPosition|SecurityLendingCollateral|RegulatoryAssets|BenefitInterestAssets",
     "OtherAssets",
   ),
   # deferred outflows and inflows
-  (
-    r"DeferredOutflowsOfResourcesAssociatedWithPensions",
-    "DeferredOutflowsRelatedToPensions",
-  ),
-  (
-    r"DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits",
-    "DeferredOutflowsRelatedToOpeb",
-  ),
-  (
-    r"DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt",
-    "DeferredOutflowsFromRefundingsOfDebt",
-  ),
   (r"DeferredOutflowsOfResourcesAssociatedWith.*", "OtherDeferredOutflowsOfResources"),
-  (
-    r"DeferredInflowsOfResourcesAssociatedWithPensions",
-    "DeferredInflowsRelatedToPensions",
-  ),
-  (
-    r"DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits",
-    "DeferredInflowsRelatedToOpeb",
-  ),
-  (r"DeferredInflowsOfResourcesAssociatedWithLeases", "DeferredInflowsRelatedToLeases"),
-  (
-    r"DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt",
-    "DeferredInflowsFromRefundingsOfDebt",
-  ),
   (r"DeferredInflowsOfResourcesAssociatedWith.*", "OtherDeferredInflowsOfResources"),
   # liabilities
-  (
-    r"LongTermLiabilitiesDueInOneYear|.*DueWithinOneYear|.*PayableWithinOneYear",
-    "LongTermLiabilitiesDueWithinOneYear",
-  ),
+  (r".*DueWithinOneYear|.*PayableWithinOneYear", "LongTermLiabilitiesDueInOneYear"),
   (r".*DueInMoreThanOneYear", "LongTermLiabilitiesDueInMoreThanOneYear"),
   (
     r"(Net|Total)(Pension|OtherPostemploymentBenefits)Liability|.*PostemploymentBenefitsLiabilities",
     "LongTermLiabilities",
   ),
-  (r"UnearnedRevenues.*|UnearnedHealthInsurancePremiums", "UnearnedRevenues"),
+  (r"UnearnedRevenues.+|UnearnedHealthInsurancePremiums", "UnearnedRevenues"),
   (
     r"Payables|AccountsPayable|AccruedLiabilities|.*Payable|PayableTo.*|DueToFiduciaryFunds",
     "PayablesAndAccruedLiabilities",
@@ -324,11 +299,8 @@ BRIDGE: list[tuple[str, str]] = [
     "OtherLiabilities",
   ),
   # general revenues
-  (r"Taxes|TaxRevenuesAndTaxRelatedRevenues", "Taxes"),
-  (r"IncomeTax", "IncomeTaxes"),
-  (r"PersonalIncomeTax", "PersonalIncomeTaxes"),
-  (r"CorporateIncomeTax|FranchiseTax", "CorporateIncomeTaxes"),
-  (r"SalesTax|UseTax|SalesAndUseTax", "SalesAndUseTaxes"),
+  (r"TaxRevenuesAndTaxRelatedRevenues", "Taxes"),
+  (r"SalesTax|UseTax", "SalesAndUseTax"),
   (r"RealPropertyTax|PersonalPropertyTax|AdValoremTax", "PropertyTaxes"),
   (
     r"MotorFuelTax|SpecialFuelsTax|HighwayUseTax|RentalVehicleTax",
@@ -339,34 +311,33 @@ BRIDGE: list[tuple[str, str]] = [
   (r"MiscellaneousRevenue", "OtherGeneralRevenues"),
 ]
 
-# GASB concepts that ARE an rs-acfr element, not a part of one. A report that
-# states one has stated the element's own value.
-SAME = {
-  "Assets", "DeferredOutflowsOfResources", "Liabilities", "DeferredInflowsOfResources",
-  "NetPosition", "NetInvestmentInCapitalAssets", "NetPositionUnrestrictedDeficit",
-  "NetPositionRestricted", "ChangeInNetPosition", "NetExpenseRevenueAndChangesInNetPosition",
-  "ProgramRevenues", "Expenses", "TransfersNet", "CashCashEquivalentsAndInvestments",
-  "ReceivablesNet", "InternalBalanceAssets", "CapitalAssets", "NondepreciableCapitalAssets",
-  "DepreciableCapitalAssetsNet", "NetPensionAndOtherPostemploymentBenefitsAssets",
-  "DeferredOutflowsOfResourcesAssociatedWithPensions",
-  "DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits",
-  "DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt",
-  "DeferredInflowsOfResourcesAssociatedWithPensions",
-  "DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits",
-  "DeferredInflowsOfResourcesAssociatedWithLeases",
-  "DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt",
-  "Payables", "UnearnedRevenues", "LongTermLiabilitiesDueInOneYear",
-  "LongTermLiabilitiesDueInMoreThanOneYear", "Taxes", "IncomeTax", "PersonalIncomeTax",
-  "CorporateIncomeTax", "SalesAndUseTax", "InvestmentIncomeLossRevenue",
-}  # fmt: skip
 
-GASB_MEMBERS = {
-  "FinancialReportingEntityAxis": "ReportingEntityAxis",
-  "PrimaryGovernmentIncludingBlendedComponentUnitsMember": "PrimaryGovernmentMember",
-  "GovernmentalActivitiesMember": "GovernmentalActivitiesMember",
-  "BusinessTypeActivitiesMember": "BusinessTypeActivitiesMember",
-  "DiscretelyPresentedComponentUnitsMember": "ComponentUnitsMember",
-}
+def bridge_target(local: str) -> str | None:
+  """The element a GASB concept is a part of: "" when it is left out on
+  purpose, None when no rule names it."""
+  return next((to for pattern, to in BRIDGE if re.fullmatch(pattern, local)), None)
+
+
+XS = "{http://www.w3.org/2001/XMLSchema}"
+XBRLI = "{http://www.xbrl.org/2003/instance}"
+
+
+def gasb_concepts(xsd: Path) -> dict[str, dict[str, str | None]]:
+  """Every element GASB's schema declares, by local name, read by attribute
+  name so the order they are written in does not matter."""
+  # A local schema the developer names on the command line, read for names only.
+  root = etree.parse(str(xsd)).getroot()
+  return {
+    node.get("name"): {
+      "type": (node.get("type") or "").split(":")[-1],
+      "abstract": node.get("abstract", "false"),
+      "period": node.get(f"{XBRLI}periodType"),
+      "balance": node.get(f"{XBRLI}balance"),
+    }
+    for node in root.iter(f"{XS}element")
+    if node.get("name")
+  }
+
 
 BALANCE = {"d": "debit", "c": "credit", "n": None}
 
@@ -382,22 +353,18 @@ def _context() -> dict:
   return context
 
 
-def _tree(text: str) -> list[tuple[str, str | None, str | None, str, float]]:
-  """(name, parent, balance, label, weight) for each line, in order."""
-  rows: list[tuple[str, str | None, str | None, str, float]] = []
+def _tree(text: str) -> list[tuple[str, str | None, str | None, str]]:
+  """(name, parent, balance, label) for each line, in order."""
+  rows: list[tuple[str, str | None, str | None, str]] = []
   stack: list[tuple[int, str]] = []
   for line in text.splitlines():
     if not line.strip():
       continue
     depth = (len(line) - len(line.lstrip())) // 2
     name, balance, label = (part.strip() for part in line.strip().split("|"))
-    weight = -1.0 if name.startswith("-") else 1.0
-    name = name.lstrip("-").strip()
     while stack and stack[-1][0] >= depth:
       stack.pop()
-    rows.append(
-      (name, stack[-1][1] if stack else None, BALANCE[balance], label, weight)
-    )
+    rows.append((name, stack[-1][1] if stack else None, BALANCE[balance], label))
     stack.append((depth, name))
   return rows
 
@@ -494,6 +461,9 @@ def outline() -> str:
     "Each line is `rs-acfr:<Name>`: its label. An indented element adds into the one",
     "above it. To place a report's own line, pick the lowest element that fits. Where",
     "none does, use the `Other` element of that group and say so; never add an element.",
+    "",
+    "An element GASB's taxonomy also has carries GASB's name: a line tagged",
+    "`gasb:<Name>` has stated `rs-acfr:<Name>`.",
   ]
   for _key, title, _block, period, text in SECTIONS:
     when = "at the report date" if period == "instant" else "for the period"
@@ -502,7 +472,7 @@ def outline() -> str:
       if raw.strip():
         indent = len(raw) - len(raw.lstrip())
         name, _balance, label = (part.strip() for part in raw.strip().split("|"))
-        lines.append(f"{' ' * indent}{name.lstrip('-').strip()}: {label}")
+        lines.append(f"{' ' * indent}{name}: {label}")
     lines.append("```")
   lines += [
     "",
@@ -535,7 +505,7 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
     calculation.append(
       _structure(f"calculation/{key}", f"{title}: totals", "validation_rules")
     )
-    for n, (name, parent, balance, label, weight) in enumerate(_tree(text), start=1):
+    for n, (name, parent, balance, label) in enumerate(_tree(text), start=1):
       names.add(name)
       elements.append(_element(name, label, period, balance, "concept"))
       presentation.append(
@@ -558,7 +528,7 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
             f"rs-acfr:{parent}",
             f"rs-acfr:{name}",
             float(n),
-            weight,
+            1.0,
           )
         )
 
@@ -651,25 +621,42 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
   }
 
   if gasb_xsd is not None:
-    bridge: list[dict] = []
-    unmatched = 0
-    for match in re.finditer(
-      r'<xs:element name="([^"]+)"[^>]*type="xbrli:monetaryItemType"[^>]*abstract="false"',
-      gasb_xsd.read_text(),
-    ):
-      local = match.group(1)
-      target = next(
-        (to for pattern, to in BRIDGE if re.fullmatch(pattern, local)), None
-      )
-      if not target:
-        unmatched += target is None
+    gasb = gasb_concepts(gasb_xsd)
+    kinds = {node["@id"].split(":")[1]: node for node in elements}
+    wrong = []
+    for name in sorted(set(kinds) & set(gasb)):
+      ours, theirs = kinds[name], gasb[name]
+      if ours["elementType"] != "concept":
         continue
-      relation = "equivalent" if local in SAME else "skos:broadMatch"
-      bridge.append({"@id": f"gasb:{local}", relation: [{"@id": f"rs-acfr:{target}"}]})
-    for local, target in GASB_MEMBERS.items():
-      bridge.append(
-        {"@id": f"gasb:{local}", "equivalent": [{"@id": f"rs-acfr:{target}"}]}
+      if (
+        theirs["type"] != "monetaryItemType"
+        or theirs["abstract"] != "false"
+        or theirs["period"] != ours["periodType"]
+        or theirs["balance"] != ours.get("balance")
+      ):
+        wrong.append(f"{name}: GASB has {theirs}")
+    if wrong:
+      raise ValueError(
+        "an element with GASB's name must be GASB's concept:\n  " + "\n  ".join(wrong)
       )
+    bridge: list[dict] = []
+    shared = excluded = unmatched = monetary = 0
+    for local, concept in gasb.items():
+      if concept["type"] != "monetaryItemType" or concept["abstract"] != "false":
+        continue
+      monetary += 1
+      if local in kinds:
+        shared += 1
+        continue
+      target = bridge_target(local)
+      if target is None:
+        unmatched += 1
+      elif not target:
+        excluded += 1
+      else:
+        bridge.append(
+          {"@id": f"gasb:{local}", "skos:broadMatch": [{"@id": f"rs-acfr:{target}"}]}
+        )
     _write(
       root / "bridges" / "gasb-to-rs-acfr" / "v1" / "taxonomy.jsonld",
       {
@@ -680,15 +667,18 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
         "namespace_uri": NS + "gasb-to-rs-acfr/",
         "origin": "native",
         "description": (
-          "Draft. Where each concept of GASB's 2026 exposure taxonomy rolls into rs-acfr: one "
-          "mapping arc from a GASB concept to the rs-acfr element that holds it, and an "
-          "equivalence where the two are the same thing, axes and members included. A report tagged with GASB's names derives "
-          "rs-acfr's subtotals through these."
+          "Draft. Where a concept of GASB's 2026 exposure taxonomy is a part of an rs-acfr "
+          "element: one arc from the GASB concept to the element that holds it. A concept "
+          "that is an element has the element's name and needs no arc. A report tagged "
+          "with GASB's names derives rs-acfr's subtotals through these."
         ),
       },
       bridge,
     )
+    counts["gasb_monetary_concepts"] = monetary
+    counts["gasb_named_elements"] = shared
     counts["bridge"] = len(bridge)
+    counts["gasb_excluded_on_purpose"] = excluded
     counts["gasb_unmatched"] = unmatched
   return counts
 

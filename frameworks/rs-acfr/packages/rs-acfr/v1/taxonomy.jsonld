@@ -371,7 +371,7 @@
       "balance": "debit"
     },
     {
-      "@id": "rs-acfr:CashAndInvestments",
+      "@id": "rs-acfr:CashCashEquivalentsAndInvestments",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -392,7 +392,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:CashAndInvestments"
+          "@value": "rs-acfr:CashCashEquivalentsAndInvestments"
         }
       ],
       "balance": "debit"
@@ -425,7 +425,7 @@
       "balance": "debit"
     },
     {
-      "@id": "rs-acfr:InternalBalances",
+      "@id": "rs-acfr:InternalBalanceAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -446,7 +446,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:InternalBalances"
+          "@value": "rs-acfr:InternalBalanceAssets"
         }
       ],
       "balance": "debit"
@@ -587,7 +587,7 @@
       "balance": "debit"
     },
     {
-      "@id": "rs-acfr:NetPensionAndOpebAssets",
+      "@id": "rs-acfr:NetPensionAndOtherPostemploymentBenefitsAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -608,7 +608,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:NetPensionAndOpebAssets"
+          "@value": "rs-acfr:NetPensionAndOtherPostemploymentBenefitsAssets"
         }
       ],
       "balance": "debit"
@@ -668,7 +668,7 @@
       "balance": "debit"
     },
     {
-      "@id": "rs-acfr:DeferredOutflowsRelatedToPensions",
+      "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithPensions",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -689,13 +689,13 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:DeferredOutflowsRelatedToPensions"
+          "@value": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithPensions"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-acfr:DeferredOutflowsRelatedToOpeb",
+      "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -716,13 +716,13 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:DeferredOutflowsRelatedToOpeb"
+          "@value": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-acfr:DeferredOutflowsFromRefundingsOfDebt",
+      "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -743,7 +743,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:DeferredOutflowsFromRefundingsOfDebt"
+          "@value": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt"
         }
       ],
       "balance": "debit"
@@ -911,7 +911,7 @@
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear",
+      "@id": "rs-acfr:LongTermLiabilitiesDueInOneYear",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -932,7 +932,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
+          "@value": "rs-acfr:LongTermLiabilitiesDueInOneYear"
         }
       ],
       "balance": "credit"
@@ -992,7 +992,7 @@
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:DeferredInflowsRelatedToPensions",
+      "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithPensions",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1013,13 +1013,13 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:DeferredInflowsRelatedToPensions"
+          "@value": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithPensions"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:DeferredInflowsRelatedToOpeb",
+      "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1040,13 +1040,13 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:DeferredInflowsRelatedToOpeb"
+          "@value": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:DeferredInflowsRelatedToLeases",
+      "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithLeases",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1067,13 +1067,13 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:DeferredInflowsRelatedToLeases"
+          "@value": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithLeases"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:DeferredInflowsFromRefundingsOfDebt",
+      "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1094,7 +1094,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:DeferredInflowsFromRefundingsOfDebt"
+          "@value": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt"
         }
       ],
       "balance": "credit"
@@ -1181,7 +1181,7 @@
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:RestrictedNetPosition",
+      "@id": "rs-acfr:NetPositionRestricted",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1202,13 +1202,13 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:RestrictedNetPosition"
+          "@value": "rs-acfr:NetPositionRestricted"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:UnrestrictedNetPosition",
+      "@id": "rs-acfr:NetPositionUnrestrictedDeficit",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1229,7 +1229,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:UnrestrictedNetPosition"
+          "@value": "rs-acfr:NetPositionUnrestrictedDeficit"
         }
       ]
     },
@@ -1287,7 +1287,7 @@
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:NetExpenseRevenue",
+      "@id": "rs-acfr:NetExpenseRevenueAndChangesInNetPosition",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1308,7 +1308,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:NetExpenseRevenue"
+          "@value": "rs-acfr:NetExpenseRevenueAndChangesInNetPosition"
         }
       ],
       "balance": "credit"
@@ -1395,7 +1395,7 @@
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:IncomeTaxes",
+      "@id": "rs-acfr:IncomeTax",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1416,13 +1416,13 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:IncomeTaxes"
+          "@value": "rs-acfr:IncomeTax"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:PersonalIncomeTaxes",
+      "@id": "rs-acfr:PersonalIncomeTax",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1443,18 +1443,18 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:PersonalIncomeTaxes"
+          "@value": "rs-acfr:PersonalIncomeTax"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:CorporateIncomeTaxes",
+      "@id": "rs-acfr:CorporateIncomeTax",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
           "@language": "en",
-          "@value": "Corporate income and franchise taxes"
+          "@value": "Corporate income taxes"
         }
       ],
       "abstract": false,
@@ -1470,7 +1470,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:CorporateIncomeTaxes"
+          "@value": "rs-acfr:CorporateIncomeTax"
         }
       ],
       "balance": "credit"
@@ -1503,7 +1503,7 @@
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:SalesAndUseTaxes",
+      "@id": "rs-acfr:SalesAndUseTax",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1524,7 +1524,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:SalesAndUseTaxes"
+          "@value": "rs-acfr:SalesAndUseTax"
         }
       ],
       "balance": "credit"
@@ -1746,7 +1746,7 @@
       "balance": "credit"
     },
     {
-      "@id": "rs-acfr:Transfers",
+      "@id": "rs-acfr:TransfersNet",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1767,7 +1767,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:Transfers"
+          "@value": "rs-acfr:TransfersNet"
         }
       ]
     },
@@ -1907,7 +1907,7 @@
       "balance": "debit"
     },
     {
-      "@id": "rs-acfr:ReportingEntityAxis",
+      "@id": "rs-acfr:FinancialReportingEntityAxis",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1928,12 +1928,12 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:ReportingEntityAxis"
+          "@value": "rs-acfr:FinancialReportingEntityAxis"
         }
       ]
     },
     {
-      "@id": "rs-acfr:PrimaryGovernmentMember",
+      "@id": "rs-acfr:PrimaryGovernmentIncludingBlendedComponentUnitsMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1954,7 +1954,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:PrimaryGovernmentMember"
+          "@value": "rs-acfr:PrimaryGovernmentIncludingBlendedComponentUnitsMember"
         }
       ]
     },
@@ -2011,7 +2011,7 @@
       ]
     },
     {
-      "@id": "rs-acfr:ComponentUnitsMember",
+      "@id": "rs-acfr:DiscretelyPresentedComponentUnitsMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2032,7 +2032,7 @@
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-acfr:ComponentUnitsMember"
+          "@value": "rs-acfr:DiscretelyPresentedComponentUnitsMember"
         }
       ]
     },

@@ -6,57 +6,60 @@ Each line is `rs-acfr:<Name>`: its label. An indented element adds into the one
 above it. To place a report's own line, pick the lowest element that fits. Where
 none does, use the `Other` element of that group and say so; never add an element.
 
+An element GASB's taxonomy also has carries GASB's name: a line tagged
+`gasb:<Name>` has stated `rs-acfr:<Name>`.
+
 ## Statement of Net Position (at the report date)
 
 ```
 Assets: Total assets
-  CashAndInvestments: Cash, cash equivalents and investments
+  CashCashEquivalentsAndInvestments: Cash, cash equivalents and investments
   ReceivablesNet: Receivables, net
-  InternalBalances: Internal balances
+  InternalBalanceAssets: Internal balances
   InventoriesAndPrepaidAssets: Inventories and prepaid assets
   RestrictedAssets: Restricted assets
   CapitalAssets: Capital assets, net
     NondepreciableCapitalAssets: Capital assets not being depreciated
     DepreciableCapitalAssetsNet: Capital assets being depreciated, net
-  NetPensionAndOpebAssets: Net pension and OPEB assets
+  NetPensionAndOtherPostemploymentBenefitsAssets: Net pension and OPEB assets
   OtherAssets: Other assets
 DeferredOutflowsOfResources: Total deferred outflows of resources
-  DeferredOutflowsRelatedToPensions: Deferred outflows related to pensions
-  DeferredOutflowsRelatedToOpeb: Deferred outflows related to OPEB
-  DeferredOutflowsFromRefundingsOfDebt: Deferred outflows from refundings of debt
+  DeferredOutflowsOfResourcesAssociatedWithPensions: Deferred outflows related to pensions
+  DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits: Deferred outflows related to OPEB
+  DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt: Deferred outflows from refundings of debt
   OtherDeferredOutflowsOfResources: Other deferred outflows of resources
 Liabilities: Total liabilities
   PayablesAndAccruedLiabilities: Payables and accrued liabilities
   UnearnedRevenues: Unearned revenues
   OtherLiabilities: Other liabilities
   LongTermLiabilities: Long-term liabilities
-    LongTermLiabilitiesDueWithinOneYear: Long-term liabilities due within one year
+    LongTermLiabilitiesDueInOneYear: Long-term liabilities due within one year
     LongTermLiabilitiesDueInMoreThanOneYear: Long-term liabilities due in more than one year
 DeferredInflowsOfResources: Total deferred inflows of resources
-  DeferredInflowsRelatedToPensions: Deferred inflows related to pensions
-  DeferredInflowsRelatedToOpeb: Deferred inflows related to OPEB
-  DeferredInflowsRelatedToLeases: Deferred inflows related to leases
-  DeferredInflowsFromRefundingsOfDebt: Deferred inflows from refundings of debt
+  DeferredInflowsOfResourcesAssociatedWithPensions: Deferred inflows related to pensions
+  DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits: Deferred inflows related to OPEB
+  DeferredInflowsOfResourcesAssociatedWithLeases: Deferred inflows related to leases
+  DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt: Deferred inflows from refundings of debt
   OtherDeferredInflowsOfResources: Other deferred inflows of resources
 NetPosition: Total net position
   NetInvestmentInCapitalAssets: Net investment in capital assets
-  RestrictedNetPosition: Restricted net position
-  UnrestrictedNetPosition: Unrestricted net position (deficit)
+  NetPositionRestricted: Restricted net position
+  NetPositionUnrestrictedDeficit: Unrestricted net position (deficit)
 ```
 
 ## Statement of Activities: change in net position (for the period)
 
 ```
 ChangeInNetPosition: Change in net position
-  NetExpenseRevenue: Net (expense) revenue
+  NetExpenseRevenueAndChangesInNetPosition: Net (expense) revenue
   GeneralRevenuesAndTransfers: General revenues, contributions, special items and transfers
     GeneralRevenues: Total general revenues
       Taxes: Taxes
-        IncomeTaxes: Income taxes
-          PersonalIncomeTaxes: Personal income taxes
-          CorporateIncomeTaxes: Corporate income and franchise taxes
+        IncomeTax: Income taxes
+          PersonalIncomeTax: Personal income taxes
+          CorporateIncomeTax: Corporate income taxes
           OtherIncomeTaxes: Other income taxes
-        SalesAndUseTaxes: Sales and use taxes
+        SalesAndUseTax: Sales and use taxes
         PropertyTaxes: Property taxes
         MotorFuelAndTransportationTaxes: Motor fuel and other transportation taxes
         OtherTaxes: Other taxes
@@ -65,7 +68,7 @@ ChangeInNetPosition: Change in net position
       OtherGeneralRevenues: Other general revenues
     ContributionsToEndowmentsAndPermanentFunds: Contributions to endowments and permanent funds
     SpecialAndExtraordinaryItems: Special and extraordinary items
-    Transfers: Transfers
+    TransfersNet: Transfers
 ```
 
 ## Program revenues and expenses (for the period, by function)
@@ -84,13 +87,13 @@ Expenses: Expenses
 - Net (expense) revenue = program revenues - expenses
 - Program revenues by type
 
-## Reporting entity: `rs-acfr:ReportingEntityAxis`
+## Reporting entity: `rs-acfr:FinancialReportingEntityAxis`
 
 ```
-PrimaryGovernmentMember: Primary government
+PrimaryGovernmentIncludingBlendedComponentUnitsMember: Primary government
   GovernmentalActivitiesMember: Governmental activities
   BusinessTypeActivitiesMember: Business-type activities
-ComponentUnitsMember: Discretely presented component units
+DiscretelyPresentedComponentUnitsMember: Discretely presented component units
 ```
 
 ## Function or program: `rs-acfr:FunctionAxis`

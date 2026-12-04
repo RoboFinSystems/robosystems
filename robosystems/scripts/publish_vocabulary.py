@@ -285,9 +285,11 @@ NOTICE_RULE = re.compile(r"^-{20,}$", re.MULTILINE)
 
 
 def build_notices(frameworks_dir: Path, build: Build, asset_base: str) -> None:
-  """Publish each framework's NOTICE and list it in the index."""
+  """Publish each published framework's NOTICE and list it in the index."""
   for path in sorted(frameworks_dir.glob("*/NOTICE")):
     framework = path.parent.name
+    if framework in UNPUBLISHED_FRAMEWORKS:
+      continue
     text = path.read_text(encoding="utf-8")
     key = f"notices/{framework}.txt"
     build.add(key, text.encode("utf-8"))

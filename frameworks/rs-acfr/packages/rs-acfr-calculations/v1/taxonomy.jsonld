@@ -331,7 +331,7 @@
         "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-acfr:CashAndInvestments"
+        "@id": "rs-acfr:CashCashEquivalentsAndInvestments"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -361,7 +361,7 @@
         "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-acfr:InternalBalances"
+        "@id": "rs-acfr:InternalBalanceAssets"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -451,7 +451,7 @@
         "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-acfr:NetPensionAndOpebAssets"
+        "@id": "rs-acfr:NetPensionAndOtherPostemploymentBenefitsAssets"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -481,7 +481,7 @@
         "@id": "rs-acfr:DeferredOutflowsOfResources"
       },
       "to": {
-        "@id": "rs-acfr:DeferredOutflowsRelatedToPensions"
+        "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithPensions"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -496,7 +496,7 @@
         "@id": "rs-acfr:DeferredOutflowsOfResources"
       },
       "to": {
-        "@id": "rs-acfr:DeferredOutflowsRelatedToOpeb"
+        "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -511,7 +511,7 @@
         "@id": "rs-acfr:DeferredOutflowsOfResources"
       },
       "to": {
-        "@id": "rs-acfr:DeferredOutflowsFromRefundingsOfDebt"
+        "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -601,7 +601,7 @@
         "@id": "rs-acfr:LongTermLiabilities"
       },
       "to": {
-        "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
+        "@id": "rs-acfr:LongTermLiabilitiesDueInOneYear"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -631,7 +631,7 @@
         "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-acfr:DeferredInflowsRelatedToPensions"
+        "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithPensions"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -646,7 +646,7 @@
         "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-acfr:DeferredInflowsRelatedToOpeb"
+        "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -661,7 +661,7 @@
         "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-acfr:DeferredInflowsRelatedToLeases"
+        "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithLeases"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -676,7 +676,7 @@
         "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-acfr:DeferredInflowsFromRefundingsOfDebt"
+        "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -721,7 +721,7 @@
         "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-acfr:RestrictedNetPosition"
+        "@id": "rs-acfr:NetPositionRestricted"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -736,7 +736,7 @@
         "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-acfr:UnrestrictedNetPosition"
+        "@id": "rs-acfr:NetPositionUnrestrictedDeficit"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
@@ -759,7 +759,7 @@
         "@id": "rs-acfr:ChangeInNetPosition"
       },
       "to": {
-        "@id": "rs-acfr:NetExpenseRevenue"
+        "@id": "rs-acfr:NetExpenseRevenueAndChangesInNetPosition"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
@@ -819,7 +819,7 @@
         "@id": "rs-acfr:Taxes"
       },
       "to": {
-        "@id": "rs-acfr:IncomeTaxes"
+        "@id": "rs-acfr:IncomeTax"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
@@ -831,10 +831,10 @@
       "@id": "_:rs-acfr-calc-calculation/activities-arc-7",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-acfr:IncomeTaxes"
+        "@id": "rs-acfr:IncomeTax"
       },
       "to": {
-        "@id": "rs-acfr:PersonalIncomeTaxes"
+        "@id": "rs-acfr:PersonalIncomeTax"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
@@ -846,10 +846,10 @@
       "@id": "_:rs-acfr-calc-calculation/activities-arc-8",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-acfr:IncomeTaxes"
+        "@id": "rs-acfr:IncomeTax"
       },
       "to": {
-        "@id": "rs-acfr:CorporateIncomeTaxes"
+        "@id": "rs-acfr:CorporateIncomeTax"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
@@ -861,7 +861,7 @@
       "@id": "_:rs-acfr-calc-calculation/activities-arc-9",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-acfr:IncomeTaxes"
+        "@id": "rs-acfr:IncomeTax"
       },
       "to": {
         "@id": "rs-acfr:OtherIncomeTaxes"
@@ -879,7 +879,7 @@
         "@id": "rs-acfr:Taxes"
       },
       "to": {
-        "@id": "rs-acfr:SalesAndUseTaxes"
+        "@id": "rs-acfr:SalesAndUseTax"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
@@ -1014,7 +1014,7 @@
         "@id": "rs-acfr:GeneralRevenuesAndTransfers"
       },
       "to": {
-        "@id": "rs-acfr:Transfers"
+        "@id": "rs-acfr:TransfersNet"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
@@ -1102,7 +1102,7 @@
       "@id": "_:rs-acfr-calc-calculation/net-expense-revenue-arc-1",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-acfr:NetExpenseRevenue"
+        "@id": "rs-acfr:NetExpenseRevenueAndChangesInNetPosition"
       },
       "to": {
         "@id": "rs-acfr:ProgramRevenues"
@@ -1117,7 +1117,7 @@
       "@id": "_:rs-acfr-calc-calculation/net-expense-revenue-arc-2",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-acfr:NetExpenseRevenue"
+        "@id": "rs-acfr:NetExpenseRevenueAndChangesInNetPosition"
       },
       "to": {
         "@id": "rs-acfr:Expenses"

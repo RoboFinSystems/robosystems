@@ -11,6 +11,7 @@ import json
 import pytest
 
 from robosystems.taxonomy.discovery import FRAMEWORKS_DIR, list_framework_manifests
+from robosystems.taxonomy.scripts.build_rs_acfr_draft import bridge_target
 
 ROOT = FRAMEWORKS_DIR / "rs-acfr"
 LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
@@ -105,14 +106,83 @@ def test_a_total_and_its_terms_share_a_period_type(elements, calculations):
     assert total["periodType"] == term["periodType"], arc["@id"]
 
 
-def test_the_bridge_lands_on_one_element_per_gasb_concept(elements):
-  """A GASB concept is one element or a part of one, never both and never two."""
+def test_a_term_sits_on_the_side_its_weight_says(elements, calculations):
+  """XBRL's rule: a term on its total's side adds, one on the other side
+  subtracts. The net position identity is the one exception, and it is spelled
+  out: assets and deferred outflows less liabilities and deferred inflows is
+  arithmetic across the two sides, which that rule cannot express."""
+  identity = {}
+  for arc in calculations:
+    total, term = elements[arc["from"]["@id"]], elements[arc["to"]["@id"]]
+    if arc["role"].endswith("/calculation/net-position-identity"):
+      identity[arc["to"]["@id"]] = arc["weight"]
+      continue
+    if "balance" not in total or "balance" not in term:
+      continue
+    same_side = total["balance"] == term["balance"]
+    assert arc["weight"] == (1.0 if same_side else -1.0), arc["@id"]
+  assert identity == {
+    "rs-acfr:Assets": 1.0,
+    "rs-acfr:DeferredOutflowsOfResources": 1.0,
+    "rs-acfr:Liabilities": -1.0,
+    "rs-acfr:DeferredInflowsOfResources": -1.0,
+  }
+  for qname in ("rs-acfr:Assets", "rs-acfr:DeferredOutflowsOfResources"):
+    assert elements[qname]["balance"] == "debit"
+  for qname in ("rs-acfr:Liabilities", "rs-acfr:DeferredInflowsOfResources"):
+    assert elements[qname]["balance"] == "credit"
+
+
+def test_the_bridge_holds_parts_only(elements):
+  """A GASB concept that is an element has the element's name and no arc; one
+  in the bridge is a part of exactly one element."""
   seen: set[str] = set()
   for node in _graph("bridges/gasb-to-rs-acfr"):
     concept = node["@id"]
     assert concept.startswith("gasb:") and concept not in seen, concept
     seen.add(concept)
-    targets = node.get("equivalent", []) + node.get("skos:broadMatch", [])
+    assert f"rs-acfr:{concept.split(':')[1]}" not in elements, concept
+    assert "equivalent" not in node, concept
+    targets = node["skos:broadMatch"]
     assert len(targets) == 1, concept
-    assert targets[0]["@id"] in elements, concept
+    assert elements[targets[0]["@id"]]["elementType"] == "concept", concept
   assert seen
+
+
+@pytest.mark.parametrize(
+  ("gasb_name", "element"),
+  [
+    # the current portion of debt is long-term debt, not a payable
+    ("BondsNotesAndLoansPayableWithinOneYear", "LongTermLiabilitiesDueInOneYear"),
+    ("AccountsPayable", "PayablesAndAccruedLiabilities"),
+    ("Payables", "PayablesAndAccruedLiabilities"),
+    ("AccruedLiabilities", "PayablesAndAccruedLiabilities"),
+    ("InterestPayable", "PayablesAndAccruedLiabilities"),
+    ("Cash", "CashCashEquivalentsAndInvestments"),
+    ("Investments", "CashCashEquivalentsAndInvestments"),
+    ("ConstructionInProgress", "NondepreciableCapitalAssets"),
+    ("NetPensionAssets", "NetPensionAndOtherPostemploymentBenefitsAssets"),
+    ("NetPositionRestrictedAmountCustom", "NetPositionRestricted"),
+    ("SalesTax", "SalesAndUseTax"),
+    ("MotorFuelTax", "MotorFuelAndTransportationTaxes"),
+    ("RealPropertyTax", "PropertyTaxes"),
+    # a tax no rule names, franchise tax included, is another tax
+    ("FranchiseTax", "OtherTaxes"),
+    ("SomeNewTax", "OtherTaxes"),
+    # the tree is net, so a gross amount or an allowance is left out on purpose
+    ("BuildingsGross", ""),
+    ("BuildingsAccumulatedDepreciation", ""),
+    # and a concept no rule names is reported as unmatched, not guessed
+    ("DebtServiceExpenditures", None),
+  ],
+)
+def test_a_gasb_concept_rolls_into_the_element_the_rules_name(gasb_name, element):
+  """The rules are first match wins, so their order is part of the curation."""
+  assert bridge_target(gasb_name) == element
+
+
+def test_every_rule_names_an_element(elements):
+  from robosystems.taxonomy.scripts.build_rs_acfr_draft import BRIDGE
+
+  for pattern, target in BRIDGE:
+    assert not target or f"rs-acfr:{target}" in elements, pattern
