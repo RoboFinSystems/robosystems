@@ -1,0 +1,2426 @@
+{
+  "@context": {
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "dcterms": "http://purl.org/dc/terms/",
+    "xbrli": "http://www.xbrl.org/2003/instance#",
+    "link": "http://www.xbrl.org/2003/linkbase#",
+    "xlink": "http://www.w3.org/1999/xlink#",
+    "xbrldt": "http://xbrl.org/2005/xbrldt#",
+    "xbrldi": "http://xbrl.org/2006/xbrldi#",
+    "iso4217": "http://www.xbrl.org/2003/iso4217#",
+    "fac": "http://www.xbrlsite.com/fac#",
+    "fac-luca": "http://luca.auditchain.finance/fac#",
+    "fac-seattlemethod": "http://xbrlsite.azurewebsites.net/seattlemethod/fac#",
+    "us-gaap-2017": "http://fasb.org/us-gaap/2017-01-31#",
+    "us-gaap-2020": "http://fasb.org/us-gaap/2020-01-31#",
+    "us-gaap-2022": "http://fasb.org/us-gaap/2022-01-31#",
+    "us-gaap-2024": "http://fasb.org/us-gaap/2024-01-31#",
+    "us-gaap": "http://fasb.org/us-gaap/",
+    "rs-gaap": "https://robosystems.ai/taxonomy/rs-gaap/v1/",
+    "disclosures": "https://robosystems.ai/taxonomy/rs-gaap/disclosures/v1/",
+    "checklist": "https://robosystems.ai/taxonomy/rs-gaap/reporting-checklist/v1/",
+    "styles": "https://robosystems.ai/taxonomy/rs-gaap/reporting-styles/v1/",
+    "ifrs": "http://xbrl.ifrs.org/taxonomy/",
+    "dei": "http://xbrl.sec.gov/dei/",
+    "cm-roles": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/",
+    "rs": "https://robosystems.ai/vocab/",
+    "statementContext": {
+      "@id": "https://robosystems.ai/vocab/statementContext"
+    },
+    "derivationRole": {
+      "@id": "https://robosystems.ai/vocab/derivationRole"
+    },
+    "balance": {
+      "@id": "xbrli:balance"
+    },
+    "periodType": {
+      "@id": "xbrli:periodType"
+    },
+    "abstract": {
+      "@id": "https://robosystems.ai/vocab/abstract",
+      "@type": "xsd:boolean"
+    },
+    "monetary": {
+      "@id": "https://robosystems.ai/vocab/monetary",
+      "@type": "xsd:boolean"
+    },
+    "elementType": {
+      "@id": "https://robosystems.ai/vocab/elementType"
+    },
+    "substitutionGroup": {
+      "@id": "https://robosystems.ai/vocab/substitutionGroup",
+      "@type": "@id"
+    },
+    "source": {
+      "@id": "https://robosystems.ai/vocab/source"
+    },
+    "equivalent": {
+      "@id": "owl:equivalentClass",
+      "@type": "@id"
+    },
+    "from": {
+      "@id": "xlink:from",
+      "@type": "@id"
+    },
+    "to": {
+      "@id": "xlink:to",
+      "@type": "@id"
+    },
+    "arcrole": {
+      "@id": "xlink:arcrole",
+      "@type": "@id"
+    },
+    "role": {
+      "@id": "xlink:role",
+      "@type": "@id"
+    },
+    "order": {
+      "@id": "link:order",
+      "@type": "xsd:decimal"
+    },
+    "weight": {
+      "@id": "link:weight",
+      "@type": "xsd:decimal"
+    },
+    "associationType": {
+      "@id": "https://robosystems.ai/vocab/associationType"
+    },
+    "preferredLabel": {
+      "@id": "https://robosystems.ai/vocab/preferredLabel"
+    },
+    "label": "rdfs:label",
+    "altLabel": "skos:altLabel",
+    "prefLabel": "skos:prefLabel",
+    "documentation": "rdfs:comment",
+    "labelRole": {
+      "@id": "https://robosystems.ai/vocab/labelRole"
+    },
+    "labelLanguage": {
+      "@id": "https://robosystems.ai/vocab/labelLanguage"
+    },
+    "references": {
+      "@id": "dcterms:references"
+    },
+    "refType": {
+      "@id": "https://robosystems.ai/vocab/refType"
+    },
+    "citation": {
+      "@id": "https://robosystems.ai/vocab/citation"
+    },
+    "structureName": {
+      "@id": "https://robosystems.ai/vocab/structureName"
+    },
+    "blockType": {
+      "@id": "https://robosystems.ai/vocab/blockType"
+    },
+    "roleUri": {
+      "@id": "https://robosystems.ai/vocab/roleUri"
+    },
+    "conceptArrangementPattern": {
+      "@id": "https://robosystems.ai/vocab/conceptArrangementPattern"
+    },
+    "hasAssociation": {
+      "@id": "https://robosystems.ai/vocab/hasAssociation",
+      "@type": "@id"
+    },
+    "element": {
+      "@id": "https://robosystems.ai/vocab/element",
+      "@type": "@id"
+    },
+    "entity": {
+      "@id": "https://robosystems.ai/vocab/entity",
+      "@type": "@id"
+    },
+    "period": {
+      "@id": "https://robosystems.ai/vocab/period",
+      "@type": "@id"
+    },
+    "unit": {
+      "@id": "https://robosystems.ai/vocab/unit",
+      "@type": "@id"
+    },
+    "dimension": {
+      "@id": "https://robosystems.ai/vocab/dimension",
+      "@type": "@id"
+    },
+    "factSet": {
+      "@id": "https://robosystems.ai/vocab/factSet",
+      "@type": "@id"
+    },
+    "structure": {
+      "@id": "https://robosystems.ai/vocab/structure",
+      "@type": "@id"
+    },
+    "numericValue": {
+      "@id": "https://robosystems.ai/vocab/numericValue",
+      "@type": "xsd:decimal"
+    },
+    "decimals": {
+      "@id": "https://robosystems.ai/vocab/decimals"
+    },
+    "instant": {
+      "@id": "xbrli:instant",
+      "@type": "xsd:date"
+    },
+    "startDate": {
+      "@id": "xbrli:startDate",
+      "@type": "xsd:date"
+    },
+    "endDate": {
+      "@id": "xbrli:endDate",
+      "@type": "xsd:date"
+    },
+    "calendarPeriodKey": {
+      "@id": "https://robosystems.ai/vocab/calendarPeriodKey"
+    },
+    "measure": {
+      "@id": "xbrli:measure",
+      "@type": "@id"
+    },
+    "axis": {
+      "@id": "https://robosystems.ai/vocab/axis"
+    },
+    "member": {
+      "@id": "https://robosystems.ai/vocab/member"
+    },
+    "scheme": {
+      "@id": "https://robosystems.ai/vocab/scheme",
+      "@type": "@id"
+    },
+    "legalName": {
+      "@id": "https://robosystems.ai/vocab/legalName"
+    },
+    "ein": {
+      "@id": "https://robosystems.ai/vocab/ein"
+    },
+    "country": {
+      "@id": "https://robosystems.ai/vocab/country"
+    },
+    "reportingStyle": {
+      "@id": "https://robosystems.ai/vocab/reportingStyle"
+    },
+    "serializationVersion": {
+      "@id": "https://robosystems.ai/vocab/serializationVersion"
+    },
+    "mode": {
+      "@id": "https://robosystems.ai/vocab/mode"
+    },
+    "internalId": {
+      "@id": "https://robosystems.ai/vocab/internalId"
+    },
+    "category": {
+      "@id": "https://robosystems.ai/vocab/category"
+    },
+    "deprecated": {
+      "@id": "https://robosystems.ai/vocab/deprecated",
+      "@type": "xsd:boolean"
+    },
+    "replacedBy": {
+      "@id": "https://robosystems.ai/vocab/replacedBy",
+      "@type": "@id"
+    },
+    "identifier": {
+      "@id": "https://robosystems.ai/vocab/identifier"
+    },
+    "secType": {
+      "@id": "https://robosystems.ai/vocab/secType"
+    },
+    "hasTrait": {
+      "@id": "https://robosystems.ai/vocab/hasTrait",
+      "@type": "@id"
+    },
+    "trait": "https://robosystems.ai/taxonomy/fac-traits/v1/",
+    "sfac6": "http://xbrlsite.com/seattlemethod/sfac6#",
+    "reportedDisclosureRequiresDisclosure": {
+      "@id": "https://robosystems.ai/vocab/reportedDisclosureRequiresDisclosure",
+      "@type": "@id"
+    },
+    "conceptArrangementPatternRequiresConcept": {
+      "@id": "https://robosystems.ai/vocab/conceptArrangementPatternRequiresConcept",
+      "@type": "@id"
+    },
+    "financialReportRequiresDisclosure": {
+      "@id": "https://robosystems.ai/vocab/financialReportRequiresDisclosure",
+      "@type": "@id"
+    },
+    "financialReportPossibleDisclosure": {
+      "@id": "https://robosystems.ai/vocab/financialReportPossibleDisclosure",
+      "@type": "@id"
+    },
+    "reportingStyleComposesDisclosure": {
+      "@id": "https://robosystems.ai/vocab/reportingStyleComposesDisclosure",
+      "@type": "@id"
+    },
+    "reportingStyleCode": {
+      "@id": "https://robosystems.ai/vocab/reportingStyleCode"
+    },
+    "retainedEarningsConcept": {
+      "@id": "https://robosystems.ai/vocab/retainedEarningsConcept"
+    },
+    "reportingStyleNetworks": {
+      "@id": "https://robosystems.ai/vocab/reportingStyleNetworks"
+    },
+    "statementType": {
+      "@id": "https://robosystems.ai/vocab/statementType"
+    },
+    "networkRoleUri": {
+      "@id": "https://robosystems.ai/vocab/networkRoleUri"
+    },
+    "ruleTarget": {
+      "@id": "https://robosystems.ai/vocab/ruleTarget"
+    },
+    "ruleCategory": {
+      "@id": "https://robosystems.ai/vocab/ruleCategory"
+    },
+    "rulePattern": {
+      "@id": "https://robosystems.ai/vocab/rulePattern"
+    },
+    "ruleSeverity": {
+      "@id": "https://robosystems.ai/vocab/ruleSeverity"
+    },
+    "ruleExpression": {
+      "@id": "https://robosystems.ai/vocab/ruleExpression"
+    },
+    "ruleMessage": {
+      "@id": "https://robosystems.ai/vocab/ruleMessage"
+    },
+    "ruleOrigin": {
+      "@id": "https://robosystems.ai/vocab/ruleOrigin"
+    },
+    "ruleVariables": {
+      "@id": "https://robosystems.ai/vocab/ruleVariables",
+      "@container": "@list"
+    },
+    "variableName": {
+      "@id": "https://robosystems.ai/vocab/variableName"
+    },
+    "variableQname": {
+      "@id": "https://robosystems.ai/vocab/variableQname"
+    },
+    "targetKind": {
+      "@id": "https://robosystems.ai/vocab/targetKind"
+    },
+    "targetRef": {
+      "@id": "https://robosystems.ai/vocab/targetRef"
+    },
+    "rs-gasb": "https://robosystems.ai/taxonomy/rs-gasb/v1/",
+    "gasb": "http://gasb.org/gaap/2026/exposure#"
+  },
+  "standard": "gasb-to-rs-gasb",
+  "version": "v1",
+  "taxonomy_type": "mapping",
+  "default_block_type": "taxonomy_mapping",
+  "namespace_uri": "https://robosystems.ai/taxonomy/rs-gasb/v1/gasb-to-rs-gasb/",
+  "origin": "native",
+  "description": "Draft. Where each concept of GASB's 2026 exposure taxonomy rolls into rs-gasb: one mapping arc from a GASB concept to the rs-gasb element that holds it, and an equivalence where the two are the same thing, axes and members included. A report tagged with GASB's names derives rs-gasb's subtotals through these.",
+  "@graph": [
+    {
+      "@id": "gasb:AccountsPayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:Assets",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:Assets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BuildingImprovementsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BuildingsAndBuildingImprovementsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BuildingsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CapitalAssets",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:CapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPositionRestrictedAmountCustom",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:RestrictedNetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:Cash",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CashAndCashEquivalentsPerCashFlows",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CashAndCashEquivalentsPeriodIncreaseDecrease",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ChangeInNetPosition",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:ChangeInNetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:WorksOfArtAndHistoricalTreasuresNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:WorksOfArtAndHistoricalTreasuresNotBeingDepreciated",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:NondepreciableCapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ConstructionInProgress",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:NondepreciableCapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResources",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResources",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredOutflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DepreciableCapitalAssetsNet",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:Expenses",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:Expenses"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ExpensesAfterAllocationOfIndirectExpenses",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:Expenses"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InfrastructureAssetsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InfrastructureAssetsNotBeingDepreciated",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:NondepreciableCapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LandAndLandImprovementsNotBeingDepreciated",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:NondepreciableCapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LandAndWaterRightsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LandImprovementsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LeaseholdImprovementsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:Liabilities",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:Liabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:VehiclesMachineryAndEquipmentNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetExpenseRevenueAndChangesInNetPosition",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:NetExpenseRevenue"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetInvestmentInCapitalAssets",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:NetInvestmentInCapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPosition",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:NetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NondepreciableCapitalAssets",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:NondepreciableCapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ProgramRevenues",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:ProgramRevenues"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPositionRestricted",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:RestrictedNetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPositionRestrictedForCapitalPurposes",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:RestrictedNetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPositionRestrictedForDebtServices",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:RestrictedNetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPositionRestrictedExpendable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:RestrictedNetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPositionRestrictedNonexpendable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:RestrictedNetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SoftwareInProgress",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:NondepreciableCapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SoftwareNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UnusualOrInfrequentItems",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:SpecialAndExtraordinaryItems"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TaxRevenuesAndTaxRelatedRevenues",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:Taxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalOtherPostemploymentBenefitsLiability",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalPensionLiability",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TransfersNet",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:Transfers"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPositionUnrestrictedDeficit",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:UnrestrictedNetPosition"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:IntangibleCapitalAssetsNotBeingDepreciated",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:NondepreciableCapitalAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TangibleCapitalAssetsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:IntangibleRightToUseAssetsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:IntangibleCapitalAssetsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CashAndCashEquivalents",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CashAndCashEquivalentsHeldByFiscalAgents",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CashAndCashEquivalentsHeldByEscrowAgents",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CashAndCashEquivalentsHeldByTrustees",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PooledCash",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:Investments",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InvestmentsHeldInEscheat",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InvestmentsHeldInEndowments",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InvestmentsHeldByTrustees",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PooledInvestments",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PooledCashAndInvestments",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CashCashEquivalentsAndInvestments",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SecurityLendingCollateral",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DueFromFiduciaryFunds",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:IncomeTaxesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PropertyTaxesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SalesTaxesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SpecialAssessmentsReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TaxesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LoansReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NotesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LoansAndNotesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:StudentTuitionAndFeesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:AuxiliaryEnterpriseReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:GasAndElectricUtilityFeesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:WaterFeesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:WastewaterFeesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:StormwaterFeesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SanitationFeesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:FeesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LeasesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PublicPrivateAndPublicPublicPartnershipReceivablesNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivablesPledgedAsCollateralNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PledgesAndContributionsReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PenaltiesReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DividendsReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InterestReceivableNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivableFromPrimaryGovernmentNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivableFromComponentUnitsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivableFromEmployeeRetirementSystemsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivableFromFederalGovernmentNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivableFromStateGovernmentsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivableFromLocalGovernmentsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivableFromDistrictsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivableFromGovernmentsNet",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ReceivablesNet",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:ReceivablesNet"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:Inventories",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:InventoriesAndPrepaidAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PrepaidAssets",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:InventoriesAndPrepaidAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InternalBalanceAssets",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:InternalBalances"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:RegulatoryAssets",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:EquityInterestOwnerships",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CashAndInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BenefitInterestAssets",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPensionAssets",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:NetPensionAndOpebAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetOtherPostemploymentBenefitsAssets",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:NetPensionAndOpebAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPensionAndOtherPostemploymentBenefitsAssets",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:NetPensionAndOpebAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InterestRateSwapsInvestmentsAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DerivativeInstrumentsInvestmentsAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InterestRateSwapsHedgingAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:FuelSwapsHedgingAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:EnergyOptionsHedgingAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DerivativeInstrumentsHedgingAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InterestRateSwapsOtherDerivativesAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DerivativeInstrumentsOtherDerivativesAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DerivativeInstrumentsInvestmentsHedgingAndOtherDerivativesAssetPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredOutflowsFromRefundingsOfDebt"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithNonexchangeRevenues",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithSalesOfFutureRevenues",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithPensions",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredOutflowsRelatedToPensions"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredOutflowsRelatedToOpeb"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithGovernmentAcquisitions",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithAssetRetirementObligations",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithPublicPrivateAndPublicPublicPartnerships",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithHedging",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:AccruedLiabilities",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InterestPayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SalariesWagesAndBenefitsPayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DepositsPayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:RefundsPayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ArbitrageRebatePayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ContractsPayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:RetainagePayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ContractsAndRetainagePayable",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PayableToPrimaryGovernment",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PayableToComponentUnits",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PayableToEmployeeRetirementSystems",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PayableToFederalGovernment",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PayableToStateGovernments",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PayableToLocalGovernments",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PayableToDistricts",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PayableToGovernments",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DueToFiduciaryFunds",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:Payables",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UnearnedRevenuesFromTuition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:UnearnedRevenues"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UnearnedHealthInsurancePremiums",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:UnearnedRevenues"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UnearnedRevenues",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:UnearnedRevenues"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SelfInsuranceLiabilities",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:EscheatAndUnclaimedPropertyLiabilities",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SecurityLendingObligations",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LinesOfCredits",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InternalBalancesLiabilities",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:FundsHeldForOthers",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InterestRateSwapsHedgingLiabilityPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:FuelSwapsHedgingLiabilityPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:EnergyOptionsHedgingLiabilityPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DerivativeInstrumentsHedgingLiabilityPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InterestRateSwapsOtherDerivativesLiabilityPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DerivativeInstrumentsOtherDerivativessLiabilityPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DerivativeInstrumentsHedgingAndOtherDerivativesLiabilityPosition",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:GeneralObligationBondsPayableDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:RevenueBondsPayableDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BondsPayableDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NotesPayableDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LoanPayableDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BondsNotesAndLoansPayableWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:GeneralObligationBondsPayableDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:RevenueBondsPayableDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BondsPayableDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NotesPayableDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LoansPayableDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BondsNotesAndLoansPayableDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPensionLiability",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetOtherPostemploymentBenefitsLiability",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPensionAndNetOtherPostemploymentBenefitsLiabilities",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalPensionAndTotalOtherPostemploymentBenefitsLiabilities",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PensionAndOtherPostemploymentBenefitsLiabilities",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPensionLiabilityDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalPensionLiabilityDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetOpebLiabilityDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalOpebLiabilityDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPensionAndNetOpebLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalPensionAndTotalOpebLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PensionAndOpebLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPensionLiabilityDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalPensionLiabilityDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetOpebLiabilityDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalOpebLiabilityDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NetPensionAndNetOpebLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TotalPensionAndTotalOpebLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PensionAndOpebLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LotteryPrizesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ClaimsAndJudgementsDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LeasesPayableDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SubscriptionBasedInformationTechnologyArrangementLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PublicPrivateAndPublicPublicPartnershipLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CompensatedAbsenceLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LandfillClosureAndPostclosureCostLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:AssetRetirementObligationsDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PollutionRemediationObligationsDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InstallmentPurchaseLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NonexchangeFinancialGuaranteesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LongTermLiabilitiesOtherThanBondNoteLoanPensionAndOpebLiabilitiesDueWithinOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LotteryPrizesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ClaimsAndJudgementsDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LeasesPayableDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SubscriptionBasedInformationTechnologyArrangementLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PublicPrivateAndPublicPublicPartnershipLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CompensatedAbsenceLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LandfillClosureAndPostclosureCostLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:AssetRetirementObligationsDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PollutionRemediationObligationsDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InstallmentPurchaseLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:NonexchangeFinancialGuaranteesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LongTermLiabilitiesOtherThanBondNoteLoanPensionAndOpebLiabilitiesDueInMoreThanOneYear",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LongTermLiabilitiesDueInOneYear",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:LongTermLiabilitiesDueInMoreThanOneYear",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredInflowsFromRefundingsOfDebt"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithNonexchangeRevenues",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithSalesOfFutureRevenues",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithLoanOriginations",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithRegulatedActivities",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithPensions",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredInflowsRelatedToPensions"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredInflowsRelatedToOpeb"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithIrrevocableSplitInterestAgreements",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithLeases",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:DeferredInflowsRelatedToLeases"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithConduitDebtAssets",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithPublicPrivateAndPublicPublicPartnerships",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithServiceConcessionArrangements",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithHedging",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:RealPropertyTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PropertyTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PersonalPropertyTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PropertyTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:AdValoremTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:PropertyTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PersonalIncomeTax",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:PersonalIncomeTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InheritanceTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:TransferTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CorporateIncomeTax",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:CorporateIncomeTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:IncomeTax",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:IncomeTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SalesTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:SalesAndUseTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UseTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:SalesAndUseTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SalesAndUseTax",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:SalesAndUseTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UtilitySalesElectricTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UtilitySalesGasTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UtilitySalesTelephoneTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:UtilityTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:MotorFuelTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:SpecialFuelsTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:RentalVehicleTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:HighwayUseTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:AlcoholTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:CigaretteAndTobaccoTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:GamingTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:ExciseTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:FranchiseTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:CorporateIncomeTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:MineralSeveranceTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:HotelLodgingAndOccupancyTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:HealthcareProviderTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InsuranceTax",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherTaxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:Taxes",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:Taxes"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:InvestmentIncomeLossRevenue",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:UnrestrictedInvestmentEarnings"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:MiscellaneousRevenue",
+      "skos:broadMatch": [
+        {
+          "@id": "rs-gasb:OtherGeneralRevenues"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:FinancialReportingEntityAxis",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:ReportingEntityAxis"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:PrimaryGovernmentIncludingBlendedComponentUnitsMember",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:PrimaryGovernmentMember"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:GovernmentalActivitiesMember",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:GovernmentalActivitiesMember"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:BusinessTypeActivitiesMember",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:BusinessTypeActivitiesMember"
+        }
+      ]
+    },
+    {
+      "@id": "gasb:DiscretelyPresentedComponentUnitsMember",
+      "equivalent": [
+        {
+          "@id": "rs-gasb:ComponentUnitsMember"
+        }
+      ]
+    }
+  ]
+}

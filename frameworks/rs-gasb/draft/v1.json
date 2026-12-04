@@ -1,0 +1,16 @@
+{
+  "framework": "rs-gasb",
+  "version": "v1",
+  "title": "RoboSystems rs-gasb Reporting Framework (draft)",
+  "description": "Draft, not seeded. The roll-up tree for a government's government-wide statements under GASB standards: the Statement of Net Position and the Statement of Activities at the level reports compare, the calculations GASB's taxonomy does not ship, and a bridge from GASB's 2026 exposure taxonomy. This manifest sits under draft/ so framework discovery does not read it; moving it to rs-gasb/v1.json is the step that makes rs-gasb a framework.",
+  "framework_type": "reporting",
+  "depends_on": [],
+  "packages": [
+    {"standard": "rs-gasb",              "version": "v1", "ordinal": 0, "is_required": true},
+    {"standard": "rs-gasb-presentation", "version": "v1", "ordinal": 1, "is_required": true},
+    {"standard": "rs-gasb-calculations", "version": "v1", "ordinal": 2, "is_required": true}
+  ],
+  "bridges": [
+    {"bridge": "gasb-to-rs-gasb", "version": "v1", "ordinal": 0, "is_required": true, "tenant_copy": false}
+  ]
+}
