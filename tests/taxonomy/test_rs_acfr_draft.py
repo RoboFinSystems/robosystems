@@ -6,14 +6,28 @@ the framework's prefixes until it is seeded.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 
 import pytest
 
 from robosystems.taxonomy.discovery import FRAMEWORKS_DIR, list_framework_manifests
-from robosystems.taxonomy.scripts.build_rs_acfr_draft import bridge_target
 
 ROOT = FRAMEWORKS_DIR / "rs-acfr"
+
+
+def _builder():
+  """The draft's builder lives with the draft, outside the platform package."""
+  spec = importlib.util.spec_from_file_location(
+    "rs_acfr_build", ROOT / "scripts" / "build.py"
+  )
+  assert spec and spec.loader
+  module = importlib.util.module_from_spec(spec)
+  spec.loader.exec_module(module)
+  return module
+
+
+BUILDER = _builder()
 LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
 TREES = ("/calculation/net-position", "/calculation/activities")
 
@@ -178,11 +192,22 @@ def test_the_bridge_holds_parts_only(elements):
 )
 def test_a_gasb_concept_rolls_into_the_element_the_rules_name(gasb_name, element):
   """The rules are first match wins, so their order is part of the curation."""
-  assert bridge_target(gasb_name) == element
+  assert BUILDER.bridge_target(gasb_name) == element
+
+
+def test_the_builder_writes_what_is_checked_in(tmp_path):
+  """Without GASB's schema the builder writes the packages and the outline;
+  what it writes is what the repository holds."""
+  BUILDER.build(tmp_path, None)
+  for relative in (
+    "outline.md",
+    "packages/rs-acfr/v1/taxonomy.jsonld",
+    "packages/rs-acfr-presentation/v1/taxonomy.jsonld",
+    "packages/rs-acfr-calculations/v1/taxonomy.jsonld",
+  ):
+    assert (tmp_path / relative).read_text() == (ROOT / relative).read_text(), relative
 
 
 def test_every_rule_names_an_element(elements):
-  from robosystems.taxonomy.scripts.build_rs_acfr_draft import BRIDGE
-
-  for pattern, target in BRIDGE:
+  for pattern, target in BUILDER.BRIDGE:
     assert not target or f"rs-acfr:{target}" in elements, pattern

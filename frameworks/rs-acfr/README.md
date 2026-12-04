@@ -36,6 +36,7 @@ says what adds up to what, so each report's own lines derive the same subtotals.
 | `bridges/gasb-to-rs-acfr/v1/` | For each GASB concept that is a part of an element, the element it rolls into (`skos:broadMatch`) |
 | `outline.md` | The tree as plain text, generated: every element's name and label, indented under its total |
 | `draft/v1.json` | The manifest, parked |
+| `scripts/build.py` | The curation and the builder that writes everything above from it. It lives here, not in the platform package, because the platform does not read this framework |
 | `NOTICE` | What is taken from GASB's taxonomy, and what is not |
 
 ## Names
@@ -89,13 +90,13 @@ and the roll-up runs within one member.
 ## Changing it
 
 The curation is two tables in
-`robosystems/taxonomy/scripts/build_rs_acfr_draft.py`: the tree and the bridge
+`scripts/build.py`: the tree and the bridge
 rules. Edit them and run the script; it rewrites the packages. The bridge rules
 are first match wins, so their order matters; `tests/taxonomy/test_rs_acfr_draft.py`
 holds a set of known concept-to-element pairs.
 
 ```bash
-uv run python -m robosystems.taxonomy.scripts.build_rs_acfr_draft \
+uv run python frameworks/rs-acfr/scripts/build.py \
   --gasb-xsd /path/to/gasb-exposure-2026.xsd
 ```
 
