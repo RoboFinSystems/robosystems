@@ -16,8 +16,9 @@ catalog takes: an index, one small record per IRI, and the source files.
 A record sits at its IRI's path plus ``.json``, so the site finds it without a
 lookup. Only IRIs under ``https://robosystems.ai/`` get a record: an ``fac``
 concept is named on someone else's domain and is listed in its package alone.
-A framework in ``UNPUBLISHED_FRAMEWORKS`` is seeded but not published: ``cm``'s
-two posting-role concepts are read by nothing a customer sees.
+A framework in ``UNPUBLISHED_FRAMEWORKS`` is not published: ``cm`` is seeded,
+but its two posting-role concepts are read by nothing a customer sees, and
+``rs-acfr`` is a draft that is not seeded yet.
 
 ``digest`` hashes the whole output, so the Publish Docs workflow's vocabulary job skips the upload when
 nothing changed.
@@ -49,7 +50,7 @@ SITE = "https://robosystems.ai/"
 VOCAB = f"{SITE}vocab/"
 VOCAB_VERSION = "v1"
 DEFAULT_ASSET_BASE = "https://assets.robosystems.ai/vocabulary/"
-UNPUBLISHED_FRAMEWORKS = frozenset({"cm"})
+UNPUBLISHED_FRAMEWORKS = frozenset({"cm", "rs-acfr"})
 
 RS = Namespace(VOCAB)
 XBRLI = Namespace("http://www.xbrl.org/2003/instance#")

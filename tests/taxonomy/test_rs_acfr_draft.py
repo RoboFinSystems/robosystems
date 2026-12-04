@@ -49,6 +49,21 @@ def test_discovery_does_not_see_the_draft():
     ).exists()
 
 
+def test_the_draft_is_not_published():
+  """The vocabulary catalog publishes every package under frameworks/ unless
+  the framework is listed as unpublished."""
+  from robosystems.scripts.publish_vocabulary import UNPUBLISHED_FRAMEWORKS
+
+  assert "rs-acfr" in UNPUBLISHED_FRAMEWORKS
+
+
+def test_the_outline_names_every_concept(elements):
+  outline = (ROOT / "outline.md").read_text()
+  for qname, node in elements.items():
+    if node["elementType"] in {"concept", "member"}:
+      assert f"{qname.split(':')[1]}: " in outline, qname
+
+
 def test_every_element_is_labelled_and_typed(elements):
   for qname, node in elements.items():
     assert node[LABEL][0]["@value"], qname

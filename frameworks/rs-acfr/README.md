@@ -19,6 +19,8 @@ says what adds up to what, so each report's own lines derive the same subtotals.
   these packages.
 - The platform's package loader does not yet know the `rs-acfr` and `gasb`
   prefixes, so it reads no elements from these files.
+- The public vocabulary catalog does not publish it: `rs-acfr` is listed in
+  `UNPUBLISHED_FRAMEWORKS` in `robosystems/scripts/publish_vocabulary.py`.
 - Scope is the two government-wide statements. Fund statements, notes and
   required supplementary information are not covered.
 - The bridge is written against GASB's **2026 exposure draft** taxonomy. GASB
@@ -32,6 +34,7 @@ says what adds up to what, so each report's own lines derive the same subtotals.
 | `packages/rs-acfr-presentation/v1/` | The order of each statement, and each axis's member tree |
 | `packages/rs-acfr-calculations/v1/` | What adds up to what, and three identities that reach a total a second way |
 | `bridges/gasb-to-rs-acfr/v1/` | For each GASB concept, the element it rolls into (`skos:broadMatch`), or the element it is (`owl:equivalentClass`) |
+| `outline.md` | The tree as plain text, generated: every element's name and label, indented under its total |
 | `draft/v1.json` | The manifest, parked |
 
 ## How a report rolls up
@@ -68,6 +71,7 @@ repository. Without `--gasb-xsd` the bridge is left as it is.
 - Register the `rs-acfr` and `gasb` prefixes in the canonical context, here and
   in xbrlkit.
 - Move `draft/v1.json` to `v1.json` and write the seed migration.
+- Take `rs-acfr` off the unpublished list, so the catalog gives each element a page.
 - Let a received report extend the framework its graph pins. The importer
   extends `rs-gaap` today.
 - Confirm the terms GASB's taxonomy is published under, and add the notice
