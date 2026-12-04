@@ -243,6 +243,7 @@ class Report:
     stated: dict[str, float] = {}
     parts: dict[str, float] = defaultdict(float)
     has_parts: set[str] = set()
+    counted: dict[str, int] = defaultdict(int)  # lines added into each element
     decimals: list[int] = []
     loose_periods: set[str] = set()  # statements with a line no element holds
     coarse_at: set[str] = set()  # totals an own line was placed at directly
@@ -282,6 +283,7 @@ class Report:
         if place:
           parts[place[0]] += place[1] * fact.numeric_value
           has_parts.add(place[0])
+          counted[place[0]] += 1
         else:
           unmapped(fact.concept_qname)
         continue
@@ -327,11 +329,14 @@ class Report:
       element, sign = place
       parts[element] += sign * value
       has_parts.add(element)
+      counted[element] += 1
       if direct is None and framework.children.get(element):
         result.coarse.append(f"{qname} -> {element}")
         coarse_at.add(element)
 
-    tolerance = 2.5 * 10 ** (-result.decimals)
+    # A page that rounds each cell on its own misses a total by up to half a
+    # unit for each line added, so the allowance grows with the lines.
+    unit = 10 ** (-result.decimals)
     shown: dict[str, float | None] = {}
     adds: dict[str, float | None] = {}
 
@@ -357,12 +362,13 @@ class Report:
       known = [v for v in below if v is not None]
       has_below = element in has_parts or bool(known)
       total = parts.get(element, 0.0) + sum(known)
+      count = counted.get(element, 0) + len(known)
       if element in stated:
         adds[element] = shown[element] = stated[element]
         if (
           has_below
           and not uncertain(element)
-          and abs(stated[element] - total) > tolerance
+          and abs(stated[element] - total) > unit * max(2.5, 0.5 * (count + 1))
         ):
           result.differences[element] = stated[element] - total
       elif has_below:
