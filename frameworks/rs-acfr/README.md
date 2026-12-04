@@ -44,8 +44,8 @@ says what adds up to what, so each report's own lines derive the same subtotals.
 
 An element that GASB's taxonomy also has carries GASB's name, the way an
 `rs-gaap` element carries its `us-gaap` name: `rs-acfr:Assets` is `gasb:Assets`,
-`rs-acfr:IncomeTax` is `gasb:IncomeTax`. 36 of the elements are named this way,
-the reporting-entity axis and its members included, and the build refuses a
+`rs-acfr:IncomeTax` is `gasb:IncomeTax`. 36 of the concepts are named this way,
+as are the reporting-entity axis and its four members, and the build refuses a
 shared name whose period type or balance differs from GASB's. A report tagged
 with one of those names has stated the element, with no mapping.
 
@@ -55,9 +55,10 @@ element of each group, and the function axis's members. The bridge is only for
 the many-to-one case, a detailed GASB concept that is a part of a broader
 element (`gasb:MotorFuelTax` in `rs-acfr:MotorFuelAndTransportationTaxes`).
 
-Of GASB's 461 monetary concepts, 36 are elements, 223 are bridged, 48 are left
+Of GASB's 461 monetary concepts, 36 are elements, 223 are bridged, 52 are left
 out on purpose (gross amounts, allowances and accumulated depreciation, since
-the tree is net), and 154 have no rule, most of them fund-statement concepts
+the tree is net, and the totals GASB prints across two sections), and 150 have
+no rule, most of them fund-statement concepts
 outside this scope. The build prints the four counts.
 
 ## How a report rolls up

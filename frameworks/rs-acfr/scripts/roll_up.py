@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -73,6 +74,21 @@ COLUMNS = {
   "business": "BusinessTypeActivitiesMember",
   "component": "DiscretelyPresentedComponentUnitsMember",
 }
+
+
+def _bridge_rules():
+  """The builder beside this script: its rules say which GASB concepts are
+  left out of the tree on purpose."""
+  spec = importlib.util.spec_from_file_location(
+    "rs_acfr_build", Path(__file__).with_name("build.py")
+  )
+  assert spec and spec.loader
+  module = importlib.util.module_from_spec(spec)
+  spec.loader.exec_module(module)
+  return module.bridge_target
+
+
+bridge_target = _bridge_rules()
 
 
 def _local(qname: str) -> str:
@@ -153,6 +169,11 @@ class RollUp:
   # elements left blank because lines that may belong to them are not placed
   withheld: list[str] = field(default_factory=list)
   other_axes: int = 0  # facts on an axis the roll-up does not read
+  # GASB lines the tree leaves out on purpose: gross amounts, allowances,
+  # accumulated depreciation, and totals across two sections
+  left_out: list[str] = field(default_factory=list)
+  # element -> what the lines placed in it add to, and those lines
+  placed_in: dict[str, tuple[float, list[str]]] = field(default_factory=dict)
   decimals: int = 0
   unit_id: str | None = None
 
@@ -244,6 +265,7 @@ class Report:
     parts: dict[str, float] = defaultdict(float)
     has_parts: set[str] = set()
     counted: dict[str, int] = defaultdict(int)  # lines added into each element
+    names: dict[str, list[str]] = defaultdict(list)
     decimals: list[int] = []
     loose_periods: set[str] = set()  # statements with a line no element holds
     coarse_at: set[str] = set()  # totals an own line was placed at directly
@@ -284,8 +306,17 @@ class Report:
           parts[place[0]] += place[1] * fact.numeric_value
           has_parts.add(place[0])
           counted[place[0]] += 1
+          names[place[0]].append(fact.concept_qname)
         else:
           unmapped(fact.concept_qname)
+        continue
+      concept = self.model.concepts.get(fact.concept_qname)
+      if (
+        concept is not None
+        and _same_namespace(concept.namespace, GASB_NS)
+        and bridge_target(concept.name) == ""
+      ):
+        result.left_out.append(fact.concept_qname)
         continue
       lines[fact.concept_qname] = fact.numeric_value
     result.decimals = min(decimals, default=0)
@@ -330,6 +361,7 @@ class Report:
       parts[element] += sign * value
       has_parts.add(element)
       counted[element] += 1
+      names[element].append(qname)
       if direct is None and framework.children.get(element):
         result.coarse.append(f"{qname} -> {element}")
         coarse_at.add(element)
@@ -371,6 +403,15 @@ class Report:
           and abs(stated[element] - total) > unit * max(2.5, 0.5 * (count + 1))
         ):
           result.differences[element] = stated[element] - total
+          below_names = [
+            framework.label(kid)
+            for kid in framework.children.get(element, [])
+            if adds.get(kid) is not None
+          ]
+          result.placed_in[element] = (
+            total,
+            sorted(set(names.get(element, []))) + below_names,
+          )
       elif has_below:
         adds[element] = total
         if uncertain(element):
@@ -576,9 +617,12 @@ def main() -> None:
       f"{len(result.derived)} derived."
     )
     for element, gap in result.differences.items():
+      total, lines = result.placed_in[element]
       notes.append(
-        f"  stated {framework.label(element)!r} differs from its lines "
-        f"by {gap / args.scale:,.1f}"
+        f"  stated {framework.label(element)!r} is "
+        f"{result.value[element] / args.scale:,.1f}; what is placed in it adds to "
+        f"{total / args.scale:,.1f}, a difference of {gap / args.scale:,.1f} "
+        f"({', '.join(lines[:8])}{', ...' if len(lines) > 8 else ''})"
       )
     if result.unmapped:
       notes.append("  no element holds: " + ", ".join(result.unmapped))
@@ -589,8 +633,16 @@ def main() -> None:
         "  left blank, because lines that may belong to them are not placed: "
         + ", ".join(framework.label(name) for name in result.withheld)
       )
+    if result.left_out:
+      notes.append(
+        "  left out on purpose (gross, allowance or a total across sections): "
+        + ", ".join(sorted(set(result.left_out)))
+      )
     if result.other_axes:
-      notes.append(f"  {result.other_axes} facts on other axes were not read")
+      notes.append(
+        f"  {result.other_axes} values by function were not read "
+        "(the roll-up does not use the function axis yet)"
+      )
     if args.write:
       out_dir = args.out_dir or path.parent
       out_dir.mkdir(parents=True, exist_ok=True)

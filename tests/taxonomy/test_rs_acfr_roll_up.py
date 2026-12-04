@@ -176,6 +176,9 @@ def test_a_stated_total_that_differs_from_its_lines_is_reported_not_changed():
   )
   assert result.value["Assets"] == 900_000.0
   assert result.differences == {"Assets": 900_000.0 - 100_500.0}
+  total, lines = result.placed_in["Assets"]
+  assert total == 100_500.0
+  assert lines == ["Cash, cash equivalents and investments", "Receivables, net"]
 
 
 def test_an_own_line_is_a_part_of_the_element_the_report_puts_it_under():
@@ -248,6 +251,24 @@ def test_a_printed_subtotal_and_its_lines_are_not_counted_twice():
   result = _roll(model)
   assert result.value["CashCashEquivalentsAndInvestments"] == 400.0
   assert result.differences == {}
+
+
+def test_a_total_across_two_sections_is_left_out_not_unplaced():
+  """GASB has a line for assets and deferred outflows together. No element is
+  that total, and it must not blank the statement the way an unknown line does."""
+  result = _roll(
+    _report(
+      {
+        "gasb:Assets": 400.0,
+        "gasb:Cash": 100.0,
+        "gasb:Investments": 300.0,
+        "gasb:AssetsAndDeferredOutflowsOfResources": 400.0,
+      }
+    )
+  )
+  assert result.left_out == ["gasb:AssetsAndDeferredOutflowsOfResources"]
+  assert result.unmapped == [] and result.withheld == []
+  assert result.value["CashCashEquivalentsAndInvestments"] == 400.0
 
 
 @pytest.mark.parametrize("column", ["governmental", "business"])

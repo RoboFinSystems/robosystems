@@ -72,11 +72,15 @@ def test_the_draft_is_not_published():
   assert "rs-acfr" in UNPUBLISHED_FRAMEWORKS
 
 
-def test_the_outline_names_every_concept(elements):
+def test_the_outline_names_every_concept_as_it_is_cited(elements):
+  """With GASB's prefix where GASB has the element, and ours otherwise."""
   outline = (ROOT / "outline.md").read_text()
   for qname, node in elements.items():
     if node["elementType"] in {"concept", "member"}:
-      assert f"{qname.split(':')[1]}: " in outline, qname
+      name = qname.split(":")[1]
+      prefix = "gasb" if name in BUILDER.GASB_NAMED else "rs-acfr"
+      assert f"{prefix}:{name}: " in outline, qname
+  assert {q.split(":")[1] for q in elements} >= BUILDER.GASB_NAMED
 
 
 def test_every_element_is_labelled_and_typed(elements):
@@ -186,6 +190,9 @@ def test_the_bridge_holds_parts_only(elements):
     # the tree is net, so a gross amount or an allowance is left out on purpose
     ("BuildingsGross", ""),
     ("BuildingsAccumulatedDepreciation", ""),
+    # so is a total GASB prints across two of its sections
+    ("AssetsAndDeferredOutflowsOfResources", ""),
+    ("LiabilitiesAndDeferredInflowsOfResourcesNetPosition", ""),
     # and a concept no rule names is reported as unmatched, not guessed
     ("DebtServiceExpenditures", None),
   ],
