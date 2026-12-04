@@ -67,6 +67,21 @@ def test_a_term_says_what_it_is_and_which_part_it_belongs_to() -> None:
   }
 
 
+def test_a_term_names_what_it_stands_for_outside_the_vocabulary() -> None:
+  terse = _record("vocab/terseLabel.json")
+  assert terse["see_also"] == ["http://www.xbrl.org/2003/role/terseLabel"]
+  assert terse["subproperty_of"] == []
+
+  negated_total = _record("vocab/negatedTotal.json")
+  assert negated_total["see_also"] == ["http://xbrl.us/us-gaap/role/label/negatedTotal"]
+
+  replaces = _record("vocab/replaces.json")
+  assert replaces["subproperty_of"] == ["dcterms:replaces"]
+
+  assert _record("vocab/InformationBlock.json")["derived_from"]
+  assert _record("vocab/calendarYear.json")["see_also"] == []
+
+
 def test_the_ontology_files_are_published_as_kept() -> None:
   for name in pv.ONTOLOGY_FILES:
     source = (FRAMEWORKS / "ontology" / "v1" / name).read_bytes()

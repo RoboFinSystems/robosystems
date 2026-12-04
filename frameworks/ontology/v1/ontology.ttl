@@ -9,6 +9,8 @@
 @prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
 @prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+# Sections of the XBRL 2.1 specification, as cited by rdfs:seeAlso below.
+@prefix xbrl21:  <https://www.xbrl.org/Specification/XBRL-2.1/REC-2003-12-31/XBRL-2.1-REC-2003-12-31+corrected-errata-2013-02-20.html#_> .
 
 #################################################################
 # The RoboSystems vocabulary: every class and property under
@@ -31,6 +33,15 @@
 # a domain or range where a term has exactly one. A term used on
 # several kinds of node says so in its comment instead. There are no
 # OWL axioms here and nothing is meant to be reasoned over.
+#
+# Where a term comes from outside this vocabulary, its declaration
+# says so in a form a program can follow:
+#   rdfs:seeAlso        what it stands for in a standard: an XBRL label
+#                       or arc role, a section of an XBRL specification,
+#                       an SEC dei or XBRL GL element
+#   dcterms:source      the work it was derived from: the Seattle Method,
+#                       the FASB meta model, McCarthy's REA model
+#   rdfs:subPropertyOf  a standard property it narrows (Dublin Core)
 #
 # Four parts, in the order a number travels:
 #   1. Taxonomy   elements, structures, arcs: framework packages, and
@@ -58,35 +69,43 @@
 
 rs:Element a rdfs:Class ;
   rdfs:label "Element" ;
-  rdfs:comment "A taxonomy element, addressed by QName: a concept that facts report, or an abstract, axis, member or hypercube that arranges them. A chart-of-accounts line is an element too. Its balance and period type are xbrli:balance and xbrli:periodType." .
+  rdfs:comment "A taxonomy element, addressed by QName: a concept that facts report, or an abstract, axis, member or hypercube that arranges them. A chart-of-accounts line is an element too. Its balance and period type are xbrli:balance and xbrli:periodType." ;
+  rdfs:seeAlso xbrl21:5.1.1 .
 
 rs:Structure a rdfs:Class ;
   rdfs:label "Structure" ;
-  rdfs:comment "One network of arcs under one extended link role: a statement, a note, a disclosure table. A report section is a structure." .
+  rdfs:comment "One network of arcs under one extended link role: a statement, a note, a disclosure table. A report section is a structure." ;
+  rdfs:seeAlso xbrl21:5.1.3 .
 
 rs:RollUp a rdfs:Class ;
   rdfs:subClassOf rs:Structure ;
   rdfs:label "Roll Up" ;
-  rdfs:comment "A structure with calculation arcs: its components sum to their totals." .
+  rdfs:comment "A structure with calculation arcs: its components sum to their totals." ;
+  rdfs:seeAlso xbrl21:5.2.5.2 ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/objects/22.RollUp.pdf> .
 
 rs:RollForward a rdfs:Class ;
   rdfs:subClassOf rs:Structure ;
   rdfs:label "Roll Forward" ;
-  rdfs:comment "A movement structure: an opening balance plus the period's changes equals the closing balance, as in the statement of changes in equity." .
+  rdfs:comment "A movement structure: an opening balance plus the period's changes equals the closing balance, as in the statement of changes in equity." ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/objects/23.RollForward.pdf> .
 
 rs:Hierarchy a rdfs:Class ;
   rdfs:subClassOf rs:Structure ;
   rdfs:label "Hierarchy" ;
-  rdfs:comment "A structure with order and indentation and no calculation." .
+  rdfs:comment "A structure with order and indentation and no calculation." ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/arcrole/parent-child> , xbrl21:5.2.4.2 .
 
 rs:Association a rdfs:Class ;
   rdfs:label "Association" ;
-  rdfs:comment "One arc between two elements, written as a node of its own so that it can carry a weight, an order and a preferred label. Its ends are xlink:from and xlink:to, its arc role xlink:arcrole, its weight link:weight and its order link:order." .
+  rdfs:comment "One arc between two elements, written as a node of its own so that it can carry a weight, an order and a preferred label. Its ends are xlink:from and xlink:to, its arc role xlink:arcrole, its weight link:weight and its order link:order." ;
+  rdfs:seeAlso xbrl21:3.5.3.9 .
 
 rs:RollUpRelationship a rdfs:Class ;
   rdfs:subClassOf rs:Association ;
   rdfs:label "Roll Up Relationship" ;
-  rdfs:comment "A calculation arc: a component that rolls up into its total with a signed weight." .
+  rdfs:comment "A calculation arc: a component that rolls up into its total with a signed weight." ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/arcrole/summation-item> , xbrl21:5.2.5.2 .
 
 rs:hasAssociation a rdf:Property ;
   rdfs:label "has association" ;
@@ -106,17 +125,20 @@ rs:preferredLabel a rdf:Property ;
 rs:preferredLabelRole a rdf:Property ;
   rdfs:label "preferred label role" ;
   rdfs:comment "The XBRL label role URI the row asks for. A negated role also says the value is shown with its sign reversed." ;
-  rdfs:domain rs:Association ; rdfs:range xsd:string .
+  rdfs:domain rs:Association ; rdfs:range xsd:string ;
+  rdfs:seeAlso xbrl21:5.2.4.2.1 .
 
 rs:targetRole a rdf:Property ;
   rdfs:label "target role" ;
   rdfs:comment "On a dimensional arc, the extended link role in which the next hop of the hypercube's wiring is found (xbrldt:targetRole)." ;
-  rdfs:domain rs:Association ; rdfs:range xsd:string .
+  rdfs:domain rs:Association ; rdfs:range xsd:string ;
+  rdfs:seeAlso <https://www.xbrl.org/specification/dimensions/rec-2012-01-25/dimensions-rec-2006-09-18+corrected-errata-2012-01-25-clean.html#sec-constraints-on-xbrldt-targetRole> .
 
 rs:roleUri a rdf:Property ;
   rdfs:label "role URI" ;
   rdfs:comment "The extended link role URI that names the structure." ;
-  rdfs:range xsd:string .
+  rdfs:range xsd:string ;
+  rdfs:seeAlso xbrl21:5.1.3 .
 
 rs:structureName a rdf:Property ;
   rdfs:label "structure name" ;
@@ -136,7 +158,8 @@ rs:blockType a rdf:Property ;
 rs:conceptArrangementPattern a rdf:Property ;
   rdfs:label "concept arrangement pattern" ;
   rdfs:comment "How the structure's concepts relate, in the Seattle Method's terms: set, roll_up, roll_forward, arithmetic, level1_textblock." ;
-  rdfs:range xsd:string .
+  rdfs:range xsd:string ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/objects/12.InformationObjects.pdf> .
 
 rs:internalId a rdf:Property ;
   rdfs:label "internal id" ;
@@ -156,7 +179,8 @@ rs:itemType a rdf:Property ;
 rs:dataType a rdf:Property ;
   rdfs:label "data type" ;
   rdfs:comment "The type the taxonomy declares for the element (monetaryItemType, textBlockItemType), beside the value domain rs:itemType buckets it into." ;
-  rdfs:domain rs:Element ; rdfs:range xsd:string .
+  rdfs:domain rs:Element ; rdfs:range xsd:string ;
+  rdfs:seeAlso xbrl21:5.1.1 .
 
 rs:baseType a rdf:Property ;
   rdfs:label "base type" ;
@@ -166,7 +190,8 @@ rs:baseType a rdf:Property ;
 rs:abstract a rdf:Property ;
   rdfs:label "abstract" ;
   rdfs:comment "True when the element groups others and is never reported with a value." ;
-  rdfs:range xsd:boolean .
+  rdfs:range xsd:boolean ;
+  rdfs:seeAlso xbrl21:5.1.1 .
 
 rs:monetary a rdf:Property ;
   rdfs:label "monetary" ;
@@ -176,11 +201,13 @@ rs:monetary a rdf:Property ;
 rs:nillable a rdf:Property ;
   rdfs:label "nillable" ;
   rdfs:comment "True when the taxonomy lets the element be reported as nil." ;
-  rdfs:domain rs:Element ; rdfs:range xsd:boolean .
+  rdfs:domain rs:Element ; rdfs:range xsd:boolean ;
+  rdfs:seeAlso xbrl21:5.1.1 .
 
 rs:substitutionGroup a rdf:Property ;
   rdfs:label "substitution group" ;
-  rdfs:comment "The XBRL substitution group the element is declared in (xbrli:item, xbrldt:dimensionItem, xbrldt:hypercubeItem)." .
+  rdfs:comment "The XBRL substitution group the element is declared in (xbrli:item, xbrldt:dimensionItem, xbrldt:hypercubeItem)." ;
+  rdfs:seeAlso xbrl21:5.1.1 .
 
 rs:source a rdf:Property ;
   rdfs:label "source" ;
@@ -194,44 +221,45 @@ rs:source a rdf:Property ;
 rs:standardLabel a rdf:Property ;
   rdfs:label "standard label" ;
   rdfs:comment "The element's label in the XBRL standard role, in the language it was written in." ;
-  rdfs:domain rs:Element ; rdfs:range rdf:langString .
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/label> .
 
-rs:terseLabel a rdf:Property ; rdfs:label "terse label" ; rdfs:comment "The element's label in the XBRL terseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:verboseLabel a rdf:Property ; rdfs:label "verbose label" ; rdfs:comment "The element's label in the XBRL verboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:totalLabel a rdf:Property ; rdfs:label "total label" ; rdfs:comment "The element's label in the XBRL totalLabel role, used where it stands as a total." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:netLabel a rdf:Property ; rdfs:label "net label" ; rdfs:comment "The element's label in the XBRL netLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:periodStartLabel a rdf:Property ; rdfs:label "period start label" ; rdfs:comment "The element's label in the XBRL periodStartLabel role: the opening balance of a roll forward." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:periodEndLabel a rdf:Property ; rdfs:label "period end label" ; rdfs:comment "The element's label in the XBRL periodEndLabel role: the closing balance of a roll forward." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:restatedLabel a rdf:Property ; rdfs:label "restated label" ; rdfs:comment "The element's label in the XBRL restatedLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:deprecatedLabel a rdf:Property ; rdfs:label "deprecated label" ; rdfs:comment "The element's label in the deprecatedLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:deprecatedDateLabel a rdf:Property ; rdfs:label "deprecated date label" ; rdfs:comment "The element's label in the deprecatedDateLabel role: the date the taxonomy deprecated it." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:positiveLabel a rdf:Property ; rdfs:label "positive label" ; rdfs:comment "The element's label in the XBRL positiveLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:positiveTerseLabel a rdf:Property ; rdfs:label "positive terse label" ; rdfs:comment "The element's label in the XBRL positiveTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:positiveVerboseLabel a rdf:Property ; rdfs:label "positive verbose label" ; rdfs:comment "The element's label in the XBRL positiveVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:positivePeriodStartLabel a rdf:Property ; rdfs:label "positive period start label" ; rdfs:comment "The element's label in the positivePeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:positivePeriodStartTotalLabel a rdf:Property ; rdfs:label "positive period start total label" ; rdfs:comment "The element's label in the positivePeriodStartTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:positivePeriodEndLabel a rdf:Property ; rdfs:label "positive period end label" ; rdfs:comment "The element's label in the positivePeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:positivePeriodEndTotalLabel a rdf:Property ; rdfs:label "positive period end total label" ; rdfs:comment "The element's label in the positivePeriodEndTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negativeLabel a rdf:Property ; rdfs:label "negative label" ; rdfs:comment "The element's label in the XBRL negativeLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negativeTerseLabel a rdf:Property ; rdfs:label "negative terse label" ; rdfs:comment "The element's label in the XBRL negativeTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negativeVerboseLabel a rdf:Property ; rdfs:label "negative verbose label" ; rdfs:comment "The element's label in the XBRL negativeVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negativePeriodStartLabel a rdf:Property ; rdfs:label "negative period start label" ; rdfs:comment "The element's label in the negativePeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negativePeriodStartTotalLabel a rdf:Property ; rdfs:label "negative period start total label" ; rdfs:comment "The element's label in the negativePeriodStartTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negativePeriodEndLabel a rdf:Property ; rdfs:label "negative period end label" ; rdfs:comment "The element's label in the negativePeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negativePeriodEndTotalLabel a rdf:Property ; rdfs:label "negative period end total label" ; rdfs:comment "The element's label in the negativePeriodEndTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:zeroLabel a rdf:Property ; rdfs:label "zero label" ; rdfs:comment "The element's label in the XBRL zeroLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:zeroTerseLabel a rdf:Property ; rdfs:label "zero terse label" ; rdfs:comment "The element's label in the XBRL zeroTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:zeroVerboseLabel a rdf:Property ; rdfs:label "zero verbose label" ; rdfs:comment "The element's label in the XBRL zeroVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedLabel a rdf:Property ; rdfs:label "negated label" ; rdfs:comment "The element's label in the negatedLabel role: the wording used where the value is shown with its sign reversed." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedTerseLabel a rdf:Property ; rdfs:label "negated terse label" ; rdfs:comment "The element's label in the negatedTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedTotalLabel a rdf:Property ; rdfs:label "negated total label" ; rdfs:comment "The element's label in the negatedTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedNetLabel a rdf:Property ; rdfs:label "negated net label" ; rdfs:comment "The element's label in the negatedNetLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedPeriodStartLabel a rdf:Property ; rdfs:label "negated period start label" ; rdfs:comment "The element's label in the negatedPeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedPeriodEndLabel a rdf:Property ; rdfs:label "negated period end label" ; rdfs:comment "The element's label in the negatedPeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negated a rdf:Property ; rdfs:label "negated" ; rdfs:comment "The element's label in the older US role named negated, which later taxonomies call negatedLabel." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedTotal a rdf:Property ; rdfs:label "negated total" ; rdfs:comment "The element's label in the older US role named negatedTotal." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedPeriodStart a rdf:Property ; rdfs:label "negated period start" ; rdfs:comment "The element's label in the older US role named negatedPeriodStart." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
-rs:negatedPeriodEnd a rdf:Property ; rdfs:label "negated period end" ; rdfs:comment "The element's label in the older US role named negatedPeriodEnd." ; rdfs:domain rs:Element ; rdfs:range rdf:langString .
+rs:terseLabel a rdf:Property ; rdfs:label "terse label" ; rdfs:comment "The element's label in the XBRL terseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/terseLabel> .
+rs:verboseLabel a rdf:Property ; rdfs:label "verbose label" ; rdfs:comment "The element's label in the XBRL verboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/verboseLabel> .
+rs:totalLabel a rdf:Property ; rdfs:label "total label" ; rdfs:comment "The element's label in the XBRL totalLabel role, used where it stands as a total." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/totalLabel> .
+rs:netLabel a rdf:Property ; rdfs:label "net label" ; rdfs:comment "The element's label in the XBRL netLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/netLabel> .
+rs:periodStartLabel a rdf:Property ; rdfs:label "period start label" ; rdfs:comment "The element's label in the XBRL periodStartLabel role: the opening balance of a roll forward." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/periodStartLabel> .
+rs:periodEndLabel a rdf:Property ; rdfs:label "period end label" ; rdfs:comment "The element's label in the XBRL periodEndLabel role: the closing balance of a roll forward." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/periodEndLabel> .
+rs:restatedLabel a rdf:Property ; rdfs:label "restated label" ; rdfs:comment "The element's label in the XBRL restatedLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2006/role/restatedLabel> .
+rs:deprecatedLabel a rdf:Property ; rdfs:label "deprecated label" ; rdfs:comment "The element's label in the deprecatedLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/deprecatedLabel> .
+rs:deprecatedDateLabel a rdf:Property ; rdfs:label "deprecated date label" ; rdfs:comment "The element's label in the deprecatedDateLabel role: the date the taxonomy deprecated it." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/deprecatedDateLabel> .
+rs:positiveLabel a rdf:Property ; rdfs:label "positive label" ; rdfs:comment "The element's label in the XBRL positiveLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveLabel> .
+rs:positiveTerseLabel a rdf:Property ; rdfs:label "positive terse label" ; rdfs:comment "The element's label in the XBRL positiveTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveTerseLabel> .
+rs:positiveVerboseLabel a rdf:Property ; rdfs:label "positive verbose label" ; rdfs:comment "The element's label in the XBRL positiveVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveVerboseLabel> .
+rs:positivePeriodStartLabel a rdf:Property ; rdfs:label "positive period start label" ; rdfs:comment "The element's label in the positivePeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodStartLabel> .
+rs:positivePeriodStartTotalLabel a rdf:Property ; rdfs:label "positive period start total label" ; rdfs:comment "The element's label in the positivePeriodStartTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodStartTotalLabel> .
+rs:positivePeriodEndLabel a rdf:Property ; rdfs:label "positive period end label" ; rdfs:comment "The element's label in the positivePeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodEndLabel> .
+rs:positivePeriodEndTotalLabel a rdf:Property ; rdfs:label "positive period end total label" ; rdfs:comment "The element's label in the positivePeriodEndTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodEndTotalLabel> .
+rs:negativeLabel a rdf:Property ; rdfs:label "negative label" ; rdfs:comment "The element's label in the XBRL negativeLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeLabel> .
+rs:negativeTerseLabel a rdf:Property ; rdfs:label "negative terse label" ; rdfs:comment "The element's label in the XBRL negativeTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeTerseLabel> .
+rs:negativeVerboseLabel a rdf:Property ; rdfs:label "negative verbose label" ; rdfs:comment "The element's label in the XBRL negativeVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeVerboseLabel> .
+rs:negativePeriodStartLabel a rdf:Property ; rdfs:label "negative period start label" ; rdfs:comment "The element's label in the negativePeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodStartLabel> .
+rs:negativePeriodStartTotalLabel a rdf:Property ; rdfs:label "negative period start total label" ; rdfs:comment "The element's label in the negativePeriodStartTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodStartTotalLabel> .
+rs:negativePeriodEndLabel a rdf:Property ; rdfs:label "negative period end label" ; rdfs:comment "The element's label in the negativePeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodEndLabel> .
+rs:negativePeriodEndTotalLabel a rdf:Property ; rdfs:label "negative period end total label" ; rdfs:comment "The element's label in the negativePeriodEndTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodEndTotalLabel> .
+rs:zeroLabel a rdf:Property ; rdfs:label "zero label" ; rdfs:comment "The element's label in the XBRL zeroLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroLabel> .
+rs:zeroTerseLabel a rdf:Property ; rdfs:label "zero terse label" ; rdfs:comment "The element's label in the XBRL zeroTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroTerseLabel> .
+rs:zeroVerboseLabel a rdf:Property ; rdfs:label "zero verbose label" ; rdfs:comment "The element's label in the XBRL zeroVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroVerboseLabel> .
+rs:negatedLabel a rdf:Property ; rdfs:label "negated label" ; rdfs:comment "The element's label in the negatedLabel role: the wording used where the value is shown with its sign reversed." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedLabel> .
+rs:negatedTerseLabel a rdf:Property ; rdfs:label "negated terse label" ; rdfs:comment "The element's label in the negatedTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedTerseLabel> .
+rs:negatedTotalLabel a rdf:Property ; rdfs:label "negated total label" ; rdfs:comment "The element's label in the negatedTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedTotalLabel> .
+rs:negatedNetLabel a rdf:Property ; rdfs:label "negated net label" ; rdfs:comment "The element's label in the negatedNetLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedNetLabel> .
+rs:negatedPeriodStartLabel a rdf:Property ; rdfs:label "negated period start label" ; rdfs:comment "The element's label in the negatedPeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedPeriodStartLabel> .
+rs:negatedPeriodEndLabel a rdf:Property ; rdfs:label "negated period end label" ; rdfs:comment "The element's label in the negatedPeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedPeriodEndLabel> .
+rs:negated a rdf:Property ; rdfs:label "negated" ; rdfs:comment "The element's label in the older US role named negated, which later taxonomies call negatedLabel." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negated> .
+rs:negatedTotal a rdf:Property ; rdfs:label "negated total" ; rdfs:comment "The element's label in the older US role named negatedTotal." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedTotal> .
+rs:negatedPeriodStart a rdf:Property ; rdfs:label "negated period start" ; rdfs:comment "The element's label in the older US role named negatedPeriodStart." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedPeriodStart> .
+rs:negatedPeriodEnd a rdf:Property ; rdfs:label "negated period end" ; rdfs:comment "The element's label in the older US role named negatedPeriodEnd." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedPeriodEnd> .
 
 
 #################################################################
@@ -260,7 +288,8 @@ rs:deprecated a rdf:Property ;
 
 rs:replacedBy a rdf:Property ;
   rdfs:label "replaced by" ;
-  rdfs:comment "The element to use in place of a deprecated one." .
+  rdfs:comment "The element to use in place of a deprecated one." ;
+  rdfs:subPropertyOf dcterms:isReplacedBy .
 
 rs:secType a rdf:Property ;
   rdfs:label "SEC type" ;
@@ -299,7 +328,8 @@ rs:citation a rdf:Property ;
 
 rs:Trait a rdfs:Class ;
   rdfs:label "Trait" ;
-  rdfs:comment "One value in a trait category, such as asset under elementsOfFinancialStatements or current under liquidity. Elements are classified by pointing at traits." .
+  rdfs:comment "One value in a trait category, such as asset under elementsOfFinancialStatements or current under liquidity. Elements are classified by pointing at traits." ;
+  dcterms:source <https://xbrl.fasb.org/us-gaap/2026/meta/us-gaap-metaModel-2026.xsd> .
 
 rs:hasTrait a rdf:Property ;
   rdfs:label "has trait" ;
@@ -322,23 +352,28 @@ rs:identifier a rdf:Property ;
 
 rs:financialReportRequiresDisclosure a rdf:Property ;
   rdfs:label "financial report requires disclosure" ;
-  rdfs:comment "A disclosure a financial report of this kind must contain." .
+  rdfs:comment "A disclosure a financial report of this kind must contain." ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:financialReportPossibleDisclosure a rdf:Property ;
   rdfs:label "financial report possible disclosure" ;
-  rdfs:comment "A disclosure a financial report of this kind may contain." .
+  rdfs:comment "A disclosure a financial report of this kind may contain." ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:reportedDisclosureRequiresDisclosure a rdf:Property ;
   rdfs:label "reported disclosure requires disclosure" ;
-  rdfs:comment "A disclosure that must be present whenever this one is reported." .
+  rdfs:comment "A disclosure that must be present whenever this one is reported." ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:reportingStyleComposesDisclosure a rdf:Property ;
   rdfs:label "reporting style composes disclosure" ;
-  rdfs:comment "A disclosure a reporting style is made of." .
+  rdfs:comment "A disclosure a reporting style is made of." ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:conceptArrangementPatternRequiresConcept a rdf:Property ;
   rdfs:label "concept arrangement pattern requires concept" ;
-  rdfs:comment "A concept a disclosure's arrangement pattern must contain, such as the total of a roll up." .
+  rdfs:comment "A concept a disclosure's arrangement pattern must contain, such as the total of a roll up." ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 # Reporting styles: which networks make up the statements for one kind
 # of reporter.
@@ -346,11 +381,13 @@ rs:conceptArrangementPatternRequiresConcept a rdf:Property ;
 rs:reportingStyleCode a rdf:Property ;
   rdfs:label "reporting style code" ;
   rdfs:comment "The style's code, composed from its choice for each statement (for example BSC-CORP-IS02-CF1)." ;
-  rdfs:range xsd:string .
+  rdfs:range xsd:string ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:reportingStyleNetworks a rdf:Property ;
   rdfs:label "reporting style networks" ;
-  rdfs:comment "One of the style's statements: a node pairing rs:statementType with rs:networkRoleUri." .
+  rdfs:comment "One of the style's statements: a node pairing rs:statementType with rs:networkRoleUri." ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:statementType a rdf:Property ;
   rdfs:label "statement type" ;
@@ -372,7 +409,8 @@ rs:retainedEarningsConcept a rdf:Property ;
 rs:ruleCategory a rdf:Property ;
   rdfs:label "rule category" ;
   rdfs:comment "The family the rule belongs to, such as FundamentalAccountingConceptRelation." ;
-  rdfs:range xsd:string .
+  rdfs:range xsd:string ;
+  dcterms:source <http://www.xbrlsite.com/2016/fac/v3/Documentation/> .
 
 rs:rulePattern a rdf:Property ;
   rdfs:label "rule pattern" ;
@@ -445,7 +483,8 @@ rs:account a rdf:Property ;
 rs:code a rdf:Property ;
   rdfs:label "code" ;
   rdfs:comment "An account's code in its chart, such as 1000." ;
-  rdfs:range xsd:string .
+  rdfs:range xsd:string ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_accountMainID> .
 
 rs:subClassification a rdf:Property ;
   rdfs:label "sub-classification" ;
@@ -486,23 +525,28 @@ rs:LiveSnapshot a rdfs:Class ;
 
 rs:Entity a rdfs:Class ;
   rdfs:label "Entity" ;
-  rdfs:comment "The reporting entity: who the report is about." .
+  rdfs:comment "The reporting entity: who the report is about." ;
+  rdfs:seeAlso xbrl21:4.7.3 .
 
 rs:Fact a rdfs:Class ;
   rdfs:label "Fact" ;
-  rdfs:comment "One reported value. It points at its element, period, entity, unit and dimensions directly; there is no XBRL context node." .
+  rdfs:comment "One reported value. It points at its element, period, entity, unit and dimensions directly; there is no XBRL context node." ;
+  rdfs:seeAlso xbrl21:4.6 .
 
 rs:Period a rdfs:Class ;
   rdfs:label "Period" ;
-  rdfs:comment "The instant or the span of time a fact is about. Its dates are xbrli:instant, or xbrli:startDate and xbrli:endDate." .
+  rdfs:comment "The instant or the span of time a fact is about. Its dates are xbrli:instant, or xbrli:startDate and xbrli:endDate." ;
+  rdfs:seeAlso xbrl21:4.7.2 .
 
 rs:Unit a rdfs:Class ;
   rdfs:label "Unit" ;
-  rdfs:comment "What a numeric fact is measured in. Its measure is xbrli:measure." .
+  rdfs:comment "What a numeric fact is measured in. Its measure is xbrli:measure." ;
+  rdfs:seeAlso xbrl21:4.8 .
 
 rs:Dimension a rdfs:Class ;
   rdfs:label "Dimension" ;
-  rdfs:comment "One axis and member, or one axis and typed value, that qualifies a fact." .
+  rdfs:comment "One axis and member, or one axis and typed value, that qualifies a fact." ;
+  rdfs:seeAlso <https://www.xbrl.org/specification/dimensions/rec-2012-01-25/dimensions-rec-2006-09-18+corrected-errata-2012-01-25-clean.html> .
 
 rs:FactSet a rdfs:Class ;
   rdfs:label "Fact Set" ;
@@ -510,7 +554,8 @@ rs:FactSet a rdfs:Class ;
 
 rs:InformationBlock a rdfs:Class ;
   rdfs:label "Information Block" ;
-  rdfs:comment "One section of a report as a unit: a structure together with the fact set that fills it." .
+  rdfs:comment "One section of a report as a unit: a structure together with the fact set that fills it." ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/objects/12.InformationObjects.pdf> .
 
 rs:entity a rdf:Property ;
   rdfs:label "entity" ;
@@ -569,7 +614,8 @@ rs:contentType a rdf:Property ;
 rs:decimals a rdf:Property ;
   rdfs:label "decimals" ;
   rdfs:comment "The precision a numeric fact was reported to, as XBRL's decimals attribute states it." ;
-  rdfs:domain rs:Fact .
+  rdfs:domain rs:Fact ;
+  rdfs:seeAlso xbrl21:4.6.5 .
 
 rs:isNil a rdf:Property ;
   rdfs:label "is nil" ;
@@ -618,27 +664,32 @@ rs:durationType a rdf:Property ;
 rs:axis a rdf:Property ;
   rdfs:label "axis" ;
   rdfs:comment "The axis element of a dimension." ;
-  rdfs:domain rs:Dimension ; rdfs:range rs:Element .
+  rdfs:domain rs:Dimension ; rdfs:range rs:Element ;
+  rdfs:seeAlso <https://www.xbrl.org/specification/dimensions/rec-2012-01-25/dimensions-rec-2006-09-18+corrected-errata-2012-01-25-clean.html#sec-the-xbrldi-explicitMember-element> .
 
 rs:member a rdf:Property ;
   rdfs:label "member" ;
   rdfs:comment "The member element of an explicit dimension." ;
-  rdfs:domain rs:Dimension ; rdfs:range rs:Element .
+  rdfs:domain rs:Dimension ; rdfs:range rs:Element ;
+  rdfs:seeAlso <https://www.xbrl.org/specification/dimensions/rec-2012-01-25/dimensions-rec-2006-09-18+corrected-errata-2012-01-25-clean.html#sec-the-xbrldi-explicitMember-element> .
 
 rs:typedValue a rdf:Property ;
   rdfs:label "typed value" ;
   rdfs:comment "The value of a typed dimension, which has no member." ;
-  rdfs:domain rs:Dimension .
+  rdfs:domain rs:Dimension ;
+  rdfs:seeAlso <https://www.xbrl.org/specification/dimensions/rec-2012-01-25/dimensions-rec-2006-09-18+corrected-errata-2012-01-25-clean.html#sec-xbrldi-typedMember-element> .
 
 rs:isExplicit a rdf:Property ;
   rdfs:label "is explicit" ;
   rdfs:comment "True when the dimension names a member." ;
-  rdfs:domain rs:Dimension ; rdfs:range xsd:boolean .
+  rdfs:domain rs:Dimension ; rdfs:range xsd:boolean ;
+  rdfs:seeAlso <https://www.xbrl.org/specification/dimensions/rec-2012-01-25/dimensions-rec-2006-09-18+corrected-errata-2012-01-25-clean.html#sec-the-xbrldi-explicitMember-element> .
 
 rs:isTyped a rdf:Property ;
   rdfs:label "is typed" ;
   rdfs:comment "True when the dimension carries a typed value." ;
-  rdfs:domain rs:Dimension ; rdfs:range xsd:boolean .
+  rdfs:domain rs:Dimension ; rdfs:range xsd:boolean ;
+  rdfs:seeAlso <https://www.xbrl.org/specification/dimensions/rec-2012-01-25/dimensions-rec-2006-09-18+corrected-errata-2012-01-25-clean.html#sec-xbrldi-typedMember-element> .
 
 rs:axisType a rdf:Property ;
   rdfs:label "axis type" ;
@@ -647,17 +698,20 @@ rs:axisType a rdf:Property ;
 
 rs:scheme a rdf:Property ;
   rdfs:label "scheme" ;
-  rdfs:comment "The scheme the entity's identifier belongs to, as XBRL's entity scheme." .
+  rdfs:comment "The scheme the entity's identifier belongs to, as XBRL's entity scheme." ;
+  rdfs:seeAlso xbrl21:4.7.3.1 .
 
 rs:legalName a rdf:Property ;
   rdfs:label "legal name" ;
   rdfs:comment "The entity's registered name." ;
-  rdfs:range xsd:string .
+  rdfs:range xsd:string ;
+  rdfs:seeAlso <https://xbrl.sec.gov/dei/2026/dei-2026.xsd#dei_EntityRegistrantName> .
 
 rs:ein a rdf:Property ;
   rdfs:label "EIN" ;
   rdfs:comment "The entity's US employer identification number." ;
-  rdfs:domain rs:Entity ; rdfs:range xsd:string .
+  rdfs:domain rs:Entity ; rdfs:range xsd:string ;
+  rdfs:seeAlso <https://xbrl.sec.gov/dei/2026/dei-2026.xsd#dei_EntityTaxIdentificationNumber> .
 
 rs:country a rdf:Property ;
   rdfs:label "country" ;
@@ -677,7 +731,8 @@ rs:mode a rdf:Property ;
 rs:reportingStyle a rdf:Property ;
   rdfs:label "reporting style" ;
   rdfs:comment "The reporting style the report was produced in. A filing has none of its own and states sec-as-filed." ;
-  rdfs:domain rs:Report ; rdfs:range xsd:string .
+  rdfs:domain rs:Report ; rdfs:range xsd:string ;
+  dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:accessionNumber a rdf:Property ;
   rdfs:label "accession number" ;
@@ -687,7 +742,8 @@ rs:accessionNumber a rdf:Property ;
 rs:form a rdf:Property ;
   rdfs:label "form" ;
   rdfs:comment "The form the report was filed on, such as 10-K." ;
-  rdfs:domain rs:Report ; rdfs:range xsd:string .
+  rdfs:domain rs:Report ; rdfs:range xsd:string ;
+  rdfs:seeAlso <https://xbrl.sec.gov/dei/2026/dei-2026.xsd#dei_DocumentType> .
 
 rs:filingDate a rdf:Property ;
   rdfs:label "filing date" ;
@@ -697,22 +753,26 @@ rs:filingDate a rdf:Property ;
 rs:periodEndDate a rdf:Property ;
   rdfs:label "period end date" ;
   rdfs:comment "The last day of the period the report covers." ;
-  rdfs:domain rs:Report ; rdfs:range xsd:date .
+  rdfs:domain rs:Report ; rdfs:range xsd:date ;
+  rdfs:seeAlso <https://xbrl.sec.gov/dei/2026/dei-2026.xsd#dei_DocumentPeriodEndDate> .
 
 rs:fiscalYearFocus a rdf:Property ;
   rdfs:label "fiscal year focus" ;
   rdfs:comment "The fiscal year the report is about." ;
-  rdfs:domain rs:Report .
+  rdfs:domain rs:Report ;
+  rdfs:seeAlso <https://xbrl.sec.gov/dei/2026/dei-2026.xsd#dei_DocumentFiscalYearFocus> .
 
 rs:fiscalPeriodFocus a rdf:Property ;
   rdfs:label "fiscal period focus" ;
   rdfs:comment "The fiscal period the report is about: FY, Q1, Q2, Q3." ;
-  rdfs:domain rs:Report .
+  rdfs:domain rs:Report ;
+  rdfs:seeAlso <https://xbrl.sec.gov/dei/2026/dei-2026.xsd#dei_DocumentFiscalPeriodFocus> .
 
 rs:fiscalYearEndMonth a rdf:Property ;
   rdfs:label "fiscal year end month" ;
   rdfs:comment "The month the entity's fiscal year ends in." ;
-  rdfs:domain rs:Report .
+  rdfs:domain rs:Report ;
+  rdfs:seeAlso <https://xbrl.sec.gov/dei/2026/dei-2026.xsd#dei_CurrentFiscalYearEndDate> .
 
 
 #################################################################
@@ -738,11 +798,13 @@ rs:Contribution a rdfs:Class ;
 
 rs:LineItem a rdfs:Class ;
   rdfs:label "Line Item" ;
-  rdfs:comment "One line of a journal entry: a debit or a credit to one account." .
+  rdfs:comment "One line of a journal entry: a debit or a credit to one account." ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_entryDetail> .
 
 rs:Entry a rdfs:Class ;
   rdfs:label "Entry" ;
-  rdfs:comment "A journal entry: a balanced set of lines posted on one date." .
+  rdfs:comment "A journal entry: a balanced set of lines posted on one date." ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_entryHeader> .
 
 rs:Transaction a rdfs:Class ;
   rdfs:label "Transaction" ;
@@ -751,20 +813,24 @@ rs:Transaction a rdfs:Class ;
 rs:Event a rdfs:Class ;
   rdfs:subClassOf prov:Activity ;
   rdfs:label "Event" ;
-  rdfs:comment "The economic event the ledger records: something that happened between the entity and an agent, from which transactions and entries follow." .
+  rdfs:comment "The economic event the ledger records: something that happened between the entity and an agent, from which transactions and entries follow." ;
+  dcterms:source <https://doi.org/10.2308/tar-4487748> .
 
 rs:Agent a rdfs:Class ;
   rdfs:subClassOf prov:Agent ;
   rdfs:label "Agent" ;
-  rdfs:comment "The other party to an event: a customer, a vendor, an owner, a government, or the entity itself." .
+  rdfs:comment "The other party to an event: a customer, a vendor, an owner, a government, or the entity itself." ;
+  dcterms:source <https://doi.org/10.2308/tar-4487748> .
 
 rs:Discharge a rdfs:Class ;
   rdfs:label "Discharge" ;
-  rdfs:comment "The application of a payment event to an obligation event, with the amount applied. One payment may discharge several obligations, in part." .
+  rdfs:comment "The application of a payment event to an obligation event, with the amount applied. One payment may discharge several obligations, in part." ;
+  dcterms:source <https://doi.org/10.2308/tar-4487748> .
 
 rs:Account a rdfs:Class ;
   rdfs:label "Account" ;
-  rdfs:comment "An account in the chart of accounts the books are kept in. Its balance and period type are xbrli:balance and xbrli:periodType." .
+  rdfs:comment "An account in the chart of accounts the books are kept in. Its balance and period type are xbrli:balance and xbrli:periodType." ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_account> .
 
 rs:LedgerEntity a rdfs:Class ;
   rdfs:label "Ledger Entity" ;
@@ -778,7 +844,8 @@ rs:substantiates a rdf:Property ;
 rs:amount a rdf:Property ;
   rdfs:label "amount" ;
   rdfs:comment "An amount of money. On a contribution, what the account contributed to the fact; on a transaction or an event, its total; on a discharge, the amount applied." ;
-  rdfs:range xsd:decimal .
+  rdfs:range xsd:decimal ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_amount> .
 
 rs:windowStart a rdf:Property ;
   rdfs:label "window start" ;
@@ -828,17 +895,20 @@ rs:entry a rdf:Property ;
 rs:debit a rdf:Property ;
   rdfs:label "debit" ;
   rdfs:comment "The amount a line debits." ;
-  rdfs:domain rs:LineItem ; rdfs:range xsd:decimal .
+  rdfs:domain rs:LineItem ; rdfs:range xsd:decimal ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_debitCreditCode> .
 
 rs:credit a rdf:Property ;
   rdfs:label "credit" ;
   rdfs:comment "The amount a line credits." ;
-  rdfs:domain rs:LineItem ; rdfs:range xsd:decimal .
+  rdfs:domain rs:LineItem ; rdfs:range xsd:decimal ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_debitCreditCode> .
 
 rs:lineOrder a rdf:Property ;
   rdfs:label "line order" ;
   rdfs:comment "The line's position within its entry." ;
-  rdfs:domain rs:LineItem ; rdfs:range xsd:integer .
+  rdfs:domain rs:LineItem ; rdfs:range xsd:integer ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_lineNumber> .
 
 rs:lineDescription a rdf:Property ;
   rdfs:label "line description" ;
@@ -863,12 +933,14 @@ rs:transaction a rdf:Property ;
 rs:entryNumber a rdf:Property ;
   rdfs:label "entry number" ;
   rdfs:comment "The entry's number in the journal." ;
-  rdfs:domain rs:Entry .
+  rdfs:domain rs:Entry ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_entryNumber> .
 
 rs:postingDate a rdf:Property ;
   rdfs:label "posting date" ;
   rdfs:comment "The accounting date the entry is posted on, which decides the period it falls in." ;
-  rdfs:domain rs:Entry ; rdfs:range xsd:date .
+  rdfs:domain rs:Entry ; rdfs:range xsd:date ;
+  rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_postingDate> .
 
 rs:postedAt a rdf:Property ;
   rdfs:label "posted at" ;
@@ -958,7 +1030,8 @@ rs:eventCategory a rdf:Property ;
 rs:eventClass a rdf:Property ;
   rdfs:label "event class" ;
   rdfs:comment "The event's class in the REA sense, such as economic." ;
-  rdfs:domain rs:Event ; rdfs:range xsd:string .
+  rdfs:domain rs:Event ; rdfs:range xsd:string ;
+  dcterms:source <https://doi.org/10.2308/tar-4487748> .
 
 rs:eventAction a rdf:Property ;
   rdfs:label "event action" ;
@@ -978,17 +1051,20 @@ rs:occurredAt a rdf:Property ;
 rs:obligatedBy a rdf:Property ;
   rdfs:label "obligated by" ;
   rdfs:comment "The earlier event that created the obligation this event answers." ;
-  rdfs:domain rs:Event ; rdfs:range rs:Event .
+  rdfs:domain rs:Event ; rdfs:range rs:Event ;
+  dcterms:source <https://doi.org/10.2308/tar-4487748> .
 
 rs:discharges a rdf:Property ;
   rdfs:label "discharges" ;
   rdfs:comment "The obligation event that a payment event, or one rs:Discharge of it, settles." ;
-  rdfs:range rs:Event .
+  rdfs:range rs:Event ;
+  dcterms:source <https://doi.org/10.2308/tar-4487748> .
 
 rs:replaces a rdf:Property ;
   rdfs:label "replaces" ;
   rdfs:comment "The earlier event this one supersedes." ;
-  rdfs:domain rs:Event ; rdfs:range rs:Event .
+  rdfs:domain rs:Event ; rdfs:range rs:Event ;
+  rdfs:subPropertyOf dcterms:replaces .
 
 rs:agentType a rdf:Property ;
   rdfs:label "agent type" ;

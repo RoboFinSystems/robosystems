@@ -167,6 +167,15 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
         for o in graph.objects(subject, RDFS.subClassOf)
         if (c := _compact(o, prefixes))
       ),
+      "subproperty_of": sorted(
+        c
+        for o in graph.objects(subject, RDFS.subPropertyOf)
+        if (c := _compact(o, prefixes))
+      ),
+      # Where the term comes from outside this vocabulary, as full IRIs: the
+      # standard's counterpart it stands for, and the work it was derived from.
+      "see_also": sorted(str(o) for o in graph.objects(subject, RDFS.seeAlso)),
+      "derived_from": sorted(str(o) for o in graph.objects(subject, DCTERMS.source)),
       "properties": sorted(used_by.get(name, [])) if kind == "class" else [],
     }
     build.add(f"vocab/{name}.json", _json(record))
