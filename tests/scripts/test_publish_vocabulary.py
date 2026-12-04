@@ -78,7 +78,9 @@ def test_a_term_names_what_it_stands_for_outside_the_vocabulary() -> None:
   replaces = _record("vocab/replaces.json")
   assert replaces["subproperty_of"] == ["dcterms:replaces"]
 
-  assert _record("vocab/InformationBlock.json")["derived_from"]
+  assert _record("vocab/InformationBlock.json")["derived_from"] == [
+    "http://xbrlsite.com/seattlemethod/objects/12.InformationObjects.pdf"
+  ]
   assert _record("vocab/calendarYear.json")["see_also"] == []
 
 

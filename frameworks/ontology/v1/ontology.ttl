@@ -215,16 +215,20 @@ rs:source a rdf:Property ;
   rdfs:comment "Where the node came from. On an element, the framework or chart that owns it (rs-gaap, fac, native); on a transaction or an event, the system that recorded it." ;
   rdfs:range xsd:string .
 
-# Labels. A label is a literal with a role, so it is one triple and not a
-# node. skos:prefLabel is the label a reader is shown; the properties below
-# are the XBRL label roles, one each, on an element. Each is a kind of
-# rdfs:label (not skos:altLabel: SKOS forbids one literal as both a
-# preferred and an alternative label, and the standard label is usually
-# the preferred one). They are declared in families, in the order a reader
-# meets them: standard, terse, verbose, total, net, period start and end;
-# the negated variants, which most filings use; the positive, negative and
-# zero variants, which few do; restated and deprecated; then the older US
-# roles. Published pages list them in this order.
+# Labels. A label is a literal with a role, so it is one triple and not
+# a node. skos:prefLabel is the label a reader is shown; the properties
+# below are the XBRL label roles, one each, on an element. Each is a
+# kind of rdfs:label (not skos:altLabel: SKOS forbids one literal as
+# both a preferred and an alternative label, and the standard label is
+# usually the preferred one). That classifies them; it does not make
+# every role's wording a display name. A reasoner would entail
+# rdfs:label from, say, a negated label, so a reader choosing what to
+# show uses skos:prefLabel. They are declared in families, in the order
+# a reader meets them: standard, terse, verbose, total, net, period
+# start and end; the negated variants, which most filings use; the
+# positive, negative and zero variants, which few do; restated and
+# deprecated; then the older US roles. Published pages list them in this
+# order.
 
 rs:standardLabel a rdf:Property ;
   rdfs:label "standard label" ;
