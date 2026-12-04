@@ -395,6 +395,36 @@ GASB_NAMED = frozenset({
 
 BALANCE = {"d": "debit", "c": "credit", "n": None}
 
+# What a roll-up needs to read a report against this framework, written to
+# roll-up/v1.json: where a column and a part are found on a fact. It is GASB's
+# way of stating a value, kept as data so the tool that rolls reports up holds
+# none of it.
+ROLL_UP = {
+  "column_axis": "FinancialReportingEntityAxis",
+  "columns": {
+    "primary": "PrimaryGovernmentIncludingBlendedComponentUnitsMember",
+    "governmental": "GovernmentalActivitiesMember",
+    "business": "BusinessTypeActivitiesMember",
+    "component": "DiscretelyPresentedComponentUnitsMember",
+  },
+  # an axis every value names, and the member a government-wide value names
+  "fixed_axes": {"BasisOfAccountingAxis": "AccrualBasisMember"},
+  # a typed axis that names a government's own line: always a part
+  "part_axes": ["IdentifierOfCustomLineItemAxis"],
+  # an axis whose member says which element the value is
+  "member_elements": {
+    "TypeOfProgramRevenuesAxis": {
+      "ProgramRevenuesFromChargesForServicesMember": "ChargesForServices",
+      "ProgramRevenuesFromOperatingGrantsAndContributionsMember": (
+        "OperatingGrantsAndContributions"
+      ),
+      "ProgramRevenuesFromCapitalGrantsAndContributionsMember": (
+        "CapitalGrantsAndContributions"
+      ),
+    },
+  },
+}
+
 
 def _context() -> dict:
   """The library's own package context, with this framework's two prefixes."""
@@ -746,11 +776,46 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
       },
       bridge,
     )
+    left_out = sorted(
+      local
+      for local, concept in gasb.items()
+      if concept["type"] == "monetaryItemType"
+      and concept["abstract"] == "false"
+      and local not in kinds
+      and bridge_target(local) == ""
+    )
     counts["gasb_monetary_concepts"] = monetary
     counts["gasb_named_elements"] = shared
     counts["bridge"] = len(bridge)
     counts["gasb_excluded_on_purpose"] = excluded
     counts["gasb_unmatched"] = unmatched
+  # The left-out list needs GASB's schema; without it the list is kept as it is.
+  # In a folder of its own: a .json beside the packages would be read as the
+  # framework's manifest.
+  config_path = root / "roll-up" / "v1.json"
+  config_path.parent.mkdir(parents=True, exist_ok=True)
+  if gasb_xsd is None:
+    left_out = (
+      json.loads(config_path.read_text())["left_out"] if config_path.exists() else []
+    )
+  config = {
+    "framework": "rs-acfr",
+    "prefix": "rs-acfr",
+    "namespace": NS,
+    "source_prefix": "gasb",
+    "source_namespace": GASB_NS.rstrip("#"),
+    "elements": "packages/rs-acfr/v1/taxonomy.jsonld",
+    "presentation": "packages/rs-acfr-presentation/v1/taxonomy.jsonld",
+    "calculations": "packages/rs-acfr-calculations/v1/taxonomy.jsonld",
+    "bridge": "bridges/gasb-to-rs-acfr/v1/taxonomy.jsonld",
+    "statement_roles": [ROLE + f"presentation/{key}" for key, *_ in SECTIONS],
+    "tree_roles": [ROLE + f"calculation/{key}" for key, *_ in SECTIONS],
+    "derived_role": ROLE + "derived",
+    "source_named": sorted(GASB_NAMED),
+    **ROLL_UP,
+    "left_out": left_out,
+  }
+  config_path.write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
   return counts
 
 

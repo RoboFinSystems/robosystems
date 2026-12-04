@@ -202,6 +202,23 @@ def test_a_gasb_concept_rolls_into_the_element_the_rules_name(gasb_name, element
   assert BUILDER.bridge_target(gasb_name) == element
 
 
+def test_the_roll_up_settings_name_what_is_here(elements):
+  """roll-up/v1.json is what a roll-up tool reads: it sits in a folder of its
+  own so discovery does not take it for the manifest."""
+  config = json.loads((ROOT / "roll-up" / "v1.json").read_text())
+  for key in ("elements", "presentation", "calculations", "bridge"):
+    assert (ROOT / config[key]).exists(), key
+  assert set(config["source_named"]) == set(BUILDER.GASB_NAMED)
+  named = {f"rs-acfr:{name}" for axis in config["member_elements"].values() for name in axis.values()}  # fmt: skip
+  assert named <= set(elements)
+  calculation_roles = {arc["role"] for arc in _graph("packages/rs-acfr-calculations") if arc["@type"] == "rs:Association"}  # fmt: skip
+  assert set(config["tree_roles"]) < calculation_roles
+  bridged = {node["@id"].split(":")[1] for node in _graph("bridges/gasb-to-rs-acfr")}
+  left_out = set(config["left_out"])
+  assert left_out and not left_out & bridged
+  assert all(BUILDER.bridge_target(name) == "" for name in left_out)
+
+
 def test_the_builder_writes_what_is_checked_in(tmp_path):
   """Without GASB's schema the builder writes the packages and the outline;
   what it writes is what the repository holds."""
@@ -213,6 +230,10 @@ def test_the_builder_writes_what_is_checked_in(tmp_path):
     "packages/rs-acfr-calculations/v1/taxonomy.jsonld",
   ):
     assert (tmp_path / relative).read_text() == (ROOT / relative).read_text(), relative
+  # the left-out list needs GASB's schema, which a run without it cannot rebuild
+  rebuilt = json.loads((tmp_path / "roll-up" / "v1.json").read_text())
+  held = json.loads((ROOT / "roll-up" / "v1.json").read_text())
+  assert {**rebuilt, "left_out": []} == {**held, "left_out": []}
 
 
 def test_every_rule_names_an_element(elements):

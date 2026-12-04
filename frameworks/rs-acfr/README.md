@@ -37,7 +37,7 @@ says what adds up to what, so each report's own lines derive the same subtotals.
 | `outline.md` | The tree as plain text, generated: every element's name and label, indented under its total |
 | `draft/v1.json` | The manifest, parked |
 | `scripts/build.py` | The curation and the builder that writes everything above from it. It lives here, not in the platform package, because the platform does not read this framework |
-| `scripts/roll_up.py` | The roll-up: reads reports, derives the subtotals they do not state, prints the comparison, and can save each report with its derived subtotals added |
+| `roll-up/v1.json` | What a roll-up needs to read a report against this framework: the packages, how GASB states a column, and the GASB concepts the tree leaves out on purpose. Written by the builder |
 | `NOTICE` | What is taken from GASB's taxonomy, and what is not |
 
 ## Names
@@ -79,39 +79,25 @@ outside this scope. The build prints the four counts.
    line placed only at a total above it. A blank is better than a subtotal
    that is missing a line.
 
-`scripts/roll_up.py` does this for any number of reports, each a holon drafted
-with xbrlkit. It needs xbrlkit and nothing from the platform.
+The tool that does this is not here. It is the roll-up script of xbrlkit's
+[`acfr` skill](https://github.com/RoboFinSystems/xbrlkit/tree/main/skills/acfr),
+which is pointed at this folder and holds nothing about GASB or about rs-acfr:
+everything it needs is in the packages and in `roll-up/v1.json`.
 
 ```bash
-uv run python frameworks/rs-acfr/scripts/roll_up.py one.holon.jsonld two.holon.jsonld
-uv run python frameworks/rs-acfr/scripts/roll_up.py --write --out-dir out *.holon.jsonld
+python roll_up.py --framework frameworks/rs-acfr one.holon.jsonld two.holon.jsonld
+python roll_up.py --framework frameworks/rs-acfr --write --out-dir out *.holon.jsonld
 ```
 
 The first prints one row per element and one column per report, with `*` on a
 derived value, then what it could not place. `--write` also saves each report
-as `<name>.rs-acfr.holon.jsonld` with its derived subtotals added as facts of
-the `rs-acfr` elements, in every column the report states. Each such fact is
-marked `derived` in its provenance, and a value the report states is never
-added a second time. A graph loaded from those files answers a question about
-an element for every report: with the reported fact where there is one
-(`gasb:IncomeTax` or `rs-acfr:Taxes`), and the derived one otherwise. The
-element's local name is the same either way.
-
-Program revenues and expenses are stated by function, on the function axis, so
-`ProgramRevenues`, its three types and `Expenses` are deliberately absent from
-the statement order. A report that prints only that grid reaches the change in
-net position through the net (expense) revenue identity, not through the main
-tree. Axes and members carry a period type only because every element has one;
-no value is stated for them.
-
-The net position identity (assets and deferred outflows, less liabilities and
-deferred inflows) is arithmetic across the debit and credit sides. XBRL's rule
-tying a term's weight to its balance cannot express it, so it is the one
-calculation here that breaks that rule, and a test names it as the exception.
-
-A value is stated for one member of the reporting-entity axis (governmental
-activities, business-type activities, the primary government, component units),
-and the roll-up runs within one member.
+as `<name>.rs-acfr.holon.jsonld` with its derived subtotals added as facts, in
+every column the report states. Each such fact is marked `derived` in its
+provenance and carries the terms it was added up from, and a value the report
+states is never added a second time. A derived fact is cited the way the
+outline cites its element (`gasb:Taxes`, `rs-acfr:GeneralRevenues`), so a
+graph loaded from those files answers a question about an element for every
+report under one name, whether the report printed the figure or not.
 
 ## Changing it
 
