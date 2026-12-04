@@ -227,6 +227,52 @@ def test_rows_become_a_stored_holon_and_then_facts(fund):
   }
 
 
+def test_a_value_in_a_column_is_kept_in_the_file_and_checked_when_asked(fund):
+  rows = _rows()
+  rows["concepts"] += [
+    {"qname": "kpi:RegionAxis", "abstract": True},
+    {"qname": "kpi:East", "abstract": True},
+    {"qname": "kpi:West", "abstract": True},
+  ]
+  rows["sections"][0]["sums"] = [
+    {"total": "rs-gaap:Assets", "term": "rs-gaap:Cash", "group": "By region"},
+    {
+      "total": "rs-gaap:Assets",
+      "term": "rs-gaap:AccountsReceivableNetCurrent",
+      "group": "By region",
+    },
+  ]
+
+  def east(concept: str, value: float) -> dict:
+    return {
+      "concept": concept,
+      "value": value,
+      "end": "2026-10-31",
+      "unit": "USD",
+      "decimals": 0,
+      "source": "package.xlsx#sheet=East",
+      "dims": {"kpi:RegionAxis": "kpi:East"},
+    }
+
+  rows["facts"] += [
+    east("rs-gaap:Assets", 700),
+    east("rs-gaap:Cash", 400),
+    east("rs-gaap:AccountsReceivableNetCurrent", 300),
+  ]
+  result = _ingest(fund, report=rows, check_breakdowns=True)
+
+  # The totals are the graph's facts; the column stays in the stored report.
+  assert (result.fact_count, result.dimensional_facts_not_loaded) == (5, 3)
+  # The balance sheet's total, its second reading, and both again for East.
+  assert result.calculations_checked == 4
+  assert "kpi:East" in fund["s3"].upload_string.call_args.kwargs["content"]
+
+  rows["facts"][-1]["value"] = 310
+  with pytest.raises(ReportImportRefusedError) as refused:
+    _ingest(fund, report=rows, check_breakdowns=True)
+  assert refused.value.problems[0]["breakdown"] == {"kpi:RegionAxis": "kpi:East"}
+
+
 def test_an_ingested_report_is_listed_for_the_fund_and_for_its_issuer(fund):
   """The fund's own list shows what it received about a company, as it shows
   a shared report; the issuer's list shows only that company's."""

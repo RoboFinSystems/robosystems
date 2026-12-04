@@ -686,6 +686,120 @@ def test_a_package_that_does_not_foot_is_refused_and_nothing_is_written(tenant):
   tenant["s3"].upload_string.assert_not_called()
 
 
+GOV = "https://example.com/taxonomy/gov/v1/"
+UNIT_AXIS = "gov:UnitAxis"
+FUND_AXIS = "gov:FundAxis"
+
+
+def _columns_holon(*, business_cash: float = 20) -> str:
+  """A statement stated wholly in columns, as a government's is: every value
+  belongs to a member of an axis, and none is a total with no breakdown."""
+
+  def money(name: str) -> ConceptRow:
+    return ConceptRow(qname=f"gov:{name}", period_type="instant", balance="debit")
+
+  def cell(concept: str, value: float, member: str, **typed: str) -> FactRow:
+    return FactRow(
+      concept=f"gov:{concept}",
+      value=value,
+      end=OCT,
+      unit="USD",
+      decimals=0,
+      source="acfr.pdf#page=3",
+      dims={UNIT_AXIS: f"gov:{member}"},
+      typed_dims={FUND_AXIS: typed["fund"]} if typed else {},
+    )
+
+  rows = ReportRows(
+    report_id="city-2026-10",
+    entity=EntityRow(identifier="city", name="The City"),
+    reporting_style="authored-package",
+    period_end=OCT,
+    form="annual-report",
+    namespaces={"gov": GOV},
+    concepts=[
+      ConceptRow(qname="gov:Statement", abstract=True),
+      ConceptRow(qname=UNIT_AXIS, abstract=True),
+      ConceptRow(qname=FUND_AXIS, abstract=True),
+      ConceptRow(qname="gov:Governmental", abstract=True),
+      ConceptRow(qname="gov:Business", abstract=True),
+      money("Assets"),
+      money("Cash"),
+      money("Receivables"),
+    ],
+    sections=[
+      SectionRow(
+        name="Statement of Net Position",
+        head="gov:Statement",
+        lines=[
+          LineRow(concept="gov:Assets"),
+          LineRow(concept="gov:Cash", parent="gov:Assets", weight=1),
+          LineRow(concept="gov:Receivables", parent="gov:Assets", weight=1),
+        ],
+      )
+    ],
+    facts=[
+      cell("Cash", 100, "Governmental"),
+      cell("Receivables", 40, "Governmental"),
+      cell("Assets", 140, "Governmental"),
+      cell("Cash", business_cash, "Business"),
+      cell("Receivables", 10, "Business"),
+      cell("Assets", 30, "Business"),
+      cell("Cash", 70, "Governmental", fund="General"),
+      cell("Cash", 30, "Governmental", fund="Capital"),
+    ],
+  )
+  return to_holon(build_report(rows))
+
+
+def test_a_report_stated_wholly_in_columns_is_received_with_no_rows(tenant):
+  session = tenant["session"]
+  holon = _columns_holon()
+  result = import_report(
+    session, GRAPH, holon_text=holon, entity_id=ISSUER, created_by="usr_1"
+  )
+
+  # The file is the record and what a reader is served; no value is a total,
+  # so none is a row.
+  report = session.get(Report, result.report_id)
+  assert (report.origin, report.period_end) == ("uploaded", OCT)
+  assert tenant["s3"].upload_string.call_args.kwargs["content"] == holon
+  assert (result.fact_count, result.dimensional_facts_not_loaded) == (0, 8)
+  assert session.execute(select(Fact.id)).scalars().all() == []
+  # Unasked, the breakdowns are not footed.
+  assert (result.calculations_checked, result.members_checked) == (0, 0)
+
+
+def test_the_columns_are_footed_and_added_up_when_asked(tenant):
+  session = tenant["session"]
+  result = import_report(
+    session,
+    GRAPH,
+    holon_text=_columns_holon(),
+    entity_id=ISSUER,
+    created_by="usr_1",
+    check_breakdowns=True,
+    sum_member_axes=[FUND_AXIS],
+    dry_run=True,
+  )
+  # Total assets in each column, and governmental cash against its funds.
+  assert (result.calculations_checked, result.members_checked) == (2, 1)
+
+  with pytest.raises(ReportImportRefusedError) as refused:
+    import_report(
+      session,
+      GRAPH,
+      holon_text=_columns_holon(business_cash=25),
+      entity_id=ISSUER,
+      created_by="usr_1",
+      check_breakdowns=True,
+    )
+  problem = refused.value.problems[0]
+  assert (problem["code"], problem["concept"]) == ("does_not_foot", "gov:Assets")
+  assert problem["breakdown"] == {UNIT_AXIS: "gov:Business"}
+  assert session.execute(select(Report.id)).scalars().all() == []
+
+
 def test_a_fact_the_sender_counted_and_the_file_lacks_is_refused(tenant):
   with pytest.raises(ReportImportRefusedError) as refused:
     import_report(

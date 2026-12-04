@@ -11,6 +11,7 @@ writes the report, its fact sets and its facts.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -102,6 +103,7 @@ class ImportedReport:
   # hold the report's totals.
   dimensional_facts_not_loaded: int = 0
   calculations_checked: int = 0
+  members_checked: int = 0
   balance_checked: bool = False
   dry_run: bool = False
   # Reports this one replaced; their stored files go when this commits.
@@ -118,9 +120,15 @@ def import_report(
   name: str | None = None,
   expected_facts: int | None = None,
   require_source: bool = False,
+  check_breakdowns: bool = False,
+  sum_member_axes: Collection[str] = (),
   dry_run: bool = False,
 ) -> ImportedReport:
   """Load one holon onto ``entity_id`` as an ``uploaded`` report.
+
+  ``check_breakdowns`` foots every breakdown as well as the totals, and
+  ``sum_member_axes`` names the axes whose members add up; both are for a
+  report stated in columns, and a filing's breakdowns seldom pass either.
 
   A second import for the same entity, period end and kind replaces the
   first. Raises ``ReportImportRefusedError`` with the reasons when the file
@@ -129,7 +137,11 @@ def import_report(
   """
   model = _read(holon_text)
   verdict = check_report(
-    model, expected_facts=expected_facts, require_source=require_source
+    model,
+    expected_facts=expected_facts,
+    require_source=require_source,
+    dimensional=check_breakdowns,
+    sum_members=list(sum_member_axes) or False,
   )
   if not verdict.ok:
     raise ReportImportRefusedError([p.to_dict() for p in verdict.problems])
@@ -157,17 +169,13 @@ def import_report(
       ]
     )
 
+  # A report stated wholly in breakdowns (a government's statements, where
+  # every value belongs to a column) has no total to load as a row. It is
+  # still received: the stored file is the record, and it is what a reader
+  # is served.
   loadable = _loadable(model)
-  if not loadable:
-    raise ReportImportRefusedError(
-      [
-        {
-          "code": "no_totals",
-          "message": "Every fact in the report is qualified by a dimension.",
-        }
-      ]
-    )
-  period_end = model.filing.report_date or _latest_period_end(model, loadable)
+  stated = loadable or [f for f in model.facts if not f.is_nil]
+  period_end = model.filing.report_date or _latest_period_end(model, stated)
   if period_end is None:
     raise ReportImportRefusedError(
       [{"code": "no_period", "message": "The report states no dated period."}]
@@ -177,6 +185,7 @@ def import_report(
   checks: dict[str, Any] = {
     "calculations_checked": verdict.calculations_checked,
     "balance_checked": bool(verdict.balance_checked),
+    "members_checked": verdict.members_checked,
     "dimensional_facts_not_loaded": sum(1 for f in model.facts if f.dims),
   }
   if dry_run:

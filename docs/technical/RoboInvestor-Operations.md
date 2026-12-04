@@ -310,6 +310,10 @@ What lands:
 
 A second ingest for the same entity, period end and `kind` replaces the first. Deleting a received report with `delete-report` removes its facts, its sections and the concepts it brought that no other report uses; the library's concepts and the issuer stay. A replacement cleans up the same way. Values broken out by a dimension are kept in the stored file and reported in `dimensional_facts_not_loaded`; the graph holds the report's totals.
 
+**A report stated in columns.** Some reports have no totals in that sense: in a government's statements every value belongs to a column (governmental activities, a fund), so every value is a member of an axis. Such a report is received like any other. In rows, a value names its column in `dims` (axis qname to member qname) or, for a breakdown the reporter names itself, in `typed_dims` (axis qname to a name); the axis and each member are declared in `concepts` with `abstract: true`. The stored file holds all of it, and `disclosures`, `information-block` and the downloads read from that file, so the report reads whole. None of its values is loaded as a fact in the graph, so `fact_count` is 0 and a graph query does not reach them.
+
+Two checks are for these reports and are off unless asked for. `check_breakdowns: true` foots every total against its terms within each column, where the default check compares totals only. `sum_member_axes` lists axes whose members add up: a member is compared with the members beneath it, and a value with no name on a typed axis with the values that have one; `members_checked` counts them. A section's `sums` give totals the lines do not nest, one row per term (`total`, `term`, `weight`), with a `group` for a second way of reaching the same total. A filing's own breakdowns often carry a total whose terms sit in another section, so neither check suits one.
+
 ## Reading Data Back With GraphQL
 
 The read side is GraphQL only. The endpoint is graph-scoped by URL and is **not** roboinvestor-prefixed:
