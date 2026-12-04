@@ -848,6 +848,38 @@ def test_a_report_stated_wholly_in_columns_loads_each_value_with_its_column(tena
   assert "gov:UnitAxis" in result.concepts_added
 
 
+def test_two_reporters_naming_one_member_share_its_row(tenant):
+  session = tenant["session"]
+  session.add(
+    Entity(
+      id="ent_issuer_town",
+      name="The Town",
+      source="linked",
+      is_parent=False,
+      status="active",
+      created_by="usr_1",
+    )
+  )
+  session.flush()
+  for entity_id in (ISSUER, "ent_issuer_town"):
+    import_report(
+      session,
+      GRAPH,
+      holon_text=_columns_holon(),
+      entity_id=entity_id,
+      created_by="usr_1",
+    )
+  # Eight facts each, on the same four rows: a breakdown reads across them.
+  assert session.execute(select(func.count(Dimension.id))).scalar() == 4
+  by_member = session.execute(
+    select(Dimension.value, func.count(fact_dimensions.c.fact_id))
+    .join(fact_dimensions, fact_dimensions.c.dimension_id == Dimension.id)
+    .where(Dimension.value == f"{UNIT_AXIS}=gov:Business")
+    .group_by(Dimension.value)
+  ).one()
+  assert by_member[1] == 6
+
+
 def test_a_breakdown_is_not_read_as_a_second_value_for_its_line(tenant):
   session = tenant["session"]
   result = import_report(

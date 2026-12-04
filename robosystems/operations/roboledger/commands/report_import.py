@@ -17,6 +17,7 @@ from datetime import date
 from typing import Any
 
 from sqlalchemy import delete, event, exists, or_, select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, aliased
 from xbrlkit.check import check_report, precision
 from xbrlkit.deserialize import from_holon_report
@@ -61,6 +62,7 @@ from robosystems.operations.roboledger.line_dimensions import (
 )
 from robosystems.operations.taxonomy_block import reporting_extension
 from robosystems.taxonomy.writer import pull_library_elements
+from robosystems.utils.ulid import generate_prefixed_ulid
 
 # The door a fact came through, on its provenance.
 UPLOAD_SOURCE_SYSTEM = "report_upload"
@@ -549,6 +551,26 @@ def _report_dimensions(
           "member_element_id": element_ids.get(member) if member else None,
         },
       )
+  # Two imports may name the same member at once (two governments on one
+  # taxonomy). The table keeps one row per type and value, so each insert
+  # yields to a row already there, or to one a concurrent import commits
+  # first, and the ids are read back afterwards.
+  session.execute(
+    pg_insert(Dimension.__table__).on_conflict_do_nothing(
+      constraint="uq_dimension_type_value"
+    ),
+    [
+      {
+        "id": generate_prefixed_ulid("dim"),
+        "dimension_type": d.dimension_type,
+        "name": d.name,
+        "value": d.value,
+        "metadata": d.metadata_,
+      }
+      for d in wanted.values()
+    ],
+  )
+  session.flush()
   held = {
     (str(kind), str(value)): str(dimension_id)
     for dimension_id, kind, value in session.execute(
@@ -558,15 +580,9 @@ def _report_dimensions(
       )
     ).all()
   }
-  out: dict[tuple[str, str], str] = {}
-  for pair, dimension in wanted.items():
-    existing = held.get((str(dimension.dimension_type), str(dimension.value)))
-    if existing is None:
-      session.add(dimension)
-      session.flush()
-      existing = str(dimension.id)
-    out[pair] = existing
-  return out
+  return {
+    pair: held[(str(d.dimension_type), str(d.value))] for pair, d in wanted.items()
+  }
 
 
 def remove_unused_report_dimensions(session: Session) -> int:
@@ -845,8 +861,8 @@ def remove_unused_concepts(session: Session, removed_by: str) -> list[str]:
 
   Only the received-reports vocabulary is looked at, so a library concept is
   never a candidate, and only a concept with no fact, no line, no arc in any
-  section, and no breakdown stated by it. The removal goes through the vocabulary's own update, which
-  refuses anything still referenced.
+  section, and no breakdown stated by it. The removal goes through the
+  vocabulary's own update, which refuses anything still referenced.
   """
   taxonomy = _received_taxonomy(session)
   if taxonomy is None:

@@ -700,6 +700,7 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
       dimension_type,
       CASE WHEN {report_dimension}
            THEN metadata->>'axis_uri' END  AS axis_uri,
+      -- A typed member has no URI; the SEC graph carries its name here.
       CASE WHEN {report_dimension}
            THEN COALESCE(metadata->>'member_uri', metadata->>'typed_value')
            END                        AS member_uri,
