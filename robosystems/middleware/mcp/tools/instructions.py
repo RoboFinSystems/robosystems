@@ -352,6 +352,12 @@ def build_instructions(
       "line printed as (179,000) under a credit-balance concept (an "
       "allowance, accumulated depreciation, an inventory reserve) is sent as "
       "179000, and a loss under a gain concept is negative.",
+      "- A value that belongs to a column or a breakdown (a fund, a segment, "
+      "governmental activities) names it in `dims`, axis to member, or in "
+      "`typed_dims` for a name the reporter gives; declare the axis and each "
+      "member in `concepts` as `abstract`. It loads as a fact beside the "
+      "totals. For a report stated in columns, `check_breakdowns: true` foots "
+      "every column.",
     ]
     if has("search-library-elements"):
       receive_lines.append(

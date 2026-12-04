@@ -1310,9 +1310,7 @@ class ReportFactRow(BaseModel):
     description=(
       "For a value that belongs to a column or a breakdown: axis qname to "
       "member qname (a fund, governmental activities, a segment). Declare "
-      "both in `concepts` as `abstract`. A value with no entry is a total. "
-      "Values with one are kept in the stored report and are not loaded as "
-      "facts in the graph."
+      "both in `concepts` as `abstract`. A value with no entry is a total."
     ),
   )
   typed_dims: dict[str, str] = Field(
@@ -1479,13 +1477,20 @@ class IngestReportResponse(BaseModel):
     default_factory=list,
     description="Concepts the graph did not have, added to its received-reports vocabulary.",
   )
+  breakdown_fact_count: int = Field(
+    0,
+    description=(
+      "Of `fact_count`, the values that belong to a breakdown: a member of "
+      "an axis (a fund, a segment, governmental activities) or a name on a "
+      "typed one. In the graph each is a fact with `has_dimensions` true and "
+      "its `Dimension` nodes; the totals are the facts with it false."
+    ),
+  )
   dimensional_facts_not_loaded: int = Field(
     0,
     description=(
-      "Values broken out by a dimension. They stay in the stored file, "
-      "which is what `disclosures`, `information-block` and the report's "
-      "downloads read; the graph holds the report's totals. A report stated "
-      "wholly in breakdowns loads with `fact_count` 0."
+      "Breakdown values left in the stored file and not loaded: one "
+      "reported as nil, or a second statement of a value already loaded."
     ),
   )
   replaced_report_ids: list[str] = Field(

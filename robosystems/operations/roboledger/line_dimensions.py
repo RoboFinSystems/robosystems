@@ -20,8 +20,15 @@ from robosystems.models.extensions.roboledger.dimension_junctions import (
   line_item_dimensions,
 )
 
-# Axes that tag facts, never lines: a forecast's scenario.
-RESERVED_DIMENSION_TYPES = frozenset({"scenario"})
+# A breakdown a received report states: one of its axes with one member
+# (``xbrl_explicit``) or with a name the reporter gave (``xbrl_typed``). The
+# names are the ones the SEC graph's Dimension nodes carry.
+REPORT_EXPLICIT_DIMENSION = "xbrl_explicit"
+REPORT_TYPED_DIMENSION = "xbrl_typed"
+REPORT_DIMENSION_TYPES = frozenset({REPORT_EXPLICIT_DIMENSION, REPORT_TYPED_DIMENSION})
+# Axes that tag facts, never lines: a forecast's scenario, and a received
+# report's breakdowns.
+RESERVED_DIMENSION_TYPES = frozenset({"scenario"}) | REPORT_DIMENSION_TYPES
 
 
 class DimensionNotFoundError(LookupError):

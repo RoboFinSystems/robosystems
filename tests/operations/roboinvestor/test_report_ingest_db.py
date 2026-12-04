@@ -227,7 +227,7 @@ def test_rows_become_a_stored_holon_and_then_facts(fund):
   }
 
 
-def test_a_value_in_a_column_is_kept_in_the_file_and_checked_when_asked(fund):
+def test_a_value_in_a_column_loads_with_its_column_and_is_checked_when_asked(fund):
   rows = _rows()
   rows["concepts"] += [
     {"qname": "kpi:RegionAxis", "abstract": True},
@@ -261,8 +261,9 @@ def test_a_value_in_a_column_is_kept_in_the_file_and_checked_when_asked(fund):
   ]
   result = _ingest(fund, report=rows, check_breakdowns=True)
 
-  # The totals are the graph's facts; the column stays in the stored report.
-  assert (result.fact_count, result.dimensional_facts_not_loaded) == (5, 3)
+  # The totals and the column's values are all facts; three belong to East.
+  assert (result.fact_count, result.breakdown_fact_count) == (8, 3)
+  assert result.dimensional_facts_not_loaded == 0
   # The balance sheet's total, its second reading, and both again for East.
   assert result.calculations_checked == 4
   assert "kpi:East" in fund["s3"].upload_string.call_args.kwargs["content"]

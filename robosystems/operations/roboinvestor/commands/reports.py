@@ -215,6 +215,7 @@ def ingest_report(
     balance_checked=result.balance_checked,
     members_checked=result.members_checked,
     concepts_added=result.concepts_added,
+    breakdown_fact_count=result.breakdown_fact_count,
     dimensional_facts_not_loaded=result.dimensional_facts_not_loaded,
     replaced_report_ids=result.replaced_report_ids,
     unplaced_concepts=unplaced,
