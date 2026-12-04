@@ -379,7 +379,12 @@ ingest_report_op = _registrar.register(
       "stored as the record of what was received, and its facts become "
       "queryable from every holding in the company. A second ingest for the "
       "same entity, period end and kind replaces the first. Set `dry_run` to "
-      "run the checks and see what would load without writing."
+      "run the checks and see what would load without writing. A value that "
+      "belongs to a column or a breakdown (a fund, a segment) loads as a "
+      "fact tied to the axis and member it names, beside the totals, so a "
+      "report stated wholly in columns, such as a government's statements, "
+      "loads whole. `check_breakdowns` foots each column as well as the "
+      "totals."
     ),
     command=cmd_ingest_report,
     request_model=IngestReportRequest,

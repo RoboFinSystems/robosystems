@@ -201,6 +201,28 @@ class TestNonnumericFactStaging:
     # dimension count), so match on the shape rather than the prefix.
     assert "COALESCE(f.string_value, CAST(f.value AS VARCHAR))" in sql
 
+  def test_a_received_reports_breakdown_reads_as_the_sec_graphs_does(self):
+    tables = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)
+    dimension = tables["Dimension"]
+    # The axis and member by local name, their URIs, and which kind it is; a
+    # management dimension keeps its own axis and value.
+    assert "regexp_replace(metadata->>'axis', '^[^:]*:', '')" in dimension
+    assert "ELSE dimension_type END" in dimension
+    assert "dimension_type = 'xbrl_explicit'  AS is_explicit" in dimension
+    assert "dimension_type = 'xbrl_typed'     AS is_typed" in dimension
+    # A fact reaches its breakdown, and the breakdown its axis and member.
+    edge = tables["FACT_HAS_DIMENSION"]
+    assert "'fact_dimensions'" in edge
+    # A forecast scenario's facts are not in Fact; neither is their tag.
+    assert "fd.fact_id IN (SELECT identifier FROM Fact)" in edge
+    for name, key in (
+      ("DIMENSION_HAS_AXIS_ELEMENT", "axis_element_id"),
+      ("DIMENSION_HAS_MEMBER_ELEMENT", "member_element_id"),
+    ):
+      assert f"metadata->>'{key}'" in tables[name]
+      assert "IN (SELECT identifier FROM Element)" in tables[name]
+      assert "dimension_type IN ('xbrl_explicit', 'xbrl_typed')" in tables[name]
+
   def test_fact_type_and_value_type_pass_through(self):
     sql = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)["Fact"]
     # Passed through from the OLTP columns, not hardcoded literals.
@@ -510,6 +532,9 @@ class TestTableOrdering:
       "ASSOCIATION_HAS_FROM_ELEMENT",
       "ASSOCIATION_HAS_TO_ELEMENT",
       "ELEMENT_HAS_TRAIT",
+      # A received report's breakdowns
+      "DIMENSION_HAS_AXIS_ELEMENT",
+      "DIMENSION_HAS_MEMBER_ELEMENT",
       # REA edges
       "ENTITY_HAS_AGENT",
       "ENTITY_HAS_EVENT",
@@ -541,6 +566,7 @@ class TestTableOrdering:
       "FACT_HAS_PERIOD",
       "FACT_HAS_UNIT",
       "FACT_HAS_ENTITY",
+      "FACT_HAS_DIMENSION",
       "STRUCTURE_HAS_FACT_SET",
       "REPORT_HAS_FACT_SET",
       "FACT_SET_CONTAINS_FACT",

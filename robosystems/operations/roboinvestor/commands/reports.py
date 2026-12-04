@@ -21,6 +21,7 @@ from xbrlkit.author import (
   LineRow,
   ReportRows,
   SectionRow,
+  SumRow,
   build_report,
 )
 from xbrlkit.deserialize import TaviError, from_tavi_report
@@ -171,6 +172,8 @@ def ingest_report(
       name=body.name,
       expected_facts=expected,
       require_source=body.require_source,
+      check_breakdowns=body.check_breakdowns,
+      sum_member_axes=body.sum_member_axes,
       dry_run=body.dry_run,
     )
   except ReportImportRefusedError as exc:
@@ -210,7 +213,9 @@ def ingest_report(
     section_count=result.structure_count,
     calculations_checked=result.calculations_checked,
     balance_checked=result.balance_checked,
+    members_checked=result.members_checked,
     concepts_added=result.concepts_added,
+    breakdown_fact_count=result.breakdown_fact_count,
     dimensional_facts_not_loaded=result.dimensional_facts_not_loaded,
     replaced_report_ids=result.replaced_report_ids,
     unplaced_concepts=unplaced,
@@ -390,7 +395,11 @@ def _sections(
       )
     sections.append(
       SectionRow(
-        name=section.name, block_type=section.block_type, head=head, lines=lines
+        name=section.name,
+        block_type=section.block_type,
+        head=head,
+        lines=lines,
+        sums=[SumRow.model_validate(s.model_dump()) for s in section.sums],
       )
     )
   if problems:
@@ -508,6 +517,7 @@ def _concepts(
   used = {fact.concept for fact in rows.facts}
   for section in sections:
     used.update(line.concept for line in section.lines)
+    used.update(q for term in section.sums for q in (term.total, term.term))
     if section.head:
       used.add(section.head)
   for qname, concept in sorted(library_concepts(session, used - declared).items()):

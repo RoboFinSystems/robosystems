@@ -22,6 +22,11 @@ if TYPE_CHECKING:
 from robosystems.config.tuning import TuningConfig
 from robosystems.logger import logger
 from robosystems.operations.roboledger.entry_status import landed_is_live_sql
+from robosystems.operations.roboledger.line_dimensions import (
+  REPORT_DIMENSION_TYPES,
+  REPORT_EXPLICIT_DIMENSION,
+  REPORT_TYPED_DIMENSION,
+)
 from robosystems.security.error_handling import redact_connection_secrets
 
 # How long ``materialize`` waits for the per-graph lock before giving up.
@@ -55,6 +60,9 @@ _MATERIALIZED_ASSOCIATION_TYPES: tuple[str, ...] = (
   "equivalence",
   "definition",
   "derivation",
+)
+_REPORT_DIMENSION_TYPES_SQL = (
+  "(" + ", ".join(f"'{t}'" for t in sorted(REPORT_DIMENSION_TYPES)) + ")"
 )
 _MATERIALIZED_ASSOCIATION_TYPES_SQL = (
   "(" + ", ".join(f"'{t}'" for t in _MATERIALIZED_ASSOCIATION_TYPES) + ")"
@@ -126,6 +134,9 @@ RELATIONSHIP_TABLES = [
   "ENTRY_HAS_DIMENSION",
   "LINE_ITEM_HAS_DIMENSION",
   "ENTRY_FROM_SCHEDULE",
+  # A received report's breakdowns: the axis and member each one names
+  "DIMENSION_HAS_AXIS_ELEMENT",
+  "DIMENSION_HAS_MEMBER_ELEMENT",
   # Base ontology — entity ↔ taxonomy
   "ENTITY_HAS_TAXONOMY",
   "TAXONOMY_EXTENDS_TAXONOMY",
@@ -138,6 +149,7 @@ RELATIONSHIP_TABLES = [
   "FACT_HAS_PERIOD",
   "FACT_HAS_UNIT",
   "FACT_HAS_ENTITY",
+  "FACT_HAS_DIMENSION",
   "STRUCTURE_HAS_FACT_SET",
   "REPORT_HAS_FACT_SET",
   "FACT_SET_CONTAINS_FACT",
@@ -194,6 +206,8 @@ TABLE_EXTENSIONS: dict[str, str] = {
   # REA edges
   "ENTITY_HAS_AGENT": "base",
   "ENTITY_HAS_EVENT": "base",
+  "DIMENSION_HAS_AXIS_ELEMENT": "base",
+  "DIMENSION_HAS_MEMBER_ELEMENT": "base",
   "EVENT_INVOLVES_AGENT": "base",
   "EVENT_AFFECTS_RESOURCE": "base",
   "EVENT_OBLIGATED_BY_EVENT": "base",
@@ -217,6 +231,7 @@ TABLE_EXTENSIONS: dict[str, str] = {
   "FACT_HAS_PERIOD": REPORTING_SECTION,
   "FACT_HAS_UNIT": REPORTING_SECTION,
   "FACT_HAS_ENTITY": REPORTING_SECTION,
+  "FACT_HAS_DIMENSION": REPORTING_SECTION,
   "STRUCTURE_HAS_FACT_SET": REPORTING_SECTION,
   "REPORT_HAS_FACT_SET": REPORTING_SECTION,
   "FACT_SET_CONTAINS_FACT": REPORTING_SECTION,
@@ -252,10 +267,7 @@ _UNMATERIALIZED_TABLES: frozenset[str] = frozenset(
     "ELEMENT_HAS_REFERENCE",
     "TAXONOMY_HAS_LABEL",
     "TAXONOMY_HAS_REFERENCE",
-    "DIMENSION_HAS_AXIS_ELEMENT",
-    "DIMENSION_HAS_MEMBER_ELEMENT",
     "ASSOCIATION_HAS_CLASSIFICATION",
-    "FACT_HAS_DIMENSION",
     # roboinvestor schema-declared, OLTP not yet wired
     "Trade",
     "Benchmark",
@@ -668,18 +680,32 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
   """
 
   # Every member, retired ones too: the lines that carry one keep their edge.
+  # A received report's breakdown reads as the SEC graph's Dimension does: the
+  # axis and the member by local name, their URIs, and whether the member is
+  # one the taxonomy lists or a name the reporter gave. A management
+  # dimension keeps its axis and value as they are.
+  report_dimension = f"dimension_type IN {_REPORT_DIMENSION_TYPES_SQL}"
   tables["Dimension"] = f"""
     CREATE OR REPLACE TABLE Dimension AS
     SELECT
       id                              AS identifier,
-      dimension_type                  AS axis,
-      value                           AS member,
+      CASE WHEN {report_dimension}
+           THEN regexp_replace(metadata->>'axis', '^[^:]*:', '')
+           ELSE dimension_type END    AS axis,
+      CASE WHEN {report_dimension}
+           THEN COALESCE(
+             regexp_replace(metadata->>'member', '^[^:]*:', ''),
+             metadata->>'typed_value')
+           ELSE value END             AS member,
       dimension_type,
-      NULL::VARCHAR                   AS axis_uri,
-      NULL::VARCHAR                   AS member_uri,
+      CASE WHEN {report_dimension}
+           THEN metadata->>'axis_uri' END  AS axis_uri,
+      CASE WHEN {report_dimension}
+           THEN COALESCE(metadata->>'member_uri', metadata->>'typed_value')
+           END                        AS member_uri,
       NULL::VARCHAR                   AS type,
-      false                           AS is_explicit,
-      false                           AS is_typed
+      dimension_type = '{REPORT_EXPLICIT_DIMENSION}'  AS is_explicit,
+      dimension_type = '{REPORT_TYPED_DIMENSION}'     AS is_typed
     FROM postgres_scan('{c}', '{s}', 'dimensions')
   """
 
@@ -902,6 +928,28 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
       line_item_id                    AS src,
       dimension_id                    AS dst
     FROM postgres_scan('{c}', '{s}', 'line_item_dimensions')
+  """
+
+  # The elements a received report's breakdown names. Guarded like the other
+  # element edges: the ids ride in metadata, with no FK behind them.
+  tables["DIMENSION_HAS_AXIS_ELEMENT"] = f"""
+    CREATE OR REPLACE TABLE DIMENSION_HAS_AXIS_ELEMENT AS
+    SELECT
+      id                              AS src,
+      metadata->>'axis_element_id'    AS dst
+    FROM postgres_scan('{c}', '{s}', 'dimensions')
+    WHERE {report_dimension}
+      AND (metadata->>'axis_element_id') IN (SELECT identifier FROM Element)
+  """
+
+  tables["DIMENSION_HAS_MEMBER_ELEMENT"] = f"""
+    CREATE OR REPLACE TABLE DIMENSION_HAS_MEMBER_ELEMENT AS
+    SELECT
+      id                              AS src,
+      metadata->>'member_element_id'  AS dst
+    FROM postgres_scan('{c}', '{s}', 'dimensions')
+    WHERE {report_dimension}
+      AND (metadata->>'member_element_id') IN (SELECT identifier FROM Element)
   """
 
   tables["ENTRY_FROM_SCHEDULE"] = f"""
@@ -1271,6 +1319,17 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
       'unit_' || lower(unit)          AS dst
     FROM {actual_facts} f
     WHERE fact_type = 'Numeric'
+  """
+
+  # A scenario's facts are not in Fact, so their scenario tag has no edge.
+  tables["FACT_HAS_DIMENSION"] = f"""
+    CREATE OR REPLACE TABLE FACT_HAS_DIMENSION AS
+    SELECT
+      fd.fact_id                      AS src,
+      fd.dimension_id                 AS dst
+    FROM postgres_scan('{c}', '{s}', 'fact_dimensions') fd
+    WHERE fd.fact_id IN (SELECT identifier FROM Fact)
+      AND fd.dimension_id IN (SELECT identifier FROM Dimension)
   """
 
   tables["FACT_HAS_ENTITY"] = f"""

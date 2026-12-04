@@ -11,11 +11,12 @@ writes the report, its fact sets and its facts.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from sqlalchemy import event, exists, or_, select, text, update
+from sqlalchemy import delete, event, exists, or_, select, text, update
 from sqlalchemy.orm import Session, aliased
 from xbrlkit.check import check_report, precision
 from xbrlkit.deserialize import from_holon_report
@@ -46,9 +47,18 @@ from robosystems.models.extensions import (
   Structure,
   Taxonomy,
 )
+from robosystems.models.extensions.dimension import Dimension
 from robosystems.models.extensions.entity import Entity
+from robosystems.models.extensions.roboledger.dimension_junctions import (
+  fact_dimensions,
+)
 from robosystems.operations.aws.s3 import S3Client
 from robosystems.operations.roboledger.fact_set import create_fact_set
+from robosystems.operations.roboledger.line_dimensions import (
+  REPORT_DIMENSION_TYPES,
+  REPORT_EXPLICIT_DIMENSION,
+  REPORT_TYPED_DIMENSION,
+)
 from robosystems.operations.taxonomy_block import reporting_extension
 from robosystems.taxonomy.writer import pull_library_elements
 
@@ -98,10 +108,14 @@ class ImportedReport:
   fact_count: int
   structure_count: int
   concepts_added: list[str] = field(default_factory=list)
-  # Facts qualified by a dimension stay in the stored file; the tenant rows
-  # hold the report's totals.
+  # Of ``fact_count``, the facts that belong to a breakdown: a member of an
+  # axis, or a name on a typed one.
+  breakdown_fact_count: int = 0
+  # Breakdown facts left in the stored file: a nil value, or a second
+  # statement of one already loaded.
   dimensional_facts_not_loaded: int = 0
   calculations_checked: int = 0
+  members_checked: int = 0
   balance_checked: bool = False
   dry_run: bool = False
   # Reports this one replaced; their stored files go when this commits.
@@ -118,9 +132,15 @@ def import_report(
   name: str | None = None,
   expected_facts: int | None = None,
   require_source: bool = False,
+  check_breakdowns: bool = False,
+  sum_member_axes: Collection[str] = (),
   dry_run: bool = False,
 ) -> ImportedReport:
   """Load one holon onto ``entity_id`` as an ``uploaded`` report.
+
+  ``check_breakdowns`` foots every breakdown as well as the totals, and
+  ``sum_member_axes`` names the axes whose members add up; both are for a
+  report stated in columns, and a filing's breakdowns seldom pass either.
 
   A second import for the same entity, period end and kind replaces the
   first. Raises ``ReportImportRefusedError`` with the reasons when the file
@@ -129,7 +149,11 @@ def import_report(
   """
   model = _read(holon_text)
   verdict = check_report(
-    model, expected_facts=expected_facts, require_source=require_source
+    model,
+    expected_facts=expected_facts,
+    require_source=require_source,
+    dimensional=check_breakdowns,
+    sum_members=list(sum_member_axes) or False,
   )
   if not verdict.ok:
     raise ReportImportRefusedError([p.to_dict() for p in verdict.problems])
@@ -157,38 +181,38 @@ def import_report(
       ]
     )
 
+  # A report may be stated wholly in breakdowns: in a government's statements
+  # every value belongs to a column, and none is a total.
   loadable = _loadable(model)
-  if not loadable:
-    raise ReportImportRefusedError(
-      [
-        {
-          "code": "no_totals",
-          "message": "Every fact in the report is qualified by a dimension.",
-        }
-      ]
-    )
-  period_end = model.filing.report_date or _latest_period_end(model, loadable)
+  breakdowns = _breakdowns(model)
+  period_end = model.filing.report_date or _latest_period_end(
+    model, [*loadable, *breakdowns]
+  )
   if period_end is None:
     raise ReportImportRefusedError(
       [{"code": "no_period", "message": "The report states no dated period."}]
     )
   kind = model.filing.form or "report"
   sections = _sections(model, loadable)
+  dated = {p.id for p in model.periods if p.end is not None}
+  breakdowns = [f for f in breakdowns if f.period_id in dated]
   checks: dict[str, Any] = {
     "calculations_checked": verdict.calculations_checked,
     "balance_checked": bool(verdict.balance_checked),
-    "dimensional_facts_not_loaded": sum(1 for f in model.facts if f.dims),
+    "members_checked": verdict.members_checked,
+    "breakdown_fact_count": len(breakdowns),
+    "dimensional_facts_not_loaded": sum(1 for f in model.facts if f.dims)
+    - len(breakdowns),
   }
   if dry_run:
-    dated = {p.id for p in model.periods if p.end is not None}
     return ImportedReport(
       report_id="",
       entity_id=entity_id,
       period_end=period_end,
       kind=kind,
-      fact_count=sum(1 for f in loadable if f.period_id in dated),
+      fact_count=sum(1 for f in loadable if f.period_id in dated) + len(breakdowns),
       structure_count=len(sections.blocks),
-      concepts_added=_unknown_qnames(session, _cited(sections, loadable)),
+      concepts_added=_unknown_qnames(session, _cited(sections, loadable, breakdowns)),
       dry_run=True,
       **checks,
     )
@@ -198,7 +222,7 @@ def import_report(
     session,
     model,
     sections,
-    loadable,
+    [*loadable, *breakdowns],
     report_label=f"{entity.name} {period_end.isoformat()} {kind}",
     remove_structure_ids=replaced.structure_ids,
     created_by=created_by,
@@ -245,8 +269,19 @@ def import_report(
     source_system=UPLOAD_SOURCE_SYSTEM,
     basis=f"report={model.filing.report_id} sha256={digest}",
   )
+  written += _write_breakdowns(
+    session,
+    model,
+    breakdowns,
+    report_id=str(report.id),
+    entity_id=entity_id,
+    created_by=created_by,
+    source_system=UPLOAD_SOURCE_SYSTEM,
+    basis=f"report={model.filing.report_id} sha256={digest}",
+  )
   if replaced.report_ids:
     # What the restatement no longer uses goes with the report it replaced.
+    remove_unused_report_dimensions(session)
     remove_unused_concepts(session, created_by)
 
   _store(graph_id, report, holon_text)
@@ -282,9 +317,11 @@ def receive_shared_report(
   """
   model = _read(holon_text)
   loadable = _loadable(model)
-  if not loadable:
+  dated = {p.id for p in model.periods if p.end is not None}
+  breakdowns = [f for f in _breakdowns(model) if f.period_id in dated]
+  if not loadable and not breakdowns:
     raise ReportImportRefusedError(
-      [{"code": "no_totals", "message": "The report states no total to load."}]
+      [{"code": "no_facts", "message": "The report states no value to load."}]
     )
   sections = _sections(model, loadable)
   # The copy's own id keeps its section names apart from every other report's.
@@ -292,7 +329,7 @@ def receive_shared_report(
     session,
     model,
     sections,
-    loadable,
+    [*loadable, *breakdowns],
     report_label=f"{report.name} ({report.id})",
     remove_structure_ids=[],
     created_by=created_by,
@@ -310,7 +347,10 @@ def receive_shared_report(
       "structure_ids": vocabulary.created,
     },
   }
-  return _write_facts(
+  basis = (
+    f"source_graph={report.source_graph_id} source_report={report.source_report_id}"
+  )
+  written = _write_facts(
     session,
     model,
     sections,
@@ -319,9 +359,17 @@ def receive_shared_report(
     entity_id=entity_id,
     created_by=created_by,
     source_system=SHARE_SOURCE_SYSTEM,
-    basis=(
-      f"source_graph={report.source_graph_id} source_report={report.source_report_id}"
-    ),
+    basis=basis,
+  )
+  return written + _write_breakdowns(
+    session,
+    model,
+    breakdowns,
+    report_id=str(report.id),
+    entity_id=entity_id,
+    created_by=created_by,
+    source_system=SHARE_SOURCE_SYSTEM,
+    basis=basis,
   )
 
 
@@ -345,13 +393,198 @@ def delete_received_reports(
     remove_report_sections(session, report, removed_by)
     session.delete(report)
   session.flush()
+  remove_unused_report_dimensions(session)
   remove_unused_concepts(session, removed_by)
 
 
 def _loadable(model: XbrlModel) -> list[XbrlFact]:
-  """The facts that become rows: totals with a value. A nil value states that
-  nothing was disclosed, and a dimensional fact stays in the stored file."""
+  """The totals that become rows: a value with no breakdown. A nil value
+  states that nothing was disclosed."""
   return _one_per_coordinate([f for f in model.facts if not f.dims and not f.is_nil])
+
+
+def _breakdowns(model: XbrlModel) -> list[XbrlFact]:
+  """The values that belong to a breakdown, one per coordinate: the same
+  rule as the totals, with the members a fact names as part of where it is."""
+  best: dict[tuple[Any, ...], XbrlFact] = {}
+  for fact in model.facts:
+    if not fact.dims or fact.is_nil:
+      continue
+    key = (*_coordinate(fact), _members(fact))
+    current = best.get(key)
+    if current is None or precision(fact.decimals) > precision(current.decimals):
+      best[key] = fact
+  return list(best.values())
+
+
+def _members(fact: XbrlFact) -> tuple[tuple[str, str], ...]:
+  return tuple(
+    sorted((d.axis_qname, d.member_qname or d.typed_value or "") for d in fact.dims)
+  )
+
+
+def _write_breakdowns(
+  session: Session,
+  model: XbrlModel,
+  facts: list[XbrlFact],
+  *,
+  report_id: str,
+  entity_id: str,
+  created_by: str,
+  source_system: str,
+  basis: str,
+) -> int:
+  """The report's breakdown facts, each tied to the axis and member it names.
+
+  They sit in one fact set of the report's that is on no section. A section's
+  rows are its totals, one per line and period, and everything that renders a
+  statement from rows reads a section's sets; a breakdown beside them would
+  be read as a second value for the line. The graph reaches them through the
+  report, and the stored file still says which section states each.
+  """
+  if not facts:
+    return 0
+  periods = {p.id: p for p in model.periods}
+  units = {u.id: u for u in model.units}
+  dated = [periods[f.period_id] for f in facts]
+  starts = [p.start for p in dated if p.start is not None]
+  fact_set = create_fact_set(
+    session,
+    period_start=min(starts) if starts else None,
+    period_end=max(p.end for p in dated if p.end is not None),
+    factset_type="report",
+    entity_id=entity_id,
+    report_id=report_id,
+    created_by=created_by,
+    provenance=AssertedProvenance(
+      source_system=source_system,
+      asserted_by=created_by,
+      basis_note=f"{basis} breakdowns",
+    ),
+  )
+  session.flush()
+  cited = {f.concept_qname for f in facts}
+  for fact in facts:
+    for qualifier in fact.dims:
+      cited.add(qualifier.axis_qname)
+      if qualifier.member_qname:
+        cited.add(qualifier.member_qname)
+  element_ids = _element_ids(session, cited)
+  dimension_ids = _report_dimensions(session, model, facts, element_ids)
+  rows: list[tuple[Fact, XbrlFact]] = []
+  for fact in facts:
+    period = periods[fact.period_id]
+    assert period.end is not None
+    row = _fact_row(
+      fact,
+      model.concepts[fact.concept_qname],
+      element_id=element_ids[fact.concept_qname],
+      period_start=period.start,
+      period_end=period.end,
+      unit=units[fact.unit_id].measure if fact.unit_id else None,
+      entity_id=entity_id,
+      fact_set_id=str(fact_set.id),
+      created_by=created_by,
+      basis=basis,
+      source_system=source_system,
+    )
+    session.add(row)
+    rows.append((row, fact))
+  session.flush()
+  session.execute(
+    fact_dimensions.insert(),
+    [
+      {"fact_id": str(row.id), "dimension_id": dimension_ids[pair]}
+      for row, fact in rows
+      for pair in _members(fact)
+    ],
+  )
+  session.flush()
+  return len(rows)
+
+
+def _dimension_key(axis: str, member: str) -> str:
+  return f"{axis}={member}"
+
+
+def _report_dimensions(
+  session: Session,
+  model: XbrlModel,
+  facts: list[XbrlFact],
+  element_ids: dict[str, str],
+) -> dict[tuple[str, str], str]:
+  """(axis, member or name) to the dimension row for it, made where the graph
+  has none. One row serves every report that names the same member of the
+  same axis, which is what lets a breakdown be read across reports."""
+
+  def label(qname: str) -> str:
+    concept = model.concepts.get(qname)
+    return (concept.pref_label if concept else None) or qname.rpartition(":")[2]
+
+  def uri(qname: str) -> str | None:
+    concept = model.concepts.get(qname)
+    return f"{concept.namespace}#{concept.name}" if concept else None
+
+  wanted: dict[tuple[str, str], Dimension] = {}
+  for fact in facts:
+    for qualifier in fact.dims:
+      member = qualifier.member_qname if qualifier.is_explicit else None
+      value = member or qualifier.typed_value or ""
+      pair = (qualifier.axis_qname, value)
+      if pair in wanted:
+        continue
+      wanted[pair] = Dimension(
+        dimension_type=(
+          REPORT_EXPLICIT_DIMENSION if member else REPORT_TYPED_DIMENSION
+        ),
+        name=f"{label(qualifier.axis_qname)}: {label(member) if member else value}",
+        value=_dimension_key(qualifier.axis_qname, value),
+        metadata_={
+          "axis": qualifier.axis_qname,
+          "member": member,
+          "typed_value": None if member else value,
+          "axis_uri": uri(qualifier.axis_qname),
+          "member_uri": uri(member) if member else None,
+          "axis_element_id": element_ids.get(qualifier.axis_qname),
+          "member_element_id": element_ids.get(member) if member else None,
+        },
+      )
+  held = {
+    (str(kind), str(value)): str(dimension_id)
+    for dimension_id, kind, value in session.execute(
+      select(Dimension.id, Dimension.dimension_type, Dimension.value).where(
+        Dimension.dimension_type.in_(REPORT_DIMENSION_TYPES),
+        Dimension.value.in_([d.value for d in wanted.values()]),
+      )
+    ).all()
+  }
+  out: dict[tuple[str, str], str] = {}
+  for pair, dimension in wanted.items():
+    existing = held.get((str(dimension.dimension_type), str(dimension.value)))
+    if existing is None:
+      session.add(dimension)
+      session.flush()
+      existing = str(dimension.id)
+    out[pair] = existing
+  return out
+
+
+def remove_unused_report_dimensions(session: Session) -> int:
+  """Drop the breakdowns no fact names any more. Returns how many went."""
+  unused = (
+    session.execute(
+      select(Dimension.id).where(
+        Dimension.dimension_type.in_(REPORT_DIMENSION_TYPES),
+        ~exists().where(fact_dimensions.c.dimension_id == Dimension.id),
+      )
+    )
+    .scalars()
+    .all()
+  )
+  if unused:
+    session.execute(delete(Dimension).where(Dimension.id.in_(unused)))
+    session.flush()
+  return len(unused)
 
 
 def _write_facts(
@@ -594,7 +827,16 @@ def _sections(model: XbrlModel, loadable: list[XbrlFact]) -> _Sections:
   loose = [f for f in loadable if f.id not in placed]
   if loose:
     membership[""] = loose
-  return _Sections([b for b in blocks if b.role_uri in membership], membership)
+  # A section stated wholly in breakdowns has no total to hold, and is still
+  # a section of the report: its lines and their order are what the report's
+  # concepts mean here.
+  kept = [
+    b
+    for b in blocks
+    if b.role_uri in membership
+    or any(f.dims and not f.is_nil for f in by_role.get(b.role_uri, []))
+  ]
+  return _Sections(kept, membership)
 
 
 def remove_unused_concepts(session: Session, removed_by: str) -> list[str]:
@@ -602,19 +844,34 @@ def remove_unused_concepts(session: Session, removed_by: str) -> list[str]:
   and return their qnames.
 
   Only the received-reports vocabulary is looked at, so a library concept is
-  never a candidate, and only a concept with no fact, no line and no arc in
-  any section. The removal goes through the vocabulary's own update, which
+  never a candidate, and only a concept with no fact, no line, no arc in any
+  section, and no breakdown stated by it. The removal goes through the vocabulary's own update, which
   refuses anything still referenced.
   """
   taxonomy = _received_taxonomy(session)
   if taxonomy is None:
     return []
   child = aliased(Element)
+  # The axis and the member of a breakdown some fact still names.
+  named = {
+    str(element_id)
+    for metadata in session.execute(
+      select(Dimension.metadata_).where(
+        Dimension.dimension_type.in_(REPORT_DIMENSION_TYPES)
+      )
+    ).scalars()
+    for element_id in (
+      (metadata or {}).get("axis_element_id"),
+      (metadata or {}).get("member_element_id"),
+    )
+    if element_id
+  }
   unused = (
     session.execute(
       select(Element.qname)
       .where(
         Element.taxonomy_id == taxonomy.id,
+        Element.id.not_in(named),
         ~exists().where(Fact.element_id == Element.id),
         ~exists().where(LineItem.element_id == Element.id),
         ~exists().where(child.parent_id == Element.id),
@@ -678,9 +935,20 @@ def _arcs(block: InformationBlock) -> list[tuple[str, Network]]:
   ]
 
 
-def _cited(sections: _Sections, loadable: list[XbrlFact]) -> set[str]:
-  """Every concept the loaded facts and the kept sections name."""
+def _cited(
+  sections: _Sections,
+  loadable: list[XbrlFact],
+  breakdowns: list[XbrlFact] | None = None,
+) -> set[str]:
+  """Every concept the loaded facts and the kept sections name, with the
+  axes and members the breakdowns are stated by."""
   cited = {f.concept_qname for f in loadable}
+  for fact in breakdowns or []:
+    cited.add(fact.concept_qname)
+    for qualifier in fact.dims:
+      cited.add(qualifier.axis_qname)
+      if qualifier.member_qname:
+        cited.add(qualifier.member_qname)
   for block in sections.blocks:
     for _, network in _arcs(block):
       for arc in network.arcs:
@@ -770,7 +1038,11 @@ def _write_vocabulary(
   """Put the report's concepts and the sections this graph lacks into the
   graph's received-reports extension."""
   library = _library_taxonomy(session)
-  cited = _cited(sections, loadable)
+  cited = _cited(
+    sections,
+    [f for f in loadable if not f.dims],
+    [f for f in loadable if f.dims],
+  )
   existing = _existing_structures(session, sections.blocks)
   reused = {
     b.role_uri: str(b.structure_id)

@@ -13,7 +13,7 @@ from datetime import date
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.exc import OperationalError
 from xbrlkit.author import (
   ConceptRow,
@@ -36,7 +36,11 @@ from robosystems.models.extensions import (
   Structure,
   Taxonomy,
 )
+from robosystems.models.extensions.dimension import Dimension
 from robosystems.models.extensions.entity import Entity
+from robosystems.models.extensions.roboledger.dimension_junctions import (
+  fact_dimensions,
+)
 from robosystems.models.extensions.roboledger.fact_set import FactSet
 from robosystems.operations.roboledger.commands.report_import import (
   ReportImportEntityNotFoundError,
@@ -45,6 +49,7 @@ from robosystems.operations.roboledger.commands.report_import import (
   remove_unused_concepts,
 )
 from robosystems.operations.roboledger.commands.reports import delete_report
+from robosystems.operations.roboledger.reads.dimensions import list_dimensions
 from tests.tenant_schema import claim_provisioned_schema, release_tenant_schema
 
 pytestmark = pytest.mark.integration
@@ -107,6 +112,7 @@ def _holon(
   headcount: float = 42,
   drop_expenses: bool = False,
   net_income_on_kpis: bool = False,
+  with_breakdown: bool = False,
 ):
   """October's package: a balance sheet, an income statement and one KPI the
   library does not have."""
@@ -157,6 +163,10 @@ def _holon(
   ]
   if not drop_expenses:
     facts.append(pl("rs-gaap:CostsAndExpenses", 200, "B7"))
+  if with_breakdown:
+    east = bs("rs-gaap:Assets", 700, "D10")
+    east.dims = {"kpi:RegionAxis": "kpi:East"}
+    facts.append(east)
   model = build_report(
     ReportRows(
       report_id="pkg-acme-2026-10",
@@ -168,6 +178,14 @@ def _holon(
       namespaces={"kpi": "https://example.com/taxonomy/kpi/v1/"},
       concepts=[
         ConceptRow(qname="kpi:BalanceSheetHead", label="Balance Sheet", abstract=True),
+        *(
+          [
+            ConceptRow(qname="kpi:RegionAxis", label="Region", abstract=True),
+            ConceptRow(qname="kpi:East", label="East", abstract=True),
+          ]
+          if with_breakdown
+          else []
+        ),
         money("rs-gaap:Assets", "Total assets", "instant", "debit"),
         money("rs-gaap:Cash", "Cash", "instant", "debit"),
         money(
@@ -684,6 +702,239 @@ def test_a_package_that_does_not_foot_is_refused_and_nothing_is_written(tenant):
   assert session.execute(select(Report.id)).scalars().all() == []
   assert session.execute(select(Fact.id)).scalars().all() == []
   tenant["s3"].upload_string.assert_not_called()
+
+
+GOV = "https://example.com/taxonomy/gov/v1/"
+UNIT_AXIS = "gov:UnitAxis"
+FUND_AXIS = "gov:FundAxis"
+
+
+def _columns_holon(*, business_cash: float = 20, with_funds: bool = True) -> str:
+  """A statement stated wholly in columns, as a government's is: every value
+  belongs to a member of an axis, and none is a total with no breakdown."""
+
+  def money(name: str) -> ConceptRow:
+    return ConceptRow(qname=f"gov:{name}", period_type="instant", balance="debit")
+
+  def cell(concept: str, value: float, member: str, **typed: str) -> FactRow:
+    return FactRow(
+      concept=f"gov:{concept}",
+      value=value,
+      end=OCT,
+      unit="USD",
+      decimals=0,
+      source="acfr.pdf#page=3",
+      dims={UNIT_AXIS: f"gov:{member}"},
+      typed_dims={FUND_AXIS: typed["fund"]} if typed else {},
+    )
+
+  rows = ReportRows(
+    report_id="city-2026-10",
+    entity=EntityRow(identifier="city", name="The City"),
+    reporting_style="authored-package",
+    period_end=OCT,
+    form="annual-report",
+    namespaces={"gov": GOV},
+    concepts=[
+      ConceptRow(qname="gov:Statement", abstract=True),
+      ConceptRow(qname=UNIT_AXIS, abstract=True),
+      ConceptRow(qname=FUND_AXIS, abstract=True),
+      ConceptRow(qname="gov:Governmental", abstract=True),
+      ConceptRow(qname="gov:Business", abstract=True),
+      money("Assets"),
+      money("Cash"),
+      money("Receivables"),
+    ],
+    sections=[
+      SectionRow(
+        name="Statement of Net Position",
+        head="gov:Statement",
+        lines=[
+          # The statement shows its columns, which is what makes a value in
+          # one of them a value of this section.
+          LineRow(concept=UNIT_AXIS),
+          LineRow(concept="gov:Governmental", parent=UNIT_AXIS),
+          LineRow(concept="gov:Business", parent=UNIT_AXIS),
+          LineRow(concept=FUND_AXIS),
+          LineRow(concept="gov:Assets"),
+          LineRow(concept="gov:Cash", parent="gov:Assets", weight=1),
+          LineRow(concept="gov:Receivables", parent="gov:Assets", weight=1),
+        ],
+      )
+    ],
+    facts=[
+      cell("Cash", 100, "Governmental"),
+      cell("Receivables", 40, "Governmental"),
+      cell("Assets", 140, "Governmental"),
+      cell("Cash", business_cash, "Business"),
+      cell("Receivables", 10, "Business"),
+      cell("Assets", 30, "Business"),
+      *(
+        [
+          cell("Cash", 70, "Governmental", fund="General"),
+          cell("Cash", 30, "Governmental", fund="Capital"),
+        ]
+        if with_funds
+        else []
+      ),
+    ],
+  )
+  return to_holon(build_report(rows))
+
+
+def _breakdown_rows(session, report_id: str) -> list[tuple]:
+  """(concept, value, the members it names) for each breakdown fact."""
+  rows = session.execute(
+    text("""
+      SELECT e.qname, f.value, array_agg(d.value ORDER BY d.value) AS members,
+             bool_or(fs.structure_id IS NOT NULL) AS on_a_section
+      FROM facts f
+      JOIN fact_sets fs ON fs.id = f.fact_set_id
+      JOIN elements e ON e.id = f.element_id
+      JOIN fact_dimensions fd ON fd.fact_id = f.id
+      JOIN dimensions d ON d.id = fd.dimension_id
+      WHERE fs.report_id = :report_id
+      GROUP BY f.id, e.qname, f.value
+      ORDER BY e.qname, f.value
+    """),
+    {"report_id": report_id},
+  ).all()
+  return [(r.qname, r.value, tuple(r.members), r.on_a_section) for r in rows]
+
+
+def test_a_report_stated_wholly_in_columns_loads_each_value_with_its_column(tenant):
+  session = tenant["session"]
+  holon = _columns_holon()
+  result = import_report(
+    session, GRAPH, holon_text=holon, entity_id=ISSUER, created_by="usr_1"
+  )
+
+  report = session.get(Report, result.report_id)
+  assert (report.origin, report.period_end) == ("uploaded", OCT)
+  assert tenant["s3"].upload_string.call_args.kwargs["content"] == holon
+  assert (result.fact_count, result.breakdown_fact_count) == (8, 8)
+  assert result.dimensional_facts_not_loaded == 0
+
+  rows = _breakdown_rows(session, result.report_id)
+  governmental = f"{UNIT_AXIS}=gov:Governmental"
+  assert ("gov:Assets", 140.0, (governmental,), False) in rows
+  assert ("gov:Cash", 20.0, (f"{UNIT_AXIS}=gov:Business",), False) in rows
+  # A fund the report names itself, within the column it belongs to.
+  assert ("gov:Cash", 70.0, (f"{FUND_AXIS}=General", governmental), False) in rows
+  assert len(rows) == 8
+  # No breakdown sits on a section: a section's rows are its totals.
+  assert not any(on_a_section for *_, on_a_section in rows)
+
+  # One row per member of an axis, however many facts name it, and none that
+  # the ledger's own dimension tools list or let a line carry.
+  dimensions = session.execute(
+    select(Dimension.dimension_type, Dimension.value).order_by(Dimension.value)
+  ).all()
+  assert [tuple(d) for d in dimensions] == [
+    ("xbrl_typed", f"{FUND_AXIS}=Capital"),
+    ("xbrl_typed", f"{FUND_AXIS}=General"),
+    ("xbrl_explicit", f"{UNIT_AXIS}=gov:Business"),
+    ("xbrl_explicit", governmental),
+  ]
+  assert list_dimensions(session, include_inactive=True).dimensions == []
+
+  # The section is there, with its lines, and holds no fact of its own.
+  section = session.execute(
+    select(Structure).where(
+      Structure.id.in_(report.metadata_["import"]["structure_ids"])
+    )
+  ).scalar_one()
+  assert section.name.endswith("Statement of Net Position")
+  assert "gov:UnitAxis" in result.concepts_added
+
+
+def test_a_breakdown_is_not_read_as_a_second_value_for_its_line(tenant):
+  session = tenant["session"]
+  result = import_report(
+    session,
+    GRAPH,
+    holon_text=_holon(with_breakdown=True),
+    entity_id=ISSUER,
+    created_by="usr_1",
+  )
+  assert (result.fact_count, result.breakdown_fact_count) == (11, 1)
+  # The section's rows are still one per line: the total, without the part.
+  on_sections = (
+    select(FactSet.id)
+    .where(FactSet.report_id == result.report_id, FactSet.structure_id.isnot(None))
+    .scalar_subquery()
+  )
+  assets = session.execute(
+    select(Fact.value)
+    .join(Element, Element.id == Fact.element_id)
+    .where(Fact.fact_set_id.in_(on_sections), Element.qname == "rs-gaap:Assets")
+  ).scalars()
+  assert list(assets) == [1000]
+  held = session.execute(
+    select(func.count(Fact.id)).where(Fact.fact_set_id.in_(on_sections))
+  ).scalar()
+  assert held == 10
+
+
+def test_deleting_a_report_takes_its_breakdowns_and_what_only_they_used(tenant):
+  session = tenant["session"]
+  first = import_report(
+    session, GRAPH, holon_text=_columns_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+  assert session.execute(select(func.count(Dimension.id))).scalar() == 4
+
+  # A second ingest for the period replaces the first, breakdowns and all.
+  second = import_report(
+    session,
+    GRAPH,
+    holon_text=_columns_holon(with_funds=False),
+    entity_id=ISSUER,
+    created_by="usr_1",
+  )
+  assert second.replaced_report_ids == [first.report_id]
+  assert (second.fact_count, len(_breakdown_rows(session, second.report_id))) == (6, 6)
+  assert session.execute(select(func.count(Dimension.id))).scalar() == 2
+
+  delete_report(session, second.report_id, acting_user_id="usr_1")
+  session.flush()
+  assert session.execute(select(func.count(Fact.id))).scalar() == 0
+  assert session.execute(select(func.count(Dimension.id))).scalar() == 0
+  assert session.execute(select(func.count(fact_dimensions.c.fact_id))).scalar() == 0
+  left = session.execute(
+    select(Element.qname).where(Element.qname.like("gov:%"))
+  ).scalars()
+  assert list(left) == []
+
+
+def test_the_columns_are_footed_and_added_up_when_asked(tenant):
+  session = tenant["session"]
+  result = import_report(
+    session,
+    GRAPH,
+    holon_text=_columns_holon(),
+    entity_id=ISSUER,
+    created_by="usr_1",
+    check_breakdowns=True,
+    sum_member_axes=[FUND_AXIS],
+    dry_run=True,
+  )
+  # Total assets in each column, and governmental cash against its funds.
+  assert (result.calculations_checked, result.members_checked) == (2, 1)
+  assert (result.fact_count, result.breakdown_fact_count) == (8, 8)
+
+  with pytest.raises(ReportImportRefusedError) as refused:
+    import_report(
+      session,
+      GRAPH,
+      holon_text=_columns_holon(business_cash=25),
+      entity_id=ISSUER,
+      created_by="usr_1",
+      check_breakdowns=True,
+    )
+  problem = refused.value.problems[0]
+  assert (problem["code"], problem["concept"]) == ("does_not_foot", "gov:Assets")
+  assert problem["breakdown"] == {UNIT_AXIS: "gov:Business"}
+  assert session.execute(select(Report.id)).scalars().all() == []
 
 
 def test_a_fact_the_sender_counted_and_the_file_lacks_is_refused(tenant):

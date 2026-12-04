@@ -1157,6 +1157,7 @@ MAX_REPORT_CONCEPTS = 750
 MAX_REPORT_SECTIONS = 50
 MAX_REPORT_SECTION_LINES = 500
 MAX_REPORT_NAMESPACES = 50
+MAX_REPORT_FACT_DIMENSIONS = 8
 
 
 class ReportConceptRow(BaseModel):
@@ -1205,6 +1206,22 @@ class ReportLineRow(BaseModel):
   )
 
 
+class ReportSumRow(BaseModel):
+  """One term of a total the lines do not nest."""
+
+  total: str = Field(..., description="The total's concept qname.")
+  term: str = Field(..., description="A concept that adds into it.")
+  weight: float = Field(1.0, description="`1` adds, `-1` subtracts.")
+  group: str | None = Field(
+    None,
+    description=(
+      "A name for a second way of reaching the same total, checked on its "
+      "own: net position as assets less liabilities, beside net position as "
+      "its components."
+    ),
+  )
+
+
 class ReportSectionRow(BaseModel):
   """A statement or a table of the report."""
 
@@ -1245,6 +1262,14 @@ class ReportSectionRow(BaseModel):
       "given here replaces the library's placement of that concept."
     ),
   )
+  sums: list[ReportSumRow] = Field(
+    default_factory=list,
+    max_length=MAX_REPORT_SECTION_LINES,
+    description=(
+      "Totals to check that the lines do not nest, one row per term: a total "
+      "whose terms sit elsewhere on the page."
+    ),
+  )
 
 
 class ReportFactRow(BaseModel):
@@ -1277,6 +1302,23 @@ class ReportFactRow(BaseModel):
       "Where the value was read from: the document, then `#page=3` for a PDF "
       "or `#sheet=BS&cell=B10` for a workbook, with `&label=` and the line's "
       "wording when useful. Kept on the fact."
+    ),
+  )
+  dims: dict[str, str] = Field(
+    default_factory=dict,
+    max_length=MAX_REPORT_FACT_DIMENSIONS,
+    description=(
+      "For a value that belongs to a column or a breakdown: axis qname to "
+      "member qname (a fund, governmental activities, a segment). Declare "
+      "both in `concepts` as `abstract`. A value with no entry is a total."
+    ),
+  )
+  typed_dims: dict[str, str] = Field(
+    default_factory=dict,
+    max_length=MAX_REPORT_FACT_DIMENSIONS,
+    description=(
+      "The same for a breakdown the reporter names itself: axis qname to a "
+      "name (a function, a named fund)."
     ),
   )
 
@@ -1359,6 +1401,24 @@ class IngestReportRequest(BaseModel):
   require_source: bool = Field(
     False, description="Refuse the report unless every value names its source."
   )
+  check_breakdowns: bool = Field(
+    False,
+    description=(
+      "Also check every total against its terms within each breakdown, "
+      "column by column. For a report stated in columns, such as a "
+      "government's statements. A filing's breakdowns often carry a total "
+      "whose terms are elsewhere, so leave it off for one."
+    ),
+  )
+  sum_member_axes: list[str] = Field(
+    default_factory=list,
+    max_length=MAX_REPORT_FACT_DIMENSIONS,
+    description=(
+      "Axis qnames whose members add up: each member is checked against the "
+      "members beneath it (a total column against its parts), and a value "
+      "with no name on a typed axis against the values that have one."
+    ),
+  )
   dry_run: bool = Field(
     False,
     description=("Check the report and say what would load, without writing anything."),
@@ -1406,15 +1466,31 @@ class IngestReportResponse(BaseModel):
   balance_checked: bool = Field(
     ..., description="Whether total assets were compared with liabilities and equity."
   )
+  members_checked: int = Field(
+    0,
+    description=(
+      "Members compared with the members beneath them, when `sum_member_axes` "
+      "asked for it; all agreed."
+    ),
+  )
   concepts_added: list[str] = Field(
     default_factory=list,
     description="Concepts the graph did not have, added to its received-reports vocabulary.",
   )
+  breakdown_fact_count: int = Field(
+    0,
+    description=(
+      "Of `fact_count`, the values that belong to a breakdown: a member of "
+      "an axis (a fund, a segment, governmental activities) or a name on a "
+      "typed one. In the graph each is a fact with `has_dimensions` true and "
+      "its `Dimension` nodes; the totals are the facts with it false."
+    ),
+  )
   dimensional_facts_not_loaded: int = Field(
     0,
     description=(
-      "Values broken out by a dimension. They stay in the stored file; the "
-      "graph holds the report's totals."
+      "Breakdown values left in the stored file and not loaded: one "
+      "reported as nil, or a second statement of a value already loaded."
     ),
   )
   replaced_report_ids: list[str] = Field(
