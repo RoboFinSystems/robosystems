@@ -1,0 +1,1374 @@
+{
+  "@context": {
+    "rdf": "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+    "rdfs": "http://www.w3.org/2000/01/rdf-schema#",
+    "skos": "http://www.w3.org/2004/02/skos/core#",
+    "owl": "http://www.w3.org/2002/07/owl#",
+    "xsd": "http://www.w3.org/2001/XMLSchema#",
+    "dcterms": "http://purl.org/dc/terms/",
+    "xbrli": "http://www.xbrl.org/2003/instance#",
+    "link": "http://www.xbrl.org/2003/linkbase#",
+    "xlink": "http://www.w3.org/1999/xlink#",
+    "xbrldt": "http://xbrl.org/2005/xbrldt#",
+    "xbrldi": "http://xbrl.org/2006/xbrldi#",
+    "iso4217": "http://www.xbrl.org/2003/iso4217#",
+    "fac": "http://www.xbrlsite.com/fac#",
+    "fac-luca": "http://luca.auditchain.finance/fac#",
+    "fac-seattlemethod": "http://xbrlsite.azurewebsites.net/seattlemethod/fac#",
+    "us-gaap-2017": "http://fasb.org/us-gaap/2017-01-31#",
+    "us-gaap-2020": "http://fasb.org/us-gaap/2020-01-31#",
+    "us-gaap-2022": "http://fasb.org/us-gaap/2022-01-31#",
+    "us-gaap-2024": "http://fasb.org/us-gaap/2024-01-31#",
+    "us-gaap": "http://fasb.org/us-gaap/",
+    "rs-gaap": "https://robosystems.ai/taxonomy/rs-gaap/v1/",
+    "disclosures": "https://robosystems.ai/taxonomy/rs-gaap/disclosures/v1/",
+    "checklist": "https://robosystems.ai/taxonomy/rs-gaap/reporting-checklist/v1/",
+    "styles": "https://robosystems.ai/taxonomy/rs-gaap/reporting-styles/v1/",
+    "ifrs": "http://xbrl.ifrs.org/taxonomy/",
+    "dei": "http://xbrl.sec.gov/dei/",
+    "cm-roles": "http://www.xbrlsite.com/seattlemethod/conceptual-model/cm-roles/roles/",
+    "rs": "https://robosystems.ai/vocab/",
+    "statementContext": {
+      "@id": "https://robosystems.ai/vocab/statementContext"
+    },
+    "derivationRole": {
+      "@id": "https://robosystems.ai/vocab/derivationRole"
+    },
+    "balance": {
+      "@id": "xbrli:balance"
+    },
+    "periodType": {
+      "@id": "xbrli:periodType"
+    },
+    "abstract": {
+      "@id": "https://robosystems.ai/vocab/abstract",
+      "@type": "xsd:boolean"
+    },
+    "monetary": {
+      "@id": "https://robosystems.ai/vocab/monetary",
+      "@type": "xsd:boolean"
+    },
+    "elementType": {
+      "@id": "https://robosystems.ai/vocab/elementType"
+    },
+    "substitutionGroup": {
+      "@id": "https://robosystems.ai/vocab/substitutionGroup",
+      "@type": "@id"
+    },
+    "source": {
+      "@id": "https://robosystems.ai/vocab/source"
+    },
+    "equivalent": {
+      "@id": "owl:equivalentClass",
+      "@type": "@id"
+    },
+    "from": {
+      "@id": "xlink:from",
+      "@type": "@id"
+    },
+    "to": {
+      "@id": "xlink:to",
+      "@type": "@id"
+    },
+    "arcrole": {
+      "@id": "xlink:arcrole",
+      "@type": "@id"
+    },
+    "role": {
+      "@id": "xlink:role",
+      "@type": "@id"
+    },
+    "order": {
+      "@id": "link:order",
+      "@type": "xsd:decimal"
+    },
+    "weight": {
+      "@id": "link:weight",
+      "@type": "xsd:decimal"
+    },
+    "associationType": {
+      "@id": "https://robosystems.ai/vocab/associationType"
+    },
+    "preferredLabel": {
+      "@id": "https://robosystems.ai/vocab/preferredLabel"
+    },
+    "label": "rdfs:label",
+    "altLabel": "skos:altLabel",
+    "prefLabel": "skos:prefLabel",
+    "documentation": "rdfs:comment",
+    "labelRole": {
+      "@id": "https://robosystems.ai/vocab/labelRole"
+    },
+    "labelLanguage": {
+      "@id": "https://robosystems.ai/vocab/labelLanguage"
+    },
+    "references": {
+      "@id": "dcterms:references"
+    },
+    "refType": {
+      "@id": "https://robosystems.ai/vocab/refType"
+    },
+    "citation": {
+      "@id": "https://robosystems.ai/vocab/citation"
+    },
+    "structureName": {
+      "@id": "https://robosystems.ai/vocab/structureName"
+    },
+    "blockType": {
+      "@id": "https://robosystems.ai/vocab/blockType"
+    },
+    "roleUri": {
+      "@id": "https://robosystems.ai/vocab/roleUri"
+    },
+    "conceptArrangementPattern": {
+      "@id": "https://robosystems.ai/vocab/conceptArrangementPattern"
+    },
+    "hasAssociation": {
+      "@id": "https://robosystems.ai/vocab/hasAssociation",
+      "@type": "@id"
+    },
+    "element": {
+      "@id": "https://robosystems.ai/vocab/element",
+      "@type": "@id"
+    },
+    "entity": {
+      "@id": "https://robosystems.ai/vocab/entity",
+      "@type": "@id"
+    },
+    "period": {
+      "@id": "https://robosystems.ai/vocab/period",
+      "@type": "@id"
+    },
+    "unit": {
+      "@id": "https://robosystems.ai/vocab/unit",
+      "@type": "@id"
+    },
+    "dimension": {
+      "@id": "https://robosystems.ai/vocab/dimension",
+      "@type": "@id"
+    },
+    "factSet": {
+      "@id": "https://robosystems.ai/vocab/factSet",
+      "@type": "@id"
+    },
+    "structure": {
+      "@id": "https://robosystems.ai/vocab/structure",
+      "@type": "@id"
+    },
+    "numericValue": {
+      "@id": "https://robosystems.ai/vocab/numericValue",
+      "@type": "xsd:decimal"
+    },
+    "decimals": {
+      "@id": "https://robosystems.ai/vocab/decimals"
+    },
+    "instant": {
+      "@id": "xbrli:instant",
+      "@type": "xsd:date"
+    },
+    "startDate": {
+      "@id": "xbrli:startDate",
+      "@type": "xsd:date"
+    },
+    "endDate": {
+      "@id": "xbrli:endDate",
+      "@type": "xsd:date"
+    },
+    "calendarPeriodKey": {
+      "@id": "https://robosystems.ai/vocab/calendarPeriodKey"
+    },
+    "measure": {
+      "@id": "xbrli:measure",
+      "@type": "@id"
+    },
+    "axis": {
+      "@id": "https://robosystems.ai/vocab/axis"
+    },
+    "member": {
+      "@id": "https://robosystems.ai/vocab/member"
+    },
+    "scheme": {
+      "@id": "https://robosystems.ai/vocab/scheme",
+      "@type": "@id"
+    },
+    "legalName": {
+      "@id": "https://robosystems.ai/vocab/legalName"
+    },
+    "ein": {
+      "@id": "https://robosystems.ai/vocab/ein"
+    },
+    "country": {
+      "@id": "https://robosystems.ai/vocab/country"
+    },
+    "reportingStyle": {
+      "@id": "https://robosystems.ai/vocab/reportingStyle"
+    },
+    "serializationVersion": {
+      "@id": "https://robosystems.ai/vocab/serializationVersion"
+    },
+    "mode": {
+      "@id": "https://robosystems.ai/vocab/mode"
+    },
+    "internalId": {
+      "@id": "https://robosystems.ai/vocab/internalId"
+    },
+    "category": {
+      "@id": "https://robosystems.ai/vocab/category"
+    },
+    "deprecated": {
+      "@id": "https://robosystems.ai/vocab/deprecated",
+      "@type": "xsd:boolean"
+    },
+    "replacedBy": {
+      "@id": "https://robosystems.ai/vocab/replacedBy",
+      "@type": "@id"
+    },
+    "identifier": {
+      "@id": "https://robosystems.ai/vocab/identifier"
+    },
+    "secType": {
+      "@id": "https://robosystems.ai/vocab/secType"
+    },
+    "hasTrait": {
+      "@id": "https://robosystems.ai/vocab/hasTrait",
+      "@type": "@id"
+    },
+    "trait": "https://robosystems.ai/taxonomy/fac-traits/v1/",
+    "sfac6": "http://xbrlsite.com/seattlemethod/sfac6#",
+    "reportedDisclosureRequiresDisclosure": {
+      "@id": "https://robosystems.ai/vocab/reportedDisclosureRequiresDisclosure",
+      "@type": "@id"
+    },
+    "conceptArrangementPatternRequiresConcept": {
+      "@id": "https://robosystems.ai/vocab/conceptArrangementPatternRequiresConcept",
+      "@type": "@id"
+    },
+    "financialReportRequiresDisclosure": {
+      "@id": "https://robosystems.ai/vocab/financialReportRequiresDisclosure",
+      "@type": "@id"
+    },
+    "financialReportPossibleDisclosure": {
+      "@id": "https://robosystems.ai/vocab/financialReportPossibleDisclosure",
+      "@type": "@id"
+    },
+    "reportingStyleComposesDisclosure": {
+      "@id": "https://robosystems.ai/vocab/reportingStyleComposesDisclosure",
+      "@type": "@id"
+    },
+    "reportingStyleCode": {
+      "@id": "https://robosystems.ai/vocab/reportingStyleCode"
+    },
+    "retainedEarningsConcept": {
+      "@id": "https://robosystems.ai/vocab/retainedEarningsConcept"
+    },
+    "reportingStyleNetworks": {
+      "@id": "https://robosystems.ai/vocab/reportingStyleNetworks"
+    },
+    "statementType": {
+      "@id": "https://robosystems.ai/vocab/statementType"
+    },
+    "networkRoleUri": {
+      "@id": "https://robosystems.ai/vocab/networkRoleUri"
+    },
+    "ruleTarget": {
+      "@id": "https://robosystems.ai/vocab/ruleTarget"
+    },
+    "ruleCategory": {
+      "@id": "https://robosystems.ai/vocab/ruleCategory"
+    },
+    "rulePattern": {
+      "@id": "https://robosystems.ai/vocab/rulePattern"
+    },
+    "ruleSeverity": {
+      "@id": "https://robosystems.ai/vocab/ruleSeverity"
+    },
+    "ruleExpression": {
+      "@id": "https://robosystems.ai/vocab/ruleExpression"
+    },
+    "ruleMessage": {
+      "@id": "https://robosystems.ai/vocab/ruleMessage"
+    },
+    "ruleOrigin": {
+      "@id": "https://robosystems.ai/vocab/ruleOrigin"
+    },
+    "ruleVariables": {
+      "@id": "https://robosystems.ai/vocab/ruleVariables",
+      "@container": "@list"
+    },
+    "variableName": {
+      "@id": "https://robosystems.ai/vocab/variableName"
+    },
+    "variableQname": {
+      "@id": "https://robosystems.ai/vocab/variableQname"
+    },
+    "targetKind": {
+      "@id": "https://robosystems.ai/vocab/targetKind"
+    },
+    "targetRef": {
+      "@id": "https://robosystems.ai/vocab/targetRef"
+    },
+    "rs-acfr": "https://robosystems.ai/taxonomy/rs-acfr/v1/",
+    "gasb": "http://gasb.org/gaap/2026/exposure#"
+  },
+  "standard": "rs-acfr-presentation",
+  "version": "v1",
+  "taxonomy_type": "mapping",
+  "namespace_uri": "https://robosystems.ai/taxonomy/rs-acfr/v1/presentation/",
+  "description": "Draft. The order of the rs-acfr statements, and each axis's members.",
+  "@graph": [
+    {
+      "@id": "_:rs-acfr-presentation/net-position",
+      "@type": "rs:Structure",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "structureName": "Statement of Net Position",
+      "blockType": "balance_sheet",
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-1",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:NetPositionAbstract"
+      },
+      "to": {
+        "@id": "rs-acfr:Assets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 1.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-2",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Assets"
+      },
+      "to": {
+        "@id": "rs-acfr:CashCashEquivalentsAndInvestments"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 2.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-3",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Assets"
+      },
+      "to": {
+        "@id": "rs-acfr:ReceivablesNet"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 3.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-4",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Assets"
+      },
+      "to": {
+        "@id": "rs-acfr:InternalBalanceAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 4.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-5",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Assets"
+      },
+      "to": {
+        "@id": "rs-acfr:InventoriesAndPrepaidAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 5.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-6",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Assets"
+      },
+      "to": {
+        "@id": "rs-acfr:RestrictedAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 6.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-7",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Assets"
+      },
+      "to": {
+        "@id": "rs-acfr:CapitalAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 7.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-8",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:CapitalAssets"
+      },
+      "to": {
+        "@id": "rs-acfr:NondepreciableCapitalAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 8.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-9",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:CapitalAssets"
+      },
+      "to": {
+        "@id": "rs-acfr:DepreciableCapitalAssetsNet"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 9.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-10",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Assets"
+      },
+      "to": {
+        "@id": "rs-acfr:NetPensionAndOtherPostemploymentBenefitsAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 10.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-11",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Assets"
+      },
+      "to": {
+        "@id": "rs-acfr:OtherAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 11.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-12",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:NetPositionAbstract"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 12.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-13",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithPensions"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 13.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-14",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 14.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-15",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 15.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-16",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:OtherDeferredOutflowsOfResources"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 16.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-17",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:NetPositionAbstract"
+      },
+      "to": {
+        "@id": "rs-acfr:Liabilities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 17.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-18",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Liabilities"
+      },
+      "to": {
+        "@id": "rs-acfr:PayablesAndAccruedLiabilities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 18.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-19",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Liabilities"
+      },
+      "to": {
+        "@id": "rs-acfr:UnearnedRevenues"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 19.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-20",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Liabilities"
+      },
+      "to": {
+        "@id": "rs-acfr:OtherLiabilities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 20.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-21",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Liabilities"
+      },
+      "to": {
+        "@id": "rs-acfr:LongTermLiabilities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 21.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-22",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:LongTermLiabilities"
+      },
+      "to": {
+        "@id": "rs-acfr:LongTermLiabilitiesDueInOneYear"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 22.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-23",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:LongTermLiabilities"
+      },
+      "to": {
+        "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 23.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-24",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:NetPositionAbstract"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredInflowsOfResources"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 24.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-25",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredInflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithPensions"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 25.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-26",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredInflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 26.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-27",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredInflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithLeases"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 27.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-28",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredInflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 28.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-29",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:DeferredInflowsOfResources"
+      },
+      "to": {
+        "@id": "rs-acfr:OtherDeferredInflowsOfResources"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 29.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-30",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:NetPositionAbstract"
+      },
+      "to": {
+        "@id": "rs-acfr:NetPosition"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 30.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-31",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:NetPosition"
+      },
+      "to": {
+        "@id": "rs-acfr:NetInvestmentInCapitalAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 31.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-32",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:NetPosition"
+      },
+      "to": {
+        "@id": "rs-acfr:NetPositionRestricted"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 32.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/net-position-arc-33",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:NetPosition"
+      },
+      "to": {
+        "@id": "rs-acfr:NetPositionUnrestrictedDeficit"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/net-position",
+      "order": 33.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-presentation/activities",
+      "@type": "rs:Structure",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "structureName": "Statement of Activities: change in net position",
+      "blockType": "income_statement",
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-1",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:ActivitiesAbstract"
+      },
+      "to": {
+        "@id": "rs-acfr:ChangeInNetPosition"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 1.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-2",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:ChangeInNetPosition"
+      },
+      "to": {
+        "@id": "rs-acfr:NetExpenseRevenueAndChangesInNetPosition"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 2.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-3",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:ChangeInNetPosition"
+      },
+      "to": {
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 3.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-4",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
+      },
+      "to": {
+        "@id": "rs-acfr:GeneralRevenues"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 4.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-5",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:GeneralRevenues"
+      },
+      "to": {
+        "@id": "rs-acfr:Taxes"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 5.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-6",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Taxes"
+      },
+      "to": {
+        "@id": "rs-acfr:IncomeTax"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 6.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-7",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:IncomeTax"
+      },
+      "to": {
+        "@id": "rs-acfr:PersonalIncomeTax"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 7.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-8",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:IncomeTax"
+      },
+      "to": {
+        "@id": "rs-acfr:CorporateIncomeTax"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 8.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-9",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:IncomeTax"
+      },
+      "to": {
+        "@id": "rs-acfr:OtherIncomeTaxes"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 9.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-10",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Taxes"
+      },
+      "to": {
+        "@id": "rs-acfr:SalesAndUseTax"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 10.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-11",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Taxes"
+      },
+      "to": {
+        "@id": "rs-acfr:PropertyTaxes"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 11.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-12",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Taxes"
+      },
+      "to": {
+        "@id": "rs-acfr:MotorFuelAndTransportationTaxes"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 12.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-13",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:Taxes"
+      },
+      "to": {
+        "@id": "rs-acfr:OtherTaxes"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 13.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-14",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:GeneralRevenues"
+      },
+      "to": {
+        "@id": "rs-acfr:UnrestrictedInvestmentEarnings"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 14.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-15",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:GeneralRevenues"
+      },
+      "to": {
+        "@id": "rs-acfr:UnrestrictedGrantsAndContributions"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 15.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-16",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:GeneralRevenues"
+      },
+      "to": {
+        "@id": "rs-acfr:OtherGeneralRevenues"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 16.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-17",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
+      },
+      "to": {
+        "@id": "rs-acfr:ContributionsToEndowmentsAndPermanentFunds"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 17.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-18",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
+      },
+      "to": {
+        "@id": "rs-acfr:SpecialAndExtraordinaryItems"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 18.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-presentation/activities-arc-19",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
+      },
+      "to": {
+        "@id": "rs-acfr:TransfersNet"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/presentation/activities",
+      "order": 19.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-members/financial-reporting-entity",
+      "@type": "rs:Structure",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/financial-reporting-entity",
+      "structureName": "Reporting entity: members",
+      "blockType": "disclosure",
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/financial-reporting-entity"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/financial-reporting-entity-arc-1",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:FinancialReportingEntityAxis"
+      },
+      "to": {
+        "@id": "rs-acfr:PrimaryGovernmentIncludingBlendedComponentUnitsMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/financial-reporting-entity",
+      "order": 1.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/financial-reporting-entity-arc-2",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:PrimaryGovernmentIncludingBlendedComponentUnitsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:GovernmentalActivitiesMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/financial-reporting-entity",
+      "order": 2.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/financial-reporting-entity-arc-3",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:PrimaryGovernmentIncludingBlendedComponentUnitsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:BusinessTypeActivitiesMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/financial-reporting-entity",
+      "order": 3.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/financial-reporting-entity-arc-4",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:FinancialReportingEntityAxis"
+      },
+      "to": {
+        "@id": "rs-acfr:DiscretelyPresentedComponentUnitsMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/financial-reporting-entity",
+      "order": 4.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-members/function",
+      "@type": "rs:Structure",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "structureName": "Function or program: members",
+      "blockType": "disclosure",
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-1",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:FunctionAxis"
+      },
+      "to": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 1.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-2",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:GeneralGovernmentMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 2.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-3",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:EducationMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 3.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-4",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:HealthAndHumanServicesMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 4.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-5",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:PublicSafetyAndJusticeMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 5.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-6",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:TransportationMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 6.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-7",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:NaturalResourcesAndEnvironmentMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 7.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-8",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:EconomicDevelopmentAndRegulationMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 8.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-9",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:HousingAndCommunityMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 9.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-10",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:CultureAndRecreationMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 10.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-11",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:IntergovernmentalRevenueSharingMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 11.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-12",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:InterestOnLongTermDebtMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 12.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-13",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:UnemploymentCompensationMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 13.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-14",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:LotteryAndGamingMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 14.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-15",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:HigherEducationInstitutionsMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 15.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-16",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:UtilitiesAndEnterprisesMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 16.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:rs-acfr-pres-members/function-arc-17",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-acfr:AllFunctionsMember"
+      },
+      "to": {
+        "@id": "rs-acfr:OtherFunctionsMember"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/members/function",
+      "order": 17.0,
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    }
+  ]
+}
