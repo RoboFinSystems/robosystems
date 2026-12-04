@@ -1,4 +1,4 @@
-# rs-gasb (draft, not seeded)
+# rs-acfr (draft, not seeded)
 
 The roll-up tree for a government's **government-wide statements**: the
 Statement of Net Position and the Statement of Activities, at the level two
@@ -7,17 +7,17 @@ governments' reports compare.
 GASB's taxonomy names the lines of these statements and ships no calculations.
 Governments also print them differently: one shows cash on a single line, another
 splits it into current and noncurrent, a third pools it with the treasurer. One
-prints income taxes as a total, another as personal and corporate. `rs-gasb`
+prints income taxes as a total, another as personal and corporate. `rs-acfr`
 says what adds up to what, so each report's own lines derive the same subtotals.
 
 ## Status
 
 **A draft. Nothing here is seeded, and no graph can pin it.**
 
-- There is no `rs-gasb/v1.json`. The manifest is at `draft/v1.json`, where
+- There is no `rs-acfr/v1.json`. The manifest is at `draft/v1.json`, where
   framework discovery does not look, so no migration and no provision reads
   these packages.
-- The platform's package loader does not yet know the `rs-gasb` and `gasb`
+- The platform's package loader does not yet know the `rs-acfr` and `gasb`
   prefixes, so it reads no elements from these files.
 - Scope is the two government-wide statements. Fund statements, notes and
   required supplementary information are not covered.
@@ -28,10 +28,10 @@ says what adds up to what, so each report's own lines derive the same subtotals.
 
 | Path | What it holds |
 |---|---|
-| `packages/rs-gasb/v1/` | The elements: each total, the groups beneath it, and two axes with their members (reporting entity, function) |
-| `packages/rs-gasb-presentation/v1/` | The order of each statement, and each axis's member tree |
-| `packages/rs-gasb-calculations/v1/` | What adds up to what, and three identities that reach a total a second way |
-| `bridges/gasb-to-rs-gasb/v1/` | For each GASB concept, the element it rolls into (`skos:broadMatch`), or the element it is (`owl:equivalentClass`) |
+| `packages/rs-acfr/v1/` | The elements: each total, the groups beneath it, and two axes with their members (reporting entity, function) |
+| `packages/rs-acfr-presentation/v1/` | The order of each statement, and each axis's member tree |
+| `packages/rs-acfr-calculations/v1/` | What adds up to what, and three identities that reach a total a second way |
+| `bridges/gasb-to-rs-acfr/v1/` | For each GASB concept, the element it rolls into (`skos:broadMatch`), or the element it is (`owl:equivalentClass`) |
 | `draft/v1.json` | The manifest, parked |
 
 ## How a report rolls up
@@ -52,11 +52,11 @@ and the roll-up runs within one member.
 ## Changing it
 
 The curation is two tables in
-`robosystems/taxonomy/scripts/build_rs_gasb_draft.py`: the tree and the bridge
+`robosystems/taxonomy/scripts/build_rs_acfr_draft.py`: the tree and the bridge
 rules. Edit them and run the script; it rewrites the packages.
 
 ```bash
-uv run python -m robosystems.taxonomy.scripts.build_rs_gasb_draft \
+uv run python -m robosystems.taxonomy.scripts.build_rs_acfr_draft \
   --gasb-xsd /path/to/gasb-exposure-2026.xsd
 ```
 
@@ -65,7 +65,7 @@ repository. Without `--gasb-xsd` the bridge is left as it is.
 
 ## Before it can be seeded
 
-- Register the `rs-gasb` and `gasb` prefixes in the canonical context, here and
+- Register the `rs-acfr` and `gasb` prefixes in the canonical context, here and
   in xbrlkit.
 - Move `draft/v1.json` to `v1.json` and write the seed migration.
 - Let a received report extend the framework its graph pins. The importer

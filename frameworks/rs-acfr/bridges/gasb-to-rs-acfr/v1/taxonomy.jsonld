@@ -307,22 +307,22 @@
     "targetRef": {
       "@id": "https://robosystems.ai/vocab/targetRef"
     },
-    "rs-gasb": "https://robosystems.ai/taxonomy/rs-gasb/v1/",
+    "rs-acfr": "https://robosystems.ai/taxonomy/rs-acfr/v1/",
     "gasb": "http://gasb.org/gaap/2026/exposure#"
   },
-  "standard": "gasb-to-rs-gasb",
+  "standard": "gasb-to-rs-acfr",
   "version": "v1",
   "taxonomy_type": "mapping",
   "default_block_type": "taxonomy_mapping",
-  "namespace_uri": "https://robosystems.ai/taxonomy/rs-gasb/v1/gasb-to-rs-gasb/",
+  "namespace_uri": "https://robosystems.ai/taxonomy/rs-acfr/v1/gasb-to-rs-acfr/",
   "origin": "native",
-  "description": "Draft. Where each concept of GASB's 2026 exposure taxonomy rolls into rs-gasb: one mapping arc from a GASB concept to the rs-gasb element that holds it, and an equivalence where the two are the same thing, axes and members included. A report tagged with GASB's names derives rs-gasb's subtotals through these.",
+  "description": "Draft. Where each concept of GASB's 2026 exposure taxonomy rolls into rs-acfr: one mapping arc from a GASB concept to the rs-acfr element that holds it, and an equivalence where the two are the same thing, axes and members included. A report tagged with GASB's names derives rs-acfr's subtotals through these.",
   "@graph": [
     {
       "@id": "gasb:AccountsPayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -330,7 +330,7 @@
       "@id": "gasb:Assets",
       "equivalent": [
         {
-          "@id": "rs-gasb:Assets"
+          "@id": "rs-acfr:Assets"
         }
       ]
     },
@@ -338,7 +338,7 @@
       "@id": "gasb:BuildingImprovementsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -346,7 +346,7 @@
       "@id": "gasb:BuildingsAndBuildingImprovementsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -354,7 +354,7 @@
       "@id": "gasb:BuildingsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -362,7 +362,7 @@
       "@id": "gasb:CapitalAssets",
       "equivalent": [
         {
-          "@id": "rs-gasb:CapitalAssets"
+          "@id": "rs-acfr:CapitalAssets"
         }
       ]
     },
@@ -370,7 +370,7 @@
       "@id": "gasb:NetPositionRestrictedAmountCustom",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:RestrictedNetPosition"
+          "@id": "rs-acfr:RestrictedNetPosition"
         }
       ]
     },
@@ -378,7 +378,7 @@
       "@id": "gasb:Cash",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -386,7 +386,7 @@
       "@id": "gasb:CashAndCashEquivalentsPerCashFlows",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -394,7 +394,7 @@
       "@id": "gasb:CashAndCashEquivalentsPeriodIncreaseDecrease",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -402,7 +402,7 @@
       "@id": "gasb:ChangeInNetPosition",
       "equivalent": [
         {
-          "@id": "rs-gasb:ChangeInNetPosition"
+          "@id": "rs-acfr:ChangeInNetPosition"
         }
       ]
     },
@@ -410,7 +410,7 @@
       "@id": "gasb:WorksOfArtAndHistoricalTreasuresNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -418,7 +418,7 @@
       "@id": "gasb:WorksOfArtAndHistoricalTreasuresNotBeingDepreciated",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:NondepreciableCapitalAssets"
+          "@id": "rs-acfr:NondepreciableCapitalAssets"
         }
       ]
     },
@@ -426,7 +426,7 @@
       "@id": "gasb:ConstructionInProgress",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:NondepreciableCapitalAssets"
+          "@id": "rs-acfr:NondepreciableCapitalAssets"
         }
       ]
     },
@@ -434,7 +434,7 @@
       "@id": "gasb:DeferredInflowsOfResources",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredInflowsOfResources"
+          "@id": "rs-acfr:DeferredInflowsOfResources"
         }
       ]
     },
@@ -442,7 +442,7 @@
       "@id": "gasb:DeferredOutflowsOfResources",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredOutflowsOfResources"
+          "@id": "rs-acfr:DeferredOutflowsOfResources"
         }
       ]
     },
@@ -450,7 +450,7 @@
       "@id": "gasb:DepreciableCapitalAssetsNet",
       "equivalent": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -458,7 +458,7 @@
       "@id": "gasb:Expenses",
       "equivalent": [
         {
-          "@id": "rs-gasb:Expenses"
+          "@id": "rs-acfr:Expenses"
         }
       ]
     },
@@ -466,7 +466,7 @@
       "@id": "gasb:ExpensesAfterAllocationOfIndirectExpenses",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:Expenses"
+          "@id": "rs-acfr:Expenses"
         }
       ]
     },
@@ -474,7 +474,7 @@
       "@id": "gasb:InfrastructureAssetsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -482,7 +482,7 @@
       "@id": "gasb:InfrastructureAssetsNotBeingDepreciated",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:NondepreciableCapitalAssets"
+          "@id": "rs-acfr:NondepreciableCapitalAssets"
         }
       ]
     },
@@ -490,7 +490,7 @@
       "@id": "gasb:LandAndLandImprovementsNotBeingDepreciated",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:NondepreciableCapitalAssets"
+          "@id": "rs-acfr:NondepreciableCapitalAssets"
         }
       ]
     },
@@ -498,7 +498,7 @@
       "@id": "gasb:LandAndWaterRightsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -506,7 +506,7 @@
       "@id": "gasb:LandImprovementsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -514,7 +514,7 @@
       "@id": "gasb:LeaseholdImprovementsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -522,7 +522,7 @@
       "@id": "gasb:Liabilities",
       "equivalent": [
         {
-          "@id": "rs-gasb:Liabilities"
+          "@id": "rs-acfr:Liabilities"
         }
       ]
     },
@@ -530,7 +530,7 @@
       "@id": "gasb:VehiclesMachineryAndEquipmentNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -538,7 +538,7 @@
       "@id": "gasb:NetExpenseRevenueAndChangesInNetPosition",
       "equivalent": [
         {
-          "@id": "rs-gasb:NetExpenseRevenue"
+          "@id": "rs-acfr:NetExpenseRevenue"
         }
       ]
     },
@@ -546,7 +546,7 @@
       "@id": "gasb:NetInvestmentInCapitalAssets",
       "equivalent": [
         {
-          "@id": "rs-gasb:NetInvestmentInCapitalAssets"
+          "@id": "rs-acfr:NetInvestmentInCapitalAssets"
         }
       ]
     },
@@ -554,7 +554,7 @@
       "@id": "gasb:NetPosition",
       "equivalent": [
         {
-          "@id": "rs-gasb:NetPosition"
+          "@id": "rs-acfr:NetPosition"
         }
       ]
     },
@@ -562,7 +562,7 @@
       "@id": "gasb:NondepreciableCapitalAssets",
       "equivalent": [
         {
-          "@id": "rs-gasb:NondepreciableCapitalAssets"
+          "@id": "rs-acfr:NondepreciableCapitalAssets"
         }
       ]
     },
@@ -570,7 +570,7 @@
       "@id": "gasb:ProgramRevenues",
       "equivalent": [
         {
-          "@id": "rs-gasb:ProgramRevenues"
+          "@id": "rs-acfr:ProgramRevenues"
         }
       ]
     },
@@ -578,7 +578,7 @@
       "@id": "gasb:NetPositionRestricted",
       "equivalent": [
         {
-          "@id": "rs-gasb:RestrictedNetPosition"
+          "@id": "rs-acfr:RestrictedNetPosition"
         }
       ]
     },
@@ -586,7 +586,7 @@
       "@id": "gasb:NetPositionRestrictedForCapitalPurposes",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:RestrictedNetPosition"
+          "@id": "rs-acfr:RestrictedNetPosition"
         }
       ]
     },
@@ -594,7 +594,7 @@
       "@id": "gasb:NetPositionRestrictedForDebtServices",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:RestrictedNetPosition"
+          "@id": "rs-acfr:RestrictedNetPosition"
         }
       ]
     },
@@ -602,7 +602,7 @@
       "@id": "gasb:NetPositionRestrictedExpendable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:RestrictedNetPosition"
+          "@id": "rs-acfr:RestrictedNetPosition"
         }
       ]
     },
@@ -610,7 +610,7 @@
       "@id": "gasb:NetPositionRestrictedNonexpendable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:RestrictedNetPosition"
+          "@id": "rs-acfr:RestrictedNetPosition"
         }
       ]
     },
@@ -618,7 +618,7 @@
       "@id": "gasb:SoftwareInProgress",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:NondepreciableCapitalAssets"
+          "@id": "rs-acfr:NondepreciableCapitalAssets"
         }
       ]
     },
@@ -626,7 +626,7 @@
       "@id": "gasb:SoftwareNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -634,7 +634,7 @@
       "@id": "gasb:UnusualOrInfrequentItems",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:SpecialAndExtraordinaryItems"
+          "@id": "rs-acfr:SpecialAndExtraordinaryItems"
         }
       ]
     },
@@ -642,7 +642,7 @@
       "@id": "gasb:TaxRevenuesAndTaxRelatedRevenues",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:Taxes"
+          "@id": "rs-acfr:Taxes"
         }
       ]
     },
@@ -650,7 +650,7 @@
       "@id": "gasb:TotalOtherPostemploymentBenefitsLiability",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilities"
+          "@id": "rs-acfr:LongTermLiabilities"
         }
       ]
     },
@@ -658,7 +658,7 @@
       "@id": "gasb:TotalPensionLiability",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilities"
+          "@id": "rs-acfr:LongTermLiabilities"
         }
       ]
     },
@@ -666,7 +666,7 @@
       "@id": "gasb:TransfersNet",
       "equivalent": [
         {
-          "@id": "rs-gasb:Transfers"
+          "@id": "rs-acfr:Transfers"
         }
       ]
     },
@@ -674,7 +674,7 @@
       "@id": "gasb:NetPositionUnrestrictedDeficit",
       "equivalent": [
         {
-          "@id": "rs-gasb:UnrestrictedNetPosition"
+          "@id": "rs-acfr:UnrestrictedNetPosition"
         }
       ]
     },
@@ -682,7 +682,7 @@
       "@id": "gasb:IntangibleCapitalAssetsNotBeingDepreciated",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:NondepreciableCapitalAssets"
+          "@id": "rs-acfr:NondepreciableCapitalAssets"
         }
       ]
     },
@@ -690,7 +690,7 @@
       "@id": "gasb:TangibleCapitalAssetsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -698,7 +698,7 @@
       "@id": "gasb:IntangibleRightToUseAssetsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -706,7 +706,7 @@
       "@id": "gasb:IntangibleCapitalAssetsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@id": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ]
     },
@@ -714,7 +714,7 @@
       "@id": "gasb:CashAndCashEquivalents",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -722,7 +722,7 @@
       "@id": "gasb:CashAndCashEquivalentsHeldByFiscalAgents",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -730,7 +730,7 @@
       "@id": "gasb:CashAndCashEquivalentsHeldByEscrowAgents",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -738,7 +738,7 @@
       "@id": "gasb:CashAndCashEquivalentsHeldByTrustees",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -746,7 +746,7 @@
       "@id": "gasb:PooledCash",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -754,7 +754,7 @@
       "@id": "gasb:Investments",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -762,7 +762,7 @@
       "@id": "gasb:InvestmentsHeldInEscheat",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -770,7 +770,7 @@
       "@id": "gasb:InvestmentsHeldInEndowments",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -778,7 +778,7 @@
       "@id": "gasb:InvestmentsHeldByTrustees",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -786,7 +786,7 @@
       "@id": "gasb:PooledInvestments",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -794,7 +794,7 @@
       "@id": "gasb:PooledCashAndInvestments",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -802,7 +802,7 @@
       "@id": "gasb:CashCashEquivalentsAndInvestments",
       "equivalent": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -810,7 +810,7 @@
       "@id": "gasb:SecurityLendingCollateral",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -818,7 +818,7 @@
       "@id": "gasb:DueFromFiduciaryFunds",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -826,7 +826,7 @@
       "@id": "gasb:IncomeTaxesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -834,7 +834,7 @@
       "@id": "gasb:PropertyTaxesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -842,7 +842,7 @@
       "@id": "gasb:SalesTaxesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -850,7 +850,7 @@
       "@id": "gasb:SpecialAssessmentsReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -858,7 +858,7 @@
       "@id": "gasb:TaxesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -866,7 +866,7 @@
       "@id": "gasb:LoansReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -874,7 +874,7 @@
       "@id": "gasb:NotesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -882,7 +882,7 @@
       "@id": "gasb:LoansAndNotesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -890,7 +890,7 @@
       "@id": "gasb:StudentTuitionAndFeesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -898,7 +898,7 @@
       "@id": "gasb:AuxiliaryEnterpriseReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -906,7 +906,7 @@
       "@id": "gasb:GasAndElectricUtilityFeesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -914,7 +914,7 @@
       "@id": "gasb:WaterFeesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -922,7 +922,7 @@
       "@id": "gasb:WastewaterFeesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -930,7 +930,7 @@
       "@id": "gasb:StormwaterFeesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -938,7 +938,7 @@
       "@id": "gasb:SanitationFeesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -946,7 +946,7 @@
       "@id": "gasb:FeesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -954,7 +954,7 @@
       "@id": "gasb:LeasesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -962,7 +962,7 @@
       "@id": "gasb:PublicPrivateAndPublicPublicPartnershipReceivablesNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -970,7 +970,7 @@
       "@id": "gasb:ReceivablesPledgedAsCollateralNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -978,7 +978,7 @@
       "@id": "gasb:PledgesAndContributionsReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -986,7 +986,7 @@
       "@id": "gasb:PenaltiesReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -994,7 +994,7 @@
       "@id": "gasb:DividendsReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1002,7 +1002,7 @@
       "@id": "gasb:InterestReceivableNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1010,7 +1010,7 @@
       "@id": "gasb:ReceivableFromPrimaryGovernmentNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1018,7 +1018,7 @@
       "@id": "gasb:ReceivableFromComponentUnitsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1026,7 +1026,7 @@
       "@id": "gasb:ReceivableFromEmployeeRetirementSystemsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1034,7 +1034,7 @@
       "@id": "gasb:ReceivableFromFederalGovernmentNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1042,7 +1042,7 @@
       "@id": "gasb:ReceivableFromStateGovernmentsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1050,7 +1050,7 @@
       "@id": "gasb:ReceivableFromLocalGovernmentsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1058,7 +1058,7 @@
       "@id": "gasb:ReceivableFromDistrictsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1066,7 +1066,7 @@
       "@id": "gasb:ReceivableFromGovernmentsNet",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1074,7 +1074,7 @@
       "@id": "gasb:ReceivablesNet",
       "equivalent": [
         {
-          "@id": "rs-gasb:ReceivablesNet"
+          "@id": "rs-acfr:ReceivablesNet"
         }
       ]
     },
@@ -1082,7 +1082,7 @@
       "@id": "gasb:Inventories",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:InventoriesAndPrepaidAssets"
+          "@id": "rs-acfr:InventoriesAndPrepaidAssets"
         }
       ]
     },
@@ -1090,7 +1090,7 @@
       "@id": "gasb:PrepaidAssets",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:InventoriesAndPrepaidAssets"
+          "@id": "rs-acfr:InventoriesAndPrepaidAssets"
         }
       ]
     },
@@ -1098,7 +1098,7 @@
       "@id": "gasb:InternalBalanceAssets",
       "equivalent": [
         {
-          "@id": "rs-gasb:InternalBalances"
+          "@id": "rs-acfr:InternalBalances"
         }
       ]
     },
@@ -1106,7 +1106,7 @@
       "@id": "gasb:RegulatoryAssets",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1114,7 +1114,7 @@
       "@id": "gasb:EquityInterestOwnerships",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CashAndInvestments"
+          "@id": "rs-acfr:CashAndInvestments"
         }
       ]
     },
@@ -1122,7 +1122,7 @@
       "@id": "gasb:BenefitInterestAssets",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1130,7 +1130,7 @@
       "@id": "gasb:NetPensionAssets",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:NetPensionAndOpebAssets"
+          "@id": "rs-acfr:NetPensionAndOpebAssets"
         }
       ]
     },
@@ -1138,7 +1138,7 @@
       "@id": "gasb:NetOtherPostemploymentBenefitsAssets",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:NetPensionAndOpebAssets"
+          "@id": "rs-acfr:NetPensionAndOpebAssets"
         }
       ]
     },
@@ -1146,7 +1146,7 @@
       "@id": "gasb:NetPensionAndOtherPostemploymentBenefitsAssets",
       "equivalent": [
         {
-          "@id": "rs-gasb:NetPensionAndOpebAssets"
+          "@id": "rs-acfr:NetPensionAndOpebAssets"
         }
       ]
     },
@@ -1154,7 +1154,7 @@
       "@id": "gasb:InterestRateSwapsInvestmentsAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1162,7 +1162,7 @@
       "@id": "gasb:DerivativeInstrumentsInvestmentsAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1170,7 +1170,7 @@
       "@id": "gasb:InterestRateSwapsHedgingAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1178,7 +1178,7 @@
       "@id": "gasb:FuelSwapsHedgingAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1186,7 +1186,7 @@
       "@id": "gasb:EnergyOptionsHedgingAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1194,7 +1194,7 @@
       "@id": "gasb:DerivativeInstrumentsHedgingAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1202,7 +1202,7 @@
       "@id": "gasb:InterestRateSwapsOtherDerivativesAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1210,7 +1210,7 @@
       "@id": "gasb:DerivativeInstrumentsOtherDerivativesAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1218,7 +1218,7 @@
       "@id": "gasb:DerivativeInstrumentsInvestmentsHedgingAndOtherDerivativesAssetPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherAssets"
+          "@id": "rs-acfr:OtherAssets"
         }
       ]
     },
@@ -1226,7 +1226,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithRefundingsOfDebt",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredOutflowsFromRefundingsOfDebt"
+          "@id": "rs-acfr:DeferredOutflowsFromRefundingsOfDebt"
         }
       ]
     },
@@ -1234,7 +1234,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithNonexchangeRevenues",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredOutflowsOfResources"
         }
       ]
     },
@@ -1242,7 +1242,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithSalesOfFutureRevenues",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredOutflowsOfResources"
         }
       ]
     },
@@ -1250,7 +1250,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithPensions",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredOutflowsRelatedToPensions"
+          "@id": "rs-acfr:DeferredOutflowsRelatedToPensions"
         }
       ]
     },
@@ -1258,7 +1258,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithOtherPostemploymentBenefits",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredOutflowsRelatedToOpeb"
+          "@id": "rs-acfr:DeferredOutflowsRelatedToOpeb"
         }
       ]
     },
@@ -1266,7 +1266,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithGovernmentAcquisitions",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredOutflowsOfResources"
         }
       ]
     },
@@ -1274,7 +1274,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithAssetRetirementObligations",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredOutflowsOfResources"
         }
       ]
     },
@@ -1282,7 +1282,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithPublicPrivateAndPublicPublicPartnerships",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredOutflowsOfResources"
         }
       ]
     },
@@ -1290,7 +1290,7 @@
       "@id": "gasb:DeferredOutflowsOfResourcesAssociatedWithHedging",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredOutflowsOfResources"
         }
       ]
     },
@@ -1298,7 +1298,7 @@
       "@id": "gasb:AccruedLiabilities",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1306,7 +1306,7 @@
       "@id": "gasb:InterestPayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1314,7 +1314,7 @@
       "@id": "gasb:SalariesWagesAndBenefitsPayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1322,7 +1322,7 @@
       "@id": "gasb:DepositsPayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1330,7 +1330,7 @@
       "@id": "gasb:RefundsPayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1338,7 +1338,7 @@
       "@id": "gasb:ArbitrageRebatePayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1346,7 +1346,7 @@
       "@id": "gasb:ContractsPayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1354,7 +1354,7 @@
       "@id": "gasb:RetainagePayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1362,7 +1362,7 @@
       "@id": "gasb:ContractsAndRetainagePayable",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1370,7 +1370,7 @@
       "@id": "gasb:PayableToPrimaryGovernment",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1378,7 +1378,7 @@
       "@id": "gasb:PayableToComponentUnits",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1386,7 +1386,7 @@
       "@id": "gasb:PayableToEmployeeRetirementSystems",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1394,7 +1394,7 @@
       "@id": "gasb:PayableToFederalGovernment",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1402,7 +1402,7 @@
       "@id": "gasb:PayableToStateGovernments",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1410,7 +1410,7 @@
       "@id": "gasb:PayableToLocalGovernments",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1418,7 +1418,7 @@
       "@id": "gasb:PayableToDistricts",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1426,7 +1426,7 @@
       "@id": "gasb:PayableToGovernments",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1434,7 +1434,7 @@
       "@id": "gasb:DueToFiduciaryFunds",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1442,7 +1442,7 @@
       "@id": "gasb:Payables",
       "equivalent": [
         {
-          "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@id": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ]
     },
@@ -1450,7 +1450,7 @@
       "@id": "gasb:UnearnedRevenuesFromTuition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:UnearnedRevenues"
+          "@id": "rs-acfr:UnearnedRevenues"
         }
       ]
     },
@@ -1458,7 +1458,7 @@
       "@id": "gasb:UnearnedHealthInsurancePremiums",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:UnearnedRevenues"
+          "@id": "rs-acfr:UnearnedRevenues"
         }
       ]
     },
@@ -1466,7 +1466,7 @@
       "@id": "gasb:UnearnedRevenues",
       "equivalent": [
         {
-          "@id": "rs-gasb:UnearnedRevenues"
+          "@id": "rs-acfr:UnearnedRevenues"
         }
       ]
     },
@@ -1474,7 +1474,7 @@
       "@id": "gasb:SelfInsuranceLiabilities",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1482,7 +1482,7 @@
       "@id": "gasb:EscheatAndUnclaimedPropertyLiabilities",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1490,7 +1490,7 @@
       "@id": "gasb:SecurityLendingObligations",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1498,7 +1498,7 @@
       "@id": "gasb:LinesOfCredits",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1506,7 +1506,7 @@
       "@id": "gasb:InternalBalancesLiabilities",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1514,7 +1514,7 @@
       "@id": "gasb:FundsHeldForOthers",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1522,7 +1522,7 @@
       "@id": "gasb:InterestRateSwapsHedgingLiabilityPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1530,7 +1530,7 @@
       "@id": "gasb:FuelSwapsHedgingLiabilityPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1538,7 +1538,7 @@
       "@id": "gasb:EnergyOptionsHedgingLiabilityPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1546,7 +1546,7 @@
       "@id": "gasb:DerivativeInstrumentsHedgingLiabilityPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1554,7 +1554,7 @@
       "@id": "gasb:InterestRateSwapsOtherDerivativesLiabilityPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1562,7 +1562,7 @@
       "@id": "gasb:DerivativeInstrumentsOtherDerivativessLiabilityPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1570,7 +1570,7 @@
       "@id": "gasb:DerivativeInstrumentsHedgingAndOtherDerivativesLiabilityPosition",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherLiabilities"
+          "@id": "rs-acfr:OtherLiabilities"
         }
       ]
     },
@@ -1578,7 +1578,7 @@
       "@id": "gasb:GeneralObligationBondsPayableDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1586,7 +1586,7 @@
       "@id": "gasb:RevenueBondsPayableDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1594,7 +1594,7 @@
       "@id": "gasb:BondsPayableDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1602,7 +1602,7 @@
       "@id": "gasb:NotesPayableDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1610,7 +1610,7 @@
       "@id": "gasb:LoanPayableDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1618,7 +1618,7 @@
       "@id": "gasb:BondsNotesAndLoansPayableWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1626,7 +1626,7 @@
       "@id": "gasb:GeneralObligationBondsPayableDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1634,7 +1634,7 @@
       "@id": "gasb:RevenueBondsPayableDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1642,7 +1642,7 @@
       "@id": "gasb:BondsPayableDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1650,7 +1650,7 @@
       "@id": "gasb:NotesPayableDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1658,7 +1658,7 @@
       "@id": "gasb:LoansPayableDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1666,7 +1666,7 @@
       "@id": "gasb:BondsNotesAndLoansPayableDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1674,7 +1674,7 @@
       "@id": "gasb:NetPensionLiability",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilities"
+          "@id": "rs-acfr:LongTermLiabilities"
         }
       ]
     },
@@ -1682,7 +1682,7 @@
       "@id": "gasb:NetOtherPostemploymentBenefitsLiability",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilities"
+          "@id": "rs-acfr:LongTermLiabilities"
         }
       ]
     },
@@ -1690,7 +1690,7 @@
       "@id": "gasb:NetPensionAndNetOtherPostemploymentBenefitsLiabilities",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilities"
+          "@id": "rs-acfr:LongTermLiabilities"
         }
       ]
     },
@@ -1698,7 +1698,7 @@
       "@id": "gasb:TotalPensionAndTotalOtherPostemploymentBenefitsLiabilities",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilities"
+          "@id": "rs-acfr:LongTermLiabilities"
         }
       ]
     },
@@ -1706,7 +1706,7 @@
       "@id": "gasb:PensionAndOtherPostemploymentBenefitsLiabilities",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilities"
+          "@id": "rs-acfr:LongTermLiabilities"
         }
       ]
     },
@@ -1714,7 +1714,7 @@
       "@id": "gasb:NetPensionLiabilityDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1722,7 +1722,7 @@
       "@id": "gasb:TotalPensionLiabilityDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1730,7 +1730,7 @@
       "@id": "gasb:NetOpebLiabilityDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1738,7 +1738,7 @@
       "@id": "gasb:TotalOpebLiabilityDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1746,7 +1746,7 @@
       "@id": "gasb:NetPensionAndNetOpebLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1754,7 +1754,7 @@
       "@id": "gasb:TotalPensionAndTotalOpebLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1762,7 +1762,7 @@
       "@id": "gasb:PensionAndOpebLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1770,7 +1770,7 @@
       "@id": "gasb:NetPensionLiabilityDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1778,7 +1778,7 @@
       "@id": "gasb:TotalPensionLiabilityDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1786,7 +1786,7 @@
       "@id": "gasb:NetOpebLiabilityDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1794,7 +1794,7 @@
       "@id": "gasb:TotalOpebLiabilityDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1802,7 +1802,7 @@
       "@id": "gasb:NetPensionAndNetOpebLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1810,7 +1810,7 @@
       "@id": "gasb:TotalPensionAndTotalOpebLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1818,7 +1818,7 @@
       "@id": "gasb:PensionAndOpebLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1826,7 +1826,7 @@
       "@id": "gasb:LotteryPrizesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1834,7 +1834,7 @@
       "@id": "gasb:ClaimsAndJudgementsDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1842,7 +1842,7 @@
       "@id": "gasb:LeasesPayableDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1850,7 +1850,7 @@
       "@id": "gasb:SubscriptionBasedInformationTechnologyArrangementLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1858,7 +1858,7 @@
       "@id": "gasb:PublicPrivateAndPublicPublicPartnershipLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1866,7 +1866,7 @@
       "@id": "gasb:CompensatedAbsenceLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1874,7 +1874,7 @@
       "@id": "gasb:LandfillClosureAndPostclosureCostLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1882,7 +1882,7 @@
       "@id": "gasb:AssetRetirementObligationsDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1890,7 +1890,7 @@
       "@id": "gasb:PollutionRemediationObligationsDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1898,7 +1898,7 @@
       "@id": "gasb:InstallmentPurchaseLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1906,7 +1906,7 @@
       "@id": "gasb:NonexchangeFinancialGuaranteesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1914,7 +1914,7 @@
       "@id": "gasb:LongTermLiabilitiesOtherThanBondNoteLoanPensionAndOpebLiabilitiesDueWithinOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -1922,7 +1922,7 @@
       "@id": "gasb:LotteryPrizesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1930,7 +1930,7 @@
       "@id": "gasb:ClaimsAndJudgementsDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1938,7 +1938,7 @@
       "@id": "gasb:LeasesPayableDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1946,7 +1946,7 @@
       "@id": "gasb:SubscriptionBasedInformationTechnologyArrangementLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1954,7 +1954,7 @@
       "@id": "gasb:PublicPrivateAndPublicPublicPartnershipLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1962,7 +1962,7 @@
       "@id": "gasb:CompensatedAbsenceLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1970,7 +1970,7 @@
       "@id": "gasb:LandfillClosureAndPostclosureCostLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1978,7 +1978,7 @@
       "@id": "gasb:AssetRetirementObligationsDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1986,7 +1986,7 @@
       "@id": "gasb:PollutionRemediationObligationsDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -1994,7 +1994,7 @@
       "@id": "gasb:InstallmentPurchaseLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -2002,7 +2002,7 @@
       "@id": "gasb:NonexchangeFinancialGuaranteesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -2010,7 +2010,7 @@
       "@id": "gasb:LongTermLiabilitiesOtherThanBondNoteLoanPensionAndOpebLiabilitiesDueInMoreThanOneYear",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -2018,7 +2018,7 @@
       "@id": "gasb:LongTermLiabilitiesDueInOneYear",
       "equivalent": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ]
     },
@@ -2026,7 +2026,7 @@
       "@id": "gasb:LongTermLiabilitiesDueInMoreThanOneYear",
       "equivalent": [
         {
-          "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ]
     },
@@ -2034,7 +2034,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithRefundingsOfDebt",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredInflowsFromRefundingsOfDebt"
+          "@id": "rs-acfr:DeferredInflowsFromRefundingsOfDebt"
         }
       ]
     },
@@ -2042,7 +2042,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithNonexchangeRevenues",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2050,7 +2050,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithSalesOfFutureRevenues",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2058,7 +2058,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithLoanOriginations",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2066,7 +2066,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithRegulatedActivities",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2074,7 +2074,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithPensions",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredInflowsRelatedToPensions"
+          "@id": "rs-acfr:DeferredInflowsRelatedToPensions"
         }
       ]
     },
@@ -2082,7 +2082,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithOtherPostemployementBenefits",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredInflowsRelatedToOpeb"
+          "@id": "rs-acfr:DeferredInflowsRelatedToOpeb"
         }
       ]
     },
@@ -2090,7 +2090,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithIrrevocableSplitInterestAgreements",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2098,7 +2098,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithLeases",
       "equivalent": [
         {
-          "@id": "rs-gasb:DeferredInflowsRelatedToLeases"
+          "@id": "rs-acfr:DeferredInflowsRelatedToLeases"
         }
       ]
     },
@@ -2106,7 +2106,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithConduitDebtAssets",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2114,7 +2114,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithPublicPrivateAndPublicPublicPartnerships",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2122,7 +2122,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithServiceConcessionArrangements",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2130,7 +2130,7 @@
       "@id": "gasb:DeferredInflowsOfResourcesAssociatedWithHedging",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@id": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ]
     },
@@ -2138,7 +2138,7 @@
       "@id": "gasb:RealPropertyTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PropertyTaxes"
+          "@id": "rs-acfr:PropertyTaxes"
         }
       ]
     },
@@ -2146,7 +2146,7 @@
       "@id": "gasb:PersonalPropertyTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PropertyTaxes"
+          "@id": "rs-acfr:PropertyTaxes"
         }
       ]
     },
@@ -2154,7 +2154,7 @@
       "@id": "gasb:AdValoremTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:PropertyTaxes"
+          "@id": "rs-acfr:PropertyTaxes"
         }
       ]
     },
@@ -2162,7 +2162,7 @@
       "@id": "gasb:PersonalIncomeTax",
       "equivalent": [
         {
-          "@id": "rs-gasb:PersonalIncomeTaxes"
+          "@id": "rs-acfr:PersonalIncomeTaxes"
         }
       ]
     },
@@ -2170,7 +2170,7 @@
       "@id": "gasb:InheritanceTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2178,7 +2178,7 @@
       "@id": "gasb:TransferTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2186,7 +2186,7 @@
       "@id": "gasb:CorporateIncomeTax",
       "equivalent": [
         {
-          "@id": "rs-gasb:CorporateIncomeTaxes"
+          "@id": "rs-acfr:CorporateIncomeTaxes"
         }
       ]
     },
@@ -2194,7 +2194,7 @@
       "@id": "gasb:IncomeTax",
       "equivalent": [
         {
-          "@id": "rs-gasb:IncomeTaxes"
+          "@id": "rs-acfr:IncomeTaxes"
         }
       ]
     },
@@ -2202,7 +2202,7 @@
       "@id": "gasb:SalesTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:SalesAndUseTaxes"
+          "@id": "rs-acfr:SalesAndUseTaxes"
         }
       ]
     },
@@ -2210,7 +2210,7 @@
       "@id": "gasb:UseTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:SalesAndUseTaxes"
+          "@id": "rs-acfr:SalesAndUseTaxes"
         }
       ]
     },
@@ -2218,7 +2218,7 @@
       "@id": "gasb:SalesAndUseTax",
       "equivalent": [
         {
-          "@id": "rs-gasb:SalesAndUseTaxes"
+          "@id": "rs-acfr:SalesAndUseTaxes"
         }
       ]
     },
@@ -2226,7 +2226,7 @@
       "@id": "gasb:UtilitySalesElectricTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2234,7 +2234,7 @@
       "@id": "gasb:UtilitySalesGasTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2242,7 +2242,7 @@
       "@id": "gasb:UtilitySalesTelephoneTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2250,7 +2250,7 @@
       "@id": "gasb:UtilityTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2258,7 +2258,7 @@
       "@id": "gasb:MotorFuelTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+          "@id": "rs-acfr:MotorFuelAndTransportationTaxes"
         }
       ]
     },
@@ -2266,7 +2266,7 @@
       "@id": "gasb:SpecialFuelsTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+          "@id": "rs-acfr:MotorFuelAndTransportationTaxes"
         }
       ]
     },
@@ -2274,7 +2274,7 @@
       "@id": "gasb:RentalVehicleTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+          "@id": "rs-acfr:MotorFuelAndTransportationTaxes"
         }
       ]
     },
@@ -2282,7 +2282,7 @@
       "@id": "gasb:HighwayUseTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+          "@id": "rs-acfr:MotorFuelAndTransportationTaxes"
         }
       ]
     },
@@ -2290,7 +2290,7 @@
       "@id": "gasb:AlcoholTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2298,7 +2298,7 @@
       "@id": "gasb:CigaretteAndTobaccoTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2306,7 +2306,7 @@
       "@id": "gasb:GamingTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2314,7 +2314,7 @@
       "@id": "gasb:ExciseTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2322,7 +2322,7 @@
       "@id": "gasb:FranchiseTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:CorporateIncomeTaxes"
+          "@id": "rs-acfr:CorporateIncomeTaxes"
         }
       ]
     },
@@ -2330,7 +2330,7 @@
       "@id": "gasb:MineralSeveranceTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2338,7 +2338,7 @@
       "@id": "gasb:HotelLodgingAndOccupancyTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2346,7 +2346,7 @@
       "@id": "gasb:HealthcareProviderTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2354,7 +2354,7 @@
       "@id": "gasb:InsuranceTax",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherTaxes"
+          "@id": "rs-acfr:OtherTaxes"
         }
       ]
     },
@@ -2362,7 +2362,7 @@
       "@id": "gasb:Taxes",
       "equivalent": [
         {
-          "@id": "rs-gasb:Taxes"
+          "@id": "rs-acfr:Taxes"
         }
       ]
     },
@@ -2370,7 +2370,7 @@
       "@id": "gasb:InvestmentIncomeLossRevenue",
       "equivalent": [
         {
-          "@id": "rs-gasb:UnrestrictedInvestmentEarnings"
+          "@id": "rs-acfr:UnrestrictedInvestmentEarnings"
         }
       ]
     },
@@ -2378,7 +2378,7 @@
       "@id": "gasb:MiscellaneousRevenue",
       "skos:broadMatch": [
         {
-          "@id": "rs-gasb:OtherGeneralRevenues"
+          "@id": "rs-acfr:OtherGeneralRevenues"
         }
       ]
     },
@@ -2386,7 +2386,7 @@
       "@id": "gasb:FinancialReportingEntityAxis",
       "equivalent": [
         {
-          "@id": "rs-gasb:ReportingEntityAxis"
+          "@id": "rs-acfr:ReportingEntityAxis"
         }
       ]
     },
@@ -2394,7 +2394,7 @@
       "@id": "gasb:PrimaryGovernmentIncludingBlendedComponentUnitsMember",
       "equivalent": [
         {
-          "@id": "rs-gasb:PrimaryGovernmentMember"
+          "@id": "rs-acfr:PrimaryGovernmentMember"
         }
       ]
     },
@@ -2402,7 +2402,7 @@
       "@id": "gasb:GovernmentalActivitiesMember",
       "equivalent": [
         {
-          "@id": "rs-gasb:GovernmentalActivitiesMember"
+          "@id": "rs-acfr:GovernmentalActivitiesMember"
         }
       ]
     },
@@ -2410,7 +2410,7 @@
       "@id": "gasb:BusinessTypeActivitiesMember",
       "equivalent": [
         {
-          "@id": "rs-gasb:BusinessTypeActivitiesMember"
+          "@id": "rs-acfr:BusinessTypeActivitiesMember"
         }
       ]
     },
@@ -2418,7 +2418,7 @@
       "@id": "gasb:DiscretelyPresentedComponentUnitsMember",
       "equivalent": [
         {
-          "@id": "rs-gasb:ComponentUnitsMember"
+          "@id": "rs-acfr:ComponentUnitsMember"
         }
       ]
     }

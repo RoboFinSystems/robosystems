@@ -1,4 +1,4 @@
-"""The draft rs-gasb framework: well formed, and not yet a framework.
+"""The draft rs-acfr framework: well formed, and not yet a framework.
 
 It is read as JSON here, not through the package loader, which does not know
 the framework's prefixes until it is seeded.
@@ -12,7 +12,7 @@ import pytest
 
 from robosystems.taxonomy.discovery import FRAMEWORKS_DIR, list_framework_manifests
 
-ROOT = FRAMEWORKS_DIR / "rs-gasb"
+ROOT = FRAMEWORKS_DIR / "rs-acfr"
 LABEL = "http://www.w3.org/2000/01/rdf-schema#label"
 TREES = ("/calculation/net-position", "/calculation/activities")
 
@@ -23,20 +23,20 @@ def _graph(relative: str) -> list[dict]:
 
 @pytest.fixture(scope="module")
 def elements() -> dict[str, dict]:
-  return {node["@id"]: node for node in _graph("packages/rs-gasb")}
+  return {node["@id"]: node for node in _graph("packages/rs-acfr")}
 
 
 @pytest.fixture(scope="module")
 def calculations() -> list[dict]:
   return [
-    n for n in _graph("packages/rs-gasb-calculations") if n["@type"] == "rs:Association"
+    n for n in _graph("packages/rs-acfr-calculations") if n["@type"] == "rs:Association"
   ]
 
 
 def test_discovery_does_not_see_the_draft():
   """Its manifest is parked under draft/, so nothing seeds it."""
   assert not [
-    path for path in list_framework_manifests() if path.parent.name == "rs-gasb"
+    path for path in list_framework_manifests() if path.parent.name == "rs-acfr"
   ]
   manifest = json.loads((ROOT / "draft" / "v1.json").read_text())
   for package in manifest["packages"]:
@@ -59,7 +59,7 @@ def test_every_element_is_labelled_and_typed(elements):
 
 def test_every_arc_names_elements_of_the_framework(elements, calculations):
   arcs = calculations + [
-    n for n in _graph("packages/rs-gasb-presentation") if n["@type"] == "rs:Association"
+    n for n in _graph("packages/rs-acfr-presentation") if n["@type"] == "rs:Association"
   ]
   for arc in arcs:
     assert arc["from"]["@id"] in elements, arc["@id"]
@@ -93,7 +93,7 @@ def test_a_total_and_its_terms_share_a_period_type(elements, calculations):
 def test_the_bridge_lands_on_one_element_per_gasb_concept(elements):
   """A GASB concept is one element or a part of one, never both and never two."""
   seen: set[str] = set()
-  for node in _graph("bridges/gasb-to-rs-gasb"):
+  for node in _graph("bridges/gasb-to-rs-acfr"):
     concept = node["@id"]
     assert concept.startswith("gasb:") and concept not in seen, concept
     seen.add(concept)

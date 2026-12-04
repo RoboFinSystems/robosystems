@@ -307,18 +307,18 @@
     "targetRef": {
       "@id": "https://robosystems.ai/vocab/targetRef"
     },
-    "rs-gasb": "https://robosystems.ai/taxonomy/rs-gasb/v1/",
+    "rs-acfr": "https://robosystems.ai/taxonomy/rs-acfr/v1/",
     "gasb": "http://gasb.org/gaap/2026/exposure#"
   },
-  "standard": "rs-gasb",
+  "standard": "rs-acfr",
   "version": "v1",
   "taxonomy_type": "reporting_standard",
-  "namespace_uri": "https://robosystems.ai/taxonomy/rs-gasb/v1/",
+  "namespace_uri": "https://robosystems.ai/taxonomy/rs-acfr/v1/",
   "origin": "native",
   "description": "Draft. The elements of a government's government-wide statements at the level reports compare: the totals of the Statement of Net Position and the Statement of Activities, the groups beneath them, and the axes a value is stated for.",
   "@graph": [
     {
-      "@id": "rs-gasb:NetPositionAbstract",
+      "@id": "rs-acfr:NetPositionAbstract",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -335,16 +335,16 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:NetPositionAbstract"
+          "@value": "rs-acfr:NetPositionAbstract"
         }
       ]
     },
     {
-      "@id": "rs-gasb:Assets",
+      "@id": "rs-acfr:Assets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -361,17 +361,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:Assets"
+          "@value": "rs-acfr:Assets"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:CashAndInvestments",
+      "@id": "rs-acfr:CashAndInvestments",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -388,17 +388,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:CashAndInvestments"
+          "@value": "rs-acfr:CashAndInvestments"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:ReceivablesNet",
+      "@id": "rs-acfr:ReceivablesNet",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -415,17 +415,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:ReceivablesNet"
+          "@value": "rs-acfr:ReceivablesNet"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:InternalBalances",
+      "@id": "rs-acfr:InternalBalances",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -442,17 +442,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:InternalBalances"
+          "@value": "rs-acfr:InternalBalances"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:InventoriesAndPrepaidAssets",
+      "@id": "rs-acfr:InventoriesAndPrepaidAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -469,17 +469,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:InventoriesAndPrepaidAssets"
+          "@value": "rs-acfr:InventoriesAndPrepaidAssets"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:RestrictedAssets",
+      "@id": "rs-acfr:RestrictedAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -496,17 +496,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:RestrictedAssets"
+          "@value": "rs-acfr:RestrictedAssets"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:CapitalAssets",
+      "@id": "rs-acfr:CapitalAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -523,17 +523,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:CapitalAssets"
+          "@value": "rs-acfr:CapitalAssets"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:NondepreciableCapitalAssets",
+      "@id": "rs-acfr:NondepreciableCapitalAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -550,17 +550,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:NondepreciableCapitalAssets"
+          "@value": "rs-acfr:NondepreciableCapitalAssets"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:DepreciableCapitalAssetsNet",
+      "@id": "rs-acfr:DepreciableCapitalAssetsNet",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -577,17 +577,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DepreciableCapitalAssetsNet"
+          "@value": "rs-acfr:DepreciableCapitalAssetsNet"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:NetPensionAndOpebAssets",
+      "@id": "rs-acfr:NetPensionAndOpebAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -604,17 +604,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:NetPensionAndOpebAssets"
+          "@value": "rs-acfr:NetPensionAndOpebAssets"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:OtherAssets",
+      "@id": "rs-acfr:OtherAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -631,17 +631,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OtherAssets"
+          "@value": "rs-acfr:OtherAssets"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:DeferredOutflowsOfResources",
+      "@id": "rs-acfr:DeferredOutflowsOfResources",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -658,17 +658,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredOutflowsOfResources"
+          "@value": "rs-acfr:DeferredOutflowsOfResources"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:DeferredOutflowsRelatedToPensions",
+      "@id": "rs-acfr:DeferredOutflowsRelatedToPensions",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -685,17 +685,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredOutflowsRelatedToPensions"
+          "@value": "rs-acfr:DeferredOutflowsRelatedToPensions"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:DeferredOutflowsRelatedToOpeb",
+      "@id": "rs-acfr:DeferredOutflowsRelatedToOpeb",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -712,17 +712,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredOutflowsRelatedToOpeb"
+          "@value": "rs-acfr:DeferredOutflowsRelatedToOpeb"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:DeferredOutflowsFromRefundingsOfDebt",
+      "@id": "rs-acfr:DeferredOutflowsFromRefundingsOfDebt",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -739,17 +739,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredOutflowsFromRefundingsOfDebt"
+          "@value": "rs-acfr:DeferredOutflowsFromRefundingsOfDebt"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:OtherDeferredOutflowsOfResources",
+      "@id": "rs-acfr:OtherDeferredOutflowsOfResources",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -766,17 +766,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OtherDeferredOutflowsOfResources"
+          "@value": "rs-acfr:OtherDeferredOutflowsOfResources"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:Liabilities",
+      "@id": "rs-acfr:Liabilities",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -793,17 +793,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:Liabilities"
+          "@value": "rs-acfr:Liabilities"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:PayablesAndAccruedLiabilities",
+      "@id": "rs-acfr:PayablesAndAccruedLiabilities",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -820,17 +820,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:PayablesAndAccruedLiabilities"
+          "@value": "rs-acfr:PayablesAndAccruedLiabilities"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:UnearnedRevenues",
+      "@id": "rs-acfr:UnearnedRevenues",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -847,17 +847,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:UnearnedRevenues"
+          "@value": "rs-acfr:UnearnedRevenues"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:OtherLiabilities",
+      "@id": "rs-acfr:OtherLiabilities",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -874,17 +874,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OtherLiabilities"
+          "@value": "rs-acfr:OtherLiabilities"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:LongTermLiabilities",
+      "@id": "rs-acfr:LongTermLiabilities",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -901,17 +901,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:LongTermLiabilities"
+          "@value": "rs-acfr:LongTermLiabilities"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear",
+      "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -928,17 +928,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+          "@value": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear",
+      "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -955,17 +955,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+          "@value": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:DeferredInflowsOfResources",
+      "@id": "rs-acfr:DeferredInflowsOfResources",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -982,17 +982,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredInflowsOfResources"
+          "@value": "rs-acfr:DeferredInflowsOfResources"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:DeferredInflowsRelatedToPensions",
+      "@id": "rs-acfr:DeferredInflowsRelatedToPensions",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1009,17 +1009,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredInflowsRelatedToPensions"
+          "@value": "rs-acfr:DeferredInflowsRelatedToPensions"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:DeferredInflowsRelatedToOpeb",
+      "@id": "rs-acfr:DeferredInflowsRelatedToOpeb",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1036,17 +1036,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredInflowsRelatedToOpeb"
+          "@value": "rs-acfr:DeferredInflowsRelatedToOpeb"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:DeferredInflowsRelatedToLeases",
+      "@id": "rs-acfr:DeferredInflowsRelatedToLeases",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1063,17 +1063,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredInflowsRelatedToLeases"
+          "@value": "rs-acfr:DeferredInflowsRelatedToLeases"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:DeferredInflowsFromRefundingsOfDebt",
+      "@id": "rs-acfr:DeferredInflowsFromRefundingsOfDebt",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1090,17 +1090,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:DeferredInflowsFromRefundingsOfDebt"
+          "@value": "rs-acfr:DeferredInflowsFromRefundingsOfDebt"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:OtherDeferredInflowsOfResources",
+      "@id": "rs-acfr:OtherDeferredInflowsOfResources",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1117,17 +1117,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OtherDeferredInflowsOfResources"
+          "@value": "rs-acfr:OtherDeferredInflowsOfResources"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:NetPosition",
+      "@id": "rs-acfr:NetPosition",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1144,17 +1144,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:NetPosition"
+          "@value": "rs-acfr:NetPosition"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:NetInvestmentInCapitalAssets",
+      "@id": "rs-acfr:NetInvestmentInCapitalAssets",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1171,17 +1171,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:NetInvestmentInCapitalAssets"
+          "@value": "rs-acfr:NetInvestmentInCapitalAssets"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:RestrictedNetPosition",
+      "@id": "rs-acfr:RestrictedNetPosition",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1198,17 +1198,17 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:RestrictedNetPosition"
+          "@value": "rs-acfr:RestrictedNetPosition"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:UnrestrictedNetPosition",
+      "@id": "rs-acfr:UnrestrictedNetPosition",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1225,16 +1225,16 @@
         }
       ],
       "periodType": "instant",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:UnrestrictedNetPosition"
+          "@value": "rs-acfr:UnrestrictedNetPosition"
         }
       ]
     },
     {
-      "@id": "rs-gasb:ActivitiesAbstract",
+      "@id": "rs-acfr:ActivitiesAbstract",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1251,16 +1251,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:ActivitiesAbstract"
+          "@value": "rs-acfr:ActivitiesAbstract"
         }
       ]
     },
     {
-      "@id": "rs-gasb:ChangeInNetPosition",
+      "@id": "rs-acfr:ChangeInNetPosition",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1277,17 +1277,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:ChangeInNetPosition"
+          "@value": "rs-acfr:ChangeInNetPosition"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:NetExpenseRevenue",
+      "@id": "rs-acfr:NetExpenseRevenue",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1304,17 +1304,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:NetExpenseRevenue"
+          "@value": "rs-acfr:NetExpenseRevenue"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:GeneralRevenuesAndTransfers",
+      "@id": "rs-acfr:GeneralRevenuesAndTransfers",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1331,17 +1331,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:GeneralRevenuesAndTransfers"
+          "@value": "rs-acfr:GeneralRevenuesAndTransfers"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:GeneralRevenues",
+      "@id": "rs-acfr:GeneralRevenues",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1358,17 +1358,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:GeneralRevenues"
+          "@value": "rs-acfr:GeneralRevenues"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:Taxes",
+      "@id": "rs-acfr:Taxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1385,17 +1385,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:Taxes"
+          "@value": "rs-acfr:Taxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:IncomeTaxes",
+      "@id": "rs-acfr:IncomeTaxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1412,17 +1412,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:IncomeTaxes"
+          "@value": "rs-acfr:IncomeTaxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:PersonalIncomeTaxes",
+      "@id": "rs-acfr:PersonalIncomeTaxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1439,17 +1439,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:PersonalIncomeTaxes"
+          "@value": "rs-acfr:PersonalIncomeTaxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:CorporateIncomeTaxes",
+      "@id": "rs-acfr:CorporateIncomeTaxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1466,17 +1466,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:CorporateIncomeTaxes"
+          "@value": "rs-acfr:CorporateIncomeTaxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:OtherIncomeTaxes",
+      "@id": "rs-acfr:OtherIncomeTaxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1493,17 +1493,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OtherIncomeTaxes"
+          "@value": "rs-acfr:OtherIncomeTaxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:SalesAndUseTaxes",
+      "@id": "rs-acfr:SalesAndUseTaxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1520,17 +1520,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:SalesAndUseTaxes"
+          "@value": "rs-acfr:SalesAndUseTaxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:PropertyTaxes",
+      "@id": "rs-acfr:PropertyTaxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1547,17 +1547,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:PropertyTaxes"
+          "@value": "rs-acfr:PropertyTaxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:MotorFuelAndTransportationTaxes",
+      "@id": "rs-acfr:MotorFuelAndTransportationTaxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1574,17 +1574,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:MotorFuelAndTransportationTaxes"
+          "@value": "rs-acfr:MotorFuelAndTransportationTaxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:OtherTaxes",
+      "@id": "rs-acfr:OtherTaxes",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1601,17 +1601,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OtherTaxes"
+          "@value": "rs-acfr:OtherTaxes"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:UnrestrictedInvestmentEarnings",
+      "@id": "rs-acfr:UnrestrictedInvestmentEarnings",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1628,17 +1628,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:UnrestrictedInvestmentEarnings"
+          "@value": "rs-acfr:UnrestrictedInvestmentEarnings"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:UnrestrictedGrantsAndContributions",
+      "@id": "rs-acfr:UnrestrictedGrantsAndContributions",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1655,17 +1655,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:UnrestrictedGrantsAndContributions"
+          "@value": "rs-acfr:UnrestrictedGrantsAndContributions"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:OtherGeneralRevenues",
+      "@id": "rs-acfr:OtherGeneralRevenues",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1682,17 +1682,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OtherGeneralRevenues"
+          "@value": "rs-acfr:OtherGeneralRevenues"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:ContributionsToEndowmentsAndPermanentFunds",
+      "@id": "rs-acfr:ContributionsToEndowmentsAndPermanentFunds",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1709,17 +1709,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:ContributionsToEndowmentsAndPermanentFunds"
+          "@value": "rs-acfr:ContributionsToEndowmentsAndPermanentFunds"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:SpecialAndExtraordinaryItems",
+      "@id": "rs-acfr:SpecialAndExtraordinaryItems",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1736,17 +1736,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:SpecialAndExtraordinaryItems"
+          "@value": "rs-acfr:SpecialAndExtraordinaryItems"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:Transfers",
+      "@id": "rs-acfr:Transfers",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1763,16 +1763,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:Transfers"
+          "@value": "rs-acfr:Transfers"
         }
       ]
     },
     {
-      "@id": "rs-gasb:ProgramRevenues",
+      "@id": "rs-acfr:ProgramRevenues",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1789,17 +1789,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:ProgramRevenues"
+          "@value": "rs-acfr:ProgramRevenues"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:ChargesForServices",
+      "@id": "rs-acfr:ChargesForServices",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1816,17 +1816,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:ChargesForServices"
+          "@value": "rs-acfr:ChargesForServices"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:OperatingGrantsAndContributions",
+      "@id": "rs-acfr:OperatingGrantsAndContributions",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1843,17 +1843,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OperatingGrantsAndContributions"
+          "@value": "rs-acfr:OperatingGrantsAndContributions"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:CapitalGrantsAndContributions",
+      "@id": "rs-acfr:CapitalGrantsAndContributions",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1870,17 +1870,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:CapitalGrantsAndContributions"
+          "@value": "rs-acfr:CapitalGrantsAndContributions"
         }
       ],
       "balance": "credit"
     },
     {
-      "@id": "rs-gasb:Expenses",
+      "@id": "rs-acfr:Expenses",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1897,17 +1897,17 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:Expenses"
+          "@value": "rs-acfr:Expenses"
         }
       ],
       "balance": "debit"
     },
     {
-      "@id": "rs-gasb:ReportingEntityAxis",
+      "@id": "rs-acfr:ReportingEntityAxis",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1924,16 +1924,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:ReportingEntityAxis"
+          "@value": "rs-acfr:ReportingEntityAxis"
         }
       ]
     },
     {
-      "@id": "rs-gasb:PrimaryGovernmentMember",
+      "@id": "rs-acfr:PrimaryGovernmentMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1950,16 +1950,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:PrimaryGovernmentMember"
+          "@value": "rs-acfr:PrimaryGovernmentMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:GovernmentalActivitiesMember",
+      "@id": "rs-acfr:GovernmentalActivitiesMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -1976,16 +1976,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:GovernmentalActivitiesMember"
+          "@value": "rs-acfr:GovernmentalActivitiesMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:BusinessTypeActivitiesMember",
+      "@id": "rs-acfr:BusinessTypeActivitiesMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2002,16 +2002,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:BusinessTypeActivitiesMember"
+          "@value": "rs-acfr:BusinessTypeActivitiesMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:ComponentUnitsMember",
+      "@id": "rs-acfr:ComponentUnitsMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2028,16 +2028,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:ComponentUnitsMember"
+          "@value": "rs-acfr:ComponentUnitsMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:FunctionAxis",
+      "@id": "rs-acfr:FunctionAxis",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2054,16 +2054,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:FunctionAxis"
+          "@value": "rs-acfr:FunctionAxis"
         }
       ]
     },
     {
-      "@id": "rs-gasb:AllFunctionsMember",
+      "@id": "rs-acfr:AllFunctionsMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2080,16 +2080,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:AllFunctionsMember"
+          "@value": "rs-acfr:AllFunctionsMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:GeneralGovernmentMember",
+      "@id": "rs-acfr:GeneralGovernmentMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2106,16 +2106,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:GeneralGovernmentMember"
+          "@value": "rs-acfr:GeneralGovernmentMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:EducationMember",
+      "@id": "rs-acfr:EducationMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2132,16 +2132,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:EducationMember"
+          "@value": "rs-acfr:EducationMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:HealthAndHumanServicesMember",
+      "@id": "rs-acfr:HealthAndHumanServicesMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2158,16 +2158,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:HealthAndHumanServicesMember"
+          "@value": "rs-acfr:HealthAndHumanServicesMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:PublicSafetyAndJusticeMember",
+      "@id": "rs-acfr:PublicSafetyAndJusticeMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2184,16 +2184,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:PublicSafetyAndJusticeMember"
+          "@value": "rs-acfr:PublicSafetyAndJusticeMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:TransportationMember",
+      "@id": "rs-acfr:TransportationMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2210,16 +2210,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:TransportationMember"
+          "@value": "rs-acfr:TransportationMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:NaturalResourcesAndEnvironmentMember",
+      "@id": "rs-acfr:NaturalResourcesAndEnvironmentMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2236,16 +2236,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:NaturalResourcesAndEnvironmentMember"
+          "@value": "rs-acfr:NaturalResourcesAndEnvironmentMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:EconomicDevelopmentAndRegulationMember",
+      "@id": "rs-acfr:EconomicDevelopmentAndRegulationMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2262,16 +2262,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:EconomicDevelopmentAndRegulationMember"
+          "@value": "rs-acfr:EconomicDevelopmentAndRegulationMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:HousingAndCommunityMember",
+      "@id": "rs-acfr:HousingAndCommunityMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2288,16 +2288,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:HousingAndCommunityMember"
+          "@value": "rs-acfr:HousingAndCommunityMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:CultureAndRecreationMember",
+      "@id": "rs-acfr:CultureAndRecreationMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2314,16 +2314,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:CultureAndRecreationMember"
+          "@value": "rs-acfr:CultureAndRecreationMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:IntergovernmentalRevenueSharingMember",
+      "@id": "rs-acfr:IntergovernmentalRevenueSharingMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2340,16 +2340,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:IntergovernmentalRevenueSharingMember"
+          "@value": "rs-acfr:IntergovernmentalRevenueSharingMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:InterestOnLongTermDebtMember",
+      "@id": "rs-acfr:InterestOnLongTermDebtMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2366,16 +2366,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:InterestOnLongTermDebtMember"
+          "@value": "rs-acfr:InterestOnLongTermDebtMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:UnemploymentCompensationMember",
+      "@id": "rs-acfr:UnemploymentCompensationMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2392,16 +2392,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:UnemploymentCompensationMember"
+          "@value": "rs-acfr:UnemploymentCompensationMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:LotteryAndGamingMember",
+      "@id": "rs-acfr:LotteryAndGamingMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2418,16 +2418,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:LotteryAndGamingMember"
+          "@value": "rs-acfr:LotteryAndGamingMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:HigherEducationInstitutionsMember",
+      "@id": "rs-acfr:HigherEducationInstitutionsMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2444,16 +2444,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:HigherEducationInstitutionsMember"
+          "@value": "rs-acfr:HigherEducationInstitutionsMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:UtilitiesAndEnterprisesMember",
+      "@id": "rs-acfr:UtilitiesAndEnterprisesMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2470,16 +2470,16 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:UtilitiesAndEnterprisesMember"
+          "@value": "rs-acfr:UtilitiesAndEnterprisesMember"
         }
       ]
     },
     {
-      "@id": "rs-gasb:OtherFunctionsMember",
+      "@id": "rs-acfr:OtherFunctionsMember",
       "@type": "rs:Element",
       "http://www.w3.org/2000/01/rdf-schema#label": [
         {
@@ -2496,11 +2496,11 @@
         }
       ],
       "periodType": "duration",
-      "source": "rs-gasb",
+      "source": "rs-acfr",
       "substitutionGroup": "xbrli:item",
       "https://robosystems.ai/vocab/internalId": [
         {
-          "@value": "rs-gasb:OtherFunctionsMember"
+          "@value": "rs-acfr:OtherFunctionsMember"
         }
       ]
     }

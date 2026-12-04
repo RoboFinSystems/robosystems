@@ -1,21 +1,21 @@
-"""Build the draft ``rs-gasb`` framework packages from the curation below.
+"""Build the draft ``rs-acfr`` framework packages from the curation below.
 
-``rs-gasb`` is the roll-up tree for a government's government-wide statements
+``rs-acfr`` is the roll-up tree for a government's government-wide statements
 (Statement of Net Position, Statement of Activities). GASB's taxonomy names
 the lines and ships no calculations; this framework says what adds up to what,
 so a report's own lines derive the same subtotals whatever it prints.
 
 The curation is the ``TREE`` and ``BRIDGE`` tables in this file. Running the
-script rewrites the packages under ``frameworks/rs-gasb/``:
+script rewrites the packages under ``frameworks/rs-acfr/``:
 
-  uv run python -m robosystems.taxonomy.scripts.build_rs_gasb_draft \
+  uv run python -m robosystems.taxonomy.scripts.build_rs_acfr_draft \
     --gasb-xsd /path/to/gasb-exposure-2026.xsd
 
 ``--gasb-xsd`` is GASB's schema, read for concept names only, and only for the
 bridge. Without it the bridge package is left as it is.
 
 The framework is a draft: it has no top-level manifest, so discovery does not
-see it and nothing seeds it. See ``frameworks/rs-gasb/README.md``.
+see it and nothing seeds it. See ``frameworks/rs-acfr/README.md``.
 """
 
 from __future__ import annotations
@@ -27,9 +27,9 @@ from pathlib import Path
 
 from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
 
-NS = "https://robosystems.ai/taxonomy/rs-gasb/v1/"
+NS = "https://robosystems.ai/taxonomy/rs-acfr/v1/"
 GASB_NS = "http://gasb.org/gaap/2026/exposure#"
-ROLE = "https://robosystems.ai/taxonomy/rs-gasb/roles/"
+ROLE = "https://robosystems.ai/taxonomy/rs-acfr/roles/"
 SUMMATION = "http://www.xbrl.org/2003/arcrole/summation-item"
 PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
 
@@ -223,7 +223,7 @@ AXES = {
   ),
 }
 
-# GASB concept -> the rs-gasb element it rolls into. First match wins; a
+# GASB concept -> the rs-acfr element it rolls into. First match wins; a
 # pattern is matched against the whole local name. Gross amounts, allowances
 # and accumulated depreciation are left out: the tree is net.
 BRIDGE: list[tuple[str, str]] = [
@@ -339,7 +339,7 @@ BRIDGE: list[tuple[str, str]] = [
   (r"MiscellaneousRevenue", "OtherGeneralRevenues"),
 ]
 
-# GASB concepts that ARE an rs-gasb element, not a part of one. A report that
+# GASB concepts that ARE an rs-acfr element, not a part of one. A report that
 # states one has stated the element's own value.
 SAME = {
   "Assets", "DeferredOutflowsOfResources", "Liabilities", "DeferredInflowsOfResources",
@@ -377,7 +377,7 @@ def _context() -> dict:
     FRAMEWORKS_DIR / "fac" / "packages" / "fac-presentation" / "v1" / "taxonomy.jsonld"
   )
   context = dict(json.loads(path.read_text())["@context"])
-  context["rs-gasb"] = NS
+  context["rs-acfr"] = NS
   context["gasb"] = GASB_NS
   return context
 
@@ -407,7 +407,7 @@ def _element(
 ) -> dict:
   abstract = kind != "concept"
   node: dict = {
-    "@id": f"rs-gasb:{name}",
+    "@id": f"rs-acfr:{name}",
     "@type": "rs:Element",
     "http://www.w3.org/2000/01/rdf-schema#label": [
       {"@language": "en", "@value": label}
@@ -419,9 +419,9 @@ def _element(
       {"@value": "string" if abstract else "monetary"}
     ],
     "periodType": period,
-    "source": "rs-gasb",
+    "source": "rs-acfr",
     "substitutionGroup": "xbrli:item",
-    "https://robosystems.ai/vocab/internalId": [{"@value": f"rs-gasb:{name}"}],
+    "https://robosystems.ai/vocab/internalId": [{"@value": f"rs-acfr:{name}"}],
   }
   if balance:
     node["balance"] = balance
@@ -430,7 +430,7 @@ def _element(
 
 def _structure(key: str, title: str, block_type: str) -> dict:
   return {
-    "@id": f"_:rs-gasb-{key}",
+    "@id": f"_:rs-acfr-{key}",
     "@type": "rs:Structure",
     "roleUri": ROLE + key,
     "structureName": title,
@@ -443,7 +443,7 @@ def _arc(
   kind: str, key: str, n: int, frm: str, to: str, order: float, weight: float | None
 ) -> dict:
   node: dict = {
-    "@id": f"_:rs-gasb-{kind[:4]}-{key}-arc-{n}",
+    "@id": f"_:rs-acfr-{kind[:4]}-{key}-arc-{n}",
     "@type": "rs:Association",
     "from": {"@id": frm},
     "to": {"@id": to},
@@ -504,8 +504,8 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
           "presentation",
           f"presentation/{key}",
           n,
-          f"rs-gasb:{parent or head}",
-          f"rs-gasb:{name}",
+          f"rs-acfr:{parent or head}",
+          f"rs-acfr:{name}",
           float(n),
           None,
         )
@@ -516,8 +516,8 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
             "calculation",
             f"calculation/{key}",
             n,
-            f"rs-gasb:{parent}",
-            f"rs-gasb:{name}",
+            f"rs-acfr:{parent}",
+            f"rs-acfr:{name}",
             float(n),
             weight,
           )
@@ -534,8 +534,8 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
           "calculation",
           f"calculation/{key}",
           n,
-          f"rs-gasb:{total}",
-          f"rs-gasb:{term}",
+          f"rs-acfr:{total}",
+          f"rs-acfr:{term}",
           float(n),
           float(weight),
         )
@@ -554,8 +554,8 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
           "presentation",
           f"members/{key}",
           n,
-          f"rs-gasb:{parent or axis}",
-          f"rs-gasb:{member}",
+          f"rs-acfr:{parent or axis}",
+          f"rs-acfr:{member}",
           float(n),
           None,
         )
@@ -563,9 +563,9 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
 
   packages = root / "packages"
   _write(
-    packages / "rs-gasb" / "v1" / "taxonomy.jsonld",
+    packages / "rs-acfr" / "v1" / "taxonomy.jsonld",
     {
-      "standard": "rs-gasb",
+      "standard": "rs-acfr",
       "version": "v1",
       "taxonomy_type": "reporting_standard",
       "namespace_uri": NS,
@@ -579,25 +579,25 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
     elements,
   )
   _write(
-    packages / "rs-gasb-presentation" / "v1" / "taxonomy.jsonld",
+    packages / "rs-acfr-presentation" / "v1" / "taxonomy.jsonld",
     {
-      "standard": "rs-gasb-presentation",
+      "standard": "rs-acfr-presentation",
       "version": "v1",
       "taxonomy_type": "mapping",
       "namespace_uri": NS + "presentation/",
-      "description": "Draft. The order of the rs-gasb statements, and each axis's members.",
+      "description": "Draft. The order of the rs-acfr statements, and each axis's members.",
     },
     presentation,
   )
   _write(
-    packages / "rs-gasb-calculations" / "v1" / "taxonomy.jsonld",
+    packages / "rs-acfr-calculations" / "v1" / "taxonomy.jsonld",
     {
-      "standard": "rs-gasb-calculations",
+      "standard": "rs-acfr-calculations",
       "version": "v1",
       "taxonomy_type": "mapping",
       "namespace_uri": NS + "calculations/",
       "description": (
-        "Draft. What adds up to what: each rs-gasb total against the groups beneath it, "
+        "Draft. What adds up to what: each rs-acfr total against the groups beneath it, "
         "and the identities that reach a total a second way. GASB's taxonomy ships none."
       ),
     },
@@ -624,25 +624,25 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
         unmatched += target is None
         continue
       relation = "equivalent" if local in SAME else "skos:broadMatch"
-      bridge.append({"@id": f"gasb:{local}", relation: [{"@id": f"rs-gasb:{target}"}]})
+      bridge.append({"@id": f"gasb:{local}", relation: [{"@id": f"rs-acfr:{target}"}]})
     for local, target in GASB_MEMBERS.items():
       bridge.append(
-        {"@id": f"gasb:{local}", "equivalent": [{"@id": f"rs-gasb:{target}"}]}
+        {"@id": f"gasb:{local}", "equivalent": [{"@id": f"rs-acfr:{target}"}]}
       )
     _write(
-      root / "bridges" / "gasb-to-rs-gasb" / "v1" / "taxonomy.jsonld",
+      root / "bridges" / "gasb-to-rs-acfr" / "v1" / "taxonomy.jsonld",
       {
-        "standard": "gasb-to-rs-gasb",
+        "standard": "gasb-to-rs-acfr",
         "version": "v1",
         "taxonomy_type": "mapping",
         "default_block_type": "taxonomy_mapping",
-        "namespace_uri": NS + "gasb-to-rs-gasb/",
+        "namespace_uri": NS + "gasb-to-rs-acfr/",
         "origin": "native",
         "description": (
-          "Draft. Where each concept of GASB's 2026 exposure taxonomy rolls into rs-gasb: one "
-          "mapping arc from a GASB concept to the rs-gasb element that holds it, and an "
+          "Draft. Where each concept of GASB's 2026 exposure taxonomy rolls into rs-acfr: one "
+          "mapping arc from a GASB concept to the rs-acfr element that holds it, and an "
           "equivalence where the two are the same thing, axes and members included. A report tagged with GASB's names derives "
-          "rs-gasb's subtotals through these."
+          "rs-acfr's subtotals through these."
         ),
       },
       bridge,
@@ -655,7 +655,7 @@ def build(root: Path, gasb_xsd: Path | None) -> dict[str, int]:
 def main() -> None:
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
   parser.add_argument("--gasb-xsd", type=Path, default=None)
-  parser.add_argument("--root", type=Path, default=FRAMEWORKS_DIR / "rs-gasb")
+  parser.add_argument("--root", type=Path, default=FRAMEWORKS_DIR / "rs-acfr")
   args = parser.parse_args()
   for key, value in build(args.root, args.gasb_xsd).items():
     print(f"{key}: {value}")

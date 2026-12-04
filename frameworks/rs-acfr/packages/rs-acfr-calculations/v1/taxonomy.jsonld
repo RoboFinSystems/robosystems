@@ -307,876 +307,876 @@
     "targetRef": {
       "@id": "https://robosystems.ai/vocab/targetRef"
     },
-    "rs-gasb": "https://robosystems.ai/taxonomy/rs-gasb/v1/",
+    "rs-acfr": "https://robosystems.ai/taxonomy/rs-acfr/v1/",
     "gasb": "http://gasb.org/gaap/2026/exposure#"
   },
-  "standard": "rs-gasb-calculations",
+  "standard": "rs-acfr-calculations",
   "version": "v1",
   "taxonomy_type": "mapping",
-  "namespace_uri": "https://robosystems.ai/taxonomy/rs-gasb/v1/calculations/",
-  "description": "Draft. What adds up to what: each rs-gasb total against the groups beneath it, and the identities that reach a total a second way. GASB's taxonomy ships none.",
+  "namespace_uri": "https://robosystems.ai/taxonomy/rs-acfr/v1/calculations/",
+  "description": "Draft. What adds up to what: each rs-acfr total against the groups beneath it, and the identities that reach a total a second way. GASB's taxonomy ships none.",
   "@graph": [
     {
-      "@id": "_:rs-gasb-calculation/net-position",
+      "@id": "_:rs-acfr-calculation/net-position",
       "@type": "rs:Structure",
-      "roleUri": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "structureName": "Statement of Net Position: totals",
       "blockType": "validation_rules",
-      "internalId": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position"
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position"
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-2",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-2",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-gasb:CashAndInvestments"
+        "@id": "rs-acfr:CashAndInvestments"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 2.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-3",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-3",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-gasb:ReceivablesNet"
+        "@id": "rs-acfr:ReceivablesNet"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 3.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-4",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-4",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-gasb:InternalBalances"
+        "@id": "rs-acfr:InternalBalances"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 4.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-5",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-5",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-gasb:InventoriesAndPrepaidAssets"
+        "@id": "rs-acfr:InventoriesAndPrepaidAssets"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 5.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-6",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-6",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-gasb:RestrictedAssets"
+        "@id": "rs-acfr:RestrictedAssets"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 6.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-7",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-7",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-gasb:CapitalAssets"
+        "@id": "rs-acfr:CapitalAssets"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 7.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-8",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-8",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:CapitalAssets"
+        "@id": "rs-acfr:CapitalAssets"
       },
       "to": {
-        "@id": "rs-gasb:NondepreciableCapitalAssets"
+        "@id": "rs-acfr:NondepreciableCapitalAssets"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 8.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-9",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-9",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:CapitalAssets"
+        "@id": "rs-acfr:CapitalAssets"
       },
       "to": {
-        "@id": "rs-gasb:DepreciableCapitalAssetsNet"
+        "@id": "rs-acfr:DepreciableCapitalAssetsNet"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 9.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-10",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-10",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-gasb:NetPensionAndOpebAssets"
+        "@id": "rs-acfr:NetPensionAndOpebAssets"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 10.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-11",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-11",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "to": {
-        "@id": "rs-gasb:OtherAssets"
+        "@id": "rs-acfr:OtherAssets"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 11.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-13",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-13",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredOutflowsOfResources"
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:DeferredOutflowsRelatedToPensions"
+        "@id": "rs-acfr:DeferredOutflowsRelatedToPensions"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 13.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-14",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-14",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredOutflowsOfResources"
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:DeferredOutflowsRelatedToOpeb"
+        "@id": "rs-acfr:DeferredOutflowsRelatedToOpeb"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 14.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-15",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-15",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredOutflowsOfResources"
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:DeferredOutflowsFromRefundingsOfDebt"
+        "@id": "rs-acfr:DeferredOutflowsFromRefundingsOfDebt"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 15.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-16",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-16",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredOutflowsOfResources"
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:OtherDeferredOutflowsOfResources"
+        "@id": "rs-acfr:OtherDeferredOutflowsOfResources"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 16.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-18",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-18",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Liabilities"
+        "@id": "rs-acfr:Liabilities"
       },
       "to": {
-        "@id": "rs-gasb:PayablesAndAccruedLiabilities"
+        "@id": "rs-acfr:PayablesAndAccruedLiabilities"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 18.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-19",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-19",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Liabilities"
+        "@id": "rs-acfr:Liabilities"
       },
       "to": {
-        "@id": "rs-gasb:UnearnedRevenues"
+        "@id": "rs-acfr:UnearnedRevenues"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 19.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-20",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-20",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Liabilities"
+        "@id": "rs-acfr:Liabilities"
       },
       "to": {
-        "@id": "rs-gasb:OtherLiabilities"
+        "@id": "rs-acfr:OtherLiabilities"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 20.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-21",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-21",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Liabilities"
+        "@id": "rs-acfr:Liabilities"
       },
       "to": {
-        "@id": "rs-gasb:LongTermLiabilities"
+        "@id": "rs-acfr:LongTermLiabilities"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 21.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-22",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-22",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:LongTermLiabilities"
+        "@id": "rs-acfr:LongTermLiabilities"
       },
       "to": {
-        "@id": "rs-gasb:LongTermLiabilitiesDueWithinOneYear"
+        "@id": "rs-acfr:LongTermLiabilitiesDueWithinOneYear"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 22.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-23",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-23",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:LongTermLiabilities"
+        "@id": "rs-acfr:LongTermLiabilities"
       },
       "to": {
-        "@id": "rs-gasb:LongTermLiabilitiesDueInMoreThanOneYear"
+        "@id": "rs-acfr:LongTermLiabilitiesDueInMoreThanOneYear"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 23.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-25",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-25",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredInflowsOfResources"
+        "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:DeferredInflowsRelatedToPensions"
+        "@id": "rs-acfr:DeferredInflowsRelatedToPensions"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 25.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-26",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-26",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredInflowsOfResources"
+        "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:DeferredInflowsRelatedToOpeb"
+        "@id": "rs-acfr:DeferredInflowsRelatedToOpeb"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 26.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-27",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-27",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredInflowsOfResources"
+        "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:DeferredInflowsRelatedToLeases"
+        "@id": "rs-acfr:DeferredInflowsRelatedToLeases"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 27.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-28",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-28",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredInflowsOfResources"
+        "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:DeferredInflowsFromRefundingsOfDebt"
+        "@id": "rs-acfr:DeferredInflowsFromRefundingsOfDebt"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 28.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-29",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-29",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:DeferredInflowsOfResources"
+        "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "to": {
-        "@id": "rs-gasb:OtherDeferredInflowsOfResources"
+        "@id": "rs-acfr:OtherDeferredInflowsOfResources"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 29.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-31",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-31",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetPosition"
+        "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-gasb:NetInvestmentInCapitalAssets"
+        "@id": "rs-acfr:NetInvestmentInCapitalAssets"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 31.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-32",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-32",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetPosition"
+        "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-gasb:RestrictedNetPosition"
+        "@id": "rs-acfr:RestrictedNetPosition"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 32.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-arc-33",
+      "@id": "_:rs-acfr-calc-calculation/net-position-arc-33",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetPosition"
+        "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-gasb:UnrestrictedNetPosition"
+        "@id": "rs-acfr:UnrestrictedNetPosition"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position",
       "order": 33.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calculation/activities",
+      "@id": "_:rs-acfr-calculation/activities",
       "@type": "rs:Structure",
-      "roleUri": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "structureName": "Statement of Activities: change in net position: totals",
       "blockType": "validation_rules",
-      "internalId": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities"
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities"
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-2",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-2",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:ChangeInNetPosition"
+        "@id": "rs-acfr:ChangeInNetPosition"
       },
       "to": {
-        "@id": "rs-gasb:NetExpenseRevenue"
+        "@id": "rs-acfr:NetExpenseRevenue"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 2.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-3",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-3",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:ChangeInNetPosition"
+        "@id": "rs-acfr:ChangeInNetPosition"
       },
       "to": {
-        "@id": "rs-gasb:GeneralRevenuesAndTransfers"
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 3.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-4",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-4",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:GeneralRevenuesAndTransfers"
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
       },
       "to": {
-        "@id": "rs-gasb:GeneralRevenues"
+        "@id": "rs-acfr:GeneralRevenues"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 4.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-5",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-5",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:GeneralRevenues"
+        "@id": "rs-acfr:GeneralRevenues"
       },
       "to": {
-        "@id": "rs-gasb:Taxes"
+        "@id": "rs-acfr:Taxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 5.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-6",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-6",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Taxes"
+        "@id": "rs-acfr:Taxes"
       },
       "to": {
-        "@id": "rs-gasb:IncomeTaxes"
+        "@id": "rs-acfr:IncomeTaxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 6.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-7",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-7",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:IncomeTaxes"
+        "@id": "rs-acfr:IncomeTaxes"
       },
       "to": {
-        "@id": "rs-gasb:PersonalIncomeTaxes"
+        "@id": "rs-acfr:PersonalIncomeTaxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 7.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-8",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-8",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:IncomeTaxes"
+        "@id": "rs-acfr:IncomeTaxes"
       },
       "to": {
-        "@id": "rs-gasb:CorporateIncomeTaxes"
+        "@id": "rs-acfr:CorporateIncomeTaxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 8.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-9",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-9",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:IncomeTaxes"
+        "@id": "rs-acfr:IncomeTaxes"
       },
       "to": {
-        "@id": "rs-gasb:OtherIncomeTaxes"
+        "@id": "rs-acfr:OtherIncomeTaxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 9.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-10",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-10",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Taxes"
+        "@id": "rs-acfr:Taxes"
       },
       "to": {
-        "@id": "rs-gasb:SalesAndUseTaxes"
+        "@id": "rs-acfr:SalesAndUseTaxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 10.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-11",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-11",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Taxes"
+        "@id": "rs-acfr:Taxes"
       },
       "to": {
-        "@id": "rs-gasb:PropertyTaxes"
+        "@id": "rs-acfr:PropertyTaxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 11.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-12",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-12",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Taxes"
+        "@id": "rs-acfr:Taxes"
       },
       "to": {
-        "@id": "rs-gasb:MotorFuelAndTransportationTaxes"
+        "@id": "rs-acfr:MotorFuelAndTransportationTaxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 12.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-13",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-13",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:Taxes"
+        "@id": "rs-acfr:Taxes"
       },
       "to": {
-        "@id": "rs-gasb:OtherTaxes"
+        "@id": "rs-acfr:OtherTaxes"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 13.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-14",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-14",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:GeneralRevenues"
+        "@id": "rs-acfr:GeneralRevenues"
       },
       "to": {
-        "@id": "rs-gasb:UnrestrictedInvestmentEarnings"
+        "@id": "rs-acfr:UnrestrictedInvestmentEarnings"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 14.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-15",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-15",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:GeneralRevenues"
+        "@id": "rs-acfr:GeneralRevenues"
       },
       "to": {
-        "@id": "rs-gasb:UnrestrictedGrantsAndContributions"
+        "@id": "rs-acfr:UnrestrictedGrantsAndContributions"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 15.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-16",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-16",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:GeneralRevenues"
+        "@id": "rs-acfr:GeneralRevenues"
       },
       "to": {
-        "@id": "rs-gasb:OtherGeneralRevenues"
+        "@id": "rs-acfr:OtherGeneralRevenues"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 16.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-17",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-17",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:GeneralRevenuesAndTransfers"
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
       },
       "to": {
-        "@id": "rs-gasb:ContributionsToEndowmentsAndPermanentFunds"
+        "@id": "rs-acfr:ContributionsToEndowmentsAndPermanentFunds"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 17.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-18",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-18",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:GeneralRevenuesAndTransfers"
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
       },
       "to": {
-        "@id": "rs-gasb:SpecialAndExtraordinaryItems"
+        "@id": "rs-acfr:SpecialAndExtraordinaryItems"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 18.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/activities-arc-19",
+      "@id": "_:rs-acfr-calc-calculation/activities-arc-19",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:GeneralRevenuesAndTransfers"
+        "@id": "rs-acfr:GeneralRevenuesAndTransfers"
       },
       "to": {
-        "@id": "rs-gasb:Transfers"
+        "@id": "rs-acfr:Transfers"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/activities",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/activities",
       "order": 19.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calculation/net-position-identity",
+      "@id": "_:rs-acfr-calculation/net-position-identity",
       "@type": "rs:Structure",
-      "roleUri": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position-identity",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position-identity",
       "structureName": "Net position = assets + deferred outflows - liabilities - deferred inflows",
       "blockType": "validation_rules",
-      "internalId": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position-identity"
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position-identity"
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-identity-arc-1",
+      "@id": "_:rs-acfr-calc-calculation/net-position-identity-arc-1",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetPosition"
+        "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-gasb:Assets"
+        "@id": "rs-acfr:Assets"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position-identity",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position-identity",
       "order": 1.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-identity-arc-2",
+      "@id": "_:rs-acfr-calc-calculation/net-position-identity-arc-2",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetPosition"
+        "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-gasb:DeferredOutflowsOfResources"
+        "@id": "rs-acfr:DeferredOutflowsOfResources"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position-identity",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position-identity",
       "order": 2.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-identity-arc-3",
+      "@id": "_:rs-acfr-calc-calculation/net-position-identity-arc-3",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetPosition"
+        "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-gasb:Liabilities"
+        "@id": "rs-acfr:Liabilities"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position-identity",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position-identity",
       "order": 3.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": -1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-position-identity-arc-4",
+      "@id": "_:rs-acfr-calc-calculation/net-position-identity-arc-4",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetPosition"
+        "@id": "rs-acfr:NetPosition"
       },
       "to": {
-        "@id": "rs-gasb:DeferredInflowsOfResources"
+        "@id": "rs-acfr:DeferredInflowsOfResources"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-position-identity",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-position-identity",
       "order": 4.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": -1.0
     },
     {
-      "@id": "_:rs-gasb-calculation/net-expense-revenue",
+      "@id": "_:rs-acfr-calculation/net-expense-revenue",
       "@type": "rs:Structure",
-      "roleUri": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-expense-revenue",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-expense-revenue",
       "structureName": "Net (expense) revenue = program revenues - expenses",
       "blockType": "validation_rules",
-      "internalId": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-expense-revenue"
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-expense-revenue"
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-expense-revenue-arc-1",
+      "@id": "_:rs-acfr-calc-calculation/net-expense-revenue-arc-1",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetExpenseRevenue"
+        "@id": "rs-acfr:NetExpenseRevenue"
       },
       "to": {
-        "@id": "rs-gasb:ProgramRevenues"
+        "@id": "rs-acfr:ProgramRevenues"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-expense-revenue",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-expense-revenue",
       "order": 1.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/net-expense-revenue-arc-2",
+      "@id": "_:rs-acfr-calc-calculation/net-expense-revenue-arc-2",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:NetExpenseRevenue"
+        "@id": "rs-acfr:NetExpenseRevenue"
       },
       "to": {
-        "@id": "rs-gasb:Expenses"
+        "@id": "rs-acfr:Expenses"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/net-expense-revenue",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/net-expense-revenue",
       "order": 2.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": -1.0
     },
     {
-      "@id": "_:rs-gasb-calculation/program-revenues",
+      "@id": "_:rs-acfr-calculation/program-revenues",
       "@type": "rs:Structure",
-      "roleUri": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/program-revenues",
+      "roleUri": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/program-revenues",
       "structureName": "Program revenues by type",
       "blockType": "validation_rules",
-      "internalId": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/program-revenues"
+      "internalId": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/program-revenues"
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/program-revenues-arc-1",
+      "@id": "_:rs-acfr-calc-calculation/program-revenues-arc-1",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:ProgramRevenues"
+        "@id": "rs-acfr:ProgramRevenues"
       },
       "to": {
-        "@id": "rs-gasb:ChargesForServices"
+        "@id": "rs-acfr:ChargesForServices"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/program-revenues",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/program-revenues",
       "order": 1.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/program-revenues-arc-2",
+      "@id": "_:rs-acfr-calc-calculation/program-revenues-arc-2",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:ProgramRevenues"
+        "@id": "rs-acfr:ProgramRevenues"
       },
       "to": {
-        "@id": "rs-gasb:OperatingGrantsAndContributions"
+        "@id": "rs-acfr:OperatingGrantsAndContributions"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/program-revenues",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/program-revenues",
       "order": 2.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
     },
     {
-      "@id": "_:rs-gasb-calc-calculation/program-revenues-arc-3",
+      "@id": "_:rs-acfr-calc-calculation/program-revenues-arc-3",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gasb:ProgramRevenues"
+        "@id": "rs-acfr:ProgramRevenues"
       },
       "to": {
-        "@id": "rs-gasb:CapitalGrantsAndContributions"
+        "@id": "rs-acfr:CapitalGrantsAndContributions"
       },
       "associationType": "calculation",
-      "role": "https://robosystems.ai/taxonomy/rs-gasb/roles/calculation/program-revenues",
+      "role": "https://robosystems.ai/taxonomy/rs-acfr/roles/calculation/program-revenues",
       "order": 3.0,
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item",
       "weight": 1.0
