@@ -37,6 +37,7 @@ import re
 import shutil
 import sys
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -437,6 +438,31 @@ def catalog(build: Build, asset_base: str) -> dict[str, object]:
   return {"digest": hasher.hexdigest(), **index}
 
 
+def case_collisions(keys: Iterable[str]) -> list[list[str]]:
+  """Output keys that differ only by case, such as ``vocab/Element.json``
+  (the class) and ``vocab/element.json`` (the property that points at one).
+
+  The vocabulary names a class and its property this way on purpose, as PROV-O
+  does with prov:Entity and prov:entity, and the CDN keeps the two apart.
+  """
+  groups: dict[str, list[str]] = defaultdict(list)
+  for key in keys:
+    groups[key.casefold()].append(key)
+  return sorted(sorted(group) for group in groups.values() if len(group) > 1)
+
+
+def ignores_case(directory: Path) -> bool:
+  """Whether the filesystem ``directory`` is on treats two names that differ
+  only by case as one file, as macOS does by default."""
+  directory.mkdir(parents=True, exist_ok=True)
+  probe = directory / ".case-probe"
+  probe.write_bytes(b"")
+  try:
+    return (directory / ".CASE-PROBE").exists()
+  finally:
+    probe.unlink()
+
+
 def write_output(
   out_dir: Path, index: dict[str, object], files: dict[str, bytes]
 ) -> None:
@@ -482,6 +508,17 @@ def main(argv: list[str] | None = None) -> int:
     return 1
 
   index = catalog(build, asset_base)
+  collisions = case_collisions(build.files)
+  if collisions and ignores_case(args.out.parent):
+    print(
+      f"error: {args.out} is on a filesystem that ignores case, and "
+      f"{len(collisions)} pairs of files differ only by case "
+      f"({', '.join(' / '.join(pair) for pair in collisions[:3])}, ...): one of "
+      "each pair would overwrite the other. Build to a case-sensitive volume. "
+      "The published catalog is unaffected; the CDN keeps them apart.",
+      file=sys.stderr,
+    )
+    return 1
   write_output(args.out, index, build.files)
   print(
     f"{len(build.terms)} terms, "

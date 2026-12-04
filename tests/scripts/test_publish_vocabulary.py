@@ -6,6 +6,7 @@ import json
 from functools import cache
 from pathlib import Path
 
+import pytest
 from rdflib import RDF, RDFS, Graph
 
 from robosystems.scripts import publish_vocabulary as pv
@@ -199,7 +200,11 @@ def test_the_digest_follows_the_content(tmp_path: Path) -> None:
   )
 
 
-def test_the_cli_writes_a_catalog(tmp_path: Path) -> None:
+def test_the_cli_writes_a_catalog(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  # Whatever the disk the tests run on; the refusal is tested below.
+  monkeypatch.setattr(pv, "ignores_case", lambda _directory: False)
   out = tmp_path / "vocabulary"
   code = pv.main(
     ["--frameworks", str(FRAMEWORKS), "--out", str(out), "--asset-base", ASSET_BASE]
@@ -207,6 +212,32 @@ def test_the_cli_writes_a_catalog(tmp_path: Path) -> None:
   assert code == 0
   assert json.loads((out / "index.json").read_text())["schema_version"] == 1
   assert (out / "vocab" / "v1" / "ontology.ttl").is_file()
+
+
+def test_a_class_and_its_property_differ_only_by_case() -> None:
+  collisions = pv.case_collisions(_build().files)
+  assert ["vocab/Element.json", "vocab/element.json"] in collisions
+  assert pv.case_collisions(["a/B.json", "a/c.json"]) == []
+
+
+def test_the_cli_refuses_a_disk_that_would_merge_them(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+  monkeypatch.setattr(pv, "ignores_case", lambda _directory: True)
+  out = tmp_path / "vocabulary"
+  code = pv.main(
+    ["--frameworks", str(FRAMEWORKS), "--out", str(out), "--asset-base", ASSET_BASE]
+  )
+  assert code == 1
+  assert not out.exists()
+  assert "vocab/Element.json / vocab/element.json" in capsys.readouterr().err
+
+
+def test_ignores_case_answers_for_the_disk_it_is_on(tmp_path: Path) -> None:
+  (tmp_path / "Probe").write_bytes(b"")
+  expected = (tmp_path / "PROBE").exists()
+  assert pv.ignores_case(tmp_path / "out") is expected
+  assert not (tmp_path / "out" / ".case-probe").exists()
 
 
 def test_a_framework_notice_is_published_and_listed_in_the_index() -> None:
