@@ -204,7 +204,8 @@ def test_every_label_term_names_the_xbrl_role_it_stands_for() -> None:
   """A holon writes a label under the term xbrlkit derives from its role URI.
 
   The declaration points back at that role with ``rdfs:seeAlso``, so the
-  credit to XBRL is a link a program can follow, not only prose.
+  credit to XBRL is a link a program can follow, not only prose, and says it
+  is a kind of ``rdfs:label``, which is how the site groups them.
   """
   graph = _ontology()
   missing = [
@@ -214,6 +215,14 @@ def test_every_label_term_names_the_xbrl_role_it_stands_for() -> None:
     and (URIRef(RS_VOCAB + term), RDFS.seeAlso, URIRef(role)) not in graph
   ]
   assert missing == [], f"label terms that do not name their XBRL role: {missing}"
+  not_labels = [
+    term
+    for term in sorted(set(LABEL_ROLE_TERMS.values()) & _declared())
+    if (URIRef(RS_VOCAB + term), RDFS.subPropertyOf, RDFS.label) not in graph
+  ]
+  assert not_labels == [], (
+    f"label terms that are not a kind of rdfs:label: {not_labels}"
+  )
 
 
 def test_classes_are_capitalised_and_properties_are_not() -> None:

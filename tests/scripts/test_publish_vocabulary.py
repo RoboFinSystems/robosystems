@@ -70,7 +70,7 @@ def test_a_term_says_what_it_is_and_which_part_it_belongs_to() -> None:
 def test_a_term_names_what_it_stands_for_outside_the_vocabulary() -> None:
   terse = _record("vocab/terseLabel.json")
   assert terse["see_also"] == ["http://www.xbrl.org/2003/role/terseLabel"]
-  assert terse["subproperty_of"] == []
+  assert terse["subproperty_of"] == ["rdfs:label"]
 
   negated_total = _record("vocab/negatedTotal.json")
   assert negated_total["see_also"] == ["http://xbrl.us/us-gaap/role/label/negatedTotal"]
@@ -80,6 +80,27 @@ def test_a_term_names_what_it_stands_for_outside_the_vocabulary() -> None:
 
   assert _record("vocab/InformationBlock.json")["derived_from"]
   assert _record("vocab/calendarYear.json")["see_also"] == []
+
+
+def test_terms_keep_the_order_they_are_declared_in() -> None:
+  terms = {t["name"]: t for t in _build().terms}
+  assert sorted(t["order"] for t in terms.values()) == list(range(len(terms)))
+  labels = sorted(
+    (t for t in terms.values() if "rdfs:label" in t["subproperty_of"]),
+    key=lambda t: t["order"],
+  )
+  names = [t["name"] for t in labels]
+  assert names[:3] == ["standardLabel", "terseLabel", "verboseLabel"]
+  assert names[-4:] == [
+    "negated",
+    "negatedTotal",
+    "negatedPeriodStart",
+    "negatedPeriodEnd",
+  ]
+  assert names.index("negatedLabel") < names.index("positiveLabel")
+
+  element = _record("vocab/Element.json")["properties"]
+  assert [n for n in element if n in names] == names
 
 
 def test_the_ontology_files_are_published_as_kept() -> None:

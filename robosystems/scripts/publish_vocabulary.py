@@ -134,6 +134,9 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
   graph = Graph().parse(data=text, format="turtle")
   prefixes = {prefix: str(ns) for prefix, ns in graph.namespaces() if prefix}
   sections = _sections(text)
+  # The file is arranged on purpose (label roles in families, for one), so a
+  # term's place in it is published and the site can list terms that way.
+  position = {name: i for i, name in enumerate(sections)}
 
   used_by: dict[str, list[str]] = defaultdict(list)
   for prop in graph.subjects(RDF.type, RDF.Property):
@@ -176,13 +179,27 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
       # standard's counterpart it stands for, and the work it was derived from.
       "see_also": sorted(str(o) for o in graph.objects(subject, RDFS.seeAlso)),
       "derived_from": sorted(str(o) for o in graph.objects(subject, DCTERMS.source)),
-      "properties": sorted(used_by.get(name, [])) if kind == "class" else [],
+      "order": position[name],
+      "properties": (
+        sorted(used_by.get(name, []), key=lambda p: (position.get(p, len(position)), p))
+        if kind == "class"
+        else []
+      ),
     }
     build.add(f"vocab/{name}.json", _json(record))
     build.terms.append(
       {
         key: record[key]
-        for key in ("name", "kind", "section", "label", "comment", "deprecated")
+        for key in (
+          "name",
+          "kind",
+          "section",
+          "order",
+          "label",
+          "comment",
+          "deprecated",
+          "subproperty_of",
+        )
       }
     )
 
