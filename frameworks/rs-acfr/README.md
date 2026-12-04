@@ -37,6 +37,7 @@ says what adds up to what, so each report's own lines derive the same subtotals.
 | `outline.md` | The tree as plain text, generated: every element's name and label, indented under its total |
 | `draft/v1.json` | The manifest, parked |
 | `scripts/build.py` | The curation and the builder that writes everything above from it. It lives here, not in the platform package, because the platform does not read this framework |
+| `scripts/roll_up.py` | The roll-up: reads reports, derives the subtotals they do not state, prints the comparison, and can save each report with its derived subtotals added |
 | `NOTICE` | What is taken from GASB's taxonomy, and what is not |
 
 ## Names
@@ -63,13 +64,37 @@ outside this scope. The build prints the four counts.
 
 1. A line tagged with a GASB concept is the element of the same name, or
    follows its bridge arc to the element it is a part of.
-2. A line of the reporter's own is mapped to an element by whoever loads the
-   report. That mapping belongs to the report, not to this framework.
+2. A line GASB has no concept for is tagged with the `rs-acfr` element it is
+   (`rs-acfr:PropertyTaxes`), or is a concept of the reporter's own that the
+   report's own calculations place under an element. That placement belongs
+   to the report, not to this framework.
 3. An element's value is the one the report states for it. Where the report
    states none, it is the sum of the lines mapped to it and of the elements
    beneath it.
 4. Where a report states a total and also the lines beneath it, the two are
    compared, and a difference is a finding about the mapping or the report.
+5. A subtotal is left blank, not derived, when a line that may belong to it is
+   not placed in it: a line of its statement that no element holds, or an own
+   line placed only at a total above it. A blank is better than a subtotal
+   that is missing a line.
+
+`scripts/roll_up.py` does this for any number of reports, each a holon drafted
+with xbrlkit. It needs xbrlkit and nothing from the platform.
+
+```bash
+uv run python frameworks/rs-acfr/scripts/roll_up.py one.holon.jsonld two.holon.jsonld
+uv run python frameworks/rs-acfr/scripts/roll_up.py --write --out-dir out *.holon.jsonld
+```
+
+The first prints one row per element and one column per report, with `*` on a
+derived value, then what it could not place. `--write` also saves each report
+as `<name>.rs-acfr.holon.jsonld` with its derived subtotals added as facts of
+the `rs-acfr` elements, in every column the report states. Each such fact is
+marked `derived` in its provenance, and a value the report states is never
+added a second time. A graph loaded from those files answers a question about
+an element for every report: with the reported fact where there is one
+(`gasb:IncomeTax` or `rs-acfr:Taxes`), and the derived one otherwise. The
+element's local name is the same either way.
 
 Program revenues and expenses are stated by function, on the function axis, so
 `ProgramRevenues`, its three types and `Expenses` are deliberately absent from
