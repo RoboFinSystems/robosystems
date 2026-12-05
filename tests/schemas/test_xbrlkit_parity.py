@@ -4,7 +4,7 @@
 ``schemas/base.py`` and ``schemas/extensions/roboledger.py`` build their
 XBRL ``Node`` / ``Relationship`` objects from it. The compiled SEC schema's
 DDL must therefore equal xbrlkit's for every table xbrlkit declares — the
-guarantee that Cypher written against a single-filing ``.lbug`` runs on the
+guarantee that Cypher written against a single-filing ``.lbdb`` runs on the
 shared ``sec`` graph, and that a parquet file written in xbrlkit's column
 order loads positionally into either.
 """
@@ -77,7 +77,7 @@ class TestRelationshipTables:
 @pytest.mark.unit
 class TestWholeDdl:
   def test_every_xbrlkit_statement_is_in_the_sec_schema(self, sec_schema):
-    """The full DDL xbrlkit runs for a ``.lbug`` is a subset of the SEC schema's."""
+    """The full DDL xbrlkit runs for a ``.lbdb`` is a subset of the SEC schema's."""
     sec_statements = {n.to_cypher() for n in sec_schema.nodes} | {
       r.to_cypher() for r in sec_schema.relationships
     }

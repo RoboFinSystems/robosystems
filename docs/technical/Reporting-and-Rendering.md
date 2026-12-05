@@ -51,10 +51,37 @@ Phase 1 emits more facts than you mapped. Four derivations are worth understandi
 
 - **Auto-derived Retained Earnings.** Net Income (the sum of revenue minus expenses, netting dividends and buybacks) is folded into the equity close-target concept at render time, so `Assets = Liabilities + Equity` holds *without a posted closing journal entry*. This is the QuickBooks pattern, and it makes backdating safe: Retained Earnings is recomputed on every render, so a backdated transaction can never leave a stale balance behind.
 - **Net Income as a standalone fact.** The same earnings figure is emitted as its own fact so the Income Statement bottom line and the Equity roll-forward agree by construction.
-- **Flow-as-fact cash flow.** Gross cash-flow facts are emitted directly from each ledger line's flow tag (`flow_element_id`), or from the account's default flow when the line has none: every investing and financing row, and an operating row that is a receipt rather than an adjustment (a concept with an `activityType` trait). The rest of operating cash flow is derived from period-over-period balance-sheet deltas (the indirect method). This is why untagged accounting data still renders a cash-flow statement — provided accounts are mapped at the grain the arcs key on (for example, PP&E Gross for capex). An equity-method investment's share of income is removed in operating as non-cash, in full, and a distribution received on the investment account is an operating row of its own (`EquityMethodInvestmentDividendsOrDistributions`), a return on the investment (ASC 230-10-45-21D). A distribution past the investor's share of earnings is a return of the investment: tag the cash line `ProceedsFromEquityMethodInvestmentDividendsOrDistributionsReturnOfCapital` and it is presented in investing. A sale of the investment is tagged `ProceedsFromSaleOfEquityMethodInvestments`. Other noncurrent assets and other noncurrent liabilities are working capital: their change is operating (a lease security deposit, a customer deposit held past a year), so an investment or a borrowing booked to either is tagged with its investing or financing row. Cash that a disposal gain alone brings in, with no asset on the entry (insurance on equipment already written off), is the disposal's proceeds, in investing; an insurance payout is tagged `ProceedsFromInsuranceSettlementInvestingActivities`, and a loan made or collected `PaymentsToAcquireNotesReceivable` or `ProceedsFromCollectionOfNotesReceivable`. A payment is looked through to what it settled: where a payment's event discharges a bill (or a receipt an invoice), the share that settles the bill's investing or financing lines takes those lines' flows and comes out of the payable's change, so equipment bought on a bill and paid later is capital expenditure, not operating cash; one payment of several bills is split across them by the amounts it was applied at. An entry with no cash line moves no cash: its effect is backed out of operating as non-cash, and an asset it acquires is disclosed (capital expenditures incurred but not yet paid, or a non-cash acquisition). Cash paid for interest and income taxes is disclosed from the entries that carry cash. When payments to payables carry no link to their bill while a bill with investing or financing lines is open, what they settled stays in operating and the statement's `validation.warnings` says so.
+- **The cash-flow statement.** Investing, financing, and cash receipts come from flow tags on the ledger lines; the rest of operating cash flow comes from balance-sheet changes (the indirect method). Untagged books still render one. See [How the Cash Flow Is Derived](#how-the-cash-flow-is-derived).
 - **PP&E net synthesis.** Gross property and accumulated depreciation roll up into a net line so the Balance Sheet presents the figure readers expect.
 
 All of these are computed, not stored on the ledger — which is exactly why backdating, restatement, and re-mapping stay safe: the next render recomputes everything from current facts.
+
+### How the Cash Flow Is Derived
+
+The cash flow is built from two sources:
+
+1. **Flow facts.** Each ledger line can carry a flow tag (`flow_element_id`); a line without one takes its account's default flow. Every investing and financing row is emitted this way, and so is an operating row that is a cash receipt rather than an adjustment (a concept with an `activityType` trait).
+2. **Balance-sheet changes.** The rest of operating cash flow is derived from period-over-period balance-sheet deltas, by the indirect method.
+
+Because of the second source, accounting data with no tags still produces a cash-flow statement, as long as accounts are mapped at the grain the calculation arcs key on (capital expenditure, for example, keys on PP&E Gross).
+
+**Where common transactions land.** Most need no tag. Where a tag is listed, put it on the cash line to choose that row.
+
+| Transaction | Section | Row |
+| --- | --- | --- |
+| Share of an equity-method investee's income | Operating | Removed in full as non-cash |
+| Distribution received on the equity-method investment account (a return *on* the investment, ASC 230-10-45-21D) | Operating | `EquityMethodInvestmentDividendsOrDistributions` |
+| Distribution beyond the investor's share of earnings (a return *of* the investment) | Investing | Tag `ProceedsFromEquityMethodInvestmentDividendsOrDistributionsReturnOfCapital` |
+| Sale of an equity-method investment | Investing | Tag `ProceedsFromSaleOfEquityMethodInvestments` |
+| Change in other noncurrent assets or liabilities (a lease security deposit, a customer deposit held past a year) | Operating | Treated as working capital. An investment or a borrowing booked to either account needs its investing or financing tag |
+| Cash from a disposal gain with no asset on the entry (insurance on equipment already written off) | Investing | Disposal proceeds by default; tag `ProceedsFromInsuranceSettlementInvestingActivities` for an insurance payout |
+| Loan made / loan collected | Investing | Tag `PaymentsToAcquireNotesReceivable` / `ProceedsFromCollectionOfNotesReceivable` |
+
+**Payments are traced to what they settle.** When a payment's event discharges a bill (or a receipt discharges an invoice), the share of the payment that settles the bill's investing or financing lines takes those lines' flows and is removed from the change in payables. Equipment bought on a bill and paid later is therefore capital expenditure, not operating cash. A payment that covers several bills is split across them by the amount applied to each. A payment to payables with no link to its bill stays in operating; if a bill with investing or financing lines is still open in that period, the statement's `validation.warnings` says so, and linking the payment to its bill fixes it.
+
+**An entry with no cash line moves no cash.** Its effect is backed out of operating as non-cash. An asset it acquires is disclosed instead: as capital expenditures incurred but not yet paid when bought through payables, otherwise as a non-cash acquisition.
+
+**Supplemental disclosures.** Cash paid for interest and for income taxes is read from the expense lines of entries that move cash, and of bills a payment settled.
 
 ## Reporting Style Decides Which Structures the Renderer Walks
 

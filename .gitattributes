@@ -37,4 +37,5 @@ static/fonts/**/OFL.txt -text
 *.zip binary
 *.parquet binary
 *.duckdb binary
+*.lbdb binary
 *.lbug binary
