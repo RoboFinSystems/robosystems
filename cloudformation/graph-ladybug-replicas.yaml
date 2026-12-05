@@ -1,5 +1,5 @@
 Description: RoboSystems Shared Repository Replicas (LadybugDB) - Read-Only Fleet with ALB
-# Replicas download .lbug database files from S3 to local disk during startup,
+# Replicas download .lbdb database files from S3 to local disk during startup,
 # then serve them as local read-only databases using the standard connection pool.
 # Database is synced to S3 by Dagster's shared_repository_s3_sync job
 
@@ -595,7 +595,7 @@ Resources:
           PropagateAtLaunch: true
         # One tag key that selects any graph node (LadybugRole in writer, replica).
         # On the ASG, not the launch template: any template edit rolls the whole
-        # replica fleet (each instance re-downloading sec.lbug), while an ASG tag
+        # replica fleet (each instance re-downloading sec.lbdb), while an ASG tag
         # change is no-interruption. The value MUST be `replica`, not
         # `shared_replica`, or graph_volume_monitor's discover_lbug_instances
         # would pull the replicas (which have no data volume) into expansion.
@@ -861,7 +861,7 @@ Resources:
   # Replicas hold the database on the ROOT volume, outside the volume registry,
   # so this is notify-only: the remedy is raising
   # SHARED_REPLICAS_ROOT_VOLUME_SIZE_<ENV> and cycling the fleet. It is a cliff:
-  # once sec.lbug no longer fits, every cycled replica fails to boot. Metrics
+  # once sec.lbdb no longer fits, every cycled replica fails to boot. Metrics
   # Insights because a MetricStat cannot match a partial dimension set.
   ReplicaRootDiskUsageAlarm:
     Type: AWS::CloudWatch::Alarm

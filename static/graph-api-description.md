@@ -38,7 +38,7 @@ REST API for LadybugDB graph database operations. Provides multi-tenant database
 ### Backup & Recovery
 
 - On-demand full database backups via multipart S3 upload
-- Multiple backup formats: encrypted ZIP, raw `.lbug` for the replica fleet, and zstd-compressed downloads to Cloudflare R2 for subscribers
+- Multiple backup formats: encrypted ZIP, raw `.lbdb` for the replica fleet, and zstd-compressed downloads to Cloudflare R2 for subscribers
 - DuckDB staging snapshots for analytics and local development
 - Restore from S3 backups with optional pre-restore safety backup
 
@@ -50,7 +50,7 @@ REST API for LadybugDB graph database operations. Provides multi-tenant database
 
 **Shared Master**: Read/write node for shared-repository ingestion and publishing (SEC, etc.)
 
-**Shared Replicas**: Read-only fleet that downloads published `.lbug` / `.duckdb` databases from S3 on boot
+**Shared Replicas**: Read-only fleet that downloads published `.lbdb` / `.duckdb` databases from S3 on boot
 
 **Backend**: LadybugDB — embedded columnar graph database
 

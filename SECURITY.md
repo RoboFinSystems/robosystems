@@ -129,7 +129,7 @@ Live compliance posture and audit artifacts are published in the [RoboSystems Tr
 - Graph backups: SSE-AES256 on the stored object; served only over TLS through
   signed URLs (1-hour default; caller-selectable from 5 minutes to 24 hours); 90-day
   retention by default. Not additionally encrypted at the application layer —
-  a backup download is a usable `.lbug` database by design.
+  a backup download is a usable `.lbdb` database by design.
 
 ### Encryption in Transit
 
