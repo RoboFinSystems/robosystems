@@ -271,11 +271,7 @@ venv = ".venv"
 typeCheckingMode = "standard"
 reportArgumentType = "none"
 reportAttributeAccessIssue = "none"
-reportGeneralTypeIssues = "none"
-reportOptionalMemberAccess = "none"
-reportReturnType = "none"
 reportCallIssue = "none"
-reportMissingImports = "none"
 
 [tool.coverage.run]
 source = ["robosystems"]

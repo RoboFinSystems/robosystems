@@ -140,6 +140,8 @@ class LanceMemoryStore:
       self._check_vector(row.get("vector"))
       prepared.append(self._complete_row(row))
     _, table = self._connect(graph_id, create=True)
+    if table is None:
+      raise RuntimeError(f"No memory table for graph {graph_id}")
     table.add(prepared)
     return {"added": len(prepared), "total": table.count_rows()}
 

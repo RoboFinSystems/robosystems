@@ -2178,7 +2178,7 @@ def _round_trip_update(
         changed = True
       continue
     if pending_id is not None and (
-      pending_id != qb_id or pending_trip.get("accepted") == incoming
+      pending_id != qb_id or (pending_trip or {}).get("accepted") == incoming
     ):
       # One item at a time per event; another id's edit waits for its turn.
       continue

@@ -589,12 +589,14 @@ async def get_graph_infrastructure(request: Request, graph_id: str):
     cluster_type = None
     if identity.is_shared_repository:
       cluster_type = "shared"
-      instance_type = tier_config.get("infrastructure", {}).get("instance_type")
+      instance_type = (tier_config or {}).get("infrastructure", {}).get("instance_type")
     elif identity.is_user_graph:
-      cluster_type = tier_config.get("infrastructure", {}).get(
-        "cluster_type", "multi-tenant"
+      cluster_type = (
+        (tier_config or {})
+        .get("infrastructure", {})
+        .get("cluster_type", "multi-tenant")
       )
-      instance_type = tier_config.get("infrastructure", {}).get("instance_type")
+      instance_type = (tier_config or {}).get("infrastructure", {}).get("instance_type")
 
     logger.info(
       f"Admin retrieved infrastructure for graph {graph_id}",

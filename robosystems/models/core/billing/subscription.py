@@ -3,7 +3,7 @@
 import calendar
 from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import Any
+from typing import Any, Self
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, case
 from sqlalchemy.dialects.postgresql import JSONB
@@ -285,7 +285,7 @@ class BillingSubscription(Base):
   @classmethod
   def get_active_subscriptions_for_org(
     cls, org_id: str, session: Session
-  ) -> list[BillingSubscription]:
+  ) -> list[Self]:
     """Get all active subscriptions for an organization."""
     return (
       session.query(cls)
@@ -299,7 +299,7 @@ class BillingSubscription(Base):
   @classmethod
   def get_live_subscriptions_for_user(
     cls, user_id: str, session: Session, resource_type: str | None = None
-  ) -> list[BillingSubscription]:
+  ) -> list[Self]:
     """Get a user's subscriptions in any non-terminal status (pending and
     past-due rows included)."""
     query = session.query(cls).filter(

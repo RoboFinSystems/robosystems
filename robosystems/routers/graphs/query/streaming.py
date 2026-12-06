@@ -443,8 +443,8 @@ async def stream_sse_with_queue(
       initial_status = await queue_manager.get_query_status(query_id)
       queue_event_data = {
         "query_id": query_id,
-        "position": initial_status.get("queue_position", 0),
-        "estimated_wait_seconds": initial_status.get("estimated_wait", 10),
+        "position": (initial_status or {}).get("queue_position", 0),
+        "estimated_wait_seconds": (initial_status or {}).get("estimated_wait", 10),
         "message": "Query has been queued",
       }
 
@@ -460,7 +460,7 @@ async def stream_sse_with_queue(
         "data": json.dumps(queue_event_data),
       }
 
-      last_position = initial_status.get("queue_position", 0)
+      last_position = (initial_status or {}).get("queue_position", 0)
       announced_start = False
 
       while True:
@@ -469,7 +469,7 @@ async def stream_sse_with_queue(
         state = status["status"] if status else None
 
         if state == QueryStatus.PENDING:
-          current_position = status.get("queue_position", 0)
+          current_position = (status or {}).get("queue_position", 0)
           if current_position != last_position:
             yield {
               "event": "queue_update",

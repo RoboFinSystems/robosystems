@@ -732,7 +732,7 @@ def _check_bridge(
       "SELECT count(*), count(DISTINCT from_element_id) FROM associations "
       "WHERE association_type = 'equivalence'"
     )
-  ).fetchone()
+  ).one()
   missing_catchalls = sorted(q for q in _CATCHALL_LEAVES if q not in element_qnames)
   for q in missing_catchalls:
     report.add(

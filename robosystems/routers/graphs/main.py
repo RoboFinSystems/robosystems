@@ -1,6 +1,6 @@
 """Graph creation and listing endpoints."""
 
-from typing import Any
+from typing import Any, NoReturn
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
@@ -92,7 +92,7 @@ def _raise_http_exception(
   message: str,
   field: str | None = None,
   details: dict[str, Any] | None = None,
-):
+) -> NoReturn:
   raise HTTPException(
     status_code=status_code,
     detail=_create_error_response(error_code, message, field, details),
@@ -256,7 +256,7 @@ async def create_graph(
 
       is_entity = request.initial_entity is not None
       entity_data = None
-      if is_entity:
+      if request.initial_entity is not None:
         entity_data = {
           **request.initial_entity.model_dump(),
           "extensions": request.metadata.schema_extensions,

@@ -91,14 +91,15 @@ def _library_qname_lookup(
   """
   if not qnames:
     return {}
-  found = dict(
-    session.execute(
+  found: dict[str, str] = {
+    row[0]: row[1]
+    for row in session.execute(
       select(Element.qname, Element.id).where(
         Element.taxonomy_id == parent_taxonomy_id,
         Element.qname.in_(qnames),
       )
     ).all()
-  )
+  }
   missing = set(qnames) - set(found)
   if missing:
     schema = session.execute(text("SELECT current_schema()")).scalar()

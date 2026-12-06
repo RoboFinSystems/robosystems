@@ -23,6 +23,7 @@ Checks:
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -616,7 +617,7 @@ def _detect_cycle(arcs: list[tuple[str, str]]) -> list[str] | None:
   for start in nodes:
     if color[start] != WHITE:
       continue
-    stack: list[tuple[str, iter]] = [(start, iter(adj[start]))]
+    stack: list[tuple[str, Iterator[str]]] = [(start, iter(adj[start]))]
     path: list[str] = [start]
     color[start] = GRAY
     while stack:

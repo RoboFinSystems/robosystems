@@ -571,7 +571,7 @@ def create_business_events(
   *,
   bank_from: date | None = None,
   commit_through: date | None = None,
-) -> dict[str, int]:
+) -> dict[str, int | dict[str, int]]:
   """Create typed business events from synthetic transactions.
 
   Branches per txn_type so the demo exercises the rich event vocabulary

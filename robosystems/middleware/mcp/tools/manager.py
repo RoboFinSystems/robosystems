@@ -800,7 +800,11 @@ class GraphMCPTools:
     return tools
 
   def _get_subgraph_write_tool_definitions(self) -> list[dict[str, Any]]:
-    if self.write_cypher_tool is None:
+    if (
+      self.write_cypher_tool is None
+      or self.create_subgraph_import_tool is None
+      or self.run_subgraph_import_tool is None
+    ):
       return []
     return [
       self.write_cypher_tool.get_tool_definition(),
@@ -956,7 +960,7 @@ class GraphMCPTools:
     if self.graphql_query_tool is not None and env.MCP_GRAPHQL_ENABLED:
       tools.append(self.graphql_query_tool.get_tool_definition())
 
-    if self._has_extension("roboledger"):
+    if self._has_extension("roboledger") and self.example_queries_tool is not None:
       tools.append(self.example_queries_tool.get_tool_definition())
       tools.extend(self._get_semantic_tool_definitions())
       tools.extend(self._get_curated_tool_definitions())
@@ -1104,7 +1108,9 @@ class GraphMCPTools:
       return
     await run_off_loop(write_record, record)
 
-  async def _dispatch_tool(
+  # One branch per tool: too long for the type checker to analyze, so its
+  # body is unchecked until the branches move into their own functions.
+  async def _dispatch_tool(  # pyright: ignore[reportGeneralTypeIssues]
     self, name: str, arguments: dict[str, Any], return_raw: bool = False
   ) -> Any:
     # A client with a stale tool list can still call a tool this graph no

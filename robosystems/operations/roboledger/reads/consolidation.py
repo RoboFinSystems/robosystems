@@ -1879,7 +1879,7 @@ def _hold_a_recorded_draft_its_inputs_have_left(
         moved = f"{_possessive(name)} results before {start} have changed"
     if moved is None:
       continue
-    kind = entry.adjustment_kind.replace("_", " ")
+    kind = (entry.adjustment_kind or "").replace("_", " ")
     remedy = (
       f"record the {kind} again, or delete the draft"
       if entry.status == "draft"

@@ -68,7 +68,7 @@ def load_documentation_for_elements(
       ElementLabel.role == "documentation",
     )
   ).all()
-  return dict(rows)
+  return {row[0]: row[1] for row in rows}
 
 
 def elements_to_lites(session: Session, elements: list[Element]) -> list[ElementLite]:

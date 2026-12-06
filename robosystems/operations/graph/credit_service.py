@@ -410,7 +410,11 @@ class CreditService:
         "success": True,
         "allocated_credits": float(credits.monthly_allocation),
         "new_balance": float(credits.current_balance),
-        "allocation_date": credits.last_allocation_date.isoformat(),
+        "allocation_date": (
+          credits.last_allocation_date.isoformat()
+          if credits.last_allocation_date
+          else None
+        ),
       }
     else:
       return {"success": False, "message": "Monthly allocation not due yet"}

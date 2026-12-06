@@ -837,9 +837,10 @@ async def execute_operation(
     and ctx.body_fingerprint is not None
     and idempotency_cache is not None
   )
-  if use_idempotency:
+  cache = idempotency_cache if use_idempotency else None
+  if cache is not None:
     try:
-      cached = await idempotency_cache.get(
+      cached = await cache.get(
         ctx.user_id,
         ctx.graph_id,
         ctx.operation_name,
@@ -874,14 +875,14 @@ async def execute_operation(
       )
       return cached
     # Lost the claim: re-read to replay its result or report in progress.
-    if not await idempotency_cache.reserve(
+    if not await cache.reserve(
       ctx.user_id,
       ctx.graph_id,
       ctx.operation_name,
       ctx.idempotency_key,
       ctx.body_fingerprint,
     ):
-      raced = await idempotency_cache.get(
+      raced = await cache.get(
         ctx.user_id,
         ctx.graph_id,
         ctx.operation_name,
@@ -957,8 +958,8 @@ async def execute_operation(
             error=f"on_fresh_success: {type(exc).__name__}: {exc}",
           )
           raise
-      if use_idempotency:
-        await idempotency_cache.put(
+      if cache is not None:
+        await cache.put(
           ctx.user_id,
           ctx.graph_id,
           ctx.operation_name,
@@ -980,8 +981,8 @@ async def execute_operation(
       )
       return envelope
     finally:
-      if use_idempotency and not recorded:
-        await idempotency_cache.release(
+      if cache is not None and not recorded:
+        await cache.release(
           ctx.user_id, ctx.graph_id, ctx.operation_name, ctx.idempotency_key
         )
 

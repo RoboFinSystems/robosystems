@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Any
+from typing import Any, Self
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -186,7 +186,7 @@ class BillingAuditLog(Base):
     org_id: str,
     event_type: BillingEventType | None = None,
     limit: int = 100,
-  ) -> list[BillingAuditLog]:
+  ) -> list[Self]:
     """Get audit history for an organization."""
     query = session.query(cls).filter(cls.org_id == org_id)
 
@@ -202,7 +202,7 @@ class BillingAuditLog(Base):
     user_id: str,
     event_type: BillingEventType | None = None,
     limit: int = 100,
-  ) -> list[BillingAuditLog]:
+  ) -> list[Self]:
     """Get audit history for a user (looks up user's org first)."""
     from robosystems.models.core.org import OrgUser
 
@@ -219,7 +219,7 @@ class BillingAuditLog(Base):
     session: Session,
     subscription_id: str,
     limit: int = 100,
-  ) -> list[BillingAuditLog]:
+  ) -> list[Self]:
     """Get audit history for a subscription."""
     return (
       session.query(cls)
@@ -234,7 +234,7 @@ class BillingAuditLog(Base):
     cls,
     session: Session,
     invoice_id: str,
-  ) -> list[BillingAuditLog]:
+  ) -> list[Self]:
     """Get audit history for an invoice."""
     return (
       session.query(cls)

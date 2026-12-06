@@ -55,6 +55,8 @@ def _envelope_result(envelope) -> dict:
   itself. ``result`` is typed ``Any``, so it arrives as a plain dict.
   """
   result = getattr(envelope, "result", None)
+  if result is None:
+    return {}
   if hasattr(result, "to_dict"):
     return result.to_dict()
   if hasattr(result, "additional_properties"):
