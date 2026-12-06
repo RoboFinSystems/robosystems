@@ -134,6 +134,14 @@ def _resolve_graph_tier(graph_id: str, session) -> str:
   return graph.graph_tier
 
 
+def _block_main_graph(graph_id: str, detail: str) -> None:
+  """Refuse a surface that only a subgraph has (the reverse of `_block_subgraph`)."""
+  from robosystems.middleware.graph.utils import is_subgraph
+
+  if not is_subgraph(graph_id):
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
+
+
 @router.post(
   "/remember",
   response_model=OperationEnvelope,
@@ -188,61 +196,6 @@ async def remember_op(
         created_by=user_id,
       )
       return record.model_dump(mode="json")
-    finally:
-      await client.close()
-
-  return await _dispatch(ctx, _runner, cache)
-
-
-@router.post(
-  "/forget",
-  response_model=OperationEnvelope,
-  operation_id="forget",
-  summary="Delete a Semantic Memory",
-  description="Delete a semantic memory by its server-generated id.",
-  tags=[_CONTENT_OP_TAG],
-  dependencies=[_RATE_LIMIT],
-  responses={**OPERATION_ERROR_RESPONSES},
-)
-@endpoint_metrics_decorator(
-  f"{_GRAPH_OPS_PATH}/forget",
-  method="POST",
-  business_event_type="graph_forget",
-)
-async def forget_op(
-  body: ForgetOp,
-  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
-  user: User = Depends(get_current_user_with_graph),
-  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
-  cache: IdempotencyCache = Depends(get_idempotency_cache),
-) -> OperationEnvelope:
-  from robosystems.graph_api.client.factory import get_graph_client
-  from robosystems.operations.memory import get_memory_service
-
-  _require_memory_enabled()
-  _block_shared_repo(graph_id)
-  # Deliberately not `_block_subgraph`: data a subgraph stored before
-  # `remember` was closed must stay removable.
-  _require_graph_write_access(graph_id, str(user.id))
-
-  op_name = "forget"
-  user_id = str(user.id)
-  ctx = _ctx(
-    graph_id=graph_id,
-    user_id=user_id,
-    op=op_name,
-    idempotency_key=idempotency_key,
-    body=body,
-  )
-
-  async def _runner():
-    client = await get_graph_client(graph_id=graph_id, operation_type="write")
-    try:
-      service = get_memory_service(client)
-      if service is None:  # pragma: no cover - gated above
-        raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
-      result = await service.forget(graph_id, body.memory_id)
-      return result.model_dump(mode="json")
     finally:
       await client.close()
 
@@ -309,6 +262,61 @@ async def update_memory_op(
       if record is None:
         raise HTTPException(status_code=404, detail="Memory not found")
       return record.model_dump(mode="json")
+    finally:
+      await client.close()
+
+  return await _dispatch(ctx, _runner, cache)
+
+
+@router.post(
+  "/forget",
+  response_model=OperationEnvelope,
+  operation_id="forget",
+  summary="Delete a Semantic Memory",
+  description="Delete a semantic memory by its server-generated id.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/forget",
+  method="POST",
+  business_event_type="graph_forget",
+)
+async def forget_op(
+  body: ForgetOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.graph_api.client.factory import get_graph_client
+  from robosystems.operations.memory import get_memory_service
+
+  _require_memory_enabled()
+  _block_shared_repo(graph_id)
+  # Deliberately not `_block_subgraph`: data a subgraph stored before
+  # `remember` was closed must stay removable.
+  _require_graph_write_access(graph_id, str(user.id))
+
+  op_name = "forget"
+  user_id = str(user.id)
+  ctx = _ctx(
+    graph_id=graph_id,
+    user_id=user_id,
+    op=op_name,
+    idempotency_key=idempotency_key,
+    body=body,
+  )
+
+  async def _runner():
+    client = await get_graph_client(graph_id=graph_id, operation_type="write")
+    try:
+      service = get_memory_service(client)
+      if service is None:  # pragma: no cover - gated above
+        raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
+      result = await service.forget(graph_id, body.memory_id)
+      return result.model_dump(mode="json")
     finally:
       await client.close()
 
@@ -395,65 +403,6 @@ async def index_document_op(
       raise HTTPException(status_code=404, detail=str(e))
     except ValueError as e:
       raise HTTPException(status_code=422, detail=str(e))
-    finally:
-      session.close()
-
-  return await _dispatch(ctx, _runner, cache)
-
-
-@router.post(
-  "/delete-document",
-  response_model=OperationEnvelope,
-  operation_id="deleteDocument",
-  summary="Delete a Document",
-  description="Delete a document from PostgreSQL and OpenSearch by id.",
-  tags=[_CONTENT_OP_TAG],
-  dependencies=[_RATE_LIMIT],
-  responses={**OPERATION_ERROR_RESPONSES},
-)
-@endpoint_metrics_decorator(
-  f"{_GRAPH_OPS_PATH}/delete-document",
-  method="POST",
-  business_event_type="graph_delete_document",
-)
-async def delete_document_op(
-  body: DeleteDocumentOp,
-  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
-  user: User = Depends(get_current_user_with_graph),
-  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
-  cache: IdempotencyCache = Depends(get_idempotency_cache),
-) -> OperationEnvelope:
-  from robosystems.database import SessionFactory
-  from robosystems.operations.document_service import (
-    DocumentInUseError,
-    DocumentService,
-  )
-
-  _require_search_enabled()
-  _block_shared_repo(graph_id)
-  _require_graph_write_access(graph_id, str(user.id))
-
-  op_name = "delete-document"
-  user_id = str(user.id)
-  ctx = _ctx(
-    graph_id=graph_id,
-    user_id=user_id,
-    op=op_name,
-    idempotency_key=idempotency_key,
-    body=body,
-  )
-
-  def _runner():
-    session = SessionFactory()
-    try:
-      service = DocumentService(session)
-      try:
-        deleted = service.delete_document(graph_id, body.document_id)
-      except DocumentInUseError as e:
-        raise HTTPException(status_code=409, detail=str(e))
-      if not deleted:
-        raise HTTPException(status_code=404, detail="Document not found")
-      return {"document_id": body.document_id, "deleted": True}
     finally:
       session.close()
 
@@ -590,6 +539,65 @@ async def complete_document_upload_op(
       raise HTTPException(status_code=409, detail=str(e))
     except DocumentFileError as e:
       raise HTTPException(status_code=422, detail=str(e))
+    finally:
+      session.close()
+
+  return await _dispatch(ctx, _runner, cache)
+
+
+@router.post(
+  "/delete-document",
+  response_model=OperationEnvelope,
+  operation_id="deleteDocument",
+  summary="Delete a Document",
+  description="Delete a document from PostgreSQL and OpenSearch by id.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/delete-document",
+  method="POST",
+  business_event_type="graph_delete_document",
+)
+async def delete_document_op(
+  body: DeleteDocumentOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.database import SessionFactory
+  from robosystems.operations.document_service import (
+    DocumentInUseError,
+    DocumentService,
+  )
+
+  _require_search_enabled()
+  _block_shared_repo(graph_id)
+  _require_graph_write_access(graph_id, str(user.id))
+
+  op_name = "delete-document"
+  user_id = str(user.id)
+  ctx = _ctx(
+    graph_id=graph_id,
+    user_id=user_id,
+    op=op_name,
+    idempotency_key=idempotency_key,
+    body=body,
+  )
+
+  def _runner():
+    session = SessionFactory()
+    try:
+      service = DocumentService(session)
+      try:
+        deleted = service.delete_document(graph_id, body.document_id)
+      except DocumentInUseError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+      if not deleted:
+        raise HTTPException(status_code=404, detail="Document not found")
+      return {"document_id": body.document_id, "deleted": True}
     finally:
       session.close()
 
@@ -784,170 +792,10 @@ async def delete_file_op(
   return await _dispatch(ctx, _runner, cache)
 
 
-# ── Bulk import into a subgraph's tables ────────────────────────────────────
-#
-# The reverse of the staging gate: a subgraph is written to in place, so its
-# import appends to the live tables, and a main graph keeps the staging
-# pipeline, whose rebuild would discard an append.
-
-_SUBGRAPH_IMPORT_ONLY = (
-  "Subgraph imports are available on subgraphs only. A main graph is loaded "
-  "through the staging pipeline: create-file-upload, then ingest-file."
-)
-
-
-def _block_main_graph(graph_id: str, detail: str) -> None:
-  """Refuse a surface that only a subgraph has (the reverse of `_block_subgraph`)."""
-  from robosystems.middleware.graph.utils import is_subgraph
-
-  if not is_subgraph(graph_id):
-    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
-
-
-def _import_http_error(exc: Exception) -> HTTPException:
-  from robosystems.operations.graph.subgraph_import import SubgraphImportRefused
-
-  if not isinstance(exc, SubgraphImportRefused):
-    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-  code = (
-    status.HTTP_409_CONFLICT
-    if exc.code == "import_in_progress"
-    else status.HTTP_503_SERVICE_UNAVAILABLE
-  )
-  headers = (
-    {"Retry-After": str(exc.retry_after_seconds)} if exc.retry_after_seconds else None
-  )
-  return HTTPException(status_code=code, detail=str(exc), headers=headers)
-
-
-@router.post(
-  "/create-subgraph-import",
-  response_model=OperationEnvelope,
-  operation_id="createSubgraphImport",
-  summary="Start a Subgraph Import",
-  description="Subgraphs only: refused with 403 on a main graph, which loads "
-  "through `create-file-upload` and `ingest-file`. Starts a bulk load of rows "
-  "into the subgraph's own tables: one presigned Parquet upload per table, under "
-  "one `import_id`. PUT each file with the returned `content_type`, then call "
-  "`POST /operations/run-subgraph-import`. A node table's file carries "
-  "`identifier` and its properties; a relationship table's carries `from` and "
-  "`to` (the two nodes' identifiers), then its properties. Every table named "
-  "must already exist in the subgraph.",
-  tags=[_CONTENT_OP_TAG],
-  dependencies=[_RATE_LIMIT],
-  responses={**OPERATION_ERROR_RESPONSES},
-)
-@endpoint_metrics_decorator(
-  f"{_GRAPH_OPS_PATH}/create-subgraph-import",
-  method="POST",
-  business_event_type="graph_create_subgraph_import",
-)
-async def create_subgraph_import_op(
-  body: CreateSubgraphImportOp,
-  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
-  user: User = Depends(get_current_user_with_graph),
-  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
-  cache: IdempotencyCache = Depends(get_idempotency_cache),
-) -> OperationEnvelope:
-  from robosystems.operations.graph.subgraph_import import (
-    SubgraphImportError,
-    start_import,
-  )
-
-  _block_shared_repo(graph_id)
-  _block_main_graph(graph_id, _SUBGRAPH_IMPORT_ONLY)
-  _require_graph_write_access(graph_id, str(user.id))
-
-  op_name = "create-subgraph-import"
-  user_id = str(user.id)
-  ctx = _ctx(
-    graph_id=graph_id,
-    user_id=user_id,
-    op=op_name,
-    idempotency_key=idempotency_key,
-    body=body,
-  )
-
-  async def _runner():
-    try:
-      return await start_import(graph_id=graph_id, user_id=user_id, tables=body.tables)
-    except SubgraphImportError as exc:
-      raise _import_http_error(exc) from exc
-
-  return await _dispatch(ctx, _runner, cache)
-
-
-@router.post(
-  "/run-subgraph-import",
-  response_model=OperationEnvelope,
-  operation_id="runSubgraphImport",
-  summary="Run a Subgraph Import",
-  description="Subgraphs only: refused with 403 on a main graph. Appends each "
-  "file uploaded for a `create-subgraph-import` to its table in the subgraph, "
-  "node tables before relationship tables. Rows are added, never replaced: a node whose "
-  "key is already present is skipped, and so is a relationship between "
-  "two nodes that already have one in that table, so repeating a table is safe. "
-  "Each table's result has a `status` (`imported`, `not_uploaded`, "
-  "`no_such_table` or `failed`) and `rows_ingested`, plus `values_nulled` and a "
-  "`warning` when values could not be read as their column's type and were "
-  "stored as empty. The call stops between tables after about "
-  "20 seconds; while `done` is false, call again with `tables` set to "
-  "`remaining`. Returns 409 while another import or materialization of the "
-  "subgraph is running.",
-  tags=[_CONTENT_OP_TAG],
-  dependencies=[_RATE_LIMIT],
-  responses={**OPERATION_ERROR_RESPONSES},
-)
-@endpoint_metrics_decorator(
-  f"{_GRAPH_OPS_PATH}/run-subgraph-import",
-  method="POST",
-  business_event_type="graph_run_subgraph_import",
-)
-async def run_subgraph_import_op(
-  body: RunSubgraphImportOp,
-  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
-  user: User = Depends(get_current_user_with_graph),
-  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
-  cache: IdempotencyCache = Depends(get_idempotency_cache),
-) -> OperationEnvelope:
-  from robosystems.operations.graph.subgraph_import import (
-    SubgraphImportError,
-    SubgraphImportRefused,
-    run_import,
-  )
-
-  _block_shared_repo(graph_id)
-  _block_main_graph(graph_id, _SUBGRAPH_IMPORT_ONLY)
-  _require_graph_write_access(graph_id, str(user.id))
-
-  op_name = "run-subgraph-import"
-  user_id = str(user.id)
-  ctx = _ctx(
-    graph_id=graph_id,
-    user_id=user_id,
-    op=op_name,
-    idempotency_key=idempotency_key,
-    body=body,
-  )
-
-  async def _runner():
-    try:
-      return await run_import(
-        graph_id=graph_id,
-        user_id=user_id,
-        import_id=body.import_id,
-        tables=body.tables,
-      )
-    except (SubgraphImportError, SubgraphImportRefused) as exc:
-      raise _import_http_error(exc) from exc
-
-  return await _dispatch(ctx, _runner, cache)
-
-
 # ── A subgraph's tables ─────────────────────────────────────────────────────
 #
-# Create, change and drop the tables a subgraph's rows go into. Subgraphs only,
-# like the import: a main graph's schema is rebuilt from its sources.
+# Create, change and drop the tables a subgraph's rows go into. Subgraphs only:
+# a main graph's schema is rebuilt from its sources.
 
 _SUBGRAPH_SCHEMA_ONLY = (
   "Tables can be created, changed and dropped on subgraphs only. A main "
@@ -1185,3 +1033,155 @@ async def drop_subgraph_table_op(
     cache,
     lambda: drop_table(graph_id=graph_id, table_name=body.table_name),
   )
+
+
+# ── Bulk import into a subgraph's tables ────────────────────────────────────
+#
+# The reverse of the staging gate: a subgraph is written to in place, so its
+# import appends to the live tables, and a main graph keeps the staging
+# pipeline, whose rebuild would discard an append.
+
+_SUBGRAPH_IMPORT_ONLY = (
+  "Subgraph imports are available on subgraphs only. A main graph is loaded "
+  "through the staging pipeline: create-file-upload, then ingest-file."
+)
+
+
+def _import_http_error(exc: Exception) -> HTTPException:
+  from robosystems.operations.graph.subgraph_import import SubgraphImportRefused
+
+  if not isinstance(exc, SubgraphImportRefused):
+    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+  code = (
+    status.HTTP_409_CONFLICT
+    if exc.code == "import_in_progress"
+    else status.HTTP_503_SERVICE_UNAVAILABLE
+  )
+  headers = (
+    {"Retry-After": str(exc.retry_after_seconds)} if exc.retry_after_seconds else None
+  )
+  return HTTPException(status_code=code, detail=str(exc), headers=headers)
+
+
+@router.post(
+  "/create-subgraph-import",
+  response_model=OperationEnvelope,
+  operation_id="createSubgraphImport",
+  summary="Start a Subgraph Import",
+  description="Subgraphs only: refused with 403 on a main graph, which loads "
+  "through `create-file-upload` and `ingest-file`. Starts a bulk load of rows "
+  "into the subgraph's own tables: one presigned Parquet upload per table, under "
+  "one `import_id`. PUT each file with the returned `content_type`, then call "
+  "`POST /operations/run-subgraph-import`. A node table's file carries "
+  "`identifier` and its properties; a relationship table's carries `from` and "
+  "`to` (the two nodes' identifiers), then its properties. Every table named "
+  "must already exist in the subgraph.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/create-subgraph-import",
+  method="POST",
+  business_event_type="graph_create_subgraph_import",
+)
+async def create_subgraph_import_op(
+  body: CreateSubgraphImportOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_import import (
+    SubgraphImportError,
+    start_import,
+  )
+
+  _block_shared_repo(graph_id)
+  _block_main_graph(graph_id, _SUBGRAPH_IMPORT_ONLY)
+  _require_graph_write_access(graph_id, str(user.id))
+
+  op_name = "create-subgraph-import"
+  user_id = str(user.id)
+  ctx = _ctx(
+    graph_id=graph_id,
+    user_id=user_id,
+    op=op_name,
+    idempotency_key=idempotency_key,
+    body=body,
+  )
+
+  async def _runner():
+    try:
+      return await start_import(graph_id=graph_id, user_id=user_id, tables=body.tables)
+    except SubgraphImportError as exc:
+      raise _import_http_error(exc) from exc
+
+  return await _dispatch(ctx, _runner, cache)
+
+
+@router.post(
+  "/run-subgraph-import",
+  response_model=OperationEnvelope,
+  operation_id="runSubgraphImport",
+  summary="Run a Subgraph Import",
+  description="Subgraphs only: refused with 403 on a main graph. Appends each "
+  "file uploaded for a `create-subgraph-import` to its table in the subgraph, "
+  "node tables before relationship tables. Rows are added, never replaced: a node whose "
+  "key is already present is skipped, and so is a relationship between "
+  "two nodes that already have one in that table, so repeating a table is safe. "
+  "Each table's result has a `status` (`imported`, `not_uploaded`, "
+  "`no_such_table` or `failed`) and `rows_ingested`, plus `values_nulled` and a "
+  "`warning` when values could not be read as their column's type and were "
+  "stored as empty. The call stops between tables after about "
+  "20 seconds; while `done` is false, call again with `tables` set to "
+  "`remaining`. Returns 409 while another import or materialization of the "
+  "subgraph is running.",
+  tags=[_CONTENT_OP_TAG],
+  dependencies=[_RATE_LIMIT],
+  responses={**OPERATION_ERROR_RESPONSES},
+)
+@endpoint_metrics_decorator(
+  f"{_GRAPH_OPS_PATH}/run-subgraph-import",
+  method="POST",
+  business_event_type="graph_run_subgraph_import",
+)
+async def run_subgraph_import_op(
+  body: RunSubgraphImportOp,
+  graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
+  user: User = Depends(get_current_user_with_graph),
+  idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
+  cache: IdempotencyCache = Depends(get_idempotency_cache),
+) -> OperationEnvelope:
+  from robosystems.operations.graph.subgraph_import import (
+    SubgraphImportError,
+    SubgraphImportRefused,
+    run_import,
+  )
+
+  _block_shared_repo(graph_id)
+  _block_main_graph(graph_id, _SUBGRAPH_IMPORT_ONLY)
+  _require_graph_write_access(graph_id, str(user.id))
+
+  op_name = "run-subgraph-import"
+  user_id = str(user.id)
+  ctx = _ctx(
+    graph_id=graph_id,
+    user_id=user_id,
+    op=op_name,
+    idempotency_key=idempotency_key,
+    body=body,
+  )
+
+  async def _runner():
+    try:
+      return await run_import(
+        graph_id=graph_id,
+        user_id=user_id,
+        import_id=body.import_id,
+        tables=body.tables,
+      )
+    except (SubgraphImportError, SubgraphImportRefused) as exc:
+      raise _import_http_error(exc) from exc
+
+  return await _dispatch(ctx, _runner, cache)
