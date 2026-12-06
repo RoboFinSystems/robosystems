@@ -57,6 +57,7 @@ XBRLI = Namespace("http://www.xbrl.org/2003/instance#")
 XLINK = Namespace("http://www.w3.org/1999/xlink#")
 LINK = Namespace("http://www.xbrl.org/2003/linkbase#")
 OWL_DEPRECATED = URIRef("http://www.w3.org/2002/07/owl#deprecated")
+SH = Namespace("http://www.w3.org/ns/shacl#")
 
 ONTOLOGY_FILES = ("ontology.ttl", "context.jsonld", "shapes.ttl")
 # `# 1. Taxonomy: ...` opens a part of ontology.ttl.
@@ -68,6 +69,7 @@ TERM_SUBJECT = re.compile(r"^rs:([A-Za-z0-9]+) a ")
 class Build:
   files: dict[str, bytes] = field(default_factory=dict)
   terms: list[dict[str, object]] = field(default_factory=list)
+  other_terms: list[dict[str, object]] = field(default_factory=list)
   packages: list[dict[str, object]] = field(default_factory=list)
   namespaces: list[dict[str, object]] = field(default_factory=list)
   notices: list[dict[str, object]] = field(default_factory=list)
@@ -124,6 +126,60 @@ def _compact(iri: object, prefixes: dict[str, str]) -> str | None:
   return text
 
 
+def _other_terms(
+  shapes_text: str, build: Build
+) -> tuple[dict[str, list[dict[str, object]]], list[dict[str, object]]]:
+  """The terms from another vocabulary each class carries, from ``shapes.ttl``.
+
+  A period's dates are ``xbrli:``, an arc's ends are ``xlink:``: the documents
+  use the standard's own term where it has one, so ``ontology.ttl`` declares
+  none of them and a class's ``rs:`` properties are not everything it carries.
+  A shape says which class takes which term (``sh:targetClass`` and a
+  property's ``sh:path``), and what it holds there (``sh:description``).
+
+  Returns the terms by class name, in the order the shape lists them, and
+  every term once with the classes that carry it, in the order the file
+  first names them.
+  """
+  graph = Graph().parse(data=shapes_text, format="turtle")
+  prefixes = {prefix: str(ns) for prefix, ns in graph.namespaces() if prefix}
+  by_class: dict[str, list[dict[str, object]]] = {}
+  used_on: dict[str, list[str]] = defaultdict(list)
+  placed: dict[str, tuple[int, str]] = {}
+  for shape, cls in sorted(graph.subject_objects(SH.targetClass)):
+    if not str(cls).startswith(VOCAB):
+      continue
+    name = str(cls)[len(VOCAB) :]
+    declared_at = shapes_text.find(f"{_compact(shape, prefixes)} a sh:NodeShape")
+    terms: list[tuple[int, dict[str, object]]] = []
+    for constraint in graph.objects(shape, SH.property):
+      path = graph.value(constraint, SH.path)
+      if not isinstance(path, URIRef) or str(path).startswith(VOCAB):
+        continue
+      qname = _compact(path, prefixes) or str(path)
+      note = _text(graph.value(constraint, SH.description))
+      if note is None:
+        build.errors.append(
+          f"shapes.ttl: {qname} on rs:{name} has no sh:description: the "
+          "vocabulary page has nothing to say it holds"
+        )
+        continue
+      at = shapes_text.find(f"sh:path {qname} ", max(declared_at, 0))
+      terms.append((at, {"qname": qname, "iri": str(path), "note": note}))
+      placed.setdefault(qname, (at, str(path)))
+      placed[qname] = min(placed[qname], (at, str(path)))
+      used_on[qname].append(name)
+    if terms:
+      by_class.setdefault(name, []).extend(
+        term for _, term in sorted(terms, key=lambda pair: pair[0])
+      )
+  every = [
+    {"qname": qname, "iri": iri, "used_on": sorted(set(used_on[qname]))}
+    for qname, (_, iri) in sorted(placed.items(), key=lambda item: item[1])
+  ]
+  return by_class, every
+
+
 def build_vocabulary(ontology_dir: Path, build: Build) -> None:
   for name in ONTOLOGY_FILES:
     path = ontology_dir / name
@@ -139,6 +195,9 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
   # The file is arranged on purpose (label roles in families, for one), so a
   # term's place in it is published and the site can list terms that way.
   position = {name: i for i, name in enumerate(sections)}
+  other_by_class, build.other_terms = _other_terms(
+    (ontology_dir / "shapes.ttl").read_text(encoding="utf-8"), build
+  )
 
   used_by: dict[str, list[str]] = defaultdict(list)
   for prop in graph.subjects(RDF.type, RDF.Property):
@@ -187,6 +246,8 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
         if kind == "class"
         else []
       ),
+      # What the class carries that another vocabulary names, from shapes.ttl.
+      "other_properties": other_by_class.get(name, []) if kind == "class" else [],
     }
     build.add(f"vocab/{name}.json", _json(record))
     build.terms.append(
@@ -429,6 +490,7 @@ def catalog(build: Build, asset_base: str) -> dict[str, object]:
         name: f"{asset_base}vocab/{VOCAB_VERSION}/{name}" for name in ONTOLOGY_FILES
       },
       "terms": sorted(build.terms, key=lambda t: str(t["name"])),
+      "other_terms": build.other_terms,
     },
     "namespaces": build.namespaces,
     "notices": build.notices,
