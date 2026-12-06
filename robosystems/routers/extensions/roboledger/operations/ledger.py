@@ -389,6 +389,23 @@ accept_suggestions_op = _registrar.register(
 
 # ── Event Blocks ─────────────────────────────────────────────────────────────
 
+preview_event_block_op = _registrar.register(
+  OperationSpec(
+    name="preview-event-block",
+    summary="Preview Event Block",
+    description=(
+      "Dry-run: resolve the matching handler and evaluate the transaction "
+      "template without writing any rows. Returns the matched handler + planned "
+      "debit/credit lines + any validation errors. Use this before "
+      "create-event-block(apply_handlers=True) to confirm the GL plan."
+    ),
+    command=cmd_preview_event_block,
+    request_model=CreateEventBlockRequest,
+    result_type=PreviewEventBlockResponse,
+    error_map={ValueError: 422},
+  )
+)
+
 create_event_block_op = _registrar.register(
   OperationSpec(
     name="create-event-block",
@@ -512,7 +529,6 @@ update_event_block_op = _registrar.register(
   )
 )
 
-
 # Each draft entry posts with its entry id as the QB RequestId for idempotency;
 # the loader's cross-source matcher recognises the round-tripped entries.
 execute_event_block_op = _registrar.register(
@@ -606,22 +622,109 @@ update_event_handler_op = _registrar.register(
   )
 )
 
-preview_event_block_op = _registrar.register(
+
+# ── Journal Entries ──────────────────────────────────────────────────────────
+# Update/delete only: all creation goes through
+# `create-event-block(event_type='journal_entry_recorded')`, except the
+# opening balance, which has an operation of its own.
+
+record_opening_balance_op = _registrar.register(
   OperationSpec(
-    name="preview-event-block",
-    summary="Preview Event Block",
+    name="record-opening-balance",
+    summary="Record Opening Balance",
     description=(
-      "Dry-run: resolve the matching handler and evaluate the transaction "
-      "template without writing any rows. Returns the matched handler + planned "
-      "debit/credit lines + any validation errors. Use this before "
-      "create-event-block(apply_handlers=True) to confirm the GL plan."
+      "Record the balance sheet an entity's books start from, when its "
+      "history does not come with them: one balance per balance-sheet "
+      "account (assets, liabilities, equity), in cents, debit or credit in "
+      "the account's normal direction. It posts as one `opening` entry dated "
+      "the day before the entity's first fiscal month, so every month's "
+      "opening balances include it and no month's activity does: the cash "
+      "flow and the equity statement start from it rather than counting it. "
+      "Name the equity account that takes any difference between debits and "
+      "credits (`equity_element_id`, usually Opening Balance Equity); "
+      "unbalanced balances without one are refused, and an income or expense "
+      "account is refused, since income before the books begin is in "
+      "retained earnings. One per entity: recording it again replaces it, "
+      "until the entity's first close, after which a correction is an "
+      "adjusting entry in an open month. Set up the fiscal calendar first; "
+      "moving its start (change-calendar-start) moves the opening with it."
     ),
-    command=cmd_preview_event_block,
-    request_model=CreateEventBlockRequest,
-    result_type=PreviewEventBlockResponse,
-    error_map={ValueError: 422},
+    command=cmd_record_opening_balance,
+    request_model=RecordOpeningBalanceRequest,
+    result_type=JournalEntryResponse,
+    error_map={
+      EntityNotInGraphError: 404,
+      OpeningBalanceLockedError: 409,
+      RowLockedError: 409,
+      OpeningBalanceError: 422,
+      ValueError: 422,
+    },
+    mark_stale_reason="opening_balance_recorded",
   )
 )
+
+update_journal_entry_op = _registrar.register(
+  OperationSpec(
+    name="update-journal-entry",
+    summary="Update Journal Entry",
+    description=(
+      "Update a draft journal entry, or re-tag any entry's flows or "
+      "management dimensions. If "
+      "line_items is provided, existing line items are replaced "
+      "atomically, the new set must balance, and a line on a retired "
+      "(`is_active=false`) account is refused. `line_flows` sets the cash "
+      "flow row of the named lines in place, on a posted entry too, closed "
+      "month included, since a flow moves no balance; the lines on the "
+      "other side of the entry that were in step with it follow. "
+      "`line_dimensions` sets the department, class, location or project "
+      "members the named lines carry, in place, on a posted entry and a "
+      "closed month too, since a dimension moves no balance either. "
+      "Posted entries accept nothing else and are corrected via "
+      "`create-event-block(event_type='journal_entry_reversed')`."
+    ),
+    command=cmd_update_journal_entry,
+    request_model=UpdateJournalEntryRequest,
+    result_type=JournalEntryResponse,
+    error_map={
+      # A re-tag in a closed month could not re-stamp its statements.
+      StatementStampError: 422,
+      JournalEntryNotFoundError: 404,
+      JournalEntryNotDraftError: 422,
+      ClosedPeriodError: 422,
+      RowLockedError: 409,
+      UnbalancedJournalEntryError: 422,
+      ValueError: 422,
+    },
+    mark_stale_reason="journal_entry_updated",
+  )
+)
+
+delete_journal_entry_op = _registrar.register(
+  OperationSpec(
+    name="delete-journal-entry",
+    summary="Delete Journal Entry",
+    description=(
+      "Hard-delete a draft journal entry. Posted entries are immutable "
+      "and must be reversed instead."
+    ),
+    command=cmd_delete_journal_entry,
+    request_model=DeleteJournalEntryRequest,
+    result_type=DeleteResult,
+    error_map={
+      JournalEntryNotFoundError: 404,
+      JournalEntryNotDraftError: 422,
+      # The last draft of a live event: retract the event, not the draft.
+      JournalEntryOwnedByEventError: 422,
+      # One draft of an event that settled reconciling items: void the event.
+      JournalEntrySettlesItemsError: 422,
+      ClosedPeriodError: 422,
+      RowLockedError: 409,
+    },
+    requires_created_by=False,
+    mark_stale_reason="journal_entry_deleted",
+  )
+)
+
 
 # ── Reconciling Items ────────────────────────────────────────────────────────
 # A posted event whose source payload changed afterwards; the sync flags it
@@ -707,6 +810,7 @@ resolve_reconciling_item_op = _registrar.register(
   )
 )
 
+
 # ── Reconciliations ──────────────────────────────────────────────────────────
 
 preview_reconciliations_op = _registrar.register(
@@ -746,49 +850,6 @@ preview_reconciliations_op = _registrar.register(
       TrialBalanceReportError: 502,
       ValueError: 422,
     },
-  )
-)
-
-refresh_reconciliations_op = _registrar.register(
-  OperationSpec(
-    name="refresh-reconciliations",
-    summary="Refresh Reconciliations",
-    description=(
-      "Run every reconciliation that applies at a period end and record each "
-      "result on its block. A ledger synced from QuickBooks is compared with "
-      "QuickBooks' own trial balance, on one block for the whole ledger. Each "
-      "asset account a schedule carries a balance on is compared with what "
-      "its schedules say it holds, on a block of its own. Each account with a "
-      "statement covering the period (record-statement-balance; the latest "
-      "within its statement cycle) is compared with that balance. A block "
-      "reconciles "
-      "for the period when its difference is within its materiality. Running "
-      "it again replaces the period's comparison, so the answer is always as "
-      "of the last run. A block is created the first time its check applies, "
-      "and from then on the period's close waits on it until "
-      "set-reconciliation-policy releases it. The one exception is an account "
-      "block whose first comparison does not tie: it is created without "
-      "holding the close, so a difference found on first contact is reported "
-      "and becomes a close requirement only when you turn it on. Returns "
-      "every reconciliation's standing for the period. Use "
-      "preview-reconciliations to see a comparison without recording it."
-    ),
-    command=cmd_refresh_reconciliations,
-    request_model=RefreshReconciliationsRequest,
-    result_type=ReconciliationListResponse,
-    requires_graph_id=True,
-    error_map={
-      EntityNotInGraphError: 404,
-      NoSourceLedgerError: 409,
-      RowLockedError: 409,
-      SourceLedgerUnavailableError: 503,
-      # Intuit unreachable or busy; the connection is fine. Before the base.
-      QBAuthUnavailableError: 503,
-      QBAuthFailedError: 401,
-      TrialBalanceReportError: 502,
-      ValueError: 422,
-    },
-    mark_stale_reason="reconciliations_refreshed",
   )
 )
 
@@ -840,6 +901,49 @@ record_statement_balance_op = _registrar.register(
       ValueError: 422,
     },
     mark_stale_reason="statement_balance_recorded",
+  )
+)
+
+refresh_reconciliations_op = _registrar.register(
+  OperationSpec(
+    name="refresh-reconciliations",
+    summary="Refresh Reconciliations",
+    description=(
+      "Run every reconciliation that applies at a period end and record each "
+      "result on its block. A ledger synced from QuickBooks is compared with "
+      "QuickBooks' own trial balance, on one block for the whole ledger. Each "
+      "asset account a schedule carries a balance on is compared with what "
+      "its schedules say it holds, on a block of its own. Each account with a "
+      "statement covering the period (record-statement-balance; the latest "
+      "within its statement cycle) is compared with that balance. A block "
+      "reconciles "
+      "for the period when its difference is within its materiality. Running "
+      "it again replaces the period's comparison, so the answer is always as "
+      "of the last run. A block is created the first time its check applies, "
+      "and from then on the period's close waits on it until "
+      "set-reconciliation-policy releases it. The one exception is an account "
+      "block whose first comparison does not tie: it is created without "
+      "holding the close, so a difference found on first contact is reported "
+      "and becomes a close requirement only when you turn it on. Returns "
+      "every reconciliation's standing for the period. Use "
+      "preview-reconciliations to see a comparison without recording it."
+    ),
+    command=cmd_refresh_reconciliations,
+    request_model=RefreshReconciliationsRequest,
+    result_type=ReconciliationListResponse,
+    requires_graph_id=True,
+    error_map={
+      EntityNotInGraphError: 404,
+      NoSourceLedgerError: 409,
+      RowLockedError: 409,
+      SourceLedgerUnavailableError: 503,
+      # Intuit unreachable or busy; the connection is fine. Before the base.
+      QBAuthUnavailableError: 503,
+      QBAuthFailedError: 401,
+      TrialBalanceReportError: 502,
+      ValueError: 422,
+    },
+    mark_stale_reason="reconciliations_refreshed",
   )
 )
 
@@ -910,104 +1014,10 @@ sign_off_reconciliation_op = _registrar.register(
   )
 )
 
-# ── Journal Entries ──────────────────────────────────────────────────────────
-# Update/delete only: all creation goes through
-# `create-event-block(event_type='journal_entry_recorded')`, except the
-# opening balance, which has an operation of its own.
 
-record_opening_balance_op = _registrar.register(
-  OperationSpec(
-    name="record-opening-balance",
-    summary="Record Opening Balance",
-    description=(
-      "Record the balance sheet an entity's books start from, when its "
-      "history does not come with them: one balance per balance-sheet "
-      "account (assets, liabilities, equity), in cents, debit or credit in "
-      "the account's normal direction. It posts as one `opening` entry dated "
-      "the day before the entity's first fiscal month, so every month's "
-      "opening balances include it and no month's activity does: the cash "
-      "flow and the equity statement start from it rather than counting it. "
-      "Name the equity account that takes any difference between debits and "
-      "credits (`equity_element_id`, usually Opening Balance Equity); "
-      "unbalanced balances without one are refused, and an income or expense "
-      "account is refused, since income before the books begin is in "
-      "retained earnings. One per entity: recording it again replaces it, "
-      "until the entity's first close, after which a correction is an "
-      "adjusting entry in an open month. Set up the fiscal calendar first; "
-      "moving its start (change-calendar-start) moves the opening with it."
-    ),
-    command=cmd_record_opening_balance,
-    request_model=RecordOpeningBalanceRequest,
-    result_type=JournalEntryResponse,
-    error_map={
-      EntityNotInGraphError: 404,
-      OpeningBalanceLockedError: 409,
-      RowLockedError: 409,
-      OpeningBalanceError: 422,
-      ValueError: 422,
-    },
-    mark_stale_reason="opening_balance_recorded",
-  )
-)
-
-propose_consolidation_entries_op = _registrar.register(
-  OperationSpec(
-    name="propose-consolidation-entries",
-    summary="Propose Consolidation Entries",
-    description=(
-      "Draft a month's consolidating entries in the group's consolidation "
-      "entity: what preview-consolidation-entries computes, written as "
-      "drafts that the consolidation entity's close posts. Proposing the "
-      "month again replaces the drafts it wrote before, so it can be run "
-      "after any member's books change; a person's own entries are never "
-      "touched. Lines that eliminate a cash flow carry the row they offset. "
-      "A residual or a disagreement is returned beside the drafts, never "
-      "plugged; a month the consolidation entity has closed is left as "
-      "posted."
-    ),
-    command=cmd_propose_consolidation_entries,
-    request_model=ProposeConsolidationEntriesRequest,
-    result_type=ProposeConsolidationEntriesResponse,
-    error_map={
-      NoConsolidationEntityError: 422,
-      HandlerMetadataValidationError: 422,
-      ClosedPeriodError: 422,
-      ConsolidationAdjustmentError: 422,
-      UnbalancedJournalEntryError: 422,
-      RowLockedError: 409,
-      ValueError: 422,
-    },
-    mark_stale_reason="consolidation_entries_proposed",
-  )
-)
-
-set_allocation_override_op = _registrar.register(
-  OperationSpec(
-    name="set-allocation-override",
-    summary="Set Allocation Override",
-    description=(
-      "Set the outside owners' share of a member's result for one month in "
-      "place of the pro-rata share its ownership percentage gives: a "
-      "preferred return, a waterfall, a special allocation. Give the share "
-      "as an amount in cents (negative for a share of a loss) or as a "
-      "percentage of the month's result, with the basis; `clear` removes it. "
-      "preview- and propose-consolidation-entries then use it for that "
-      "month, and their basis says so. Only for a member consolidated in "
-      "full, and refused in a month the consolidation entity has closed."
-    ),
-    command=cmd_set_allocation_override,
-    request_model=SetAllocationOverrideRequest,
-    result_type=AllocationOverrideResponse,
-    error_map={
-      EntityNotInGraphError: 404,
-      AllocationOverrideError: 422,
-      ClosedPeriodError: 422,
-      RowLockedError: 409,
-      ValueError: 422,
-    },
-    mark_stale_reason="allocation_override_set",
-  )
-)
+# ── Consolidation ────────────────────────────────────────────────────────────
+# What changes the group first (a member bought, a holding changed, a member
+# leaving), then the month's allocation and its proposed entries.
 
 record_acquisition_op = _registrar.register(
   OperationSpec(
@@ -1127,64 +1137,61 @@ record_deconsolidation_op = _registrar.register(
   )
 )
 
-update_journal_entry_op = _registrar.register(
+set_allocation_override_op = _registrar.register(
   OperationSpec(
-    name="update-journal-entry",
-    summary="Update Journal Entry",
+    name="set-allocation-override",
+    summary="Set Allocation Override",
     description=(
-      "Update a draft journal entry, or re-tag any entry's flows or "
-      "management dimensions. If "
-      "line_items is provided, existing line items are replaced "
-      "atomically, the new set must balance, and a line on a retired "
-      "(`is_active=false`) account is refused. `line_flows` sets the cash "
-      "flow row of the named lines in place, on a posted entry too, closed "
-      "month included, since a flow moves no balance; the lines on the "
-      "other side of the entry that were in step with it follow. "
-      "`line_dimensions` sets the department, class, location or project "
-      "members the named lines carry, in place, on a posted entry and a "
-      "closed month too, since a dimension moves no balance either. "
-      "Posted entries accept nothing else and are corrected via "
-      "`create-event-block(event_type='journal_entry_reversed')`."
+      "Set the outside owners' share of a member's result for one month in "
+      "place of the pro-rata share its ownership percentage gives: a "
+      "preferred return, a waterfall, a special allocation. Give the share "
+      "as an amount in cents (negative for a share of a loss) or as a "
+      "percentage of the month's result, with the basis; `clear` removes it. "
+      "preview- and propose-consolidation-entries then use it for that "
+      "month, and their basis says so. Only for a member consolidated in "
+      "full, and refused in a month the consolidation entity has closed."
     ),
-    command=cmd_update_journal_entry,
-    request_model=UpdateJournalEntryRequest,
-    result_type=JournalEntryResponse,
+    command=cmd_set_allocation_override,
+    request_model=SetAllocationOverrideRequest,
+    result_type=AllocationOverrideResponse,
     error_map={
-      # A re-tag in a closed month could not re-stamp its statements.
-      StatementStampError: 422,
-      JournalEntryNotFoundError: 404,
-      JournalEntryNotDraftError: 422,
+      EntityNotInGraphError: 404,
+      AllocationOverrideError: 422,
       ClosedPeriodError: 422,
       RowLockedError: 409,
-      UnbalancedJournalEntryError: 422,
       ValueError: 422,
     },
-    mark_stale_reason="journal_entry_updated",
+    mark_stale_reason="allocation_override_set",
   )
 )
 
-delete_journal_entry_op = _registrar.register(
+propose_consolidation_entries_op = _registrar.register(
   OperationSpec(
-    name="delete-journal-entry",
-    summary="Delete Journal Entry",
+    name="propose-consolidation-entries",
+    summary="Propose Consolidation Entries",
     description=(
-      "Hard-delete a draft journal entry. Posted entries are immutable "
-      "and must be reversed instead."
+      "Draft a month's consolidating entries in the group's consolidation "
+      "entity: what preview-consolidation-entries computes, written as "
+      "drafts that the consolidation entity's close posts. Proposing the "
+      "month again replaces the drafts it wrote before, so it can be run "
+      "after any member's books change; a person's own entries are never "
+      "touched. Lines that eliminate a cash flow carry the row they offset. "
+      "A residual or a disagreement is returned beside the drafts, never "
+      "plugged; a month the consolidation entity has closed is left as "
+      "posted."
     ),
-    command=cmd_delete_journal_entry,
-    request_model=DeleteJournalEntryRequest,
-    result_type=DeleteResult,
+    command=cmd_propose_consolidation_entries,
+    request_model=ProposeConsolidationEntriesRequest,
+    result_type=ProposeConsolidationEntriesResponse,
     error_map={
-      JournalEntryNotFoundError: 404,
-      JournalEntryNotDraftError: 422,
-      # The last draft of a live event: retract the event, not the draft.
-      JournalEntryOwnedByEventError: 422,
-      # One draft of an event that settled reconciling items: void the event.
-      JournalEntrySettlesItemsError: 422,
+      NoConsolidationEntityError: 422,
+      HandlerMetadataValidationError: 422,
       ClosedPeriodError: 422,
+      ConsolidationAdjustmentError: 422,
+      UnbalancedJournalEntryError: 422,
       RowLockedError: 409,
+      ValueError: 422,
     },
-    requires_created_by=False,
-    mark_stale_reason="journal_entry_deleted",
+    mark_stale_reason="consolidation_entries_proposed",
   )
 )
