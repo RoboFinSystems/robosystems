@@ -11,12 +11,12 @@ from datetime import UTC, datetime
 from sqlalchemy import (
   BigInteger,
   CheckConstraint,
-  Column,
   DateTime,
   ForeignKey,
   Index,
   String,
 )
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 
@@ -28,17 +28,19 @@ class EventDischarge(ExtensionsBase):
     Index("idx_event_discharges_obligation", "obligation_event_id"),
   )
 
-  payment_event_id = Column(
+  payment_event_id: Mapped[str] = mapped_column(
     String, ForeignKey("events.id", ondelete="CASCADE"), primary_key=True
   )
-  obligation_event_id = Column(
+  obligation_event_id: Mapped[str] = mapped_column(
     String, ForeignKey("events.id", ondelete="CASCADE"), primary_key=True
   )
   # Positive cents of the payment applied to the obligation.
-  amount = Column(BigInteger, nullable=False)
+  amount: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  created_by = Column(String, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  created_by: Mapped[str] = mapped_column(String, nullable=False)
 
   def __repr__(self) -> str:
     return (

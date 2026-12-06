@@ -7,9 +7,11 @@ example queries, so it is the tenant's data and goes with the graph.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String
+from sqlalchemy import DateTime, ForeignKey, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.database import Base
 
@@ -17,22 +19,22 @@ from robosystems.database import Base
 class OperatorRunContext(Base):
   __tablename__ = "operator_run_contexts"
 
-  graph_id = Column(
+  graph_id: Mapped[str] = mapped_column(
     String,
     ForeignKey("graphs.graph_id", ondelete="CASCADE"),
     primary_key=True,
   )
-  sha256 = Column(String(64), primary_key=True)
+  sha256: Mapped[str] = mapped_column(String(64), primary_key=True)
   # system | tools
-  kind = Column(String(16), nullable=False)
+  kind: Mapped[str] = mapped_column(String(16), nullable=False)
   # The system prompt as a string, or the tools array as passed to the model.
-  content = Column(JSONB, nullable=False)
+  content: Mapped[Any] = mapped_column(JSONB, nullable=False)
 
-  first_seen_at = Column(
+  first_seen_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
   # Retention prunes by this: a context lives as long as a run that used it.
-  last_seen_at = Column(
+  last_seen_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
 

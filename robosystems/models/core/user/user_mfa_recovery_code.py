@@ -12,9 +12,9 @@ import hashlib
 import secrets
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -48,11 +48,17 @@ class UserMfaRecoveryCode(Model):
 
   __tablename__ = "user_mfa_recovery_codes"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("umrc"))
-  user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
-  code_hash = Column(String(64), nullable=False, index=True)
-  used_at = Column(DateTime, nullable=True)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("umrc")
+  )
+  user_id: Mapped[str] = mapped_column(
+    String, ForeignKey("users.id"), nullable=False, index=True
+  )
+  code_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+  used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
 
   user = relationship("User", back_populates="mfa_recovery_codes")
 

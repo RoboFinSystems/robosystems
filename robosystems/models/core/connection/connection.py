@@ -5,11 +5,12 @@ import secrets
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import Enum
+from typing import Any
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.database import Model
 
@@ -102,56 +103,68 @@ class Connection(Model):
     ),
   )
 
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String, primary_key=True, default=lambda: f"conn_{secrets.token_urlsafe(16)}"
   )
-  graph_id = Column(String, ForeignKey("graphs.graph_id"), nullable=False)
-  user_id = Column(String, ForeignKey("users.id"), nullable=False)
-  provider = Column(String, nullable=False)  # quickbooks, external
-  status = Column(String, default=ConnectionStatus.PENDING_OAUTH, nullable=False)
+  graph_id: Mapped[str] = mapped_column(
+    String, ForeignKey("graphs.graph_id"), nullable=False
+  )
+  user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+  provider: Mapped[str] = mapped_column(String, nullable=False)  # quickbooks, external
+  status: Mapped[str] = mapped_column(
+    String, default=ConnectionStatus.PENDING_OAUTH, nullable=False
+  )
 
   # Provider-specific metadata
-  realm_id = Column(String, nullable=True)  # QuickBooks realm ID
-  item_id = Column(String, nullable=True)
-  cik = Column(String, nullable=True)  # SEC Central Index Key
-  entity_name = Column(String, nullable=True)
-  institution_name = Column(String, nullable=True)
+  realm_id: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # QuickBooks realm ID
+  item_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  cik: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # SEC Central Index Key
+  entity_name: Mapped[str | None] = mapped_column(String, nullable=True)
+  institution_name: Mapped[str | None] = mapped_column(String, nullable=True)
   # External provider's registered Event.source slug; the registration is the
   # event-source allow-list entry. No credentials are held for these.
-  source_name = Column(String, nullable=True)
+  source_name: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # The entity (extensions DB) this connection is for: the one whose books a
   # synced ledger keeps, or a bank feed lands on. NULL on a row from before
   # the column and on a source whose events name their own entity.
-  entity_id = Column(String, nullable=True)
+  entity_id: Mapped[str | None] = mapped_column(String, nullable=True)
   # This connection is that entity's ledger of record. Set when it finishes
   # authorizing, never on a connect attempt; see `books_keeper`.
-  keeps_books = Column(Boolean, default=False, server_default="false", nullable=False)
+  keeps_books: Mapped[bool] = mapped_column(
+    Boolean, default=False, server_default="false", nullable=False
+  )
 
   # Sync tracking
-  auto_sync_enabled = Column(Boolean, default=True, nullable=False)
-  last_sync = Column(DateTime, nullable=True)
+  auto_sync_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+  last_sync: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
   # Outcome of the most recent sync attempt, success or failure (status,
   # window, per-category counts, truncated errors). `last_sync` advances only
   # on success because the close gate's sync-current check reads it.
-  last_sync_result = Column(JSONB, nullable=True)
+  last_sync_result: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
 
   # Outbound write-back policy (see WritePolicy). `create` applies the
   # per-provider default; inbound auto-commit does not read this column.
-  write_policy = Column(
+  write_policy: Mapped[str] = mapped_column(
     String, default=WritePolicy.NATIVE.value, server_default="native", nullable=False
   )
 
   # Advanced only after a successful batch commit, so a failure replays from
   # the prior value (SyncToken-gated UPSERT makes replay a no-op). NULL means
   # no CDC sync has succeeded yet; extraction falls back to a full window.
-  last_cdc_watermark = Column(DateTime, nullable=True)
+  last_cdc_watermark: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   # Soft-delete marker, hidden from the default lookups. Re-OAuth to the same
   # realm revives the row so tenant data keyed on connection_id stays attached.
-  deleted_at = Column(DateTime, nullable=True)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

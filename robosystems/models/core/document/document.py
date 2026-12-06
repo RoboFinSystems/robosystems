@@ -11,10 +11,10 @@ identifies them, and nothing is indexed. A stored file never changes.
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   BigInteger,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -25,7 +25,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -49,30 +49,36 @@ class Document(Model):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("doc"))
-  graph_id = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("doc")
+  )
+  graph_id: Mapped[str] = mapped_column(
     String, ForeignKey("graphs.graph_id", ondelete="CASCADE"), nullable=False
   )
-  user_id = Column(String, ForeignKey("users.id"), nullable=False)
-  title = Column(String(500), nullable=False)
-  content = Column(Text, nullable=False)
-  tags = Column(JSONB, nullable=True)
-  folder = Column(String, nullable=True)
-  external_id = Column(String, nullable=True)
-  source_type = Column(String, nullable=False, default="uploaded_doc")
-  source_provider = Column(String, nullable=True)
-  sections_indexed = Column(Integer, nullable=False, default=0)
+  user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+  title: Mapped[str] = mapped_column(String(500), nullable=False)
+  content: Mapped[str] = mapped_column(Text, nullable=False)
+  tags: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
+  folder: Mapped[str | None] = mapped_column(String, nullable=True)
+  external_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  source_type: Mapped[str] = mapped_column(
+    String, nullable=False, default="uploaded_doc"
+  )
+  source_provider: Mapped[str | None] = mapped_column(String, nullable=True)
+  sections_indexed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
   # A stored file; all null on a text document.
-  file_s3_key = Column(String, nullable=True)
-  file_name = Column(String(255), nullable=True)
-  file_content_type = Column(String(100), nullable=True)
-  file_size_bytes = Column(BigInteger, nullable=True)
+  file_s3_key: Mapped[str | None] = mapped_column(String, nullable=True)
+  file_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+  file_content_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
+  file_size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
   # Hex SHA-256 of the bytes, taken from the stored object, not the client.
-  file_sha256 = Column(String(64), nullable=True)
+  file_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
   # `stored` for every file today; room for a state a later step adds.
-  file_status = Column(String(20), nullable=True)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  file_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     nullable=False,

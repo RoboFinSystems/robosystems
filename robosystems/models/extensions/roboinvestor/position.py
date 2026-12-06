@@ -6,11 +6,11 @@ security held in a portfolio. The unique partial index on
 active positions for the same security in the same portfolio.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import (
   BigInteger,
-  Column,
   Date,
   DateTime,
   Float,
@@ -21,6 +21,7 @@ from sqlalchemy import (
   text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -40,38 +41,56 @@ class Position(ExtensionsBase):
       postgresql_where=text("status = 'active'"),
     ),
   )
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("pos"))
-  portfolio_id = Column(String, ForeignKey("portfolios.id"), nullable=False)
-  security_id = Column(String, ForeignKey("securities.id"), nullable=False)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("pos")
+  )
+  portfolio_id: Mapped[str] = mapped_column(
+    String, ForeignKey("portfolios.id"), nullable=False
+  )
+  security_id: Mapped[str] = mapped_column(
+    String, ForeignKey("securities.id"), nullable=False
+  )
 
   # Holding
-  quantity = Column(Float, nullable=False)  # shares, units, or percentage
-  quantity_type = Column(
+  quantity: Mapped[float] = mapped_column(
+    Float, nullable=False
+  )  # shares, units, or percentage
+  quantity_type: Mapped[str] = mapped_column(
     String, nullable=False, default="shares"
   )  # shares, units, percentage
-  cost_basis = Column(BigInteger, nullable=False, default=0)  # total cost in cents
-  currency = Column(String, nullable=False, default="USD")
+  cost_basis: Mapped[int] = mapped_column(
+    BigInteger, nullable=False, default=0
+  )  # total cost in cents
+  currency: Mapped[str] = mapped_column(String, nullable=False, default="USD")
 
   # Valuation
-  current_value = Column(BigInteger, nullable=True)  # current value in cents
-  valuation_date = Column(Date, nullable=True)
-  valuation_source = Column(
+  current_value: Mapped[int | None] = mapped_column(
+    BigInteger, nullable=True
+  )  # current value in cents
+  valuation_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+  valuation_source: Mapped[str | None] = mapped_column(
     String, nullable=True
   )  # manual, report_derived, market, formula
-  acquisition_date = Column(Date, nullable=True)
-  disposition_date = Column(Date, nullable=True)
-  status = Column(String, nullable=False, default="active")  # active, disposed
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
-  notes = Column(String, nullable=True)
-  version = Column(Integer, nullable=False, default=1)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  acquisition_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+  disposition_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+  status: Mapped[str] = mapped_column(
+    String, nullable=False, default="active"
+  )  # active, disposed
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
+  notes: Mapped[str | None] = mapped_column(String, nullable=True)
+  version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False)
+  created_by: Mapped[str] = mapped_column(String, nullable=False)
 
   def __repr__(self) -> str:
     return f"<Position {self.portfolio_id} → {self.security_id} ({self.quantity} {self.quantity_type})>"

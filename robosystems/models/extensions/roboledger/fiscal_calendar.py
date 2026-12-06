@@ -14,7 +14,6 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
   CheckConstraint,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -23,6 +22,7 @@ from sqlalchemy import (
   Text,
   UniqueConstraint,
 )
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -47,29 +47,35 @@ class FiscalCalendar(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("fcal"))
-  graph_id = Column(String, nullable=False)
-  entity_id = Column(String, nullable=False)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("fcal")
+  )
+  graph_id: Mapped[str] = mapped_column(String, nullable=False)
+  entity_id: Mapped[str] = mapped_column(String, nullable=False)
 
   # Period naming stays YYYY-MM regardless. One cadence per graph: every
   # entity's row carries the same month.
-  fiscal_year_start_month = Column(Integer, nullable=False, default=1)
+  fiscal_year_start_month: Mapped[int] = mapped_column(
+    Integer, nullable=False, default=1
+  )
 
   # YYYY-MM
-  closed_through_period = Column(String, nullable=True)
-  close_target_period = Column(String, nullable=True)
+  closed_through_period: Mapped[str | None] = mapped_column(String, nullable=True)
+  close_target_period: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  initialized_at = Column(DateTime, nullable=True)
-  last_close_at = Column(DateTime, nullable=True)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  initialized_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  last_close_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=True)
-  updated_by = Column(String, nullable=True)
+  created_by: Mapped[str | None] = mapped_column(String, nullable=True)
+  updated_by: Mapped[str | None] = mapped_column(String, nullable=True)
 
   def __repr__(self) -> str:
     return (
@@ -98,8 +104,10 @@ class FiscalCalendarEvent(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("fce"))
-  fiscal_calendar_id = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("fce")
+  )
+  fiscal_calendar_id: Mapped[str] = mapped_column(
     String,
     ForeignKey(
       "fiscal_calendar.id",
@@ -108,21 +116,27 @@ class FiscalCalendarEvent(ExtensionsBase):
     ),
     nullable=False,
   )
-  graph_id = Column(String, nullable=False)
+  graph_id: Mapped[str] = mapped_column(String, nullable=False)
 
   # What happened
-  event_type = Column(String, nullable=False)
-  period = Column(String, nullable=True)  # YYYY-MM, when applicable
-  from_value = Column(String, nullable=True)
-  to_value = Column(String, nullable=True)
+  event_type: Mapped[str] = mapped_column(String, nullable=False)
+  period: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # YYYY-MM, when applicable
+  from_value: Mapped[str | None] = mapped_column(String, nullable=True)
+  to_value: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Who / why
-  actor_id = Column(String, nullable=True)
-  actor_type = Column(String, nullable=False, default="user")
-  note = Column(Text, nullable=True)
-  reason = Column(Text, nullable=True)  # required for reopens
+  actor_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  actor_type: Mapped[str] = mapped_column(String, nullable=False, default="user")
+  note: Mapped[str | None] = mapped_column(Text, nullable=True)
+  reason: Mapped[str | None] = mapped_column(
+    Text, nullable=True
+  )  # required for reopens
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
 
   def __repr__(self) -> str:
     return (

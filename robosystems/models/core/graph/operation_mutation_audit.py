@@ -8,9 +8,11 @@ graph it describes.
 
 from datetime import UTC, datetime
 from enum import Enum
+from typing import Any
 
-from sqlalchemy import Column, DateTime, Float, Index, String
+from sqlalchemy import DateTime, Float, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.database import Base
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -25,31 +27,33 @@ class MutationSurface(str, Enum):
 class OperationMutationAudit(Base):
   __tablename__ = "operation_mutation_audit"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("oma"))
-  occurred_at = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("oma")
+  )
+  occurred_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
-  duration_ms = Column(Float, nullable=False)
+  duration_ms: Mapped[float] = mapped_column(Float, nullable=False)
 
-  graph_id = Column(String, nullable=False)
-  org_id = Column(String, nullable=True)
-  user_id = Column(String, nullable=True)
+  graph_id: Mapped[str] = mapped_column(String, nullable=False)
+  org_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  user_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  surface = Column(String, nullable=False)
+  surface: Mapped[str] = mapped_column(String, nullable=False)
   # The REST operation or the MCP tool name.
-  operation_name = Column(String, nullable=False)
-  status = Column(String, nullable=False)
-  error_code = Column(String, nullable=True)
+  operation_name: Mapped[str] = mapped_column(String, nullable=False)
+  status: Mapped[str] = mapped_column(String, nullable=False)
+  error_code: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  auth_method = Column(String, nullable=True)
-  api_key_prefix = Column(String, nullable=True)
-  request_id = Column(String, nullable=True)
+  auth_method: Mapped[str | None] = mapped_column(String, nullable=True)
+  api_key_prefix: Mapped[str | None] = mapped_column(String, nullable=True)
+  request_id: Mapped[str | None] = mapped_column(String, nullable=True)
   # The REST operation's envelope id, or the operator run's operation id.
-  operation_id = Column(String, nullable=True)
-  operator_type = Column(String, nullable=True)
+  operation_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  operator_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  arguments_fingerprint = Column(String(64), nullable=True)
-  object_ids = Column(JSONB, nullable=False, default=list)
+  arguments_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+  object_ids: Mapped[Any] = mapped_column(JSONB, nullable=False, default=list)
 
   __table_args__ = (
     Index("idx_operation_mutation_audit_graph_time", graph_id, occurred_at),

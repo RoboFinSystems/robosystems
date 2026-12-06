@@ -972,7 +972,7 @@ class FiscalCalendarService:
 
     if (
       calendar.close_target_period is not None
-      and calendar.closed_through_period >= calendar.close_target_period
+      and period >= calendar.close_target_period
     ):
       previous_target = calendar.close_target_period
       new_target = next_period(period)

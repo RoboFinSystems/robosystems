@@ -9,9 +9,9 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String, or_
+from sqlalchemy import DateTime, ForeignKey, Index, String, or_
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.config.constants import (
   OAUTH_ACCESS_TOKEN_TTL_SECONDS,
@@ -45,24 +45,32 @@ class OAuthToken(Model):
 
   __tablename__ = "oauth_tokens"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("oat"))
-  grant_id = Column(String, ForeignKey("oauth_grants.id"), nullable=False, index=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("oat")
+  )
+  grant_id: Mapped[str] = mapped_column(
+    String, ForeignKey("oauth_grants.id"), nullable=False, index=True
+  )
   # Denormalized from the grant so revoke-all-for-user is one indexed query
   # (idx_oauth_tokens_user_type).
-  user_id = Column(String, nullable=False)
-  token_type = Column(String(8), nullable=False)
-  token_hash = Column(String(64), nullable=False, unique=True, index=True)
-  prefix = Column(String(TOKEN_ID_PREFIX_LENGTH), nullable=False)
+  user_id: Mapped[str] = mapped_column(String, nullable=False)
+  token_type: Mapped[str] = mapped_column(String(8), nullable=False)
+  token_hash: Mapped[str] = mapped_column(
+    String(64), nullable=False, unique=True, index=True
+  )
+  prefix: Mapped[str] = mapped_column(String(TOKEN_ID_PREFIX_LENGTH), nullable=False)
   # Refresh rotation family; the access token carries the family of the
   # refresh token it was minted alongside.
-  family_id = Column(String, nullable=False)
-  expires_at = Column(DateTime, nullable=False)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  last_used_at = Column(DateTime, nullable=True)
+  family_id: Mapped[str] = mapped_column(String, nullable=False)
+  expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
   # Refresh tokens: set when rotated (consumed). Presenting a consumed token
   # is replay.
-  used_at = Column(DateTime, nullable=True)
-  revoked_at = Column(DateTime, nullable=True)
+  used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   __table_args__ = (
     Index("idx_oauth_tokens_user_type", "user_id", "token_type"),

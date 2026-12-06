@@ -14,7 +14,6 @@ from typing import Any, cast
 
 from sqlalchemy import (
   Boolean,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -27,7 +26,7 @@ from sqlalchemy import (
   Enum as SQLEnum,
 )
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.config.graph_tier import GraphTier
 from robosystems.config.shared_repositories import get_plan_details as _get_plan_details
@@ -74,50 +73,68 @@ class UserRepository(Model):
 
   __tablename__ = "user_repository"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("usra"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("usra")
+  )
 
-  user_id = Column(String, ForeignKey("users.id"), nullable=False)
+  user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
 
   # Plain String so manifests can add repositories without a migration.
-  repository_type = Column(String, nullable=False)
+  repository_type: Mapped[str] = mapped_column(String, nullable=False)
   # The graph_id slug (e.g. "sec"), not a display name.
-  repository_name = Column(
+  repository_name: Mapped[str] = mapped_column(
     String, ForeignKey("graphs.graph_id", ondelete="RESTRICT"), nullable=False
   )
 
-  access_level = Column(
+  access_level: Mapped[RepositoryAccessLevel] = mapped_column(
     SQLEnum(RepositoryAccessLevel), nullable=False, default=RepositoryAccessLevel.NONE
   )
 
   # Plain String: plans are defined in manifests.
-  repository_plan = Column(String, nullable=False, default="starter")
+  repository_plan: Mapped[str] = mapped_column(
+    String, nullable=False, default="starter"
+  )
 
-  is_active = Column(Boolean, nullable=False, default=True)
+  is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
   # A trial grant: trial limits and no raw queries until the first paid
   # invoice clears it.
-  is_trial = Column(Boolean, nullable=False, default=False, server_default="false")
-  activated_at = Column(
+  is_trial: Mapped[bool] = mapped_column(
+    Boolean, nullable=False, default=False, server_default="false"
+  )
+  activated_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
-  expires_at = Column(DateTime(timezone=True), nullable=True)  # None = no expiration
+  expires_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )  # None = no expiration
 
-  monthly_price_cents = Column(Integer, nullable=False, default=0)
-  billing_cycle_day = Column(Integer, nullable=True)
-  last_billed_at = Column(DateTime(timezone=True), nullable=True)
-  next_billing_at = Column(DateTime(timezone=True), nullable=True)
+  monthly_price_cents: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+  billing_cycle_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+  last_billed_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
+  next_billing_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
 
-  monthly_credit_allocation = Column(Integer, nullable=False, default=0)
+  monthly_credit_allocation: Mapped[int] = mapped_column(
+    Integer, nullable=False, default=0
+  )
 
-  granted_by = Column(String, ForeignKey("users.id"), nullable=True)
-  granted_at = Column(DateTime(timezone=True), nullable=True)
+  granted_by: Mapped[str | None] = mapped_column(
+    String, ForeignKey("users.id"), nullable=True
+  )
+  granted_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
 
-  access_scope = Column(String, nullable=True)  # JSON
-  quota_limits = Column(String, nullable=True)  # JSON
-  extra_metadata = Column(Text, nullable=True)  # JSON
-  created_at = Column(
+  access_scope: Mapped[str | None] = mapped_column(String, nullable=True)  # JSON
+  quota_limits: Mapped[str | None] = mapped_column(String, nullable=True)  # JSON
+  extra_metadata: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
+  created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
-  updated_at = Column(
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True),
     nullable=False,
     default=lambda: datetime.now(UTC),

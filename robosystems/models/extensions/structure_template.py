@@ -2,15 +2,16 @@
 library-seeded or tenant-authored, referenced by ``structures.template_id``."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   CheckConstraint,
-  Column,
   DateTime,
   Index,
   String,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -26,13 +27,15 @@ class StructureTemplate(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("tmpl"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("tmpl")
+  )
 
-  name = Column(String, nullable=False)
-  description = Column(String, nullable=True)
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Deliberately unconstrained so new block types need no migration.
-  target_block_type = Column(String, nullable=False)
+  target_block_type: Mapped[str] = mapped_column(String, nullable=False)
 
   # Kind of template:
   #   renderer         — layout / subtotal / ordering overrides for
@@ -41,19 +44,21 @@ class StructureTemplate(ExtensionsBase):
   #                      (straight-line depreciation, declining-balance,
   #                      units-of-production)
   #   metric_preset    — canned MetricMechanics for ratios / covenants
-  template_type = Column(String, nullable=False)
+  template_type: Mapped[str] = mapped_column(String, nullable=False)
 
   # Opaque config consumed by the matching block_type.
-  body = Column(JSONB, nullable=False, default=dict)
+  body: Mapped[Any] = mapped_column(JSONB, nullable=False, default=dict)
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="system")
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return (

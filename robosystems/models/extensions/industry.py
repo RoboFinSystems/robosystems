@@ -5,7 +5,8 @@ list, and all a tenant holds is an id on ``Entity.industry``. Seeded from
 ``frameworks/industries/industries.csv`` by ``robosystems.taxonomy.industries``.
 """
 
-from sqlalchemy import Boolean, CheckConstraint, Column, Index, String
+from sqlalchemy import Boolean, CheckConstraint, Index, String
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 
@@ -22,14 +23,14 @@ class Industry(ExtensionsBase):
   )
 
   # The slug path: a node's ancestors are its id's prefixes.
-  id = Column(String, primary_key=True)
-  parent_id = Column(String, nullable=True)
-  level = Column(String, nullable=False)
-  label = Column(String, nullable=False)
+  id: Mapped[str] = mapped_column(String, primary_key=True)
+  parent_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  level: Mapped[str] = mapped_column(String, nullable=False)
+  label: Mapped[str] = mapped_column(String, nullable=False)
   # An undivided subsector's one industry, repeating its name.
-  carried = Column(Boolean, nullable=False, default=False)
+  carried: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
   # Set on a retired node: the id that stands for it now.
-  replaced_by = Column(String, nullable=True)
+  replaced_by: Mapped[str | None] = mapped_column(String, nullable=True)
 
   def __repr__(self) -> str:
     return f"<Industry {self.id}>"

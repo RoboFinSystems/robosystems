@@ -373,7 +373,10 @@ async def run_user_repository_provisioning(
         from datetime import timedelta
 
         # The provider's webhook restates both from its own clock.
-        trial_end = subscription.current_period_start + timedelta(days=trial_days)
+        period_start = subscription.current_period_start
+        if period_start is None:
+          raise RuntimeError("An activated subscription has no period start")
+        trial_end = period_start + timedelta(days=trial_days)
         subscription.trial_ends_at = trial_end
         subscription.current_period_end = trial_end
         db.commit()

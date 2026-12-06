@@ -3,14 +3,13 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import (
-  Column,
   DateTime,
   ForeignKey,
   String,
   UniqueConstraint,
 )
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -31,17 +30,23 @@ class UserIdentity(Model):
     UniqueConstraint("user_id", "issuer", name="uq_user_identity_user_issuer"),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("usrid"))
-  user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("usrid")
+  )
+  user_id: Mapped[str] = mapped_column(
+    String, ForeignKey("users.id"), nullable=False, index=True
+  )
   # "oidc" today; "saml" reserved for a broker/phase-4 decision.
-  provider_type = Column(String(20), nullable=False, default="oidc")
-  issuer = Column(String, nullable=False, index=True)
-  subject = Column(String, nullable=False)
+  provider_type: Mapped[str] = mapped_column(String(20), nullable=False, default="oidc")
+  issuer: Mapped[str] = mapped_column(String, nullable=False, index=True)
+  subject: Mapped[str] = mapped_column(String, nullable=False)
   # The IdP-asserted email at the moment the link was written — an audit
   # anchor, not a login key; email changes at the IdP don't move the link.
-  email_at_link = Column(String, nullable=False)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  last_login_at = Column(DateTime, nullable=True)
+  email_at_link: Mapped[str] = mapped_column(String, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   user = relationship("User")
 

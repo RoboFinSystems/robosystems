@@ -8,10 +8,10 @@ unique constraint cannot silently fork identities.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   Boolean,
-  Column,
   DateTime,
   ForeignKey,
   Integer,
@@ -20,7 +20,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -36,23 +36,31 @@ class UserPasskey(Model):
 
   __tablename__ = "user_passkeys"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("upk"))
-  user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
-  credential_id = Column(String, nullable=False, unique=True, index=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("upk")
+  )
+  user_id: Mapped[str] = mapped_column(
+    String, ForeignKey("users.id"), nullable=False, index=True
+  )
+  credential_id: Mapped[str] = mapped_column(
+    String, nullable=False, unique=True, index=True
+  )
   # COSE-encoded public key bytes, verbatim from the registration ceremony.
-  public_key = Column(LargeBinary, nullable=False)
-  sign_count = Column(Integer, nullable=False, default=0)
-  transports = Column(JSONB, nullable=True)
-  aaguid = Column(String, nullable=True)
+  public_key: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+  sign_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+  transports: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
+  aaguid: Mapped[str | None] = mapped_column(String, nullable=True)
   # WebAuthn BE/BS flags: eligibility distinguishes synced (multi-device)
   # from device-bound credentials; state tracks whether it is currently
   # backed up. Surfaced in the UI and useful for the audit narrative.
-  backup_eligible = Column(Boolean, nullable=False, default=False)
-  backup_state = Column(Boolean, nullable=False, default=False)
+  backup_eligible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+  backup_state: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
   # User-facing label ("MacBook Touch ID"); prompted at enrollment.
-  name = Column(String(100), nullable=False, default="Passkey")
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  last_used_at = Column(DateTime, nullable=True)
+  name: Mapped[str] = mapped_column(String(100), nullable=False, default="Passkey")
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   user = relationship("User", back_populates="passkeys")
 

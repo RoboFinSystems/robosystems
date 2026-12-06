@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from enum import Enum
 
 from sqlalchemy import (
-  Column,
   DateTime,
   ForeignKey,
   String,
@@ -15,7 +14,7 @@ from sqlalchemy import (
   Enum as SQLEnum,
 )
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -33,17 +32,25 @@ class OrgUser(Model):
   __tablename__ = "org_users"
   __table_args__ = (UniqueConstraint("org_id", "user_id", name="uq_org_user"),)
 
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String,
     primary_key=True,
     default=lambda: generate_prefixed_ulid("orgusr"),
   )
-  org_id = Column(String, ForeignKey("orgs.id"), nullable=False, index=True)
-  user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
-  role = Column(SQLEnum(OrgRole), nullable=False, default=OrgRole.MEMBER)
+  org_id: Mapped[str] = mapped_column(
+    String, ForeignKey("orgs.id"), nullable=False, index=True
+  )
+  user_id: Mapped[str] = mapped_column(
+    String, ForeignKey("users.id"), nullable=False, index=True
+  )
+  role: Mapped[OrgRole] = mapped_column(
+    SQLEnum(OrgRole), nullable=False, default=OrgRole.MEMBER
+  )
 
-  joined_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  joined_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

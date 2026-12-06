@@ -37,8 +37,8 @@ from robosystems.utils.ulid import generate_prefixed_ulid
 class User(Model):
     __tablename__ = "users"
 
-    id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("user"))
-    email = Column(String, unique=True, nullable=False, index=True)
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: generate_prefixed_ulid("user"))
+    email: Mapped[str] = mapped_column(String, unique=True, nullable=False, index=True)
 ```
 
 `robosystems.database` is a thin re-export of `robosystems.db.platform`, which defines `Base`, `Model`, `engine`, and `SessionFactory`. New code can import from either path.

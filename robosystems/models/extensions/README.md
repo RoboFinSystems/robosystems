@@ -225,8 +225,9 @@ Adding `BankFeed` to the roboledger domain:
 
    ```python
    # robosystems/models/extensions/roboledger/bank_feed.py
-   from datetime import UTC, datetime
-   from sqlalchemy import BigInteger, CheckConstraint, Column, Date, DateTime, Index, String
+   from datetime import UTC, date, datetime
+   from sqlalchemy import BigInteger, CheckConstraint, Date, DateTime, Index, String
+   from sqlalchemy.orm import Mapped, mapped_column
    from robosystems.db.extensions import ExtensionsBase
    from robosystems.utils.ulid import generate_prefixed_ulid
 
@@ -237,10 +238,10 @@ Adding `BankFeed` to the roboledger domain:
            CheckConstraint("amount >= 0", name="check_bank_feed_amount"),
        )
 
-       id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("bf"))
-       transaction_date = Column(Date, nullable=False)
-       amount = Column(BigInteger, nullable=False)  # cents
-       created_at = Column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
+       id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: generate_prefixed_ulid("bf"))
+       transaction_date: Mapped[date] = mapped_column(Date, nullable=False)
+       amount: Mapped[int] = mapped_column(BigInteger, nullable=False)  # cents
+       created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
    ```
 
 2. **Export it** from `roboledger/__init__.py` and from `extensions/__init__.py`.

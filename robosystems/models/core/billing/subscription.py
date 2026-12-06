@@ -3,10 +3,11 @@
 import calendar
 from datetime import UTC, datetime, timedelta
 from enum import Enum
+from typing import Any
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, String, case
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, case
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.database import Base
 from robosystems.logger import get_logger
@@ -86,50 +87,64 @@ class BillingSubscription(Base):
 
   __tablename__ = "billing_subscriptions"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("bsub"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("bsub")
+  )
 
-  org_id = Column(String, ForeignKey("orgs.id"), nullable=False)
+  org_id: Mapped[str] = mapped_column(String, ForeignKey("orgs.id"), nullable=False)
 
   # The member the subscription belongs to. Billing is always the org's, but
   # repository access and credits are per-user, so the subscriber has to be a
   # column rather than a value recoverable only from provider metadata.
   # Nullable because org-level rows (graphs) have no single subscriber.
-  user_id = Column(String, ForeignKey("users.id"), nullable=True)
+  user_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("users.id"), nullable=True
+  )
 
-  resource_type = Column(String, nullable=False)
-  resource_id = Column(String, nullable=True)
+  resource_type: Mapped[str] = mapped_column(String, nullable=False)
+  resource_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  plan_name = Column(String, nullable=False)
-  billing_interval = Column(String, default="monthly", nullable=False)
+  plan_name: Mapped[str] = mapped_column(String, nullable=False)
+  billing_interval: Mapped[str] = mapped_column(
+    String, default="monthly", nullable=False
+  )
 
-  base_price_cents = Column(Integer, nullable=False)
+  base_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
 
-  stripe_subscription_id = Column(String, unique=True, nullable=True)
-  stripe_product_id = Column(String, nullable=True)
-  stripe_price_id = Column(String, nullable=True)
+  stripe_subscription_id: Mapped[str | None] = mapped_column(
+    String, unique=True, nullable=True
+  )
+  stripe_product_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  stripe_price_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  payment_provider = Column(String, default="invoice", nullable=False)
-  provider_subscription_id = Column(String, unique=True, nullable=True)
-  provider_customer_id = Column(String, nullable=True)
+  payment_provider: Mapped[str] = mapped_column(
+    String, default="invoice", nullable=False
+  )
+  provider_subscription_id: Mapped[str | None] = mapped_column(
+    String, unique=True, nullable=True
+  )
+  provider_customer_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  subscription_metadata = Column(
+  subscription_metadata: Mapped[Any] = mapped_column(
     JSONB, default=dict, nullable=False, server_default="{}"
   )
 
-  status = Column(String, default="pending", nullable=False)
-  cancellation_type = Column(String, nullable=True)
+  status: Mapped[str] = mapped_column(String, default="pending", nullable=False)
+  cancellation_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  started_at = Column(DateTime, nullable=True)
-  current_period_start = Column(DateTime, nullable=True)
-  current_period_end = Column(DateTime, nullable=True)
-  canceled_at = Column(DateTime, nullable=True)
-  ends_at = Column(DateTime, nullable=True)
+  started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  current_period_start: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  current_period_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  canceled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
   # Set when the subscription opened with a free trial, and kept afterwards:
   # it is also the record that this subscriber has had one.
-  trial_ends_at = Column(DateTime, nullable=True)
+  trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

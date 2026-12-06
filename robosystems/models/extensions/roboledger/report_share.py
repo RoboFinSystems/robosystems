@@ -9,7 +9,8 @@ rebuilds and materializations.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, Index, Integer, String
+from sqlalchemy import DateTime, Index, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -22,13 +23,17 @@ class ReportShare(ExtensionsBase):
     Index("idx_report_shares_target", "target_graph_id"),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("share"))
-  report_id = Column(String, nullable=False)
-  target_graph_id = Column(String, nullable=False)
-  shared_by = Column(String, nullable=False)  # user ID
-  shared_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  revoked_at = Column(DateTime, nullable=True)
-  fact_count = Column(Integer, nullable=False, default=0)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("share")
+  )
+  report_id: Mapped[str] = mapped_column(String, nullable=False)
+  target_graph_id: Mapped[str] = mapped_column(String, nullable=False)
+  shared_by: Mapped[str] = mapped_column(String, nullable=False)  # user ID
+  shared_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  fact_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
   def __repr__(self) -> str:
     return f"<ReportShare {self.report_id} → {self.target_graph_id}>"

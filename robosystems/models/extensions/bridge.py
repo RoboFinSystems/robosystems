@@ -6,16 +6,17 @@ tools can list a framework's bridges without scanning taxonomies.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   Boolean,
-  Column,
   DateTime,
   Index,
   String,
   UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 
@@ -32,29 +33,35 @@ class Bridge(ExtensionsBase):
   )
 
   # UUID5(bridge, version).
-  id = Column(String, primary_key=True)
+  id: Mapped[str] = mapped_column(String, primary_key=True)
 
-  bridge = Column(String, nullable=False)
-  version = Column(String, nullable=False)
+  bridge: Mapped[str] = mapped_column(String, nullable=False)
+  version: Mapped[str] = mapped_column(String, nullable=False)
 
-  title = Column(String, nullable=True)
-  description = Column(String, nullable=True)
+  title: Mapped[str | None] = mapped_column(String, nullable=True)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  source_namespace = Column(String, nullable=False)
-  target_namespace = Column(String, nullable=False)
+  source_namespace: Mapped[str] = mapped_column(String, nullable=False)
+  target_namespace: Mapped[str] = mapped_column(String, nullable=False)
 
-  is_active = Column(Boolean, nullable=False, default=True)
+  is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="library-seeder")
+  created_by: Mapped[str] = mapped_column(
+    String, nullable=False, default="library-seeder"
+  )
 
   def __repr__(self) -> str:
     return (

@@ -10,12 +10,12 @@ library and replicated into tenant schemas.
 from datetime import UTC, datetime
 
 from sqlalchemy import (
-  Column,
   DateTime,
   ForeignKey,
   Index,
   String,
 )
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 
@@ -28,22 +28,32 @@ class ElementReference(ExtensionsBase):
   )
 
   # Identity — deterministic UUID5 from (element_id, ref_type, citation)
-  id = Column(String, primary_key=True)
+  id: Mapped[str] = mapped_column(String, primary_key=True)
 
   # Element reference
-  element_id = Column(String, ForeignKey("elements.id"), nullable=False)
+  element_id: Mapped[str] = mapped_column(
+    String, ForeignKey("elements.id"), nullable=False
+  )
 
   # Reference properties
-  ref_type = Column(String, nullable=True)  # 'ASC', 'SEC', 'SFAC', 'IFRS', 'Other'
-  citation = Column(String, nullable=False)  # e.g., 'FASB ASC 842-10-25-1'
-  uri = Column(String, nullable=True)  # dereferenceable URL if available
+  ref_type: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # 'ASC', 'SEC', 'SFAC', 'IFRS', 'Other'
+  citation: Mapped[str] = mapped_column(
+    String, nullable=False
+  )  # e.g., 'FASB ASC 842-10-25-1'
+  uri: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # dereferenceable URL if available
 
   # Free-form attributes from the source reference linkbase (Publisher, Number,
   # Paragraph, etc.). Stored as a string for flexibility; structured as JSON
   # if the ingest pipeline chooses.
-  attributes = Column(String, nullable=True)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  created_by = Column(String, nullable=False, default="system")
+  attributes: Mapped[str | None] = mapped_column(String, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return f"<ElementReference {self.element_id} {self.ref_type}:{self.citation}>"

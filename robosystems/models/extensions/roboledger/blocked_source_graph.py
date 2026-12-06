@@ -8,7 +8,8 @@ recipient's tenant schema.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, Index, String, UniqueConstraint
+from sqlalchemy import DateTime, Index, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -21,11 +22,15 @@ class BlockedSourceGraph(ExtensionsBase):
     Index("idx_blocked_source_graphs_source", "source_graph_id"),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("blk"))
-  source_graph_id = Column(String, nullable=False)
-  blocked_by = Column(String, nullable=False)  # user ID
-  blocked_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  reason = Column(String, nullable=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("blk")
+  )
+  source_graph_id: Mapped[str] = mapped_column(String, nullable=False)
+  blocked_by: Mapped[str] = mapped_column(String, nullable=False)  # user ID
+  blocked_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  reason: Mapped[str | None] = mapped_column(String, nullable=True)
 
   def __repr__(self) -> str:
     return f"<BlockedSourceGraph {self.source_graph_id}>"

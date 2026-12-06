@@ -7,10 +7,10 @@ graph `Classification` node.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   CheckConstraint,
-  Column,
   DateTime,
   Float,
   Index,
@@ -18,6 +18,7 @@ from sqlalchemy import (
   UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -42,32 +43,38 @@ class Classification(ExtensionsBase):
       name="check_classification_category",
     ),
   )
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("cls"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("cls")
+  )
 
   # Axis membership
-  category = Column(String, nullable=False)
-  identifier = Column(String, nullable=False)
+  category: Mapped[str] = mapped_column(String, nullable=False)
+  identifier: Mapped[str] = mapped_column(String, nullable=False)
 
   # Where this classification comes from: 'fac' | 'sec' (SEC disclosure
   # mechanics) | 'system' (built-in) | 'user'.
-  type = Column(String, nullable=False, default="system")
-  name = Column(String, nullable=True)
-  description = Column(String, nullable=True)
+  type: Mapped[str] = mapped_column(String, nullable=False, default="system")
+  name: Mapped[str | None] = mapped_column(String, nullable=True)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Confidence (optional, for AI-suggested classifications)
-  confidence = Column(Float, nullable=True)
+  confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
 
   # Source provenance (optional free-form: URL, spec section, adapter name)
-  source = Column(String, nullable=True)
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  source: Mapped[str | None] = mapped_column(String, nullable=True)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="system")
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return f"<Classification {self.category}:{self.identifier}>"

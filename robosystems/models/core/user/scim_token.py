@@ -5,9 +5,9 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 import bcrypt
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String
+from sqlalchemy import Boolean, DateTime, ForeignKey, String
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.logger import logger
@@ -36,17 +36,25 @@ class ScimToken(Model):
 
   __tablename__ = "scim_tokens"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("scim"))
-  org_id = Column(String, ForeignKey("orgs.id"), nullable=False, index=True)
-  name = Column(String, nullable=False)
-  token_hash = Column(String, nullable=False, unique=True)
-  key_fingerprint = Column(String(64), nullable=False, unique=True, index=True)
-  prefix = Column(String, nullable=False)
-  is_active = Column(Boolean, default=True, nullable=False)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  last_used_at = Column(DateTime, nullable=True)
-  expires_at = Column(DateTime, nullable=True)
-  revoked_at = Column(DateTime, nullable=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("scim")
+  )
+  org_id: Mapped[str] = mapped_column(
+    String, ForeignKey("orgs.id"), nullable=False, index=True
+  )
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  token_hash: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+  key_fingerprint: Mapped[str] = mapped_column(
+    String(64), nullable=False, unique=True, index=True
+  )
+  prefix: Mapped[str] = mapped_column(String, nullable=False)
+  is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   org = relationship("Org")
 

@@ -13,7 +13,6 @@ from typing import Any, cast
 from sqlalchemy import (
   Boolean,
   CheckConstraint,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -26,7 +25,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.config.graph_tier import GraphTier
 from robosystems.database import Model
@@ -72,51 +71,71 @@ class Graph(Model):
   )
 
   # Primary identifier - matches the LadybugDB database name
-  graph_id = Column(
+  graph_id: Mapped[str] = mapped_column(
     String, primary_key=True
   )  # e.g., "kg1a2b3c4d5", "sec", "generic_123"
 
   # None for shared repositories.
-  org_id = Column(String, ForeignKey("orgs.id"), nullable=True)
+  org_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("orgs.id"), nullable=True
+  )
 
-  graph_name = Column(String, nullable=False)
-  graph_type = Column(String, nullable=False)  # generic, entity, repository
+  graph_name: Mapped[str] = mapped_column(String, nullable=False)
+  graph_type: Mapped[str] = mapped_column(
+    String, nullable=False
+  )  # generic, entity, repository
 
   # Schema information
-  base_schema = Column(
+  base_schema: Mapped[str | None] = mapped_column(
     String, nullable=True
   )  # "base" for entity graphs, null for generic
-  schema_extensions = Column(
+  schema_extensions: Mapped[Any] = mapped_column(
     JSONB, nullable=False, default=list
   )  # ["roboledger", "roboinvestor"] for entity graphs
 
   # Infrastructure metadata. Which instance hosts the graph is not kept here:
   # it changes on every writer roll, and the DynamoDB graph registry, which
   # routing reads, is the one place it lives.
-  graph_cluster_region = Column(String, nullable=True)
+  graph_cluster_region: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  graph_tier = Column(
+  graph_tier: Mapped[str] = mapped_column(
     String, nullable=False, default=GraphTier.LADYBUG_STANDARD.value
   )  # ladybug-standard, ladybug-large, ladybug-xlarge, ...
 
   # Subgraphs (max count varies by tier)
-  parent_graph_id = Column(String, nullable=True, index=True)
-  subgraph_index = Column(Integer, nullable=True)  # 1, 2, 3, ...
-  subgraph_name = Column(String, nullable=True)  # alphanumeric, max 20 chars
-  is_subgraph = Column(Boolean, default=False, nullable=False)
-  subgraph_metadata = Column(JSONB, nullable=True)
+  parent_graph_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+  subgraph_index: Mapped[int | None] = mapped_column(
+    Integer, nullable=True
+  )  # 1, 2, 3, ...
+  subgraph_name: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # alphanumeric, max 20 chars
+  is_subgraph: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+  subgraph_metadata: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
 
   # Shared repositories
-  is_repository = Column(Boolean, default=False, nullable=False)
-  repository_type = Column(String, nullable=True)  # "sec", ...
-  data_source_type = Column(String, nullable=True)  # "sec_edgar", ...
-  data_source_url = Column(String, nullable=True)
-  last_sync_at = Column(DateTime, nullable=True)  # last successful sync
-  sync_status = Column(String, nullable=True)  # active, syncing, error, stale
-  sync_frequency = Column(String, nullable=True)  # daily, weekly, monthly, quarterly
-  sync_error_message = Column(String, nullable=True)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  is_repository: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+  repository_type: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # "sec", ...
+  data_source_type: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # "sec_edgar", ...
+  data_source_url: Mapped[str | None] = mapped_column(String, nullable=True)
+  last_sync_at: Mapped[datetime | None] = mapped_column(
+    DateTime, nullable=True
+  )  # last successful sync
+  sync_status: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # active, syncing, error, stale
+  sync_frequency: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # daily, weekly, monthly, quarterly
+  sync_error_message: Mapped[str | None] = mapped_column(String, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
@@ -124,22 +143,24 @@ class Graph(Model):
   )
 
   # Set when the DuckDB staging layer holds changes not yet materialized.
-  graph_stale = Column(Boolean, default=False, nullable=False)
-  graph_stale_reason = Column(
+  graph_stale: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+  graph_stale_reason: Mapped[str | None] = mapped_column(
     String, nullable=True
   )  # e.g. "file_deleted", "file_added"
   # The latest write not in the graph; mark_fresh compares against it.
-  graph_stale_at = Column(DateTime, nullable=True)
+  graph_stale_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
   # When the graph last went stale: its first write since a refresh, or the
   # end of a refresh that a write overlapped. A graph written faster than the
   # sensor's quiet window still refreshes on a bounded wait from here.
-  graph_stale_since = Column(DateTime, nullable=True)
+  graph_stale_since: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-  graph_metadata = Column(JSONB, nullable=True)  # Free-form extras
+  graph_metadata: Mapped[Any | None] = mapped_column(
+    JSONB, nullable=True
+  )  # Free-form extras
 
   # {standard: version, ...} copied from public.* into the tenant schema at
   # provision time. NULL means DEFAULT_TAXONOMY_PIN (taxonomy/pins.py).
-  taxonomy_pin = Column(JSONB, nullable=True)
+  taxonomy_pin: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
 
   # Reporting Style lives on the extensions-DB entity, not here.
 
@@ -147,11 +168,13 @@ class Graph(Model):
   # matured schedule_entry_due events so the draft lands on the same tick;
   # False stops at `classified`. NULL defers to
   # EXTENSIONS_PROMOTION_AUTO_DISPATCH.
-  auto_dispatch_obligations = Column(Boolean, nullable=True)
+  auto_dispatch_obligations: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
 
-  status = Column(String, nullable=False, default=GraphStatus.ACTIVE.value)
+  status: Mapped[str] = mapped_column(
+    String, nullable=False, default=GraphStatus.ACTIVE.value
+  )
 
-  deleted_at = Column(DateTime, nullable=True)
+  deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   org = relationship("Org", back_populates="graphs")
   graph_users = relationship(

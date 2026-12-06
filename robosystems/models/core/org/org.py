@@ -4,10 +4,10 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import Enum
 
-from sqlalchemy import Column, DateTime, String
+from sqlalchemy import DateTime, String
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -28,18 +28,24 @@ class Org(Model):
 
   __tablename__ = "orgs"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("org"))
-  name = Column(String, nullable=False)
-  org_type = Column(SQLEnum(OrgType), nullable=False, default=OrgType.PERSONAL)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("org")
+  )
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  org_type: Mapped[OrgType] = mapped_column(
+    SQLEnum(OrgType), nullable=False, default=OrgType.PERSONAL
+  )
 
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
     nullable=False,
   )
-  deleted_at = Column(DateTime, nullable=True)
+  deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   users = relationship("OrgUser", back_populates="org", cascade="all, delete-orphan")
   graphs = relationship("Graph", back_populates="org", cascade="all, delete-orphan")

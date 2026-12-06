@@ -6,11 +6,11 @@ Writers populate both ``artifact_mechanics`` (typed) and ``metadata_``
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   Boolean,
   CheckConstraint,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -18,6 +18,7 @@ from sqlalchemy import (
 )
 from sqlalchemy import text as sqlalchemy_text
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -129,49 +130,55 @@ class Structure(ExtensionsBase):
     ),
   )
 
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String, primary_key=True, default=lambda: generate_prefixed_ulid("struct")
   )
-  name = Column(String, nullable=False)
-  description = Column(String, nullable=True)
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  block_type = Column(String, nullable=False)
+  block_type: Mapped[str] = mapped_column(String, nullable=False)
 
-  taxonomy_id = Column(String, ForeignKey("taxonomies.id"), nullable=False)
+  taxonomy_id: Mapped[str] = mapped_column(
+    String, ForeignKey("taxonomies.id"), nullable=False
+  )
 
   # Set on the blocks that are one entity's own: schedules and
   # reconciliations. NULL is shared by the group (the library, the styles).
-  entity_id = Column(String, nullable=True)
+  entity_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  graph_structure_id = Column(String, nullable=True)
+  graph_structure_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  is_active = Column(Boolean, nullable=False, default=True)
+  is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
   # Seattle Method information-model axes. NULL where a block type declares
   # no default; MAP is NULL for non-hypercube block types.
-  concept_arrangement = Column(String, nullable=True)
-  member_arrangement = Column(String, nullable=True)
+  concept_arrangement: Mapped[str | None] = mapped_column(String, nullable=True)
+  member_arrangement: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # ``ArtifactMechanics`` (models/api/information_block.py) as JSONB.
-  artifact_mechanics = Column(JSONB, nullable=True)
+  artifact_mechanics: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
 
   # Structure-level renderer caveat, e.g. "(in thousands, except per share)";
   # not an XBRL parenthetical, which is fact-level.
-  renderer_note = Column(String, nullable=True)
+  renderer_note: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # References ``structure_templates.id``; deliberately no FK constraint.
-  template_id = Column(String, nullable=True)
+  template_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="system")
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return f"<Structure {self.name} ({self.block_type})>"

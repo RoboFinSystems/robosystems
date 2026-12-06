@@ -4,14 +4,13 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
   BigInteger,
-  Column,
   DateTime,
   ForeignKey,
   Index,
   Integer,
   String,
 )
-from sqlalchemy.orm import Session, backref, relationship
+from sqlalchemy.orm import Mapped, Session, backref, mapped_column, relationship
 
 from robosystems.database import Base
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -29,47 +28,55 @@ class GraphFile(Base):
     Index("idx_graph_files_graph_status", "graph_status"),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("gf"))
-  graph_id = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("gf")
+  )
+  graph_id: Mapped[str] = mapped_column(
     String,
     ForeignKey("graphs.graph_id", ondelete="CASCADE"),
     nullable=False,
     index=True,
   )
-  table_id = Column(
+  table_id: Mapped[str] = mapped_column(
     String,
     ForeignKey("graph_tables.id", ondelete="CASCADE"),
     nullable=False,
     index=True,
   )
 
-  file_name = Column(String, nullable=False)
-  s3_key = Column(String, nullable=False)
-  file_format = Column(String, nullable=False)
+  file_name: Mapped[str] = mapped_column(String, nullable=False)
+  s3_key: Mapped[str] = mapped_column(String, nullable=False)
+  file_format: Mapped[str] = mapped_column(String, nullable=False)
 
-  file_size_bytes = Column(BigInteger, nullable=False)
-  row_count = Column(Integer, nullable=True)
+  file_size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
+  row_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-  upload_status = Column(String, nullable=False, default="pending")
-  upload_method = Column(String, nullable=False)
+  upload_status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
+  upload_method: Mapped[str] = mapped_column(String, nullable=False)
 
   # Incremental ingestion: Multi-layer status tracking
-  duckdb_status = Column(String, nullable=False, default="pending")
-  duckdb_row_count = Column(Integer, nullable=True)
-  duckdb_staged_at = Column(DateTime(timezone=True), nullable=True)
+  duckdb_status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
+  duckdb_row_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+  duckdb_staged_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
 
-  graph_status = Column(String, nullable=False, default="pending")
-  graph_ingested_at = Column(DateTime(timezone=True), nullable=True)
+  graph_status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
+  graph_ingested_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
 
   # Dagster operation ID for tracking async processing (SSE streaming)
-  operation_id = Column(String, nullable=True)
+  operation_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  created_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True),
     default=lambda: datetime.now(UTC),
     nullable=False,
   )
-  uploaded_at = Column(DateTime(timezone=True), nullable=True)
+  uploaded_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
 
   # The FK cascades in the database; without passive_deletes the ORM would
   # null graph_id (NOT NULL) on a Graph delete before the cascade ran.

@@ -5,9 +5,9 @@ import secrets
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from enum import Enum
+from typing import Any
 
 from sqlalchemy import (
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -19,7 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.config.constants import ORG_INVITATION_EXPIRY_DAYS
 from robosystems.database import Model
@@ -55,25 +55,39 @@ class OrgInvitation(Model):
     ),
   )
 
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String,
     primary_key=True,
     default=lambda: generate_prefixed_ulid("orginv"),
   )
-  org_id = Column(String, ForeignKey("orgs.id"), nullable=False, index=True)
-  email = Column(String, nullable=False, index=True)
-  role = Column(SQLEnum(OrgRole), nullable=False, default=OrgRole.MEMBER)
+  org_id: Mapped[str] = mapped_column(
+    String, ForeignKey("orgs.id"), nullable=False, index=True
+  )
+  email: Mapped[str] = mapped_column(String, nullable=False, index=True)
+  role: Mapped[OrgRole] = mapped_column(
+    SQLEnum(OrgRole), nullable=False, default=OrgRole.MEMBER
+  )
   # Reserved for a follow-up: initial per-graph grants applied at acceptance,
   # shaped as [{"graph_id": ..., "role": ...}]. Unused in v1.
-  graph_grants = Column(JSONB, nullable=True)
-  invited_by = Column(String, ForeignKey("users.id"), nullable=False)
-  token_hash = Column(String, nullable=False, unique=True, index=True)
-  status = Column(String(20), nullable=False, default=InvitationStatus.PENDING.value)
-  expires_at = Column(DateTime, nullable=False)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  accepted_at = Column(DateTime, nullable=True)
-  revoked_at = Column(DateTime, nullable=True)
-  accepted_user_id = Column(String, ForeignKey("users.id"), nullable=True)
+  graph_grants: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
+  invited_by: Mapped[str] = mapped_column(
+    String, ForeignKey("users.id"), nullable=False
+  )
+  token_hash: Mapped[str] = mapped_column(
+    String, nullable=False, unique=True, index=True
+  )
+  status: Mapped[str] = mapped_column(
+    String(20), nullable=False, default=InvitationStatus.PENDING.value
+  )
+  expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  accepted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  accepted_user_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("users.id"), nullable=True
+  )
 
   org = relationship("Org")
   invited_by_user = relationship("User", foreign_keys=[invited_by])

@@ -6,11 +6,11 @@ liquidity, the FASB trait axes) live in ``classifications`` +
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   Boolean,
   CheckConstraint,
-  Column,
   DateTime,
   Float,
   ForeignKey,
@@ -19,6 +19,7 @@ from sqlalchemy import (
   String,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -128,64 +129,76 @@ class Element(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("elem"))
-  code = Column(String, nullable=True)
-  name = Column(String, nullable=False)
-  description = Column(String, nullable=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("elem")
+  )
+  code: Mapped[str | None] = mapped_column(String, nullable=True)
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  qname = Column(String, nullable=True)
-  namespace = Column(String, nullable=True)
-  uri = Column(String, nullable=True)
-  balance_type = Column(String, nullable=False, default="debit")
-  period_type = Column(String, nullable=False, default="duration")
-  substitution_group = Column(String, nullable=True)
+  qname: Mapped[str | None] = mapped_column(String, nullable=True)
+  namespace: Mapped[str | None] = mapped_column(String, nullable=True)
+  uri: Mapped[str | None] = mapped_column(String, nullable=True)
+  balance_type: Mapped[str] = mapped_column(String, nullable=False, default="debit")
+  period_type: Mapped[str] = mapped_column(String, nullable=False, default="duration")
+  substitution_group: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  is_abstract = Column(Boolean, nullable=False, default=False)
-  is_monetary = Column(Boolean, nullable=False, default=True)
-  element_type = Column(String, nullable=False, default="concept")
+  is_abstract: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+  is_monetary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+  element_type: Mapped[str] = mapped_column(String, nullable=False, default="concept")
   # Value domain, orthogonal to element_type (the structural role). Open
   # vocabulary: monetary | string | date | boolean | shares | decimal |
   # integer | text_block | ratio | percent | multiple | days. NULL falls back
   # to is_monetary.
-  item_type = Column(String, nullable=True)
+  item_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Parent element; classification hierarchy lives in associations instead.
-  parent_id = Column(String, ForeignKey("elements.id"), nullable=True)
-  depth = Column(Integer, nullable=False, default=0)
-  path = Column(String, nullable=False, default="")
+  parent_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("elements.id"), nullable=True
+  )
+  depth: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+  path: Mapped[str] = mapped_column(String, nullable=False, default="")
 
-  taxonomy_id = Column(String, ForeignKey("taxonomies.id"), nullable=True)
-  source = Column(String, nullable=False, default="native")
+  taxonomy_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("taxonomies.id"), nullable=True
+  )
+  source: Mapped[str] = mapped_column(String, nullable=False, default="native")
 
-  currency = Column(String, nullable=False, default="USD")
+  currency: Mapped[str] = mapped_column(String, nullable=False, default="USD")
 
-  is_active = Column(Boolean, nullable=False, default=True)
-  is_placeholder = Column(Boolean, nullable=False, default=False)
+  is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+  is_placeholder: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-  external_id = Column(String, nullable=True)
-  external_source = Column(String, nullable=True)
+  external_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  external_source: Mapped[str | None] = mapped_column(String, nullable=True)
   # Segregates elements per connection so re-syncing one QB book cannot stomp
   # another's in the same graph. NULL for library and native elements.
-  connection_id = Column(String, nullable=True)
+  connection_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # aliases: alternate spellings and qname variants of the concept.
   # agent_id and embedding (a 1024-dim sentence embedding) are reserved:
   # library rows copy them, but nothing populates or reads them yet.
-  agent_id = Column(String, nullable=True)
-  aliases = Column(ARRAY(String), nullable=False, default=list)
-  embedding = Column(ARRAY(Float), nullable=True)
+  agent_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  aliases: Mapped[list[str]] = mapped_column(
+    ARRAY(String), nullable=False, default=list
+  )
+  embedding: Mapped[list[float] | None] = mapped_column(ARRAY(Float), nullable=True)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
-  version = Column(Integer, nullable=False, default=1)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
+  version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="system")
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return f"<Element {self.qname or self.code} {self.name}>"

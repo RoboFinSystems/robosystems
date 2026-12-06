@@ -343,7 +343,7 @@ async def ensure_shared_subgraph_exists(
         .all()
       )
       next_index = (
-        (existing_subgraphs[0].subgraph_index + 1) if existing_subgraphs else 1
+        ((existing_subgraphs[0].subgraph_index or 0) + 1) if existing_subgraphs else 1
       )
 
       now = datetime.now(UTC)

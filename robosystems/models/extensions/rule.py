@@ -7,6 +7,7 @@ single target column is set; no target means a report-wide rule.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   CheckConstraint,
@@ -18,6 +19,7 @@ from sqlalchemy import (
   Text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -116,39 +118,53 @@ class Rule(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("rule"))
-  taxonomy_id = Column(String, ForeignKey("taxonomies.id"), nullable=False)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("rule")
+  )
+  taxonomy_id: Mapped[str] = mapped_column(
+    String, ForeignKey("taxonomies.id"), nullable=False
+  )
 
-  rule_category = Column(String, nullable=False)
+  rule_category: Mapped[str] = mapped_column(String, nullable=False)
   # Exactly one of these two is set (check_rule_pattern_kind_xor).
-  rule_pattern = Column(String, nullable=True)
-  rule_check_kind = Column(String, nullable=True)
-  rule_expression = Column(Text, nullable=False)
-  rule_message = Column(Text, nullable=True)
-  rule_severity = Column(String, nullable=False, default="error")
-  rule_origin = Column(String, nullable=False, default="native")
+  rule_pattern: Mapped[str | None] = mapped_column(String, nullable=True)
+  rule_check_kind: Mapped[str | None] = mapped_column(String, nullable=True)
+  rule_expression: Mapped[str] = mapped_column(Text, nullable=False)
+  rule_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+  rule_severity: Mapped[str] = mapped_column(String, nullable=False, default="error")
+  rule_origin: Mapped[str] = mapped_column(String, nullable=False, default="native")
 
-  target_kind = Column(String, nullable=True)
-  target_structure_id = Column(String, ForeignKey("structures.id"), nullable=True)
-  target_element_id = Column(String, ForeignKey("elements.id"), nullable=True)
-  target_association_id = Column(String, ForeignKey("associations.id"), nullable=True)
-  target_taxonomy_id = Column(
+  target_kind: Mapped[str | None] = mapped_column(String, nullable=True)
+  target_structure_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("structures.id"), nullable=True
+  )
+  target_element_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("elements.id"), nullable=True
+  )
+  target_association_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("associations.id"), nullable=True
+  )
+  target_taxonomy_id: Mapped[str | None] = mapped_column(
     String,
     ForeignKey("taxonomies.id", use_alter=True, ondelete="SET NULL"),
     nullable=True,
   )
 
-  rule_variables = Column(JSONB, nullable=False, default=list)
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
+  rule_variables: Mapped[Any] = mapped_column(JSONB, nullable=False, default=list)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="system")
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     kind = self.rule_pattern or self.rule_check_kind

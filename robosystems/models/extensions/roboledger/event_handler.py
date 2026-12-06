@@ -7,11 +7,11 @@ these rows when ``create-event-block`` fires with ``apply_handlers=True``.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   Boolean,
   CheckConstraint,
-  Column,
   DateTime,
   Float,
   Index,
@@ -19,6 +19,7 @@ from sqlalchemy import (
   String,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -41,48 +42,52 @@ class EventHandler(ExtensionsBase):
   )
 
   # Identity — ULID prefix "hdl"
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String,
     primary_key=True,
     default=lambda: generate_prefixed_ulid("hdl"),
   )
-  name = Column(String, nullable=False)
-  description = Column(String, nullable=True)
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Match criteria (all AND-joined; null = match anything)
-  event_type = Column(String, nullable=False)
-  event_category = Column(String, nullable=True)
-  match_source = Column(String, nullable=True)
-  match_agent_type = Column(String, nullable=True)
-  match_resource_type = Column(String, nullable=True)
+  event_type: Mapped[str] = mapped_column(String, nullable=False)
+  event_category: Mapped[str | None] = mapped_column(String, nullable=True)
+  match_source: Mapped[str | None] = mapped_column(String, nullable=True)
+  match_agent_type: Mapped[str | None] = mapped_column(String, nullable=True)
+  match_resource_type: Mapped[str | None] = mapped_column(String, nullable=True)
   # Simple JSONPath-like equality map against event.metadata.
   # Accepts both {"foo": "bar"} and {"metadata.foo": "bar"}.
-  match_metadata_expression = Column(JSONB, nullable=True)
+  match_metadata_expression: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
 
   # DSL — shape: {"transactions": [{"entry_template": {"debit": {...}, "credit": {...}}}]}
-  transaction_template = Column(JSONB, nullable=False)
+  transaction_template: Mapped[Any] = mapped_column(JSONB, nullable=False)
 
   # Priority + lifecycle
-  priority = Column(Integer, nullable=False, default=0)
-  is_active = Column(Boolean, nullable=False, default=True)
+  priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+  is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
   # 'hub' = platform-seeded; 'tenant' = customer-defined
-  origin = Column(String, nullable=False, default="tenant")
+  origin: Mapped[str] = mapped_column(String, nullable=False, default="tenant")
 
   # AI provenance — same pattern as MappingAssociation
-  suggested_by = Column(String, nullable=True)
-  confidence = Column(Float, nullable=True)
-  approved_by = Column(String, nullable=True)
-  approved_at = Column(DateTime, nullable=True)
+  suggested_by: Mapped[str | None] = mapped_column(String, nullable=True)
+  confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+  approved_by: Mapped[str | None] = mapped_column(String, nullable=True)
+  approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False)
+  created_by: Mapped[str] = mapped_column(String, nullable=False)
 
   def __repr__(self) -> str:
     return f"<EventHandler {self.id} {self.event_type} {self.name!r}>"

@@ -10,10 +10,10 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
   CheckConstraint,
-  Column,
   DateTime,
   String,
 )
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 
@@ -31,12 +31,16 @@ class ReportingStyleNetwork(ExtensionsBase):
     ),
   )
 
-  reporting_style_id = Column(String, primary_key=True)
-  statement_type = Column(String, primary_key=True)
-  network_id = Column(String, nullable=False)
+  reporting_style_id: Mapped[str] = mapped_column(String, primary_key=True)
+  statement_type: Mapped[str] = mapped_column(String, primary_key=True)
+  network_id: Mapped[str] = mapped_column(String, nullable=False)
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  created_by = Column(String, nullable=False, default="library-seeder")
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  created_by: Mapped[str] = mapped_column(
+    String, nullable=False, default="library-seeder"
+  )
 
   def __repr__(self) -> str:
     return (

@@ -2,9 +2,10 @@
 
 from datetime import UTC, datetime, timedelta
 from enum import Enum
+from typing import Any
 
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, Index, Integer, String
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Base
 from robosystems.logger import get_logger
@@ -32,38 +33,44 @@ class BillingInvoice(Base):
 
   __tablename__ = "billing_invoices"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("binv"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("binv")
+  )
 
-  org_id = Column(String, ForeignKey("orgs.id"), nullable=False)
+  org_id: Mapped[str] = mapped_column(String, ForeignKey("orgs.id"), nullable=False)
 
-  invoice_number = Column(String, unique=True, nullable=False)
+  invoice_number: Mapped[str] = mapped_column(String, unique=True, nullable=False)
 
-  period_start = Column(DateTime, nullable=False)
-  period_end = Column(DateTime, nullable=False)
+  period_start: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+  period_end: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
-  subtotal_cents = Column(Integer, nullable=False)
-  tax_cents = Column(Integer, default=0, nullable=False)
-  discount_cents = Column(Integer, default=0, nullable=False)
-  total_cents = Column(Integer, nullable=False)
+  subtotal_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+  tax_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+  discount_cents: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+  total_cents: Mapped[int] = mapped_column(Integer, nullable=False)
 
-  status = Column(String, default="draft", nullable=False)
+  status: Mapped[str] = mapped_column(String, default="draft", nullable=False)
 
-  stripe_invoice_id = Column(String, unique=True, nullable=True)
+  stripe_invoice_id: Mapped[str | None] = mapped_column(
+    String, unique=True, nullable=True
+  )
 
-  invoice_pdf = Column(String, nullable=True)
-  hosted_invoice_url = Column(String, nullable=True)
-  currency = Column(String, default="usd", nullable=False)
+  invoice_pdf: Mapped[str | None] = mapped_column(String, nullable=True)
+  hosted_invoice_url: Mapped[str | None] = mapped_column(String, nullable=True)
+  currency: Mapped[str] = mapped_column(String, default="usd", nullable=False)
 
-  sent_at = Column(DateTime, nullable=True)
-  due_date = Column(DateTime, nullable=True)
-  paid_at = Column(DateTime, nullable=True)
-  payment_method = Column(String, nullable=True)
-  payment_reference = Column(String, nullable=True)
+  sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  due_date: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  paid_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  payment_method: Mapped[str | None] = mapped_column(String, nullable=True)
+  payment_reference: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  notes = Column(String, nullable=True)
+  notes: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
@@ -282,28 +289,34 @@ class BillingInvoiceLineItem(Base):
 
   __tablename__ = "billing_invoice_line_items"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("bli"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("bli")
+  )
 
-  invoice_id = Column(String, ForeignKey("billing_invoices.id"), nullable=False)
+  invoice_id: Mapped[str] = mapped_column(
+    String, ForeignKey("billing_invoices.id"), nullable=False
+  )
 
-  subscription_id = Column(
+  subscription_id: Mapped[str | None] = mapped_column(
     String, ForeignKey("billing_subscriptions.id"), nullable=True
   )
 
-  resource_type = Column(String, nullable=False)
-  resource_id = Column(String, nullable=False)
-  description = Column(String, nullable=False)
+  resource_type: Mapped[str] = mapped_column(String, nullable=False)
+  resource_id: Mapped[str] = mapped_column(String, nullable=False)
+  description: Mapped[str] = mapped_column(String, nullable=False)
 
-  quantity = Column(Integer, default=1, nullable=False)
-  unit_price_cents = Column(Integer, nullable=False)
-  amount_cents = Column(Integer, nullable=False)
+  quantity: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+  unit_price_cents: Mapped[int] = mapped_column(Integer, nullable=False)
+  amount_cents: Mapped[int] = mapped_column(Integer, nullable=False)
 
-  period_start = Column(DateTime, nullable=False)
-  period_end = Column(DateTime, nullable=False)
+  period_start: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+  period_end: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
-  line_metadata = Column(JSON, nullable=True)
+  line_metadata: Mapped[Any | None] = mapped_column(JSON, nullable=True)
 
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
 
   invoice = relationship("BillingInvoice", back_populates="line_items")
 

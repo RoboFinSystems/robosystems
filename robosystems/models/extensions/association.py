@@ -2,10 +2,10 @@
 and mappings between taxonomies (CoA → GAAP)."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   CheckConstraint,
-  Column,
   DateTime,
   Float,
   ForeignKey,
@@ -14,6 +14,7 @@ from sqlalchemy import (
   UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -62,34 +63,48 @@ class Association(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("assoc"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("assoc")
+  )
 
-  structure_id = Column(String, ForeignKey("structures.id"), nullable=False)
+  structure_id: Mapped[str] = mapped_column(
+    String, ForeignKey("structures.id"), nullable=False
+  )
 
-  from_element_id = Column(String, ForeignKey("elements.id"), nullable=False)
-  to_element_id = Column(String, ForeignKey("elements.id"), nullable=False)
+  from_element_id: Mapped[str] = mapped_column(
+    String, ForeignKey("elements.id"), nullable=False
+  )
+  to_element_id: Mapped[str] = mapped_column(
+    String, ForeignKey("elements.id"), nullable=False
+  )
 
-  association_type = Column(String, nullable=False, default="presentation")
-  arcrole = Column(String, nullable=True)
-  order_value = Column(Float, nullable=True, default=0)
-  weight = Column(Float, nullable=True)
+  association_type: Mapped[str] = mapped_column(
+    String, nullable=False, default="presentation"
+  )
+  arcrole: Mapped[str | None] = mapped_column(String, nullable=True)
+  order_value: Mapped[float | None] = mapped_column(Float, nullable=True, default=0)
+  weight: Mapped[float | None] = mapped_column(Float, nullable=True)
 
   # AI provenance, for mapping associations.
-  confidence = Column(Float, nullable=True)
-  suggested_by = Column(String, nullable=True)
-  approved_by = Column(String, nullable=True)
-  approved_at = Column(DateTime, nullable=True)
+  confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+  suggested_by: Mapped[str | None] = mapped_column(String, nullable=True)
+  approved_by: Mapped[str | None] = mapped_column(String, nullable=True)
+  approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="system")
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return f"<Association {self.from_element_id} → {self.to_element_id} ({self.association_type})>"
