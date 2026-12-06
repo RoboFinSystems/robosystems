@@ -237,42 +237,257 @@ rs:standardLabel a rdf:Property ;
   rdfs:subPropertyOf rdfs:label ;
   rdfs:seeAlso <http://www.xbrl.org/2003/role/label> .
 
-rs:terseLabel a rdf:Property ; rdfs:label "terse label" ; rdfs:comment "The element's label in the XBRL terseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/terseLabel> .
-rs:verboseLabel a rdf:Property ; rdfs:label "verbose label" ; rdfs:comment "The element's label in the XBRL verboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/verboseLabel> .
-rs:totalLabel a rdf:Property ; rdfs:label "total label" ; rdfs:comment "The element's label in the XBRL totalLabel role, used where it stands as a total." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/totalLabel> .
-rs:netLabel a rdf:Property ; rdfs:label "net label" ; rdfs:comment "The element's label in the XBRL netLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/netLabel> .
-rs:periodStartLabel a rdf:Property ; rdfs:label "period start label" ; rdfs:comment "The element's label in the XBRL periodStartLabel role: the opening balance of a roll forward." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/periodStartLabel> .
-rs:periodEndLabel a rdf:Property ; rdfs:label "period end label" ; rdfs:comment "The element's label in the XBRL periodEndLabel role: the closing balance of a roll forward." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/periodEndLabel> .
-rs:negatedLabel a rdf:Property ; rdfs:label "negated label" ; rdfs:comment "The element's label in the negatedLabel role: the wording used where the value is shown with its sign reversed." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedLabel> .
-rs:negatedTerseLabel a rdf:Property ; rdfs:label "negated terse label" ; rdfs:comment "The element's label in the negatedTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedTerseLabel> .
-rs:negatedTotalLabel a rdf:Property ; rdfs:label "negated total label" ; rdfs:comment "The element's label in the negatedTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedTotalLabel> .
-rs:negatedNetLabel a rdf:Property ; rdfs:label "negated net label" ; rdfs:comment "The element's label in the negatedNetLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedNetLabel> .
-rs:negatedPeriodStartLabel a rdf:Property ; rdfs:label "negated period start label" ; rdfs:comment "The element's label in the negatedPeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedPeriodStartLabel> .
-rs:negatedPeriodEndLabel a rdf:Property ; rdfs:label "negated period end label" ; rdfs:comment "The element's label in the negatedPeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedPeriodEndLabel> .
-rs:positiveLabel a rdf:Property ; rdfs:label "positive label" ; rdfs:comment "The element's label in the XBRL positiveLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveLabel> .
-rs:positiveTerseLabel a rdf:Property ; rdfs:label "positive terse label" ; rdfs:comment "The element's label in the XBRL positiveTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveTerseLabel> .
-rs:positiveVerboseLabel a rdf:Property ; rdfs:label "positive verbose label" ; rdfs:comment "The element's label in the XBRL positiveVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveVerboseLabel> .
-rs:positivePeriodStartLabel a rdf:Property ; rdfs:label "positive period start label" ; rdfs:comment "The element's label in the positivePeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodStartLabel> .
-rs:positivePeriodStartTotalLabel a rdf:Property ; rdfs:label "positive period start total label" ; rdfs:comment "The element's label in the positivePeriodStartTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodStartTotalLabel> .
-rs:positivePeriodEndLabel a rdf:Property ; rdfs:label "positive period end label" ; rdfs:comment "The element's label in the positivePeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodEndLabel> .
-rs:positivePeriodEndTotalLabel a rdf:Property ; rdfs:label "positive period end total label" ; rdfs:comment "The element's label in the positivePeriodEndTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodEndTotalLabel> .
-rs:negativeLabel a rdf:Property ; rdfs:label "negative label" ; rdfs:comment "The element's label in the XBRL negativeLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeLabel> .
-rs:negativeTerseLabel a rdf:Property ; rdfs:label "negative terse label" ; rdfs:comment "The element's label in the XBRL negativeTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeTerseLabel> .
-rs:negativeVerboseLabel a rdf:Property ; rdfs:label "negative verbose label" ; rdfs:comment "The element's label in the XBRL negativeVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeVerboseLabel> .
-rs:negativePeriodStartLabel a rdf:Property ; rdfs:label "negative period start label" ; rdfs:comment "The element's label in the negativePeriodStartLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodStartLabel> .
-rs:negativePeriodStartTotalLabel a rdf:Property ; rdfs:label "negative period start total label" ; rdfs:comment "The element's label in the negativePeriodStartTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodStartTotalLabel> .
-rs:negativePeriodEndLabel a rdf:Property ; rdfs:label "negative period end label" ; rdfs:comment "The element's label in the negativePeriodEndLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodEndLabel> .
-rs:negativePeriodEndTotalLabel a rdf:Property ; rdfs:label "negative period end total label" ; rdfs:comment "The element's label in the negativePeriodEndTotalLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodEndTotalLabel> .
-rs:zeroLabel a rdf:Property ; rdfs:label "zero label" ; rdfs:comment "The element's label in the XBRL zeroLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroLabel> .
-rs:zeroTerseLabel a rdf:Property ; rdfs:label "zero terse label" ; rdfs:comment "The element's label in the XBRL zeroTerseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroTerseLabel> .
-rs:zeroVerboseLabel a rdf:Property ; rdfs:label "zero verbose label" ; rdfs:comment "The element's label in the XBRL zeroVerboseLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroVerboseLabel> .
-rs:restatedLabel a rdf:Property ; rdfs:label "restated label" ; rdfs:comment "The element's label in the XBRL restatedLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2006/role/restatedLabel> .
-rs:deprecatedLabel a rdf:Property ; rdfs:label "deprecated label" ; rdfs:comment "The element's label in the deprecatedLabel role." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/deprecatedLabel> .
-rs:deprecatedDateLabel a rdf:Property ; rdfs:label "deprecated date label" ; rdfs:comment "The element's label in the deprecatedDateLabel role: the date the taxonomy deprecated it." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://www.xbrl.org/2009/role/deprecatedDateLabel> .
-rs:negated a rdf:Property ; rdfs:label "negated" ; rdfs:comment "The element's label in the older US role named negated, which later taxonomies call negatedLabel." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negated> .
-rs:negatedTotal a rdf:Property ; rdfs:label "negated total" ; rdfs:comment "The element's label in the older US role named negatedTotal." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedTotal> .
-rs:negatedPeriodStart a rdf:Property ; rdfs:label "negated period start" ; rdfs:comment "The element's label in the older US role named negatedPeriodStart." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedPeriodStart> .
-rs:negatedPeriodEnd a rdf:Property ; rdfs:label "negated period end" ; rdfs:comment "The element's label in the older US role named negatedPeriodEnd." ; rdfs:domain rs:Element ; rdfs:range rdf:langString ; rdfs:subPropertyOf rdfs:label ; rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedPeriodEnd> .
+rs:terseLabel a rdf:Property ;
+  rdfs:label "terse label" ;
+  rdfs:comment "The element's label in the XBRL terseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/terseLabel> .
+
+rs:verboseLabel a rdf:Property ;
+  rdfs:label "verbose label" ;
+  rdfs:comment "The element's label in the XBRL verboseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/verboseLabel> .
+
+rs:totalLabel a rdf:Property ;
+  rdfs:label "total label" ;
+  rdfs:comment "The element's label in the XBRL totalLabel role, used where it stands as a total." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/totalLabel> .
+
+rs:netLabel a rdf:Property ;
+  rdfs:label "net label" ;
+  rdfs:comment "The element's label in the XBRL netLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/netLabel> .
+
+rs:periodStartLabel a rdf:Property ;
+  rdfs:label "period start label" ;
+  rdfs:comment "The element's label in the XBRL periodStartLabel role: the opening balance of a roll forward." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/periodStartLabel> .
+
+rs:periodEndLabel a rdf:Property ;
+  rdfs:label "period end label" ;
+  rdfs:comment "The element's label in the XBRL periodEndLabel role: the closing balance of a roll forward." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/periodEndLabel> .
+
+rs:negatedLabel a rdf:Property ;
+  rdfs:label "negated label" ;
+  rdfs:comment "The element's label in the negatedLabel role: the wording used where the value is shown with its sign reversed." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedLabel> .
+
+rs:negatedTerseLabel a rdf:Property ;
+  rdfs:label "negated terse label" ;
+  rdfs:comment "The element's label in the negatedTerseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedTerseLabel> .
+
+rs:negatedTotalLabel a rdf:Property ;
+  rdfs:label "negated total label" ;
+  rdfs:comment "The element's label in the negatedTotalLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedTotalLabel> .
+
+rs:negatedNetLabel a rdf:Property ;
+  rdfs:label "negated net label" ;
+  rdfs:comment "The element's label in the negatedNetLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedNetLabel> .
+
+rs:negatedPeriodStartLabel a rdf:Property ;
+  rdfs:label "negated period start label" ;
+  rdfs:comment "The element's label in the negatedPeriodStartLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedPeriodStartLabel> .
+
+rs:negatedPeriodEndLabel a rdf:Property ;
+  rdfs:label "negated period end label" ;
+  rdfs:comment "The element's label in the negatedPeriodEndLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negatedPeriodEndLabel> .
+
+rs:positiveLabel a rdf:Property ;
+  rdfs:label "positive label" ;
+  rdfs:comment "The element's label in the XBRL positiveLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveLabel> .
+
+rs:positiveTerseLabel a rdf:Property ;
+  rdfs:label "positive terse label" ;
+  rdfs:comment "The element's label in the XBRL positiveTerseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveTerseLabel> .
+
+rs:positiveVerboseLabel a rdf:Property ;
+  rdfs:label "positive verbose label" ;
+  rdfs:comment "The element's label in the XBRL positiveVerboseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/positiveVerboseLabel> .
+
+rs:positivePeriodStartLabel a rdf:Property ;
+  rdfs:label "positive period start label" ;
+  rdfs:comment "The element's label in the positivePeriodStartLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodStartLabel> .
+
+rs:positivePeriodStartTotalLabel a rdf:Property ;
+  rdfs:label "positive period start total label" ;
+  rdfs:comment "The element's label in the positivePeriodStartTotalLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodStartTotalLabel> .
+
+rs:positivePeriodEndLabel a rdf:Property ;
+  rdfs:label "positive period end label" ;
+  rdfs:comment "The element's label in the positivePeriodEndLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodEndLabel> .
+
+rs:positivePeriodEndTotalLabel a rdf:Property ;
+  rdfs:label "positive period end total label" ;
+  rdfs:comment "The element's label in the positivePeriodEndTotalLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/positivePeriodEndTotalLabel> .
+
+rs:negativeLabel a rdf:Property ;
+  rdfs:label "negative label" ;
+  rdfs:comment "The element's label in the XBRL negativeLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeLabel> .
+
+rs:negativeTerseLabel a rdf:Property ;
+  rdfs:label "negative terse label" ;
+  rdfs:comment "The element's label in the XBRL negativeTerseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeTerseLabel> .
+
+rs:negativeVerboseLabel a rdf:Property ;
+  rdfs:label "negative verbose label" ;
+  rdfs:comment "The element's label in the XBRL negativeVerboseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/negativeVerboseLabel> .
+
+rs:negativePeriodStartLabel a rdf:Property ;
+  rdfs:label "negative period start label" ;
+  rdfs:comment "The element's label in the negativePeriodStartLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodStartLabel> .
+
+rs:negativePeriodStartTotalLabel a rdf:Property ;
+  rdfs:label "negative period start total label" ;
+  rdfs:comment "The element's label in the negativePeriodStartTotalLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodStartTotalLabel> .
+
+rs:negativePeriodEndLabel a rdf:Property ;
+  rdfs:label "negative period end label" ;
+  rdfs:comment "The element's label in the negativePeriodEndLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodEndLabel> .
+
+rs:negativePeriodEndTotalLabel a rdf:Property ;
+  rdfs:label "negative period end total label" ;
+  rdfs:comment "The element's label in the negativePeriodEndTotalLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/negativePeriodEndTotalLabel> .
+
+rs:zeroLabel a rdf:Property ;
+  rdfs:label "zero label" ;
+  rdfs:comment "The element's label in the XBRL zeroLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroLabel> .
+
+rs:zeroTerseLabel a rdf:Property ;
+  rdfs:label "zero terse label" ;
+  rdfs:comment "The element's label in the XBRL zeroTerseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroTerseLabel> .
+
+rs:zeroVerboseLabel a rdf:Property ;
+  rdfs:label "zero verbose label" ;
+  rdfs:comment "The element's label in the XBRL zeroVerboseLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2003/role/zeroVerboseLabel> .
+
+rs:restatedLabel a rdf:Property ;
+  rdfs:label "restated label" ;
+  rdfs:comment "The element's label in the XBRL restatedLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2006/role/restatedLabel> .
+
+rs:deprecatedLabel a rdf:Property ;
+  rdfs:label "deprecated label" ;
+  rdfs:comment "The element's label in the deprecatedLabel role." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/deprecatedLabel> .
+
+rs:deprecatedDateLabel a rdf:Property ;
+  rdfs:label "deprecated date label" ;
+  rdfs:comment "The element's label in the deprecatedDateLabel role: the date the taxonomy deprecated it." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://www.xbrl.org/2009/role/deprecatedDateLabel> .
+
+rs:negated a rdf:Property ;
+  rdfs:label "negated" ;
+  rdfs:comment "The element's label in the older US role named negated, which later taxonomies call negatedLabel." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negated> .
+
+rs:negatedTotal a rdf:Property ;
+  rdfs:label "negated total" ;
+  rdfs:comment "The element's label in the older US role named negatedTotal." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedTotal> .
+
+rs:negatedPeriodStart a rdf:Property ;
+  rdfs:label "negated period start" ;
+  rdfs:comment "The element's label in the older US role named negatedPeriodStart." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedPeriodStart> .
+
+rs:negatedPeriodEnd a rdf:Property ;
+  rdfs:label "negated period end" ;
+  rdfs:comment "The element's label in the older US role named negatedPeriodEnd." ;
+  rdfs:domain rs:Element ; rdfs:range rdf:langString ;
+  rdfs:subPropertyOf rdfs:label ;
+  rdfs:seeAlso <http://xbrl.us/us-gaap/role/label/negatedPeriodEnd> .
 
 
 #################################################################
