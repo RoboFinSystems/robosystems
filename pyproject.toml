@@ -276,3 +276,14 @@ reportOptionalMemberAccess = "none"
 reportReturnType = "none"
 reportCallIssue = "none"
 reportMissingImports = "none"
+
+[tool.coverage.run]
+source = ["robosystems"]
+omit = ["robosystems/adapters/sec/arelle/*"]
+
+[tool.coverage.report]
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+  "if __name__ == .__main__.:",
+]
