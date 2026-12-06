@@ -4,6 +4,11 @@
 @prefix xlink:  <http://www.w3.org/1999/xlink#> .
 @prefix link:   <http://www.xbrl.org/2003/linkbase#> .
 @prefix xsd:    <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs:   <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:    <http://www.w3.org/2002/07/owl#> .
+@prefix skos:   <http://www.w3.org/2004/02/skos/core#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix prov:   <http://www.w3.org/ns/prov#> .
 
 #################################################################
 # SHACL shapes for the rs: vocabulary outside a holon: a framework
@@ -16,6 +21,12 @@
 # the ontology no longer declares it, and robosystems' vocabulary
 # test fails any package, context or shape that uses an undeclared
 # term.
+#
+# A shape is also where a class says which terms it takes from another
+# vocabulary: a period's dates are xbrli:, an arc's ends are xlink:. Each
+# such path carries an sh:description, and the vocabulary pages list it on
+# the class's page beside the rs: properties. The last part of this file
+# holds the classes that have no other shape here.
 #
 # One file, two homes: robosystems frameworks/ontology/v1/shapes.ttl
 # is the source; xbrlkit _vendor/ontology/v1/shapes.ttl is a verbatim
@@ -45,7 +56,16 @@ rs:FactShape a sh:NodeShape ;
     sh:path rs:stringValue ; sh:maxCount 1 ;
     sh:message "rs:Fact may carry at most one rs:stringValue (non-numeric value)." ] ;
   sh:property [
-    sh:path rs:factType ; sh:maxCount 1 ] .
+    sh:path rs:factType ; sh:maxCount 1 ] ;
+  sh:property [
+    sh:path prov:wasDerivedFrom ;
+    sh:description "The contributions the fact was summed from, in the holon's #lineage graph." ] ;
+  sh:property [
+    sh:path prov:hadPrimarySource ;
+    sh:description "The document the fact was read from." ] ;
+  sh:property [
+    sh:path prov:wasAttributedTo ;
+    sh:description "Who stated the fact." ] .
 
 # -- Positive: a Dimension carries its axis (+ explicit member or typed value) --
 rs:DimensionShape a sh:NodeShape ;
@@ -68,24 +88,32 @@ rs:AssociationShape a sh:NodeShape ;
   sh:targetClass rs:Association ;
   sh:property [
     sh:path xlink:from ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+    sh:description "The element the arc starts at." ;
     sh:message "rs:Association must have exactly one xlink:from (IRI)." ] ;
   sh:property [
     sh:path xlink:to ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+    sh:description "The element the arc ends at." ;
     sh:message "rs:Association must have exactly one xlink:to (IRI)." ] ;
   sh:property [
     sh:path rs:associationType ; sh:minCount 1 ; sh:maxCount 1 ;
     sh:message "rs:Association must declare exactly one rs:associationType." ] ;
   sh:property [
     sh:path xlink:arcrole ; sh:maxCount 1 ;
+    sh:description "The XBRL arc role, such as summation-item or parent-child." ;
     sh:message "rs:Association may carry at most one xlink:arcrole (rs-native types like 'derivation' have none)." ] ;
   # weight/order are numeric, at most one each. The XSD subtype is left
   # unpinned: JSON-LD coerces JSON floats to ill-typed xsd:decimal literals
   # (float value + decimal datatype), which a strict sh:datatype would reject
   # — the producer guarantees they're numbers; the loader reads float().
   sh:property [
-    sh:path link:weight ; sh:maxCount 1 ] ;
+    sh:path xlink:role ;
+    sh:description "The extended link role: the network the arc belongs to." ] ;
   sh:property [
-    sh:path link:order ; sh:maxCount 1 ] .
+    sh:path link:weight ; sh:maxCount 1 ;
+    sh:description "The weight of a calculation arc: 1 adds the child to its parent, -1 subtracts it." ] ;
+  sh:property [
+    sh:path link:order ; sh:maxCount 1 ;
+    sh:description "The arc's place among its siblings." ] .
 
 # ── Negative: ban XBRL context syntax (the collapse is enforced) ──
 rs:NoXbrlContextShape a sh:NodeShape ;
@@ -93,3 +121,98 @@ rs:NoXbrlContextShape a sh:NodeShape ;
   sh:property [
     sh:path xbrli:contextRef ; sh:maxCount 0 ;
     sh:message "xbrli:contextRef is XBRL syntax — facts carry rs:period/entity/unit directly. Derive contexts in the XBRL encoder only." ] .
+
+# ── What the other classes take from another vocabulary ──
+# Not a check a package can fail on its own account: a package carries no
+# period, unit or ledger node, and the holon's fuller shapes (in xbrlkit)
+# hold each of these where it appears. Stated here so the published shapes
+# say, class by class, which terms are not rs:.
+rs:ElementShape a sh:NodeShape ;
+  sh:targetClass rs:Element ;
+  sh:property [
+    sh:path xbrli:balance ; sh:maxCount 1 ;
+    sh:description "Debit or credit: the side the element's value normally sits on." ] ;
+  sh:property [
+    sh:path xbrli:periodType ; sh:maxCount 1 ;
+    sh:description "Instant or duration: whether the element is measured at a date or over a span." ] ;
+  sh:property [
+    sh:path skos:prefLabel ;
+    sh:description "The label a reader is shown." ] ;
+  sh:property [
+    sh:path skos:altLabel ;
+    sh:description "A label under an XBRL role the vocabulary has no term for." ] ;
+  sh:property [
+    sh:path rdfs:label ;
+    sh:description "The element's standard label, as a framework package writes it." ] ;
+  sh:property [
+    sh:path rdfs:comment ;
+    sh:description "The element's documentation." ] ;
+  sh:property [
+    sh:path dcterms:references ;
+    sh:description "The authoritative references behind the element, such as a codification paragraph." ] ;
+  sh:property [
+    sh:path owl:equivalentClass ;
+    sh:description "A concept in another framework that means the same." ] .
+
+rs:PeriodShape a sh:NodeShape ;
+  sh:targetClass rs:Period ;
+  sh:property [
+    sh:path xbrli:periodType ; sh:maxCount 1 ;
+    sh:description "Instant, duration or forever: which kind of period this is." ] ;
+  sh:property [
+    sh:path xbrli:instant ; sh:maxCount 1 ;
+    sh:description "The date of an instant period." ] ;
+  sh:property [
+    sh:path xbrli:startDate ; sh:maxCount 1 ;
+    sh:description "The first day of a duration." ] ;
+  sh:property [
+    sh:path xbrli:endDate ; sh:maxCount 1 ;
+    sh:description "The last day of a duration." ] .
+
+rs:UnitShape a sh:NodeShape ;
+  sh:targetClass rs:Unit ;
+  sh:property [
+    sh:path xbrli:measure ; sh:maxCount 1 ;
+    sh:description "What the unit measures in, such as iso4217:USD or xbrli:shares." ] .
+
+rs:AccountShape a sh:NodeShape ;
+  sh:targetClass rs:Account ;
+  sh:property [
+    sh:path xbrli:balance ; sh:maxCount 1 ;
+    sh:description "Debit or credit: the account's normal balance." ] ;
+  sh:property [
+    sh:path xbrli:periodType ; sh:maxCount 1 ;
+    sh:description "Instant or duration: a balance sheet account or an income statement one." ] ;
+  sh:property [
+    sh:path skos:prefLabel ;
+    sh:description "The account's name." ] .
+
+rs:ContributionShape a sh:NodeShape ;
+  sh:targetClass rs:Contribution ;
+  sh:property [
+    sh:path prov:hadMember ;
+    sh:description "The ledger lines the contribution stands for." ] .
+
+rs:LineItemShape a sh:NodeShape ;
+  sh:targetClass rs:LineItem ;
+  sh:property [
+    sh:path prov:wasGeneratedBy ;
+    sh:description "The event that produced the ledger line." ] .
+
+rs:EntryShape a sh:NodeShape ;
+  sh:targetClass rs:Entry ;
+  sh:property [
+    sh:path prov:wasGeneratedBy ;
+    sh:description "The event that produced the entry." ] .
+
+rs:TransactionShape a sh:NodeShape ;
+  sh:targetClass rs:Transaction ;
+  sh:property [
+    sh:path prov:wasGeneratedBy ;
+    sh:description "The event that produced the transaction." ] .
+
+rs:EventShape a sh:NodeShape ;
+  sh:targetClass rs:Event ;
+  sh:property [
+    sh:path prov:wasAssociatedWith ;
+    sh:description "The agent the event involved." ] .

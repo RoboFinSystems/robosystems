@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from functools import cache
 from pathlib import Path
 
@@ -83,6 +84,75 @@ def test_a_term_names_what_it_stands_for_outside_the_vocabulary() -> None:
     "http://xbrlsite.com/seattlemethod/objects/12.InformationObjects.pdf"
   ]
   assert _record("vocab/calendarYear.json")["see_also"] == []
+
+
+def test_a_class_lists_what_it_carries_from_another_vocabulary() -> None:
+  """A period's dates are XBRL's own terms, so its rs: properties are not all
+  it carries: the record names the rest, in the order shapes.ttl lists them."""
+  period = _record("vocab/Period.json")
+  assert [t["qname"] for t in period["other_properties"]] == [
+    "xbrli:periodType",
+    "xbrli:instant",
+    "xbrli:startDate",
+    "xbrli:endDate",
+  ]
+  instant = period["other_properties"][1]
+  assert instant["iri"] == "http://www.xbrl.org/2003/instance#instant"
+  assert instant["note"]
+  association = _record("vocab/Association.json")
+  assert [t["qname"] for t in association["other_properties"]][:2] == [
+    "xlink:from",
+    "xlink:to",
+  ]
+  # An rs: path is a property of the vocabulary and is listed as one.
+  assert all(
+    not t["qname"].startswith("rs:")
+    for term in _build().terms
+    if term["kind"] == "class"
+    for t in _record(f"vocab/{term['name']}.json")["other_properties"]
+  )
+  assert _record("vocab/element.json")["other_properties"] == []
+
+
+def test_the_index_lists_every_term_from_another_vocabulary_once() -> None:
+  other = pv.catalog(_build(), ASSET_BASE)["vocabulary"]["other_terms"]
+  names = [t["qname"] for t in other]
+  assert len(names) == len(set(names))
+  by_name = {t["qname"]: t for t in other}
+  assert by_name["xbrli:periodType"]["used_on"] == ["Account", "Element", "Period"]
+  assert by_name["prov:wasGeneratedBy"]["used_on"] == [
+    "Entry",
+    "LineItem",
+    "Transaction",
+  ]
+  # The negative shape's path is a term no document may use.
+  assert "xbrli:contextRef" not in by_name
+
+
+def test_the_ontology_names_the_same_terms_from_other_vocabularies() -> None:
+  """ontology.ttl closes with the list of terms it leaves to their own
+  standards; shapes.ttl says which class carries each. One list, two files."""
+  text = (FRAMEWORKS / "ontology" / "v1" / "ontology.ttl").read_text()
+  block = text[text.index("# Terms from other vocabularies") :]
+  listed = set(
+    re.findall(r"\b(?:xbrli|xlink|link|owl|skos|rdfs|dcterms|prov):\w+", block)
+  )
+  shaped = {t["qname"] for t in _build().other_terms}
+  assert listed == shaped
+
+
+def test_a_term_from_another_vocabulary_must_say_what_it_holds() -> None:
+  build = pv.Build()
+  shapes = """
+    @prefix sh: <http://www.w3.org/ns/shacl#> .
+    @prefix rs: <https://robosystems.ai/vocab/> .
+    @prefix xbrli: <http://www.xbrl.org/2003/instance#> .
+    rs:UnitShape a sh:NodeShape ;
+      sh:targetClass rs:Unit ;
+      sh:property [ sh:path xbrli:measure ; sh:maxCount 1 ] .
+  """
+  assert pv._other_terms(shapes, build) == ({}, [])
+  assert any("xbrli:measure on rs:Unit" in e for e in build.errors)
 
 
 def test_terms_keep_the_order_they_are_declared_in() -> None:

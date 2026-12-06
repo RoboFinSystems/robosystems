@@ -1097,9 +1097,11 @@ rs:parentEntity a rdf:Property ;
 
 #################################################################
 # Terms from other vocabularies the documents use in place of an rs:
-# term. Not declared here; each is defined by its own standard.
+# term. Not declared here; each is defined by its own standard. Which
+# class carries which is in shapes.ttl, and a test holds this list to it.
 #
-#   xbrli:balance, xbrli:periodType     an element's or account's balance and period type
+#   xbrli:balance, xbrli:periodType     an element's or account's balance and period type,
+#                                       and the kind of period a period is
 #   xbrli:instant, xbrli:startDate,
 #   xbrli:endDate                       a period's dates
 #   xbrli:measure                       a unit's measure
