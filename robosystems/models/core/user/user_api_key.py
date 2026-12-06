@@ -6,9 +6,9 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import bcrypt
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.logger import logger
@@ -24,25 +24,37 @@ class UserAPIKey(Model):
   # bcrypt cost (~250ms at 12); a class constant so tests can patch it down.
   BCRYPT_ROUNDS = 12
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("uak"))
-  user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
-  name = Column(String, nullable=False)
-  key_hash = Column(String, nullable=False, unique=True, index=True)  # bcrypt
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("uak")
+  )
+  user_id: Mapped[str] = mapped_column(
+    String, ForeignKey("users.id"), nullable=False, index=True
+  )
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  key_hash: Mapped[str] = mapped_column(
+    String, nullable=False, unique=True, index=True
+  )  # bcrypt
   # SHA-256 of the plaintext: the validation cache key, stored so the entry
   # can be invalidated without the plaintext. NULL until the key is first
   # validated (the only place plaintext is available to backfill it).
-  key_fingerprint = Column(String(64), nullable=True, unique=True, index=True)
-  prefix = Column(String, nullable=False, index=True)  # first 8 chars
+  key_fingerprint: Mapped[str | None] = mapped_column(
+    String(64), nullable=True, unique=True, index=True
+  )
+  prefix: Mapped[str] = mapped_column(
+    String, nullable=False, index=True
+  )  # first 8 chars
   # NULL = account-wide; otherwise restricted to this graph and its
   # subgraphs. Only scoped keys are accepted via the MCP URL query parameter,
   # and they are rejected on endpoints with no graph context.
-  graph_id = Column(String, nullable=True, index=True)
-  is_active = Column(Boolean, default=True, nullable=False)
-  description = Column(Text, nullable=True)
-  last_used_at = Column(DateTime, nullable=True)
-  expires_at = Column(DateTime, nullable=True)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  graph_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+  is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+  description: Mapped[str | None] = mapped_column(Text, nullable=True)
+  last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

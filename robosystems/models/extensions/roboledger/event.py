@@ -5,13 +5,13 @@ with voided and superseded as terminal off-ramps. GL transactions and entries
 link back via ``triggered_by_event_id``.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import (
   BigInteger,
   Boolean,
   CheckConstraint,
-  Column,
   Date,
   DateTime,
   ForeignKey,
@@ -20,6 +20,7 @@ from sqlalchemy import (
   text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -139,71 +140,79 @@ class Event(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("evt"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("evt")
+  )
 
   # The entity the event happened to. Its GL rows inherit it.
-  entity_id = Column(String, nullable=False)
+  entity_id: Mapped[str] = mapped_column(String, nullable=False)
 
-  event_type = Column(String, nullable=False)
-  event_category = Column(String, nullable=False)
+  event_type: Mapped[str] = mapped_column(String, nullable=False)
+  event_category: Mapped[str] = mapped_column(String, nullable=False)
   # economic    — a resource flows (REA economic event); drives the GL.
   # support     — controls, approvals, reconciliations, inquiries; non-posting.
   # operational — neither: a lead, a lifecycle change, a schedule set up.
   #               Filing these as economic would assert a resource flow.
-  event_class = Column(String, nullable=False, default="economic")
+  event_class: Mapped[str] = mapped_column(String, nullable=False, default="economic")
 
-  event_action = Column(String, nullable=True)
+  event_action: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  agent_id = Column(
+  agent_id: Mapped[str | None] = mapped_column(
     String, ForeignKey("agents.id", name="fk_events_agent_id"), nullable=True
   )
-  resource_type = Column(String, nullable=True)
-  resource_element_id = Column(String, nullable=True)
+  resource_type: Mapped[str | None] = mapped_column(String, nullable=True)
+  resource_element_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  occurred_at = Column(DateTime, nullable=False)
-  effective_at = Column(DateTime, nullable=True)
+  occurred_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+  effective_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
   # When an obligation (an invoice issued, a bill received) falls due: what
   # the aged receivables and payables bucket on. Null on everything else.
-  due_date = Column(Date, nullable=True)
+  due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
-  status = Column(String, nullable=False, default="captured")
+  status: Mapped[str] = mapped_column(String, nullable=False, default="captured")
 
-  source = Column(String, nullable=False)
-  external_id = Column(String, nullable=True)
-  external_url = Column(String, nullable=True)
+  source: Mapped[str] = mapped_column(String, nullable=False)
+  external_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  external_url: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Self-references below are application-validated, with no FK constraint.
   # Correction chain.
-  replaced_by_event_id = Column(String, nullable=True)
-  replaces_event_id = Column(String, nullable=True)
+  replaced_by_event_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  replaces_event_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # REA duality: the event that scheduled this one (e.g. a depreciation entry
   # pointing at asset_acquired), and the obligation this one settles (e.g.
   # cash_received pointing at sale_invoiced).
-  obligated_by_event_id = Column(String, nullable=True)
-  discharges_event_id = Column(String, nullable=True)
+  obligated_by_event_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  discharges_event_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # The stored document the event rests on (an invoice, a vendor bill, a
   # receipt, a statement), by its platform `documents` id. Across databases,
   # so checked on write instead of by a foreign key, and a document a live
   # event names cannot be deleted. A column, not metadata: a source sync owns
   # metadata and would drop it.
-  document_id = Column(String, nullable=True)
+  document_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  amount = Column(BigInteger, nullable=True)  # signed cents
-  currency = Column(String, nullable=False, default="USD")
+  amount: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # signed cents
+  currency: Mapped[str] = mapped_column(String, nullable=False, default="USD")
 
-  description = Column(String, nullable=True)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
 
   # Set when a re-sync finds a changed payload for a committed/fulfilled
   # event; the live metadata stays immutable and the incoming payload is
   # stashed at metadata_['drift_payload'].
-  payload_drift = Column(Boolean, nullable=False, default=False, server_default="false")
+  payload_drift: Mapped[bool] = mapped_column(
+    Boolean, nullable=False, default=False, server_default="false"
+  )
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  created_by = Column(String, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  created_by: Mapped[str] = mapped_column(String, nullable=False)
 
   def __repr__(self) -> str:
     return f"<Event {self.id} {self.event_type} {self.status}>"

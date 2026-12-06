@@ -2,8 +2,8 @@
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, String
-from sqlalchemy.orm import Session
+from sqlalchemy import Boolean, DateTime, ForeignKey, String
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.database import Base
 from robosystems.logger import get_logger
@@ -19,19 +19,27 @@ class BillingCustomer(Base):
 
   __tablename__ = "billing_customers"
 
-  org_id = Column(String, ForeignKey("orgs.id"), primary_key=True)
+  org_id: Mapped[str] = mapped_column(String, ForeignKey("orgs.id"), primary_key=True)
 
-  stripe_customer_id = Column(String, unique=True, nullable=True)
-  has_payment_method = Column(Boolean, default=False, nullable=False)
-  default_payment_method_id = Column(String, nullable=True)
+  stripe_customer_id: Mapped[str | None] = mapped_column(
+    String, unique=True, nullable=True
+  )
+  has_payment_method: Mapped[bool] = mapped_column(
+    Boolean, default=False, nullable=False
+  )
+  default_payment_method_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  invoice_billing_enabled = Column(Boolean, default=False, nullable=False)
-  billing_email = Column(String, nullable=True)
-  billing_contact_name = Column(String, nullable=True)
-  payment_terms = Column(String, default="net_30", nullable=False)
+  invoice_billing_enabled: Mapped[bool] = mapped_column(
+    Boolean, default=False, nullable=False
+  )
+  billing_email: Mapped[str | None] = mapped_column(String, nullable=True)
+  billing_contact_name: Mapped[str | None] = mapped_column(String, nullable=True)
+  payment_terms: Mapped[str] = mapped_column(String, default="net_30", nullable=False)
 
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

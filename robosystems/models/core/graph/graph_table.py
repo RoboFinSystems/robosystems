@@ -4,7 +4,6 @@ from typing import Any
 
 from sqlalchemy import (
   BigInteger,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -13,7 +12,7 @@ from sqlalchemy import (
   UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Session, backref, relationship
+from sqlalchemy.orm import Mapped, Session, backref, mapped_column, relationship
 
 from robosystems.database import Base
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -27,30 +26,32 @@ class GraphTable(Base):
     UniqueConstraint("graph_id", "table_name", name="unique_graph_table"),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("gt"))
-  graph_id = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("gt")
+  )
+  graph_id: Mapped[str] = mapped_column(
     String,
     ForeignKey("graphs.graph_id", ondelete="CASCADE"),
     nullable=False,
     index=True,
   )
 
-  table_name = Column(String, nullable=False)
-  table_type = Column(String, nullable=False)
+  table_name: Mapped[str] = mapped_column(String, nullable=False)
+  table_type: Mapped[str] = mapped_column(String, nullable=False)
 
-  schema_json = Column(JSONB, nullable=False)
-  target_node_type = Column(String, nullable=True)
+  schema_json: Mapped[Any] = mapped_column(JSONB, nullable=False)
+  target_node_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  row_count = Column(Integer, default=0)
-  file_count = Column(Integer, default=0)
-  total_size_bytes = Column(BigInteger, default=0)
+  row_count: Mapped[int | None] = mapped_column(Integer, default=0)
+  file_count: Mapped[int | None] = mapped_column(Integer, default=0)
+  total_size_bytes: Mapped[int | None] = mapped_column(BigInteger, default=0)
 
-  created_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True),
     default=lambda: datetime.now(UTC),
     nullable=False,
   )
-  updated_at = Column(
+  updated_at: Mapped[datetime | None] = mapped_column(
     DateTime(timezone=True),
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

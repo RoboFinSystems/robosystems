@@ -13,7 +13,6 @@ from typing import Any
 from sqlalchemy import (
   BigInteger,
   Boolean,
-  Column,
   DateTime,
   Float,
   Index,
@@ -23,7 +22,7 @@ from sqlalchemy import (
   Text,
 )
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -95,60 +94,78 @@ class GraphUsage(Model):
 
   __tablename__ = "graph_usage"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("usg"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("usg")
+  )
 
-  user_id = Column(String, nullable=False, index=True)
-  graph_id = Column(String, nullable=False, index=True)
+  user_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+  graph_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
 
-  event_type = Column(String, nullable=False, index=True)  # UsageEventType
-  operation_type = Column(String, nullable=True)
+  event_type: Mapped[str] = mapped_column(
+    String, nullable=False, index=True
+  )  # UsageEventType
+  operation_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  graph_tier = Column(String, nullable=False, index=True)
-  instance_id = Column(String, nullable=True)
-  region = Column(String, nullable=True)
+  graph_tier: Mapped[str] = mapped_column(String, nullable=False, index=True)
+  instance_id: Mapped[str | None] = mapped_column(String, nullable=True)
+  region: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  storage_bytes = Column(BigInteger, nullable=True)
-  storage_gb = Column(Float, nullable=True)
-  storage_delta_gb = Column(Float, nullable=True)  # since last snapshot
+  storage_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+  storage_gb: Mapped[float | None] = mapped_column(Float, nullable=True)
+  storage_delta_gb: Mapped[float | None] = mapped_column(
+    Float, nullable=True
+  )  # since last snapshot
 
   # Storage breakdown (GB)
-  files_storage_gb = Column(Float, nullable=True)  # S3: User-uploaded files
-  tables_storage_gb = Column(Float, nullable=True)  # S3: CSV/Parquet table imports
-  graphs_storage_gb = Column(Float, nullable=True)  # EBS: LadybugDB database files
-  subgraphs_storage_gb = Column(
+  files_storage_gb: Mapped[float | None] = mapped_column(
+    Float, nullable=True
+  )  # S3: User-uploaded files
+  tables_storage_gb: Mapped[float | None] = mapped_column(
+    Float, nullable=True
+  )  # S3: CSV/Parquet table imports
+  graphs_storage_gb: Mapped[float | None] = mapped_column(
+    Float, nullable=True
+  )  # EBS: LadybugDB database files
+  subgraphs_storage_gb: Mapped[float | None] = mapped_column(
     Float, nullable=True
   )  # EBS: Subgraph data (part of database)
 
-  credits_consumed = Column(Numeric(10, 2), nullable=True)
-  base_credit_cost = Column(Numeric(10, 2), nullable=True)  # before multiplier
+  credits_consumed: Mapped[Decimal | None] = mapped_column(
+    Numeric(10, 2), nullable=True
+  )
+  base_credit_cost: Mapped[Decimal | None] = mapped_column(
+    Numeric(10, 2), nullable=True
+  )  # before multiplier
 
-  duration_ms = Column(Integer, nullable=True)
-  memory_mb = Column(Float, nullable=True)
-  cpu_percent = Column(Float, nullable=True)
+  duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+  memory_mb: Mapped[float | None] = mapped_column(Float, nullable=True)
+  cpu_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
 
-  request_size_kb = Column(Float, nullable=True)
-  response_size_kb = Column(Float, nullable=True)
-  status_code = Column(Integer, nullable=True)
+  request_size_kb: Mapped[float | None] = mapped_column(Float, nullable=True)
+  response_size_kb: Mapped[float | None] = mapped_column(Float, nullable=True)
+  status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-  cached_operation = Column(Boolean, nullable=True)
-  storage_overage_gb = Column(Float, nullable=True)
-  estimated_cost_cents = Column(Integer, nullable=True)
+  cached_operation: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+  storage_overage_gb: Mapped[float | None] = mapped_column(Float, nullable=True)
+  estimated_cost_cents: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-  error_type = Column(String, nullable=True)
-  error_message = Column(Text, nullable=True)
+  error_type: Mapped[str | None] = mapped_column(String, nullable=True)
+  error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-  event_metadata = Column("metadata", Text, nullable=True)  # JSON
-  user_agent = Column(String, nullable=True)
-  ip_address = Column(String, nullable=True)
+  event_metadata: Mapped[str | None] = mapped_column(
+    "metadata", Text, nullable=True
+  )  # JSON
+  user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
+  ip_address: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  recorded_at = Column(
+  recorded_at: Mapped[datetime] = mapped_column(
     DateTime, default=lambda: datetime.now(UTC), nullable=False, index=True
   )
 
-  billing_year = Column(Integer, nullable=False, index=True)
-  billing_month = Column(Integer, nullable=False, index=True)
-  billing_day = Column(Integer, nullable=False, index=True)
-  billing_hour = Column(Integer, nullable=False)
+  billing_year: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+  billing_month: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+  billing_day: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+  billing_hour: Mapped[int] = mapped_column(Integer, nullable=False)
 
   __table_args__ = (
     Index("idx_user_graph_time", "user_id", "graph_id", "recorded_at"),

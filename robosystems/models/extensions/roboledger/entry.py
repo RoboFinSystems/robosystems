@@ -2,11 +2,11 @@
 several (posting, payment, reversal, adjustment), except QuickBooks data,
 which is 1:1 because QB is pre-journalized."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import (
   CheckConstraint,
-  Column,
   Date,
   DateTime,
   ForeignKey,
@@ -15,6 +15,7 @@ from sqlalchemy import (
   String,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -130,60 +131,74 @@ class Entry(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("je"))
-  number = Column(String, nullable=True)
-  idempotency_key = Column(String, unique=True, nullable=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("je")
+  )
+  number: Mapped[str | None] = mapped_column(String, nullable=True)
+  idempotency_key: Mapped[str | None] = mapped_column(
+    String, unique=True, nullable=True
+  )
 
   # The entity whose books this entry is in. Every line belongs to it; an
   # intercompany event writes one entry per entity.
-  entity_id = Column(String, nullable=False)
+  entity_id: Mapped[str] = mapped_column(String, nullable=False)
 
-  transaction_id = Column(String, ForeignKey("transactions.id"), nullable=True)
+  transaction_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("transactions.id"), nullable=True
+  )
 
-  type = Column(String, nullable=False, default="standard")
-  reversal_of = Column(String, ForeignKey("entries.id"), nullable=True)
+  type: Mapped[str] = mapped_column(String, nullable=False, default="standard")
+  reversal_of: Mapped[str | None] = mapped_column(
+    String, ForeignKey("entries.id"), nullable=True
+  )
 
   # The schedule structure a closing entry came from.
-  source_structure_id = Column(String, nullable=True)
+  source_structure_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # The business event that caused this entry. Parallel to
   # transactions.triggered_by_event_id, for entries with no Transaction row.
-  triggered_by_event_id = Column(
+  triggered_by_event_id: Mapped[str | None] = mapped_column(
     String,
     ForeignKey("events.id", ondelete="RESTRICT", name="fk_entries_triggered_by_event"),
     nullable=True,
   )
 
-  provenance = Column(String, nullable=True)  # ENTRY_PROVENANCE_VALUES
+  provenance: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # ENTRY_PROVENANCE_VALUES
 
   # A consolidating entry's kind (ADJUSTMENT_KINDS) and the entity whose
   # figures it adjusts; only the consolidation entity's entries carry them.
-  adjustment_kind = Column(String, nullable=True)
-  adjusts_entity_id = Column(String, nullable=True)
+  adjustment_kind: Mapped[str | None] = mapped_column(String, nullable=True)
+  adjusts_entity_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  posting_date = Column(Date, nullable=False)
+  posting_date: Mapped[date] = mapped_column(Date, nullable=False)
 
-  memo = Column(String, nullable=True)
+  memo: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  status = Column(String, nullable=False, default="draft")
-  posted_at = Column(DateTime, nullable=True)
+  status: Mapped[str] = mapped_column(String, nullable=False, default="draft")
+  posted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   # A posted entry taken out of an open month's books without a reversal
   # (`supersede_entries`): when, and the record of why and what replaced it.
-  superseded_at = Column(DateTime, nullable=True)
-  supersession = Column(JSONB, nullable=True)
+  superseded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  supersession: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
-  version = Column(Integer, nullable=False, default=1)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
+  version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False)
+  created_by: Mapped[str] = mapped_column(String, nullable=False)
 
   def __repr__(self) -> str:
     return f"<Entry {self.id} {self.type} {self.status}>"

@@ -8,10 +8,10 @@ Public-schema only.
 """
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   Boolean,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -20,6 +20,7 @@ from sqlalchemy import (
   UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 
@@ -40,18 +41,28 @@ class FrameworkBridge(ExtensionsBase):
   )
 
   # Identity — UUID5(framework_id, bridge_id).
-  id = Column(String, primary_key=True)
+  id: Mapped[str] = mapped_column(String, primary_key=True)
 
-  framework_id = Column(String, ForeignKey("public.frameworks.id"), nullable=False)
-  bridge_id = Column(String, ForeignKey("public.bridges.id"), nullable=False)
+  framework_id: Mapped[str] = mapped_column(
+    String, ForeignKey("public.frameworks.id"), nullable=False
+  )
+  bridge_id: Mapped[str] = mapped_column(
+    String, ForeignKey("public.bridges.id"), nullable=False
+  )
 
-  ordinal = Column(Integer, nullable=False, default=0)
-  is_required = Column(Boolean, nullable=False, default=True)
+  ordinal: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+  is_required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  created_by = Column(String, nullable=False, default="library-seeder")
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  created_by: Mapped[str] = mapped_column(
+    String, nullable=False, default="library-seeder"
+  )
 
   def __repr__(self) -> str:
     return (

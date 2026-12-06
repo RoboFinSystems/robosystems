@@ -2,11 +2,11 @@
 the other is zero."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import (
   BigInteger,
   CheckConstraint,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -14,6 +14,7 @@ from sqlalchemy import (
   String,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -36,26 +37,36 @@ class LineItem(ExtensionsBase):
       name="check_not_both_amounts",
     ),
   )
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("li"))
-  entry_id = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("li")
+  )
+  entry_id: Mapped[str] = mapped_column(
     String, ForeignKey("entries.id", ondelete="CASCADE"), nullable=False
   )
-  element_id = Column(String, ForeignKey("elements.id"), nullable=False)
+  element_id: Mapped[str] = mapped_column(
+    String, ForeignKey("elements.id"), nullable=False
+  )
 
   # The economic flow this line represents (e.g.
   # rs-gaap:PaymentsToAcquirePropertyPlantAndEquipment), driving rollforward
   # attribution and cash-flow/equity-flow rendering. NULL when the line
   # carries no flow. A valid flow element has an `activityType` trait.
-  flow_element_id = Column(String, ForeignKey("elements.id"), nullable=True)
+  flow_element_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("elements.id"), nullable=True
+  )
 
   # Cents.
-  debit_amount = Column(BigInteger, nullable=False, default=0)
-  credit_amount = Column(BigInteger, nullable=False, default=0)
-  description = Column(String, nullable=True)
-  line_order = Column(Integer, nullable=False, default=0)
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  debit_amount: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+  credit_amount: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
+  line_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),

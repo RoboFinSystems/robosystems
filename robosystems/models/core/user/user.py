@@ -5,9 +5,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, Column, DateTime, Integer, String
+from sqlalchemy import Boolean, DateTime, Integer, String
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.logger import logger
@@ -44,22 +44,28 @@ class User(Model):
 
   __tablename__ = "users"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("user"))
-  email = Column(String, unique=True, nullable=False, index=True)
-  name = Column(String, nullable=False)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("user")
+  )
+  email: Mapped[str] = mapped_column(String, unique=True, nullable=False, index=True)
+  name: Mapped[str] = mapped_column(String, nullable=False)
   # NULL for IdP-governed accounts; password reset refuses NULL so a reset
   # email cannot bootstrap a password onto one.
-  password_hash = Column(String, nullable=True)
+  password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
   # SCIM externalId. Non-null marks the account IdP-provisioned, which the
   # OIDC email-match link requires: email alone must never bind an IdP login
   # to a locally-created account.
-  external_id = Column(String, nullable=True, index=True)
-  is_active = Column(Boolean, default=True, nullable=False)
-  email_verified = Column(Boolean, default=False, nullable=False)
+  external_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+  is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+  email_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
   # Embedded in JWTs and checked on every auth; bumping it kills prior tokens.
-  session_version = Column(Integer, default=0, nullable=False, server_default="0")
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  session_version: Mapped[int] = mapped_column(
+    Integer, default=0, nullable=False, server_default="0"
+  )
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

@@ -8,9 +8,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 from cryptography.fernet import Fernet
-from sqlalchemy import Boolean, Column, DateTime, String, Text
+from sqlalchemy import Boolean, DateTime, String, Text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.config import env
 from robosystems.database import Model
@@ -22,20 +22,26 @@ class ConnectionCredentials(Model):
 
   __tablename__ = "connection_credentials"
 
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String, primary_key=True, default=lambda: f"cred_{secrets.token_urlsafe(16)}"
   )
 
-  connection_id = Column(String, nullable=False, index=True)  # Connection.id
-  provider = Column(String, nullable=False, index=True)
-  user_id = Column(String, nullable=False, index=True)
+  connection_id: Mapped[str] = mapped_column(
+    String, nullable=False, index=True
+  )  # Connection.id
+  provider: Mapped[str] = mapped_column(String, nullable=False, index=True)
+  user_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
 
-  encrypted_credentials = Column(Text, nullable=False)  # Fernet-encrypted JSON
+  encrypted_credentials: Mapped[str] = mapped_column(
+    Text, nullable=False
+  )  # Fernet-encrypted JSON
 
-  expires_at = Column(DateTime, nullable=True)
-  is_active = Column(Boolean, default=True, nullable=False)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

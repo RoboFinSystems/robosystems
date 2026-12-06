@@ -13,7 +13,6 @@ from typing import Any, cast
 
 from sqlalchemy import (
   Boolean,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -22,7 +21,7 @@ from sqlalchemy import (
   Text,
 )
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Base
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -81,35 +80,55 @@ class UserRepositoryCredits(Base):
 
   __tablename__ = "user_repository_credits"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("crd"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("crd")
+  )
 
-  user_repository_id = Column(
+  user_repository_id: Mapped[str] = mapped_column(
     String, ForeignKey("user_repository.id"), nullable=False, unique=True
   )
 
   # Credit balance
-  current_balance = Column(Numeric(10, 2), nullable=False, default=0)
-  monthly_allocation = Column(Numeric(10, 2), nullable=False, default=0)
+  current_balance: Mapped[Decimal] = mapped_column(
+    Numeric(10, 2), nullable=False, default=0
+  )
+  monthly_allocation: Mapped[Decimal] = mapped_column(
+    Numeric(10, 2), nullable=False, default=0
+  )
 
   # Usage tracking
-  credits_consumed_this_month = Column(Numeric(10, 2), nullable=False, default=0)
-  last_consumption_at = Column(DateTime(timezone=True), nullable=True)
+  credits_consumed_this_month: Mapped[Decimal] = mapped_column(
+    Numeric(10, 2), nullable=False, default=0
+  )
+  last_consumption_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
 
   # Allocation tracking
-  last_allocation_date = Column(DateTime(timezone=True), nullable=True)
-  next_allocation_date = Column(DateTime(timezone=True), nullable=True)
+  last_allocation_date: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
+  next_allocation_date: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
 
   # Rollover settings
-  allows_rollover = Column(Boolean, nullable=False, default=False)
-  max_rollover_credits = Column(Numeric(10, 2), nullable=True)  # None = unlimited
-  rollover_credits = Column(Numeric(10, 2), nullable=False, default=0)
-  is_active = Column(Boolean, nullable=False, default=True)
-  suspended_at = Column(DateTime(timezone=True), nullable=True)
-  suspension_reason = Column(String, nullable=True)
-  created_at = Column(
+  allows_rollover: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+  max_rollover_credits: Mapped[Decimal | None] = mapped_column(
+    Numeric(10, 2), nullable=True
+  )  # None = unlimited
+  rollover_credits: Mapped[Decimal] = mapped_column(
+    Numeric(10, 2), nullable=False, default=0
+  )
+  is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+  suspended_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
+  suspension_reason: Mapped[str | None] = mapped_column(String, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
-  updated_at = Column(
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True),
     nullable=False,
     default=lambda: datetime.now(UTC),
@@ -577,22 +596,26 @@ class UserRepositoryCreditTransaction(Base):
 
   __tablename__ = "user_repository_credit_transactions"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("txn"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("txn")
+  )
 
-  credit_pool_id = Column(
+  credit_pool_id: Mapped[str] = mapped_column(
     String, ForeignKey("user_repository_credits.id"), nullable=False
   )
 
   # Transaction details
-  transaction_type = Column(
+  transaction_type: Mapped[str] = mapped_column(
     String, nullable=False
   )  # UserRepositoryCreditTransactionType
-  amount = Column(
+  amount: Mapped[Decimal] = mapped_column(
     Numeric(10, 2), nullable=False
   )  # Positive for credits, negative for consumption
-  description = Column(String(500), nullable=False)
-  transaction_metadata = Column("metadata", Text, nullable=True)  # JSON
-  created_at = Column(
+  description: Mapped[str] = mapped_column(String(500), nullable=False)
+  transaction_metadata: Mapped[str | None] = mapped_column(
+    "metadata", Text, nullable=True
+  )  # JSON
+  created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
   credit_pool = relationship("UserRepositoryCredits", back_populates="transactions")

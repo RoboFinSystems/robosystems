@@ -9,7 +9,6 @@ from sqlalchemy import (
   JSON,
   BigInteger,
   Boolean,
-  Column,
   DateTime,
   Float,
   ForeignKey,
@@ -18,7 +17,7 @@ from sqlalchemy import (
   Text,
   desc,
 )
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -75,66 +74,84 @@ class BackupInitiator(str, Enum):
 class GraphBackup(Model):
   __tablename__ = "graph_backups"
 
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String, primary_key=True, default=lambda: generate_prefixed_ulid("backup")
   )
 
-  graph_id = Column(String, nullable=False, index=True)
-  database_name = Column(String, nullable=False, index=True)
+  graph_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+  database_name: Mapped[str] = mapped_column(String, nullable=False, index=True)
 
-  backup_type = Column(String, nullable=False, default=BackupType.FULL.value)
-  initiated_by = Column(
+  backup_type: Mapped[str] = mapped_column(
+    String, nullable=False, default=BackupType.FULL.value
+  )
+  initiated_by: Mapped[str] = mapped_column(
     String,
     nullable=False,
     default=BackupInitiator.USER.value,
     server_default=BackupInitiator.USER.value,
     index=True,
   )
-  status = Column(
+  status: Mapped[str] = mapped_column(
     String, nullable=False, default=BackupStatus.PENDING.value, index=True
   )
 
   # S3 storage information
-  s3_bucket = Column(String, nullable=False)
-  s3_key = Column(String, nullable=False)
-  s3_metadata_key = Column(String, nullable=True)
+  s3_bucket: Mapped[str] = mapped_column(String, nullable=False)
+  s3_key: Mapped[str] = mapped_column(String, nullable=False)
+  s3_metadata_key: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Size and compression metrics
-  original_size_bytes = Column(BigInteger, nullable=False, default=0)
-  compressed_size_bytes = Column(BigInteger, nullable=False, default=0)
-  compression_ratio = Column(Float, nullable=False, default=0.0)
+  original_size_bytes: Mapped[int] = mapped_column(
+    BigInteger, nullable=False, default=0
+  )
+  compressed_size_bytes: Mapped[int] = mapped_column(
+    BigInteger, nullable=False, default=0
+  )
+  compression_ratio: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
 
   # Database statistics at backup time
-  node_count = Column(Integer, nullable=False, default=0)
-  relationship_count = Column(Integer, nullable=False, default=0)
-  database_version = Column(String, nullable=True)
+  node_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+  relationship_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+  database_version: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Backup process metrics
-  backup_duration_seconds = Column(Float, nullable=False, default=0.0)
+  backup_duration_seconds: Mapped[float] = mapped_column(
+    Float, nullable=False, default=0.0
+  )
 
   # Security and integrity
-  checksum = Column(String, nullable=True)  # SHA-256
+  checksum: Mapped[str | None] = mapped_column(String, nullable=True)  # SHA-256
   # Historical rows only: backups rely on S3 SSE-AES256, not app encryption.
-  encryption_enabled = Column(Boolean, nullable=False, default=False)
-  compression_enabled = Column(Boolean, nullable=False, default=True)
+  encryption_enabled: Mapped[bool] = mapped_column(
+    Boolean, nullable=False, default=False
+  )
+  compression_enabled: Mapped[bool] = mapped_column(
+    Boolean, nullable=False, default=True
+  )
 
   # Error handling
-  error_message = Column(Text, nullable=True)
-  retry_count = Column(Integer, nullable=False, default=0)
+  error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+  retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
-  backup_metadata = Column(JSON, nullable=True)
-  started_at = Column(DateTime, nullable=True)
-  completed_at = Column(DateTime, nullable=True)
-  expires_at = Column(DateTime, nullable=True, index=True)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  backup_metadata: Mapped[Any | None] = mapped_column(JSON, nullable=True)
+  started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  expires_at: Mapped[datetime | None] = mapped_column(
+    DateTime, nullable=True, index=True
+  )
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
     nullable=False,
   )
 
-  created_by_user_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
+  created_by_user_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("users.id"), nullable=True, index=True
+  )
   created_by_user = relationship("User", foreign_keys=[created_by_user_id])
 
   def __repr__(self) -> str:

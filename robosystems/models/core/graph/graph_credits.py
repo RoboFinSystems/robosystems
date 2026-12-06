@@ -14,7 +14,6 @@ from typing import Any
 
 from sqlalchemy import (
   Boolean,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -22,7 +21,7 @@ from sqlalchemy import (
   String,
   Text,
 )
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.config.graph_tier import GraphTier
 from robosystems.database import Base
@@ -53,26 +52,42 @@ class GraphCredits(Base):
 
   __tablename__ = "graph_credits"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("crd"))
-  graph_id = Column(String, ForeignKey("graphs.graph_id"), nullable=False, unique=True)
-  user_id = Column(String, ForeignKey("users.id"), nullable=False)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("crd")
+  )
+  graph_id: Mapped[str] = mapped_column(
+    String, ForeignKey("graphs.graph_id"), nullable=False, unique=True
+  )
+  user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
 
-  current_balance = Column(Numeric(10, 2), nullable=False, default=0)
-  monthly_allocation = Column(Numeric(10, 2), nullable=False, default=0)
+  current_balance: Mapped[Decimal] = mapped_column(
+    Numeric(10, 2), nullable=False, default=0
+  )
+  monthly_allocation: Mapped[Decimal] = mapped_column(
+    Numeric(10, 2), nullable=False, default=0
+  )
 
-  auto_expand_enabled = Column(Boolean, nullable=False, default=False)
-  last_storage_warning_at = Column(DateTime(timezone=True), nullable=True)
-  storage_warning_threshold = Column(
+  auto_expand_enabled: Mapped[bool] = mapped_column(
+    Boolean, nullable=False, default=False
+  )
+  last_storage_warning_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
+  storage_warning_threshold: Mapped[Decimal] = mapped_column(
     Numeric(3, 2), nullable=False, default=0.8
   )  # 80% warning
 
-  billing_admin_id = Column(String, ForeignKey("users.id"), nullable=False)
+  billing_admin_id: Mapped[str] = mapped_column(
+    String, ForeignKey("users.id"), nullable=False
+  )
 
-  last_allocation_date = Column(DateTime(timezone=True), nullable=True)
-  created_at = Column(
+  last_allocation_date: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
+  created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
-  updated_at = Column(
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True),
     nullable=False,
     default=lambda: datetime.now(UTC),
@@ -556,26 +571,32 @@ class GraphCreditTransaction(Base):
 
   __tablename__ = "graph_credit_transactions"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("txn"))
-  graph_credits_id = Column(String, ForeignKey("graph_credits.id"), nullable=False)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("txn")
+  )
+  graph_credits_id: Mapped[str] = mapped_column(
+    String, ForeignKey("graph_credits.id"), nullable=False
+  )
 
-  graph_id = Column(String, nullable=False)
+  graph_id: Mapped[str] = mapped_column(String, nullable=False)
 
-  transaction_type = Column(String, nullable=False)
-  amount = Column(
+  transaction_type: Mapped[str] = mapped_column(String, nullable=False)
+  amount: Mapped[Decimal] = mapped_column(
     Numeric(10, 2), nullable=False
   )  # Positive for additions, negative for consumption
-  description = Column(String(500), nullable=False)
+  description: Mapped[str] = mapped_column(String(500), nullable=False)
 
-  idempotency_key = Column(String(255), nullable=True)
-  request_id = Column(String(255), nullable=True)
+  idempotency_key: Mapped[str | None] = mapped_column(String(255), nullable=True)
+  request_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
-  operation_id = Column(String(255), nullable=True)
-  user_id = Column(String, nullable=True)
+  operation_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
+  user_id: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  transaction_metadata = Column("metadata", Text, nullable=True)  # JSON
+  transaction_metadata: Mapped[str | None] = mapped_column(
+    "metadata", Text, nullable=True
+  )  # JSON
 
-  created_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
   )
   graph_credits = relationship("GraphCredits", back_populates="transactions")

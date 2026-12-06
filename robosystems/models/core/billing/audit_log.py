@@ -2,10 +2,11 @@
 
 from datetime import UTC, datetime
 from enum import Enum
+from typing import Any
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String, text
+from sqlalchemy import DateTime, ForeignKey, Index, String, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.database import Base
 from robosystems.logger import get_logger
@@ -65,27 +66,39 @@ class BillingAuditLog(Base):
 
   __tablename__ = "billing_audit_logs"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("baud"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("baud")
+  )
 
-  event_type = Column(String, nullable=False)
-  event_timestamp = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
+  event_type: Mapped[str] = mapped_column(String, nullable=False)
+  event_timestamp: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
 
-  org_id = Column(String, ForeignKey("orgs.id"), nullable=True)
+  org_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("orgs.id"), nullable=True
+  )
 
-  subscription_id = Column(
+  subscription_id: Mapped[str | None] = mapped_column(
     String, ForeignKey("billing_subscriptions.id"), nullable=True
   )
 
-  invoice_id = Column(String, ForeignKey("billing_invoices.id"), nullable=True)
+  invoice_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("billing_invoices.id"), nullable=True
+  )
 
-  event_data = Column(JSONB, nullable=True)
-  description = Column(String, nullable=False)
+  event_data: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
+  description: Mapped[str] = mapped_column(String, nullable=False)
 
-  actor_user_id = Column(String, ForeignKey("users.id"), nullable=True)
-  actor_type = Column(String, nullable=False)
-  actor_ip = Column(String, nullable=True)
+  actor_user_id: Mapped[str | None] = mapped_column(
+    String, ForeignKey("users.id"), nullable=True
+  )
+  actor_type: Mapped[str] = mapped_column(String, nullable=False)
+  actor_ip: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
 
   __table_args__ = (
     Index("idx_billing_audit_org", "org_id"),

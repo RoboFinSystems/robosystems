@@ -9,9 +9,9 @@ route the row's ``resource`` names.
 
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, String
+from sqlalchemy import DateTime, ForeignKey, Index, String
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.security import SecurityAuditLogger, SecurityEventType
@@ -23,21 +23,25 @@ class OAuthGrant(Model):
 
   __tablename__ = "oauth_grants"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("oag"))
-  user_id = Column(String, ForeignKey("users.id"), nullable=False)
-  oauth_client_id = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("oag")
+  )
+  user_id: Mapped[str] = mapped_column(String, ForeignKey("users.id"), nullable=False)
+  oauth_client_id: Mapped[str] = mapped_column(
     String, ForeignKey("oauth_clients.id"), nullable=False, index=True
   )
   # The one graph this consent covers, chosen on the consent page (or fixed
   # by the URL on a per-graph route).
-  graph_id = Column(String, nullable=False, index=True)
+  graph_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
   # Canonical resource URL the tokens are bound to — audience. A token
   # presented at any other route is refused.
-  resource = Column(String, nullable=False)
-  scope = Column(String, nullable=False)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  last_used_at = Column(DateTime, nullable=True)
-  revoked_at = Column(DateTime, nullable=True)
+  resource: Mapped[str] = mapped_column(String, nullable=False)
+  scope: Mapped[str] = mapped_column(String, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
   user = relationship("User")
   client = relationship("OAuthClient")

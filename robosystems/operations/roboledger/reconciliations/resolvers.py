@@ -599,7 +599,9 @@ def statement_cycles(
       Structure.artifact_mechanics["element_id"].astext.in_(sorted(element_ids)),
     )
   ).scalars():
-    cycle = (mechanics or {}).get("statement_cycle")
+    if not mechanics:
+      continue
+    cycle = mechanics.get("statement_cycle")
     if cycle in _CYCLE_MONTHS:
       cycles[str(mechanics["element_id"])] = cycle
   return cycles

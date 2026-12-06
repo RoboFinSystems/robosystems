@@ -4,9 +4,9 @@ import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import Column, DateTime, Index, String, Text, update
+from sqlalchemy import DateTime, Index, String, Text, update
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.database import Model
 from robosystems.logger import logger
@@ -21,17 +21,23 @@ class UserToken(Model):
 
   __tablename__ = "user_tokens"
 
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String, primary_key=True, default=lambda: f"tok_{secrets.token_urlsafe(16)}"
   )
-  user_id = Column(String, nullable=False, index=True)
-  token_hash = Column(String, nullable=False, unique=True, index=True)
-  token_type = Column(String(50), nullable=False)  # email_verification, password_reset
-  expires_at = Column(DateTime, nullable=False)
-  used_at = Column(DateTime, nullable=True)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  ip_address = Column(String(45), nullable=True)
-  user_agent = Column(Text, nullable=True)
+  user_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+  token_hash: Mapped[str] = mapped_column(
+    String, nullable=False, unique=True, index=True
+  )
+  token_type: Mapped[str] = mapped_column(
+    String(50), nullable=False
+  )  # email_verification, password_reset
+  expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+  used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
+  user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
 
   __table_args__ = (
     Index("idx_user_tokens", "user_id", "token_type"),

@@ -10,13 +10,13 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
   Boolean,
-  Column,
   DateTime,
   Float,
   ForeignKey,
   Index,
   String,
 )
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 
@@ -33,27 +33,29 @@ class AssociationClassification(ExtensionsBase):
     ),
   )
 
-  association_id = Column(
+  association_id: Mapped[str] = mapped_column(
     String, ForeignKey("associations.id"), primary_key=True, nullable=False
   )
-  classification_id = Column(
+  classification_id: Mapped[str] = mapped_column(
     String, ForeignKey("classifications.id"), primary_key=True, nullable=False
   )
 
   # Primary flag: the canonical classification per (association, category).
-  is_primary = Column(Boolean, nullable=False, default=True)
+  is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
   # Confidence (for AI-suggested rows) and provenance.
-  confidence = Column(Float, nullable=True)
-  source = Column(String, nullable=True)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+  source: Mapped[str | None] = mapped_column(String, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="system")
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return (

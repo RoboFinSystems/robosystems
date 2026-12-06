@@ -9,12 +9,12 @@ client_id shared across users cannot widen anyone's access.
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
-from typing import cast
+from typing import Any, cast
 
 from sqlalchemy import Boolean, Column, DateTime, Index, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from robosystems.config.constants import OAUTH_DCR_UNUSED_REGISTRATION_TTL_HOURS
 from robosystems.database import Model
@@ -39,33 +39,39 @@ class OAuthClient(Model):
 
   __tablename__ = "oauth_clients"
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("oac"))
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("oac")
+  )
   # The wire identifier. Opaque for DCR/pre-registered clients; the metadata
   # document URL itself for CIMD clients.
-  client_id = Column(String, nullable=False, unique=True, index=True)
+  client_id: Mapped[str] = mapped_column(
+    String, nullable=False, unique=True, index=True
+  )
   # SHA-256 of the client secret; NULL for public clients. Secrets are
   # generated at full entropy, so a KDF buys nothing over a plain digest.
-  client_secret_hash = Column(String(64), nullable=True)
-  client_name = Column(String, nullable=False)
-  redirect_uris = Column(JSONB, nullable=False)
-  registration_source = Column(String(20), nullable=False)
-  token_endpoint_auth_method = Column(
+  client_secret_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+  client_name: Mapped[str] = mapped_column(String, nullable=False)
+  redirect_uris: Mapped[Any] = mapped_column(JSONB, nullable=False)
+  registration_source: Mapped[str] = mapped_column(String(20), nullable=False)
+  token_endpoint_auth_method: Mapped[str] = mapped_column(
     String(32), nullable=False, default=AUTH_METHOD_NONE
   )
-  client_uri = Column(String, nullable=True)
-  logo_uri = Column(String, nullable=True)
-  scope = Column(String, nullable=True)
+  client_uri: Mapped[str | None] = mapped_column(String, nullable=True)
+  logo_uri: Mapped[str | None] = mapped_column(String, nullable=True)
+  scope: Mapped[str | None] = mapped_column(String, nullable=True)
   # Trusted clients (operator pre-registered, or CIMD hosts on the allowlist)
   # render on the consent page without the unknown-client hostname warning.
-  is_trusted = Column(Boolean, default=False, nullable=False)
-  is_active = Column(Boolean, default=True, nullable=False)
-  registration_ip = Column(String(45), nullable=True)
+  is_trusted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+  is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+  registration_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
   # Dynamic registrations that never complete a consent expire; the first
   # grant clears this. NULL = never expires.
-  expires_at = Column(DateTime, nullable=True)
-  last_used_at = Column(DateTime, nullable=True)
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

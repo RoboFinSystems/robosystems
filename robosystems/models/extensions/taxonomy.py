@@ -7,12 +7,12 @@ chain (version, entity extension, industry overlay); mapping relationships
 use ``source_taxonomy_id`` / ``target_taxonomy_id`` instead.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import (
   Boolean,
   CheckConstraint,
-  Column,
   Date,
   DateTime,
   ForeignKey,
@@ -20,6 +20,7 @@ from sqlalchemy import (
   String,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -78,48 +79,54 @@ class Taxonomy(ExtensionsBase):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("tax"))
-  name = Column(String, nullable=False)
-  description = Column(String, nullable=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("tax")
+  )
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  taxonomy_type = Column(String, nullable=False)
-  version = Column(String, nullable=True)
+  taxonomy_type: Mapped[str] = mapped_column(String, nullable=False)
+  version: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  standard = Column(String, nullable=True)
-  namespace_uri = Column(String, nullable=True)
+  standard: Mapped[str | None] = mapped_column(String, nullable=True)
+  namespace_uri: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  is_shared = Column(Boolean, nullable=False, default=False)
+  is_shared: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
   # Mapping taxonomies (CoA → GAAP).
-  source_taxonomy_id = Column(
+  source_taxonomy_id: Mapped[str | None] = mapped_column(
     String, ForeignKey("taxonomies.id", use_alter=True), nullable=True
   )
-  target_taxonomy_id = Column(
+  target_taxonomy_id: Mapped[str | None] = mapped_column(
     String, ForeignKey("taxonomies.id", use_alter=True), nullable=True
   )
 
   # TAXONOMY_EXTENDS_TAXONOMY in the graph.
-  parent_taxonomy_id = Column(
+  parent_taxonomy_id: Mapped[str | None] = mapped_column(
     String, ForeignKey("taxonomies.id", use_alter=True), nullable=True
   )
-  extension_type = Column(
+  extension_type: Mapped[str | None] = mapped_column(
     String, nullable=True
   )  # version | entity_extension | industry | jurisdiction
-  effective_date = Column(Date, nullable=True)
+  effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
-  is_active = Column(Boolean, nullable=False, default=True)
-  is_locked = Column(Boolean, nullable=False, default=False)
+  is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+  is_locked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
 
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False, default="system")
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return f"<Taxonomy {self.name} ({self.taxonomy_type})>"

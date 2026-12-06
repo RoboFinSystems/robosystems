@@ -11,7 +11,6 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
   BigInteger,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -19,7 +18,7 @@ from sqlalchemy import (
   String,
   Text,
 )
-from sqlalchemy.orm import Session, backref, relationship
+from sqlalchemy.orm import Mapped, Session, backref, mapped_column, relationship
 
 from robosystems.database import Base
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -38,8 +37,10 @@ class SourceFile(Base):
     Index("idx_source_files_status_attempts", "status", "attempts"),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("sf"))
-  graph_id = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("sf")
+  )
+  graph_id: Mapped[str] = mapped_column(
     String,
     ForeignKey("graphs.graph_id", ondelete="CASCADE"),
     nullable=False,
@@ -47,31 +48,39 @@ class SourceFile(Base):
   )
 
   # S3 location (unique per file)
-  storage_key = Column(String, nullable=False, unique=True)
+  storage_key: Mapped[str] = mapped_column(String, nullable=False, unique=True)
 
   # File metadata
-  file_type = Column(String, nullable=False)  # xbrl_filing, stock_price, etc.
-  file_size_bytes = Column(BigInteger, nullable=True)
+  file_type: Mapped[str] = mapped_column(
+    String, nullable=False
+  )  # xbrl_filing, stock_price, etc.
+  file_size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
   # Source identification (flexible for different source types)
-  source_id = Column(String, nullable=True)  # accession_number, ticker, etc.
+  source_id: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # accession_number, ticker, etc.
 
-  status = Column(
+  status: Mapped[str] = mapped_column(
     String, nullable=False, default="pending"
   )  # pending, processing, success, error
 
-  error_reason = Column(Text, nullable=True)
-  attempts = Column(Integer, nullable=False, default=0)
+  error_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+  attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
   # Dagster partition alignment (e.g., 2025_0001373715_0001373715-25-000309)
-  partition_key = Column(String, nullable=True)
-  discovered_at = Column(
+  partition_key: Mapped[str | None] = mapped_column(String, nullable=True)
+  discovered_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True),
     default=lambda: datetime.now(UTC),
     nullable=False,
   )
-  processed_at = Column(DateTime(timezone=True), nullable=True)
-  last_attempt_at = Column(DateTime(timezone=True), nullable=True)
+  processed_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
+  last_attempt_at: Mapped[datetime | None] = mapped_column(
+    DateTime(timezone=True), nullable=True
+  )
   # The FK cascades in the database; without passive_deletes the ORM would
   # null graph_id (NOT NULL) on a Graph delete before the cascade ran.
   graph = relationship("Graph", backref=backref("source_files", passive_deletes="all"))

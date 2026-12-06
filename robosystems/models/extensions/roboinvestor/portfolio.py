@@ -4,11 +4,11 @@ Portfolios organize positions across securities issued by entities.
 Each portfolio belongs to a single graph tenant.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import (
   CheckConstraint,
-  Column,
   Date,
   DateTime,
   ForeignKey,
@@ -17,6 +17,7 @@ from sqlalchemy import (
   String,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -36,33 +37,41 @@ class Portfolio(ExtensionsBase):
       name="check_portfolio_ownership_type",
     ),
   )
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("port"))
-  name = Column(String, nullable=False)
-  description = Column(String, nullable=True)
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("port")
+  )
+  name: Mapped[str] = mapped_column(String, nullable=False)
+  description: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # The investing entity (ENTITY_HAS_PORTFOLIO); may be unknown at first.
   # RESTRICT so deleting an entity never silently removes portfolios.
-  entity_id = Column(
+  entity_id: Mapped[str | None] = mapped_column(
     String, ForeignKey("entities.id", ondelete="RESTRICT"), nullable=True
   )
-  ownership_type = Column(String, nullable=True)  # direct | managed | advised
+  ownership_type: Mapped[str | None] = mapped_column(
+    String, nullable=True
+  )  # direct | managed | advised
 
   # Strategy (informational)
-  strategy = Column(
+  strategy: Mapped[str | None] = mapped_column(
     String, nullable=True
   )  # growth, income, balanced, pe_fund, venture, family_office
-  inception_date = Column(Date, nullable=True)
-  base_currency = Column(String, nullable=False, default="USD")
-  metadata_ = Column("metadata", JSONB, nullable=False, default=dict)
-  version = Column(Integer, nullable=False, default=1)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  updated_at = Column(
+  inception_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+  base_currency: Mapped[str] = mapped_column(String, nullable=False, default="USD")
+  metadata_: Mapped[Any] = mapped_column(
+    "metadata", JSONB, nullable=False, default=dict
+  )
+  version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     nullable=False,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
   )
-  created_by = Column(String, nullable=False)
+  created_by: Mapped[str] = mapped_column(String, nullable=False)
 
   def __repr__(self) -> str:
     return f"<Portfolio {self.name} ({self.strategy})>"

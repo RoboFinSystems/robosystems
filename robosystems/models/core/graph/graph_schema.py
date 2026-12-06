@@ -4,7 +4,6 @@ from typing import Any
 
 from sqlalchemy import (
   Boolean,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -13,7 +12,7 @@ from sqlalchemy import (
   Text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Session, backref, relationship
+from sqlalchemy.orm import Mapped, Session, backref, mapped_column, relationship
 
 from robosystems.database import Base
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -27,29 +26,31 @@ class GraphSchema(Base):
     Index("idx_graph_schemas_type", "schema_type"),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("gs"))
-  graph_id = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("gs")
+  )
+  graph_id: Mapped[str] = mapped_column(
     String,
     ForeignKey("graphs.graph_id", ondelete="CASCADE"),
     nullable=False,
     index=True,
   )
 
-  schema_type = Column(String, nullable=False)
-  schema_version = Column(Integer, nullable=False, default=1)
+  schema_type: Mapped[str] = mapped_column(String, nullable=False)
+  schema_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
-  schema_ddl = Column(Text, nullable=False)
-  schema_json = Column(JSONB, nullable=True)
+  schema_ddl: Mapped[str] = mapped_column(Text, nullable=False)
+  schema_json: Mapped[Any | None] = mapped_column(JSONB, nullable=True)
 
-  custom_schema_name = Column(String, nullable=True)
-  custom_schema_version = Column(String, nullable=True)
+  custom_schema_name: Mapped[str | None] = mapped_column(String, nullable=True)
+  custom_schema_version: Mapped[str | None] = mapped_column(String, nullable=True)
 
-  created_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
     DateTime(timezone=True),
     default=lambda: datetime.now(UTC),
     nullable=False,
   )
-  is_active = Column(Boolean, default=True, nullable=False)
+  is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
   # The FK cascades in the database; without passive_deletes the ORM would
   # null graph_id (NOT NULL) on a Graph delete before the cascade ran.

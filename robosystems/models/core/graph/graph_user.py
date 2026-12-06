@@ -12,7 +12,6 @@ from enum import Enum
 from sqlalchemy import (
   Boolean,
   CheckConstraint,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -20,7 +19,7 @@ from sqlalchemy import (
   UniqueConstraint,
 )
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -65,13 +64,25 @@ class GraphUser(Model):
     ),
   )
 
-  id = Column(String, primary_key=True, default=lambda: generate_prefixed_ulid("gu"))
-  user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
-  graph_id = Column(String, ForeignKey("graphs.graph_id"), nullable=False, index=True)
-  role = Column(String, nullable=False, default=GraphRole.MEMBER.value)
-  is_selected = Column(Boolean, default=False, nullable=False)  # user's current graph
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  id: Mapped[str] = mapped_column(
+    String, primary_key=True, default=lambda: generate_prefixed_ulid("gu")
+  )
+  user_id: Mapped[str] = mapped_column(
+    String, ForeignKey("users.id"), nullable=False, index=True
+  )
+  graph_id: Mapped[str] = mapped_column(
+    String, ForeignKey("graphs.graph_id"), nullable=False, index=True
+  )
+  role: Mapped[str] = mapped_column(
+    String, nullable=False, default=GraphRole.MEMBER.value
+  )
+  is_selected: Mapped[bool] = mapped_column(
+    Boolean, default=False, nullable=False
+  )  # user's current graph
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),

@@ -12,7 +12,6 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
   CheckConstraint,
-  Column,
   DateTime,
   ForeignKey,
   Index,
@@ -20,6 +19,7 @@ from sqlalchemy import (
   Text,
   UniqueConstraint,
 )
+from sqlalchemy.orm import Mapped, mapped_column
 
 from robosystems.db.extensions import ExtensionsBase
 
@@ -46,17 +46,21 @@ class ElementLabel(ExtensionsBase):
   )
 
   # Identity — deterministic UUID5 from (element_id, role, language)
-  id = Column(String, primary_key=True)
+  id: Mapped[str] = mapped_column(String, primary_key=True)
 
   # Element reference
-  element_id = Column(String, ForeignKey("elements.id"), nullable=False)
+  element_id: Mapped[str] = mapped_column(
+    String, ForeignKey("elements.id"), nullable=False
+  )
 
   # Label properties
-  role = Column(String, nullable=False, default="standard")
-  language = Column(String, nullable=False, default="en")
-  text = Column(Text, nullable=False)
-  created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(UTC))
-  created_by = Column(String, nullable=False, default="system")
+  role: Mapped[str] = mapped_column(String, nullable=False, default="standard")
+  language: Mapped[str] = mapped_column(String, nullable=False, default="en")
+  text: Mapped[str] = mapped_column(Text, nullable=False)
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, nullable=False, default=lambda: datetime.now(UTC)
+  )
+  created_by: Mapped[str] = mapped_column(String, nullable=False, default="system")
 
   def __repr__(self) -> str:
     return f"<ElementLabel {self.element_id} [{self.role}/{self.language}]>"

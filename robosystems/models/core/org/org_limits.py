@@ -3,9 +3,9 @@
 import secrets
 from datetime import UTC, datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String
+from sqlalchemy import DateTime, ForeignKey, Integer, String
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.config import env
 from robosystems.config.tuning import TuningConfig
@@ -21,15 +21,21 @@ class OrgLimits(Model):
 
   __tablename__ = "org_limits"
 
-  id = Column(
+  id: Mapped[str] = mapped_column(
     String, primary_key=True, default=lambda: f"ol_{secrets.token_urlsafe(16)}"
   )
-  org_id = Column(String, ForeignKey("orgs.id"), nullable=False, unique=True)
+  org_id: Mapped[str] = mapped_column(
+    String, ForeignKey("orgs.id"), nullable=False, unique=True
+  )
 
-  max_graphs = Column(Integer, nullable=False, default=env.ORG_GRAPHS_DEFAULT_LIMIT)
+  max_graphs: Mapped[int] = mapped_column(
+    Integer, nullable=False, default=env.ORG_GRAPHS_DEFAULT_LIMIT
+  )
 
-  created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
-  updated_at = Column(
+  created_at: Mapped[datetime] = mapped_column(
+    DateTime, default=lambda: datetime.now(UTC), nullable=False
+  )
+  updated_at: Mapped[datetime] = mapped_column(
     DateTime,
     default=lambda: datetime.now(UTC),
     onupdate=lambda: datetime.now(UTC),
