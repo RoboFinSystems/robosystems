@@ -648,7 +648,7 @@ def _rs_gaap_ids(api: _Api) -> dict[str, str]:
     if len(page) < 1000:
       break
     offset += 1000
-  api._rs_gaap_ids = ids  # type: ignore[attr-defined]
+  api._rs_gaap_ids = ids  # pyright: ignore[reportAttributeAccessIssue]
   return ids
 
 

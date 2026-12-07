@@ -86,6 +86,6 @@ def serialize_jsonld(
   if description:
     envelope["description"] = description
 
-  envelope["@graph"] = _canonicalize(envelope["@graph"])  # type: ignore[assignment]
+  envelope["@graph"] = _canonicalize(envelope["@graph"])
 
   return json.dumps(envelope, indent=2, sort_keys=False, ensure_ascii=False)

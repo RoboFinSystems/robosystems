@@ -143,8 +143,10 @@ class GraphAuthMiddleware(BaseHTTPMiddleware):
   def _load_keys(self) -> None:
     """Re-read the current and previous keys; a failed read keeps the last."""
     self.keys_loaded_at = time.time()
+    if self.key_source is None:
+      return
     try:
-      current, previous = self.key_source()  # type: ignore[misc]
+      current, previous = self.key_source()
     except Exception as e:
       logger.error(f"Reading the Graph API keys failed; keeping the last read: {e}")
       return

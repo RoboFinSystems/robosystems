@@ -163,9 +163,8 @@ def stale_graph_materialization_sensor(context: SensorEvaluationContext):
         Graph.graph_stale.is_(True),
         Graph.graph_stale_at.isnot(None),
         or_(
-          Graph.graph_stale_at < cutoff,  # type: ignore[operator]
-          Graph.graph_stale_since  # type: ignore[operator]
-          < now - timedelta(seconds=max_stale_wait),
+          Graph.graph_stale_at < cutoff,
+          Graph.graph_stale_since < now - timedelta(seconds=max_stale_wait),
         ),
         Graph.graph_type == "entity",
         Graph.status == "active",

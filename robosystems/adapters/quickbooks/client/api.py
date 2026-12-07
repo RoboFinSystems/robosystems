@@ -40,14 +40,14 @@ def _with_default_timeout(session: requests.Session) -> None:
     kwargs.setdefault("timeout", QB_TIMEOUT)
     return send(method, url, **kwargs)
 
-  session.request = request  # type: ignore[method-assign]
+  session.request = request  # pyright: ignore[reportAttributeAccessIssue]
 
 
 class AuthClient(_IntuitAuthClient):
   """intuitlib's client (a ``requests.Session``) with ``QB_TOKEN_TIMEOUT`` on
   every call, including the discovery fetch its constructor makes."""
 
-  def request(self, method, url, *args, **kwargs):  # type: ignore[override]
+  def request(self, method, url, *args, **kwargs):
     kwargs.setdefault("timeout", QB_TOKEN_TIMEOUT)
     return super().request(method, url, *args, **kwargs)
 

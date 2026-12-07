@@ -259,6 +259,45 @@ class TestAuthorizeMcpToolCallPolicy:
     assert exc_info.value.status_code == 403
     assert "not allowed" in exc_info.value.detail.lower()
 
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize(
+    ("arguments", "message"),
+    [
+      ({"query": ["MATCH (n) RETURN n"]}, "query argument must be a string"),
+      ({"query": 7}, "query argument must be a string"),
+      (
+        {"query": "MATCH (n) RETURN n", "parameters": ["x"]},
+        "parameters argument must be an object",
+      ),
+    ],
+  )
+  async def test_wrongly_typed_arguments_rejected(self, arguments, message):
+    from robosystems.routers.graphs.mcp.execute import authorize_mcp_tool_call
+
+    tool_call = MCPToolCall(name="read-graph-cypher", arguments=arguments)
+    with pytest.raises(HTTPException) as exc_info:
+      await authorize_mcp_tool_call("kg01234567890abcdef", tool_call, _make_mock_user())
+    assert exc_info.value.status_code == 400
+    assert message in exc_info.value.detail
+
+
+@pytest.mark.unit
+class TestCypherArguments:
+  def test_returns_query_and_parameters(self):
+    from robosystems.routers.graphs.mcp.execute import cypher_arguments
+
+    tool_call = MCPToolCall(
+      name="read-graph-cypher",
+      arguments={"query": "MATCH (n) RETURN n", "parameters": {"x": 1}},
+    )
+    assert cypher_arguments(tool_call) == ("MATCH (n) RETURN n", {"x": 1})
+
+  def test_missing_and_null_default_to_empty(self):
+    from robosystems.routers.graphs.mcp.execute import cypher_arguments
+
+    tool_call = MCPToolCall(name="read-graph-cypher", arguments={"parameters": None})
+    assert cypher_arguments(tool_call) == ("", {})
+
 
 @pytest.mark.unit
 class TestCallMcpToolStrategySelection:

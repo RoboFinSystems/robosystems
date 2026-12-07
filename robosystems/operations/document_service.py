@@ -13,6 +13,7 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from types import EllipsisType
 from typing import IO
 from urllib.parse import quote
 
@@ -182,8 +183,8 @@ _READ_SLOTS = _ReadSlots(DOCUMENT_READS_PER_PROCESS)
 
 def _apply_frontmatter[
   TitleT: str | None,
-  TagsT: list[str] | None,
-  FolderT: str | None,
+  TagsT: list[str] | EllipsisType | None,
+  FolderT: str | EllipsisType | None,
 ](
   content: str,
   title: TitleT,
@@ -539,8 +540,8 @@ class DocumentService:
     document_id: str,
     title: str | None = None,
     content: str | None = None,
-    tags: list[str] | None = ...,  # type: ignore[assignment]
-    folder: str | None = ...,  # type: ignore[assignment]
+    tags: list[str] | EllipsisType | None = ...,
+    folder: str | EllipsisType | None = ...,
   ) -> tuple[Document, DocumentUploadResponse]:
     """Update a document and re-index it, returning ``(Document, response)``.
 
@@ -562,9 +563,7 @@ class DocumentService:
       )
 
     if content is not None:
-      content, title, tags, folder = _apply_frontmatter(  # type: ignore[assignment]
-        content, title, tags, folder
-      )
+      content, title, tags, folder = _apply_frontmatter(content, title, tags, folder)
 
     doc.update(
       self.session,

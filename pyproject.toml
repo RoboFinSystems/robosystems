@@ -269,6 +269,10 @@ pythonVersion = "3.14"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
+# Suppressions name the rule they silence: a bare `# type: ignore` would hide
+# every error on its line, and one that no longer suppresses anything fails.
+enableTypeIgnoreComments = false
+reportUnnecessaryTypeIgnoreComment = "error"
 
 [tool.coverage.run]
 source = ["robosystems"]

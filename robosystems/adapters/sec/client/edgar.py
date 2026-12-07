@@ -62,7 +62,7 @@ def edgar_client() -> EdgarClient:
   and the process-wide request limiter."""
   config = xbrlkit_config()
   client = EdgarClient(config)
-  client._limiter = _shared_limiter(config.rate_limit_per_sec)  # type: ignore[assignment]
+  client._limiter = _shared_limiter(config.rate_limit_per_sec)  # pyright: ignore[reportAttributeAccessIssue]
   return client
 
 

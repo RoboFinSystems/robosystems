@@ -709,7 +709,11 @@ class CypherSecurityAnalyzer:
     if len(argument) < 3 or argument[0] != "[" or argument[-1] != "]":
       return False
     return all(
-      item in (",", "-") or self._TOKEN_PATTERN.fullmatch(item).lastgroup == "number"  # type: ignore[union-attr]
+      item in (",", "-")
+      or (
+        (match := self._TOKEN_PATTERN.fullmatch(item)) is not None
+        and match.lastgroup == "number"
+      )
       for item in argument[1:-1]
     )
 

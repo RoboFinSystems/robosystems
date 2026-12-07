@@ -118,6 +118,24 @@ async def execute_tool_directly(
     )
 
 
+def cypher_arguments(tool_call: MCPToolCall) -> tuple[str, dict[str, Any]]:
+  """The ``query`` and ``parameters`` of a Cypher tool call, refused with a
+  400 when either is not the JSON type the tool declares."""
+  query = tool_call.arguments.get("query", "")
+  parameters = tool_call.arguments.get("parameters") or {}
+  if not isinstance(query, str):
+    raise HTTPException(
+      status_code=http_status.HTTP_400_BAD_REQUEST,
+      detail="The query argument must be a string.",
+    )
+  if not isinstance(parameters, dict):
+    raise HTTPException(
+      status_code=http_status.HTTP_400_BAD_REQUEST,
+      detail="The parameters argument must be an object.",
+    )
+  return query, parameters
+
+
 async def authorize_mcp_tool_call(
   graph_id: str,
   tool_call: MCPToolCall,
@@ -148,7 +166,7 @@ async def authorize_mcp_tool_call(
   sess = SessionFactory()
   try:
     if is_cypher_read_tool:
-      cypher_query: str = tool_call.arguments.get("query", "")  # type: ignore[assignment]
+      cypher_query, _ = cypher_arguments(tool_call)
       # An empty query is a validation error for the tool to surface, not a
       # policy decision; is_write_operation would fail-safe it to "write".
       if cypher_query.strip():

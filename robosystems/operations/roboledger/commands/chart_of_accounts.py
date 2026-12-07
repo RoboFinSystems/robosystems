@@ -11,6 +11,8 @@ group parent, a prefix of its own for any other entity.
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -184,7 +186,8 @@ def initialize_chart_of_accounts(
   return InitializeChartOfAccountsResponse(
     taxonomy_id=taxonomy_id,
     name=name,
-    template=template.key,  # type: ignore[arg-type]
+    # A str key; the model validates it against its Literal.
+    template=cast("Any", template.key),
     entity_type=entity_type,
     elements_created=len(template.accounts),
     mappings_created=mappings_created,

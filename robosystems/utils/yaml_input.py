@@ -9,7 +9,7 @@ class _NoAliasLoader(yaml.SafeLoader):
   """Refuses YAML aliases: a repeated reference is cheap to parse and
   expands on every later copy or serialization."""
 
-  def compose_node(self, parent, index):  # type: ignore[override]
+  def compose_node(self, parent, index):
     if self.check_event(yaml.AliasEvent):
       raise yaml.YAMLError("YAML aliases are not allowed")
     return super().compose_node(parent, index)

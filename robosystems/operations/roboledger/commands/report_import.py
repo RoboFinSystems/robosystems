@@ -14,7 +14,7 @@ import hashlib
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import delete, event, exists, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -1101,7 +1101,8 @@ def _write_vocabulary(
     structures.append(
       TaxonomyBlockStructureRequest(
         name=structure_name,
-        block_type=block_type,  # type: ignore[arg-type]
+        # A str; the model validates it against its Literal.
+        block_type=cast("Any", block_type),
         concept_arrangement=(
           "text_block"
           if block_type == _DISCLOSURE_BLOCK_TYPE
@@ -1130,7 +1131,8 @@ def _write_vocabulary(
             structure_ref=structure_name,
             from_ref=arc.from_qname,
             to_ref=arc.to_qname,
-            association_type=kind,  # type: ignore[arg-type]
+            # A str; the model validates it against its Literal.
+            association_type=cast("Any", kind),
             order_value=arc.order,
             arcrole=arc.arcrole,
             weight=arc.weight if kind == "calculation" else None,

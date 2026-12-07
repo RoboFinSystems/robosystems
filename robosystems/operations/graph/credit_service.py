@@ -801,7 +801,7 @@ class CreditService:
           "operation_included": True,
         }
 
-    has_sufficient = shared_credits.current_balance >= required_credits  # type: ignore[operator]
+    has_sufficient = shared_credits.current_balance >= required_credits
 
     return {
       "has_access": True,

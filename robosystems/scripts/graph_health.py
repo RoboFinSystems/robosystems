@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# type: ignore
 """
 Graph Health Check - Comprehensive validation for LadybugDB graph databases.
 
@@ -22,10 +21,25 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 
 from robosystems.logger import logger
+
+
+def _rows(conn: Any, query: str) -> list[list[Any]]:
+  """The rows of a single-statement query. The engine types every execute as
+  one result or a list of them, and every row as a list or a dict."""
+  result = conn.execute(query)
+  if isinstance(result, list):
+    result = result[0]
+  rows: list[list[Any]] = []
+  while result.has_next():
+    row = result.get_next()
+    rows.append(row if isinstance(row, list) else list(row.values()))
+  return rows
+
 
 # Node types and sample queries per repository schema
 REPOSITORY_SCHEMAS = {
@@ -110,9 +124,9 @@ class GraphHealthChecker:
 
       for name, query in self.schema["node_counts"].items():
         try:
-          query_result = conn.execute(query)
-          if query_result.has_next():
-            count = query_result.get_next()[0]
+          rows = _rows(conn, query)
+          if rows:
+            count = rows[0][0]
             result.data[name] = count
             logger.info(f"    {name}: {count:,}")
           else:
@@ -123,18 +137,16 @@ class GraphHealthChecker:
           result.errors.append(f"Query {name}: {e!s}")
 
       try:
-        rel_result = conn.execute("MATCH ()-[r]->() RETURN count(r) as count")
-        if rel_result.has_next():
-          result.data["relationships"] = rel_result.get_next()[0]
+        rel_rows = _rows(conn, "MATCH ()-[r]->() RETURN count(r) as count")
+        if rel_rows:
+          result.data["relationships"] = rel_rows[0][0]
           logger.info(f"    relationships: {result.data['relationships']:,}")
       except Exception as e:
         result.errors.append(f"Relationship count: {e!s}")
 
       try:
-        sample_result = conn.execute(self.schema["sample_query"])
         samples = []
-        while sample_result.has_next():
-          row = sample_result.get_next()
+        for row in _rows(conn, self.schema["sample_query"]):
           sample = {}
           for i, field in enumerate(self.schema["sample_fields"]):
             sample[field] = row[i] if i < len(row) else None

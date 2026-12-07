@@ -260,7 +260,7 @@ create_mapping_association_op = _registrar.register(
       LibraryImmutableError: 403,
       ElementNotFoundError: (
         400,
-        lambda e: f"{e.side.capitalize()} element not found",  # type: ignore[attr-defined]
+        lambda e: f"{e.side.capitalize()} element not found",
       ),
       MappingAssociationExistsError: (
         409,

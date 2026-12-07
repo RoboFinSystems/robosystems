@@ -202,7 +202,7 @@ async def login(
           "email_verified": user.email_verified,
         },
         message="Additional verification required",
-        status=mfa_status_value,  # type: ignore[arg-type]
+        status=mfa_status_value,
         mfa_token=mfa_token,
       )
 

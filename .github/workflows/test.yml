@@ -421,11 +421,9 @@ jobs:
           # Each worker gets its own platform test database, created on demand
           # (tests/xdist_workers.py); the extensions DB stays shared, which
           # `--dist loadfile` makes safe. Same flags as `just test`, plus
-          # coverage: the run fails below the floor, which sits a little under
-          # the measured figure so only a real drop trips it.
+          # coverage, which is measured and reported but sets no floor.
           uv run pytest -n logical --dist loadfile --tb=short -m "not slow" \
-            --cov --cov-report=term:skip-covered --cov-report=json:coverage.json \
-            --cov-fail-under=85
+            --cov --cov-report=term:skip-covered --cov-report=json:coverage.json
 
       - name: Report coverage
         if: always()

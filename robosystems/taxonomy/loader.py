@@ -495,7 +495,8 @@ def _extract_rules(graph: Graph) -> list[RuleSpec]:
       ref_vals = list(graph.objects(target_node, target_ref_pred))
       if kind_vals and ref_vals:
         target_spec = RuleTargetSpec(
-          target_kind=str(kind_vals[0]),  # type: ignore[arg-type]
+          # A str; the model validates it against its Literal.
+          target_kind=cast("Any", str(kind_vals[0])),
           target_ref=str(ref_vals[0]),
         )
 
@@ -533,8 +534,9 @@ def _extract_rules(graph: Graph) -> list[RuleSpec]:
         rule_target=target_spec,
         rule_variables=variable_specs,
         rule_message=str(message_vals[0]) if message_vals else None,
-        rule_severity=severity,  # type: ignore[arg-type]
-        rule_origin=origin,  # type: ignore[arg-type]
+        # strs; the model validates them against its Literals.
+        rule_severity=cast("Any", severity),
+        rule_origin=cast("Any", origin),
       )
     )
 
