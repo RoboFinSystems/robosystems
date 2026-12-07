@@ -145,11 +145,11 @@ async def _handle_checkout_completed(
       customer.has_payment_method = True
       # Checkout saves the card on its own subscription; as the org's default
       # it also carries a trial running without one.
-      await asyncio.to_thread(
-        _ensure_default_payment_method,
-        customer.stripe_customer_id or customer_id or "",
-        context,
-      )
+      default_customer_id = customer.stripe_customer_id or customer_id
+      if default_customer_id:
+        await asyncio.to_thread(
+          _ensure_default_payment_method, default_customer_id, context
+        )
 
     if not customer.stripe_customer_id:
       customer.stripe_customer_id = customer_id
@@ -733,6 +733,9 @@ async def _handle_charge_refunded(
 
   provider = get_payment_provider("stripe")
   stripe_charge_id = charge_data.get("id")
+  if not stripe_charge_id:
+    context.log.warning("charge.refunded arrived without a charge id; ignored")
+    return
   stripe_invoice_id = charge_data.get("invoice")
   payment_intent_id = charge_data.get("payment_intent")
   if not stripe_invoice_id and payment_intent_id:
@@ -777,7 +780,7 @@ async def _handle_charge_refunded(
     db_session.add(refund_item)
   # Deliveries arrive out of order and a failed refund lowers the total, so
   # the charge's live running total is the only reliable figure.
-  amount_refunded = provider.charge_amount_refunded(stripe_charge_id or "")
+  amount_refunded = provider.charge_amount_refunded(stripe_charge_id)
   refund_item.unit_price_cents = -amount_refunded
   refund_item.amount_cents = -amount_refunded
   invoice._recalculate_totals(db_session)

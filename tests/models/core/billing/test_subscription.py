@@ -567,6 +567,40 @@ class TestBillingSubscriptionRenewal:
     assert subscription.current_period_end == _add_months(old_period_start, 2)
     assert subscription.current_period_start != old_period_start
 
+  def test_renew_period_without_a_period_is_refused(
+    self, db_session: Session, test_user, test_org
+  ):
+    """A subscription that was never activated has no period to renew from."""
+    subscription = BillingSubscription.create_subscription(
+      org_id=test_org.id,
+      resource_type="graph",
+      resource_id="kg123abc",
+      plan_name="standard",
+      base_price_cents=2999,
+      session=db_session,
+    )
+    assert subscription.current_period_end is None
+
+    with pytest.raises(ValueError, match="no period to renew from"):
+      subscription.renew_period(db_session)
+
+  def test_is_resumable_is_false_without_an_end_date(
+    self, db_session: Session, test_user, test_org
+  ):
+    """A subscription with no end date is not a cancel that can be taken back."""
+    subscription = BillingSubscription.create_subscription(
+      org_id=test_org.id,
+      resource_type="graph",
+      resource_id="kg123abc",
+      plan_name="standard",
+      base_price_cents=2999,
+      session=db_session,
+    )
+    subscription.activate(db_session)
+    assert subscription.ends_at is None
+
+    assert subscription.is_resumable is False
+
   def test_renew_period_preserves_status(
     self, db_session: Session, test_user, test_org
   ):
