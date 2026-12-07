@@ -178,6 +178,8 @@ class InformationBlockTool(BaseTool):
 
 **NOTES:**
 - Budgeted, not counted: breakdowns and columns are kept most-reported / most-recent first up to about 16K characters of cells each; a small table is never cut, and a row is never left blank by a cut
+- A value reported in more than one unit (a foreign holding's fair value in dollars and in its own currency) comes as an object of unit → value, the report's most-used unit first; a value in one unit is a bare number
+- A block whose rows fill a response before `max_rows` (a schedule with a long name per holding) is `truncated` too: page it with `next_offset`, or narrow it with `member`
 - A footing difference is usually the filer's own tagging (an element swap, a fact in the wrong context) — read the section's text before calling it an error
 - On the SEC repository the report is the published filing; a filing processed before its artifacts existed answers "not published yet" until the repository is reprocessed. A `text` entry marked `external` is a text block whose fragment could not be read; read it with `search-documents` and `get-document-section`
 
