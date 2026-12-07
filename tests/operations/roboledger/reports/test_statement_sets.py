@@ -781,7 +781,7 @@ class TestPerFactDescriptor:
   def test_the_parts_of_a_derived_row_always_sum_to_its_value(self):
     """A non-cash effect added into an indirect cash-flow leaf: the leaf's
     own part is kept under what derived it, beside the effect."""
-    from robosystems.operations.roboledger.reports.fact_grid import (
+    from robosystems.operations.roboledger.reports.facts import (
       ReportFact,
       _mark_derived,
     )
@@ -816,7 +816,7 @@ class TestPerFactDescriptor:
     assert descriptor["source_concepts"] == ["rs-gaap:AccountsReceivable"]
 
   def test_a_rollup_a_close_lands_on_keeps_its_rolled_part(self):
-    from robosystems.operations.roboledger.reports.fact_grid import (
+    from robosystems.operations.roboledger.reports.facts import (
       ReportFact,
       _mark_derived,
     )

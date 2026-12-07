@@ -67,18 +67,20 @@ from robosystems.operations.roboledger.reads.fiscal_calendar import (
   get_fiscal_year_start_month,
 )
 from robosystems.operations.roboledger.reports.fact_grid import (
-  FactGrid,
-  FactRow,
   _compute_prior_period,
   columns_before_the_books,
   generate_report_facts,
   group_columns_before_the_books,
   render_structure_view,
 )
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.facts import (
+  FactGrid,
+  FactRow,
+)
+from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec as FactPeriodSpec,
 )
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.facts import (
   ReportFact as ReportFactData,
 )
 from robosystems.operations.roboledger.reports.guard_rails import validate_report

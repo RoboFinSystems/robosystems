@@ -234,13 +234,13 @@ def _equity_moved(
   equity (any root an equity statement rolls forward), or between the roots
   this Style's equity statement rolls forward (its capital concept, the
   outside owners' share)."""
-  from robosystems.operations.roboledger.reports.fact_grid import (
-    _NCI_ROOT,  # pyright: ignore[reportPrivateUsage]
-    ROLLFORWARD_ROOTS,
-    _equity_rollforward_form,  # pyright: ignore[reportPrivateUsage]
-  )
   from robosystems.operations.roboledger.reports.network_picker import (
     load_close_target_concept,
+  )
+  from robosystems.operations.roboledger.reports.rollforwards import (
+    _NCI_ROOT,
+    ROLLFORWARD_ROOTS,
+    _equity_rollforward_form,
   )
 
   roots = {
@@ -287,8 +287,8 @@ def _balance_sheet_total_moved(
   statement reconciles to, an equity total when it crosses into or out of
   equity or between the roots the equity statement rolls forward. ``None``
   when it moves none."""
-  from robosystems.operations.roboledger.reports.fact_grid import (
-    _CASH_ANCHOR_QNAMES,  # pyright: ignore[reportPrivateUsage]
+  from robosystems.operations.roboledger.reports.cash_flow import (
+    _CASH_ANCHOR_QNAMES,
   )
 
   qnames = _qnames(session, [old_target_id, new_target_id])

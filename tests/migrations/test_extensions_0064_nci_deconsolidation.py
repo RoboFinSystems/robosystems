@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from robosystems.operations.roboledger.reports import fact_grid
+from robosystems.operations.roboledger.reports import rollforwards
 
 pytestmark = pytest.mark.unit
 
@@ -42,7 +42,7 @@ def _graph(standard: str) -> list[dict]:
 
 def test_the_migration_brings_the_row_the_emitter_names():
   assert {_ROW} == migration._NEW_CONCEPTS
-  assert fact_grid._NCI_MOVEMENTS["deconsolidation"] == _SUCCESSOR
+  assert rollforwards._NCI_MOVEMENTS["deconsolidation"] == _SUCCESSOR
   assert set(migration._PINS) == {"rs-gaap", "rs-gaap-presentation"}
 
 
@@ -63,5 +63,5 @@ def test_the_row_sits_under_the_interest_in_every_equity_rollforward():
     "Equity-rollforward-PART",
     "Equity-rollforward-LLC",
   }
-  assert all(a["from"]["@id"] == fact_grid._NCI_ROOT for a in arcs)
+  assert all(a["from"]["@id"] == rollforwards._NCI_ROOT for a in arcs)
   assert all(a["order"] > 41600 for a in arcs)

@@ -532,7 +532,7 @@ def published(monkeypatch: pytest.MonkeyPatch):
   )
   monkeypatch.setattr(module, "S3Client", lambda: bucket)
   monkeypatch.setattr(
-    module, "get_graph_repository", AsyncMock(return_value=repository)
+    module, "get_universal_repository", AsyncMock(return_value=repository)
   )
   monkeypatch.setattr(module, "is_shared_repository_or_subgraph", lambda graph_id: True)
   monkeypatch.setattr(module.env, "PUBLIC_DATA_BUCKET", "public-data-test")
@@ -734,7 +734,7 @@ class TestPublishedFiling:
   async def test_a_report_the_graph_does_not_hold_is_not_found(
     self, published, no_cache
   ) -> None:
-    repository = await module.get_graph_repository("sec")
+    repository = await module.get_universal_repository("sec")
     repository.execute_query = AsyncMock(return_value=[])
     with pytest.raises(ReportNotFoundError, match="No report"):
       await query_disclosures("sec", "nope")

@@ -56,12 +56,14 @@ from robosystems.operations.roboledger.reads.taxonomies import (
   is_target_reachable,
   list_unmapped_elements,
 )
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.facts import (
   _HierarchyNode,
-  _load_reporting_structure,
 )
 from robosystems.operations.roboledger.reports.network_picker import (
   load_close_target_concept,
+)
+from robosystems.operations.roboledger.reports.structure import (
+  _load_reporting_structure,
 )
 
 # The MappingOperator's per-section fallback leaves. An account landing on one

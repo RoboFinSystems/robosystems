@@ -9,35 +9,45 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from robosystems.operations.roboledger.reports.balances import (
+  _append_empty_equity_facts,
+  _emit_net_income_facts,
+  _synthesize_ppe_net_facts,
+)
+from robosystems.operations.roboledger.reports.cash_flow import (
+  _check_cash_flow_tie_out,
+  _derive_cash_flow_facts,
+  _emit_flow_facts,
+  _load_opening_facts,
+  _reconcile_operating_to_cash,
+)
 from robosystems.operations.roboledger.reports.fact_grid import (
+  _compute_prior_period,
+  _show_cash_signed,
+  cash_effect_wording,
+)
+from robosystems.operations.roboledger.reports.facts import (
   _EQUITY_FLOW_REDUCER_QNAMES,
   FactRow,
   PeriodSpec,
   ReportFact,
-  _append_empty_equity_facts,
   _Balance,
-  _build_rows,
-  _check_cash_flow_tie_out,
-  _close_prior_periods_to_retained_earnings,
-  _close_to_retained_earnings,
-  _compute_prior_period,
-  _derive_cash_flow_facts,
-  _emit_flow_facts,
-  _emit_net_income_facts,
   _facts_to_balance_dict,
-  _find_close_target,
   _HierarchyNode,
   _infer_classification,
   _infer_period_type,
   _is_equity_flow_reducer,
-  _load_opening_facts,
   _natural_sign,
-  _reconcile_operating_to_cash,
+)
+from robosystems.operations.roboledger.reports.retained_earnings import (
+  _close_prior_periods_to_retained_earnings,
+  _close_to_retained_earnings,
+  _find_close_target,
+)
+from robosystems.operations.roboledger.reports.structure import (
+  _build_rows,
   _roll_up_facts_to_structure,
   _root_sort_key,
-  _show_cash_signed,
-  _synthesize_ppe_net_facts,
-  cash_effect_wording,
 )
 
 
@@ -2261,7 +2271,7 @@ class TestCheckCashFlowTieOut:
       period_type="duration",
     )
 
-  _LOGGER = "robosystems.operations.roboledger.reports.fact_grid.logger"
+  _LOGGER = "robosystems.operations.roboledger.reports.cash_flow.logger"
 
   def test_ties_no_warning(self):
     # Cash 1000 → 1850, ΔCash = 850; net change = 850 → ties.
@@ -2777,7 +2787,7 @@ class TestSynthesizePpeNetFacts:
       ],
     )
     with patch(
-      "robosystems.operations.roboledger.reports.fact_grid.logger.warning"
+      "robosystems.operations.roboledger.reports.balances.logger.warning"
     ) as mock_warn:
       _synthesize_ppe_net_facts(
         session, facts, [PeriodSpec(self.P_START, self.P_END, "Current")]
@@ -2843,7 +2853,7 @@ class TestCloseSourceDedupe:
     ]
 
   def test_read_mapped_balances_stamps_primary_only_close_value(self):
-    from robosystems.operations.roboledger.reports.fact_grid import (
+    from robosystems.operations.roboledger.reports.balances import (
       _read_mapped_balances,
     )
 
@@ -2929,7 +2939,7 @@ class TestCloseSourceDedupe:
     assert ni.value == 4_000.0
 
   def test_cumulative_sums_dedupe_by_source(self):
-    from robosystems.operations.roboledger.reports.fact_grid import (
+    from robosystems.operations.roboledger.reports.retained_earnings import (
       _cumulative_closeable_sums,
     )
 
@@ -3001,7 +3011,7 @@ class TestNonContiguousPeriods:
       ),
     ]
     opening = [self._instant("cash", 1000.0, self.Q3_OPENING, qname=cash)]
-    with patch("robosystems.operations.roboledger.reports.fact_grid.logger") as log:
+    with patch("robosystems.operations.roboledger.reports.cash_flow.logger") as log:
       _check_cash_flow_tie_out(facts, [self.PRIOR_YEAR_Q3, self.Q3], opening)
     assert not log.warning.called
 
@@ -3011,7 +3021,7 @@ class TestNonContiguousPeriods:
       self.Q3,
     ]
     with patch(
-      "robosystems.operations.roboledger.reports.fact_grid._read_mapped_balances",
+      "robosystems.operations.roboledger.reports.cash_flow._read_mapped_balances",
       return_value={},
     ) as read:
       # Only the earliest column's opening; Q3's is Q2's end.
@@ -3036,7 +3046,7 @@ class TestNonContiguousPeriods:
       net_balance=-500.0,
     )
     with patch(
-      "robosystems.operations.roboledger.reports.fact_grid._read_mapped_balances",
+      "robosystems.operations.roboledger.reports.cash_flow._read_mapped_balances",
       return_value={"accum_dep": contra},
     ):
       openings = _load_opening_facts(
@@ -3207,6 +3217,8 @@ class TestCashEffectSign:
   def test_the_sign_is_the_leafs_weight_into_its_subtotal(
     self, parent: str | None, leaf: str, sign: float
   ) -> None:
-    from robosystems.operations.roboledger.reports.fact_grid import cash_effect_sign
+    from robosystems.operations.roboledger.reports.cash_flow import (
+      cash_effect_sign,
+    )
 
     assert cash_effect_sign(self.CALCULATIONS, parent, leaf) == sign

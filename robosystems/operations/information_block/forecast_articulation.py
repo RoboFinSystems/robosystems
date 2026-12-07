@@ -33,7 +33,7 @@ from sqlalchemy import text
 from robosystems.operations.roboledger.reports.calc_dag import (
   resolve_calc_dag,
 )
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.cash_flow import (
   _CASH_ANCHOR_QNAMES,
   _CASH_TOTAL_QNAME,
   _CF_NET_CHANGE_QNAME,
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
   from sqlalchemy.orm import Session
 
 # Form-aware earnings homes, most→least common; the roll target is the
-# first with a fact in the base BS set (mirrors fact_grid._find_close_target).
+# first with a fact in the base BS set (mirrors retained_earnings._find_close_target).
 _RE_CANDIDATE_QNAMES = (
   "rs-gaap:RetainedEarningsAccumulatedDeficit",
   "rs-gaap:PartnersCapital",
@@ -63,7 +63,7 @@ _CF_INVESTING_QNAME = "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
 _CF_FINANCING_QNAME = "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
 
 # PP&E routing — the base BS carries the synthesized Net line, not the
-# gross/contra pair (fact_grid._synthesize_ppe_net_facts), so schedule
+# gross/contra pair (balances._synthesize_ppe_net_facts), so schedule
 # movements on either side route onto Net with the netting sign.
 _PPE_NET_QNAME = "rs-gaap:PropertyPlantAndEquipmentNet"
 _PPE_ROUTES: dict[str, float] = {
@@ -140,7 +140,7 @@ def _load_operating_derivations(
   session: Session,
 ) -> dict[str, list[tuple[str, float]]]:
   """Operating derivation arcs (CF leaf ← BS source, signed weight), as in
-  ``fact_grid._derive_cash_flow_facts``: flow lines (``flow_activity``) can't come
+  ``cash_flow._derive_cash_flow_facts``: flow lines (``flow_activity``) can't come
   from balance deltas."""
   rows = session.execute(
     text(f"""

@@ -11,7 +11,9 @@ import pytest
 
 from robosystems.operations.roboledger.entity_scope import GroupMember
 from robosystems.operations.roboledger.reads.reports import member_windows
-from robosystems.operations.roboledger.reports.fact_grid import PeriodSpec
+from robosystems.operations.roboledger.reports.facts import (
+  PeriodSpec,
+)
 
 pytestmark = pytest.mark.unit
 

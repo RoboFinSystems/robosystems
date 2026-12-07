@@ -27,7 +27,9 @@ from collections import defaultdict
 
 import pytest
 
-from robosystems.operations.roboledger.reports.fact_grid import _CASH_ANCHOR_QNAMES
+from robosystems.operations.roboledger.reports.cash_flow import (
+  _CASH_ANCHOR_QNAMES,
+)
 from robosystems.taxonomy.discovery import framework_root
 
 _PACKAGES = framework_root("rs-gaap") / "packages"

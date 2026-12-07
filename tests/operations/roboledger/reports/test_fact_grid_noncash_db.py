@@ -31,9 +31,11 @@ from robosystems.models.extensions.structure import Structure
 from robosystems.models.extensions.taxonomy import Taxonomy
 from robosystems.models.extensions.trait import Trait
 from robosystems.operations.roboledger.reports.fact_grid import (
-  PeriodSpec,
   generate_report_facts,
   render_structure_view,
+)
+from robosystems.operations.roboledger.reports.facts import (
+  PeriodSpec,
 )
 from tests.tenant_schema import claim_provisioned_schema, release_tenant_schema
 

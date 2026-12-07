@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from robosystems.operations.roboledger.reports import fact_grid
+from robosystems.operations.roboledger.reports import rollforwards
 
 pytestmark = pytest.mark.unit
 
@@ -30,8 +30,8 @@ def _line(kind: str, *, tag: str | None = None, joined=None, left=None, posted=N
 
 def test_an_untagged_elimination_for_a_member_joining_in_the_column_is_its_arrival():
   line = _line("elimination_investment", joined=date(2026, 7, 1))
-  assert fact_grid._joins_the_group(line, *JULY)
-  assert fact_grid._NCI_MOVEMENTS["acquisition"] == (
+  assert rollforwards._joins_the_group(line, *JULY)
+  assert rollforwards._NCI_MOVEMENTS["acquisition"] == (
     "rs-gaap:NoncontrollingInterestIncreaseFromBusinessCombination"
   )
 
@@ -42,35 +42,35 @@ def test_a_member_formed_in_the_group_keeps_its_contribution_tag():
     tag="rs-gaap:ProceedsFromMinorityShareholders",
     joined=date(2026, 7, 1),
   )
-  assert not fact_grid._joins_the_group(tagged, *JULY)
-  assert fact_grid._NCI_FLOW_KIND[tagged.tag_qname] == "contribution"
+  assert not rollforwards._joins_the_group(tagged, *JULY)
+  assert rollforwards._NCI_FLOW_KIND[tagged.tag_qname] == "contribution"
 
 
 def test_a_member_in_since_before_the_column_did_not_arrive_in_it():
   earlier = _line("elimination_investment", joined=date(2026, 3, 1))
   since_the_start = _line("elimination_investment")
-  assert not fact_grid._joins_the_group(earlier, *JULY)
-  assert not fact_grid._joins_the_group(since_the_start, *JULY)
+  assert not rollforwards._joins_the_group(earlier, *JULY)
+  assert not rollforwards._joins_the_group(since_the_start, *JULY)
 
 
 def test_only_the_investment_elimination_carries_the_arrival():
   intercompany = _line("elimination_intercompany", joined=date(2026, 7, 1))
-  assert not fact_grid._joins_the_group(intercompany, *JULY)
+  assert not rollforwards._joins_the_group(intercompany, *JULY)
 
 
 def test_the_elimination_of_a_joining_members_capital_is_no_distribution():
   """A debit to equity beside a balance sheet line reads as a distribution by
   its default flow. The capital an acquired member brought is not one."""
   elimination = _line("elimination_investment", joined=date(2026, 7, 1))
-  assert fact_grid._joins_the_group(elimination, *JULY)
+  assert rollforwards._joins_the_group(elimination, *JULY)
   later = _line("elimination_investment", joined=date(2026, 3, 1))
-  assert not fact_grid._joins_the_group(later, *JULY)
+  assert not rollforwards._joins_the_group(later, *JULY)
 
 
 def test_a_former_members_reversal_is_its_leaving_whatever_its_dates():
   left = date(2026, 7, 31)
   reversal = _line("elimination_investment", left=left, posted=date(2026, 8, 31))
   in_its_last_month = _line("elimination_investment", left=left, posted=left)
-  assert fact_grid._leaves_the_group(reversal)
-  assert not fact_grid._leaves_the_group(in_its_last_month)
-  assert fact_grid._leaves_the_group(_line("deconsolidation"))
+  assert rollforwards._leaves_the_group(reversal)
+  assert not rollforwards._leaves_the_group(in_its_last_month)
+  assert rollforwards._leaves_the_group(_line("deconsolidation"))

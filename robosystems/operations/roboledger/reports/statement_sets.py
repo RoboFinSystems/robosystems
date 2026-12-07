@@ -53,10 +53,12 @@ from robosystems.operations.roboledger.reports.calc_dag import (
   load_rs_gaap_calculations,
 )
 from robosystems.operations.roboledger.reports.fact_grid import (
+  generate_report_facts,
+)
+from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec,
   ReportFact,
   ReportFacts,
-  generate_report_facts,
 )
 from robosystems.operations.roboledger.reports.network_picker import (
   NoNetworkForStatementTypeError,

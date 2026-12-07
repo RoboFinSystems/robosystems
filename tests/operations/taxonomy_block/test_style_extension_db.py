@@ -28,10 +28,11 @@ from robosystems.operations.roboledger.reads.taxonomies import (
   suggest_mapping_candidates,
 )
 from robosystems.operations.roboledger.reports.fact_grid import (
+  render_structure_view,
+)
+from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec,
   ReportFact,
-  _load_calculations,
-  render_structure_view,
 )
 from robosystems.operations.roboledger.reports.network_picker import (
   get_render_network,
@@ -40,6 +41,9 @@ from robosystems.operations.roboledger.reports.network_picker import (
 )
 from robosystems.operations.roboledger.reports.statement_sets import (
   _build_structure_mapping,
+)
+from robosystems.operations.roboledger.reports.structure import (
+  _load_calculations,
 )
 from robosystems.operations.taxonomy_block import reporting_extension
 from robosystems.operations.taxonomy_block.style_extension import StyleExtensionError

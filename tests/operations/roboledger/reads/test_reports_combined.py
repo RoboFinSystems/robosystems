@@ -8,7 +8,10 @@ none of the rows in between.
 from __future__ import annotations
 
 from robosystems.operations.roboledger.reads.reports import _add_into
-from robosystems.operations.roboledger.reports.fact_grid import FactGrid, FactRow
+from robosystems.operations.roboledger.reports.facts import (
+  FactGrid,
+  FactRow,
+)
 
 # One Style's presentation order: a grid's rows are a subsequence of it, and
 # each row carries its place in it.

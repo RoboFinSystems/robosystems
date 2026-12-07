@@ -20,7 +20,7 @@ from sqlalchemy.exc import DBAPIError
 
 from robosystems.config.shared_repositories import is_shared_repository_or_subgraph
 from robosystems.logger import logger
-from robosystems.middleware.graph import get_graph_repository
+from robosystems.middleware.graph import get_universal_repository
 from robosystems.middleware.graph.utils.subgraph import is_subgraph
 from robosystems.middleware.operations import run_off_loop
 from robosystems.models.api.views.view_config import DEFAULT_FACT_LIMIT
@@ -442,7 +442,7 @@ async def query_fact_grid(
   query += return_clause
 
   # "read" routes shared repos (SEC) to the replicas; tenant graphs ignore it.
-  repository = await get_graph_repository(graph_id, operation_type="read")
+  repository = await get_universal_repository(graph_id, operation_type="read")
   results = await repository.execute_query(query, parameters)
 
   if not results:

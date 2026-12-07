@@ -24,8 +24,10 @@ from robosystems.operations.roboledger.reports.calc_dag import (
   PPE_NET_QNAME,
 )
 from robosystems.operations.roboledger.reports.fact_grid import (
-  PeriodSpec,
   generate_report_facts,
+)
+from robosystems.operations.roboledger.reports.facts import (
+  PeriodSpec,
 )
 from tests.ledger_entity import PARENT_ENTITY_ID, seed_parent_entity_on
 

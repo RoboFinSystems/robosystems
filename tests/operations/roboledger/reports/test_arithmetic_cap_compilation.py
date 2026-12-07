@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 from robosystems.operations.roboledger.reports.calc_dag import (
   topo_sort_calculations as _topo_sort_calculations,
 )
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.structure import (
   _load_calculations,
 )
 

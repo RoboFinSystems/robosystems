@@ -62,7 +62,7 @@ from robosystems.config.storage.shared import (
   get_filing_catalog_key,
 )
 from robosystems.logger import logger
-from robosystems.middleware.graph import get_graph_repository
+from robosystems.middleware.graph import get_universal_repository
 from robosystems.middleware.operations import run_off_loop
 from robosystems.operations.aws.s3 import S3Client
 
@@ -400,7 +400,7 @@ async def _release_ref(
 
 async def _graph_report(graph_id: str, report_id: str) -> FilingRef:
   """A report named by id: its folder from the graph's Report node."""
-  repository = await get_graph_repository(graph_id, operation_type="read")
+  repository = await get_universal_repository(graph_id, operation_type="read")
   rows = await repository.execute_query(COORDINATES_QUERY, {"report": report_id})
   if not rows:
     raise ReportNotFoundError(f"No report {report_id!r} on graph {graph_id}.")

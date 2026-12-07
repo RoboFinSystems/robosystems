@@ -43,7 +43,7 @@ class TestQueryFinancialStatement:
   @pytest.mark.unit
   async def test_report_id_fast_path(self, mock_repository):
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -66,7 +66,7 @@ class TestQueryFinancialStatement:
     the default "write" path resolves the shared master (DynamoDB discovery +
     retry) and times out the MCP tool. Regression guard for that bug."""
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ) as mock_get_repo:
       await query_financial_statement(
@@ -81,7 +81,7 @@ class TestQueryFinancialStatement:
   @pytest.mark.unit
   async def test_ticker_path(self, mock_repository):
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -98,7 +98,7 @@ class TestQueryFinancialStatement:
   @pytest.mark.unit
   async def test_balance_sheet_defaults_to_instant_period(self, mock_repository):
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -114,7 +114,7 @@ class TestQueryFinancialStatement:
   async def test_projects_the_full_period_identity(self, mock_repository):
     """start_date must be projected or the dedup key cannot see it."""
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -132,7 +132,7 @@ class TestQueryFinancialStatement:
   @pytest.mark.unit
   async def test_annual_period_filter(self, mock_repository):
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -148,7 +148,7 @@ class TestQueryFinancialStatement:
   @pytest.mark.unit
   async def test_fetch_limit_triple_up_to_1000(self, mock_repository):
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -171,7 +171,7 @@ class TestQueryFinancialStatement:
     row = {"qname": "us-gaap:NetIncomeLoss", "value": -1.0}
     mock_repository.execute_query.side_effect = [[], [row]]
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       rows = await query_financial_statement(
@@ -194,7 +194,7 @@ class TestQueryFinancialStatement:
   ):
     mock_repository.execute_query.return_value = first_result
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -373,7 +373,7 @@ class TestProjectsUnit:
   async def test_unit_is_projected(self, mock_repository, selector):
     """A value without its unit cannot be told from its translation."""
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -390,7 +390,7 @@ class TestProjectsDecimals:
   async def test_decimals_is_projected_for_the_dedup(self, mock_repository):
     """The dedup ranks survivors by decimals, so the query must project it."""
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -422,7 +422,7 @@ class TestBuildFinancialStatementQuery:
   @pytest.mark.unit
   async def test_query_path_executes_the_builders_text(self, mock_repository):
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       await query_financial_statement(
@@ -452,7 +452,7 @@ class TestStatementValuesFromText:
       ]
     )
     with patch(
-      "robosystems.operations.roboledger.views.financial_statement_query.get_graph_repository",
+      "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
     ):
       rows = await query_financial_statement(
