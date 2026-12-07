@@ -60,6 +60,8 @@ XLINK = Namespace("http://www.w3.org/1999/xlink#")
 LINK = Namespace("http://www.xbrl.org/2003/linkbase#")
 OWL_DEPRECATED = URIRef("http://www.w3.org/2002/07/owl#deprecated")
 SH = Namespace("http://www.w3.org/ns/shacl#")
+# Where a term used on several classes is used. Unlike rdfs:domain it entails nothing.
+DOMAIN_INCLUDES = URIRef("https://schema.org/domainIncludes")
 
 ONTOLOGY_FILES = ("ontology.ttl", "context.jsonld", "shapes.ttl")
 # `# 1. Taxonomy: ...` opens a part of ontology.ttl.
@@ -182,6 +184,53 @@ def _other_terms(
   return by_class, every
 
 
+def _shared_properties(
+  graph: Graph, position: dict[str, int], build: Build
+) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+  """The properties several classes carry, from ``schema:domainIncludes``.
+
+  A property on one class declares it as ``rdfs:domain``. One on several
+  cannot, since a domain would call every node that carries it a member of
+  each, so it names them with ``schema:domainIncludes``.
+
+  Returns the properties by class name and the classes (as ``rs:`` names) by
+  property name, both in the order ``ontology.ttl`` declares them.
+  """
+  classes = {
+    str(c)[len(VOCAB) :]
+    for c in graph.subjects(RDF.type, RDFS.Class)
+    if str(c).startswith(VOCAB)
+  }
+
+  def place(name: str) -> tuple[int, str]:
+    return position.get(name, len(position)), name
+
+  by_class: dict[str, list[str]] = defaultdict(list)
+  used_on: dict[str, list[str]] = {}
+  for prop in sorted(set(graph.subjects(DOMAIN_INCLUDES, None)), key=str):
+    name = str(prop)[len(VOCAB) :]
+    named = {str(c)[len(VOCAB) :] for c in graph.objects(prop, DOMAIN_INCLUDES)}
+    if (prop, RDFS.domain, None) in graph:
+      build.errors.append(
+        f"ontology.ttl: rs:{name} has both rdfs:domain and schema:domainIncludes"
+      )
+    elif unknown := sorted(named - classes):
+      build.errors.append(
+        f"ontology.ttl: rs:{name} is used on {unknown}, which the file does not "
+        "declare as classes"
+      )
+    elif len(named) < 2:
+      build.errors.append(
+        f"ontology.ttl: rs:{name} names one class in schema:domainIncludes: "
+        "a property on one class declares it as rdfs:domain"
+      )
+    else:
+      used_on[name] = [f"rs:{c}" for c in sorted(named, key=place)]
+      for cls in named:
+        by_class[cls].append(name)
+  return {c: sorted(props, key=place) for c, props in by_class.items()}, used_on
+
+
 def build_vocabulary(ontology_dir: Path, build: Build) -> None:
   for name in ONTOLOGY_FILES:
     path = ontology_dir / name
@@ -206,6 +255,7 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
     for cls in graph.objects(prop, RDFS.domain):
       if str(cls).startswith(VOCAB):
         used_by[str(cls)[len(VOCAB) :]].append(str(prop)[len(VOCAB) :])
+  shared_by, used_on = _shared_properties(graph, position, build)
 
   for subject in sorted(cast("set[URIRef]", set(graph.subjects(RDF.type, None)))):
     iri = str(subject)
@@ -248,6 +298,11 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
         if kind == "class"
         else []
       ),
+      # The properties the class has in common with other classes.
+      "shared_properties": shared_by.get(name, []) if kind == "class" else [],
+      # On a property used on several classes, those classes; one with a
+      # domain, or none declared, has an empty list.
+      "used_on": used_on.get(name, []),
       # What the class carries that another vocabulary names, from shapes.ttl.
       "other_properties": other_by_class.get(name, []) if kind == "class" else [],
     }
