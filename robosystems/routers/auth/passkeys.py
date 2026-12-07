@@ -405,7 +405,10 @@ async def verify_passwordless_login(
   _passkeys: None = Depends(require_passkeys_enabled),
 ) -> AuthResponse:
   client_ip, user_agent = _apply_login_preamble(
-    fastapi_request, response, "/v1/auth/passkeys/login/verify"
+    fastapi_request,
+    response,
+    "/v1/auth/passkeys/login/verify",
+    enforce_ip_block=False,
   )
 
   record_auth_metrics(

@@ -477,6 +477,33 @@ class TestPasswordlessLogin:
       assert body["status"] == "authenticated"
       assert body["token"]
 
+  def test_passkey_login_passes_an_ip_block(self, client, test_db):
+    """Failed passwords block the address; a passkey is not a guess."""
+    from robosystems.security.auth_protection import AdvancedAuthProtection
+
+    user = _create_user(test_db)
+    with _passkeys_on():
+      _enroll_via_api(client, user)
+      options = client.post("/v1/auth/passkeys/login/options").json()["options"]
+      assertion = self._assertion_from_options(
+        options, self._credential_id(test_db, user), str(user.id)
+      )
+      with (
+        patch.object(
+          AdvancedAuthProtection, "check_ip_blocked", return_value=(True, 600)
+        ),
+        patch.object(
+          passkey_ops.webauthn,
+          "verify_authentication_response",
+          return_value=SimpleNamespace(new_sign_count=1, credential_backed_up=True),
+        ),
+      ):
+        resp = client.post(
+          "/v1/auth/passkeys/login/verify", json={"assertion": assertion}
+        )
+    assert resp.status_code == 200
+    assert resp.json()["status"] == "authenticated"
+
   @staticmethod
   def _credential_id(session, user) -> str:
     passkey = UserPasskey.get_all_for_user(str(user.id), session)[0]
