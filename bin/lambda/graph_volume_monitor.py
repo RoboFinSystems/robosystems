@@ -95,7 +95,7 @@ def _get_graph_api_key() -> str:
     logger.error(f"Failed to fetch Graph API key from Secrets Manager: {e}")
     _cached_graph_api_key = ""
 
-  return _cached_graph_api_key
+  return _cached_graph_api_key or ""
 
 
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:

@@ -174,7 +174,9 @@ class UserAPIKey(Model):
                 "action": "api_key_expired",
                 "api_key_id": api_key.id,
                 "user_id": api_key.user_id,
-                "expired_at": api_key.expires_at.isoformat(),
+                "expired_at": (
+                  api_key.expires_at.isoformat() if api_key.expires_at else None
+                ),
               },
               risk_level="low",
             )

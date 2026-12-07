@@ -80,7 +80,8 @@ class StreamingRepositoryWrapper:
       logger.debug("Client doesn't support streaming, falling back to chunked response")
 
       if hasattr(self.client, "execute_query"):
-        if callable(self.client.execute_query):
+        execute_query = self.client.execute_query
+        if callable(execute_query):
           result = await self.client.execute_query(cypher, params)
           async for chunk in self._convert_to_chunks(result, chunk_size, start_time):
             yield chunk

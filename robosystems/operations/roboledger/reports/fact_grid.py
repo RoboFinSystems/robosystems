@@ -2400,10 +2400,12 @@ def _emit_noncash_and_settlement_facts(
   base = {"arc_type": arc_type, "mapping_id": mapping_id, "entity_id": entity_id}
 
   def _lines(scope: str, **params) -> list:
-    return session.execute(
-      text(line_sql.text.format(scope=scope)).bindparams(landed_entry_bindparam()),
-      {**base, **params},
-    ).fetchall()
+    return list(
+      session.execute(
+        text(line_sql.text.format(scope=scope)).bindparams(landed_entry_bindparam()),
+        {**base, **params},
+      ).fetchall()
+    )
 
   def _classify(row) -> _CfLine | None:
     concept_id = str(row.concept_id)

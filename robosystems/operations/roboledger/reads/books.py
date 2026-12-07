@@ -112,13 +112,15 @@ def synced_books_connection_ids(session: Session, *, synced_source: str) -> set[
   """
   from robosystems.operations.roboledger.reads.entity import resolve_parent_entity
 
-  built_by = set(
-    session.execute(
+  built_by = {
+    connection_id
+    for connection_id in session.execute(
       select(Element.connection_id)
       .where(Element.source == synced_source, Element.connection_id.is_not(None))
       .distinct()
     ).scalars()
-  )
+    if connection_id is not None
+  }
   parent = resolve_parent_entity(session)
   if parent is not None and parent.source == synced_source and parent.connection_id:
     built_by.add(parent.connection_id)

@@ -51,7 +51,7 @@ class PaymentProvider(ABC):
     pass
 
   @abstractmethod
-  def expire_checkout_session(self, session_id: str) -> str:
+  def expire_checkout_session(self, session_id: str) -> str | None:
     """Retire a hosted checkout so its URL can no longer be paid.
 
     Returns ``"expired"``, or ``"complete"`` when the customer already paid it;
@@ -231,7 +231,7 @@ class StripePaymentProvider(PaymentProvider):
 
     return {"checkout_url": session.url, "session_id": session.id}
 
-  def expire_checkout_session(self, session_id: str) -> str:
+  def expire_checkout_session(self, session_id: str) -> str | None:
     """Expire an open Checkout Session; report ``complete`` if it was already paid."""
     try:
       session = self.stripe.checkout.Session.expire(session_id)
@@ -840,7 +840,9 @@ class StripePaymentProvider(PaymentProvider):
           subscription, "customer", None
         )
         self.stripe.InvoiceItem.create(
-          customer=customer if isinstance(customer, str) else customer.id,
+          customer=customer
+          if isinstance(customer, str)
+          else getattr(customer, "id", None),
           invoice=invoice_id,
           amount=clawback,
           currency=getattr(invoice, "currency", None) or "usd",

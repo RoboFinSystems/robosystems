@@ -359,8 +359,10 @@ class MCPHandler:
         if isinstance(results, dict) and results.get("error"):
           return tool_error_result(text, "constraint")
         # Cypher returns rows, so its freshness travels beside them.
-        if name == "read-graph-cypher" and (
-          notice := await self.mcp_tools.stale_graph_notice(name)
+        if (
+          name == "read-graph-cypher"
+          and self.mcp_tools is not None
+          and (notice := await self.mcp_tools.stale_graph_notice(name))
         ):
           return {"type": "text", "text": text, "graph_freshness": notice}
         return {"type": "text", "text": text}

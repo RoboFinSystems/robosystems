@@ -29,6 +29,7 @@ class CreditConsumer(Protocol):
     cache_creation_input_tokens: int = 0,
   ) -> float:
     """Return credits consumed; raise `CreditConsumptionError` if not recorded."""
+    ...
 
 
 class FactoryCreditConsumer:

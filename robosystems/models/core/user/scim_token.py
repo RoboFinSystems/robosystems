@@ -3,6 +3,7 @@
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
+from typing import Self
 
 import bcrypt
 from sqlalchemy import Boolean, DateTime, ForeignKey, String
@@ -114,7 +115,7 @@ class ScimToken(Model):
     return session.query(cls).filter(cls.id == token_id).first()
 
   @classmethod
-  def get_active_by_org_id(cls, org_id: str, session: Session) -> list[ScimToken]:
+  def get_active_by_org_id(cls, org_id: str, session: Session) -> list[Self]:
     return session.query(cls).filter(cls.org_id == org_id, cls.is_active).all()
 
   @classmethod

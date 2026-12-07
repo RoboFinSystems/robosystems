@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import Any
+from typing import Any, Self
 
 from sqlalchemy import (
   JSON,
@@ -301,7 +301,7 @@ class GraphBackup(Model):
     )
 
   @classmethod
-  def get_pending_backups(cls, session: Session) -> list[GraphBackup]:
+  def get_pending_backups(cls, session: Session) -> list[Self]:
     """Get all pending backups."""
     return (
       session.query(cls)

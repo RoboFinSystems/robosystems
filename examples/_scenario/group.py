@@ -586,7 +586,7 @@ def _statement(
     body["entity_id"] = entity_id
   if consolidated:
     body["consolidated"] = True
-  return api.operation("live-financial-statement", body)
+  return api.operation("live-financial-statement", body) or {}
 
 
 def _row(statement: dict, qname: str, end: date) -> float | None:

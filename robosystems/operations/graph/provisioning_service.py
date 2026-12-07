@@ -71,8 +71,16 @@ def _finalize_graph_provisioning(
       description=f"Activated subscription for graph {graph_id}",
       actor_type="system",
       event_data={
-        "current_period_start": subscription.current_period_start.isoformat(),
-        "current_period_end": subscription.current_period_end.isoformat(),
+        "current_period_start": (
+          subscription.current_period_start.isoformat()
+          if subscription.current_period_start
+          else None
+        ),
+        "current_period_end": (
+          subscription.current_period_end.isoformat()
+          if subscription.current_period_end
+          else None
+        ),
         "provisioning_method": "checkout",
       },
     )
@@ -395,8 +403,16 @@ async def run_user_repository_provisioning(
         description=f"Activated subscription for {repository_name} repository",
         actor_type="system",
         event_data={
-          "current_period_start": subscription.current_period_start.isoformat(),
-          "current_period_end": subscription.current_period_end.isoformat(),
+          "current_period_start": (
+            subscription.current_period_start.isoformat()
+            if subscription.current_period_start
+            else None
+          ),
+          "current_period_end": (
+            subscription.current_period_end.isoformat()
+            if subscription.current_period_end
+            else None
+          ),
           "credits_allocated": credits_allocated,
           **({"trial_days": trial_days} if is_trial else {}),
         },

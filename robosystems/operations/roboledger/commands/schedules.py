@@ -1210,8 +1210,8 @@ def _reconstruct_schedule_definition(
         FactSet.factset_type == "schedule",
       )
     ).fetchall()
-    starts = [b.min_start for b in bounds if b.min_start is not None]
-    ends = [b.max_end for b in bounds if b.max_end is not None]
+    starts: list[date] = [b.min_start for b in bounds if b.min_start is not None]
+    ends: list[date] = [b.max_end for b in bounds if b.max_end is not None]
     if not starts or not ends:
       raise ValueError(
         f"Schedule {structure.id!r} has no stored period bounds and no "

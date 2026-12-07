@@ -3,10 +3,13 @@ used by the worker adapter) and `DirectToolAccess` (in-process tool classes)."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from robosystems.logger import logger
 from robosystems.security.operation_audit import AuditCaller
+
+if TYPE_CHECKING:
+  from robosystems.middleware.mcp import GraphMCPTools
 
 # Under these keys a dict maps names to schemas; under the data keys the
 # values are payloads, not schemas.
@@ -88,11 +91,20 @@ class HttpToolAccess:
     self._user_id = user_id
     self._caller = caller
     self._client = None
-    self._tools = None
+    self._tools: GraphMCPTools | None = None
 
   @property
   def graph_id(self) -> str:
     return self._graph_id
+
+  async def _ready(self) -> GraphMCPTools:
+    """The tool pipeline, built on first use."""
+    if self._tools is None:
+      await self.initialize()
+    tools = self._tools
+    if tools is None:
+      raise RuntimeError("MCP tools did not initialize")
+    return tools
 
   async def initialize(self) -> None:
     if self._tools is not None:
@@ -126,14 +138,12 @@ class HttpToolAccess:
     arguments: dict[str, Any],
     return_raw: bool = False,
   ) -> Any:
-    if self._tools is None:
-      await self.initialize()
-    return await self._tools.call_tool(tool_name, arguments, return_raw=return_raw)
+    tools = await self._ready()
+    return await tools.call_tool(tool_name, arguments, return_raw=return_raw)
 
   async def stale_graph_notice(self, tool_name: str) -> dict[str, Any] | None:
-    if self._tools is None:
-      await self.initialize()
-    return await self._tools.stale_graph_notice(tool_name)
+    tools = await self._ready()
+    return await tools.stale_graph_notice(tool_name)
 
   def get_tool_instance(self, tool_class: type) -> Any:
     """Return a handle that routes back through :meth:`call_tool`, so the
@@ -145,8 +155,7 @@ class HttpToolAccess:
   async def get_tool_schemas(self, names: list[str]) -> list[dict[str, Any]]:
     """MCP-shaped definitions for `names`, intersected with what this graph
     exposes."""
-    if self._tools is None:
-      await self.initialize()
+    tools = await self._ready()
     wanted = set(names)
     return [
       {
@@ -154,7 +163,7 @@ class HttpToolAccess:
         "description": defn["description"],
         "inputSchema": without_titles(defn["inputSchema"]),
       }
-      for defn in self._tools.get_tool_definitions_as_dict()
+      for defn in tools.get_tool_definitions_as_dict()
       if defn["name"] in wanted
     ]
 

@@ -23,6 +23,7 @@ class ProgressReporter(Protocol):
 
   async def is_cancelled(self) -> bool:
     """Whether the operation has been cancelled."""
+    ...
 
 
 @runtime_checkable
@@ -30,6 +31,7 @@ class ToolAccess(Protocol):
   @property
   def graph_id(self) -> str:
     """The graph this tool access is bound to."""
+    ...
 
   async def call_tool(
     self,
@@ -42,6 +44,7 @@ class ToolAccess(Protocol):
   async def get_tool_schemas(self, names: list[str]) -> list[dict[str, Any]]:
     """`names` filtered to what this graph exposes, as
     `{"name", "description", "inputSchema"}`."""
+    ...
 
   async def stale_graph_notice(self, tool_name: str) -> dict[str, Any] | None:
     """The graph's freshness when `tool_name` read a ledger's graph that is
@@ -50,6 +53,9 @@ class ToolAccess(Protocol):
   def get_tool_instance(self, tool_class: type) -> Any:
     """An object exposing ``await .execute(arguments)``, for operators that
     drive tools imperatively (MappingOperator)."""
+
+
+_NOT_SET: Any = None
 
 
 @dataclass
@@ -65,9 +71,11 @@ class OperatorContext:
   history: list[dict[str, Any]] = field(default_factory=list)
   extra: dict[str, Any] = field(default_factory=dict)
 
-  ai: TrackedAIClient | None = None
-  tools: ToolAccess | None = None
-  progress: ProgressReporter | None = None
+  # Typed as always present, which is what an operator may assume; the None
+  # default exists so a test can build a context with only what it uses.
+  ai: TrackedAIClient = _NOT_SET
+  tools: ToolAccess = _NOT_SET
+  progress: ProgressReporter = _NOT_SET
   # Every write that landed, appended as it lands, so a run that stops on an
   # error, a timeout or a cancel can still report them.
   writes: list[dict[str, Any]] = field(default_factory=list)

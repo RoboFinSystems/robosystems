@@ -39,8 +39,9 @@ class RedisEventSubscriber:
 
     logger.info("Starting Redis SSE event subscriber")
 
-    self.redis_client = create_async_redis_client(ValkeyDatabase.SSE)
-    self.pubsub = self.redis_client.pubsub()
+    client = create_async_redis_client(ValkeyDatabase.SSE)
+    self.redis_client = client
+    self.pubsub = client.pubsub()
 
     self._running = True
     self._task = asyncio.create_task(self._listen_for_events())

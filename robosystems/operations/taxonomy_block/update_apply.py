@@ -70,7 +70,7 @@ def apply_elements_to_add(
   payload: UpdateTaxonomyBlockRequest,
   updated_by: str,
   *,
-  element_factory: Callable[..., Element],
+  element_factory: Callable[..., tuple[Element, str]],
   library_parent_lookup: Callable[[set[str]], dict[str, str]] | None = None,
 ) -> dict[str, Element]:
   """Insert new elements built by the handler-supplied factory.

@@ -16,6 +16,7 @@ Rules:
 from __future__ import annotations
 
 import re
+from typing import Any
 
 _TOKEN_RE = re.compile(r"\{\{\s*([^}]+?)\s*\}\}")
 _DIV_RE = re.compile(r"^(.*?)\s*/\s*(\d+)$")
@@ -25,7 +26,7 @@ class TemplateInterpolationError(Exception):
   """Raised when a {{ expr }} reference cannot be resolved."""
 
 
-def _resolve_path(path: str, context: dict) -> object:
+def _resolve_path(path: str, context: dict) -> Any:
   """Walk a dotted path like 'event.metadata.amount' into context."""
   parts = path.strip().split(".")
   node: object = context

@@ -344,6 +344,8 @@ class TempLadybugContext:
       logger.warning(f"Failed to load {table_name} from {parquet_path}: {e}")
 
   def _get_table_columns(self, table_name: str) -> list[str]:
+    if self._conn is None:
+      return []
     try:
       result = self._conn.execute(f"CALL table_info('{table_name}') RETURN name")
       cols = []

@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from enum import Enum
-from typing import Any
+from typing import Any, Self
 
 from sqlalchemy import JSON, DateTime, ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
@@ -241,12 +241,12 @@ class BillingInvoice(Base):
     logger.info(f"Marked invoice {self.invoice_number} as paid")
 
   @classmethod
-  def get_by_org_id(cls, org_id: str, session: Session) -> list[BillingInvoice]:
+  def get_by_org_id(cls, org_id: str, session: Session) -> list[Self]:
     """Get all invoices for an organization."""
     return session.query(cls).filter(cls.org_id == org_id).all()
 
   @classmethod
-  def get_by_user_id(cls, user_id: str, session: Session) -> list[BillingInvoice]:
+  def get_by_user_id(cls, user_id: str, session: Session) -> list[Self]:
     """Get all invoices for a user (looks up user's org first)."""
     from robosystems.models.core.org import OrgUser
 

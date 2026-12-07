@@ -177,7 +177,7 @@ def list_subgraphs(client: AuthenticatedClient, graph_id: str) -> None:
 
 def execute_query(
   client: AuthenticatedClient, graph_id: str, query: str, description: str
-) -> dict | None:
+):
   """Execute a Cypher query and print results."""
   print(f"\n   🔍 {description}")
 
@@ -519,6 +519,8 @@ def _envelope_result(parsed) -> dict:
   result = getattr(parsed, "result", None)
   if result is None and isinstance(parsed, dict):
     result = parsed.get("result")
+  if result is None:
+    return {}
   if hasattr(result, "to_dict"):
     return result.to_dict()
   if hasattr(result, "additional_properties"):

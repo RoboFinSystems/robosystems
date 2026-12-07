@@ -273,7 +273,8 @@ async def exchange_code(
 ) -> str:
   """Exchange the authorization code, returning the raw ID token."""
   try:
-    async with AsyncOAuth2Client(
+    # authlib does not type its client as an async context manager.
+    async with AsyncOAuth2Client(  # pyright: ignore[reportGeneralTypeIssues]
       client_id=connection.client_id,
       client_secret=connection.client_secret,
       redirect_uri=connection.redirect_uri,

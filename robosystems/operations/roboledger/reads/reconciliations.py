@@ -118,9 +118,9 @@ def _stale_blocks(
 
   def _account_digests(method: str) -> dict[str, str]:
     element_ids = frozenset(
-      str(s.artifact_mechanics.get("element_id"))
+      str((s.artifact_mechanics or {}).get("element_id"))
       for s in compared
-      if s.artifact_mechanics.get("method") == method
+      if (s.artifact_mechanics or {}).get("method") == method
     )
     resolver = (
       StatementResolver(element_ids)

@@ -133,7 +133,11 @@ def _renew_subscriptions(
           actor_type="dagster",
           event_data={
             "old_period_end": old_period_end.isoformat() if old_period_end else None,
-            "new_period_start": subscription.current_period_start.isoformat(),
+            "new_period_start": (
+              subscription.current_period_start.isoformat()
+              if subscription.current_period_start
+              else None
+            ),
             "new_period_end": subscription.current_period_end.isoformat(),
             "invoice_id": invoice.id,
             "plan_name": subscription.plan_name,

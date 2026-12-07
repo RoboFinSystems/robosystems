@@ -314,7 +314,7 @@ def ensure_ladybug_memory_boosted(graph_id: str) -> int | None:
   # API-aware guards here before it gets a boost config.
   try:
     result = release_duckdb_memory(graph_id)
-    if result.get("connections_closed", 0) > 0:
+    if result.get("connections_closed"):
       logger.info(
         f"Released DuckDB memory before LadybugDB boost: "
         f"{result['connections_closed']} connections closed"
@@ -379,7 +379,7 @@ def is_ladybug_memory_boosted(graph_id: str) -> bool:
   return graph_id in _active_ladybug_boosts
 
 
-def release_duckdb_memory(graph_id: str) -> dict[str, int | bool]:
+def release_duckdb_memory(graph_id: str) -> dict[str, int | bool | str]:
   """Close every DuckDB connection for a graph, returning the buffers to the OS.
 
   ``restore_duckdb_memory`` only lowers the configured limit; closing the
@@ -420,7 +420,9 @@ def release_duckdb_memory(graph_id: str) -> dict[str, int | bool]:
     }
 
 
-def release_ladybug_memory(graph_id: str, aggressive: bool = True) -> dict[str, bool]:
+def release_ladybug_memory(
+  graph_id: str, aggressive: bool = True
+) -> dict[str, bool | str]:
   """Close a graph's LadybugDB database to release its buffer pool.
 
   With ``aggressive`` (the default), also runs GC and ``malloc_trim`` so glibc

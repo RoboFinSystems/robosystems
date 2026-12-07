@@ -8,7 +8,7 @@ unique constraint cannot silently fork identities.
 """
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Self
 
 from sqlalchemy import (
   Boolean,
@@ -78,7 +78,7 @@ class UserPasskey(Model):
     )
 
   @classmethod
-  def get_all_for_user(cls, user_id: str, session: Session) -> list[UserPasskey]:
+  def get_all_for_user(cls, user_id: str, session: Session) -> list[Self]:
     return (
       session.query(cls).filter(cls.user_id == user_id).order_by(cls.created_at).all()
     )

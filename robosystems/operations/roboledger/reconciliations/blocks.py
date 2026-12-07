@@ -268,7 +268,9 @@ def account_reconciliations(
   ).scalars()
   blocks: dict[str, Structure] = {}
   for structure in rows:
-    blocks.setdefault(str(structure.artifact_mechanics.get("element_id")), structure)
+    blocks.setdefault(
+      str((structure.artifact_mechanics or {}).get("element_id")), structure
+    )
   return blocks
 
 

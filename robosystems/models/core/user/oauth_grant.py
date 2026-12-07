@@ -8,6 +8,7 @@ route the row's ``resource`` names.
 """
 
 from datetime import UTC, datetime
+from typing import Self
 
 from sqlalchemy import DateTime, ForeignKey, Index, String
 from sqlalchemy.exc import SQLAlchemyError
@@ -104,7 +105,7 @@ class OAuthGrant(Model):
     return session.query(cls).filter(cls.id == grant_id).first()
 
   @classmethod
-  def get_active_by_user_id(cls, user_id: str, session: Session) -> list[OAuthGrant]:
+  def get_active_by_user_id(cls, user_id: str, session: Session) -> list[Self]:
     return (
       session.query(cls)
       .filter(cls.user_id == user_id, cls.revoked_at.is_(None))

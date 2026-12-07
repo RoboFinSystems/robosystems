@@ -31,11 +31,14 @@ class GraphRouter:
     graph_id: str,
     operation_type: str = "write",
     tier: GraphTier = GraphTier.LADYBUG_STANDARD,
-  ) -> Repository | Any:
+  ) -> Any:
     """Return a repository for a graph.
 
     `LBUG_ACCESS_PATTERN=direct_file` bypasses the factory and opens the
-    database file directly, regardless of cluster configuration.
+    database file directly, regardless of cluster configuration. That
+    `Repository` is synchronous and the client is async, so the two are not
+    interchangeable; `get_universal_repository` gives one async interface
+    over both.
     """
     access_pattern = env.LBUG_ACCESS_PATTERN
 
@@ -114,7 +117,7 @@ async def get_graph_repository(
   graph_id: str,
   operation_type: str = "write",
   tier: GraphTier = GraphTier.LADYBUG_STANDARD,
-) -> Repository | Any:
+) -> Any:
   """The main entry point for graph database access."""
   router = get_graph_router()
   return await router.get_repository(graph_id, operation_type, tier)

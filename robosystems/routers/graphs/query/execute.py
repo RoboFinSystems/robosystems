@@ -618,8 +618,8 @@ async def execute_cypher_query(
         "graph_id": graph_id,
         "query_id": query_id,
         "query_length": len(request.query),
-        "queue_position": status.get("queue_position", 0),
-        "estimated_wait_seconds": status.get("estimated_wait", 10),
+        "queue_position": (status or {}).get("queue_position", 0),
+        "estimated_wait_seconds": (status or {}).get("estimated_wait", 10),
         "access_type": access_type,
         "is_write_operation": is_write,
         "user_priority": _get_user_priority(current_user),
@@ -634,8 +634,8 @@ async def execute_cypher_query(
       "status": "queued",
       "query_id": query_id,
       "operation_id": sse_response["operation_id"],  # Unified SSE operation ID
-      "queue_position": status.get("queue_position", 0),
-      "estimated_wait_seconds": status.get("estimated_wait", 10),
+      "queue_position": (status or {}).get("queue_position", 0),
+      "estimated_wait_seconds": (status or {}).get("estimated_wait", 10),
       "message": "Query has been queued for execution",
     }
 

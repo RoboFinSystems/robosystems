@@ -263,8 +263,16 @@ class GraphSubscriptionService:
       description=f"Activated subscription for graph {graph_id}",
       actor_type="system",
       event_data={
-        "current_period_start": subscription.current_period_start.isoformat(),
-        "current_period_end": subscription.current_period_end.isoformat(),
+        "current_period_start": (
+          subscription.current_period_start.isoformat()
+          if subscription.current_period_start
+          else None
+        ),
+        "current_period_end": (
+          subscription.current_period_end.isoformat()
+          if subscription.current_period_end
+          else None
+        ),
       },
     )
 

@@ -289,8 +289,8 @@ class GraphCreationService:
         "schema_type": "custom",
         "schema_ddl": ddl,
         "schema_json": config.custom_schema,
-        "custom_schema_name": config.custom_schema.get("name"),
-        "custom_schema_version": config.custom_schema.get("version"),
+        "custom_schema_name": (config.custom_schema or {}).get("name"),
+        "custom_schema_version": (config.custom_schema or {}).get("version"),
       }
       return ddl, info
 

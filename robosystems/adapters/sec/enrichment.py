@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from xbrlkit.serialize.lpg import (
@@ -122,11 +122,11 @@ class SemanticEnricher:
     self._model = None
     self._element_taxonomy = None
     self._structure_taxonomy = None
-    self._element_knowledge = self._UNSET
-    self._structure_profiles = self._UNSET
-    self._structure_consensus = self._UNSET
-    self._disclosure_profiles = self._UNSET
-    self._disclosure_consensus = self._UNSET
+    self._element_knowledge: Any = self._UNSET
+    self._structure_profiles: Any = self._UNSET
+    self._structure_consensus: Any = self._UNSET
+    self._disclosure_profiles: Any = self._UNSET
+    self._disclosure_consensus: Any = self._UNSET
 
   # -- Lazy model loading ---------------------------------------------------
 
