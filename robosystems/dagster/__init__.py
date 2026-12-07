@@ -12,7 +12,6 @@ triggers ``__getattr__``, which loads and caches the value in the module dict.
 
 from __future__ import annotations
 
-import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -40,6 +39,6 @@ def __getattr__(name: str):
     from robosystems.dagster.definitions import defs
 
     # Cache in module dict so subsequent access is direct
-    sys.modules[__name__].defs = defs
+    globals()["defs"] = defs
     return defs
   raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

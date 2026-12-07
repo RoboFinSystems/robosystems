@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from robosystems.db.results import rowcount
 from robosystems.models.extensions import (
   Association,
   AssociationClassification,
@@ -156,12 +157,12 @@ def cascade_delete_taxonomy(
   if cascade_facts:
     if element_ids:
       result = session.execute(delete(Fact).where(Fact.element_id.in_(element_ids)))
-      facts_deleted += result.rowcount or 0
+      facts_deleted += rowcount(result) or 0
     if fact_set_ids:
       # Snapshot copies of other taxonomies' concepts inside this taxonomy's
       # FactSets — the element-keyed delete above can't see them.
       result = session.execute(delete(Fact).where(Fact.fact_set_id.in_(fact_set_ids)))
-      facts_deleted += result.rowcount or 0
+      facts_deleted += rowcount(result) or 0
 
   association_ids = []
   if structure_ids:

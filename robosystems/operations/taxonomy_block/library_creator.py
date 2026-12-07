@@ -20,6 +20,7 @@ from sqlalchemy import delete, exists, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from robosystems.db.results import rowcount
 from robosystems.logger import logger
 from robosystems.models.extensions import (
   Association,
@@ -361,7 +362,7 @@ def prune_empty_default_structures(session: Session) -> int:
     .where(~exists().where(Rule.target_structure_id == Structure.id))
     .execution_options(synchronize_session=False)
   )
-  return result.rowcount or 0
+  return rowcount(result) or 0
 
 
 def _resolve_element_id(session: Session, qname: str) -> str | None:
@@ -562,7 +563,7 @@ def delete_library_arcs(session: Session, arc_ids: list[str]) -> int:
       Association.__table__.c.created_by == "library-seeder",
     )
   )
-  return result.rowcount or 0
+  return rowcount(result) or 0
 
 
 def create_library_arcs(

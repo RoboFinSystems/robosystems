@@ -247,7 +247,7 @@ class InstancesHelper:
       os.environ.pop(name, None)
 
     session = boto3.Session(profile_name=aws_profile, region_name=self.region)
-    dynamodb = session.resource("dynamodb")
+    dynamodb: Any = session.resource("dynamodb")
     self.autoscaling = session.client("autoscaling")
 
     self.instance_table = dynamodb.Table(

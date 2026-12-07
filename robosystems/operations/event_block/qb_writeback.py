@@ -156,12 +156,12 @@ def _build_qb_line(
     session, str(element_id), connection_id=connection_id
   )
 
-  qb_line = JournalEntryLine()
+  qb_line: Any = JournalEntryLine()
   # Amounts in QB are dollars (float); RL stores cents (int).
   qb_line.Amount = (debit if debit > 0 else credit) / 100.0
   qb_line.Description = str(line_item.get("description") or "")
 
-  detail = JournalEntryLineDetail()
+  detail: Any = JournalEntryLineDetail()
   detail.PostingType = "Debit" if debit > 0 else "Credit"
   account_ref = Ref()
   account_ref.value = qb_account_id

@@ -11,6 +11,7 @@ dated before the entity's calendar (``_guards.assert_within_calendar``).
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -962,7 +963,7 @@ def _restore_member_share(session: Session, member_id: str, from_pct: float) -> 
   left = ownership_changes(session).get(member_id, [])
   member = session.get(Entity, member_id)
   if member is not None:
-    member.ownership_pct = left[-1].to_pct if left else from_pct
+    member.ownership_pct = Decimal(str(left[-1].to_pct if left else from_pct))
     session.flush()
 
 

@@ -127,7 +127,8 @@ def ensure_user_credentials(
       print(f"   Response: {register_response.content}")
     sys.exit(1)
 
-  user_id = register_response.parsed.user["id"]
+  registered: Any = register_response.parsed
+  user_id = registered.user["id"]
   print(f"✅ User created: {user_name} ({user_email})")
   print(f"   User ID: {user_id}")
 
@@ -138,7 +139,8 @@ def ensure_user_credentials(
     print(f"\n❌ Failed to login: {login_response.status_code}")
     sys.exit(1)
 
-  token = login_response.parsed.token
+  logged_in: Any = login_response.parsed
+  token = logged_in.token
   print("✅ Login successful")
 
   api_key_name = f"{context.api_key_prefix} - {user_name}"
@@ -153,7 +155,8 @@ def ensure_user_credentials(
     print(f"\n❌ Failed to create API key: {api_key_response.status_code}")
     sys.exit(1)
 
-  api_key = api_key_response.parsed.key
+  created_key: Any = api_key_response.parsed
+  api_key = created_key.key
   print(f"✅ API key created: {api_key[:20]}...")
 
   credentials = {

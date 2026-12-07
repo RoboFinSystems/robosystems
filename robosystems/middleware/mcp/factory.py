@@ -30,9 +30,9 @@ async def create_graph_mcp_client(
       if hasattr(graph_client, "config") and hasattr(graph_client.config, "base_url"):
         api_base_url = graph_client.config.base_url
       elif hasattr(graph_client, "_base_url"):
-        api_base_url = graph_client._base_url
+        api_base_url = getattr(graph_client, "_base_url", None)
       elif hasattr(graph_client, "base_url"):
-        api_base_url = graph_client.base_url
+        api_base_url = getattr(graph_client, "base_url", None)
       else:
         api_base_url = env.GRAPH_API_URL or "http://localhost:8001"
     finally:

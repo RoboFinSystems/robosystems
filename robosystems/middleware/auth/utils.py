@@ -3,6 +3,7 @@
 import hashlib
 import re
 from datetime import UTC, datetime
+from typing import cast
 
 from sqlalchemy.orm import Session
 
@@ -94,8 +95,8 @@ def _hydrate_user_from_cache(user: User, user_data: dict) -> None:
   Callers must gate on ``_cached_user_payload_is_complete`` first.
   """
   user.id = user_data["id"]
-  user.name = user_data.get("name")
-  user.email = user_data.get("email")
+  user.name = cast("str", user_data.get("name"))
+  user.email = cast("str", user_data.get("email"))
   user.email_verified = bool(user_data["email_verified"])
   user.is_active = user_data.get("is_active", True)
 

@@ -72,7 +72,7 @@ async def get_block(...) -> InformationBlockEnvelope:
 
 1. Put it in the file that matches its domain — check first whether an existing model already covers the shape.
 2. Export it from the package `__init__.py`.
-3. Give every field a `Field(..., description=...)`; the description becomes the OpenAPI documentation and the SDK docstring.
+3. Give every field a `Field(..., description=...)`; the description becomes the OpenAPI documentation and the SDK docstring. Write a default as `Field(default=None, ...)`, never positionally: the type checker reads only the keyword, and a positional default makes every construction of the model fail the check as a missing argument.
 4. Follow the naming convention: `*Request`, `*Response`, `*Info`, `*Summary`.
 
 ## Related

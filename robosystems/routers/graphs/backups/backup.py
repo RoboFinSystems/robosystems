@@ -137,9 +137,7 @@ async def list_backups(
               (backup.backup_metadata or {}).get("memory")
             )
           ),
-          status=backup.status.value
-          if hasattr(backup.status, "value")
-          else str(backup.status),
+          status=str(getattr(backup.status, "value", backup.status)),
           original_size_bytes=backup.original_size_bytes or 0,
           compressed_size_bytes=backup.compressed_size_bytes or 0,
           compression_ratio=backup.backup_metadata.get("compression_ratio", 0.0)

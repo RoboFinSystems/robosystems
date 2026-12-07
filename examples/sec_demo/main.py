@@ -30,6 +30,7 @@ Loading a filing year takes several minutes. Query the result afterwards with
 `just demo-sec-query --list` / `--all` / `--preset <NAME>`.
 """
 
+from typing import Any
 import argparse
 import json
 import os
@@ -134,7 +135,7 @@ def create_sec_subscription(api_key: str, base_url: str, plan_name: str = "start
     if response.status_code == 201:
       print("   ✅ SEC subscription created successfully")
       if response.parsed:
-        subscription_data = (
+        subscription_data: Any = (
           response.parsed.to_dict()
           if hasattr(response.parsed, "to_dict")
           else response.parsed

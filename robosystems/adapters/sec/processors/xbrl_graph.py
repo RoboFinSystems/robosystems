@@ -59,6 +59,12 @@ class XBRLGraphProcessor:
   primary document's EDGAR URL, the stem every report-scoped id is folded on.
   """
 
+  # Set by name when a filing's tables load; absent until then.
+  elements_df: pd.DataFrame
+  structures_df: pd.DataFrame
+  structure_associations_df: pd.DataFrame
+  association_to_elements_df: pd.DataFrame
+
   def __init__(
     self,
     report_uri,
@@ -468,7 +474,7 @@ class XBRLGraphProcessor:
           cc = canonical_confidences[i]
           if cc is None:
             continue
-          struct_id = row.identifier if hasattr(row, "identifier") else None
+          struct_id = getattr(row, "identifier", None)
           if struct_id is None:
             continue
           elements = structure_element_map.get(struct_id, [])

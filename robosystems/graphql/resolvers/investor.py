@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import NoReturn
 
 import strawberry
+import strawberry.exceptions
 from sqlalchemy.exc import ProgrammingError
 from strawberry.types import Info
 

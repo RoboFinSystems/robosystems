@@ -12,7 +12,7 @@ import io
 import zipfile
 from decimal import Decimal
 
-from lxml import etree
+from lxml import etree  # pyright: ignore[reportAttributeAccessIssue]
 
 from robosystems.operations.information_block.envelope import DISCLOSURE_BLOCK_TYPE
 from robosystems.operations.serialization.bundle import (

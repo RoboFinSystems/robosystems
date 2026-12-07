@@ -51,6 +51,7 @@ def _get_fast_ssm_client():
       if _fast_ssm_client is None:
         try:
           import boto3
+          import boto3.session
           from botocore.config import Config
         except ImportError:
           return None

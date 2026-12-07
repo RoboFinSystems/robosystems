@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 import strawberry
+import strawberry.exceptions
 from sqlalchemy.orm import Session
 from strawberry.types import Info
 

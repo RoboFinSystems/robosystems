@@ -22,6 +22,7 @@ import asyncio
 import json
 import logging
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any
 
 import boto3
@@ -50,7 +51,7 @@ class DrainRefusedError(RuntimeError):
   not be detached. Nothing has moved yet when this is raised."""
 
 
-def _get_dynamodb_resource():
+def _get_dynamodb_resource() -> Any:
   """DynamoDB resource; the dev stack's endpoint when one is configured."""
   return boto3.resource("dynamodb", **env.get_dynamodb_config())
 
@@ -621,7 +622,9 @@ class GraphTierUpgradeTask(BaseTask):
 
         graph_credits = GraphCredits.get_by_graph_id(graph_id, db)
         if graph_credits:
-          graph_credits.monthly_allocation = get_tier_credit_allocation(old_tier)
+          graph_credits.monthly_allocation = Decimal(
+            get_tier_credit_allocation(old_tier)
+          )
 
         db.commit()
         logger.info(f"Reverted PostgreSQL state for {graph_id}")

@@ -7,6 +7,7 @@ tenant graphs via the session `search_path`.
 from __future__ import annotations
 
 import strawberry
+import strawberry.exceptions
 from strawberry.types import Info
 
 from robosystems.db.extensions import LIBRARY_GRAPH_ID

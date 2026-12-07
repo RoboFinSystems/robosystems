@@ -8,6 +8,7 @@ extensions of it. Not gated by an extension flag.
 from __future__ import annotations
 
 import strawberry
+import strawberry.exceptions
 from strawberry.types import Info
 
 from robosystems.db.extensions import LIBRARY_GRAPH_ID

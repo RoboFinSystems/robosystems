@@ -465,8 +465,9 @@ class Connection(Model):
 
   def soft_delete(self, session: Session) -> None:
     """Mark the row deleted; ``restore`` revives it in place."""
-    self.deleted_at = datetime.now(UTC)
-    self.updated_at = self.deleted_at
+    now = datetime.now(UTC)
+    self.deleted_at = now
+    self.updated_at = now
     try:
       session.commit()
       session.refresh(self)

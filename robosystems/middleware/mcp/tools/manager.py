@@ -1880,9 +1880,9 @@ class GraphMCPTools:
       context["arguments"] = arg_context
 
     if hasattr(exception, "error_code"):
-      context["error_code"] = exception.error_code
+      context["error_code"] = getattr(exception, "error_code", None)
     if hasattr(exception, "details"):
-      context["exception_details"] = exception.details
+      context["exception_details"] = getattr(exception, "details", None)
 
     return context
 

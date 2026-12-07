@@ -64,19 +64,3 @@ class GraphResource(ConfigurableResource):
     except Exception as e:
       logger.error(f"Failed to get graph info for {graph_id}: {e}")
       return {"graph_id": graph_id, "error": str(e)}
-
-  async def materialize_table(
-    self,
-    graph_id: str,
-    table_name: str,
-    file_ids: list[str],
-  ) -> dict[str, Any]:
-    """Materialize the named staging table into the graph (write-routed)."""
-    client = await self.get_client(graph_id, "write")
-    async with client:
-      result = await client.materialize_table(
-        graph_id=graph_id,
-        table_name=table_name,
-        file_ids=file_ids,
-      )
-      return result

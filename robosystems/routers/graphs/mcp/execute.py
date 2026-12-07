@@ -83,10 +83,9 @@ async def _set_mcp_cache(
 # Tools that change a graph's tables, and the cached results that list them.
 def _get_user_priority(user: User) -> int:
   """Get query priority based on user subscription tier."""
-  if hasattr(user, "subscription") and user.subscription:
-    tier = (
-      user.subscription.billing_plan.name if user.subscription.billing_plan else None
-    )
+  subscription = getattr(user, "subscription", None)
+  if subscription:
+    tier = subscription.billing_plan.name if subscription.billing_plan else None
     return QueryQueueConfig.get_priority_for_user(tier)
   return QueryQueueConfig.DEFAULT_PRIORITY
 

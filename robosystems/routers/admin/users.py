@@ -260,7 +260,7 @@ async def get_user_api_keys(request: Request, user_id: str):
       session.query(UserAPIKey)
       .filter(
         UserAPIKey.user_id == user_id,
-        ~UserAPIKey.revoked,
+        UserAPIKey.is_active,
       )
       .all()
     )
@@ -271,8 +271,8 @@ async def get_user_api_keys(request: Request, user_id: str):
         UserAPIKeyResponse(
           key_id=key.id,
           name=key.name,
-          prefix=key.key_prefix,
-          scopes=key.scopes or [],
+          prefix=key.prefix,
+          scopes=[],
           last_used_at=key.last_used_at,
           created_at=key.created_at,
           expires_at=key.expires_at,

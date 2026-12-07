@@ -6,6 +6,8 @@ operations router can share it without depending on each other.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
@@ -120,7 +122,7 @@ async def change_graph_tier_cmd(
   new_credits = get_tier_credit_allocation(new_tier)
   graph_credits = GraphCredits.get_by_graph_id(graph_id, db)
   if graph_credits:
-    graph_credits.monthly_allocation = new_credits
+    graph_credits.monthly_allocation = Decimal(new_credits)
 
   db.commit()
 
@@ -152,7 +154,7 @@ async def change_graph_tier_cmd(
       graph.graph_tier = old_tier
       graph.updated_at = datetime.now(UTC)
       if graph_credits:
-        graph_credits.monthly_allocation = get_tier_credit_allocation(old_tier)
+        graph_credits.monthly_allocation = Decimal(get_tier_credit_allocation(old_tier))
       db.commit()
       raise HTTPException(
         status_code=500,
@@ -182,7 +184,7 @@ async def change_graph_tier_cmd(
     graph.graph_tier = old_tier
     graph.updated_at = datetime.now(UTC)
     if graph_credits:
-      graph_credits.monthly_allocation = get_tier_credit_allocation(old_tier)
+      graph_credits.monthly_allocation = Decimal(get_tier_credit_allocation(old_tier))
     db.commit()
     invalidate_subscription_cache(graph_id)
     # Revert Stripe pricing

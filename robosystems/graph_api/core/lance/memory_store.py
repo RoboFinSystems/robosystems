@@ -191,7 +191,9 @@ class LanceMemoryStore:
     if table is None or table.count_rows() == 0:
       return {"results": [], "total": 0, "execution_time_ms": 0.0}
 
-    query = table.search(embedding).metric("cosine")
+    # `search` is typed as the base builder; a vector search returns the
+    # builder that carries `metric`.
+    query = table.search(embedding).metric("cosine")  # pyright: ignore[reportAttributeAccessIssue]
     if where:
       query = query.where(where, prefilter=True)
     query = query.limit(limit)

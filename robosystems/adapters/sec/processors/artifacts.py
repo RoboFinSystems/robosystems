@@ -278,9 +278,8 @@ class FilingArtifactWriter:
       if size is None:
         errors.append("tavi: upload failed")
         return
-      extra: dict[str, Any] = {
-        "spec": str(document.get("documentInfo", {}).get("documentType", "")),
-      }
+      info: Any = document.get("documentInfo", {}) if isinstance(document, dict) else {}
+      extra: dict[str, Any] = {"spec": str(info.get("documentType", ""))}
       gaps_key = get_filing_artifact_key(*coordinates, FILING_ARTIFACT_TAVI_GAPS)
       gaps_text = json.dumps(gaps.to_dict(), indent=2, default=str)
       if self._put_text(gaps_text, gaps_key, JSON_MEDIA_TYPE) is not None:

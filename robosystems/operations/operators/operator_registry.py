@@ -22,7 +22,7 @@ _ALIASES: dict[str, str] = {
 def register_operator(operator_type: str):
   """Re-registering a type replaces the previous class (with a warning)."""
 
-  def decorator(cls: type[Operator]) -> type[Operator]:
+  def decorator[T: type[Operator]](cls: T) -> T:
     if operator_type in _OPERATORS:
       logger.warning(
         f"Overriding existing operator registration '{operator_type}': "

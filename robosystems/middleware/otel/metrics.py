@@ -21,6 +21,7 @@ from opentelemetry.sdk.metrics.view import (
   ExplicitBucketHistogramAggregation,
   View,
 )
+from sqlalchemy.pool import QueuePool
 
 # Collapses a raw graph_id in an `endpoint` label back to {graph_id}, so a
 # caller that passes a real path instead of the templated route can't mint a
@@ -692,6 +693,8 @@ class EndpointMetrics:
       from robosystems.database import engine
 
       pool = engine.pool
+      if not isinstance(pool, QueuePool):
+        return []
       return [
         Observation(pool.checkedout(), {"state": "checked_out"}),
         Observation(pool.checkedin(), {"state": "idle"}),

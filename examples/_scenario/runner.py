@@ -29,6 +29,7 @@ a deployed API.
 """
 
 from __future__ import annotations
+from typing import Any
 
 import json
 import os
@@ -450,7 +451,7 @@ def create_business_events(
   txns: list,
   element_lookup: dict[str, str],
   agent_lookup: dict[str, str],
-) -> dict[str, int | dict[str, int]]:
+) -> dict[str, Any]:
   """Create typed business events from synthetic transactions.
 
   Branches per txn_type so the demo exercises the rich event vocabulary

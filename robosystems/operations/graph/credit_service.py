@@ -193,11 +193,7 @@ class CreditService:
 
         credit_cache.invalidate_graph_credit_balance(parent_graph_id)
 
-        graph_tier_value = (
-          credits.graph_tier.value
-          if hasattr(credits.graph_tier, "value")
-          else str(credits.graph_tier)
-        )
+        graph_tier_value = str(getattr(credits.graph_tier, "value", credits.graph_tier))
         credit_cache.cache_graph_credit_balance(
           graph_id=parent_graph_id,
           balance=Decimal(str(consumption_result["new_balance"])),
@@ -208,11 +204,7 @@ class CreditService:
 
       # Resolved out here because both best-effort blocks below read it; a
       # binding inside the first would be missing whenever that block raised.
-      graph_tier_val = (
-        credits.graph_tier.value
-        if hasattr(credits.graph_tier, "value")
-        else str(credits.graph_tier)
-      )
+      graph_tier_val = str(getattr(credits.graph_tier, "value", credits.graph_tier))
 
       try:
         from ...middleware.otel.metrics import get_endpoint_metrics
@@ -273,11 +265,7 @@ class CreditService:
           credit_cache.cache_graph_credit_balance(
             graph_id=parent_graph_id,
             balance=Decimal("0"),
-            graph_tier=(
-              credits.graph_tier.value
-              if hasattr(credits.graph_tier, "value")
-              else str(credits.graph_tier)
-            ),
+            graph_tier=(str(getattr(credits.graph_tier, "value", credits.graph_tier))),
           )
       except Exception as e:
         logger.warning(f"Failed to update credit cache after shortfall: {e}")
@@ -290,11 +278,7 @@ class CreditService:
           GraphUsage.record_credit_consumption(
             user_id=user_id,
             graph_id=graph_id,
-            graph_tier=(
-              credits.graph_tier.value
-              if hasattr(credits.graph_tier, "value")
-              else str(credits.graph_tier)
-            ),
+            graph_tier=(str(getattr(credits.graph_tier, "value", credits.graph_tier))),
             operation_type=operation_type,
             credits_consumed=drained,
             base_credit_cost=base_cost,

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 
+from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -128,7 +129,7 @@ def _update_efs_classification(
 ) -> None:
   """Re-assign an element's EFS trait — clears existing EFS rows, then adds."""
   session.execute(
-    ElementTrait.__table__.delete().where(
+    sql_delete(ElementTrait).where(
       ElementTrait.element_id == element_id,
       ElementTrait.trait_id.in_(
         select(Trait.id).where(Trait.category == "elementsOfFinancialStatements")

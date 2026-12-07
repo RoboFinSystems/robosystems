@@ -20,7 +20,9 @@ class UniversalRepository:
   """Proxies calls to a `Repository` or `GraphClient`, awaiting as needed."""
 
   def __init__(self, repository: Repository | GraphClient):
-    self._repository = repository
+    # Two kinds with different method sets; every call goes through a
+    # hasattr check or the sync/async dispatch below.
+    self._repository: Any = repository
     self._is_async = isinstance(repository, GraphClient)
 
     # Method sync/async inspection is cached per name.

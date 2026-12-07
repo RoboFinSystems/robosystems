@@ -683,7 +683,6 @@ def update(
     line_growth=line_growth,
   )
   structure.artifact_mechanics = next_mechanics.model_dump(mode="json")
-  structure.updated_by = updated_by
 
   if (
     payload.levers is not None

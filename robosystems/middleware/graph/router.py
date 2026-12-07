@@ -78,7 +78,7 @@ class GraphRouter:
       client = GraphClient(base_url=graph_api_url, api_key=api_key)
 
       try:
-        health_response = await client.health()
+        health_response = await client.health_check()
         health_status["backend"] = {
           "status": "healthy",
           "endpoint": graph_api_url,
