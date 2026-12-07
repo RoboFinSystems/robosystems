@@ -1,6 +1,7 @@
 """Shared utilities for connection operations."""
 
 import time
+from typing import Any
 
 from robosystems.middleware.robustness import (
   CircuitBreakerManager,
@@ -88,7 +89,7 @@ def record_operation_failure(
   if counts_toward_breaker:
     components["circuit_breaker"].record_failure(graph_id, operation_name, error=error)
 
-  metadata = {"error_type": error_type} if error_type else {}
+  metadata: dict[str, Any] = {"error_type": error_type} if error_type else {}
   if error_message:
     metadata["error_message"] = error_message
   if timeout_seconds:

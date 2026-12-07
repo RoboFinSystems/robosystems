@@ -471,7 +471,11 @@ async def resume_subscription(
 
   # A seat bought again while this one ran out its period is the live one;
   # keeping both would renew both.
-  if subscription.resource_type == "repository" and subscription.user_id:
+  if (
+    subscription.resource_type == "repository"
+    and subscription.user_id
+    and subscription.resource_id
+  ):
     replacement = BillingSubscription.get_by_resource_and_user(
       resource_type="repository",
       resource_id=subscription.resource_id,

@@ -224,7 +224,7 @@ async def build_fact_grid_op(
     summary = None
     if body.include_summary and fact_grid.facts:
       summary = {
-        element: ElementSummary(**stats)
+        element: ElementSummary.model_validate(stats)
         for element, stats in summarize_by_element(fact_grid.facts).items()
       }
 
@@ -449,7 +449,9 @@ async def disclosures_op(
       )
     except ValueError as exc:
       raise _report_selector_errors(exc) from exc
-    return DisclosuresResponse(**result, resolved_report=resolved_report_info(resolved))
+    return DisclosuresResponse.model_validate(
+      {**result, "resolved_report": resolved_report_info(resolved)}
+    )
 
   return await _dispatch(ctx, _runner, cache)
 
@@ -522,8 +524,8 @@ async def information_block_op(
       )
     except ValueError as exc:
       raise _report_selector_errors(exc) from exc
-    return InformationBlockResponse(
-      **result, resolved_report=resolved_report_info(resolved)
+    return InformationBlockResponse.model_validate(
+      {**result, "resolved_report": resolved_report_info(resolved)}
     )
 
   return await _dispatch(ctx, _runner, cache)

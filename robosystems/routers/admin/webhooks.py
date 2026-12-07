@@ -211,9 +211,9 @@ async def handle_stripe_webhook(
 
       raise HTTPException(status_code=400, detail="Invalid webhook signature")
 
-    event_type = event.get("type")
+    event_type = event.get("type") or ""
     event_data = event.get("data", {}).get("object", {})
-    event_id = event.get("id")
+    event_id = event.get("id") or ""
 
     with _event_claim(event_id):
       return await _handle_claimed_event(event_id, event_type, event_data, db)

@@ -679,7 +679,7 @@ async def delete_subgraph_op(
   async def _runner():
     subgraph = get_subgraph_by_name(graph_id, body.subgraph_name, db, user)
 
-    if not GraphUser.user_has_admin_access(user.id, subgraph.parent_graph_id, db):
+    if not GraphUser.user_has_admin_access(user.id, subgraph.parent_graph_id or "", db):
       raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Admin access to parent graph required to delete subgraphs",

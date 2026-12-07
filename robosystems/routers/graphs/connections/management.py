@@ -3,7 +3,7 @@
 import asyncio
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, status
 from sqlalchemy.orm import Session
 
 from robosystems.database import get_db_session
@@ -67,7 +67,7 @@ async def create_connection(
   graph_id: str = Path(
     ..., description="Graph database identifier", pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN
   ),
-  request: CreateConnectionRequest = ...,
+  request: CreateConnectionRequest = Body(...),
   current_user: User = Depends(get_current_user_with_graph),
   db: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),
@@ -452,7 +452,7 @@ async def set_connection_write_policy(
     ..., description="Graph database identifier", pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN
   ),
   connection_id: str = Path(..., description="Unique connection identifier"),
-  request: SetWritePolicyRequest = ...,
+  request: SetWritePolicyRequest = Body(...),
   current_user: User = Depends(get_current_user_with_graph),
   db: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),
@@ -534,7 +534,7 @@ async def report_connection_sync(
     ..., description="Graph database identifier", pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN
   ),
   connection_id: str = Path(..., description="Unique connection identifier"),
-  request: ReportSyncRequest = ...,
+  request: ReportSyncRequest = Body(...),
   current_user: User = Depends(get_current_user_with_graph),
   db: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),

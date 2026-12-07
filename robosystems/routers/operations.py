@@ -68,7 +68,9 @@ async def stream_operation_events(
     ge=0,
   ),
   current_user: User = Depends(get_current_user_sse),
-  request: Request = None,
+  # FastAPI injects the request by its type; an Optional annotation would
+  # turn it into a query parameter.
+  request: Request = None,  # pyright: ignore[reportArgumentType]
   _rate_limit: None = Depends(sse_connection_rate_limit_dependency),
 ) -> EventSourceResponse:
   try:

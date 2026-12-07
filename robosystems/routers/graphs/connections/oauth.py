@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Path, status
 from sqlalchemy.orm import Session
 
 from robosystems.database import get_db_session
@@ -291,7 +291,7 @@ async def init_oauth(
   graph_id: str = Path(
     ..., description="Graph database identifier", pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN
   ),
-  request: OAuthInitRequest = ...,
+  request: OAuthInitRequest = Body(...),
   current_user: User = Depends(get_current_user_with_graph),
   db: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),
@@ -384,7 +384,7 @@ async def oauth_callback(
   graph_id: str = Path(
     ..., description="Graph database identifier", pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN
   ),
-  request: OAuthCallbackRequest = ...,
+  request: OAuthCallbackRequest = Body(...),
   current_user: User = Depends(get_current_user_with_graph),
   db: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),
@@ -556,7 +556,7 @@ async def oauth_callback(
         keeper.become_keeper(db)
 
       is_valid = await quickbooks_oauth_provider.validate_connection(
-        tokens["access_token"], provider_data.get("realm_id")
+        tokens["access_token"], provider_data.get("realm_id") or ""
       )
 
       if is_valid:

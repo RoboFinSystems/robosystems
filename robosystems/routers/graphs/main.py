@@ -1,6 +1,6 @@
 """Graph creation and listing endpoints."""
 
-from typing import Any, NoReturn
+from typing import Any, NoReturn, cast
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
@@ -78,7 +78,7 @@ def _create_error_response(
   field: str | None = None,
   details: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-  error_obj = {"code": error_code, "message": message}
+  error_obj: dict[str, Any] = {"code": error_code, "message": message}
   if field:
     error_obj["field"] = field
   if details:
@@ -116,7 +116,8 @@ async def get_graphs(
   user_id = getattr(current_user, "id", None) if current_user else None
 
   try:
-    listing = list_user_graphs(current_user.id, session)
+    # The scoped session proxies the Session it holds for this request.
+    listing = list_user_graphs(current_user.id, cast("Session", session))
     graphs = listing.graphs
     selected_graph_id = listing.selected_graph_id
 
@@ -472,7 +473,7 @@ async def get_available_graph_tiers(
           priced_tiers.append(tier)
       tiers = priced_tiers
 
-    return AvailableGraphTiersResponse(tiers=tiers)
+    return AvailableGraphTiersResponse.model_validate({"tiers": tiers})
 
   except Exception as e:
     logger.error(f"Failed to load tier configurations: {e}")

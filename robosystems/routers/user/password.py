@@ -43,7 +43,7 @@ async def update_user_password(
   _rate_limit: None = Depends(user_management_rate_limit_dependency),
   _password_auth: None = Depends(require_password_auth),
 ):
-  user_id = getattr(current_user, "id", None) if current_user else None
+  user_id = current_user.id
 
   try:
     # The cached user from get_current_user may lack password_hash.
