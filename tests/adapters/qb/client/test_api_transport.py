@@ -9,7 +9,7 @@ import json
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 import redis
@@ -327,3 +327,52 @@ class TestLockContention:
 
     assert intuit.token_calls == 0
     marked.assert_not_called()
+
+
+@pytest.mark.unit
+class TestDiscoveryHost:
+  """Intuit's CDN refuses intuitlib's discovery URL on developer.intuit.com
+  (403 since 2026-12-07); the document is served from developer.api.intuit.com."""
+
+  @pytest.mark.parametrize(
+    ("environment", "expected"),
+    [
+      (
+        "production",
+        "https://developer.api.intuit.com/.well-known/openid_configuration/",
+      ),
+      (
+        "sandbox",
+        "https://developer.api.intuit.com/.well-known/openid_sandbox_configuration/",
+      ),
+    ],
+  )
+  def test_discovery_is_fetched_from_the_host_intuit_serves(
+    self, environment, expected
+  ):
+    seen: list[str] = []
+
+    def fake_request(_session, _method, url, *_args, **_kwargs):
+      seen.append(url)
+      response = Mock(status_code=200)
+      response.json.return_value = {
+        "issuer": "i",
+        "authorization_endpoint": "a",
+        "token_endpoint": "t",
+        "revocation_endpoint": "r",
+        "userinfo_endpoint": "u",
+        "jwks_uri": "j",
+      }
+      return response
+
+    with patch.object(requests.Session, "request", fake_request):
+      client = api.AuthClient(
+        client_id="client",
+        client_secret="secret",
+        redirect_uri="http://localhost/cb",
+        environment=environment,
+      )
+
+    assert seen == [expected]
+    # python-quickbooks picks its API host from this name.
+    assert client.environment == environment

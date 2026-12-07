@@ -6,6 +6,7 @@ from typing import Any
 
 import requests
 from intuitlib.client import AuthClient as _IntuitAuthClient
+from intuitlib.config import DISCOVERY_URL as INTUIT_DISCOVERY_URLS
 from intuitlib.exceptions import AuthClientError
 from quickbooks import QuickBooks
 from quickbooks.exceptions import (
@@ -43,12 +44,26 @@ def _with_default_timeout(session: requests.Session) -> None:
   session.request = request  # type: ignore[method-assign]
 
 
+# intuitlib (through 1.2.7) fetches its discovery document from
+# developer.intuit.com, which Intuit's CDN now refuses with a 403; the same
+# document is served from developer.api.intuit.com. Rewriting the URL here
+# keeps ``environment`` as 'production'/'sandbox', which python-quickbooks
+# reads to pick its API host.
+_DISCOVERY_URL_REWRITES: dict[str, str] = {
+  url: url.replace("://developer.intuit.com/", "://developer.api.intuit.com/")
+  for url in INTUIT_DISCOVERY_URLS.values()
+}
+
+
 class AuthClient(_IntuitAuthClient):
   """intuitlib's client (a ``requests.Session``) with ``QB_TOKEN_TIMEOUT`` on
-  every call, including the discovery fetch its constructor makes."""
+  every call, including the discovery fetch its constructor makes, and that
+  fetch pointed at the host Intuit still serves it from."""
 
   def request(self, method, url, *args, **kwargs):  # type: ignore[override]
     kwargs.setdefault("timeout", QB_TOKEN_TIMEOUT)
+    if url in _DISCOVERY_URL_REWRITES:
+      url = _DISCOVERY_URL_REWRITES[url]
     return super().request(method, url, *args, **kwargs)
 
 
