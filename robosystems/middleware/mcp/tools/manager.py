@@ -2,12 +2,12 @@
 
 Core tools are always present, extension tools follow `schema_extensions`,
 and infrastructure tools are feature-flagged. Registrar-generated tools are
-dispatched before the hand-written ladder, so they win on a name clash.
+dispatched before the hand-written tools, so they win on a name clash.
 """
 
 import json
 import time
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
 
 import pydantic
 
@@ -168,6 +168,45 @@ TYPED_READ_TOOL_NAMES: tuple[str, ...] = (
 # ValueErrors that are never the caller's: a response model rejecting a row,
 # or a body that will not decode. Argument validation catches its own.
 _FAULT_VALUE_ERRORS = (pydantic.ValidationError, json.JSONDecodeError, UnicodeError)
+
+
+class _Executable(Protocol):
+  async def execute(self, arguments: dict[str, Any], /) -> Any: ...
+
+
+class _Route(NamedTuple):
+  """A hand-written tool, and what to say on a graph that does not have it."""
+
+  tool: _Executable | None
+  # Follows the tool's name in the message; empty means `flag` names the
+  # feature flag that would enable the tool.
+  why: str = ""
+  flag: str = ""
+  stamps_freshness: bool = False
+
+
+_NO_LEDGER_SCHEMA = (
+  "tool is not available. This graph does not have the roboledger schema extension."
+)
+_NEEDS_LEDGER = (
+  "tool is not available. Requires roboledger extension and ROBOLEDGER_ENABLED=true."
+)
+_NO_LIVE_LEDGER = (
+  "tool is not available. This graph is either a shared repository, read-only, "
+  "or missing the roboledger schema extension."
+)
+_FILED_TEXT_ONLY = (
+  "tool is not available. It reads a filing as filed, which only a shared "
+  "repository (SEC) holds; a ledger's report reads through disclosures and "
+  "information-block."
+)
+_READ_ONLY_OR_SHARED = (
+  "tool is not available on this read-only or shared-repository graph."
+)
+_NEEDS_WRITABLE_LEDGER = (
+  "requires a writable roboledger graph "
+  "(not available on shared repositories or read-only access)"
+)
 
 
 def resolve_schema_extensions(graph_id: str) -> list[str]:
@@ -1108,9 +1147,201 @@ class GraphMCPTools:
       return
     await run_off_loop(write_record, record)
 
-  # One branch per tool: too long for the type checker to analyze, so its
-  # body is unchecked until the branches move into their own functions.
-  async def _dispatch_tool(  # pyright: ignore[reportGeneralTypeIssues]
+  def _tool_routes(self) -> dict[str, _Route]:
+    """Each hand-written tool by name, with what to say where it is absent.
+
+    Built per call, so a tool swapped on the instance is the one that runs.
+    """
+    workspace = "MCP_WORKSPACE_ENABLED"
+    subgraph_ops = "MCP_SUBGRAPH_OPS_ENABLED"
+    memory = "MCP_SEMANTIC_MEMORY_ENABLED"
+    search = "SEMANTIC_SEARCH_ENABLED"
+    return {
+      "read-graph-cypher": _Route(self.cypher_tool),
+      "get-example-queries": _Route(self.example_queries_tool, _NO_LEDGER_SCHEMA),
+      "resolve-element": _Route(
+        self.resolve_element_tool,
+        "tool is not available. This graph does not have semantic enrichment enabled.",
+      ),
+      "financial-statement-analysis": _Route(
+        self.financial_statement_analysis_tool,
+        _NO_LEDGER_SCHEMA,
+        stamps_freshness=True,
+      ),
+      "disclosures": _Route(self.disclosures_tool, _NO_LEDGER_SCHEMA),
+      "information-block": _Route(self.information_block_tool, _NO_LEDGER_SCHEMA),
+      "describe-filing": _Route(self.describe_filing_tool, _FILED_TEXT_ONLY),
+      "search-text": _Route(self.search_text_tool, _FILED_TEXT_ONLY),
+      "read-text": _Route(self.read_text_tool, _FILED_TEXT_ONLY),
+      "live-financial-statement": _Route(
+        self.live_financial_statement_tool, _NO_LIVE_LEDGER
+      ),
+      "consolidation-worksheet": _Route(
+        self.consolidation_worksheet_tool, _NO_LIVE_LEDGER
+      ),
+      "preview-consolidation-entries": _Route(
+        self.preview_consolidation_entries_tool, _NO_LIVE_LEDGER
+      ),
+      "create-subgraph": _Route(self.create_subgraph_tool, flag=workspace),
+      "delete-subgraph": _Route(self.delete_subgraph_tool, flag=workspace),
+      "list-subgraphs": _Route(
+        self.list_subgraphs_tool,
+        "tool is not available. Set MCP_WORKSPACE_ENABLED=true to enable this feature.",
+      ),
+      "create-backup": _Route(self.create_backup_tool, flag=workspace),
+      "set-write-policy": _Route(self.set_write_policy_tool, _READ_ONLY_OR_SHARED),
+      "sync-connection": _Route(self.sync_connection_tool, _READ_ONLY_OR_SHARED),
+      "write-graph-cypher": _Route(self.write_cypher_tool, flag=subgraph_ops),
+      "create-subgraph-import": _Route(
+        self.create_subgraph_import_tool, flag=subgraph_ops
+      ),
+      "run-subgraph-import": _Route(self.run_subgraph_import_tool, flag=subgraph_ops),
+      "remember": _Route(self.semantic_remember_tool, flag=memory),
+      "recall": _Route(self.semantic_recall_tool, flag=memory),
+      "update-memory": _Route(self.semantic_update_memory_tool, flag=memory),
+      "forget": _Route(self.semantic_forget_tool, flag=memory),
+      "build-fact-grid": _Route(
+        self.build_fact_grid_tool,
+        "tool is not available. Set FACT_GRID_ENABLED=true to enable this feature.",
+        stamps_freshness=True,
+      ),
+      "get-graph-sync-status": _Route(self.get_graph_sync_status_tool, _NEEDS_LEDGER),
+      "materialize": _Route(self.materialize_tool, flag="ROBOLEDGER_ENABLED"),
+      "get-period-close-status": _Route(
+        self.get_period_close_status_tool, _NEEDS_LEDGER
+      ),
+      "list-period-drafts": _Route(self.list_period_drafts_tool, _NEEDS_LEDGER),
+      "get-close-playbook": _Route(self.get_close_playbook_tool, _NEEDS_LEDGER),
+      "get-information-block": _Route(self.get_information_block_tool, _NEEDS_LEDGER),
+      "list-information-blocks": _Route(
+        self.list_information_blocks_tool, _NEEDS_LEDGER
+      ),
+      "get-agent": _Route(self.get_agent_tool, _NEEDS_LEDGER),
+      "list-agents": _Route(self.list_agents_tool, _NEEDS_LEDGER),
+      "agent-activity": _Route(self.agent_activity_tool, _NEEDS_LEDGER),
+      "aged-balances": _Route(self.aged_balances_tool, _NEEDS_LEDGER),
+      "list-dimensions": _Route(self.list_dimensions_tool, _NEEDS_LEDGER),
+      "get-event-handler": _Route(self.get_event_handler_tool, _NEEDS_LEDGER),
+      "list-event-handlers": _Route(self.list_event_handlers_tool, _NEEDS_LEDGER),
+      "get-event-block": _Route(self.get_event_block_tool, _NEEDS_LEDGER),
+      "list-event-blocks": _Route(self.list_event_blocks_tool, _NEEDS_LEDGER),
+      "get-fiscal-calendar": _Route(self.get_fiscal_calendar_tool, _NEEDS_LEDGER),
+      "get-report-bundle": _Route(self.get_report_bundle_tool, _NEEDS_LEDGER),
+      "initialize-fiscal-calendar": _Route(
+        self.initialize_fiscal_calendar_tool, _NEEDS_LEDGER
+      ),
+      "change-calendar-start": _Route(self.change_calendar_start_tool, _NEEDS_LEDGER),
+      "close-period": _Route(self.close_period_tool, _NEEDS_LEDGER),
+      "reopen-period": _Route(self.reopen_period_tool, _NEEDS_LEDGER),
+      "backfill-plan-history": _Route(self.backfill_plan_history_tool, _NEEDS_LEDGER),
+      "get-unmapped-elements": _Route(self.get_unmapped_elements_tool, _NEEDS_LEDGER),
+      "suggest-mapping": _Route(self.suggest_mapping_tool, _NEEDS_LEDGER),
+      "get-mapping-summary": _Route(self.get_mapping_summary_tool, _NEEDS_LEDGER),
+      "list-mapping-structures": _Route(
+        self.list_mapping_structures_tool, _NEEDS_LEDGER
+      ),
+      "search-documents": _Route(self.search_documents_tool, flag=search),
+      "get-document-section": _Route(self.get_document_section_tool, flag=search),
+      "bind-text-block": _Route(self.bind_text_block_tool, _NEEDS_WRITABLE_LEDGER),
+      "delete-report": _Route(self.delete_report_tool, _NEEDS_WRITABLE_LEDGER),
+      "create-document": _Route(self.create_document_tool, flag=search),
+      "update-document": _Route(self.update_document_tool, flag=search),
+      "delete-document": _Route(self.delete_document_tool, flag=search),
+      "get-document": _Route(self.get_document_tool, flag=search),
+      "list-documents": _Route(self.list_documents_tool, flag=search),
+      "read-document-file": _Route(self.read_document_file_tool, flag=search),
+      "create-document-upload": _Route(self.create_document_upload_tool, flag=search),
+      "complete-document-upload": _Route(
+        self.complete_document_upload_tool, flag=search
+      ),
+    }
+
+  async def _run_schema_tool(self, arguments: dict[str, Any], return_raw: bool) -> Any:
+    result = await self.schema_tool.execute(arguments)
+
+    schema_stats = self.schema_tool.get_cache_stats()
+    self._cache_hits = schema_stats["cache_hits"]
+    self._cache_misses = schema_stats["cache_misses"]
+
+    if return_raw:
+      return result
+    return {
+      "_cache_metadata": {
+        "cached": schema_stats["is_cached"],
+        "cache_age_seconds": schema_stats.get("cache_age_seconds"),
+        "cache_hit_rate": f"{schema_stats['hit_rate_percent']:.1f}%",
+      },
+      "schema": result,
+    }
+
+  async def _run_graphql_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+    tool = (
+      self.graphql_schema_tool
+      if name == "get-graphql-schema"
+      else self.graphql_query_tool
+    )
+    if tool is None:
+      raise ValueError(
+        f"{name} is not available. "
+        "Set EXTENSIONS_GRAPHQL_ENABLED=true to enable this feature."
+      )
+    if not env.MCP_GRAPHQL_ENABLED:
+      raise ValueError(
+        f"{name} is temporarily disabled. Set MCP_GRAPHQL_ENABLED=true to re-enable."
+      )
+    return await tool.execute(arguments)
+
+  async def _run_subgraph_schema_tool(
+    self, name: str, arguments: dict[str, Any]
+  ) -> Any:
+    tool = self.schema_tools.get(name)
+    if tool is None:
+      raise ValueError(self._tool_unavailable_reason(name, "MCP_SUBGRAPH_OPS_ENABLED"))
+    result = await tool.execute(arguments)
+    if isinstance(result, dict) and result.get("success"):
+      self.clear_schema_cache()
+    return result
+
+  async def _run_tool(
+    self, name: str, arguments: dict[str, Any], return_raw: bool
+  ) -> Any:
+    """The named tool's own result; ``ValueError`` where the graph lacks it."""
+    # Registrar tools first; they carry their own extension gate.
+    registrar_tool = self._registrar_dispatch.get(name)
+    if registrar_tool is not None:
+      return await registrar_tool.execute(arguments)
+
+    if name in TYPED_READ_TOOL_NAMES:
+      typed_read_tool = self._typed_read_tools.get(name)
+      if typed_read_tool is None:
+        raise ValueError(
+          f"{name} tool is not available on this graph. A ledger read "
+          "needs the roboledger extension and ROBOLEDGER_ENABLED=true."
+        )
+      return await typed_read_tool.execute(arguments)
+
+    if name == "get-graph-schema":
+      return await self._run_schema_tool(arguments, return_raw)
+    if name in ("get-graphql-schema", "query-graphql"):
+      return await self._run_graphql_tool(name, arguments)
+    if name in SUBGRAPH_SCHEMA_TOOLS:
+      return await self._run_subgraph_schema_tool(name, arguments)
+
+    route = self._tool_routes().get(name)
+    if route is None:
+      raise ValueError(f"Unknown tool: {name}")
+    if route.tool is None:
+      raise ValueError(
+        f"{name} {route.why}"
+        if route.why
+        else self._tool_unavailable_reason(name, route.flag)
+      )
+    result = await route.tool.execute(arguments)
+    if route.stamps_freshness:
+      result = await self._with_freshness(name, result)
+    return result
+
+  async def _dispatch_tool(
     self, name: str, arguments: dict[str, Any], return_raw: bool = False
   ) -> Any:
     # A client with a stale tool list can still call a tool this graph no
@@ -1130,631 +1361,8 @@ class GraphMCPTools:
       return result if return_raw else json.dumps(result, indent=2)
 
     try:
-      # Registrar tools first; they carry their own extension gate.
-      registrar_tool = self._registrar_dispatch.get(name)
-      if registrar_tool is not None:
-        result = await registrar_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      if name in TYPED_READ_TOOL_NAMES:
-        typed_read_tool = self._typed_read_tools.get(name)
-        if typed_read_tool is None:
-          raise ValueError(
-            f"{name} tool is not available on this graph. A ledger read "
-            "needs the roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await typed_read_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      if name == "read-graph-cypher":
-        result = await self.cypher_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-graph-schema":
-        result = await self.schema_tool.execute(arguments)
-
-        schema_stats = self.schema_tool.get_cache_stats()
-        self._cache_hits = schema_stats["cache_hits"]
-        self._cache_misses = schema_stats["cache_misses"]
-
-        if return_raw:
-          return result
-        else:
-          cache_info = {
-            "_cache_metadata": {
-              "cached": schema_stats["is_cached"],
-              "cache_age_seconds": schema_stats.get("cache_age_seconds"),
-              "cache_hit_rate": f"{schema_stats['hit_rate_percent']:.1f}%",
-            },
-            "schema": result,
-          }
-          return json.dumps(cache_info, indent=2)
-
-      elif name == "get-graphql-schema":
-        if self.graphql_schema_tool is None:
-          raise ValueError(
-            "get-graphql-schema is not available. "
-            "Set EXTENSIONS_GRAPHQL_ENABLED=true to enable this feature."
-          )
-        if not env.MCP_GRAPHQL_ENABLED:
-          raise ValueError(
-            "get-graphql-schema is temporarily disabled. "
-            "Set MCP_GRAPHQL_ENABLED=true to re-enable."
-          )
-        result = await self.graphql_schema_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "query-graphql":
-        if self.graphql_query_tool is None:
-          raise ValueError(
-            "query-graphql is not available. "
-            "Set EXTENSIONS_GRAPHQL_ENABLED=true to enable this feature."
-          )
-        if not env.MCP_GRAPHQL_ENABLED:
-          raise ValueError(
-            "query-graphql is temporarily disabled. "
-            "Set MCP_GRAPHQL_ENABLED=true to re-enable."
-          )
-        result = await self.graphql_query_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-example-queries":
-        if self.example_queries_tool is None:
-          raise ValueError(
-            "get-example-queries tool is not available. "
-            "This graph does not have the roboledger schema extension."
-          )
-        result = await self.example_queries_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "resolve-element":
-        if self.resolve_element_tool is None:
-          raise ValueError(
-            "resolve-element tool is not available. "
-            "This graph does not have semantic enrichment enabled."
-          )
-        result = await self.resolve_element_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "financial-statement-analysis":
-        if self.financial_statement_analysis_tool is None:
-          raise ValueError(
-            "financial-statement-analysis tool is not available. "
-            "This graph does not have the roboledger schema extension."
-          )
-        result = await self.financial_statement_analysis_tool.execute(arguments)
-        result = await self._with_freshness(name, result)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "disclosures":
-        if self.disclosures_tool is None:
-          raise ValueError(
-            "disclosures tool is not available. "
-            "This graph does not have the roboledger schema extension."
-          )
-        result = await self.disclosures_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "information-block":
-        if self.information_block_tool is None:
-          raise ValueError(
-            "information-block tool is not available. "
-            "This graph does not have the roboledger schema extension."
-          )
-        result = await self.information_block_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name in ("describe-filing", "search-text", "read-text"):
-        tool = {
-          "describe-filing": self.describe_filing_tool,
-          "search-text": self.search_text_tool,
-          "read-text": self.read_text_tool,
-        }[name]
-        if tool is None:
-          raise ValueError(
-            f"{name} tool is not available. It reads a filing as filed, which "
-            "only a shared repository (SEC) holds; a ledger's report reads "
-            "through disclosures and information-block."
-          )
-        result = await tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "live-financial-statement":
-        if self.live_financial_statement_tool is None:
-          raise ValueError(
-            "live-financial-statement tool is not available. "
-            "This graph is either a shared repository, read-only, or missing "
-            "the roboledger schema extension."
-          )
-        result = await self.live_financial_statement_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "consolidation-worksheet":
-        if self.consolidation_worksheet_tool is None:
-          raise ValueError(
-            "consolidation-worksheet tool is not available. "
-            "This graph is either a shared repository, read-only, or missing "
-            "the roboledger schema extension."
-          )
-        result = await self.consolidation_worksheet_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "preview-consolidation-entries":
-        if self.preview_consolidation_entries_tool is None:
-          raise ValueError(
-            "preview-consolidation-entries tool is not available. "
-            "This graph is either a shared repository, read-only, or missing "
-            "the roboledger schema extension."
-          )
-        result = await self.preview_consolidation_entries_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "create-subgraph":
-        if self.create_subgraph_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("create-subgraph", "MCP_WORKSPACE_ENABLED")
-          )
-        result = await self.create_subgraph_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "delete-subgraph":
-        if self.delete_subgraph_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("delete-subgraph", "MCP_WORKSPACE_ENABLED")
-          )
-        result = await self.delete_subgraph_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-subgraphs":
-        if self.list_subgraphs_tool is None:
-          raise ValueError(
-            "list-subgraphs tool is not available. "
-            "Set MCP_WORKSPACE_ENABLED=true to enable this feature."
-          )
-        result = await self.list_subgraphs_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "create-backup":
-        if self.create_backup_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("create-backup", "MCP_WORKSPACE_ENABLED")
-          )
-        result = await self.create_backup_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "set-write-policy":
-        if self.set_write_policy_tool is None:
-          raise ValueError(
-            "set-write-policy tool is not available on this read-only or "
-            "shared-repository graph."
-          )
-        result = await self.set_write_policy_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "sync-connection":
-        if self.sync_connection_tool is None:
-          raise ValueError(
-            "sync-connection tool is not available on this read-only or "
-            "shared-repository graph."
-          )
-        result = await self.sync_connection_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "write-graph-cypher":
-        if self.write_cypher_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason(
-              "write-graph-cypher", "MCP_SUBGRAPH_OPS_ENABLED"
-            )
-          )
-        result = await self.write_cypher_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name in ("create-subgraph-import", "run-subgraph-import"):
-        tool = (
-          self.create_subgraph_import_tool
-          if name == "create-subgraph-import"
-          else self.run_subgraph_import_tool
-        )
-        if tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason(name, "MCP_SUBGRAPH_OPS_ENABLED")
-          )
-        result = await tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name in SUBGRAPH_SCHEMA_TOOLS:
-        tool = self.schema_tools.get(name)
-        if tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason(name, "MCP_SUBGRAPH_OPS_ENABLED")
-          )
-        result = await tool.execute(arguments)
-        if isinstance(result, dict) and result.get("success"):
-          self.clear_schema_cache()
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "remember":
-        if self.semantic_remember_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("remember", "MCP_SEMANTIC_MEMORY_ENABLED")
-          )
-        result = await self.semantic_remember_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "recall":
-        if self.semantic_recall_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("recall", "MCP_SEMANTIC_MEMORY_ENABLED")
-          )
-        result = await self.semantic_recall_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "update-memory":
-        if self.semantic_update_memory_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason(
-              "update-memory", "MCP_SEMANTIC_MEMORY_ENABLED"
-            )
-          )
-        result = await self.semantic_update_memory_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "forget":
-        if self.semantic_forget_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("forget", "MCP_SEMANTIC_MEMORY_ENABLED")
-          )
-        result = await self.semantic_forget_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "build-fact-grid":
-        if self.build_fact_grid_tool is None:
-          raise ValueError(
-            "build-fact-grid tool is not available. "
-            "Set FACT_GRID_ENABLED=true to enable this feature."
-          )
-        result = await self.build_fact_grid_tool.execute(arguments)
-        result = await self._with_freshness(name, result)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-graph-sync-status":
-        if self.get_graph_sync_status_tool is None:
-          raise ValueError(
-            "get-graph-sync-status tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_graph_sync_status_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "materialize":
-        if self.materialize_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("materialize", "ROBOLEDGER_ENABLED")
-          )
-        result = await self.materialize_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-period-close-status":
-        if self.get_period_close_status_tool is None:
-          raise ValueError(
-            "get-period-close-status tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_period_close_status_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-period-drafts":
-        if self.list_period_drafts_tool is None:
-          raise ValueError(
-            "list-period-drafts tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.list_period_drafts_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-close-playbook":
-        if self.get_close_playbook_tool is None:
-          raise ValueError(
-            "get-close-playbook tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_close_playbook_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-information-block":
-        if self.get_information_block_tool is None:
-          raise ValueError(
-            "get-information-block tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_information_block_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-information-blocks":
-        if self.list_information_blocks_tool is None:
-          raise ValueError(
-            "list-information-blocks tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.list_information_blocks_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-agent":
-        if self.get_agent_tool is None:
-          raise ValueError(
-            "get-agent tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_agent_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-agents":
-        if self.list_agents_tool is None:
-          raise ValueError(
-            "list-agents tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.list_agents_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "agent-activity":
-        if self.agent_activity_tool is None:
-          raise ValueError(
-            "agent-activity tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.agent_activity_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "aged-balances":
-        if self.aged_balances_tool is None:
-          raise ValueError(
-            "aged-balances tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.aged_balances_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-dimensions":
-        if self.list_dimensions_tool is None:
-          raise ValueError(
-            "list-dimensions tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.list_dimensions_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-event-handler":
-        if self.get_event_handler_tool is None:
-          raise ValueError(
-            "get-event-handler tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_event_handler_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-event-handlers":
-        if self.list_event_handlers_tool is None:
-          raise ValueError(
-            "list-event-handlers tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.list_event_handlers_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-event-block":
-        if self.get_event_block_tool is None:
-          raise ValueError(
-            "get-event-block tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_event_block_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-event-blocks":
-        if self.list_event_blocks_tool is None:
-          raise ValueError(
-            "list-event-blocks tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.list_event_blocks_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-fiscal-calendar":
-        if self.get_fiscal_calendar_tool is None:
-          raise ValueError(
-            "get-fiscal-calendar tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_fiscal_calendar_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-report-bundle":
-        if self.get_report_bundle_tool is None:
-          raise ValueError(
-            "get-report-bundle tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_report_bundle_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "initialize-fiscal-calendar":
-        if self.initialize_fiscal_calendar_tool is None:
-          raise ValueError(
-            "initialize-fiscal-calendar tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.initialize_fiscal_calendar_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "change-calendar-start":
-        if self.change_calendar_start_tool is None:
-          raise ValueError(
-            "change-calendar-start tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.change_calendar_start_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "close-period":
-        if self.close_period_tool is None:
-          raise ValueError(
-            "close-period tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.close_period_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "reopen-period":
-        if self.reopen_period_tool is None:
-          raise ValueError(
-            "reopen-period tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.reopen_period_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "backfill-plan-history":
-        if self.backfill_plan_history_tool is None:
-          raise ValueError(
-            "backfill-plan-history tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.backfill_plan_history_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-unmapped-elements":
-        if self.get_unmapped_elements_tool is None:
-          raise ValueError(
-            "get-unmapped-elements tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_unmapped_elements_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "suggest-mapping":
-        if self.suggest_mapping_tool is None:
-          raise ValueError(
-            "suggest-mapping tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.suggest_mapping_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-mapping-summary":
-        if self.get_mapping_summary_tool is None:
-          raise ValueError(
-            "get-mapping-summary tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.get_mapping_summary_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-mapping-structures":
-        if self.list_mapping_structures_tool is None:
-          raise ValueError(
-            "list-mapping-structures tool is not available. "
-            "Requires roboledger extension and ROBOLEDGER_ENABLED=true."
-          )
-        result = await self.list_mapping_structures_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "search-documents":
-        if self.search_documents_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("search-documents", "SEMANTIC_SEARCH_ENABLED")
-          )
-        result = await self.search_documents_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-document-section":
-        if self.get_document_section_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason(
-              "get-document-section", "SEMANTIC_SEARCH_ENABLED"
-            )
-          )
-        result = await self.get_document_section_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "bind-text-block":
-        if self.bind_text_block_tool is None:
-          raise ValueError(
-            "bind-text-block requires a writable roboledger graph "
-            "(not available on shared repositories or read-only access)"
-          )
-        result = await self.bind_text_block_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "delete-report":
-        if self.delete_report_tool is None:
-          raise ValueError(
-            "delete-report requires a writable roboledger graph "
-            "(not available on shared repositories or read-only access)"
-          )
-        result = await self.delete_report_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "create-document":
-        if self.create_document_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("create-document", "SEMANTIC_SEARCH_ENABLED")
-          )
-        result = await self.create_document_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "update-document":
-        if self.update_document_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("update-document", "SEMANTIC_SEARCH_ENABLED")
-          )
-        result = await self.update_document_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "delete-document":
-        if self.delete_document_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("delete-document", "SEMANTIC_SEARCH_ENABLED")
-          )
-        result = await self.delete_document_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "get-document":
-        if self.get_document_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("get-document", "SEMANTIC_SEARCH_ENABLED")
-          )
-        result = await self.get_document_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name == "list-documents":
-        if self.list_documents_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason("list-documents", "SEMANTIC_SEARCH_ENABLED")
-          )
-        result = await self.list_documents_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      elif name in (
-        "read-document-file",
-        "create-document-upload",
-        "complete-document-upload",
-      ):
-        file_tool = {
-          "read-document-file": self.read_document_file_tool,
-          "create-document-upload": self.create_document_upload_tool,
-          "complete-document-upload": self.complete_document_upload_tool,
-        }[name]
-        if file_tool is None:
-          raise ValueError(
-            self._tool_unavailable_reason(name, "SEMANTIC_SEARCH_ENABLED")
-          )
-        result = await file_tool.execute(arguments)
-        return result if return_raw else json.dumps(result, indent=2)
-
-      else:
-        raise ValueError(f"Unknown tool: {name}")
+      result = await self._run_tool(name, arguments, return_raw)
+      return result if return_raw else json.dumps(result, indent=2)
 
     except GraphQueryTimeoutError as e:
       error_context = self._build_error_context(name, arguments, e)
