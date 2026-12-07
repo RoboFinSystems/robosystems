@@ -47,6 +47,7 @@ from .scim import (
 )
 from .subscription import (
   SubscriptionCreateRequest,
+  SubscriptionInvoiceMoveResponse,
   SubscriptionResponse,
   SubscriptionUpdateRequest,
 )
@@ -97,6 +98,7 @@ __all__ = [
   "ScimBootstrapResponse",
   "ScimTokenRevokeResponse",
   "SubscriptionCreateRequest",
+  "SubscriptionInvoiceMoveResponse",
   "SubscriptionResponse",
   "SubscriptionUpdateRequest",
   "UnusedTimeCreditItem",

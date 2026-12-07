@@ -187,7 +187,7 @@ class GraphSubscriptionService:
       },
     )
 
-    if BILLING_ENABLED and customer.has_payment_method and customer.stripe_customer_id:
+    if BILLING_ENABLED and customer.bills_through_provider:
       logger.info(
         "Customer has payment method on file, creating Stripe subscription automatically",
         extra={

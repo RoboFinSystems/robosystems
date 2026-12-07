@@ -288,11 +288,7 @@ async def create_repository_subscription(
     # Read before this subscription's own row exists. Only a provider
     # subscription can carry a trial: nothing else would convert it.
     trial_days = 0
-    if (
-      env.BILLING_ENABLED
-      and customer.has_payment_method
-      and customer.stripe_customer_id
-    ):
+    if env.BILLING_ENABLED and customer.bills_through_provider:
       from ...operations.billing.repository_subscriptions import (
         repository_trial_days,
       )
@@ -342,11 +338,7 @@ async def create_repository_subscription(
       },
     )
 
-    if (
-      env.BILLING_ENABLED
-      and customer.has_payment_method
-      and customer.stripe_customer_id
-    ):
+    if env.BILLING_ENABLED and customer.bills_through_provider:
       try:
         from ...operations.providers.payment_provider import get_payment_provider
 

@@ -35,7 +35,6 @@ def _renew_subscriptions(
   4. Generate a renewal invoice
   5. Log an audit event
   """
-  from robosystems.config.billing import BillingConfig
   from robosystems.models.core.billing import (
     BillingAuditLog,
     BillingCustomer,
@@ -111,14 +110,10 @@ def _renew_subscriptions(
         old_period_end = subscription.current_period_end
         subscription.renew_period(session)
 
-        plan_config = BillingConfig.get_subscription_plan(subscription.plan_name)
-        tier_label = (
-          plan_config["display_name"] if plan_config else subscription.plan_name
-        )
         invoice = generate_subscription_invoice(
           subscription=subscription,
           customer=customer,
-          description=f"Graph subscription renewal - {tier_label}",
+          description=_renewal_description(subscription),
           session=session,
           commit=False,
         )
@@ -172,6 +167,22 @@ def _renew_subscriptions(
     "skipped_count": skipped_count,
     "errors": errors,
   }
+
+
+def _renewal_description(subscription) -> str:
+  """The renewal invoice's line: what is renewed, and on which plan."""
+  from robosystems.config.billing import BillingConfig
+
+  if subscription.resource_type == "repository":
+    plan_config = BillingConfig.get_repository_plan(
+      subscription.resource_id or "", subscription.plan_name
+    )
+    kind = "Repository"
+  else:
+    plan_config = BillingConfig.get_subscription_plan(subscription.plan_name)
+    kind = "Graph"
+  label = plan_config["display_name"] if plan_config else subscription.plan_name
+  return f"{kind} subscription renewal - {label}"
 
 
 @op

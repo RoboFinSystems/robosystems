@@ -640,11 +640,15 @@ class TestDestructiveHandlersOptOutOfTheFallback:
     resolved.status = "active"
     resolved.resource_type = "graph"
 
+    session = MagicMock()
+    # No subscription has left this provider subscription for invoice billing.
+    session.query.return_value.filter.return_value.first.return_value = None
+
     with patch.object(
       billing, "_resolve_subscription", return_value=resolved
     ) as resolver:
       try:
-        await handler(payload, MagicMock(), MagicMock())
+        await handler(payload, session, MagicMock())
       except Exception:
         # Downstream behaviour is covered elsewhere; this asserts only how the
         # resolver was invoked, which happens before anything else can fail.

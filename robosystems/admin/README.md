@@ -65,9 +65,13 @@ just admin dev subscriptions create --org-id ORG_ID --resource-id GRAPH_ID --pla
 just admin dev subscriptions update SUBSCRIPTION_ID --status active --plan-name ladybug-large
 just admin dev subscriptions audit SUBSCRIPTION_ID
 just admin dev subscriptions audit SUBSCRIPTION_ID --event-type PAYMENT_FAILED
+just admin dev subscriptions move-to-invoice SUBSCRIPTION_ID           # dry run: report only
+just admin dev subscriptions move-to-invoice SUBSCRIPTION_ID --apply   # make the move
 ```
 
 Statuses: `pending_payment`, `provisioning`, `active`, `past_due`, `unpaid`, `canceled`, `failed`
+
+`move-to-invoice` takes an active Stripe-billed subscription onto invoice billing. It cancels the Stripe subscription without proration and keeps the period Stripe was already paid for, so the first invoice is issued when that period ends: nothing is billed twice and nothing is skipped. The org needs invoice billing enabled first (`orgs update ORG_ID --invoice-billing`); a subscription in a trial, or one whose period has already ended, is refused. An invoice-billed org creates new subscriptions on invoice billing even with a card on file.
 
 ### invoices
 

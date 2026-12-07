@@ -50,3 +50,24 @@ class SubscriptionResponse(BaseModel):
   ends_at: datetime | None
   created_at: datetime
   updated_at: datetime
+
+
+class SubscriptionInvoiceMoveResponse(BaseModel):
+  """A subscription's move from provider billing to invoice billing."""
+
+  subscription_id: str
+  org_id: str
+  resource_type: str
+  resource_id: str | None
+  plan_name: str
+  base_price_cents: int
+  provider_subscription_id: str = Field(
+    description="The provider subscription the move cancels"
+  )
+  paid_through: datetime = Field(
+    description="End of the period already paid; the first invoice is issued then"
+  )
+  resumed: bool = Field(
+    description="An earlier move detached the subscription without reaching the provider"
+  )
+  applied: bool = Field(description="False for a dry run")

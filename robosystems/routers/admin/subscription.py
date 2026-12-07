@@ -11,6 +11,7 @@ from ...logger import get_logger
 from ...middleware.auth.admin import require_admin
 from ...models.api.admin import (
   SubscriptionCreateRequest,
+  SubscriptionInvoiceMoveResponse,
   SubscriptionResponse,
   SubscriptionUpdateRequest,
 )
@@ -466,6 +467,80 @@ async def update_subscription(
       ends_at=subscription.ends_at,
       created_at=subscription.created_at,
       updated_at=subscription.updated_at,
+    )
+  finally:
+    session.close()
+
+
+@router.post(
+  "/{subscription_id}/move-to-invoice",
+  response_model=SubscriptionInvoiceMoveResponse,
+)
+@require_admin(permissions=["subscription:write"])
+async def move_subscription_to_invoice(
+  request: Request,
+  subscription_id: str,
+  dry_run: bool = Query(True),
+):
+  """Move a provider-billed subscription to invoice billing.
+
+  The provider subscription is canceled without proration and the period it
+  already paid is kept, so the first invoice is issued when that period ends.
+  The org must have invoice billing enabled. Dry run by default.
+  """
+  from ...operations.billing.invoice_lane import (
+    InvoiceLaneMoveError,
+    ProviderCancelError,
+    apply_move_to_invoice,
+    plan_move_to_invoice,
+  )
+
+  session = next(get_db_session())
+  try:
+    subscription = (
+      session.query(BillingSubscription)
+      .filter(BillingSubscription.id == subscription_id)
+      .first()
+    )
+    if not subscription:
+      raise HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail=f"Subscription {subscription_id} not found",
+      )
+
+    try:
+      if dry_run:
+        move = plan_move_to_invoice(subscription, session)
+      else:
+        move = apply_move_to_invoice(
+          subscription,
+          session,
+          actor_type="admin",
+          actor_detail={
+            "admin_key_id": request.state.admin_key_id,
+            "admin_name": request.state.admin.get("name"),
+          },
+        )
+    except ProviderCancelError as exc:
+      raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
+      ) from exc
+    except InvoiceLaneMoveError as exc:
+      raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT, detail=str(exc)
+      ) from exc
+
+    return SubscriptionInvoiceMoveResponse(
+      subscription_id=move.subscription_id,
+      org_id=move.org_id,
+      resource_type=move.resource_type,
+      resource_id=move.resource_id,
+      plan_name=move.plan_name,
+      base_price_cents=move.base_price_cents,
+      provider_subscription_id=move.provider_subscription_id,
+      paid_through=move.paid_through,
+      resumed=move.resumed,
+      applied=not dry_run,
     )
   finally:
     session.close()
