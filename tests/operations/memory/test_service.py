@@ -151,6 +151,14 @@ class TestGovernance:
     assert memory_id == rec.id
     assert len(row["vector"]) == DIM
 
+  async def test_update_with_null_text_keeps_the_stored_text(self, service):
+    rec = await service.remember(GRAPH, MemoryCreateRequest(text="kept"))
+    updated = await service.update_memory(
+      GRAPH, rec.id, MemoryUpdateRequest(text=None, tags=["later"])
+    )
+    assert updated is not None
+    assert updated.text == "kept"
+
   async def test_update_missing_returns_none(self, service):
     out = await service.update_memory(
       GRAPH, "mem_" + "d" * 32, MemoryUpdateRequest(text="x")

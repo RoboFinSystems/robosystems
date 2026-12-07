@@ -42,7 +42,7 @@ class ExtensionsMaterializeTask(BaseTask):
       # The run adopts the lock the API took at submit rather than taking
       # it again, so a sensor run cannot slip in between.
       result = await materializer.materialize(
-        graph_id=self.graph_id,
+        graph_id=self.require_graph_id(),
         rebuild=rebuild,
         lock_token=self.params.get("materialization_lock_token"),
       )

@@ -559,9 +559,9 @@ def _validate_event_source(source: str, graph_id: str) -> None:
         return
     registered = sorted(
       {
-        c.source_name if c.provider == "external" else c.provider
+        name
         for c in connections
-        if c.provider != "external" or c.source_name
+        if (name := c.source_name if c.provider == "external" else c.provider)
       }
     )
   raise ValueError(
@@ -577,8 +577,10 @@ def _build_event_row(
   body: CreateEventBlockRequest,
   created_by: str,
   status: str,
-  entity_id: str,
+  entity_id: str | None,
 ) -> Event:
+  """The row a create writes. ``entity_id`` is None only for a preview on a
+  graph with no entity yet, which never saves the row."""
   return Event(
     entity_id=entity_id,
     event_type=body.event_type,

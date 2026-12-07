@@ -260,7 +260,7 @@ class GraphCreationService:
 
     schema_type = "custom" if config.has_custom_schema else "entity"
     custom_ddl = None
-    if config.has_custom_schema:
+    if config.custom_schema is not None:
       custom_ddl = self._resolve_custom_schema_ddl(config.custom_schema)
 
     await graph_client.create_database(
@@ -283,7 +283,7 @@ class GraphCreationService:
     A custom schema was already applied by create_database; only its info is
     built here.
     """
-    if config.has_custom_schema:
+    if config.custom_schema is not None:
       ddl = custom_ddl or self._resolve_custom_schema_ddl(config.custom_schema)
       info = {
         "schema_type": "custom",

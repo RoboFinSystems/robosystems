@@ -18,7 +18,9 @@ taxonomy's ``standard``.
 
 from __future__ import annotations
 
-from sqlalchemy import ColumnElement, delete, or_, select
+from typing import Any
+
+from sqlalchemy import ColumnElement, SQLColumnExpression, delete, or_, select
 from sqlalchemy.orm import Session
 
 from robosystems.models.extensions import EntityTaxonomy, Structure, Taxonomy
@@ -101,7 +103,7 @@ def chart_owner_links():
 
 
 def _entity_charts(
-  session: Session, entity_id: str | None, chart_id: ColumnElement[str]
+  session: Session, entity_id: str | None, chart_id: SQLColumnExpression[Any]
 ) -> ColumnElement[bool]:
   """Predicate for the charts that are ``entity_id``'s, over a chart id column.
 
@@ -120,7 +122,7 @@ def _entity_charts(
 
 
 def entity_charts(
-  session: Session, entity_id: str | None, chart_id: ColumnElement[str]
+  session: Session, entity_id: str | None, chart_id: SQLColumnExpression[Any]
 ) -> ColumnElement[bool]:
   """`_entity_charts`, for callers outside this module."""
   return _entity_charts(session, entity_id, chart_id)

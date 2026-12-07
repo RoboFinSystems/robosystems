@@ -30,6 +30,7 @@ import calendar
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
+from typing import Any, cast
 
 from sqlalchemy import bindparam, exists, select, text
 from sqlalchemy.orm import Session, aliased
@@ -1403,7 +1404,7 @@ def preview_consolidation_entries(
 
   proposals: list[ConsolidationProposal] = [
     ConsolidationProposal(
-      adjustment_kind=kind,
+      adjustment_kind=cast("Any", kind),  # validated by the model
       adjusts_entity_id=member_id,
       adjusts_entity_name=by_id[member_id].name,
       posting_date=eve,
@@ -1486,7 +1487,7 @@ def preview_consolidation_entries(
     for part, suffix, part_flows in parts:
       proposals.append(
         ConsolidationProposal(
-          adjustment_kind=kind,
+          adjustment_kind=cast("Any", kind),  # validated by the model
           adjusts_entity_id=member_id,
           adjusts_entity_name=name,
           posting_date=end,
@@ -1604,7 +1605,8 @@ def opening_is_recorded(
         key = (p.adjustment_kind, p.adjusts_entity_id, line.element_id, None)
         wanted[key] += line.debit_amount - line.credit_amount
   entry = engine_opening(session, consolidation_id)
-  recorded: dict[_DraftKey, int] = defaultdict(int)
+  # A line's metadata may lack either key, so these keys can hold None.
+  recorded: dict[tuple[str | None, str | None, str, str | None], int] = defaultdict(int)
   if entry is not None:
     for line in session.execute(
       select(LineItem).where(LineItem.entry_id == entry.id)

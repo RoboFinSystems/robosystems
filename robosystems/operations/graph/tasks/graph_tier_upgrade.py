@@ -87,7 +87,7 @@ class GraphTierUpgradeTask(BaseTask):
     old_tier = self.params["old_tier"]
     new_tier = self.params["new_tier"]
     subscription_id = self.params["subscription_id"]
-    graph_id = self.graph_id
+    graph_id = self.require_graph_id()
 
     dynamodb = _get_dynamodb_resource()
     graph_table = dynamodb.Table(env.GRAPH_REGISTRY_TABLE)

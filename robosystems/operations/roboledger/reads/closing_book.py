@@ -86,7 +86,7 @@ def get_closing_book_structures(
     statement_items = [
       ClosingBookItem(
         id=r.id,
-        name=_STATEMENT_LABELS.get(r.block_type, r.name),
+        name=_STATEMENT_LABELS.get(r.block_type) or r.name,
         item_type="statement",
         block_type=r.block_type,
         report_id=latest_report.id,

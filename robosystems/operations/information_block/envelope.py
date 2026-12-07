@@ -3,8 +3,10 @@ envelope builders."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
+from typing import Any
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
@@ -417,7 +419,7 @@ def window_month_axis(
   return [m for m in months if m in keep]
 
 
-def _drop_covering_windows(rows: list) -> list:
+def _drop_covering_windows(rows: Sequence[Any]) -> list:
   """Drop sets whose window strictly contains another loaded set's window.
 
   Identical windows are left to the per-period_end collapse; sets without a

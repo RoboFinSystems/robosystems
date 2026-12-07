@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from typing import Any
 
 from robosystems.db.results import core_table
 from robosystems.logger import logger
@@ -1467,7 +1468,7 @@ class OLTPLoader:
           # flagged as drift and stashed, never applied.
           live_payload = comparable_payload(evt.metadata_)
           incoming_payload = comparable_payload(metadata_blob)
-          new_meta = dict(evt.metadata_ or {})
+          new_meta: dict[str, Any] = dict(evt.metadata_ or {})
           meta_changed = False
           if live_payload != incoming_payload:
             evt.payload_drift = True
@@ -1946,7 +1947,7 @@ def _dimension_refs(raw) -> list[dict[str, str]]:
   ]
 
 
-def _line_tags(entries: list[dict]) -> list[tuple[str, int, int, tuple]]:
+def _line_tags(entries: list[dict] | None) -> list[tuple[str, int, int, tuple]]:
   """Each line's account, amounts and tags, the shape a re-tag matches on."""
   return [
     (

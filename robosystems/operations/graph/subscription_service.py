@@ -56,6 +56,15 @@ def generate_subscription_invoice(
   """
   amount_cents = subscription.base_price_cents if BILLING_ENABLED else 0
 
+  if (
+    subscription.current_period_start is None
+    or subscription.current_period_end is None
+    or subscription.resource_id is None
+  ):
+    raise ValueError(
+      f"Subscription {subscription.id} has no billing period or resource to invoice"
+    )
+
   invoice = BillingInvoice.create_invoice(
     org_id=subscription.org_id,
     period_start=subscription.current_period_start,
@@ -187,7 +196,11 @@ class GraphSubscriptionService:
       },
     )
 
-    if BILLING_ENABLED and customer.bills_through_provider:
+    if (
+      BILLING_ENABLED
+      and customer.bills_through_provider
+      and customer.stripe_customer_id
+    ):
       logger.info(
         "Customer has payment method on file, creating Stripe subscription automatically",
         extra={

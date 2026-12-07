@@ -6,7 +6,8 @@ items, cross-taxonomy mappings, orphaned children).
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Sequence
+from typing import Any, cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -185,7 +186,7 @@ def validate_update_envelope(
     virtual_structures.append(
       TaxonomyBlockStructureRequest(
         name=patch.name if patch and patch.name is not None else str(s.name),
-        block_type=str(s.block_type),
+        block_type=cast("Any", str(s.block_type)),
         description=(
           patch.description
           if patch and patch.description is not None
@@ -233,7 +234,7 @@ def validate_update_envelope(
         structure_ref=structure_name_by_id.get(a.structure_id, ""),
         from_ref=from_qname,
         to_ref=to_qname,
-        association_type=str(a.association_type),
+        association_type=cast("Any", str(a.association_type)),
         order_value=float(a.order_value) if a.order_value is not None else None,
         arcrole=str(a.arcrole) if a.arcrole else None,
         weight=float(a.weight) if a.weight is not None else None,
@@ -322,7 +323,7 @@ def _protected_facts_issue(
 def _resolve_foreign_element_qnames(
   session: Session,
   qname_by_element_id: dict,
-  current_elements: list[Element],
+  current_elements: Sequence[Element],
   current_associations: list[Association],
   taxonomy: Taxonomy,
 ) -> set:
@@ -360,7 +361,7 @@ def _resolve_foreign_element_qnames(
 
 
 def _load_efs_traits(
-  session: Session, current_elements: list[Element]
+  session: Session, current_elements: Sequence[Element]
 ) -> dict[str, str]:
   """Primary EFS trait identifier per element id, from the junction table.
 

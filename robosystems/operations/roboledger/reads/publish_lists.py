@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -43,7 +45,7 @@ def _member_to_response(
 
 
 def enrich_members(
-  members: list[PublishListMember],
+  members: Sequence[PublishListMember],
 ) -> list[PublishListMemberResponse]:
   """Enrich member rows with graph and org names from the platform DB."""
   if not members:

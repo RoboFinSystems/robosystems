@@ -180,12 +180,16 @@ def _cgroup_stat(path: Path) -> dict[str, int]:
 _READ_SLOTS = _ReadSlots(DOCUMENT_READS_PER_PROCESS)
 
 
-def _apply_frontmatter(
+def _apply_frontmatter[
+  TitleT: str | None,
+  TagsT: list[str] | None,
+  FolderT: str | None,
+](
   content: str,
-  title: str | None,
-  tags: list[str] | object | None,
-  folder: str | object | None,
-) -> tuple[str, str | None, list[str] | object | None, str | object | None]:
+  title: TitleT,
+  tags: TagsT,
+  folder: FolderT,
+) -> tuple[str, TitleT | str, TagsT | list[str], FolderT | str]:
   """Strip YAML frontmatter from content and let it fill unset fields.
 
   "Unset" is Ellipsis (update_document's not-provided sentinel) or None;

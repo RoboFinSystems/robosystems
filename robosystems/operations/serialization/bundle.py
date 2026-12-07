@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
@@ -535,7 +535,7 @@ def build_report_bundle(
     report_meta=ReportMeta(
       report_id=str(report.id),
       generation_count=int(report.generation_count or 0),
-      filing_status=str(report.filing_status),
+      filing_status=cast("Any", str(report.filing_status)),
       filed_at=report.filed_at,
       supersedes_id=report.supersedes_id,
       source_graph_id=report.source_graph_id,
@@ -568,10 +568,13 @@ def _disclosure_sort_key(structure: Any) -> tuple[int, float, str, str]:
   """Explicit ``note_order`` metadata first, then creation order, then id."""
   meta = structure.metadata_ if isinstance(structure.metadata_, dict) else {}
   note_order = meta.get("note_order")
-  has_order = isinstance(note_order, (int, float)) and not isinstance(note_order, bool)
+  if isinstance(note_order, (int, float)) and not isinstance(note_order, bool):
+    rank, order = 0, float(note_order)
+  else:
+    rank, order = 1, 0.0
   return (
-    0 if has_order else 1,
-    float(note_order) if has_order else 0.0,
+    rank,
+    order,
     str(structure.created_at or ""),
     str(structure.id),
   )
@@ -683,10 +686,10 @@ def _element_to_bundle(e: Any, standard_label: str | None = None) -> BundleEleme
     name=str(e.name),
     label=standard_label or e.description,
     balance_type=e.balance_type if e.balance_type in {"debit", "credit"} else None,
-    period_type=str(e.period_type),
+    period_type=cast("Any", str(e.period_type)),
     is_abstract=bool(e.is_abstract),
     is_monetary=bool(e.is_monetary),
-    element_type=str(e.element_type),
+    element_type=cast("Any", str(e.element_type)),
     substitution_group=e.substitution_group,
     source=str(e.source),
     item_type=_wire_item_type(getattr(e, "item_type", None)),

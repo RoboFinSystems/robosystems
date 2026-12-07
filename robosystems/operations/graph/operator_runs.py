@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal, cast
 
 from sqlalchemy import and_, func, or_, tuple_
 from sqlalchemy.orm import Session
@@ -80,7 +80,8 @@ def _summary(row: OperatorRun) -> OperatorRunSummary:
     user_id=row.user_id,
     operator_type=row.operator_type,
     mode=row.mode,
-    status=row.status,
+    # A str column; the model validates it against its Literal.
+    status=cast("Any", row.status),
     question=row.question,
     answer=row.answer,
     error=row.error,

@@ -9,11 +9,11 @@ from ...config import env
 from ...logger import logger
 from ...models.api.graphs.connections import QuickBooksConnectionConfig
 from ...operations.connection_service import ConnectionService
-from .oauth_handler import OAuthHandler
+from .oauth_handler import OAuthHandler, OAuthProviderProtocol
 from .types import SyncOutcome
 
 
-class QuickBooksOAuthProvider:
+class QuickBooksOAuthProvider(OAuthProviderProtocol):
   """Intuit endpoints and credentials for `OAuthHandler`.
 
   Only the API host differs between sandbox and production; the OAuth and

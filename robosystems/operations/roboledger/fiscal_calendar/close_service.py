@@ -478,11 +478,15 @@ class PeriodCloseService:
 
       acknowledge_held_lines(session, entity_id, period=period, actor_id=actor_id)
 
-    if is_reclose and not self._fcs.is_latest_sequential_close(
-      session,
-      graph_id,
-      cal_before,
-      period,  # type: ignore[arg-type]
+    if (
+      is_reclose
+      and cal_before is not None
+      and not self._fcs.is_latest_sequential_close(
+        session,
+        graph_id,
+        cal_before,
+        period,  # type: ignore[arg-type]
+      )
     ):
       calendar = self._fcs.record_reclose(
         session,

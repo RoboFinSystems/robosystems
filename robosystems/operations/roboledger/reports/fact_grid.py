@@ -49,7 +49,7 @@ class ReportFact:
   element_id: str
   element_qname: str
   element_name: str
-  classification: str
+  classification: str | None
   balance_type: str
   value: float  # natural-sign dollars
   period_start: date
@@ -153,7 +153,7 @@ class FactRow:
   element_id: str
   element_qname: str
   element_name: str
-  classification: str
+  classification: str | None
   balance_type: str
   values: list[float | None]  # one per period column
   is_subtotal: bool = False
@@ -1074,7 +1074,7 @@ class _Balance:
   element_id: str
   qname: str
   name: str
-  classification: str
+  classification: str | None
   balance_type: str
   total_debits: float
   total_credits: float

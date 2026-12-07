@@ -197,7 +197,8 @@ class StripePaymentProvider(PaymentProvider):
     metadata: dict[str, Any],
     trial_days: int = 0,
   ) -> dict[str, Any]:
-    subscription_data: dict[str, Any] = {"metadata": metadata}
+    # Stripe types this parameter as its own TypedDict; it is built as a dict.
+    subscription_data: Any = {"metadata": metadata}
     if trial_days > 0:
       subscription_data["trial_period_days"] = trial_days
       subscription_data["trial_settings"] = {
@@ -267,7 +268,9 @@ class StripePaymentProvider(PaymentProvider):
         raise ValueError(f"Customer {customer_id} has no payment methods attached")
 
       default_pm = next((pm for pm in payment_methods if pm.get("is_default")), None)
-      payment_method_id = default_pm["id"] if default_pm else payment_methods[0]["id"]
+      payment_method_id = str(
+        default_pm["id"] if default_pm else payment_methods[0]["id"]
+      )
 
       logger.info(
         f"Using payment method {payment_method_id} for subscription",
@@ -372,7 +375,7 @@ class StripePaymentProvider(PaymentProvider):
       if resource_type == "graph":
         plan_config = BillingConfig.get_subscription_plan(plan_name)
       else:
-        plan_config = BillingConfig.get_repository_plan(repository_id, plan_name)
+        plan_config = BillingConfig.get_repository_plan(repository_id or "", plan_name)
 
       if not plan_config:
         raise ValueError(f"Plan '{plan_name}' not found in billing config")
@@ -380,8 +383,10 @@ class StripePaymentProvider(PaymentProvider):
       target_amount = plan_config.get(
         "base_price_cents", plan_config.get("price_cents")
       )
+      if target_amount is None:
+        raise ValueError(f"Plan '{plan_name}' has no price in billing config")
 
-      if resource_type == "repository":
+      if resource_type == "repository" and repository_id:
         price_id = self._get_or_create_repository_price(
           repository_id, plan_name, plan_config, target_amount
         )
@@ -507,6 +512,8 @@ class StripePaymentProvider(PaymentProvider):
       return price.id
 
     product_name = plan_config.get("display_name", plan_config.get("name"))
+    if not product_name:
+      raise ValueError(f"Plan '{plan_name}' has no name in billing config")
     logger.info(f"Creating new Stripe product for {plan_name}")
     product = self.stripe.Product.create(
       name=product_name,

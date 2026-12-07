@@ -6,6 +6,7 @@ see the same envelope creators wrote.
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta
+from typing import Any, cast
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -36,7 +37,8 @@ def _to_envelope(event: Event, dimension_ids: list[str]) -> EventBlockEnvelope:
     event_type=event.event_type,
     event_category=event.event_category,
     event_class=event.event_class,
-    event_action=event.event_action,
+    # A str column; the model validates it against its Literal.
+    event_action=cast("Any", event.event_action),
     status=event.status,
     occurred_at=event.occurred_at,
     effective_at=event.effective_at,

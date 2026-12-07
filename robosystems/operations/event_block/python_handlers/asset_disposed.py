@@ -197,7 +197,9 @@ def dispatch(
     voided_count,
   )
 
-  return HandlerResult(entry_ids=[entry_result.entry_id])
+  return HandlerResult(
+    entry_ids=[entry_result.entry_id] if entry_result.entry_id else []
+  )
 
 
 def dispatch_preview(

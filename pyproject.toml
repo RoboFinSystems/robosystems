@@ -270,17 +270,6 @@ venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
 
-# reportArgumentType is enforced everywhere except the package below, which is
-# being brought up to it. Remove the entry when it is clean; the rule has no
-# other exemption.
-[[tool.basedpyright.executionEnvironments]]
-root = "robosystems/operations"
-extraPaths = ["."]
-reportArgumentType = "none"
-
-[[tool.basedpyright.executionEnvironments]]
-root = "."
-
 [tool.coverage.run]
 source = ["robosystems"]
 omit = ["robosystems/adapters/sec/arelle/*"]

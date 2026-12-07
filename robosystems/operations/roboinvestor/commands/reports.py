@@ -10,6 +10,8 @@ downloaded.
 
 from __future__ import annotations
 
+from typing import Any, cast
+
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from xbrlkit.author import (
@@ -526,8 +528,9 @@ def _concepts(
         qname=qname,
         label=rows.labels.get(qname) or concept.label,
         kind="monetary" if concept.monetary else "string",
-        period_type=concept.period_type,
-        balance=concept.balance if concept.monetary else None,
+        # str columns; the model validates them against its Literals.
+        period_type=cast("Any", concept.period_type),
+        balance=cast("Any", concept.balance) if concept.monetary else None,
         abstract=concept.abstract,
       )
     )

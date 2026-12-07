@@ -270,7 +270,7 @@ class MappingOperator(Operator):
         mapping_id,
         elem["id"],
         elem["nets_against"]["element_id"],
-        sibling_confidence if guessed else 1.0,
+        sibling_confidence if guessed and sibling_confidence is not None else 1.0,
       )
       if outcome == "written" and guessed:
         flagged += 1

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, func, or_, select
+from sqlalchemy import ColumnElement, Select, SQLColumnExpression, func, or_, select
 from sqlalchemy.orm import Session
 
 from robosystems.models.api.information_block import (
@@ -286,7 +286,7 @@ def _listing(
   candidate_ids: list[str],
   scope: str | None,
   owner: ColumnElement[Any],
-  *columns: ColumnElement[Any],
+  *columns: SQLColumnExpression[Any],
   limit: int,
   offset: int,
   with_taxonomy: bool = False,

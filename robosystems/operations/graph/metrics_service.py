@@ -2,13 +2,16 @@
 
 import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 from ...database import session
 from ...middleware.graph.router import get_universal_repository
 from ...middleware.graph.utils import MultiTenantUtils
 from ...middleware.otel.metrics import get_endpoint_metrics
 from ...models.core import GraphUser
+
+if TYPE_CHECKING:
+  from sqlalchemy.orm import Session
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +79,7 @@ class GraphMetricsService:
     the whole result is a single ``_error`` entry.
     """
     try:
-      user_graphs = GraphUser.get_by_user_id(user_id, session)
+      user_graphs = GraphUser.get_by_user_id(user_id, cast("Session", session))
       logger.info(
         f"collect_metrics_for_user: Found {len(user_graphs)} graphs for user {user_id}"
       )
@@ -123,7 +126,7 @@ class GraphMetricsService:
     """
     try:
       if user_id:
-        user_graphs = GraphUser.get_by_user_id(user_id, session)
+        user_graphs = GraphUser.get_by_user_id(user_id, cast("Session", session))
         graph_count = len(user_graphs)
         logger.info(
           f"Found {graph_count} graphs for user {user_id}: {[g.graph_id for g in user_graphs]}"

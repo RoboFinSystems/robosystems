@@ -736,6 +736,24 @@ class TestSharedRepositoryPlanIsAPlainString:
     assert result["operation_included"] is True
     assert result["addon_tier"] == "starter"
 
+  def test_per_call_priced_operation_needs_its_cost_supplied(self, credit_service):
+    """A row priced per call has no table cost, so a check without one says
+    so instead of comparing the balance against nothing."""
+    with (
+      patch(
+        "robosystems.operations.graph.credit_service.UserRepositoryCredits"
+      ) as mock_urc,
+      patch(
+        "robosystems.operations.graph.credit_service._get_credit_costs",
+        return_value={"agent": None},
+      ),
+    ):
+      mock_urc.get_user_repository_credits.return_value = self._pool()
+      with pytest.raises(ValueError, match="priced per call"):
+        credit_service.check_shared_repository_access(
+          user_id="user123", repository_name="sec", operation_type="agent"
+        )
+
 
 class TestCreditConsumptionWritesUsageLedger:
   """Consuming credits records a `graph_usage` row, not just a credit ledger

@@ -43,6 +43,20 @@ from ...models.core.user.user_repository_credits import (
 logger = logging.getLogger(__name__)
 
 
+def _table_cost(repository_name: str, operation_type: str) -> Decimal:
+  """An operation's cost from the repository's table; 1 credit when the table
+  has no row for it. A row priced per call has no fixed cost, so its caller
+  supplies one."""
+  costs = _get_credit_costs(repository_name) or {}
+  cost = costs.get(operation_type, Decimal("1.0"))
+  if cost is None:
+    raise ValueError(
+      f"{operation_type!r} on the {repository_name} repository is priced per "
+      "call; the caller supplies its cost."
+    )
+  return cost
+
+
 class CreditService:
   """Service for managing graph credits and billing."""
 
@@ -692,8 +706,7 @@ class CreditService:
       }
 
     if base_cost is None:
-      repo_costs = _get_credit_costs(repository_name) or {}
-      base_cost = repo_costs.get(operation_type, Decimal("1.0"))
+      base_cost = _table_cost(repository_name, operation_type)
 
     balance_before = Decimal(str(shared_credits.current_balance or 0))
     success = shared_credits.consume_credits(
@@ -776,8 +789,7 @@ class CreditService:
       }
 
     if required_credits is None:
-      repo_costs = _get_credit_costs(repository_name) or {}
-      required_credits = repo_costs.get(operation_type, Decimal("1.0"))
+      required_credits = _table_cost(repository_name, operation_type)
       if required_credits == Decimal("0.0"):
         return {
           "has_access": True,

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import ColumnElement, delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from robosystems.models.api.taxonomy_block import UpdateTaxonomyBlockRequest
@@ -484,7 +484,9 @@ def apply_structures_to_remove(
     .scalars()
     .all()
   )
-  rule_filters = [(Rule.target_kind == "structure") & Rule.target_structure_id.in_(ids)]
+  rule_filters: list[ColumnElement[bool]] = [
+    (Rule.target_kind == "structure") & Rule.target_structure_id.in_(ids)
+  ]
   if association_ids:
     rule_filters.append(Rule.target_association_id.in_(association_ids))
   rule_ids = session.execute(select(Rule.id).where(or_(*rule_filters))).scalars().all()

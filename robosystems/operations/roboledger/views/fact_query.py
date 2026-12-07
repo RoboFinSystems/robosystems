@@ -294,7 +294,8 @@ def _deduplicate_fact_rows(
     precision = precision_rank(row.get("decimals"))
     if standing is None:
       return (precision,)
-    entry = standing.get(row.get("fact_id"))
+    fact_id = row.get("fact_id")
+    entry = standing.get(fact_id) if fact_id is not None else None
     if entry is None:
       return (_REPORT_STANDING[None], "", precision)
     return (entry.rank, entry.generated, precision)
