@@ -160,7 +160,7 @@ def _apply_login_preamble(
         response.headers[header] = value
       raise HTTPException(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        detail="Too many failed attempts. Please try again later.",
+        detail=AdvancedAuthProtection.blocked_message(block_time),
         headers=security_headers,
       )
     delay = AdvancedAuthProtection.get_progressive_delay(client_ip)

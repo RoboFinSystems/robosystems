@@ -314,3 +314,17 @@ class TestCacheFailureResilience:
       mock_cache.get.side_effect = Exception("Cache down")
       is_blocked, remaining = AdvancedAuthProtection.check_ip_blocked("1.1.1.1")
       assert is_blocked is False
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+  "seconds,expected",
+  [
+    (871, "Too many failed attempts. Try again in about 15 minutes."),
+    (60, "Too many failed attempts. Try again in about 1 minute."),
+    (5, "Too many failed attempts. Try again in about 1 minute."),
+    (None, "Too many failed attempts. Please try again later."),
+  ],
+)
+def test_blocked_message_says_how_long_is_left(seconds, expected):
+  assert AdvancedAuthProtection.blocked_message(seconds) == expected

@@ -228,7 +228,11 @@ def auth_rate_limit_dependency(request: Request):
   client_ip = request.client.host if request.client else "unknown"
 
   path = request.url.path
-  if "/login" in path:
+  if path.endswith("/password/check"):
+    bucket = "password_check"
+    limit = BURST_LIMITS["password_check_attempts"]
+    window = BURST_LIMITS["password_check_window"]
+  elif "/login" in path:
     bucket = "login"
     limit = BURST_LIMITS["login_attempts"]
     window = BURST_LIMITS["login_window"]
@@ -274,19 +278,22 @@ def auth_rate_limit_dependency(request: Request):
     except Exception:
       pass  # Metrics are best-effort, never break rate limiting
 
-    SecurityAuditLogger.log_security_event(
-      event_type=SecurityEventType.SUSPICIOUS_ACTIVITY,
-      ip_address=client_ip,
-      user_agent=user_agent,
-      endpoint=endpoint,
-      details={
-        "rate_limit_exceeded": True,
-        "endpoint_type": "authentication",
-        "limit": limit,
-        "window": window,
-      },
-      risk_level="high",
-    )
+    # A strength check carries no credential to guess: running out of them is
+    # a person typing, not an attack on an account.
+    if bucket != "password_check":
+      SecurityAuditLogger.log_security_event(
+        event_type=SecurityEventType.SUSPICIOUS_ACTIVITY,
+        ip_address=client_ip,
+        user_agent=user_agent,
+        endpoint=endpoint,
+        details={
+          "rate_limit_exceeded": True,
+          "endpoint_type": "authentication",
+          "limit": limit,
+          "window": window,
+        },
+        risk_level="high",
+      )
 
     raise HTTPException(
       status_code=status.HTTP_429_TOO_MANY_REQUESTS,
