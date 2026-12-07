@@ -41,7 +41,7 @@ class OpenBalanceAggregate(BaseModel):
   open_event_count: int = Field(
     ..., description="Distinct originating events with a nonzero open balance."
   )
-  currency: str = Field("USD", description="Currency code (uniform per graph).")
+  currency: str = Field(default="USD", description="Currency code (uniform per graph).")
 
 
 class OpenBalanceByAgent(BaseModel):
@@ -66,7 +66,7 @@ class OpenBalanceByAgent(BaseModel):
   open_event_count: int = Field(
     ..., description="Number of originating events with nonzero balance for this agent."
   )
-  currency: str = Field("USD")
+  currency: str = Field(default="USD")
 
 
 class OpenItem(BaseModel):
@@ -77,12 +77,12 @@ class OpenItem(BaseModel):
 
   event_id: str = Field(..., description="The obligation's event id.")
   entity_id: str = Field(..., description="The entity whose books hold it.")
-  agent_id: str | None = Field(None, description="The counterparty.")
+  agent_id: str | None = Field(default=None, description="The counterparty.")
   occurred_on: date = Field(..., description="The date it was issued or received.")
   document_number: str | None = Field(
-    None, description="The invoice or bill number, where the source has one."
+    default=None, description="The invoice or bill number, where the source has one."
   )
-  description: str | None = Field(None, description="The event's description.")
+  description: str | None = Field(default=None, description="The event's description.")
   original_cents: Cents = Field(..., description="The obligation's amount.")
   settled_cents: Cents = Field(
     ..., description="Settled against it on or before the as-of date."
@@ -94,7 +94,7 @@ class OpenItem(BaseModel):
       "unapplied credit."
     ),
   )
-  currency: str = Field("USD", description="Currency code.")
+  currency: str = Field(default="USD", description="Currency code.")
   due_date: date = Field(
     ...,
     description=(
@@ -167,28 +167,34 @@ class AgingBuckets(BaseModel):
   """Open amounts by how far past due they are at the as-of date. An
   overpayment is an unapplied credit, never netted into a bucket."""
 
-  current_cents: Cents = Field(0, description="Not yet due.")
-  one_to_thirty_cents: Cents = Field(0, description="1 to 30 days past due.")
-  thirty_one_to_sixty_cents: Cents = Field(0, description="31 to 60 days past due.")
-  sixty_one_to_ninety_cents: Cents = Field(0, description="61 to 90 days past due.")
-  over_ninety_cents: Cents = Field(0, description="More than 90 days past due.")
+  current_cents: Cents = Field(default=0, description="Not yet due.")
+  one_to_thirty_cents: Cents = Field(default=0, description="1 to 30 days past due.")
+  thirty_one_to_sixty_cents: Cents = Field(
+    default=0, description="31 to 60 days past due."
+  )
+  sixty_one_to_ninety_cents: Cents = Field(
+    default=0, description="61 to 90 days past due."
+  )
+  over_ninety_cents: Cents = Field(default=0, description="More than 90 days past due.")
   unapplied_credit_cents: Cents = Field(
-    0, description="Overpayments, negative: credit owed back or still to apply."
+    default=0, description="Overpayments, negative: credit owed back or still to apply."
   )
   total_cents: Cents = Field(
-    0, description="Every bucket and the unapplied credit together."
+    default=0, description="Every bucket and the unapplied credit together."
   )
 
 
 class AgedAgentRow(BaseModel):
   """One counterparty's open items, bucketed."""
 
-  agent_id: str | None = Field(None, description="The counterparty; null when none.")
-  agent_name: str | None = Field(None, description="The counterparty's name.")
+  agent_id: str | None = Field(
+    default=None, description="The counterparty; null when none."
+  )
+  agent_name: str | None = Field(default=None, description="The counterparty's name.")
   buckets: AgingBuckets = Field(..., description="Its open amounts by age.")
   open_item_count: int = Field(..., description="Its open invoices or bills.")
   oldest_due_date: date | None = Field(
-    None, description="The earliest due date among its open items."
+    default=None, description="The earliest due date among its open items."
   )
 
 
@@ -196,7 +202,7 @@ class ControlAccount(BaseModel):
   """An account the open items are tied out against."""
 
   element_id: str = Field(..., description="The account's element id.")
-  code: str | None = Field(None, description="The account code.")
+  code: str | None = Field(default=None, description="The account code.")
   name: str = Field(..., description="The account name.")
 
 
@@ -215,14 +221,14 @@ class ControlTieOut(BaseModel):
     ),
   )
   control_balance_cents: Cents | None = Field(
-    None,
+    default=None,
     description=(
       "The accounts' posted balance at the as-of date, in their natural sign; "
       "null when the entity has no control account."
     ),
   )
   pending_close_cents: Cents = Field(
-    0,
+    default=0,
     description=(
       "What the close will post to the accounts, dated by the as-of date, "
       "from documents the aging already counts (a committed payment in an "
@@ -233,7 +239,7 @@ class ControlTieOut(BaseModel):
     ..., description="The entity's open items at the as-of date, intercompany included."
   )
   difference_cents: Cents | None = Field(
-    None,
+    default=None,
     description=(
       "Open items less the control balance and what is pending at the close; "
       "null when there is no control account to compare with."
@@ -251,7 +257,7 @@ class AgedBalances(BaseModel):
   as_of: date = Field(..., description="The date the items are aged at.")
   scope: str = Field(..., description="`entity` or `group`.")
   entity_id: str | None = Field(
-    None, description="The entity read, or the group parent for a group."
+    default=None, description="The entity read, or the group parent for a group."
   )
   member_entity_ids: list[str] = Field(
     ..., description="The entities summed: one, or the parent and its full members."
@@ -284,7 +290,7 @@ class DischargeCandidates(BaseModel):
 
   event_id: str = Field(..., description="The payment or bank line.")
   kind: str | None = Field(
-    None,
+    default=None,
     description=(
       "`receivables` for money in, `payables` for money out; null when the "
       "line has no amount to say which."

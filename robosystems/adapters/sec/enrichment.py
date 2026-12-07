@@ -589,7 +589,7 @@ class SemanticEnricher:
 
     if not votes:
       return None
-    return max(votes, key=votes.get)
+    return max(votes, key=lambda vote: votes[vote])
 
   # -- Disclosure classification ---------------------------------------------
 
@@ -751,7 +751,7 @@ class SemanticEnricher:
           votes[dt] = votes.get(dt, 0) + 1
 
       if votes:
-        top_vote = max(votes, key=votes.get)
+        top_vote = max(votes, key=lambda vote: votes[vote])
         if top_vote == adjusted_type:
           adjusted_conf = min(1.0, adjusted_conf + 0.03)
         elif top_vote and adjusted_type:

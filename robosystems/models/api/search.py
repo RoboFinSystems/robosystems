@@ -8,53 +8,53 @@ class SearchRequest(BaseModel):
 
   query: str = Field(..., min_length=1, max_length=500, description="Search query")
   entity: str | None = Field(
-    None,
+    default=None,
     description="Filter by CIK (exactly one filer), ticker, or entity name. A name, "
     "or a ticker that is also a word, is a loose word match that can include other "
     "filers",
   )
   form_type: str | None = Field(
-    None, description="Filter by SEC form type (10-K, 10-Q)"
+    default=None, description="Filter by SEC form type (10-K, 10-Q)"
   )
   section: str | None = Field(
-    None,
+    default=None,
     description="Filter by section ID: an Item (item_1, item_1a, item_7, ...) or, "
     "for iXBRL disclosures, the element qname (us-gaap:GoodwillDisclosureTextBlock)",
   )
   element: str | None = Field(
-    None,
+    default=None,
     description="Filter by XBRL element qname (e.g., us-gaap:Goodwill)",
   )
   source_type: str | None = Field(
-    None,
+    default=None,
     description="Filter by source type (xbrl_textblock, narrative_section, ixbrl_disclosure, uploaded_doc, connection_doc)",
   )
-  fiscal_year: int | None = Field(None, description="Filter by fiscal year")
+  fiscal_year: int | None = Field(default=None, description="Filter by fiscal year")
   date_from: str | None = Field(
-    None,
+    default=None,
     pattern=r"^\d{4}-\d{2}-\d{2}$",
     description="Filter filings on or after date (YYYY-MM-DD)",
   )
   date_to: str | None = Field(
-    None,
+    default=None,
     pattern=r"^\d{4}-\d{2}-\d{2}$",
     description="Filter filings on or before date (YYYY-MM-DD)",
   )
   semantic: bool = Field(
-    False,
+    default=False,
     description="Enable hybrid semantic search (BM25 + KNN). Default is BM25-only for speed.",
   )
   group: bool = Field(
-    False,
+    default=False,
     description="Fold hits from successive filings of the same filer and section "
     "into the best-ranked one; also_in_filings counts the others. Ignored when "
     "entity is set, where a filer's filing history is the point. A grouped page "
     "is drawn from the first 100 hits.",
   )
-  size: int = Field(10, ge=1, le=50, description="Max results to return")
-  offset: int = Field(0, ge=0, description="Pagination offset")
+  size: int = Field(default=10, ge=1, le=50, description="Max results to return")
+  offset: int = Field(default=0, ge=0, description="Pagination offset")
   snippet_chars: int | None = Field(
-    None,
+    default=None,
     ge=80,
     le=1500,
     description="Approximate snippet budget per hit in characters; the default "
@@ -153,10 +153,12 @@ class DocumentUploadRequest(BaseModel):
 
   title: str = Field(..., description="Document title", max_length=500)
   content: str = Field(..., description="Markdown content", max_length=500_000)
-  tags: list[str] | None = Field(None, description="Optional tags for filtering")
-  folder: str | None = Field(None, description="Optional folder/category")
+  tags: list[str] | None = Field(
+    default=None, description="Optional tags for filtering"
+  )
+  folder: str | None = Field(default=None, description="Optional folder/category")
   external_id: str | None = Field(
-    None,
+    default=None,
     description="Optional external identifier for upsert (e.g., Google Drive file ID)",
   )
 
@@ -205,7 +207,7 @@ class DocumentListItem(BaseModel):
   folder: str | None = None
   tags: list[str] | None = None
   file: DocumentFileInfo | None = Field(
-    None, description="The stored file, for a document that is one."
+    default=None, description="The stored file, for a document that is one."
   )
   created_at: str
   updated_at: str
@@ -234,7 +236,7 @@ class DocumentDetailResponse(BaseModel):
   source_provider: str | None = None
   sections_indexed: int
   file: DocumentFileInfo | None = Field(
-    None,
+    default=None,
     description=(
       "The stored file, for a document that is one; its `content` is empty. "
       "Download it from `GET /documents/{document_id}/file`."

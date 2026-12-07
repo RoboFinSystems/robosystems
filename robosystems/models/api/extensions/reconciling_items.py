@@ -41,7 +41,7 @@ class ResolveReconcilingItemRequest(BaseModel):
 
   event_id: str = Field(..., description="Event id (evt_ prefixed) to resolve")
   expected_drift_detected_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "The `drift_detected_at` of the preview this resolution was decided on. "
       "Pass it: the resolution is refused when the item has been flagged "
@@ -50,7 +50,7 @@ class ResolveReconcilingItemRequest(BaseModel):
     ),
   )
   disposition: ReconcilingItemDisposition | None = Field(
-    None,
+    default=None,
     description=(
       "How to dispose of the difference. Omit to take the default the "
       "preview reports: restate when every period the event touches is "
@@ -58,14 +58,14 @@ class ResolveReconcilingItemRequest(BaseModel):
     ),
   )
   posting_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "catch_up only: when to post the catch-up entry. Defaults to the end "
       "of the earliest open period."
     ),
   )
   status: Literal["draft", "posted"] = Field(
-    "draft",
+    default="draft",
     description=(
       "catch_up only: whether the catch-up entry is drafted for review at "
       "close (default) or posted immediately. A draft appears in "
@@ -73,14 +73,14 @@ class ResolveReconcilingItemRequest(BaseModel):
     ),
   )
   note: str | None = Field(
-    None,
+    default=None,
     description=(
       "Why this disposition. Required for acknowledge, where it is the only "
       "record of what was done instead."
     ),
   )
   reference_event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "acknowledge only: the event that already handled this difference "
       "(e.g. an alignment entry authored by hand), recorded on the trail."
@@ -106,13 +106,13 @@ class ReconcilingItemDeltaLine(BaseModel):
   """
 
   element_id: str | None = Field(
-    None, description="CoA element id; null when the account is unmapped"
+    default=None, description="CoA element id; null when the account is unmapped"
   )
   element_external_id: str | None = Field(
-    None, description="Source-system account id, when the line carried one"
+    default=None, description="Source-system account id, when the line carried one"
   )
-  element_code: str | None = Field(None, description="Account code")
-  element_name: str | None = Field(None, description="Account name")
+  element_code: str | None = Field(default=None, description="Account code")
+  element_name: str | None = Field(default=None, description="Account name")
   prior_net: int = Field(..., description="Net of the posted entries, debit-positive")
   accepted_net: int = Field(..., description="Net of the new payload, debit-positive")
   delta: int = Field(..., description="accepted_net - prior_net")
@@ -122,13 +122,14 @@ class ReconcilingItemEntrySummary(BaseModel):
   """One entry on either side of the comparison."""
 
   entry_id: str | None = Field(
-    None, description="Entry id; null for the accepted side, which is not posted yet"
+    default=None,
+    description="Entry id; null for the accepted side, which is not posted yet",
   )
   external_id: str | None = None
   posting_date: date | None = None
   memo: str | None = None
   status: str | None = Field(
-    None, description="Entry status; null on the accepted side"
+    default=None, description="Entry status; null on the accepted side"
   )
   total_debit: int = 0
   total_credit: int = 0
@@ -143,7 +144,7 @@ class ReconcilingItemPlan(BaseModel):
   event_type: str
   event_status: str
   drift_detected_at: datetime | None = Field(
-    None, description="When the sync first saw this difference"
+    default=None, description="When the sync first saw this difference"
   )
   default_disposition: ReconcilingItemDisposition = Field(
     ...,
@@ -153,7 +154,7 @@ class ReconcilingItemPlan(BaseModel):
     ),
   )
   default_posting_date: date | None = Field(
-    None, description="Where a catch-up entry would land by default"
+    default=None, description="Where a catch-up entry would land by default"
   )
   affected_posting_dates: list[date] = Field(
     default_factory=list, description="Posting dates of the event's entries"
@@ -168,7 +169,7 @@ class ReconcilingItemPlan(BaseModel):
     default_factory=list, description="Per-account net change; empty when none"
   )
   no_gl_effect: bool = Field(
-    False,
+    default=False,
     description=(
       "The change moves no money — a memo or reference edit. catch_up posts "
       "nothing; restate still regenerates so the entries carry the new text."
@@ -217,10 +218,10 @@ class ResolveReconcilingItemResponse(BaseModel):
   delta: list[ReconcilingItemDeltaLine] = Field(default_factory=list)
   no_gl_effect: bool = False
   catch_up: ReconcilingItemCatchUp | None = Field(
-    None, description="Present when the disposition posted a catch-up entry"
+    default=None, description="Present when the disposition posted a catch-up entry"
   )
   regenerated: ReconcilingItemRegenerated | None = Field(
-    None, description="Present when the disposition rebuilt the event's entries"
+    default=None, description="Present when the disposition rebuilt the event's entries"
   )
   reference_event_id: str | None = None
   note: str | None = None

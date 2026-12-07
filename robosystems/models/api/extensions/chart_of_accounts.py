@@ -31,7 +31,7 @@ class InitializeChartOfAccountsRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity to give a chart to, by id. Omit for the group parent. A "
       "sibling already having one is no bar."
@@ -51,7 +51,7 @@ class InitializeChartOfAccountsRequest(BaseModel):
     ),
   )
   entity_type: OptionalLegalForm = Field(
-    None,
+    default=None,
     description=(
       "Legal form for the equity mapping: `corporation`, `llc` or "
       "`partnership` have rows of their own; any other form maps as a "
@@ -60,7 +60,7 @@ class InitializeChartOfAccountsRequest(BaseModel):
     ),
   )
   name: str | None = Field(
-    None,
+    default=None,
     max_length=200,
     description="Chart display name. Defaults to 'Chart of Accounts'.",
   )

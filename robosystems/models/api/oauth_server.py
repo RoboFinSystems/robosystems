@@ -17,8 +17,10 @@ class PendingAuthorizationResponse(BaseModel):
 
   request_id: str
   client_name: str = Field(..., description="Registered client name")
-  client_uri: str | None = Field(None, description="Client homepage, when registered")
-  logo_uri: str | None = Field(None, description="Client logo, when registered")
+  client_uri: str | None = Field(
+    default=None, description="Client homepage, when registered"
+  )
+  logo_uri: str | None = Field(default=None, description="Client logo, when registered")
   is_trusted: bool = Field(
     ...,
     description="Operator-registered or allowlisted client — no unknown-client warning",
@@ -31,17 +33,17 @@ class PendingAuthorizationResponse(BaseModel):
   )
   resource: str = Field(..., description="Canonical MCP URL the token will be bound to")
   graph_id: str | None = Field(
-    None,
+    default=None,
     description="Graph fixed by the resource URL; null on the graph-agnostic route, "
     "where the user picks one",
   )
   product: str | None = Field(
-    None,
+    default=None,
     description="Product whose graphs the resource serves (e.g. 'roboledger'); "
     "only those graphs may be chosen. Null on the general routes",
   )
   graph_access: Literal["granted", "subscription_required", "denied"] | None = Field(
-    None,
+    default=None,
     description="Whether the session user can read the URL-fixed graph: "
     "'subscription_required' for a shared repository they do not subscribe to. "
     "Null on the graph-agnostic route",
@@ -52,7 +54,7 @@ class PendingAuthorizationResponse(BaseModel):
 class ConsentDecisionRequest(BaseModel):
   approved: bool = Field(..., description="True to grant, False to deny")
   graph_id: str | None = Field(
-    None,
+    default=None,
     description="The graph to grant (required on the graph-agnostic route; must "
     "match the URL's graph on a per-graph route if given)",
     max_length=64,

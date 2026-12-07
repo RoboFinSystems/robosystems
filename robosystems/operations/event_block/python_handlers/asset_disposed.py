@@ -41,23 +41,23 @@ class AssetDisposedMetadata(BaseModel):
     ..., description="The depreciation schedule being disposed (struct_ prefix)"
   )
   proceeds: int = Field(
-    0,
+    default=0,
     ge=0,
     description="Sale proceeds in cents. Use 0 for abandonment / full write-off.",
   )
   proceeds_element_id: str | None = Field(
-    None, description="Cash/AR element. Required when proceeds > 0."
+    default=None, description="Cash/AR element. Required when proceeds > 0."
   )
   gain_loss_element_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Gain/Loss on Disposal element. Required whenever proceeds differ "
       "from the net book value."
     ),
   )
-  memo: str | None = Field(None, description="Closing entry memo (optional)")
+  memo: str | None = Field(default=None, description="Closing entry memo (optional)")
   reason: str = Field(
-    "asset_disposed_event",
+    default="asset_disposed_event",
     description=(
       "Free-text disposal reason. Stored on the event row's narrative as "
       "informational context; does not drive any side effect on the schedule."

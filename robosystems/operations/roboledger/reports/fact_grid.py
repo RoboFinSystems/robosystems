@@ -1630,7 +1630,7 @@ def _synthesize_ppe_net_facts(
     text("SELECT qname, id FROM elements WHERE qname = ANY(:qnames)"),
     {"qnames": [PPE_GROSS_QNAME, PPE_ACCUMULATED_DEPRECIATION_QNAME]},
   ).fetchall()
-  src_ids = dict(src_rows)
+  src_ids = {row[0]: row[1] for row in src_rows}
   gross_id = src_ids.get(PPE_GROSS_QNAME)
   ad_id = src_ids.get(PPE_ACCUMULATED_DEPRECIATION_QNAME)
   if gross_id is None and ad_id is None:
@@ -2532,8 +2532,9 @@ def _emit_noncash_and_settlement_facts(
         return flow_id
     return None
 
-  element_ids = dict(
-    session.execute(
+  element_ids = {
+    row[0]: row[1]
+    for row in session.execute(
       text("SELECT qname, id FROM elements WHERE qname = ANY(:q)"),
       {
         "q": [
@@ -2546,7 +2547,7 @@ def _emit_noncash_and_settlement_facts(
         ]
       },
     ).fetchall()
-  )
+  }
   other_noncash_id = element_ids.get(_CF_OTHER_NONCASH_QNAME)
   acquisition_id = element_ids.get(_CF_NONCASH_ACQUISITION_QNAME)
 

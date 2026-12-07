@@ -16,7 +16,7 @@ class ClusterHealthResponse(BaseModel):
   current_databases: int = Field(..., description="Current number of databases")
   capacity_remaining: int = Field(..., description="Remaining database capacity")
   read_only: bool = Field(..., description="Whether node is in read-only mode")
-  last_activity: str | None = Field(None, description="Last activity timestamp")
+  last_activity: str | None = Field(default=None, description="Last activity timestamp")
 
 
 class MemoryConfiguration(BaseModel):
@@ -81,5 +81,5 @@ class ClusterInfoResponse(BaseModel):
   read_only: bool = Field(..., description="Read-only mode status")
 
   configuration: NodeConfiguration | None = Field(
-    None, description="Complete node configuration"
+    default=None, description="Complete node configuration"
   )

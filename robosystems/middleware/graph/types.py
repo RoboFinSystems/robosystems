@@ -78,10 +78,14 @@ class GraphIdentity(BaseModel):
 
   graph_id: str = Field(..., description="Unique graph identifier")
   category: GraphCategory = Field(..., description="High-level graph category")
-  graph_type: str | None = Field(None, description="Specific type within category")
-  graph_tier: GraphTier | None = Field(None, description="Graph tier for routing")
+  graph_type: str | None = Field(
+    default=None, description="Specific type within category"
+  )
+  graph_tier: GraphTier | None = Field(
+    default=None, description="Graph tier for routing"
+  )
   access_pattern: AccessPattern | None = Field(
-    None, description="Access pattern for this graph"
+    default=None, description="Access pattern for this graph"
   )
 
   @property

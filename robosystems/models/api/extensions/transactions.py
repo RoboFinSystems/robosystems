@@ -134,7 +134,7 @@ class LedgerJournalEntryResponse(BaseModel):
   id: str
   number: str | None = None
   transaction_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Parent transaction, or null for a standalone entry (schedule-derived "
       "closing entries and event-handler entries have no parent)"
@@ -147,23 +147,23 @@ class LedgerJournalEntryResponse(BaseModel):
   posting_date: date
   memo: str | None = None
   provenance: str | None = Field(
-    None,
+    default=None,
     description=(
       "Where the entry came from (ENTRY_PROVENANCE_VALUES): source_sync, "
       "ai_generated, manual_entry, schedule_derived, system_computed, event_handler"
     ),
   )
   source_structure_id: str | None = Field(
-    None, description="Schedule structure that generated this entry (if any)"
+    default=None, description="Schedule structure that generated this entry (if any)"
   )
   source_structure_name: str | None = Field(
-    None, description="Human-readable name of the source schedule"
+    default=None, description="Human-readable name of the source schedule"
   )
   triggered_by_event_id: str | None = Field(
-    None, description="Business event that caused this entry (if any)"
+    default=None, description="Business event that caused this entry (if any)"
   )
   triggered_by_event_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "That event's type (`invoice_issued`, `bill_received`, "
       "`journal_entry_recorded`, ...), so a list can label the entry's "
@@ -171,7 +171,7 @@ class LedgerJournalEntryResponse(BaseModel):
     ),
   )
   reversal_of: str | None = Field(
-    None, description="The entry this one reverses (if any)"
+    default=None, description="The entry this one reverses (if any)"
   )
   posted_at: datetime | None = None
   line_items: list[LedgerLineItemResponse]

@@ -32,7 +32,7 @@ class FactGridMetadata(BaseModel):
     description="Source of facts (e.g., 'trial_balance_aggregation', 'fact_set_query')",
   )
   lineage: dict[str, Any] | None = Field(
-    None, description="Lineage information for traceability"
+    default=None, description="Lineage information for traceability"
   )
 
 

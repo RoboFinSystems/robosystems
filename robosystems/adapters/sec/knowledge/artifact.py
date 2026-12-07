@@ -167,8 +167,8 @@ class ElementKnowledgeBuilder:
       bfs_depths.append(min_depth)
 
       idx = element_graph.get_idx(qname)
-      pageranks.append(pagerank_scores.get(idx, 0.0))
-      cores.append(core_numbers.get(idx, 0))
+      pageranks.append(pagerank_scores.get(idx, 0.0) if idx is not None else 0.0)
+      cores.append(core_numbers.get(idx, 0) if idx is not None else 0)
       agreements.append(agreement_scores.get(qname, 0.0))
       f_counts.append(filing_counts.get(qname, 0))
       d_types.append(disclosure_types.get(qname))

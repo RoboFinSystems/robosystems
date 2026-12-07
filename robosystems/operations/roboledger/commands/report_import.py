@@ -1185,14 +1185,15 @@ def _write_vocabulary(
     session.flush()
   extension = session.get(Taxonomy, taxonomy_id)
   assert extension is not None
-  by_name = dict(
-    session.execute(
+  by_name = {
+    row[0]: row[1]
+    for row in session.execute(
       select(Structure.name, Structure.id).where(
         Structure.taxonomy_id == taxonomy_id,
         Structure.name.in_(list(names.values())),
       )
     ).all()
-  )
+  }
   created = {role: str(by_name[name]) for role, name in names.items()}
   structure_ids = {**reused, **created}
   if placed_here:

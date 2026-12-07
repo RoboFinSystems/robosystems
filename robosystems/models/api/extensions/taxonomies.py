@@ -63,14 +63,14 @@ class StructureResponse(BaseModel):
   taxonomy_id: str
   is_active: bool
   framework: str | None = Field(
-    None,
+    default=None,
     description=(
       "`coa_mapping` only: the reporting framework the mapping maps the chart "
       "into (e.g. `rs-gaap`). A chart holds one mapping per framework."
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "`coa_mapping` only, in the mappings list: the entity whose chart the "
       "mapping maps from, so whose reports it can produce."
@@ -113,7 +113,7 @@ class AssociationResponse(BaseModel):
   suggested_by: str | None = None
   approved_by: str | None = None
   replaced_association_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The arc this one replaced, when the write named one in "
       "`replaces_association_id`. On a read, set for an arc whose move "
@@ -148,7 +148,7 @@ class CreateAssociationRequest(BaseModel):
   )
   association_type: Literal["presentation", "calculation", "mapping", "equivalence"] = (
     Field(
-      "mapping",
+      default="mapping",
       description=(
         "Edge semantics. `mapping` rolls up CoA elements into reporting "
         "concepts; `presentation` orders concepts in a structure; "
@@ -158,17 +158,17 @@ class CreateAssociationRequest(BaseModel):
     )
   )
   order_value: float | None = Field(
-    None, description="Display order within the structure (lower = earlier)."
+    default=None, description="Display order within the structure (lower = earlier)."
   )
   weight: float | None = Field(
-    None,
+    default=None,
     description=(
       "Calculation weight (typically +1.0 or -1.0). Used by calculation "
       "linkbases to express signed roll-ups."
     ),
   )
   confidence: float | None = Field(
-    None,
+    default=None,
     ge=0.0,
     le=1.0,
     description=(
@@ -177,7 +177,7 @@ class CreateAssociationRequest(BaseModel):
     ),
   )
   suggested_by: str | None = Field(
-    None,
+    default=None,
     description=(
       "Source of the suggestion (e.g., 'mapping_agent', 'user'). "
       "Captured for audit; not used by the runtime."
@@ -196,7 +196,7 @@ class CreateMappingAssociationOperation(CreateAssociationRequest):
 
   mapping_id: str = Field(..., description="Target mapping structure ID.")
   replaces_association_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The account's current mapping arc in this structure, removed in the "
       "same write: a remap in one call. When the account has landed history "
@@ -208,7 +208,7 @@ class CreateMappingAssociationOperation(CreateAssociationRequest):
     ),
   )
   reason: str | None = Field(
-    None,
+    default=None,
     max_length=500,
     description=(
       "Why the account is reclassified. Recorded on the new arc beside the "
@@ -414,7 +414,7 @@ class UnmappedElementResponse(BaseModel):
   external_source: str | None = None
   suggested_targets: list[SuggestedTarget] = Field(default_factory=list)
   nets_against: SuggestedTarget | None = Field(
-    None,
+    default=None,
     description=(
       "For a contra-asset account: the reporting concept its gross sibling "
       "maps to, the one asset account under the same parent, already "
@@ -463,12 +463,12 @@ class LinkEntityTaxonomyRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description="The entity to link, by id. Omit for the group parent.",
   )
   taxonomy_id: str = Field(..., description="The taxonomy to link to.")
   basis: Literal["reporting", "chart_of_accounts", "mapping", "schedule"] = Field(
-    "chart_of_accounts",
+    default="chart_of_accounts",
     description=(
       "Linkage role: `chart_of_accounts` (the entity's CoA), `reporting` "
       "(a reporting standard), `mapping` (CoA→reporting rollup), "
@@ -477,14 +477,14 @@ class LinkEntityTaxonomyRequest(BaseModel):
     ),
   )
   is_primary: bool = Field(
-    True,
+    default=True,
     description=(
       "Mark this as the primary linkage for the basis. False allows "
       "secondary attachments (e.g. parallel reporting standards)."
     ),
   )
   adoption_context: str | None = Field(
-    "voluntary",
+    default="voluntary",
     description=(
       "Why the entity is reporting under this taxonomy "
       "(e.g. 'voluntary', 'regulatory', 'lender_requirement')."
@@ -513,7 +513,7 @@ class EntityTaxonomyResponse(BaseModel):
   basis: str = Field(..., description="Linkage role (see request).")
   is_primary: bool = Field(..., description="Whether this is the primary linkage.")
   adoption_context: str | None = Field(
-    None, description="Adoption context recorded at link time."
+    default=None, description="Adoption context recorded at link time."
   )
 
 

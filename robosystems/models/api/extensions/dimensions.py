@@ -35,7 +35,8 @@ class DimensionResponse(BaseModel):
     ),
   )
   source: str = Field(
-    "native", description="Where the member came from: `native` or `quickbooks`."
+    default="native",
+    description="Where the member came from: `native` or `quickbooks`.",
   )
   is_active: bool = Field(
     ...,
@@ -44,8 +45,10 @@ class DimensionResponse(BaseModel):
       "can no longer be put on new ones."
     ),
   )
-  line_count: int = Field(0, description="How many ledger lines carry the member.")
-  created_at: datetime | None = Field(None, description="When it was created.")
+  line_count: int = Field(
+    default=0, description="How many ledger lines carry the member."
+  )
+  created_at: datetime | None = Field(default=None, description="When it was created.")
 
 
 class DimensionListResponse(BaseModel):
@@ -75,7 +78,7 @@ class CreateDimensionRequest(BaseModel):
     ..., min_length=1, max_length=200, description="The member's label."
   )
   value: str | None = Field(
-    None,
+    default=None,
     min_length=1,
     max_length=200,
     description=(
@@ -91,7 +94,7 @@ class UpdateDimensionRequest(BaseModel):
 
   dimension_id: str = Field(..., description="The member to change.")
   name: str | None = Field(
-    None,
+    default=None,
     min_length=1,
     max_length=200,
     description=(
@@ -99,7 +102,7 @@ class UpdateDimensionRequest(BaseModel):
     ),
   )
   is_active: bool | None = Field(
-    None,
+    default=None,
     description=(
       "False retires the member: lines that carry it keep it, and it can no "
       "longer be put on new ones. True brings it back."
@@ -122,7 +125,7 @@ class StatementDimension(BaseModel):
     ..., description="The axis to slice by: `department`, `class`, and so on."
   )
   member_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "One member's lines only, by id, or `unallocated` for the lines no "
       "member of the axis tags. Omitted, a statement returns one column per "
@@ -135,7 +138,7 @@ class StatementDimensionColumn(BaseModel):
   """One column of a statement read by dimension."""
 
   member_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The member the column reads, `unallocated` for the untagged lines, "
       "null for the Total."
@@ -149,7 +152,7 @@ class StatementDimensionResponse(BaseModel):
 
   type: str = Field(..., description="The axis the statement was sliced by.")
   member_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The one member read, when the statement was filtered to one; null "
       "when it was read by column."
@@ -164,7 +167,7 @@ class StatementDimensionResponse(BaseModel):
     ),
   )
   ties_out: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Read by column: whether every row's members plus Unallocated equal "
       "its Total. Null when filtered to one member."

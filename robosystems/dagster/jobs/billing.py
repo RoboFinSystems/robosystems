@@ -887,7 +887,7 @@ async def _apply_subscription_updated(
     "trialing": "active",
   }
 
-  new_status = status_mapping.get(status, subscription.status)
+  new_status = status_mapping.get(status or "", subscription.status)
 
   # A late or out-of-order event must not revive a terminal row: the only
   # way back from canceled is the portal reactivation above.

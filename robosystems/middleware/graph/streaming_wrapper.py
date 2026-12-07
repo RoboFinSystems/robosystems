@@ -80,6 +80,8 @@ class StreamingRepositoryWrapper:
       logger.debug("Client doesn't support streaming, falling back to chunked response")
 
       if hasattr(self.client, "execute_query"):
+        # Tested through a local: `callable()` on the attribute itself would
+        # leave the type checker unable to await the call below.
         execute_query = self.client.execute_query
         if callable(execute_query):
           result = await self.client.execute_query(cypher, params)

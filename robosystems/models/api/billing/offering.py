@@ -27,12 +27,12 @@ class GraphSubscriptionTier(BaseModel):
   priority_support: bool = Field(
     ..., description="Whether priority support is included"
   )
-  max_subgraphs: int = Field(0, description="Maximum subgraphs supported")
+  max_subgraphs: int = Field(default=0, description="Maximum subgraphs supported")
   api_rate_multiplier: float = Field(..., description="API rate multiplier")
   backend: str = Field(..., description="Database backend identifier")
-  instance_type: str | None = Field(None, description="Instance type")
+  instance_type: str | None = Field(default=None, description="Instance type")
   instance_storage_limit_gb: float = Field(
-    0,
+    default=0,
     description="Instance storage cap in GB; ingest and materialize are refused above it",
   )
 
@@ -65,7 +65,7 @@ class OfferingRepositoryPlan(BaseModel):
   access_level: str = Field(..., description="Access level")
   features: list[str] = Field(..., description="List of features")
   rate_limits: dict[str, int | None] | None = Field(
-    None, description="Rate limits for this plan"
+    default=None, description="Rate limits for this plan"
   )
 
 
@@ -78,7 +78,7 @@ class RepositoryInfo(BaseModel):
   enabled: bool = Field(..., description="Whether repository is enabled")
   coming_soon: bool = Field(..., description="Whether repository is coming soon")
   trial_days: int = Field(
-    0,
+    default=0,
     description=(
       "Length in days of the free trial a first subscription opens with; "
       "0 when the repository offers none"

@@ -46,21 +46,21 @@ class JournalEntryReversedMetadata(BaseModel):
     ..., description="The posted journal entry being reversed (`je_` prefix)."
   )
   posting_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "Posting date for the reversing entry. Defaults to the event's own "
       "date (`effective_at`, else `occurred_at`) when omitted."
     ),
   )
   memo: str | None = Field(
-    None,
+    default=None,
     description=(
       "Memo for the reversing entry. Defaults to "
       "'Reversal of journal entry {entry_id}' when omitted."
     ),
   )
   reason: str | None = Field(
-    None,
+    default=None,
     description=(
       "Free-form business reason for the reversal (audit trail). Stored on "
       "the event metadata; not propagated to the entry memo unless the "

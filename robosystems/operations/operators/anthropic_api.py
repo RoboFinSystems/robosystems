@@ -267,7 +267,7 @@ def parse_messages_response(payload: dict[str, Any], spec: ModelSpec) -> AIRespo
     model=spec.model_id,
     input_tokens=usage.get("input_tokens") or 0,
     output_tokens=usage.get("output_tokens") or 0,
-    stop_reason=_STOP_REASONS.get(stop_reason, stop_reason),
+    stop_reason=_STOP_REASONS.get(stop_reason or "", stop_reason),
     cache_read_input_tokens=usage.get("cache_read_input_tokens") or 0,
     cache_creation_input_tokens=usage.get("cache_creation_input_tokens") or 0,
     content_blocks=to_converse_blocks(content),

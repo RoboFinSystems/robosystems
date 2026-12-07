@@ -14,7 +14,7 @@ class RegisterAccount(BaseModel):
   """The account a register reads."""
 
   id: str = Field(..., description="The account's id.")
-  code: str | None = Field(None, description="The account's code.")
+  code: str | None = Field(default=None, description="The account's code.")
   name: str = Field(..., description="The account's name.")
   balance_type: str = Field(
     ...,
@@ -24,7 +24,7 @@ class RegisterAccount(BaseModel):
     ),
   )
   trait: str | None = Field(
-    None,
+    default=None,
     description=(
       "What the account is: asset, liability, equity, revenue, expense, gain or "
       "loss, where the chart says."
@@ -45,11 +45,12 @@ class RegisterLine(BaseModel):
 
   line_id: str = Field(..., description="The line item's id.")
   entry_id: str = Field(..., description="The journal entry the line is on.")
-  entry_number: str | None = Field(None, description="The entry's number.")
+  entry_number: str | None = Field(default=None, description="The entry's number.")
   posting_date: date = Field(..., description="The entry's posting date.")
   entry_type: str = Field(..., description="The entry's type.")
   provenance: str | None = Field(
-    None, description="Where the entry came from: native, a sync, an adjustment."
+    default=None,
+    description="Where the entry came from: native, a sync, an adjustment.",
   )
   status: str = Field(
     ...,
@@ -58,35 +59,36 @@ class RegisterLine(BaseModel):
       "`draft` in the register's `drafts`."
     ),
   )
-  memo: str | None = Field(None, description="The entry's memo.")
-  description: str | None = Field(None, description="The line's description.")
+  memo: str | None = Field(default=None, description="The entry's memo.")
+  description: str | None = Field(default=None, description="The line's description.")
   debit: float = Field(..., description="The line's debit, in dollars.")
   credit: float = Field(..., description="The line's credit, in dollars.")
   balance: float | None = Field(
-    None,
+    default=None,
     description=(
       "The account's balance after this line, in its natural sign. Null on a "
       "draft, which is never counted in it."
     ),
   )
   triggered_by_event_id: str | None = Field(
-    None, description="The event whose handler wrote the entry."
+    default=None, description="The event whose handler wrote the entry."
   )
   triggered_by_event_type: str | None = Field(
-    None, description="That event's type, such as `invoice_issued`."
+    default=None, description="That event's type, such as `invoice_issued`."
   )
   reversal_of: str | None = Field(
-    None, description="The entry this one reverses, when it is a reversal."
+    default=None, description="The entry this one reverses, when it is a reversal."
   )
   reversed_by: str | None = Field(
-    None, description="The landed entry that reverses this one, when one does."
+    default=None, description="The landed entry that reverses this one, when one does."
   )
   agent_id: str | None = Field(
-    None, description="The counterparty the entry's event names."
+    default=None, description="The counterparty the entry's event names."
   )
-  agent_name: str | None = Field(None, description="The counterparty's name.")
+  agent_name: str | None = Field(default=None, description="The counterparty's name.")
   flow_element_id: str | None = Field(
-    None, description="The cash flow or equity movement row the line is tagged to."
+    default=None,
+    description="The cash flow or equity movement row the line is tagged to.",
   )
   dimensions: list[LineDimension] = Field(
     default_factory=list,
@@ -104,15 +106,17 @@ class AccountRegisterResponse(BaseModel):
   """
 
   account: RegisterAccount = Field(..., description="The account read.")
-  entity_id: str | None = Field(None, description="The entity whose books were read.")
+  entity_id: str | None = Field(
+    default=None, description="The entity whose books were read."
+  )
   start_date: date | None = Field(
-    None, description="The window's first day; null from the first line."
+    default=None, description="The window's first day; null from the first line."
   )
   end_date: date | None = Field(
-    None, description="The window's last day; null through the last line."
+    default=None, description="The window's last day; null through the last line."
   )
   opening_from: date | None = Field(
-    None,
+    default=None,
     description=(
       "The day the opening balance counts from: the fiscal year's start for "
       "an income or expense account, null (inception) for any other."
@@ -137,7 +141,7 @@ class AccountRegisterResponse(BaseModel):
   )
   lines: list[RegisterLine] = Field(..., description="This page's lines, oldest first.")
   next_cursor: str | None = Field(
-    None, description="Pass as `after` for the next page; null on the last."
+    default=None, description="Pass as `after` for the next page; null on the last."
   )
   drafts: list[RegisterLine] = Field(
     default_factory=list,
@@ -148,11 +152,11 @@ class AccountRegisterResponse(BaseModel):
     ),
   )
   drafts_truncated: bool = Field(
-    False,
+    default=False,
     description="True when the window holds more drafts than `drafts` lists.",
   )
   sliced: bool = Field(
-    False,
+    default=False,
     description=(
       "True when read for one management dimension member, its axis's "
       "Unallocated, or one flow row: the balances are that slice's, not the "

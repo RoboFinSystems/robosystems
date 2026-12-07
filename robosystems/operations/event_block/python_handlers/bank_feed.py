@@ -81,7 +81,7 @@ class BankAllocation(BaseModel):
   element_id: str = Field(..., min_length=1)
   amount: int = Field(..., gt=0, description="Cents; shares the line's direction.")
   flow_qname: str | None = Field(
-    None,
+    default=None,
     description=(
       "The flow concept this part is, when it is not the account's default "
       "(proceeds from a note, a capital contribution): it tags the part's "
@@ -89,7 +89,7 @@ class BankAllocation(BaseModel):
     ),
   )
   dimension_ids: list[str] | None = Field(
-    None,
+    default=None,
     description=(
       "The management dimension members this part carries (department, "
       "class, location, project), one per axis; omitted, the line's "

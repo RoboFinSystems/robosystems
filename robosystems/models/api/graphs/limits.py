@@ -7,7 +7,7 @@ class StorageLimits(BaseModel):
   """Storage limits information."""
 
   current_usage_gb: float | None = Field(
-    None, description="Current storage usage in GB"
+    default=None, description="Current storage usage in GB"
   )
   max_storage_gb: float = Field(
     ...,
@@ -52,7 +52,7 @@ class BackupLimits(BaseModel):
     ..., description="Maximum user-initiated backups per day (-1 for unlimited)"
   )
   max_downloads_per_month: int | None = Field(
-    None,
+    default=None,
     description="Backup downloads allowed per user per calendar month (UTC)",
   )
 
@@ -79,7 +79,7 @@ class DocumentLimits(BaseModel):
     ..., description="Uploaded documents currently stored for this graph"
   )
   max_documents: int | None = Field(
-    None,
+    default=None,
     description="Maximum uploaded documents for this tier (null when uncapped)",
   )
   approaching_limit: bool = Field(
@@ -99,11 +99,11 @@ class SubgraphLimits(BaseModel):
     ..., description="Subgraphs currently provisioned under this graph", ge=0
   )
   max_allowed: int | None = Field(
-    None,
+    default=None,
     description="Maximum subgraphs for this tier (null when uncapped)",
   )
   remaining: int | None = Field(
-    None,
+    default=None,
     description="Subgraphs that can still be created (null when uncapped)",
   )
   approaching_limit: bool = Field(
@@ -125,8 +125,8 @@ class DatabaseStorageEntry(BaseModel):
   """Storage for a single database on the instance."""
 
   graph_id: str = Field(..., description="Database identifier")
-  is_parent: bool = Field(False, description="Whether this is the parent graph")
-  size_mb: float | None = Field(None, description="Database size in MB")
+  is_parent: bool = Field(default=False, description="Whether this is the parent graph")
+  size_mb: float | None = Field(default=None, description="Database size in MB")
 
 
 class StorageItem(BaseModel):
@@ -153,17 +153,17 @@ class InstanceUsage(BaseModel):
   """
 
   node_count: int | None = Field(
-    None, description="Current node count (informational, no limit enforced)"
+    default=None, description="Current node count (informational, no limit enforced)"
   )
   total_storage_gb: float | None = Field(
-    None, description="Total storage used across all databases in GB"
+    default=None, description="Total storage used across all databases in GB"
   )
   limit_gb: float = Field(
     ...,
     description="Instance storage cap in GB; ingest and materialize are refused above it",
   )
   usage_percentage: float | None = Field(
-    None,
+    default=None,
     description=(
       "Storage usage as percentage of limit (e.g. 105.2). Derived from the "
       "enforced figure — durable bytes only, excluding `transient` build "
@@ -286,29 +286,30 @@ class GraphLimitsResponse(BaseModel):
     ..., description="Whether this is a shared repository"
   )
   storage: StorageLimits | None = Field(
-    None, description="Storage limits and usage (user graphs only)"
+    default=None, description="Storage limits and usage (user graphs only)"
   )
   queries: QueryLimits = Field(..., description="Query operation limits")
   copy_operations: CopyOperationLimits | None = Field(
-    None, description="File upload limits (user graphs only)"
+    default=None, description="File upload limits (user graphs only)"
   )
   backups: BackupLimits | None = Field(
-    None, description="Backup operation limits (user graphs only)"
+    default=None, description="Backup operation limits (user graphs only)"
   )
   rate_limits: RateLimits = Field(..., description="API rate limits")
   credits: CreditLimits | None = Field(
-    None, description="AI credit limits (if applicable)"
+    default=None, description="AI credit limits (if applicable)"
   )
   documents: DocumentLimits | None = Field(
-    None, description="Knowledge-base document usage and tier cap (user graphs only)"
+    default=None,
+    description="Knowledge-base document usage and tier cap (user graphs only)",
   )
   subgraphs: SubgraphLimits | None = Field(
-    None,
+    default=None,
     description="Subgraph count and tier cap (parent user graphs only)",
   )
   content: ContentLimits | None = Field(
-    None, description="Per-operation materialization limits (if applicable)"
+    default=None, description="Per-operation materialization limits (if applicable)"
   )
   instance: InstanceUsage | None = Field(
-    None, description="Aggregate instance storage usage (user graphs only)"
+    default=None, description="Aggregate instance storage usage (user graphs only)"
   )

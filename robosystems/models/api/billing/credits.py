@@ -34,7 +34,7 @@ class CreditCheckRequest(BaseModel):
 
   operation_type: str = Field(..., description="Type of operation to check")
   base_cost: float | None = Field(
-    None, description="Custom base cost (uses default if not provided)"
+    default=None, description="Custom base cost (uses default if not provided)"
   )
 
 

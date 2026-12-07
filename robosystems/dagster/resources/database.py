@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from typing import Any
 
 from dagster import ConfigurableResource, InitResourceContext
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from robosystems.config import env
@@ -53,5 +53,5 @@ class DatabaseResource(ConfigurableResource):
   def execute_query(self, query: str, params: dict[str, Any] | None = None) -> list:
     """Execute a raw SQL query and return all result rows."""
     with self.get_session() as session:
-      result = session.execute(query, params or {})
+      result = session.execute(text(query), params or {})
       return list(result.fetchall())

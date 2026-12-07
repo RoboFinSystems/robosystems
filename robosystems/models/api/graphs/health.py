@@ -17,7 +17,7 @@ class DatabaseHealthResponse(BaseModel):
     ..., description="Database uptime in seconds", examples=[3600.5]
   )
   last_query_time: str | None = Field(
-    None,
+    default=None,
     description="Timestamp of last query execution",
     examples=["2024-01-15T10:30:00Z"],
   )
@@ -31,7 +31,7 @@ class DatabaseHealthResponse(BaseModel):
     ..., description="Error rate in last 24 hours (percentage)", examples=[0.5]
   )
   memory_usage_mb: float | None = Field(
-    None,
+    default=None,
     description=(
       "Instance memory in use, MB. Only populated for dedicated "
       "single-tenant instances; null on shared repositories and packed tiers."
@@ -39,7 +39,7 @@ class DatabaseHealthResponse(BaseModel):
     examples=[512.3],
   )
   memory_usage_percent: float | None = Field(
-    None,
+    default=None,
     description=(
       "Instance memory in use, percent. Expect high values during "
       "materialization — the engine deliberately boosts to near the whole "
@@ -49,14 +49,14 @@ class DatabaseHealthResponse(BaseModel):
     examples=[41.8],
   )
   cpu_usage_percent: float | None = Field(
-    None,
+    default=None,
     description=(
       "Instance CPU in use, percent. Dedicated single-tenant instances only."
     ),
     examples=[12.4],
   )
   resource_status: str | None = Field(
-    None,
+    default=None,
     description=(
       "Interpreted instance load: 'idle' (headroom), 'busy' (working "
       "normally — typical while materializing), 'constrained' (sustained "
@@ -65,7 +65,7 @@ class DatabaseHealthResponse(BaseModel):
     examples=["idle"],
   )
   storage_usage_mb: float | None = Field(
-    None, description="Storage usage in MB", examples=[1024.7]
+    default=None, description="Storage usage in MB", examples=[1024.7]
   )
   alerts: list[str] = Field(
     default_factory=list,
@@ -78,19 +78,19 @@ class DatabaseHealthResponse(BaseModel):
     description="Whether the graph has staged changes not yet materialized",
   )
   stale_reason: str | None = Field(
-    None,
+    default=None,
     description="Reason the graph was marked stale (e.g. 'file_deleted: data.parquet')",
   )
   stale_since: str | None = Field(
-    None,
+    default=None,
     description="ISO timestamp when the graph became stale",
   )
   last_materialized_at: str | None = Field(
-    None,
+    default=None,
     description="ISO timestamp of the last successful materialization",
   )
   hours_since_materialization: float | None = Field(
-    None,
+    default=None,
     description="Hours elapsed since last materialization",
   )
 
@@ -128,7 +128,7 @@ class DatabaseInfoResponse(BaseModel):
     ..., description="Last modification timestamp", examples=["2024-01-15T10:30:00Z"]
   )
   schema_version: str | None = Field(
-    None, description="Schema version", examples=["1.0.0"]
+    default=None, description="Schema version", examples=["1.0.0"]
   )
   read_only: bool = Field(
     ..., description="Whether database is read-only", examples=[False]
@@ -137,5 +137,5 @@ class DatabaseInfoResponse(BaseModel):
     ..., description="Number of available backups", examples=[5]
   )
   last_backup_date: str | None = Field(
-    None, description="Date of last backup", examples=["2024-01-15T09:00:00Z"]
+    default=None, description="Date of last backup", examples=["2024-01-15T09:00:00Z"]
   )

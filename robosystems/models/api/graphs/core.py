@@ -15,7 +15,7 @@ class GraphMetadata(BaseModel):
     ..., description="Display name for the graph", examples=["Acme Consulting LLC"]
   )
   description: str | None = Field(
-    None,
+    default=None,
     description="Optional description",
     examples=["Professional consulting services with full accounting integration"],
   )
@@ -67,26 +67,28 @@ class InitialEntityData(BaseModel):
 
   name: str = Field(..., min_length=1, max_length=255, description="Entity name")
   uri: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity's website, kept when it is an http(s) address. The entity's "
       "URI is assigned by RoboSystems."
     ),
   )
   ticker: str | None = Field(
-    None,
+    default=None,
     min_length=1,
     max_length=10,
     description="Entity symbol/ticker (e.g., 'HARB', 'NVDA'). Auto-generated from name if not provided.",
   )
-  cik: OptionalCik = Field(None, description="CIK number for SEC filings")
-  sic: str | None = Field(None, description="SIC code")
-  sic_description: str | None = Field(None, description="SIC description")
-  category: str | None = Field(None, description="Business category")
-  state_of_incorporation: str | None = Field(None, description="State of incorporation")
-  ein: str | None = Field(None, description="Employer Identification Number")
+  cik: OptionalCik = Field(default=None, description="CIK number for SEC filings")
+  sic: str | None = Field(default=None, description="SIC code")
+  sic_description: str | None = Field(default=None, description="SIC description")
+  category: str | None = Field(default=None, description="Business category")
+  state_of_incorporation: str | None = Field(
+    default=None, description="State of incorporation"
+  )
+  ein: str | None = Field(default=None, description="Employer Identification Number")
   entity_type: OptionalLegalForm = Field(
-    None,
+    default=None,
     description=(
       "Entity legal form: 'corporation', 'llc', 'partnership', "
       "'sole_proprietorship' or 'non_profit'. Drives the graph's default "
@@ -96,7 +98,7 @@ class InitialEntityData(BaseModel):
     ),
   )
   reporting_style_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Optional explicit Reporting Style Structure id to pin on the entity, "
       "overriding the entity_type-derived default. Leave blank to derive "
@@ -248,16 +250,16 @@ class CreateGraphRequest(BaseModel):
     ..., description="Graph metadata including name, description, and schema extensions"
   )
   instance_tier: str = Field(
-    "ladybug-standard",
+    default="ladybug-standard",
     description="Instance tier: ladybug-standard, ladybug-large, ladybug-xlarge",
     pattern="^(ladybug-standard|ladybug-large|ladybug-xlarge)$",
   )
   custom_schema: CustomSchemaDefinition | None = Field(
-    None,
+    default=None,
     description="Custom schema definition to apply. If provided, creates a generic custom graph. If omitted, creates an entity graph using schema_extensions.",
   )
   initial_entity: InitialEntityData | None = Field(
-    None,
+    default=None,
     description="Initial entity for the graph. Required for entity graphs (when custom_schema is omitted). Omit only when providing custom_schema for a generic graph.",
   )
   create_entity: bool = Field(

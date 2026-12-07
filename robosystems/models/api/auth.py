@@ -29,10 +29,10 @@ class RegisterRequest(BaseModel):
     description="User's password (must meet security requirements)",
   )
   captcha_token: str | None = Field(
-    None, description="CAPTCHA verification token (required in production)"
+    default=None, description="CAPTCHA verification token (required in production)"
   )
   invite_token: str | None = Field(
-    None,
+    default=None,
     description="Org invitation token from an invitation email. When present, the new user joins the inviting organization at the invited role instead of receiving a personal organization.",
   )
 
@@ -106,10 +106,10 @@ class SSOExchangeRequest(BaseModel):
   token: str = Field(..., description="Temporary SSO token")
   target_app: str = Field(..., description="Target application identifier")
   return_url: str | None = Field(
-    None, description="Optional return URL after authentication"
+    default=None, description="Optional return URL after authentication"
   )
   browser_nonce_hash: str | None = Field(
-    None,
+    default=None,
     pattern=r"^[0-9a-f]{64}$",
     description=(
       "SHA-256 (hex) of a nonce the target app minted in the browser that is "
@@ -133,7 +133,7 @@ class SSOCompleteRequest(BaseModel):
 
   session_id: str = Field(..., description="Temporary session ID from secure handoff")
   browser_nonce: str | None = Field(
-    None,
+    default=None,
     min_length=16,
     max_length=128,
     description=(
@@ -149,7 +149,7 @@ class OIDCProviderInfo(BaseModel):
 
   enabled: bool = Field(..., description="Whether OIDC SSO is available")
   provider_label: str | None = Field(
-    None, description="Display label for the OIDC provider (e.g. 'Okta')"
+    default=None, description="Display label for the OIDC provider (e.g. 'Okta')"
   )
 
 
@@ -179,7 +179,9 @@ class PasswordCheckRequest(BaseModel):
     max_length=128,
     description="Password to check",
   )
-  email: str | None = Field(None, description="User email for personalization checks")
+  email: str | None = Field(
+    default=None, description="User email for personalization checks"
+  )
 
 
 class PasswordCheckResponse(BaseModel):
@@ -248,4 +250,6 @@ class ResetPasswordValidateResponse(BaseModel):
   """Password reset token validation response model."""
 
   valid: bool = Field(..., description="Whether the token is valid")
-  email: str | None = Field(None, description="Masked email address if token is valid")
+  email: str | None = Field(
+    default=None, description="Masked email address if token is valid"
+  )

@@ -20,7 +20,7 @@ class OrgBase(BaseModel):
 class UpdateOrgRequest(BaseModel):
   """Request to update organization details."""
 
-  name: str | None = Field(None, min_length=1, max_length=100)
+  name: str | None = Field(default=None, min_length=1, max_length=100)
   org_type: OrgType | None = None
 
 

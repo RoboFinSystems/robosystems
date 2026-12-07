@@ -8,7 +8,7 @@ from robosystems.models.api.common import OptionalLegalForm
 class EntityCreate(BaseModel):
   name: str = Field(..., min_length=1, max_length=255)
   uri: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity's website, kept when it is an http(s) address. The entity's "
       "URI is assigned by RoboSystems."
@@ -70,8 +70,8 @@ class EntityCreate(BaseModel):
 
 
 class EntityUpdate(BaseModel):
-  name: str | None = Field(None, min_length=1, max_length=255)
-  uri: str | None = Field(None, min_length=1)
+  name: str | None = Field(default=None, min_length=1, max_length=255)
+  uri: str | None = Field(default=None, min_length=1)
   cik: str | None = None
   sic: str | None = None
   sic_description: str | None = None

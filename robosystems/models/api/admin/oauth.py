@@ -25,7 +25,7 @@ class OAuthClientCreateResponse(BaseModel):
   oauth_client_id: str = Field(..., description="Row id (oac_…)")
   client_id: str = Field(..., description="The wire client_id to configure")
   client_secret: str | None = Field(
-    None, description="Shown once; never recoverable. None for public clients."
+    default=None, description="Shown once; never recoverable. None for public clients."
   )
   client_name: str
   redirect_uris: list[str]

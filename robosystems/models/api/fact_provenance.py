@@ -97,11 +97,11 @@ class PivotProvenance(BaseModel):
     ),
   )
   arc_type: str | None = Field(
-    None,
+    default=None,
     description="Association arc type the pivot followed, when tracked.",
   )
   stamped_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "When the pivot ran. For a close-stamped set this is the month as "
       "closed on this date: a later mapping change (a reclassification) "
@@ -109,11 +109,11 @@ class PivotProvenance(BaseModel):
     ),
   )
   posting_filter: dict | None = Field(
-    None,
+    default=None,
     description="Optional posting filter applied to the source ledger.",
   )
   sources: list[FactSource] | None = Field(
-    None,
+    default=None,
     description=(
       "On a fact's own descriptor: the accounts the pivot summed into this "
       "value, largest first, footing to it. None on a set's descriptor, and "
@@ -121,14 +121,14 @@ class PivotProvenance(BaseModel):
     ),
   )
   content_hash: str | None = Field(
-    None,
+    default=None,
     description=(
       "On a frozen fact: 'sha256:<hex>' over the ids of the landed lines "
       "under its accounts in its window, so a reconstruction can be checked."
     ),
   )
   line_count: int | None = Field(
-    None, description="On a frozen fact: how many landed lines the hash covers."
+    default=None, description="On a frozen fact: how many landed lines the hash covers."
   )
 
 
@@ -167,11 +167,11 @@ class ScheduleProvenance(BaseModel):
     description="Amortization method (straight_line / declining_balance / ...).",
   )
   params: dict | None = Field(
-    None,
+    default=None,
     description="Method params (original_amount, residual_value, useful_life_months).",
   )
   period_index: int | None = Field(
-    None,
+    default=None,
     description="Index of this period within the schedule's series, when applicable.",
   )
 
@@ -186,9 +186,11 @@ class DerivedProvenance(BaseModel):
   """
 
   origin: Literal["derived"] = "derived"
-  formula: str | None = Field(None, description="Formula expression, when one exists.")
+  formula: str | None = Field(
+    default=None, description="Formula expression, when one exists."
+  )
   computation: str | None = Field(
-    None,
+    default=None,
     description="Named computation when there is no single-expression formula.",
   )
   source_fact_ids: list[str] = Field(
@@ -200,14 +202,14 @@ class DerivedProvenance(BaseModel):
     description="Concepts the computation read, by qname, when it read facts.",
   )
   sources: list[FactSource] | None = Field(
-    None,
+    default=None,
     description=(
       "The accounts of the pivoted part, when the computation added into a "
       "pivoted value (the earnings close into equity)."
     ),
   )
   amounts: dict[str, float] | None = Field(
-    None,
+    default=None,
     description=(
       "The parts the value is made of, by name: 'pivot' for the pivoted part, "
       "else the computation that produced each."
@@ -239,9 +241,11 @@ class AssertedProvenance(BaseModel):
     ...,
     description="What asserted the value (cross_graph_share, custom_amortization_curve, ...).",
   )
-  asserted_by: str | None = Field(None, description="Actor that asserted the value.")
+  asserted_by: str | None = Field(
+    default=None, description="Actor that asserted the value."
+  )
   basis_note: str | None = Field(
-    None, description="Free-text basis / source reference."
+    default=None, description="Free-text basis / source reference."
   )
 
 
@@ -262,7 +266,7 @@ class DocumentProvenance(BaseModel):
     ..., description="Platform Document the text was bound from."
   )
   section_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Slugified heading id of the bound section (markdown_parser "
       "convention); None when the whole document was bound."
@@ -272,7 +276,9 @@ class DocumentProvenance(BaseModel):
     ...,
     description="Full sha256 hex digest of the bound text at bind time.",
   )
-  asserted_by: str | None = Field(None, description="Actor that bound the text.")
+  asserted_by: str | None = Field(
+    default=None, description="Actor that bound the text."
+  )
 
 
 class ForecastProvenance(BaseModel):
@@ -322,13 +328,17 @@ class FiledProvenance(BaseModel):
     description="Filing system of record (e.g. 'sec_edgar').",
   )
   accession: str | None = Field(
-    None, description="Filing accession number, when known."
+    default=None, description="Filing accession number, when known."
   )
   filing_date: str | None = Field(
-    None, description="Date the filing was accepted (YYYY-MM-DD)."
+    default=None, description="Date the filing was accepted (YYYY-MM-DD)."
   )
-  filer_cik: str | None = Field(None, description="Filer identifier (CIK for SEC).")
-  form: str | None = Field(None, description="Filing form type (10-K, 10-Q, ...).")
+  filer_cik: str | None = Field(
+    default=None, description="Filer identifier (CIK for SEC)."
+  )
+  form: str | None = Field(
+    default=None, description="Filing form type (10-K, 10-Q, ...)."
+  )
 
 
 class ObservedProvenance(BaseModel):
@@ -349,10 +359,12 @@ class ObservedProvenance(BaseModel):
   as_of: str = Field(..., description="Date the balances are stated at (YYYY-MM-DD).")
   observed_at: str = Field(..., description="When the source was read (ISO 8601, UTC).")
   connection_id: str | None = Field(
-    None, description="Connection the source was read through, when there is one."
+    default=None,
+    description="Connection the source was read through, when there is one.",
   )
   basis: str | None = Field(
-    None, description="Accounting basis the source reported on, when it states one."
+    default=None,
+    description="Accounting basis the source reported on, when it states one.",
   )
 
 

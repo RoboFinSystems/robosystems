@@ -54,11 +54,11 @@ class LeverAssertionRequest(BaseModel):
     ),
   )
   value: float | None = Field(
-    None,
+    default=None,
     description="Uniform value asserted for every month of the horizon.",
   )
   values_by_period: dict[str, float] | None = Field(
-    None,
+    default=None,
     description=(
       "Per-month overrides keyed by `YYYY-MM`. Wins over `value` "
       "for the months it names."
@@ -107,11 +107,11 @@ class LineAssertionRequest(BaseModel):
     ),
   )
   value: float | None = Field(
-    None,
+    default=None,
     description="Uniform value asserted for every month of the horizon.",
   )
   values_by_period: dict[str, float] | None = Field(
-    None,
+    default=None,
     description=(
       "Per-month overrides keyed by `YYYY-MM`. Wins over `value` "
       "for the months it names."
@@ -157,7 +157,7 @@ class LineGrowthRequest(BaseModel):
     ),
   )
   value: float | None = Field(
-    None,
+    default=None,
     gt=-1,
     description=(
       "Uniform month-over-month growth rate for every month of the "
@@ -165,7 +165,7 @@ class LineGrowthRequest(BaseModel):
     ),
   )
   values_by_period: dict[str, float] | None = Field(
-    None,
+    default=None,
     description=(
       "Per-month rate overrides keyed by `YYYY-MM`. Wins over "
       "`value` for the months it names; months named by neither "
@@ -225,20 +225,20 @@ class CreateForecastRequest(BaseModel):
 
   name: str = Field(..., description="Human-readable scenario name.")
   scenario_kind: Literal["budget", "forecast", "projection"] = Field(
-    "forecast",
+    default="forecast",
     description=(
       "What kind of scenario this is — metadata for display/filtering, "
       "not machinery. All kinds compute identically."
     ),
   )
   horizon_months: int = Field(
-    12,
+    default=12,
     ge=1,
     le=36,
     description="Forward months to project past the base period.",
   )
   base_period: str | None = Field(
-    None,
+    default=None,
     pattern=_PERIOD_PATTERN,
     description=(
       "Origin month (`YYYY-MM`) of the authored window. "
@@ -251,7 +251,7 @@ class CreateForecastRequest(BaseModel):
     ),
   )
   base_anchor: Literal["seam", "fixed"] = Field(
-    "seam",
+    default="seam",
     description=(
       "Where the walk takes its opening balances as periods close. "
       "`seam` (default) re-anchors on the newest closed month inside "
@@ -284,7 +284,7 @@ class CreateForecastRequest(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity the scenario belongs to, by id: its history and its "
       "computed months are that entity's books. Omit for the group parent."
@@ -307,10 +307,10 @@ class UpdateForecastRequest(BaseModel):
   structure_id: str = Field(..., description="Structure ID of the forecast block.")
   name: str | None = None
   scenario_kind: Literal["budget", "forecast", "projection"] | None = None
-  horizon_months: int | None = Field(None, ge=1, le=36)
-  base_period: str | None = Field(None, pattern=_PERIOD_PATTERN)
+  horizon_months: int | None = Field(default=None, ge=1, le=36)
+  base_period: str | None = Field(default=None, pattern=_PERIOD_PATTERN)
   base_anchor: Literal["seam", "fixed"] | None = Field(
-    None,
+    default=None,
     description=(
       "Switch the walk between seam-anchored (default) and pinned to "
       "`base_period`. Changes nothing about the authored window, so "
@@ -318,19 +318,19 @@ class UpdateForecastRequest(BaseModel):
     ),
   )
   levers: list[LeverAssertionRequest] | None = Field(
-    None,
+    default=None,
     min_length=1,
     description="Full replacement of the lever set when provided.",
   )
   line_assertions: list[LineAssertionRequest] | None = Field(
-    None,
+    default=None,
     description=(
       "Full replacement of the line-assertion set when provided. Pass "
       "an empty list to clear every assertion."
     ),
   )
   line_growth: list[LineGrowthRequest] | None = Field(
-    None,
+    default=None,
     description=(
       "Full replacement of the line-growth set when provided. Pass an "
       "empty list to clear every growth entry."

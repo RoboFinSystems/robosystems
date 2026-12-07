@@ -107,7 +107,7 @@ class SettledReconcilingItem(BaseModel):
 
   event_id: str
   expected_drift_detected_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "The preview's `drift_detected_at`. The entry is refused if the item "
       "has been flagged again since."
@@ -142,7 +142,7 @@ class JournalEntryRecordedMetadata(BaseModel):
   # bare id is accepted; the stamped form refuses an item flagged again since
   # its preview.
   resolves_reconciling_items: list[str | SettledReconcilingItem] | None = Field(
-    None, max_length=200
+    default=None, max_length=200
   )
 
   # Nested shape

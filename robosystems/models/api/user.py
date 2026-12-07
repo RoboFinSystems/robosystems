@@ -28,8 +28,8 @@ class UserResponse(BaseModel):
   """User information response model."""
 
   id: str = Field(..., description="Unique identifier for the user")
-  name: str | None = Field(None, description="User's display name")
-  email: str | None = Field(None, description="User's email address")
+  name: str | None = Field(default=None, description="User's display name")
+  email: str | None = Field(default=None, description="User's email address")
   email_verified: bool = Field(
     default=False, description="Whether user's email is verified"
   )
@@ -69,16 +69,16 @@ class UpdateUserRequest(BaseModel):
   """
 
   name: str | None = Field(
-    None, min_length=1, max_length=100, description="User's display name"
+    default=None, min_length=1, max_length=100, description="User's display name"
   )
-  email: EmailStr | None = Field(None, description="User's email address")
+  email: EmailStr | None = Field(default=None, description="User's email address")
   reauth_password: str | None = Field(
-    None,
+    default=None,
     description="Password re-entry, required to change email for a "
     "password-holding account",
   )
   reauth_assertion: dict[str, Any] | None = Field(
-    None,
+    default=None,
     description="A fresh mgmt-flow passkey assertion, required to change email "
     "for a passkey-only account",
   )
@@ -231,7 +231,7 @@ class UserGraphsResponse(BaseModel):
 
   graphs: list[GraphInfo] = Field(..., description="List of accessible graphs")
   selectedGraphId: str | None = Field(
-    None,
+    default=None,
     description="Currently selected graph ID",
     examples=["kg1a2b3c4d5", None],
   )
@@ -273,14 +273,14 @@ class CreateAPIKeyRequest(BaseModel):
     ..., min_length=1, max_length=100, description="Name for the API key"
   )
   description: str | None = Field(
-    None, max_length=500, description="Optional description"
+    default=None, max_length=500, description="Optional description"
   )
   expires_at: str | None = Field(
-    None,
+    default=None,
     description="Optional expiration date in ISO format (e.g. 2024-12-31T23:59:59Z)",
   )
   graph_id: str | None = Field(
-    None,
+    default=None,
     max_length=100,
     description="Optional graph scope. A scoped key works only for this graph "
     "(and its subgraphs) and is the only kind of key accepted in an MCP "
@@ -293,13 +293,15 @@ class APIKeyInfo(BaseModel):
 
   id: str = Field(..., description="API key ID")
   name: str = Field(..., description="API key name")
-  description: str | None = Field(None, description="API key description")
+  description: str | None = Field(default=None, description="API key description")
   prefix: str = Field(..., description="API key prefix for identification")
   is_active: bool = Field(..., description="Whether the key is active")
-  last_used_at: str | None = Field(None, description="Last used timestamp")
-  expires_at: str | None = Field(None, description="Expiration timestamp")
+  last_used_at: str | None = Field(default=None, description="Last used timestamp")
+  expires_at: str | None = Field(default=None, description="Expiration timestamp")
   created_at: str = Field(..., description="Creation timestamp")
-  graph_id: str | None = Field(None, description="Graph scope; null means account-wide")
+  graph_id: str | None = Field(
+    default=None, description="Graph scope; null means account-wide"
+  )
 
 
 class CreateAPIKeyResponse(BaseModel):
@@ -320,7 +322,9 @@ class OAuthGrantInfo(BaseModel):
 
   id: str = Field(..., description="Grant ID")
   client_name: str = Field(..., description="The connected client's display name")
-  client_uri: str | None = Field(None, description="The client's homepage, if declared")
+  client_uri: str | None = Field(
+    default=None, description="The client's homepage, if declared"
+  )
   client_is_trusted: bool = Field(
     ...,
     description="Whether the client is on the trusted list (pre-registered, or a "
@@ -328,14 +332,14 @@ class OAuthGrantInfo(BaseModel):
   )
   graph_id: str = Field(..., description="The one graph this consent reaches")
   graph_name: str | None = Field(
-    None, description="The graph's display name, when the graph still exists"
+    default=None, description="The graph's display name, when the graph still exists"
   )
   resource: str = Field(
     ..., description="The MCP URL the grant's tokens are bound to (their audience)"
   )
   scope: str = Field(..., description="Granted scopes, space-separated")
   created_at: str = Field(..., description="When the user consented")
-  last_used_at: str | None = Field(None, description="Last token use, if any")
+  last_used_at: str | None = Field(default=None, description="Last token use, if any")
 
 
 class OAuthGrantsResponse(BaseModel):
@@ -350,6 +354,8 @@ class UpdateAPIKeyRequest(BaseModel):
   """Request model for updating an API key."""
 
   name: str | None = Field(
-    None, min_length=1, max_length=100, description="New name for the API key"
+    default=None, min_length=1, max_length=100, description="New name for the API key"
   )
-  description: str | None = Field(None, max_length=500, description="New description")
+  description: str | None = Field(
+    default=None, max_length=500, description="New description"
+  )

@@ -54,13 +54,13 @@ class EntryTemplateRequest(BaseModel):
     ),
   )
   entry_type: EntryType = Field(
-    "closing", description="Entry type for generated entries"
+    default="closing", description="Entry type for generated entries"
   )
   memo_template: str = Field(
-    "", description="Memo template ({structure_name} is replaced)"
+    default="", description="Memo template ({structure_name} is replaced)"
   )
   auto_reverse: bool = Field(
-    False,
+    default=False,
     description="Auto-generate a reversing entry on the first day of the next period",
   )
   dimension_ids: list[str] = Field(
@@ -105,7 +105,7 @@ class LoanTermsRequest(BaseModel):
     ),
   )
   day_count: DayCount = Field(
-    "30/360",
+    default="30/360",
     description=(
       "How a period's interest counts days: `30/360` (every whole month is "
       "30 days), `actual/365` or `actual/360` (the days elapsed, over a "
@@ -113,21 +113,21 @@ class LoanTermsRequest(BaseModel):
     ),
   )
   payment_frequency: PaymentFrequency = Field(
-    "monthly",
+    default="monthly",
     description=(
       "How often a payment falls due. A payment is applied at the end of "
       "the month it falls in."
     ),
   )
   first_payment_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "The first payment's date. Omit for one frequency after the "
       "schedule's first month."
     ),
   )
   payment_amount: int | None = Field(
-    None,
+    default=None,
     gt=0,
     description=(
       "Each scheduled payment in cents, interest included. Omit for the "
@@ -136,11 +136,11 @@ class LoanTermsRequest(BaseModel):
     ),
   )
   interest_only: bool = Field(
-    False,
+    default=False,
     description="Payments settle interest only; the principal is due at maturity.",
   )
   maturity_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "When the remaining principal is due: it is repaid in that month, "
       "which is the schedule's last. Omit for a line of credit with no "
@@ -148,7 +148,7 @@ class LoanTermsRequest(BaseModel):
     ),
   )
   capitalize_interest: bool = Field(
-    False,
+    default=False,
     description=(
       "Interest is added to the note rather than accrued apart (a PIK "
       "note): the balance grows by each period's interest, and payments "
@@ -164,7 +164,7 @@ class LoanTermsRequest(BaseModel):
     ),
   )
   current_portion_element_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "A current-liability account for the principal due within twelve "
       "months. When set, each period's entry also reclasses between it and "
@@ -175,7 +175,7 @@ class LoanTermsRequest(BaseModel):
 
 class ScheduleMetadataRequest(BaseModel):
   method: str = Field(
-    "straight_line",
+    default="straight_line",
     description=(
       "Calculation method. 'straight_line' (default) distributes "
       "`monthly_amount` evenly across periods with the final period "
@@ -189,22 +189,22 @@ class ScheduleMetadataRequest(BaseModel):
     ),
   )
   loan_terms: LoanTermsRequest | None = Field(
-    None, description="The loan's terms, for `method='effective_interest'`."
+    default=None, description="The loan's terms, for `method='effective_interest'`."
   )
-  original_amount: int = Field(0, description="Cost basis in cents")
+  original_amount: int = Field(default=0, description="Cost basis in cents")
   residual_value: int = Field(
-    0,
+    default=0,
     description=(
       "Salvage value in cents. The schedule expenses `original_amount` less "
       "this; net book value ends at it."
     ),
   )
-  useful_life_months: int = Field(0, description="Useful life in months")
+  useful_life_months: int = Field(default=0, description="Useful life in months")
   asset_element_id: str | None = Field(
-    None, description="BS asset element for net book value"
+    default=None, description="BS asset element for net book value"
   )
   booked_on: date | None = Field(
-    None,
+    default=None,
     description=(
       "The date the cost went on the books, when that is before the "
       "schedule's first period: a policy paid in December that starts "
@@ -216,7 +216,7 @@ class ScheduleMetadataRequest(BaseModel):
     ),
   )
   periodic_amounts: list[int] | None = Field(
-    None,
+    default=None,
     description=(
       "Explicit per-period amounts in cents. When set, the generator "
       "uses these values instead of `monthly_amount` — enabling "
@@ -239,7 +239,7 @@ MAX_SCHEDULE_MONTHS = 600
 class CreateScheduleRequest(BaseModel):
   name: str = Field(..., description="Schedule name")
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books the schedule belongs to, by id. Omit for the "
       "group parent. Its facts, obligations and closing entries land in "
@@ -247,7 +247,7 @@ class CreateScheduleRequest(BaseModel):
     ),
   )
   taxonomy_id: str | None = Field(
-    None, description="Taxonomy ID (auto-creates if omitted)"
+    default=None, description="Taxonomy ID (auto-creates if omitted)"
   )
   element_ids: list[str] = Field(
     ...,
@@ -260,7 +260,7 @@ class CreateScheduleRequest(BaseModel):
   period_start: date = Field(..., description="First period start")
   period_end: date = Field(..., description="Last period end")
   monthly_amount: int = Field(
-    0,
+    default=0,
     description=(
       "Monthly amount in cents. Required for a straight-line schedule; a "
       "custom or loan schedule takes its amounts from its curve."
@@ -269,7 +269,7 @@ class CreateScheduleRequest(BaseModel):
   entry_template: EntryTemplateRequest
   schedule_metadata: ScheduleMetadataRequest | None = None
   closed_through: date | None = Field(
-    None,
+    default=None,
     description=(
       "Watermark for onboarding. Facts with period_end ≤ this date are "
       "flagged 'historical' and their schedule_entry_due obligations are "
@@ -282,7 +282,7 @@ class CreateScheduleRequest(BaseModel):
     ),
   )
   source_transaction_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Free-form reference to the originating GL transaction (e.g. an "
       "import ID, ledger entry ID, or external system key). Stored in "
@@ -313,7 +313,7 @@ class PreviewScheduleRequest(CreateScheduleRequest):
   """A schedule's definition, generated without being kept."""
 
   replaces_structure_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The schedule this definition would replace, when editing or "
       "recreating one: the preview then says what its posted entries mean "
@@ -340,11 +340,17 @@ class ScheduleRollForwardRow(BaseModel):
       "schedule records but never drafts; `in_scope` for one a close drafts."
     ),
   )
-  interest: float | None = Field(None, description="Loan schedules: interest accrued.")
-  payment: float | None = Field(None, description="Loan schedules: the payment.")
-  principal: float | None = Field(None, description="Loan schedules: principal repaid.")
+  interest: float | None = Field(
+    default=None, description="Loan schedules: interest accrued."
+  )
+  payment: float | None = Field(
+    default=None, description="Loan schedules: the payment."
+  )
+  principal: float | None = Field(
+    default=None, description="Loan schedules: principal repaid."
+  )
   current_portion: float | None = Field(
-    None,
+    default=None,
     description=(
       "Loan schedules with a current-portion account: the principal due in "
       "the next twelve months."
@@ -394,7 +400,7 @@ class PromoteObligationsRequest(BaseModel):
   model_config = ConfigDict(extra="forbid")
 
   dispatch_handlers: bool = Field(
-    True,
+    default=True,
     description=(
       "When True (default), also fire the schedule_entry_due handler for "
       "each promoted obligation so the draft closing entry materializes "
@@ -417,7 +423,7 @@ class PromoteObligationsResponse(BaseModel):
     ..., description="Per-obligation handler errors (non-fatal)."
   )
   stranded_count: int = Field(
-    0,
+    default=0,
     description=(
       "Matured obligations found already at 'classified' with no drafted "
       "closing entry. With dispatch_handlers=true they were drafted this "
@@ -485,10 +491,10 @@ class CloseReceiptResponse(BaseModel):
     ..., description="'user' for REST callers, 'agent' for MCP-driven closes"
   )
   was_reclose: bool = Field(
-    False, description="Whether this close re-closed a previously closed period"
+    default=False, description="Whether this close re-closed a previously closed period"
   )
   entries_posted: int = Field(
-    0,
+    default=0,
     description=(
       "Total entries the close transitioned to posted, across both post "
       "paths — the sum of the two fields below"
@@ -498,7 +504,7 @@ class CloseReceiptResponse(BaseModel):
   entries_posted_locally: int = 0
   target_auto_advanced: bool = False
   rule_summary: dict[str, int] | None = Field(
-    None, description="Schedule rule outcomes: pass/fail/error/skipped counts"
+    default=None, description="Schedule rule outcomes: pass/fail/error/skipped counts"
   )
   evaluated_structure_ids: list[str] = Field(default_factory=list)
   statements_stamped: bool = False
@@ -508,7 +514,7 @@ class CloseReceiptResponse(BaseModel):
   )
   statement_rule_summary: dict[str, int] | None = None
   shadow: bool = Field(
-    False,
+    default=False,
     description=(
       "The close ran in shadow: nothing written to QuickBooks, nothing "
       "posted, the drafts shadowed, the gates recorded as findings"
@@ -520,7 +526,7 @@ class CloseReceiptResponse(BaseModel):
     description="Blocker codes a shadow close recorded instead of enforcing",
   )
   gate_finding_counts: dict[str, int] | None = Field(
-    None, description="Each finding's size: days stale, or a count"
+    default=None, description="Each finding's size: days stale, or a count"
   )
 
 
@@ -540,7 +546,7 @@ class PeriodCloseStatusResponse(BaseModel):
   total_draft: int
   total_posted: int
   close_receipt: CloseReceiptResponse | None = Field(
-    None,
+    default=None,
     description=(
       "Receipt stamped by the close that locked this period: entries_posted, "
       "the entries_published_to_qb / entries_posted_locally split, statement "
@@ -679,16 +685,18 @@ class RebuildScheduleRequest(BaseModel):
   structure_id: str = Field(
     ..., description="The schedule structure to regenerate in place."
   )
-  period_start: date | None = Field(None, description="A new first period start.")
-  period_end: date | None = Field(None, description="A new last period end.")
+  period_start: date | None = Field(
+    default=None, description="A new first period start."
+  )
+  period_end: date | None = Field(default=None, description="A new last period end.")
   monthly_amount: int | None = Field(
-    None, description="A new straight-line monthly amount, in cents."
+    default=None, description="A new straight-line monthly amount, in cents."
   )
   entry_template: EntryTemplateRequest | None = Field(
-    None, description="A new entry template, replacing the stored one whole."
+    default=None, description="A new entry template, replacing the stored one whole."
   )
   schedule_metadata: ScheduleMetadataRequest | None = Field(
-    None, description="The schedule_metadata fields to change."
+    default=None, description="The schedule_metadata fields to change."
   )
 
 

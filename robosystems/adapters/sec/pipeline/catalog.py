@@ -138,7 +138,7 @@ def filers(entities: pd.DataFrame) -> dict[str, dict[str, Any]]:
   if entities.empty:
     return out
   ordered = entities.sort_values("partition", kind="stable")
-  for row in ordered.to_dict("records"):
+  for row in ordered.to_dict(orient="records"):
     cik = _text(row.get("cik"))
     if not cik or (cik in out and _text(row.get("name")) == cik):
       continue
@@ -289,16 +289,16 @@ def filings_by_cik(
   if reports.empty or relationships.empty or entities.empty:
     return out
   entity_cik = {
-    _text(r["identifier"]): _text(r["cik"])
-    for r in entities[["identifier", "cik"]].to_dict("records")
+    _text(identifier): _text(cik)
+    for identifier, cik in zip(entities["identifier"], entities["cik"], strict=True)
   }
   report_entity = {
-    _text(r["to"]): _text(r["from"])
-    for r in relationships[["from", "to"]].to_dict("records")
+    _text(to): _text(source)
+    for source, to in zip(relationships["from"], relationships["to"], strict=True)
   }
   wanted = {f.upper() for f in form_types}
   latest: dict[str, dict[str, Any]] = {}
-  for row in reports.sort_values("partition", kind="stable").to_dict("records"):
+  for row in reports.sort_values("partition", kind="stable").to_dict(orient="records"):
     accession = _text(row.get("accession_number"))
     form = (_text(row.get("form")) or "").upper()
     if not accession or form not in wanted:

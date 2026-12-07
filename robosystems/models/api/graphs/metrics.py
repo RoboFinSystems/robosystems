@@ -9,8 +9,8 @@ class GraphMetricsResponse(BaseModel):
   """Response model for graph metrics."""
 
   graph_id: str = Field(..., description="Graph database identifier")
-  graph_name: str | None = Field(None, description="Display name for the graph")
-  user_role: str | None = Field(None, description="User's role in this graph")
+  graph_name: str | None = Field(default=None, description="Display name for the graph")
+  user_role: str | None = Field(default=None, description="User's role in this graph")
   timestamp: str = Field(..., description="Metrics collection timestamp")
   total_nodes: int = Field(..., description="Total number of nodes")
   total_relationships: int = Field(..., description="Total number of relationships")
@@ -76,13 +76,13 @@ class GraphUsageResponse(BaseModel):
   graph_id: str = Field(..., description="Graph database identifier")
   time_range: str = Field(..., description="Time range for usage data")
   storage_summary: StorageSummary | None = Field(
-    None, description="Storage usage summary"
+    default=None, description="Storage usage summary"
   )
   credit_summary: CreditSummary | None = Field(
-    None, description="Credit consumption summary"
+    default=None, description="Credit consumption summary"
   )
   performance_insights: PerformanceInsights | None = Field(
-    None, description="Performance analytics"
+    default=None, description="Performance analytics"
   )
   recent_events: list[dict[str, Any]] = Field(
     default_factory=list, description="Recent usage events"

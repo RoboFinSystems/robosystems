@@ -40,7 +40,7 @@ class ConnectionBase(BaseModel):
 
   provider: ProviderType = Field(..., description="Connection provider type")
   entity_id: str | None = Field(
-    None,
+    default=None,
     min_length=1,
     description=(
       "QuickBooks: the entity whose books it keeps, which can only be the "
@@ -54,8 +54,8 @@ class QuickBooksConnectionConfig(BaseModel):
 
   # QuickBooks connections are handled through OAuth flow
   # Config will be populated after OAuth completion
-  realm_id: str | None = Field(None, description="QuickBooks Realm ID")
-  refresh_token: str | None = Field(None, description="OAuth refresh token")
+  realm_id: str | None = Field(default=None, description="QuickBooks Realm ID")
+  refresh_token: str | None = Field(default=None, description="OAuth refresh token")
 
 
 class MercuryConnectionConfig(BaseModel):
@@ -72,7 +72,7 @@ class MercuryConnectionConfig(BaseModel):
   """
 
   since_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "First day of the backfill (ISO 8601). Defaults to two years back. "
       "Incremental syncs never look back before it, and lines dated in a "
@@ -80,10 +80,11 @@ class MercuryConnectionConfig(BaseModel):
     ),
   )
   include_treasury: bool = Field(
-    True, description="Capture treasury-account activity alongside checking/savings."
+    default=True,
+    description="Capture treasury-account activity alongside checking/savings.",
   )
   api_key: str | None = Field(
-    None,
+    default=None,
     min_length=8,
     description=(
       "A personal read-only Mercury API token, for deployments that allow "
@@ -91,7 +92,7 @@ class MercuryConnectionConfig(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books the feed's accounts land on: a subsidiary's "
       "id, or omit for the group parent. Required when QuickBooks keeps the "
@@ -114,7 +115,7 @@ class PlaidConnectionConfig(BaseModel):
   """
 
   since_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "First day of the backfill (ISO 8601), and how much history Plaid is "
       "asked to pull for the new Item (at most two years). Defaults to as "
@@ -123,7 +124,7 @@ class PlaidConnectionConfig(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books the feed's accounts land on: a subsidiary's "
       "id, or omit for the group parent. Required when QuickBooks keeps the "
@@ -155,10 +156,12 @@ class ExternalConnectionConfig(BaseModel):
     ),
   )
   display_name: str | None = Field(
-    None, max_length=128, description="Human-readable label for the connections UI."
+    default=None,
+    max_length=128,
+    description="Human-readable label for the connections UI.",
   )
   ledger: bool = Field(
-    False,
+    default=False,
     description=(
       "The source is the general ledger that keeps an entity's books. The "
       "connection becomes that entity's ledger of record in `shadow`: the "
@@ -169,7 +172,7 @@ class ExternalConnectionConfig(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     min_length=1,
     description=(
       "With `ledger`, the entity whose books the source keeps: a "
@@ -262,7 +265,7 @@ class ConnectionResponse(BaseModel):
   connection_id: str = Field(..., description="Unique connection identifier")
   provider: str = Field(..., description="Connection provider type")
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books the connection keeps: the group parent for "
       "QuickBooks, the entity a bank feed was connected for (each of its "
@@ -272,7 +275,7 @@ class ConnectionResponse(BaseModel):
     ),
   )
   keeps_books: bool = Field(
-    False,
+    default=False,
     description=(
       "Whether this connection is the ledger of record for `entity_id`: its "
       "books are kept in the connected system, and `write_policy` says "
@@ -282,10 +285,14 @@ class ConnectionResponse(BaseModel):
   )
   status: str = Field(..., description="Connection status")
   created_at: datetime | str = Field(..., description="Creation timestamp")
-  updated_at: datetime | str | None = Field(None, description="Last update timestamp")
-  last_sync: datetime | str | None = Field(None, description="Last sync timestamp")
+  updated_at: datetime | str | None = Field(
+    default=None, description="Last update timestamp"
+  )
+  last_sync: datetime | str | None = Field(
+    default=None, description="Last sync timestamp"
+  )
   write_policy: str | None = Field(
-    None,
+    default=None,
     description=(
       "Outbound write policy: 'qb_authoritative' (QuickBooks is the book of "
       "record and RoboSystems-originated entries publish to it at close), "
@@ -297,7 +304,7 @@ class ConnectionResponse(BaseModel):
     ),
   )
   source_name: str | None = Field(
-    None,
+    default=None,
     description=(
       "External-provider registered source slug — the value the "
       "integration stamps on the events it emits. Null for platform "
@@ -334,7 +341,7 @@ class ReportSyncRequest(BaseModel):
     )
   )
   message: str | None = Field(
-    None,
+    default=None,
     max_length=500,
     description="A line about the run: the window it covered, or why it failed.",
   )
@@ -366,15 +373,15 @@ class SyncConnectionRequest(BaseModel):
   model_config = ConfigDict(extra="forbid")
 
   full_rebuild: bool = Field(
-    False,
+    default=False,
     description="Pull complete history from the provider, ignoring lookback window. Takes precedence over since_date.",
   )
   since_date: date | None = Field(
-    None,
+    default=None,
     description="Sync data from this date forward (ISO 8601). Ignored if full_rebuild=True. If neither set, provider default applies (e.g., QuickBooks: 60 days).",
   )
   sync_options: dict[str, object] | None = Field(
-    None,
+    default=None,
     description="Provider-specific sync options (escape hatch for fields not exposed at the top level).",
   )
 
@@ -385,13 +392,13 @@ class LinkTokenRequest(BaseModel):
   entity_id: str = Field(..., min_length=1, description="Entity identifier")
   user_id: str = Field(..., min_length=1, description="User identifier")
   provider: ProviderType | None = Field(
-    None, description="Provider type (defaults based on connection)"
+    default=None, description="Provider type (defaults based on connection)"
   )
   products: list[str] | None = Field(
-    None, description="Data products to request (provider-specific)"
+    default=None, description="Data products to request (provider-specific)"
   )
   options: dict[str, object] | None = Field(
-    None, description="Provider-specific options"
+    default=None, description="Provider-specific options"
   )
 
 
@@ -403,7 +410,7 @@ class ExchangeTokenRequest(BaseModel):
     ..., min_length=1, description="Temporary token from embedded auth"
   )
   metadata: dict[str, object] | None = Field(
-    None, description="Provider-specific metadata"
+    default=None, description="Provider-specific metadata"
   )
 
 
@@ -416,16 +423,20 @@ class ConnectionProviderInfo(BaseModel):
   auth_type: Literal["none", "oauth", "link", "api_key"] = Field(
     ..., description="Authentication type"
   )
-  auth_flow: str | None = Field(None, description="Description of authentication flow")
+  auth_flow: str | None = Field(
+    default=None, description="Description of authentication flow"
+  )
   required_config: list[str] = Field(..., description="Required configuration fields")
   optional_config: list[str] = Field(
     default_factory=list, description="Optional configuration fields"
   )
   features: list[str] = Field(..., description="Supported features")
-  sync_frequency: str | None = Field(None, description="Typical sync frequency")
+  sync_frequency: str | None = Field(default=None, description="Typical sync frequency")
   data_types: list[str] = Field(..., description="Types of data available")
-  setup_instructions: str | None = Field(None, description="Setup instructions")
-  documentation_url: str | None = Field(None, description="Link to documentation")
+  setup_instructions: str | None = Field(default=None, description="Setup instructions")
+  documentation_url: str | None = Field(
+    default=None, description="Link to documentation"
+  )
 
 
 class ConnectionOptionsResponse(BaseModel):

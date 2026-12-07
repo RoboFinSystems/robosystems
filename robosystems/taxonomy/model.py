@@ -20,13 +20,13 @@ class LabelSpec(BaseModel):
   """XBRL label linkbase entry."""
 
   role: str = Field(
-    "standard",
+    default="standard",
     description=(
       "Label role: standard, verbose, terse, documentation, "
       "periodStart, periodEnd, negated, total, commentaryGuidance, other"
     ),
   )
-  language: str = Field("en", description="ISO 639-1 language code")
+  language: str = Field(default="en", description="ISO 639-1 language code")
   text: str = Field(..., description="The label text")
 
 
@@ -34,14 +34,14 @@ class ReferenceSpec(BaseModel):
   """XBRL reference linkbase entry (FASB ASC citation, SEC reg, etc)."""
 
   ref_type: str | None = Field(
-    None, description="'ASC' | 'SEC' | 'SFAC' | 'IFRS' | 'Other'"
+    default=None, description="'ASC' | 'SEC' | 'SFAC' | 'IFRS' | 'Other'"
   )
   citation: str = Field(
     ..., description="Free-form citation, e.g. 'FASB ASC 842-10-25-1'"
   )
-  uri: str | None = Field(None, description="Dereferenceable URL if available")
+  uri: str | None = Field(default=None, description="Dereferenceable URL if available")
   attributes: str | None = Field(
-    None,
+    default=None,
     description="Raw attributes from the source reference linkbase (Publisher, Number, Paragraph)",
   )
 
@@ -61,8 +61,10 @@ class LabelAssignmentSpec(BaseModel):
   """
 
   element_qname: str = Field(..., description="Element qname the label attaches to")
-  role: str = Field("standard", description="Label role (standard, documentation, …)")
-  language: str = Field("en", description="ISO 639-1 language code")
+  role: str = Field(
+    default="standard", description="Label role (standard, documentation, …)"
+  )
+  language: str = Field(default="en", description="ISO 639-1 language code")
   text: str = Field(..., description="The label text")
 
 
@@ -77,13 +79,13 @@ class ReferenceAssignmentSpec(BaseModel):
   """
 
   element_qname: str = Field(..., description="Element qname the reference attaches to")
-  ref_type: str | None = Field(None, description="'ASC' | 'SEC' | 'SFAC' | …")
+  ref_type: str | None = Field(default=None, description="'ASC' | 'SEC' | 'SFAC' | …")
   citation: str = Field(
     ..., description="Free-form citation, e.g. 'FASB ASC 842-10-25-1'"
   )
-  uri: str | None = Field(None, description="Dereferenceable URL if available")
+  uri: str | None = Field(default=None, description="Dereferenceable URL if available")
   attributes: str | None = Field(
-    None, description="Raw attributes from the source linkbase"
+    default=None, description="Raw attributes from the source linkbase"
   )
 
 
@@ -100,15 +102,19 @@ class ElementSpec(BaseModel):
   namespace_uri: str = Field(..., description="Full namespace URI")
   name: str = Field(..., description="Local name within the namespace")
 
-  balance_type: str = Field("debit", description="debit | credit")
-  period_type: str = Field("duration", description="instant | duration")
-  is_abstract: bool = Field(False, description="True for abstract grouping concepts")
-  is_monetary: bool = Field(True, description="True for monetary-valued concepts")
+  balance_type: str = Field(default="debit", description="debit | credit")
+  period_type: str = Field(default="duration", description="instant | duration")
+  is_abstract: bool = Field(
+    default=False, description="True for abstract grouping concepts"
+  )
+  is_monetary: bool = Field(
+    default=True, description="True for monetary-valued concepts"
+  )
   element_type: str = Field(
-    "concept", description="concept | abstract | axis | member | hypercube"
+    default="concept", description="concept | abstract | axis | member | hypercube"
   )
   item_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Value-domain vocabulary (rs:itemType) — monetary | ratio | percent "
       "| multiple | days | string | …; None means untyped (consumers fall "
@@ -116,7 +122,7 @@ class ElementSpec(BaseModel):
     ),
   )
   substitution_group: str | None = Field(
-    None, description="XBRL substitution group qname, e.g. 'xbrli:item'"
+    default=None, description="XBRL substitution group qname, e.g. 'xbrli:item'"
   )
 
   # Source / origin
@@ -125,7 +131,9 @@ class ElementSpec(BaseModel):
   # Hierarchy (resolved at write time) — parent_id in OLTP. Independent
   # of classification: this is the element-tree hierarchy, not the
   # class-subclass classification hierarchy (which lives in associations).
-  parent_qname: str | None = Field(None, description="Parent element qname if known")
+  parent_qname: str | None = Field(
+    default=None, description="Parent element qname if known"
+  )
 
   # Rich metadata
   labels: list[LabelSpec] = Field(default_factory=list)
@@ -151,8 +159,8 @@ class TraitSpec(BaseModel):
   source: str = Field(
     ..., description="Provenance, e.g. 'fac-traits', 'fac', 'system'."
   )
-  name: str | None = Field(None, description="Human-readable display name")
-  description: str | None = Field(None)
+  name: str | None = Field(default=None, description="Human-readable display name")
+  description: str | None = Field(default=None)
 
 
 class TraitAssignmentSpec(BaseModel):
@@ -162,7 +170,7 @@ class TraitAssignmentSpec(BaseModel):
   category: str = Field(..., description="Trait category")
   identifier: str = Field(..., description="Member identifier within the category")
   source: str = Field(
-    "fac-traits",
+    default="fac-traits",
     description=(
       "Provenance of the assignment — which seed/taxonomy declared the "
       "(element → trait) arc. Defaults to fac-traits since that's "
@@ -173,7 +181,7 @@ class TraitAssignmentSpec(BaseModel):
     ),
   )
   is_primary: bool = Field(
-    True,
+    default=True,
     description=(
       "Canonical row per (element, category). Most elements carry a "
       "single primary assignment per category; multi-valued axes "
@@ -181,7 +189,9 @@ class TraitAssignmentSpec(BaseModel):
       "on the first and false on alternates."
     ),
   )
-  confidence: float | None = Field(None, description="For AI-suggested assignments")
+  confidence: float | None = Field(
+    default=None, description="For AI-suggested assignments"
+  )
 
 
 class AssociationSpec(BaseModel):
@@ -197,9 +207,11 @@ class AssociationSpec(BaseModel):
     ),
   )
   arcrole: str = Field(..., description="Full XBRL arcrole URI")
-  role: str | None = Field(None, description="XBRL extended link role URI (structure)")
-  order: float | None = Field(None, description="Presentation order")
-  weight: float | None = Field(None, description="Calculation weight (+1/-1)")
+  role: str | None = Field(
+    default=None, description="XBRL extended link role URI (structure)"
+  )
+  order: float | None = Field(default=None, description="Presentation order")
+  weight: float | None = Field(default=None, description="Calculation weight (+1/-1)")
 
 
 class StructureSpec(BaseModel):
@@ -208,14 +220,14 @@ class StructureSpec(BaseModel):
   name: str = Field(..., description="Human-readable name")
   role_uri: str = Field(..., description="Full XBRL extended link role URI")
   block_type: str = Field(
-    "custom",
+    default="custom",
     description=(
       "balance_sheet | income_statement | cash_flow_statement | "
       "equity_statement | chart_of_accounts | coa_mapping | schedule | custom"
     ),
   )
   concept_arrangement: str | None = Field(
-    None,
+    default=None,
     description=(
       "The Concept Arrangement Pattern declared on this Disclosure. "
       "Drives the renderer's compilation strategy. Values:\n"
@@ -322,24 +334,25 @@ class RuleSpec(BaseModel):
     ),
   )
   rule_target: RuleTargetSpec | None = Field(
-    None,
+    default=None,
     description=(
       "Atom the rule is scoped to. Null = global rule that applies report-wide."
     ),
   )
   rule_variables: list[RuleVariableSpec] = Field(default_factory=list)
   rule_message: str | None = Field(
-    None,
+    default=None,
     description=(
       "Human-readable message emitted when the rule fails. Null for "
       "engine-only rules whose failure output is constructed elsewhere."
     ),
   )
   rule_severity: Literal["info", "warning", "error"] = Field(
-    "error", description="Failure severity when the rule does not evaluate true."
+    default="error",
+    description="Failure severity when the rule does not evaluate true.",
   )
   rule_origin: Literal["forked", "native"] = Field(
-    "native",
+    default="native",
     description=(
       "Provenance. 'forked' = transcribed from an upstream source "
       "(Seattle Method, etc). 'native' = authored in this seed or by a "
@@ -366,7 +379,7 @@ class TaxonomyPackage(BaseModel):
   rules: list[RuleSpec] = Field(default_factory=list)
 
   taxonomy_type: str = Field(
-    "reporting_standard",
+    default="reporting_standard",
     description=(
       "chart_of_accounts | reporting_standard | reporting_extension | "
       "custom_ontology | mapping | schedule | rules | "
@@ -380,11 +393,13 @@ class TaxonomyPackage(BaseModel):
       "verification-rule packs (rs-gaap-rules) are 'rules'."
     ),
   )
-  is_shared: bool = Field(True, description="Shared across tenants (library-origin)")
-  description: str | None = Field(None)
+  is_shared: bool = Field(
+    default=True, description="Shared across tenants (library-origin)"
+  )
+  description: str | None = Field(default=None)
 
   default_block_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Package-level default for ``StructureSpec.block_type`` when a "
       "structure has no explicit ``blockType`` and no role-uri "

@@ -5,9 +5,9 @@ from robosystems.models.api.views.fact_grid import Dimension
 
 class FactRecord(BaseModel):
   element_id: str = Field(..., description="Element qname (e.g., 'us-gaap:Assets')")
-  element_name: str | None = Field(None, description="Element local name")
+  element_name: str | None = Field(default=None, description="Element local name")
   period_start: str | None = Field(
-    None,
+    default=None,
     description=(
       "Period start date (YYYY-MM-DD); null for instant facts. A duration "
       "fact is identified by (start, end) — two facts for the same element "
@@ -15,25 +15,29 @@ class FactRecord(BaseModel):
       "year-to-date figure from the same 10-Q)."
     ),
   )
-  period_end: str | None = Field(None, description="Period end date (YYYY-MM-DD)")
+  period_end: str | None = Field(
+    default=None, description="Period end date (YYYY-MM-DD)"
+  )
   duration_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Period duration classification (e.g. 'quarterly', 'nine_months', "
       "'annual'); null for instant facts. Use with period_start to tell "
       "overlapping windows apart."
     ),
   )
-  value: float | None = Field(None, description="Numeric fact value")
-  unit: str | None = Field(None, description="Unit of measure (e.g., 'USD')")
+  value: float | None = Field(default=None, description="Numeric fact value")
+  unit: str | None = Field(default=None, description="Unit of measure (e.g., 'USD')")
   entity_ticker: str | None = Field(
-    None, description="Entity ticker; present only when an entity filter was applied"
+    default=None,
+    description="Entity ticker; present only when an entity filter was applied",
   )
   entity_name: str | None = Field(
-    None, description="Entity name; present only when an entity filter was applied"
+    default=None,
+    description="Entity name; present only when an entity filter was applied",
   )
   presentation: str | None = Field(
-    None,
+    default=None,
     description=(
       "'as_closed' when the value is the one the period's close stamped, kept "
       "as the month closed; null otherwise. A live read of the books "
@@ -42,7 +46,7 @@ class FactRecord(BaseModel):
     ),
   )
   stamped_at: str | None = Field(
-    None,
+    default=None,
     description="When the close stamped the value (ISO 8601); set with 'as_closed'.",
   )
 
@@ -62,29 +66,29 @@ class GraphFreshness(BaseModel):
     ),
   )
   stale_since: str | None = Field(
-    None,
+    default=None,
     description="When the graph first fell behind the books (ISO 8601); null when current.",
   )
   stale_reason: str | None = Field(
-    None,
+    default=None,
     description="The latest write that left the graph behind (e.g. 'period_closed').",
   )
   last_materialized_at: str | None = Field(
-    None, description="When the graph was last rebuilt (ISO 8601)."
+    default=None, description="When the graph was last rebuilt (ISO 8601)."
   )
 
 
 class ElementSummary(BaseModel):
   count: int = Field(..., description="Number of facts for this element")
   total: float | None = Field(
-    None,
+    default=None,
     description=(
       "Sum of values across the returned facts. Duration elements only — "
       "a balance summed across periods is not a balance, so instants omit it."
     ),
   )
   average: float | None = Field(
-    None,
+    default=None,
     description=(
       "Mean value across the returned facts. Duration elements only; "
       "omitted for instants."
@@ -101,8 +105,8 @@ class ViewMetadata(BaseModel):
     ..., description="Time to build view in milliseconds"
   )
   source: str = Field(..., description="Data source type")
-  period_start: str | None = Field(None, description="Period start date")
-  period_end: str | None = Field(None, description="Period end date")
+  period_start: str | None = Field(default=None, description="Period start date")
+  period_end: str | None = Field(default=None, description="Period end date")
   truncated: bool = Field(
     default=False,
     description=(
@@ -112,7 +116,7 @@ class ViewMetadata(BaseModel):
     ),
   )
   graph_freshness: GraphFreshness | None = Field(
-    None,
+    default=None,
     description=(
       "On a ledger's graph, whether the graph is current with the books; "
       "null on shared repositories, which are not rebuilt from a ledger."
@@ -137,7 +141,7 @@ class ViewResponse(BaseModel):
     default_factory=list, description="Deduplicated fact records"
   )
   summary: dict[str, ElementSummary] | None = Field(
-    None,
+    default=None,
     description=(
       "Per-element aggregates, only when include_summary=true. `total` and "
       "`average` span every returned period, so they are present for "

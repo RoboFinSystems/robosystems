@@ -23,12 +23,14 @@ class CheckoutResponse(BaseModel):
   """Response from checkout session creation."""
 
   checkout_url: str | None = Field(
-    None, description="URL to redirect user to for payment"
+    default=None, description="URL to redirect user to for payment"
   )
   session_id: str | None = Field(
-    None, description="Checkout session ID for status polling"
+    default=None, description="Checkout session ID for status polling"
   )
-  subscription_id: str | None = Field(None, description="Internal subscription ID")
+  subscription_id: str | None = Field(
+    default=None, description="Internal subscription ID"
+  )
   requires_checkout: bool = Field(
     default=True, description="Whether checkout is required"
   )
@@ -46,12 +48,12 @@ class CheckoutStatusResponse(BaseModel):
   )
   subscription_id: str = Field(..., description="Internal subscription ID")
   resource_id: str | None = Field(
-    None,
+    default=None,
     description="Resource ID (graph_id for both graphs and repositories) once provisioned. "
     "For repositories, this is the repository slug (e.g., 'sec')",
   )
   operation_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Always null. Webhook-driven provisioning passes no operation id "
       "(`_trigger_resource_provisioning` calls `run_graph_provisioning` with "
@@ -60,4 +62,6 @@ class CheckoutStatusResponse(BaseModel):
       "a published response shape; wiring it is a feature, not a fix."
     ),
   )
-  error: str | None = Field(None, description="Error message if checkout failed")
+  error: str | None = Field(
+    default=None, description="Error message if checkout failed"
+  )

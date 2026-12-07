@@ -39,9 +39,9 @@ class SchemaInstallRequest(BaseModel):
   """Request to install schema on existing database."""
 
   type: str = Field(..., description="Schema type (custom, ddl)")
-  ddl: str | None = Field(None, description="DDL commands to execute")
+  ddl: str | None = Field(default=None, description="DDL commands to execute")
   metadata: dict[str, Any] | None = Field(
-    None, description="Schema metadata (name, version, etc)"
+    default=None, description="Schema metadata (name, version, etc)"
   )
 
 
@@ -50,7 +50,9 @@ class SchemaInstallResponse(BaseModel):
 
   success: bool = Field(..., description="Whether schema was installed successfully")
   message: str = Field(..., description="Success or error message")
-  statements_executed: int = Field(0, description="Number of DDL statements executed")
+  statements_executed: int = Field(
+    default=0, description="Number of DDL statements executed"
+  )
 
 
 class SchemaAlterRequest(BaseModel):
@@ -59,9 +61,9 @@ class SchemaAlterRequest(BaseModel):
 
   action: Literal["add_property", "drop_property", "rename_property", "drop_table"]
   table_name: str = Field(..., pattern=r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
-  property_name: str | None = Field(None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
+  property_name: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
   property_type: Literal["STRING", "INT32", "INT64", "DOUBLE", "BOOLEAN"] | None = None
-  new_property_name: str | None = Field(None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
+  new_property_name: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
 
 
 class S3Destination(BaseModel):
@@ -131,10 +133,10 @@ class BackupResponse(BaseModel):
   database: str = Field(..., description="Database being backed up")
   backup_format: str = Field(..., description="Backup format requested")
   monitor_url: str | None = Field(
-    None, description="SSE endpoint URL for monitoring backup progress"
+    default=None, description="SSE endpoint URL for monitoring backup progress"
   )
   estimated_completion_time: str | None = Field(
-    None, description="Estimated completion time (ISO format)"
+    default=None, description="Estimated completion time (ISO format)"
   )
 
 
@@ -147,7 +149,7 @@ class DatabaseInfo(BaseModel):
   size_bytes: int = Field(..., description="Database size in bytes")
   read_only: bool = Field(..., description="Whether database is read-only")
   is_healthy: bool = Field(..., description="Database health status")
-  last_accessed: str | None = Field(None, description="Last access timestamp")
+  last_accessed: str | None = Field(default=None, description="Last access timestamp")
 
 
 class DatabaseCreateRequest(BaseModel):
@@ -165,11 +167,11 @@ class DatabaseCreateRequest(BaseModel):
     pattern=r"^(entity|shared|custom)$",
   )
   repository_name: str | None = Field(
-    None,
+    default=None,
     description="Repository name for shared schemas (e.g., 'sec', 'industry')",
   )
   custom_schema_ddl: str | None = Field(
-    None,
+    default=None,
     description="Custom DDL commands for custom schema type",
   )
   is_subgraph: bool = Field(
@@ -220,7 +222,7 @@ class RestoreResponse(BaseModel):
   message: str = Field(..., description="Restore initiation message")
   database: str = Field(..., description="Database being restored")
   monitor_url: str | None = Field(
-    None, description="SSE endpoint URL for monitoring restore progress"
+    default=None, description="SSE endpoint URL for monitoring restore progress"
   )
   system_backup_created: bool = Field(
     ..., description="Whether system backup was created"

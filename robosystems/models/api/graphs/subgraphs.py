@@ -39,7 +39,7 @@ class CreateSubgraphRequest(BaseModel):
   )
 
   description: str | None = Field(
-    None,
+    default=None,
     max_length=500,
     description="Optional description of the subgraph's purpose",
     examples=["Development environment for testing new features"],
@@ -52,7 +52,7 @@ class CreateSubgraphRequest(BaseModel):
   )
 
   subgraph_type: SubgraphType = Field(
-    SubgraphType.STATIC,
+    default=SubgraphType.STATIC,
     description=(
       "Type of subgraph: 'static' (parent's base + extensions), "
       "'knowledge' (knowledge-only schema), or 'empty' (bare database, "
@@ -61,13 +61,13 @@ class CreateSubgraphRequest(BaseModel):
   )
 
   metadata: dict[str, object] | None = Field(
-    None,
+    default=None,
     description="Additional metadata for the subgraph",
     examples=[{"environment": "development", "team": "engineering"}],
   )
 
   fork_parent: bool = Field(
-    False,
+    default=False,
     description="If true, copy all data from parent graph to create a 'fork'",
   )
 
@@ -110,7 +110,7 @@ class SubgraphResponse(BaseModel):
   )
 
   description: str | None = Field(
-    None, description="Description of the subgraph's purpose"
+    default=None, description="Description of the subgraph's purpose"
   )
 
   subgraph_type: SubgraphType = Field(..., description="Type of subgraph")
@@ -126,7 +126,7 @@ class SubgraphResponse(BaseModel):
   updated_at: datetime = Field(..., description="When the subgraph was last updated")
 
   size_bytes: int | None = Field(
-    None,
+    default=None,
     description=(
       "On-disk footprint in bytes — the database, its write-ahead log, and "
       "its vector index. Prefer this over size_mb at subgraph scale."
@@ -134,19 +134,23 @@ class SubgraphResponse(BaseModel):
   )
 
   size_mb: float | None = Field(
-    None, description="Size of the subgraph database in megabytes"
+    default=None, description="Size of the subgraph database in megabytes"
   )
 
-  node_count: int | None = Field(None, description="Number of nodes in the subgraph")
+  node_count: int | None = Field(
+    default=None, description="Number of nodes in the subgraph"
+  )
 
-  edge_count: int | None = Field(None, description="Number of edges in the subgraph")
+  edge_count: int | None = Field(
+    default=None, description="Number of edges in the subgraph"
+  )
 
   last_accessed: datetime | None = Field(
-    None, description="When the subgraph was last accessed"
+    default=None, description="When the subgraph was last accessed"
   )
 
   metadata: dict[str, object] | None = Field(
-    None, description="Additional metadata for the subgraph"
+    default=None, description="Additional metadata for the subgraph"
   )
 
 
@@ -168,7 +172,7 @@ class SubgraphSummary(BaseModel):
   status: str = Field(..., description="Current status", examples=["active"])
 
   size_bytes: int | None = Field(
-    None,
+    default=None,
     description=(
       "On-disk footprint in bytes — the database, its write-ahead log, and "
       "its vector index. Prefer this over size_mb at subgraph scale."
@@ -176,7 +180,7 @@ class SubgraphSummary(BaseModel):
   )
 
   size_mb: float | None = Field(
-    None,
+    default=None,
     description=(
       "Same footprint in megabytes. Derived from size_bytes; kept for "
       "callers that render MB directly."
@@ -185,7 +189,9 @@ class SubgraphSummary(BaseModel):
 
   created_at: datetime = Field(..., description="Creation timestamp")
 
-  last_accessed: datetime | None = Field(None, description="Last access timestamp")
+  last_accessed: datetime | None = Field(
+    default=None, description="Last access timestamp"
+  )
 
 
 class ListSubgraphsResponse(BaseModel):
@@ -211,15 +217,16 @@ class ListSubgraphsResponse(BaseModel):
   subgraph_count: int = Field(..., description="Total number of subgraphs", ge=0)
 
   max_subgraphs: int | None = Field(
-    None, description="Maximum allowed subgraphs for this tier (None = unlimited)"
+    default=None,
+    description="Maximum allowed subgraphs for this tier (None = unlimited)",
   )
 
   total_size_bytes: int | None = Field(
-    None, description="Combined on-disk footprint of all subgraphs in bytes"
+    default=None, description="Combined on-disk footprint of all subgraphs in bytes"
   )
 
   total_size_mb: float | None = Field(
-    None, description="Combined size of all subgraphs in megabytes"
+    default=None, description="Combined size of all subgraphs in megabytes"
   )
 
   subgraphs: list[SubgraphSummary] = Field(..., description="List of subgraphs")
@@ -229,13 +236,15 @@ class DeleteSubgraphRequest(BaseModel):
   """Request model for deleting a subgraph."""
 
   force: bool = Field(
-    False, description="Force deletion even if subgraph contains data"
+    default=False, description="Force deletion even if subgraph contains data"
   )
 
-  backup_first: bool = Field(True, description="Create a backup before deletion")
+  backup_first: bool = Field(
+    default=True, description="Create a backup before deletion"
+  )
 
   backup_location: str | None = Field(
-    None,
+    default=None,
     description="S3 location for backup (uses default if not specified)",
     examples=["s3://my-bucket/backups/"],
   )
@@ -250,12 +259,14 @@ class DeleteSubgraphResponse(BaseModel):
     ..., description="Deletion status", examples=["deleted", "deletion_scheduled"]
   )
 
-  backup_location: str | None = Field(None, description="Location of backup if created")
+  backup_location: str | None = Field(
+    default=None, description="Location of backup if created"
+  )
 
   deleted_at: datetime = Field(..., description="When deletion occurred")
 
   message: str | None = Field(
-    None, description="Additional information about the deletion"
+    default=None, description="Additional information about the deletion"
   )
 
 
@@ -269,7 +280,7 @@ class SubgraphAccessRequest(BaseModel):
   )
 
   subgraph_ids: list[str] | None = Field(
-    None, description="Specific subgraphs to grant access to (None = all)"
+    default=None, description="Specific subgraphs to grant access to (None = all)"
   )
 
 

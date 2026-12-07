@@ -31,7 +31,7 @@ class CreatePublishListRequest(BaseModel):
     description="Human-readable list name (must be unique per graph).",
   )
   description: str | None = Field(
-    None,
+    default=None,
     max_length=500,
     description="Free-form description shown to list owners.",
   )
@@ -55,12 +55,12 @@ class UpdatePublishListRequest(BaseModel):
   """
 
   name: str | None = Field(
-    None,
+    default=None,
     max_length=100,
     description="New list name. Omit to leave unchanged.",
   )
   description: str | None = Field(
-    None,
+    default=None,
     max_length=500,
     description="New description. Omit to leave unchanged.",
   )
@@ -114,10 +114,10 @@ class PublishListMemberResponse(BaseModel):
   id: str = Field(..., description="Membership row identifier (ULID).")
   target_graph_id: str = Field(..., description="Recipient graph ID.")
   target_graph_name: str | None = Field(
-    None, description="Display name of the recipient graph (if known)."
+    default=None, description="Display name of the recipient graph (if known)."
   )
   target_org_name: str | None = Field(
-    None,
+    default=None,
     description="Display name of the org that owns the recipient graph.",
   )
   added_by: str = Field(..., description="User ID that added this member.")
@@ -129,9 +129,9 @@ class PublishListResponse(BaseModel):
 
   id: str = Field(..., description="List identifier (ULID).")
   name: str = Field(..., description="Human-readable list name.")
-  description: str | None = Field(None, description="Free-form description.")
+  description: str | None = Field(default=None, description="Free-form description.")
   member_count: int = Field(
-    0, description="Number of recipient graphs currently on the list."
+    default=0, description="Number of recipient graphs currently on the list."
   )
   created_by: str = Field(..., description="User ID that created the list.")
   created_at: datetime = Field(..., description="When the list was created.")
