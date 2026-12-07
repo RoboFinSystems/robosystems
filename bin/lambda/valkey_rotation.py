@@ -201,7 +201,9 @@ def _connect(endpoint: str, port: int, auth_token: str) -> redis.Redis:
     port=port,
     password=auth_token,
     ssl=True,  # Use TLS for encrypted connections
-    ssl_cert_reqs=None,  # Don't verify certificates for ElastiCache
+    # Don't verify certificates for ElastiCache; the client reads None as
+    # "no verification", which its type stubs leave out.
+    ssl_cert_reqs=None,  # pyright: ignore[reportArgumentType]
     decode_responses=True,
     socket_connect_timeout=10,
     socket_timeout=10,

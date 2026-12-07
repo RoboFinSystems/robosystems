@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.collection import Collection
@@ -422,10 +422,10 @@ def _extract_associations(graph: Graph) -> list[AssociationSpec]:
     role = str(role_objs[0]) if role_objs else None
 
     weight_objs = list(graph.objects(subject, arc_weight_pred))
-    weight = float(weight_objs[0]) if weight_objs else None
+    weight = float(cast("Any", weight_objs[0])) if weight_objs else None
 
     order_objs = list(graph.objects(subject, arc_order_pred))
-    order = float(order_objs[0]) if order_objs else None
+    order = float(cast("Any", order_objs[0])) if order_objs else None
 
     associations.append(
       AssociationSpec(

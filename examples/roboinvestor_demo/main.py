@@ -302,7 +302,8 @@ def create_investor_graph() -> str:
   )
   request = CreateGraphRequest(
     metadata=metadata,
-    initial_entity={
+    # The client accepts a plain dict here and builds the model itself.
+    initial_entity={  # pyright: ignore[reportArgumentType]
       "name": portfolio_data.FUND_NAME,
       "uri": portfolio_data.FUND_URI,
       "entity_type": "partnership",

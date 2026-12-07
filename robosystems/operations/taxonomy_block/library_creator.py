@@ -20,7 +20,7 @@ from sqlalchemy import delete, exists, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from robosystems.db.results import rowcount
+from robosystems.db.results import core_table, rowcount
 from robosystems.logger import logger
 from robosystems.models.extensions import (
   Association,
@@ -168,7 +168,7 @@ def create_library_taxonomy_elements(
   taxonomy_id = _taxonomy_id(package.standard, package.version)
 
   session.execute(
-    pg_insert(Taxonomy.__table__)
+    pg_insert(core_table(Taxonomy))
     .values(
       id=taxonomy_id,
       name=package.name,
@@ -186,8 +186,8 @@ def create_library_taxonomy_elements(
     .on_conflict_do_update(
       index_elements=["id"],
       set_={
-        "taxonomy_type": pg_insert(Taxonomy.__table__).excluded.taxonomy_type,
-        "description": pg_insert(Taxonomy.__table__).excluded.description,
+        "taxonomy_type": pg_insert(core_table(Taxonomy)).excluded.taxonomy_type,
+        "description": pg_insert(core_table(Taxonomy)).excluded.description,
       },
     )
   )
@@ -201,7 +201,7 @@ def create_library_taxonomy_elements(
 
     elem_id = _element_id(element.namespace_uri, element.qname)
     session.execute(
-      pg_insert(Element.__table__)
+      pg_insert(core_table(Element))
       .values(
         id=elem_id,
         code=element.qname,
@@ -232,15 +232,15 @@ def create_library_taxonomy_elements(
       .on_conflict_do_update(
         index_elements=["id"],
         set_={
-          "balance_type": pg_insert(Element.__table__).excluded.balance_type,
-          "period_type": pg_insert(Element.__table__).excluded.period_type,
+          "balance_type": pg_insert(core_table(Element)).excluded.balance_type,
+          "period_type": pg_insert(core_table(Element)).excluded.period_type,
           "substitution_group": pg_insert(
-            Element.__table__
+            core_table(Element)
           ).excluded.substitution_group,
-          "is_abstract": pg_insert(Element.__table__).excluded.is_abstract,
-          "is_monetary": pg_insert(Element.__table__).excluded.is_monetary,
-          "element_type": pg_insert(Element.__table__).excluded.element_type,
-          "item_type": pg_insert(Element.__table__).excluded.item_type,
+          "is_abstract": pg_insert(core_table(Element)).excluded.is_abstract,
+          "is_monetary": pg_insert(core_table(Element)).excluded.is_monetary,
+          "element_type": pg_insert(core_table(Element)).excluded.element_type,
+          "item_type": pg_insert(core_table(Element)).excluded.item_type,
         },
       )
     )
@@ -248,7 +248,7 @@ def create_library_taxonomy_elements(
 
     for label in element.labels:
       session.execute(
-        pg_insert(ElementLabel.__table__)
+        pg_insert(core_table(ElementLabel))
         .values(
           id=_label_id(elem_id, label.role, label.language),
           element_id=elem_id,
@@ -263,7 +263,7 @@ def create_library_taxonomy_elements(
 
     for ref in element.references:
       session.execute(
-        pg_insert(ElementReference.__table__)
+        pg_insert(core_table(ElementReference))
         .values(
           id=_reference_id(elem_id, ref.citation),
           element_id=elem_id,
@@ -283,7 +283,7 @@ def create_library_taxonomy_elements(
   for structure in package.structures:
     struct_id = _structure_id(structure.role_uri)
     session.execute(
-      pg_insert(Structure.__table__)
+      pg_insert(core_table(Structure))
       .values(
         id=struct_id,
         name=structure.name,
@@ -302,7 +302,7 @@ def create_library_taxonomy_elements(
   default_role = _default_role_uri(package)
   default_struct_id = _structure_id(default_role)
   session.execute(
-    pg_insert(Structure.__table__)
+    pg_insert(core_table(Structure))
     .values(
       id=default_struct_id,
       name=f"{package.name} — default structure",
@@ -319,7 +319,7 @@ def create_library_taxonomy_elements(
   for trait in package.traits:
     trt_id = _trait_id(trait.category, trait.identifier, trait.source)
     session.execute(
-      pg_insert(Trait.__table__)
+      pg_insert(core_table(Trait))
       .values(
         id=trt_id,
         category=trait.category,
@@ -333,8 +333,8 @@ def create_library_taxonomy_elements(
       .on_conflict_do_update(
         index_elements=["id"],
         set_={
-          "name": pg_insert(Trait.__table__).excluded.name,
-          "description": pg_insert(Trait.__table__).excluded.description,
+          "name": pg_insert(core_table(Trait)).excluded.name,
+          "description": pg_insert(core_table(Trait)).excluded.description,
         },
       )
     )
@@ -553,12 +553,12 @@ def delete_library_arcs(session: Session, arc_ids: list[str]) -> int:
   if not arc_ids:
     return 0
   session.execute(
-    delete(AssociationClassification.__table__).where(
+    delete(core_table(AssociationClassification)).where(
       AssociationClassification.__table__.c.association_id.in_(arc_ids)
     )
   )
   result = session.execute(
-    delete(Association.__table__).where(
+    delete(core_table(Association)).where(
       Association.__table__.c.id.in_(arc_ids),
       Association.__table__.c.created_by == "library-seeder",
     )
@@ -604,7 +604,7 @@ def create_library_arcs(
   element_id_map = _bulk_resolve_element_ids(session, all_qnames)
 
   unresolved = plan.unresolved
-  assoc_insert = pg_insert(Association.__table__)
+  assoc_insert = pg_insert(core_table(Association))
   # The id excludes weight/order/arcrole, so edits to them update in
   # place. Keep in lockstep with ``writer._RESYNC_ASSOCIATION_CONFLICT``.
   assoc_upsert = assoc_insert.on_conflict_do_update(
@@ -663,7 +663,7 @@ def create_library_arcs(
       "" if len(unresolved) <= 5 else f" (+{len(unresolved) - 5} more)",
     )
 
-  trait_insert = pg_insert(ElementTrait.__table__)
+  trait_insert = pg_insert(core_table(ElementTrait))
   trait_upsert = trait_insert.on_conflict_do_update(
     index_elements=["element_id", "trait_id"],
     set_={
@@ -719,7 +719,7 @@ def create_library_arcs(
       skipped_label_qnames.append(la.element_qname)
       continue
     session.execute(
-      pg_insert(ElementLabel.__table__)
+      pg_insert(core_table(ElementLabel))
       .values(
         id=_label_id(elem_id, la.role, la.language),
         element_id=elem_id,
@@ -748,7 +748,7 @@ def create_library_arcs(
       skipped_ref_qnames.append(ra.element_qname)
       continue
     session.execute(
-      pg_insert(ElementReference.__table__)
+      pg_insert(core_table(ElementReference))
       .values(
         id=_reference_id(elem_id, ra.citation),
         element_id=elem_id,
@@ -833,7 +833,7 @@ def create_library_rules(
     variables_json = rule_variables_json(rule.rule_variables)
 
     session.execute(
-      pg_insert(Rule.__table__)
+      pg_insert(core_table(Rule))
       .values(
         id=rule_uuid,
         taxonomy_id=taxonomy_id,
@@ -854,10 +854,10 @@ def create_library_rules(
       .on_conflict_do_update(
         index_elements=["id"],
         set_={
-          "rule_expression": pg_insert(Rule.__table__).excluded.rule_expression,
-          "rule_message": pg_insert(Rule.__table__).excluded.rule_message,
-          "rule_severity": pg_insert(Rule.__table__).excluded.rule_severity,
-          "rule_variables": pg_insert(Rule.__table__).excluded.rule_variables,
+          "rule_expression": pg_insert(core_table(Rule)).excluded.rule_expression,
+          "rule_message": pg_insert(core_table(Rule)).excluded.rule_message,
+          "rule_severity": pg_insert(core_table(Rule)).excluded.rule_severity,
+          "rule_variables": pg_insert(core_table(Rule)).excluded.rule_variables,
         },
       )
     )

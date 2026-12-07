@@ -178,7 +178,7 @@ def save_graph_data(graph_id: str, credentials_path: Path):
 def create_custom_graph(
   base_url: str,
   api_key: str,
-  graph_name: str = None,
+  graph_name: str | None = None,
   reuse: bool = False,
   credentials_path: Path = DEFAULT_CREDENTIALS_FILE,
 ):

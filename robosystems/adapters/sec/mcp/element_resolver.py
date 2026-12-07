@@ -17,7 +17,7 @@ class _GraphClientLike(Protocol):
   graph_id: str
 
   async def execute_query(
-    self, query: str, parameters: dict[str, Any] | None = None
+    self, query: str, /, parameters: dict[str, Any] | None = None
   ) -> list[dict[str, Any]]: ...
 
 

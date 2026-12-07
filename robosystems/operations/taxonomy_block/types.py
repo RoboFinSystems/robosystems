@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel
 
@@ -66,16 +66,16 @@ class TaxonomyBlockRegistryEntry:
   delete_request_model: type[BaseModel]
   """Pydantic model for delete-envelope payload validation."""
 
-  dispatch_create: Callable[[Session, BaseModel, str], str]
+  dispatch_create: Callable[[Session, Any, str], str]
   """Handler that creates the taxonomy. Signature:
   ``(session, typed_payload, created_by) -> taxonomy_id``."""
 
-  dispatch_update: Callable[[Session, BaseModel, str], str]
+  dispatch_update: Callable[[Session, Any, str], str]
   """Handler that mutates the taxonomy. Signature:
   ``(session, typed_payload, updated_by) -> taxonomy_id``. Read-only
   block types raise :class:`NotImplementedError`."""
 
-  dispatch_delete: Callable[[Session, BaseModel, str], str | int]
+  dispatch_delete: Callable[[Session, Any, str], str | int]
   """Handler that deletes the taxonomy. Signature:
   ``(session, typed_payload, deleted_by) -> facts_deleted`` (int) or
   ``taxonomy_id`` (str) for handlers that don't report cascades. Read-

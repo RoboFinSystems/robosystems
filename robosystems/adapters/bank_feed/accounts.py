@@ -79,7 +79,9 @@ def build_chart_index(session: Session, entity_id: str | None = None) -> ChartIn
   return index
 
 
-def chart_indexes(session: Session, entity_ids: Iterable[str]) -> dict[str, ChartIndex]:
+def chart_indexes(
+  session: Session, entity_ids: Iterable[str | None]
+) -> dict[str, ChartIndex]:
   """One chart index per entity, for the suggestions on each entity's lines."""
   return {
     entity_id: build_chart_index(session, entity_id)

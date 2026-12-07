@@ -41,9 +41,11 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 from rdflib import RDF, RDFS, Dataset, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import DCTERMS, OWL, SKOS
+from rdflib.term import Node
 
 SCHEMA_VERSION = 1
 SITE = "https://robosystems.ai/"
@@ -205,7 +207,7 @@ def build_vocabulary(ontology_dir: Path, build: Build) -> None:
       if str(cls).startswith(VOCAB):
         used_by[str(cls)[len(VOCAB) :]].append(str(prop)[len(VOCAB) :])
 
-  for subject in sorted(set(graph.subjects(RDF.type, None))):
+  for subject in sorted(cast("set[URIRef]", set(graph.subjects(RDF.type, None)))):
     iri = str(subject)
     if not iri.startswith(VOCAB) or iri == f"{VOCAB}{VOCAB_VERSION}":
       continue
@@ -279,7 +281,7 @@ def _load(path: Path) -> Graph:
   return graph
 
 
-def _literal(graph: Graph, subject: URIRef, predicate: URIRef) -> object:
+def _literal(graph: Graph, subject: Node, predicate: URIRef) -> object:
   value = graph.value(subject, predicate)
   return value.toPython() if isinstance(value, Literal) else _text(value)
 
@@ -367,7 +369,7 @@ def build_notices(frameworks_dir: Path, build: Build, asset_base: str) -> None:
 def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
   build_notices(frameworks_dir, build, asset_base)
   union = Graph()
-  declared_in: dict[URIRef, str] = {}
+  declared_in: dict[Node, str] = {}
   for path in sorted(frameworks_dir.rglob("taxonomy.jsonld")):
     if path.relative_to(frameworks_dir).parts[0] in UNPUBLISHED_FRAMEWORKS:
       continue
@@ -402,7 +404,7 @@ def build_packages(frameworks_dir: Path, build: Build, asset_base: str) -> None:
 
   relations = _relations(union)
   by_namespace: dict[str, list[dict[str, object]]] = defaultdict(list)
-  for element in sorted(set(union.subjects(RDF.type, RS.Element))):
+  for element in sorted(cast("set[URIRef]", set(union.subjects(RDF.type, RS.Element)))):
     path = _site_path(str(element))
     if path is None:
       continue

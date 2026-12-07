@@ -149,7 +149,7 @@ class XBRLSchemaAdapter:
       f"(schema: {schema_name}) with {len(columns)} columns: {columns}"
     )
 
-    return pd.DataFrame(columns=columns)
+    return pd.DataFrame(columns=pd.Index(columns))
 
   def process_dataframe_for_schema(
     self, table_name: str, data_dict: dict[str, Any]

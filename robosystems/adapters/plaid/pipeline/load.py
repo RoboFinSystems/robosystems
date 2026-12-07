@@ -120,7 +120,7 @@ def load_sync(
   chart: ChartIndex,
   since: date | None = None,
   rekey_replaced: bool = False,
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
   charts_by_entity: dict[str, ChartIndex] | None = None,
 ) -> PlaidLoadReport:
   """``rekey_replaced`` is set on a replay (no cursor): only then does every
@@ -283,7 +283,7 @@ def apply_removed(
   graph_id: str,
   connection_id: str,
   created_by: str,
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
 ) -> set[str]:
   """Apply the bank's retractions; returns the ids of events deleted."""
   consumed: set[str] = set()
@@ -338,7 +338,7 @@ def apply_removed(
 
 
 def survivor_payload(
-  pair: Event, gone: list[str], account_entities: dict[str, str] | None = None
+  pair: Event, gone: list[str], account_entities: dict[str, str | None] | None = None
 ) -> dict[str, Any] | None:
   """The single-leg event for the leg a removal leaves behind, or ``None``
   when both legs are gone. It books to its own account's entity: a pair
@@ -739,7 +739,7 @@ def reconcile_pairs(
   item_id: str | None,
   report: PlaidLoadReport,
   consumed: set[str],
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
   charts_by_entity: dict[str, ChartIndex] | None = None,
 ) -> list[dict[str, Any]]:
   """Apply the batch's changes to legs already inside a pair.

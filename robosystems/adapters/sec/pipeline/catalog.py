@@ -530,7 +530,7 @@ def _read_table(
     except Exception as e:
       logger.warning(f"Failed to read parquet {key}: {e}")
   if not frames:
-    return pd.DataFrame(columns=[*columns, "partition"])
+    return pd.DataFrame(columns=pd.Index([*columns, "partition"]))
   return pd.concat(frames, ignore_index=True)
 
 
@@ -580,7 +580,7 @@ def _concat(frames: list[pd.DataFrame], columns: list[str]) -> pd.DataFrame:
   empty frame with the expected columns."""
   present = [f for f in frames if not f.empty]
   if not present:
-    return pd.DataFrame(columns=[*columns, "partition"])
+    return pd.DataFrame(columns=pd.Index([*columns, "partition"]))
   return pd.concat(present, ignore_index=True)
 
 
@@ -742,7 +742,7 @@ def sec_filing_catalog(
   if config.full_rebuild:
     touched = set(listed)
   else:
-    in_run = entities[entities["partition"].isin(run_partitions)]
+    in_run = entities[entities["partition"].isin(list(run_partitions))]
     touched = {c for c in (_text(v) for v in in_run["cik"]) if c} & set(listed)
     # A contested ticker's file is rewritten on every run: the other filer may
     # have written it last, and its holder may not file in this partition.

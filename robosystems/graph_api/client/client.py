@@ -1590,7 +1590,7 @@ class GraphClient(BaseGraphClient):
     only; use :meth:`execute_write` for DDL and writes. ``parameters`` are
     bound rather than interpolated.
     """
-    json_data = {"graph_id": graph_id, "sql": sql}
+    json_data: dict[str, Any] = {"graph_id": graph_id, "sql": sql}
     if parameters is not None:
       json_data["parameters"] = parameters
 
@@ -1617,7 +1617,7 @@ class GraphClient(BaseGraphClient):
     and the INSERT/DELETE upserts the materialization and ingestion pipelines
     depend on. Give DDL like CREATE TABLE AS SELECT a longer ``timeout``.
     """
-    json_data = {"graph_id": graph_id, "sql": sql}
+    json_data: dict[str, Any] = {"graph_id": graph_id, "sql": sql}
     if parameters is not None:
       json_data["parameters"] = parameters
 

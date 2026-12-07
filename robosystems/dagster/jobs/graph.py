@@ -289,7 +289,7 @@ def create_backup(
         "backup_id": MetadataValue.text(backup_id),
         "backup_type": MetadataValue.text(config.backup_type),
         "backup_format": MetadataValue.text(config.backup_format),
-        "s3_key": MetadataValue.text(backup_info.s3_key),
+        "s3_key": MetadataValue.text(backup_info.s3_key or ""),
         "original_size_bytes": MetadataValue.int(backup_info.original_size),
         "compressed_size_bytes": MetadataValue.int(backup_info.compressed_size),
         "compression_ratio": MetadataValue.float(backup_info.compression_ratio),

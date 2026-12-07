@@ -169,7 +169,10 @@ async def _import_instance(
   if not status.get("migration_pending"):
     # Still honor cleanup so a rerun removes leftover .pre-migration backups;
     # the endpoint no-ops when there is nothing to clean.
-    result = {"instance_id": instance_id, "status": "no_migration_pending"}
+    result: dict[str, Any] = {
+      "instance_id": instance_id,
+      "status": "no_migration_pending",
+    }
     if cleanup:
       result["cleanup"] = await client.migration_cleanup()
     return result

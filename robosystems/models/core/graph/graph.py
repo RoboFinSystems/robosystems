@@ -523,7 +523,7 @@ class Graph(Model):
     self,
     status: str,
     error_message: str | None = None,
-    session: Session = None,
+    session: Session | None = None,
   ) -> None:
     """Update a shared repository's sync status.
 

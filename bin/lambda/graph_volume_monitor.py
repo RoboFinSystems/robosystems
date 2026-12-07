@@ -895,7 +895,7 @@ def perform_volume_expansion(
 
 
 def wait_for_volume_modification(
-  volume_id: str, modification_id: str, max_wait_seconds: int = 300
+  volume_id: str, modification_id: str | None, max_wait_seconds: int = 300
 ) -> bool:
   """Wait for an EBS volume modification to finish.
 
@@ -1173,7 +1173,7 @@ def expand_volume_with_filesystem(event: dict) -> dict:
   new_size_gb = event.get("new_size_gb")
   instance_id = event.get("instance_id")
 
-  if not all([volume_id, new_size_gb]):
+  if not volume_id or not new_size_gb:
     return {"statusCode": 400, "error": "volume_id and new_size_gb required"}
 
   try:

@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date, datetime
 from enum import Enum
+from typing import cast
 
 import strawberry
 from sqlalchemy.orm import Session
@@ -367,7 +368,7 @@ class Agent:
       lei=row.lei,
       email=row.email,
       phone=row.phone,
-      address=row.address,
+      address=cast("JSON | None", row.address),
       source=row.source,
       external_id=row.external_id,
       is_active=row.is_active,
@@ -549,10 +550,10 @@ class EventBlock:
       source=row.source,
       external_id=row.external_id,
       external_url=row.external_url,
-      amount=row.amount,
+      amount=cast("BigInt | None", row.amount),
       currency=row.currency,
       description=row.description,
-      metadata=row.metadata,
+      metadata=cast("JSON", row.metadata),
       is_reconciling_item=row.is_reconciling_item,
       dimension_ids=list(row.dimension_ids),
       agent_id=row.agent_id,

@@ -627,7 +627,7 @@ class SSEEventStorage:
     events = []
     for raw_event in raw_events:
       try:
-        event_dict = json.loads(raw_event)
+        event_dict = json.loads(cast("str | bytes", raw_event))
         events.append(SSEEvent(**event_dict))
       except (json.JSONDecodeError, TypeError) as e:
         logger.warning(f"Failed to parse event for operation {operation_id}: {e}")

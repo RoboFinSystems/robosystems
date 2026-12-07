@@ -15,6 +15,7 @@ from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from robosystems.db.results import core_table
 from robosystems.logger import logger
 from robosystems.models.extensions import Entity
 from robosystems.operations.roboledger.entry_status import SUPERSEDED_ENTRY_STATUS
@@ -88,7 +89,7 @@ def ensure_entity_id(session: Session, entity_id: str | None = None) -> str:
   parent_id = f"entity_{graph_id}"
   # Two first writes can race here; either row is the same row.
   session.execute(
-    pg_insert(Entity.__table__)
+    pg_insert(core_table(Entity))
     .values(
       id=parent_id,
       name=graph_display_name(graph_id),

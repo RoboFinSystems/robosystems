@@ -248,7 +248,8 @@ def create_demo_graph(skeleton: bool = False, entity_type: str = "corporation") 
       metadata=metadata,
       # `name` + `uri` are required by InitialEntityData. QB CompanyInfo
       # overwrites these on first sync, so placeholders are fine.
-      initial_entity={
+      # The client accepts a plain dict here and builds the model itself.
+      initial_entity={  # pyright: ignore[reportArgumentType]
         "name": SKELETON_ENTITY_NAME,
         "uri": "https://example.com",
       },
@@ -271,7 +272,8 @@ def create_demo_graph(skeleton: bool = False, entity_type: str = "corporation") 
     )
     request = CreateGraphRequest(
       metadata=metadata,
-      initial_entity={
+      # The client accepts a plain dict here and builds the model itself.
+      initial_entity={  # pyright: ignore[reportArgumentType]
         "name": company_name,
         "uri": "https://cascadeadvisory.com",
         "entity_type": entity_type,

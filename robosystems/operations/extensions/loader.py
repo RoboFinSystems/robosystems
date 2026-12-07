@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from robosystems.db.results import core_table
 from robosystems.logger import logger
 from robosystems.operations.event_block.commands import fire_handler_on_commit
 from robosystems.operations.locking import ordered_lock_column
@@ -1011,7 +1012,7 @@ class OLTPLoader:
     from sqlalchemy.dialects.postgresql import insert as pg_insert
 
     stmt = (
-      pg_insert(ElementTrait.__table__)
+      pg_insert(core_table(ElementTrait))
       .values(
         [
           {
@@ -1899,7 +1900,7 @@ def _upsert_dimensions(session, rows: list[dict], *, source: str, now) -> int:
 
   # One row per key: Postgres refuses an upsert that names a key twice.
   by_key = {(str(r["dimension_type"]), str(r["value"])): r for r in rows}
-  table = Dimension.__table__
+  table = core_table(Dimension)
   stmt = pg_insert(table).values(
     [
       {

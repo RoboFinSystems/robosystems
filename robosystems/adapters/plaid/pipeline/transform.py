@@ -451,7 +451,7 @@ def transform(
   since: date | None = None,
   exclude: frozenset[str] = frozenset(),
   unpairable: frozenset[str] = frozenset(),
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
   charts_by_entity: dict[str, ChartIndex] | None = None,
 ) -> TransformResult:
   """Posted transactions → event payloads.
@@ -535,7 +535,7 @@ def leg_from_transaction(
   txn: dict[str, Any],
   accounts: dict[str, BankAccount],
   account_elements: dict[str, str],
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
 ) -> Leg:
   account_id = str(txn.get("account_id"))
   account = accounts.get(account_id)
@@ -560,7 +560,7 @@ def bank_event(
   *,
   connection_id: str,
   item_id: str | None,
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
   charts_by_entity: dict[str, ChartIndex] | None = None,
   own_accounts: dict[str, frozenset[str]] | None = None,
 ) -> tuple[dict[str, Any], str]:

@@ -3,7 +3,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, Protocol
 
 from dagster import (
   DefaultScheduleStatus,
@@ -32,8 +32,16 @@ BILLING_SCHEDULE_STATUS = (
 )
 
 
+class LogContext(Protocol):
+  """What a billing handler needs from its context: somewhere to log. A Dagster
+  op context has it, and so does the webhook route's stand-in."""
+
+  @property
+  def log(self) -> Any: ...
+
+
 async def _handle_checkout_completed(
-  session_data: dict, db_session: Any, context: OpExecutionContext
+  session_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle checkout.session.completed event."""
   from robosystems.models.core.billing import BillingCustomer, BillingSubscription
@@ -49,7 +57,7 @@ async def _handle_checkout_completed(
   )
 
   subscription = BillingSubscription.get_by_provider_subscription_id(
-    session_id, db_session
+    session_id or "", db_session
   )
 
   if not subscription and metadata.get("subscription_id"):
@@ -137,11 +145,11 @@ async def _handle_checkout_completed(
       customer.has_payment_method = True
       # Checkout saves the card on its own subscription; as the org's default
       # it also carries a trial running without one.
-      await asyncio.to_thread(
-        _ensure_default_payment_method,
-        customer.stripe_customer_id or customer_id,
-        context,
-      )
+      default_customer_id = customer.stripe_customer_id or customer_id
+      if default_customer_id:
+        await asyncio.to_thread(
+          _ensure_default_payment_method, default_customer_id, context
+        )
 
     if not customer.stripe_customer_id:
       customer.stripe_customer_id = customer_id
@@ -465,7 +473,7 @@ def _create_invoice_from_stripe(
 
 
 async def _handle_invoice_created(
-  invoice_data: dict, db_session: Any, context: OpExecutionContext
+  invoice_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle invoice.created event from Stripe."""
   subscription = _resolve_subscription(invoice_data, db_session, context)
@@ -473,7 +481,7 @@ async def _handle_invoice_created(
 
 
 async def _handle_payment_succeeded(
-  invoice_data: dict, db_session: Any, context: OpExecutionContext
+  invoice_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle invoice.payment_succeeded event.
 
@@ -492,7 +500,7 @@ async def _handle_payment_succeeded(
 
   subscription = _resolve_subscription(invoice_data, db_session, context)
 
-  customer = BillingCustomer.get_by_stripe_customer_id(customer_id, db_session)
+  customer = BillingCustomer.get_by_stripe_customer_id(customer_id or "", db_session)
 
   # Only money taken proves a card: a trial's $0 first invoice is paid too.
   if customer and int(invoice_data.get("amount_paid") or 0) > 0:
@@ -580,7 +588,7 @@ async def _handle_payment_succeeded(
 
 
 async def _handle_payment_failed(
-  invoice_data: dict, db_session: Any, context: OpExecutionContext
+  invoice_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle invoice.payment_failed event.
 
@@ -641,7 +649,7 @@ async def _handle_payment_failed(
 
 
 async def _handle_invoice_updated(
-  invoice_data: dict, db_session: Any, context: OpExecutionContext
+  invoice_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle invoice.updated event from Stripe."""
   from robosystems.models.core.billing import BillingInvoice
@@ -689,7 +697,7 @@ async def _handle_invoice_updated(
 
 
 async def _handle_invoice_voided(
-  invoice_data: dict, db_session: Any, context: OpExecutionContext
+  invoice_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle invoice.voided event from Stripe."""
   from robosystems.models.core.billing import BillingInvoice
@@ -712,7 +720,7 @@ async def _handle_invoice_voided(
 
 
 async def _handle_charge_refunded(
-  charge_data: dict, db_session: Any, context: OpExecutionContext
+  charge_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle charge.refunded: record the refund as a negative invoice line item."""
   from robosystems.models.core.billing import (
@@ -725,6 +733,9 @@ async def _handle_charge_refunded(
 
   provider = get_payment_provider("stripe")
   stripe_charge_id = charge_data.get("id")
+  if not stripe_charge_id:
+    context.log.warning("charge.refunded arrived without a charge id; ignored")
+    return
   stripe_invoice_id = charge_data.get("invoice")
   payment_intent_id = charge_data.get("payment_intent")
   if not stripe_invoice_id and payment_intent_id:
@@ -795,7 +806,7 @@ async def _handle_charge_refunded(
 async def _apply_subscription_updated(
   subscription_data: dict,
   db_session: Any,
-  context: OpExecutionContext,
+  context: LogContext,
   subscription: Any,
 ) -> None:
   """Handle customer.subscription.updated: portal cancel/reactivate and status sync."""
@@ -915,7 +926,7 @@ async def _apply_subscription_updated(
   if (
     subscription.status == "active"
     and new_status in ("past_due", "unpaid")
-    and not _stripe_still_says(subscription_data.get("id"), status, context)
+    and not _stripe_still_says(subscription_data.get("id"), status or "", context)
   ):
     db_session.commit()
     return
@@ -956,7 +967,7 @@ async def _apply_subscription_updated(
 async def _apply_subscription_deleted(
   subscription_data: dict,
   db_session: Any,
-  context: OpExecutionContext,
+  context: LogContext,
   subscription: Any,
 ) -> None:
   """Handle customer.subscription.deleted: the Stripe subscription fully terminated."""
@@ -1021,7 +1032,7 @@ def _left_for_invoice_billing(
 
 
 async def _handle_subscription_updated(
-  subscription_data: dict, db_session: Any, context: OpExecutionContext
+  subscription_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle customer.subscription.updated, then bring a repository grant
   into line with the resulting status."""
@@ -1050,7 +1061,7 @@ def _record_payment_method(subscription: Any, db_session: Any, context) -> None:
 
 
 async def _handle_subscription_deleted(
-  subscription_data: dict, db_session: Any, context: OpExecutionContext
+  subscription_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle customer.subscription.deleted, then bring a repository grant
   into line with the resulting status."""
@@ -1075,7 +1086,7 @@ def _reconcile_repository_grant(subscription: Any, db_session: Any) -> None:
 
 
 async def _handle_setup_intent_succeeded(
-  setup_intent_data: dict, db_session: Any, context: OpExecutionContext
+  setup_intent_data: dict, db_session: Any, context: LogContext
 ) -> None:
   """Handle setup_intent.succeeded: a payment method was added via the portal."""
   from robosystems.models.core.billing import (
@@ -1222,7 +1233,7 @@ def _record_provisioning_error(
 
 
 async def _trigger_resource_provisioning(
-  subscription: Any, db_session: Any, context: OpExecutionContext
+  subscription: Any, db_session: Any, context: LogContext
 ) -> None:
   """Provision the paid-for resource inline.
 

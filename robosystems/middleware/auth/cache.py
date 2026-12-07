@@ -337,12 +337,14 @@ class APIKeyCache:
         )
         raise
 
-  def _decrypt_cache_data(self, encrypted_data: str) -> dict[str, Any] | None:
+  def _decrypt_cache_data(self, encrypted_data: str | bytes) -> dict[str, Any] | None:
     """Decrypt cache data, returning None if it is unreadable, the wrong
     format version, or older than `MAX_CACHE_AGE_SECONDS`.
     """
     try:
-      encrypted_bytes = base64.urlsafe_b64decode(encrypted_data.encode())
+      encrypted_bytes = base64.urlsafe_b64decode(
+        encrypted_data if isinstance(encrypted_data, bytes) else encrypted_data.encode()
+      )
       decrypted = self.cipher.decrypt(encrypted_bytes)
       protected_data = json.loads(decrypted.decode())
 

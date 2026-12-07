@@ -29,7 +29,9 @@ def get_database_url():
   return database_url
 
 
-_request_scope = contextvars.ContextVar("db_request_scope", default=None)
+_request_scope: contextvars.ContextVar[object | None] = contextvars.ContextVar(
+  "db_request_scope", default=None
+)
 
 
 def activate_request_scope():

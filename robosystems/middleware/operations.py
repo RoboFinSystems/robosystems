@@ -838,14 +838,17 @@ async def execute_operation(
     and idempotency_cache is not None
   )
   cache = idempotency_cache if use_idempotency else None
+  # Both are set whenever `cache` is; the empty string never reaches a call.
+  idem_key = ctx.idempotency_key or ""
+  idem_fingerprint = ctx.body_fingerprint or ""
   if cache is not None:
     try:
       cached = await cache.get(
         ctx.user_id,
         ctx.graph_id,
         ctx.operation_name,
-        ctx.idempotency_key,
-        ctx.body_fingerprint,
+        idem_key,
+        idem_fingerprint,
       )
     except IdempotencyKeyConflictError as exc:
       log_operation_audit(
@@ -879,15 +882,15 @@ async def execute_operation(
       ctx.user_id,
       ctx.graph_id,
       ctx.operation_name,
-      ctx.idempotency_key,
-      ctx.body_fingerprint,
+      idem_key,
+      idem_fingerprint,
     ):
       raced = await cache.get(
         ctx.user_id,
         ctx.graph_id,
         ctx.operation_name,
-        ctx.idempotency_key,
-        ctx.body_fingerprint,
+        idem_key,
+        idem_fingerprint,
       )
       if raced is not None:
         raced = raced.model_copy(update={"idempotent_replay": True})
@@ -963,9 +966,9 @@ async def execute_operation(
           ctx.user_id,
           ctx.graph_id,
           ctx.operation_name,
-          ctx.idempotency_key,
+          idem_key,
           envelope,
-          ctx.body_fingerprint,
+          idem_fingerprint,
         )
       recorded = True
       log_operation_audit(
@@ -982,9 +985,7 @@ async def execute_operation(
       return envelope
     finally:
       if cache is not None and not recorded:
-        await cache.release(
-          ctx.user_id, ctx.graph_id, ctx.operation_name, ctx.idempotency_key
-        )
+        await cache.release(ctx.user_id, ctx.graph_id, ctx.operation_name, idem_key)
 
   # Shielded: the write commits in its thread regardless of the client, so
   # hook, cache and audit must finish too or a retry would re-execute it.

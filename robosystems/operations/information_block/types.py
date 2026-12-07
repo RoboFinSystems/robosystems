@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel
 
@@ -77,20 +77,20 @@ class BlockTypeRegistryEntry:
   on read) / derivative (atoms come from other blocks via rules).
   Shapes what the dispatcher does."""
 
-  dispatch_create: Callable[[Session, BaseModel, str], str]
+  dispatch_create: Callable[[Session, Any, str], str]
   """Handler that creates the block. Signature:
   ``(session, typed_payload, created_by) -> structure_id``.
   Typically delegates to an existing domain command (for Schedule,
   this delegates to ``cmd_create_schedule``)."""
 
-  dispatch_update: Callable[[Session, BaseModel, str], str]
+  dispatch_update: Callable[[Session, Any, str], str]
   """Handler that updates the block in place. Signature:
   ``(session, typed_payload, updated_by) -> structure_id``.
   Block types that don't support updates (library-seeded statement
   structures, e.g.) raise :class:`NotImplementedError` — the registrar
   translates this to HTTP 501."""
 
-  dispatch_delete: Callable[[Session, BaseModel, str], str]
+  dispatch_delete: Callable[[Session, Any, str], str]
   """Handler that deletes the block. Signature:
   ``(session, typed_payload, deleted_by) -> structure_id``.
   Returns the deleted structure_id for the response envelope. Block

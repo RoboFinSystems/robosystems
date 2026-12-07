@@ -450,10 +450,8 @@ class XBRLGraphProcessor:
                     disc_type, disc_conf = d_type, d_score
           canonical_types.append(disc_type)
           canonical_confidences.append(disc_conf)
-        elif all_embeddings[len(canonical_types)] is not None:
-          emb_type, emb_conf = enricher.match_structure_canonical(
-            all_embeddings[len(canonical_types)]
-          )
+        elif (embedding := all_embeddings[len(canonical_types)]) is not None:
+          emb_type, emb_conf = enricher.match_structure_canonical(embedding)
           canonical_types.append(emb_type)
           canonical_confidences.append(emb_conf if emb_type else None)
         else:
@@ -607,7 +605,7 @@ class XBRLGraphProcessor:
       if attr is None:
         logger.debug(f"Schema config declares no {spec.name} table, skipping")
         continue
-      setattr(self, attr, pd.DataFrame(rows, columns=list(spec.columns)))
+      setattr(self, attr, pd.DataFrame(rows, columns=pd.Index(list(spec.columns))))
 
     entities = tables.nodes["Entity"]
     reports = tables.nodes["Report"]

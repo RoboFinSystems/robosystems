@@ -244,8 +244,8 @@ async def release_memory(
 
   if request.target in ("duckdb", "both"):
     result = release_duckdb_memory(graph_id)
-    duckdb_connections_closed = result.get("connections_closed", 0)
-    duckdb_released = result.get("success", False)
+    duckdb_connections_closed = int(result.get("connections_closed", 0))
+    duckdb_released = bool(result.get("success", False))
     if duckdb_released:
       logger.info(
         f"DuckDB memory released: {duckdb_connections_closed} connections closed"
@@ -253,7 +253,7 @@ async def release_memory(
 
   if request.target in ("ladybug", "both"):
     result = release_ladybug_memory(graph_id, aggressive=request.aggressive)
-    ladybug_released = result.get("success", False)
+    ladybug_released = bool(result.get("success", False))
     if ladybug_released:
       logger.info(f"LadybugDB memory released (aggressive={request.aggressive})")
 

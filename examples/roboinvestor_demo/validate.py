@@ -176,7 +176,7 @@ def _validate_received(
     f"got {dry}",
   )
   result = package.get("result") or {}
-  report_id = result.get("report_id")
+  report_id = str(result.get("report_id") or "")
   if not checks.equal("package ingested", result.get("fact_count"), expected_facts):
     return
   checks.equal("its three sections loaded", result.get("section_count"), 3)
