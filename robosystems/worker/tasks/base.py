@@ -58,6 +58,12 @@ class BaseTask(ABC):
     # What landed before the task stopped; the consumer adds it to a failure.
     self.partial_result: dict[str, Any] = {}
 
+  def require_graph_id(self) -> str:
+    """The graph this task runs on, for a task that cannot run without one."""
+    if self.graph_id is None:
+      raise ValueError(f"{type(self).__name__} needs a graph id")
+    return self.graph_id
+
   @abstractmethod
   async def execute(self) -> dict[str, Any]:
     """Execute the task. Must return a result dict."""

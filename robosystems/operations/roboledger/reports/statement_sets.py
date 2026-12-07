@@ -254,7 +254,7 @@ def _build_structure_mapping(
   ).fetchall()
 
   for row in rows:
-    owner = owner_of.get(row.structure_id, row.structure_id)
+    owner = owner_of.get(row.structure_id) or row.structure_id
     owners = element_to_structures.setdefault(row.element_id, [])
     if owner not in owners:
       owners.append(owner)

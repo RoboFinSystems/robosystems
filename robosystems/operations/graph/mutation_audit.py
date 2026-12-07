@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime
+from typing import Any, cast
 
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
@@ -89,9 +90,10 @@ def list_mutation_audit(
       MutationAuditEntry(
         id=row.id,
         occurred_at=row.occurred_at,
-        surface=row.surface,
+        # str columns; the model validates them against its Literals.
+        surface=cast("Any", row.surface),
         operation_name=row.operation_name,
-        status=row.status,
+        status=cast("Any", row.status),
         error_code=row.error_code,
         duration_ms=row.duration_ms,
         user_id=row.user_id,

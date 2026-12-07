@@ -148,8 +148,7 @@ def _evaluate_rollup(rule: Any, bindings: dict[str, float | None]) -> Evaluation
       detail={"bindings": _serializable(bindings), "absent_children": defaulted},
     )
   bound: dict[str, float] = {
-    n: (float(bindings[n]) if bindings.get(n) is not None else 0.0)
-    for n in variable_names
+    n: (float(v) if (v := bindings.get(n)) is not None else 0.0) for n in variable_names
   }
   try:
     passed, residual = evaluate_equality(parsed, bound, tolerance=tolerance)

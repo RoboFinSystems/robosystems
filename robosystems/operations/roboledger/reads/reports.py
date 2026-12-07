@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -1712,7 +1712,7 @@ class _WorksheetEntity:
   ownership_pct: float | None
 
   @property
-  def kind(self) -> str:
+  def kind(self) -> Literal["adjustments", "member", "not_summed"]:
     if self.member.role == "consolidation":
       return "adjustments"
     return "member" if self.method == "full" else "not_summed"
@@ -2152,7 +2152,7 @@ def _row_sources(
   keep: list[int],
   sources: StatementSources,
   accounts: dict[str, tuple[str | None, str]],
-) -> tuple[str, list[list[StatementRowSource]]]:
+) -> tuple[Literal["accounts", "subtotal", "computed"], list[list[StatementRowSource]]]:
   """A row's origin and, per kept column, the accounts that sum to its
   figure. A column whose accounts miss the figure (a flow, a derivation
   sharing the concept) lists none rather than lines it did not sum."""

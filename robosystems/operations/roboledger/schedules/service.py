@@ -246,7 +246,7 @@ class ScheduleService:
       # a rebuild applies again.
       metadata["booked_through"] = booked_through.isoformat()
     if schedule_metadata:
-      metadata["schedule_metadata"] = {
+      detail: dict[str, object] = {
         "method": schedule_metadata.method,
         "original_amount": schedule_metadata.original_amount,
         "residual_value": schedule_metadata.residual_value,
@@ -260,8 +260,9 @@ class ScheduleService:
         ),
       }
       if schedule_metadata.loan_terms is not None:
-        metadata["schedule_metadata"]["loan_terms"] = schedule_metadata.loan_terms
-        metadata["schedule_metadata"]["periodic_columns"] = loan_columns
+        detail["loan_terms"] = schedule_metadata.loan_terms
+        detail["periodic_columns"] = loan_columns
+      metadata["schedule_metadata"] = detail
 
     # artifact_mechanics is what the envelope builder reads; metadata_ stays
     # populated for rows without it. periods_with_entries is read-time only
@@ -2111,10 +2112,10 @@ def planned_lines(
   terms = sm.get("loan_terms") or {}
   current_id = terms.get("current_portion_element_id")
   reclass = reclass_cents(columns, period_index) if current_id else 0
-  if reclass > 0:
+  if current_id and reclass > 0:
     lines.append((terms["note_element_id"], reclass, 0))
     lines.append((current_id, 0, reclass))
-  elif reclass < 0:
+  elif current_id and reclass < 0:
     lines.append((current_id, -reclass, 0))
     lines.append((terms["note_element_id"], 0, -reclass))
   return lines

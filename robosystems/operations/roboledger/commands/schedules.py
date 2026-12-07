@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import Select, bindparam, func, or_, select, text
 from sqlalchemy.orm import Session
@@ -1625,7 +1626,8 @@ def _roll_forward(
     )
   }
 
-  def _scope(p_end: date) -> str:
+  def _scope(p_end: date) -> Any:
+    # A str column; the row model validates it against its Literal.
     return scope_by_end.get(p_end, "in_scope")
 
   columns = stored.get("periodic_columns")

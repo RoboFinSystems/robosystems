@@ -99,7 +99,7 @@ class MemoryService:
       return None
 
     fields = request.model_fields_set
-    text = request.text if "text" in fields else existing.get("text") or ""
+    text = request.text if request.text is not None else existing.get("text") or ""
     memory_type = (
       request.memory_type if "memory_type" in fields else existing.get("memory_type")
     )

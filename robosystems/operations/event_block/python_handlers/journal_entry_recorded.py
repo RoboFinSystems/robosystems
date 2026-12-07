@@ -325,6 +325,16 @@ def _dispatch_flat(
   metadata: JournalEntryRecordedMetadata,
   created_by: str,
 ) -> HandlerResult:
+  if (
+    metadata.posting_date is None
+    or metadata.memo is None
+    or metadata.line_items is None
+  ):
+    # The metadata model's own validator rules this out for the flat shape.
+    raise ValueError(
+      "Flat-shape journal_entry_recorded metadata requires posting_date, "
+      "memo and line_items."
+    )
   body = CreateJournalEntryRequest(
     posting_date=metadata.posting_date,
     memo=metadata.memo,

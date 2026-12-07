@@ -33,7 +33,7 @@ class OperatorWorkerTask(BaseTask):
     return await run_operator_worker(
       operator=operator,
       task_id=self.task_id,
-      graph_id=self.graph_id,
+      graph_id=self.require_graph_id(),
       user_id=self.user_id,
       params=self.params,
       manager=self.manager,

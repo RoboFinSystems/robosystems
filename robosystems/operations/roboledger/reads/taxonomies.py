@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 
 from sqlalchemy import false, func, or_, select, text
@@ -466,7 +467,7 @@ _CONTRA_ASSET = "contraAsset"
 
 def _gross_sibling_targets(
   session: Session,
-  chart: list[Element],
+  chart: Sequence[Element],
   contras: list[Element],
   mapping_arcs: list,
 ) -> dict[str, SuggestedTarget]:
@@ -1047,7 +1048,7 @@ def is_target_reachable(
 
 def check_mapping_reachability(
   session: Session,
-  mapping_assocs: list[Association],
+  mapping_assocs: Sequence[Association],
 ) -> list[UnreachableMapping]:
   """The mapping associations whose targets don't reach a root."""
   if not mapping_assocs:

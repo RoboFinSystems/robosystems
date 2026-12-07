@@ -74,6 +74,17 @@ class TestQuickBooksOAuthProvider:
     assert provider.get_additional_auth_params() == {"access_type": "offline"}
 
   @patch(f"{MODULE}.env")
+  def test_refresh_params_come_from_the_protocol(self, mock_env):
+    """The shared handler calls this hook on every token refresh."""
+    mock_env.INTUIT_ENVIRONMENT = "sandbox"
+
+    from robosystems.operations.providers.quickbooks_provider import (
+      QuickBooksOAuthProvider,
+    )
+
+    assert QuickBooksOAuthProvider().get_refresh_params() == {}
+
+  @patch(f"{MODULE}.env")
   def test_extract_provider_data(self, mock_env):
     mock_env.INTUIT_ENVIRONMENT = "sandbox"
     mock_env.INTUIT_CLIENT_ID = "id"

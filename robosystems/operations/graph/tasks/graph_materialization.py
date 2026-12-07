@@ -49,7 +49,7 @@ class GraphMaterializationTask(BaseTask):
     copy = asyncio.create_task(
       materialize_graph_directly(
         db=db,
-        graph_id=self.graph_id,
+        graph_id=self.require_graph_id(),
         force=force,
         rebuild=rebuild,
         materialize_embeddings=materialize_embeddings,

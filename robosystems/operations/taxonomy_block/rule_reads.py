@@ -7,7 +7,7 @@ attach them to.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -21,7 +21,7 @@ def project_rules(
   taxonomy_id: str,
   element_ids: Iterable[str],
   structure_ids: Iterable[str],
-  qname_by_element_id: dict[str, str],
+  qname_by_element_id: Mapping[str, str | None],
 ) -> list[TaxonomyBlockRule]:
   """Fetch and project rules scoped to this taxonomy; element targets are
   projected as qnames via ``qname_by_element_id``."""
@@ -43,7 +43,9 @@ def project_rules(
   return [_rule_to_lite(rule, qname_by_element_id) for rule in rows]
 
 
-def _rule_to_lite(rule: Rule, qname_by_element_id: dict[str, str]) -> TaxonomyBlockRule:
+def _rule_to_lite(
+  rule: Rule, qname_by_element_id: Mapping[str, str | None]
+) -> TaxonomyBlockRule:
   """Project one Rule row onto :class:`TaxonomyBlockRule`."""
   target_ref: str | None = None
   if rule.target_kind == "structure" and rule.target_structure_id is not None:

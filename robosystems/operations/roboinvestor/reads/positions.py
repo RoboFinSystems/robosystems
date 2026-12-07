@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -46,7 +48,9 @@ def position_to_response(
   )
 
 
-def enrich_positions(session: Session, rows: list[Position]) -> list[PositionResponse]:
+def enrich_positions(
+  session: Session, rows: Sequence[Position]
+) -> list[PositionResponse]:
   """Batch-load security and entity names for a list of positions."""
   security_ids = {r.security_id for r in rows}
   sec_map: dict[str, Security] = {}
@@ -74,7 +78,7 @@ def enrich_positions(session: Session, rows: list[Position]) -> list[PositionRes
       position_to_response(
         r,
         security_name=sec.name if sec else None,
-        entity_name=entity_map.get(sec.entity_id) if sec else None,
+        entity_name=entity_map.get(sec.entity_id) if sec and sec.entity_id else None,
       )
     )
   return results

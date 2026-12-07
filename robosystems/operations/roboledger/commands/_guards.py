@@ -342,7 +342,7 @@ def _accounts_outside_entity_chart(
 
 def assert_accounts_postable(
   session: Session,
-  element_ids: Iterable[str],
+  element_ids: Iterable[str | None],
   *,
   source: str | None = None,
   entity_id: str | None = None,

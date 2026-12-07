@@ -35,6 +35,7 @@ from robosystems.operations.information_block.envelope import (
 )
 from robosystems.operations.information_block.rules.expressions import (
   InvalidRuleExpression,
+  ParsedExpression,
   desugar_aggregates,
   desugar_priors,
   evaluate_derivation,
@@ -145,7 +146,7 @@ class _SolvableRule:
   lever_qname: str
   target_element_id: str
   lever_name: str
-  parsed: object
+  parsed: ParsedExpression
   #: operand variable name → element id (same-month binding)
   operand_element_ids: dict[str, str]
   #: synthesized ``__prior_*`` name → element id (previous-month binding)
@@ -366,6 +367,8 @@ def _actual_monthly_values(
       .all()
     )
     for fact in rows:
+      if fact.value is None:
+        continue
       month = month_by_set[fact.fact_set_id]
       by_month.setdefault(month, {})[fact.element_id] = float(fact.value)
 

@@ -92,7 +92,10 @@ def list_securities(
 
   return SecurityListResponse(
     securities=[
-      security_to_response(r, entity_name=entity_map.get(r.entity_id)) for r in rows
+      security_to_response(
+        r, entity_name=entity_map.get(r.entity_id) if r.entity_id else None
+      )
+      for r in rows
     ],
     pagination=create_pagination_info(total, limit, offset),
   )
