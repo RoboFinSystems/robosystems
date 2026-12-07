@@ -267,6 +267,19 @@ class AdvancedAuthProtection:
       block_expires=None,
     )
 
+  @staticmethod
+  def blocked_message(seconds: int | None) -> str:
+    """The refusal a blocked address reads: how long is left, in minutes.
+
+    Someone who does not know the block is timed keeps trying, and each wrong
+    password extends it.
+    """
+    if not seconds or seconds <= 0:
+      return "Too many failed attempts. Please try again later."
+    minutes = max(1, -(-seconds // 60))
+    unit = "minute" if minutes == 1 else "minutes"
+    return f"Too many failed attempts. Try again in about {minutes} {unit}."
+
   @classmethod
   def check_ip_blocked(cls, ip_address: str) -> tuple[bool, int | None]:
     """Return ``(is_blocked, seconds_until_unblock)``."""

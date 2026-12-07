@@ -383,8 +383,13 @@ BURST_LIMITS: dict[str, int] = {
   "auth_window": 300,
   "login_attempts": 5,
   "login_window": 300,
-  "register_attempts": 3,
+  # Every submitted form counts, rejected ones included, so the budget has to
+  # leave a person room to correct a form; CAPTCHA is the gate against bots.
+  "register_attempts": 10,
   "register_window": 3600,
+  # The sign-up form checks the password as it is typed.
+  "password_check_attempts": 60,
+  "password_check_window": 300,
   "jwt_refresh": 20,  # per minute; deliberately stricter than sensitive_auth
   "sensitive_auth": 60,
   "auth_status": 600,  # 10/second — polled by the login screen

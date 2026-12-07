@@ -212,7 +212,7 @@ Live compliance posture and audit artifacts are published in the [RoboSystems Tr
 - Per-endpoint category limits (22 categories: auth, graph_read, graph_write, etc.)
 - User identification: API key (SHA256 hash) > JWT (user_id) > IP (fallback)
 - Response headers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Tier`, `X-RateLimit-Category`; a 429 additionally carries `X-RateLimit-Reset` and `Retry-After`
-- Sensitive auth endpoints: login (5/5min) and register (3/hour), keyed by client IP; JWT refresh (20/min), keyed by the caller's identity while its token still parses and by client IP once it does not
+- Sensitive auth endpoints: login (5/5min) and register (10/hour), keyed by client IP; JWT refresh (20/min), keyed by the caller's identity while its token still parses and by client IP once it does not
 - Auth endpoints fail closed: if the limiter backend is unavailable, login and registration are denied rather than left unprotected
 - MCP OAuth endpoints carry their own categories (`oauth_authorize` 120/min, `oauth_consent` 120/min, `oauth_token` 300/min, `oauth_register` 50/min); anonymous callers get one tenth of each limit per IP, and dynamic registration is additionally capped at 50 per IP per day
 

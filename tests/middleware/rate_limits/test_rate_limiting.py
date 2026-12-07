@@ -311,6 +311,40 @@ class TestAuthRateLimitDependency:
       mock_cache.check_rate_limit.return_value = (True, 8)
       auth_rate_limit_dependency(request)
 
+  def test_password_check_has_a_typing_sized_budget(self):
+    from robosystems.config.rate_limits import BURST_LIMITS
+    from robosystems.middleware.rate_limits.rate_limiting import (
+      auth_rate_limit_dependency,
+    )
+
+    with patch(f"{MODULE}.rate_limit_cache") as mock_cache:
+      mock_cache.check_rate_limit.return_value = (True, 1)
+      auth_rate_limit_dependency(_make_request(path="/v1/auth/password/check"))
+      _, limit, window = mock_cache.check_rate_limit.call_args.args[:3]
+    assert limit == BURST_LIMITS["password_check_attempts"]
+    assert window == BURST_LIMITS["password_check_window"]
+    assert limit > BURST_LIMITS["auth_attempts"]
+
+  @pytest.mark.parametrize(
+    "path,suspicious",
+    [("/v1/auth/password/check", False), ("/v1/auth/register", True)],
+  )
+  def test_only_credential_routes_audit_a_refusal_as_suspicious(self, path, suspicious):
+    from robosystems.middleware.rate_limits.rate_limiting import (
+      auth_rate_limit_dependency,
+    )
+
+    with (
+      patch(f"{MODULE}.rate_limit_cache") as mock_cache,
+      patch(f"{MODULE}.SecurityAuditLogger") as audit,
+    ):
+      mock_cache.check_rate_limit.return_value = (False, 0)
+      with pytest.raises(HTTPException) as exc_info:
+        auth_rate_limit_dependency(_make_request(path=path))
+    assert exc_info.value.status_code == 429
+    assert audit.log_rate_limit_exceeded.called
+    assert audit.log_security_event.called is suspicious
+
   def test_password_checks_do_not_spend_the_register_budget(self):
     """The sign-up page checks the password as it is typed, then registers."""
     from robosystems.middleware.rate_limits.rate_limiting import (
@@ -338,7 +372,8 @@ class TestAuthRateLimitDependency:
     [
       ("/v1/auth/login", "login"),
       ("/v1/auth/register", "register"),
-      ("/v1/auth/password/check", "auth"),
+      ("/v1/auth/password/check", "password_check"),
+      ("/v1/auth/password/reset", "auth"),
     ],
   )
   def test_each_bucket_has_its_own_counter(self, path, bucket):

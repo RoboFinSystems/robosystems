@@ -139,12 +139,21 @@ def _resolve_mfa_principal(
 
 
 def _apply_login_preamble(
-  fastapi_request: Request, response: Response, endpoint: str
+  fastapi_request: Request,
+  response: Response,
+  endpoint: str,
+  *,
+  enforce_ip_block: bool = True,
 ) -> tuple[str | None, str | None]:
-  """The login endpoint's IP block / progressive delay gate, shared here."""
+  """The login endpoint's IP block / progressive delay gate, shared here.
+
+  ``enforce_ip_block=False`` only reads the caller's address and agent. It is
+  for a passkey assertion, which cannot be guessed: refusing it for the
+  address's failed passwords locks out the one credential that would work.
+  """
   client_ip = fastapi_request.client.host if fastapi_request.client else None
   user_agent = fastapi_request.headers.get("user-agent")
-  if client_ip:
+  if client_ip and enforce_ip_block:
     is_blocked, block_time = AdvancedAuthProtection.check_ip_blocked(client_ip)
     if is_blocked:
       SecurityAuditLogger.log_security_event(
@@ -160,7 +169,7 @@ def _apply_login_preamble(
         response.headers[header] = value
       raise HTTPException(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-        detail="Too many failed attempts. Please try again later.",
+        detail=AdvancedAuthProtection.blocked_message(block_time),
         headers=security_headers,
       )
     delay = AdvancedAuthProtection.get_progressive_delay(client_ip)

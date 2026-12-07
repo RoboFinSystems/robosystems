@@ -453,6 +453,15 @@ def create_app() -> FastAPI:
       msg = err.get("msg", "validation error")
       parts.append(f"{loc}: {msg}" if loc else msg)
     detail = "; ".join(parts) or "Request validation failed"
+    # Field and error type only: the message and the input can carry what the
+    # caller typed, and a refused form is otherwise unreadable in the logs.
+    fields = ", ".join(
+      f"{'.'.join(str(p) for p in err.get('loc', []))}: {err.get('type', 'error')}"
+      for err in exc.errors()
+    )
+    logger.info(
+      f"Request validation failed on {request.method} {request.url.path}: {fields}"
+    )
     # SCIM clients parse only the RFC 7644 error envelope, and the RFC maps
     # malformed requests to 400 invalidValue, not FastAPI's 422 shape.
     if request.url.path.startswith("/scim/v2"):
