@@ -12,17 +12,17 @@ class BackupCreateRequest(BaseModel):
   model_config = ConfigDict(extra="forbid")
 
   backup_format: str = Field(
-    "full_dump",
+    default="full_dump",
     description="Backup format - only 'full_dump' is supported (complete .lbdb database file)",
     pattern="^full_dump$",  # Only allow full_dump
   )
   backup_type: str = Field(
-    "full",
+    default="full",
     description="Backup type - only 'full' is supported",
     pattern="^full$",  # Only allow full backups
   )
   retention_days: int = Field(
-    30,
+    default=30,
     ge=1,
     le=90,
     description=(
@@ -32,10 +32,10 @@ class BackupCreateRequest(BaseModel):
     ),
   )
   compression: bool = Field(
-    True, description="Enable compression (always enabled for optimal storage)"
+    default=True, description="Enable compression (always enabled for optimal storage)"
   )
   schedule: str | None = Field(
-    None, description="Optional cron schedule for automated backups"
+    default=None, description="Optional cron schedule for automated backups"
   )
 
   @field_validator("compression")
@@ -55,7 +55,7 @@ class BackupResponse(BaseModel):
   backup_format: str
   backup_type: str
   initiated_by: str = Field(
-    "user",
+    default="user",
     description=(
       "Who started this backup. 'user' is one you requested and it counts "
       "against the tier's daily backup limit; 'scheduled' is taken nightly on "
@@ -64,7 +64,7 @@ class BackupResponse(BaseModel):
     ),
   )
   memory_included: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Whether the archive carries this graph's semantic memory store. Null "
       "for backups taken before memory was included, which make no claim "
@@ -82,7 +82,7 @@ class BackupResponse(BaseModel):
   backup_duration_seconds: float
   compression_enabled: bool
   download_extension: str | None = Field(
-    None,
+    default=None,
     description=(
       "Extension the download will carry, and therefore how to unpack it: "
       "'.lbdb.zip' is a ZIP holding the LadybugDB database file, '.lbdb.zst' "
@@ -111,10 +111,10 @@ class BackupListResponse(BaseModel):
   total_count: int
   graph_id: str
   is_shared_repository: bool = Field(
-    False, description="Whether this is a shared repository (limits apply)"
+    default=False, description="Whether this is a shared repository (limits apply)"
   )
   download_quota: DownloadQuota | None = Field(
-    None, description="Download quota for shared repositories"
+    default=None, description="Download quota for shared repositories"
   )
 
 
@@ -139,7 +139,7 @@ class BackupExportRequest(BaseModel):
 
   backup_id: str = Field(..., description="ID of backup to export")
   export_format: str = Field(
-    "original",
+    default="original",
     description="Export format - only 'original' is supported (compressed .lbdb file)",
     pattern="^original$",  # Only allow original format
   )
@@ -149,10 +149,11 @@ class BackupRestoreRequest(BaseModel):
   """Request model for restoring from a backup."""
 
   create_system_backup: bool = Field(
-    True, description="Create a system backup of existing database before restore"
+    default=True,
+    description="Create a system backup of existing database before restore",
   )
   verify_after_restore: bool = Field(
-    True, description="Verify database integrity after restore"
+    default=True, description="Verify database integrity after restore"
   )
 
 

@@ -71,12 +71,12 @@ def _to_resource(user: User) -> ScimUserResource:
   modified = user.updated_at.isoformat() if user.updated_at else None
   return ScimUserResource(
     id=str(user.id),
-    external_id=user.external_id,
-    user_name=user.email,
+    externalId=user.external_id,
+    userName=user.email,
     name=ScimName(formatted=user.name),
     emails=[ScimEmail(value=user.email, primary=True)],
     active=bool(user.is_active),
-    meta=ScimMeta(location=location, created=created, last_modified=modified),
+    meta=ScimMeta(location=location, created=created, lastModified=modified),
   )
 
 
@@ -180,19 +180,17 @@ async def list_users(
       match = _USERNAME_EQ.match(filter)
       if not match:
         # Unsupported filter → empty result, never an error.
-        return ScimListResponse(
-          total_results=0, start_index=startIndex, items_per_page=0
-        )
+        return ScimListResponse(totalResults=0, startIndex=startIndex, itemsPerPage=0)
       base = base.filter(User.email == match.group("value").lower())
 
     total = base.count()
     rows = base.order_by(User.created_at).offset(startIndex - 1).limit(count).all()
     resources = [_to_resource(u) for u in rows]
     return ScimListResponse(
-      total_results=total,
-      start_index=startIndex,
-      items_per_page=len(resources),
-      resources=resources,
+      totalResults=total,
+      startIndex=startIndex,
+      itemsPerPage=len(resources),
+      Resources=resources,
     )
   finally:
     session.close()

@@ -25,16 +25,16 @@ class PortfolioResponse(BaseModel):
 
   id: str = Field(..., description="Portfolio ID (`port_*` ULID).")
   name: str = Field(..., description="Display name.")
-  description: str | None = Field(None, description="Free-text description.")
+  description: str | None = Field(default=None, description="Free-text description.")
   strategy: str | None = Field(
-    None,
+    default=None,
     description=(
       "Free-text strategy classification (e.g. `value`, `growth`, "
       "`income`). Open vocabulary."
     ),
   )
   inception_date: date | None = Field(
-    None,
+    default=None,
     description="Date the portfolio was established (YYYY-MM-DD).",
   )
   base_currency: str = Field(
@@ -106,14 +106,14 @@ class CreateSecurityRequest(BaseModel):
   )
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "ID of the issuing entity. Optional only if `source_graph_id` "
       "is set (pre-association before the entity is finalized)."
     ),
   )
   source_graph_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Optional pre-association to a tenant company graph. Lets you "
       "mint securities for an entity that hasn't been promoted to a "
@@ -139,7 +139,7 @@ class CreateSecurityRequest(BaseModel):
     ),
   )
   security_subtype: str | None = Field(
-    None,
+    default=None,
     description=(
       "Free-text refinement of `security_type` (e.g. `class_a`, "
       "`series_a`, `series_seed`). No vocabulary enforcement."
@@ -157,7 +157,7 @@ class CreateSecurityRequest(BaseModel):
     ),
   )
   authorized_shares: int | None = Field(
-    None,
+    default=None,
     description=(
       "Total shares the issuer is authorized to issue for this class. "
       "`null` for instruments where shares aren't a meaningful unit "
@@ -165,7 +165,7 @@ class CreateSecurityRequest(BaseModel):
     ),
   )
   outstanding_shares: int | None = Field(
-    None,
+    default=None,
     description=(
       "Shares currently issued and outstanding. Should be "
       "≤ `authorized_shares` when both are set."
@@ -177,19 +177,19 @@ class UpdateSecurityRequest(BaseModel):
   """Patchable security fields. Unset fields are left unchanged."""
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description="Reassign to a different issuing entity. Unset = unchanged.",
   )
   source_graph_id: str | None = Field(
-    None,
+    default=None,
     description="Update the pre-association tenant graph. Unset = unchanged.",
   )
   name: str | None = Field(
-    None,
+    default=None,
     description="New display name. Unset = unchanged.",
   )
   security_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "New instrument family. Unset = unchanged. Reclassifying a "
       "security may invalidate existing `terms` shape; the operation "
@@ -197,29 +197,29 @@ class UpdateSecurityRequest(BaseModel):
     ),
   )
   security_subtype: str | None = Field(
-    None,
+    default=None,
     description="New subtype refinement. Unset = unchanged.",
   )
   terms: dict | None = Field(
-    None,
+    default=None,
     description=(
       "Replacement terms blob. Omit to leave existing terms unchanged; "
       "pass `{}` to clear them."
     ),
   )
   is_active: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Active flag. Set `false` to soft-deactivate (positions remain "
       "addressable but the security is hidden from active lookups)."
     ),
   )
   authorized_shares: int | None = Field(
-    None,
+    default=None,
     description="New authorized share count. Unset = unchanged.",
   )
   outstanding_shares: int | None = Field(
-    None,
+    default=None,
     description="New outstanding share count. Unset = unchanged.",
   )
 
@@ -259,16 +259,18 @@ class SecurityResponse(BaseModel):
   """Read projection for a single security."""
 
   id: str = Field(..., description="Security ID (`sec_*` ULID).")
-  entity_id: str | None = Field(None, description="ID of the issuing entity, when set.")
+  entity_id: str | None = Field(
+    default=None, description="ID of the issuing entity, when set."
+  )
   entity_name: str | None = Field(
-    None,
+    default=None,
     description=(
       "Cached display name of the issuing entity, denormalized for "
       "list rendering. May lag the entity row's current name briefly."
     ),
   )
   source_graph_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Tenant graph this security is pre-associated to, when the "
       "issuer entity hasn't been promoted yet."
@@ -283,7 +285,7 @@ class SecurityResponse(BaseModel):
     ),
   )
   security_subtype: str | None = Field(
-    None,
+    default=None,
     description="Optional subtype refinement (e.g. `class_a`, `series_a`).",
   )
   terms: dict = Field(
@@ -302,10 +304,10 @@ class SecurityResponse(BaseModel):
     ),
   )
   authorized_shares: int | None = Field(
-    None, description="Total shares authorized for this class, when set."
+    default=None, description="Total shares authorized for this class, when set."
   )
   outstanding_shares: int | None = Field(
-    None, description="Shares currently issued and outstanding."
+    default=None, description="Shares currently issued and outstanding."
   )
   created_at: datetime = Field(..., description="Row creation timestamp (UTC).")
   updated_at: datetime = Field(..., description="Last-modified timestamp (UTC).")
@@ -335,14 +337,14 @@ class PositionResponse(BaseModel):
   portfolio_id: str = Field(..., description="Owning portfolio ID.")
   security_id: str = Field(..., description="Held security ID.")
   security_name: str | None = Field(
-    None,
+    default=None,
     description=(
       "Cached display name of the held security, denormalized for "
       "list rendering. May lag the security row's current name briefly."
     ),
   )
   entity_name: str | None = Field(
-    None,
+    default=None,
     description="Cached display name of the security's issuing entity.",
   )
   quantity: float = Field(
@@ -368,28 +370,28 @@ class PositionResponse(BaseModel):
     description="ISO 4217 currency code for `cost_basis` and `current_value`.",
   )
   current_value: Cents | None = Field(
-    None,
+    default=None,
     description=("Latest mark-to-market value in **cents**, or `null` if unmarked."),
   )
   current_value_dollars: float | None = Field(
-    None,
+    default=None,
     description=(
       "Current value in dollars (`current_value / 100`). `null` when "
       "`current_value` is null."
     ),
   )
   valuation_date: date | None = Field(
-    None, description="Date `current_value` was sourced (YYYY-MM-DD)."
+    default=None, description="Date `current_value` was sourced (YYYY-MM-DD)."
   )
   valuation_source: str | None = Field(
-    None,
+    default=None,
     description="Free-text source attribution for the current valuation.",
   )
   acquisition_date: date | None = Field(
-    None, description="Date the position was acquired (YYYY-MM-DD)."
+    default=None, description="Date the position was acquired (YYYY-MM-DD)."
   )
   disposition_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "Date the position was disposed, if `status='disposed'`. `null` "
       "for active positions."
@@ -403,7 +405,7 @@ class PositionResponse(BaseModel):
     ),
   )
   notes: str | None = Field(
-    None, description="Free-text notes attached to the position."
+    default=None, description="Free-text notes attached to the position."
   )
   created_at: datetime = Field(..., description="Row creation timestamp (UTC).")
   updated_at: datetime = Field(..., description="Last-modified timestamp (UTC).")
@@ -436,7 +438,7 @@ class HoldingSecuritySummary(BaseModel):
     description="Cost basis in dollars.",
   )
   current_value_dollars: float | None = Field(
-    None,
+    default=None,
     description="Current value in dollars, or `null` if the position has no mark.",
   )
 
@@ -447,7 +449,7 @@ class HoldingResponse(BaseModel):
   entity_id: str = Field(..., description="Issuing entity ID.")
   entity_name: str = Field(..., description="Display name of the entity.")
   source_graph_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The issuer's tenant graph as recorded on the issuing entity, when "
       "set. Null for the unlinked group."
@@ -460,7 +462,7 @@ class HoldingResponse(BaseModel):
     ..., description="Sum of cost basis across all securities, in dollars."
   )
   total_current_value_dollars: float | None = Field(
-    None,
+    default=None,
     description=(
       "Sum of current value across the marked securities, in dollars; "
       "an unmarked one adds nothing. `null` only when none has a mark."
@@ -470,14 +472,14 @@ class HoldingResponse(BaseModel):
     ..., description="Number of distinct active positions backing these holdings."
   )
   marked_position_count: int = Field(
-    0,
+    default=0,
     description=(
       "How many of those positions have a mark, and so how many "
       "`total_current_value_dollars` covers."
     ),
   )
   current_value_is_partial: bool = Field(
-    False,
+    default=False,
     description=(
       "True when some positions have a mark and some do not: "
       "`total_current_value_dollars` then leaves the unmarked ones out and is "
@@ -509,7 +511,7 @@ class EntityLite(BaseModel):
   id: str = Field(..., description="Entity ID (`ent_*` ULID).")
   name: str = Field(..., description="Display name of the entity.")
   source_graph_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Tenant graph this entity is anchored to, when known. `null` "
       "for entities not yet linked to a graph."
@@ -531,19 +533,19 @@ class SecurityLite(BaseModel):
     ),
   )
   security_subtype: str | None = Field(
-    None, description="Optional subtype refinement (e.g. `class_a`)."
+    default=None, description="Optional subtype refinement (e.g. `class_a`)."
   )
   is_active: bool = Field(
     ..., description="`true` when the security is in active status."
   )
   issuer: EntityLite | None = Field(
-    None,
+    default=None,
     description=(
       "Embedded issuer entity, when one is linked. `null` for pre-issuer securities."
     ),
   )
   source_graph_id: str | None = Field(
-    None, description="Tenant graph the security is pre-associated to, if any."
+    default=None, description="Tenant graph the security is pre-associated to, if any."
   )
 
 
@@ -565,20 +567,20 @@ class PositionBlock(BaseModel):
     ..., description="Cost basis in dollars (pre-converted from cents)."
   )
   current_value_dollars: float | None = Field(
-    None,
+    default=None,
     description=(
       "Latest mark-to-market value in dollars. `null` when the "
       "position has not been marked."
     ),
   )
   valuation_date: date | None = Field(
-    None, description="Date the current value was sourced."
+    default=None, description="Date the current value was sourced."
   )
   valuation_source: str | None = Field(
-    None, description="Free-text source attribution for the valuation."
+    default=None, description="Free-text source attribution for the valuation."
   )
   acquisition_date: date | None = Field(
-    None, description="Date the position was acquired."
+    default=None, description="Date the position was acquired."
   )
   status: str = Field(
     ...,
@@ -588,7 +590,7 @@ class PositionBlock(BaseModel):
     ),
   )
   notes: str | None = Field(
-    None, description="Free-text notes attached to the position."
+    default=None, description="Free-text notes attached to the position."
   )
   security: SecurityLite = Field(
     ..., description="Embedded security details — name, type, issuer."
@@ -607,16 +609,18 @@ class PortfolioBlockEnvelope(BaseModel):
 
   id: str = Field(..., description="Portfolio ID (`port_*` ULID).")
   name: str = Field(..., description="Display name.")
-  description: str | None = Field(None, description="Free-text description.")
-  strategy: str | None = Field(None, description="Free-text strategy classification.")
+  description: str | None = Field(default=None, description="Free-text description.")
+  strategy: str | None = Field(
+    default=None, description="Free-text strategy classification."
+  )
   inception_date: date | None = Field(
-    None, description="Date the portfolio was established."
+    default=None, description="Date the portfolio was established."
   )
   base_currency: str = Field(
     ..., description="ISO 4217 currency code for portfolio aggregates."
   )
   owner: EntityLite | None = Field(
-    None,
+    default=None,
     description=(
       "Embedded owning entity, when set. `null` for unattributed portfolios."
     ),
@@ -630,7 +634,7 @@ class PortfolioBlockEnvelope(BaseModel):
     description="Sum of `cost_basis_dollars` across the active positions.",
   )
   total_current_value_dollars: float | None = Field(
-    None,
+    default=None,
     description=(
       "Sum of `current_value_dollars` across the marked active positions; "
       "an unmarked one adds nothing. `null` only when no active position "
@@ -641,14 +645,14 @@ class PortfolioBlockEnvelope(BaseModel):
     ..., description="Count of positions with `status='active'`."
   )
   marked_position_count: int = Field(
-    0,
+    default=0,
     description=(
       "How many active positions have a mark, and so how many "
       "`total_current_value_dollars` covers."
     ),
   )
   current_value_is_partial: bool = Field(
-    False,
+    default=False,
     description=(
       "True when some active positions have a mark and some do not: "
       "`total_current_value_dollars` then leaves the unmarked ones out and is "
@@ -685,14 +689,14 @@ class PortfolioBlockPositionAdd(BaseModel):
     ),
   )
   quantity_type: str = Field(
-    "shares",
+    default="shares",
     description=(
       "Unit basis for `quantity`. Common values: `shares` (equity "
       "units), `units` (generic), `principal` (debt face value)."
     ),
   )
   cost_basis: int = Field(
-    0,
+    default=0,
     description=(
       "Total cost basis for this lot, in **cents** of `currency`. "
       "Stored as integer cents to avoid float precision drift; "
@@ -700,11 +704,11 @@ class PortfolioBlockPositionAdd(BaseModel):
     ),
   )
   currency: str = Field(
-    "USD",
+    default="USD",
     description="ISO 4217 currency code for `cost_basis` and `current_value`.",
   )
   current_value: int | None = Field(
-    None,
+    default=None,
     description=(
       "Latest mark-to-market value in **cents** of `currency`, or "
       "`null` if unmarked. Pair with `valuation_date` and "
@@ -712,22 +716,22 @@ class PortfolioBlockPositionAdd(BaseModel):
     ),
   )
   valuation_date: date | None = Field(
-    None,
+    default=None,
     description="Date `current_value` was sourced (YYYY-MM-DD).",
   )
   valuation_source: str | None = Field(
-    None,
+    default=None,
     description=(
       "Free-text source attribution for `current_value` (e.g. "
       "`manual`, `broker_statement`, vendor name)."
     ),
   )
   acquisition_date: date | None = Field(
-    None,
+    default=None,
     description="Date the position was originally acquired (YYYY-MM-DD).",
   )
   notes: str | None = Field(
-    None,
+    default=None,
     description="Free-text notes attached to the position.",
   )
 
@@ -746,23 +750,23 @@ class PortfolioBlockPositionUpdate(BaseModel):
     ),
   )
   quantity: float | None = Field(
-    None,
+    default=None,
     description="New quantity in units of `quantity_type`. Unset = unchanged.",
   )
   quantity_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "New unit basis (`shares` | `units` | `principal`). Unset = unchanged."
     ),
   )
   cost_basis: int | None = Field(
-    None,
+    default=None,
     description=(
       "New cost basis in **cents** of the position's currency. Unset = unchanged."
     ),
   )
   current_value: int | None = Field(
-    None,
+    default=None,
     description=(
       "New mark-to-market value in **cents**. Unset = unchanged. Set "
       "alongside `valuation_date` / `valuation_source` to record a "
@@ -770,19 +774,19 @@ class PortfolioBlockPositionUpdate(BaseModel):
     ),
   )
   valuation_date: date | None = Field(
-    None,
+    default=None,
     description="New valuation date (YYYY-MM-DD). Unset = unchanged.",
   )
   valuation_source: str | None = Field(
-    None,
+    default=None,
     description="New valuation source attribution. Unset = unchanged.",
   )
   acquisition_date: date | None = Field(
-    None,
+    default=None,
     description="New acquisition date (YYYY-MM-DD). Unset = unchanged.",
   )
   notes: str | None = Field(
-    None,
+    default=None,
     description="New notes. Unset = unchanged.",
   )
 
@@ -803,7 +807,7 @@ class PortfolioBlockPositionDispose(BaseModel):
     ),
   )
   disposition_reason: str | None = Field(
-    None,
+    default=None,
     description=(
       "Optional free-text reason recorded under "
       "`metadata.disposition_reason` on the disposed position."
@@ -847,29 +851,29 @@ class PortfolioBlockPortfolioFields(BaseModel):
     description="Display name for the portfolio. 1-200 characters.",
   )
   description: str | None = Field(
-    None,
+    default=None,
     description="Free-text description of the portfolio.",
   )
   strategy: str | None = Field(
-    None,
+    default=None,
     description=(
       "Free-text strategy classification (e.g. `value`, `growth`, "
       "`income`). Open vocabulary."
     ),
   )
   inception_date: date | None = Field(
-    None,
+    default=None,
     description="Date the portfolio was established (YYYY-MM-DD).",
   )
   base_currency: str = Field(
-    "USD",
+    default="USD",
     description=(
       "ISO 4217 currency code used for portfolio-level aggregates "
       "(e.g. `total_cost_basis_dollars`)."
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "ID of the owning entity (e.g. fund, trust, or person). "
       "Optional — leave unset for unattributed portfolios."
@@ -881,23 +885,23 @@ class PortfolioBlockPortfolioPatch(BaseModel):
   """Patchable portfolio fields on `update-portfolio-block`. Unset fields ignored."""
 
   name: str | None = Field(
-    None,
+    default=None,
     description="New display name. Unset = unchanged.",
   )
   description: str | None = Field(
-    None,
+    default=None,
     description="New description. Unset = unchanged.",
   )
   strategy: str | None = Field(
-    None,
+    default=None,
     description="New strategy classification. Unset = unchanged.",
   )
   inception_date: date | None = Field(
-    None,
+    default=None,
     description="New inception date (YYYY-MM-DD). Unset = unchanged.",
   )
   base_currency: str | None = Field(
-    None,
+    default=None,
     description=(
       "New ISO 4217 base currency code. Unset = unchanged. Note: "
       "changing base currency does not retroactively reprice "
@@ -905,7 +909,7 @@ class PortfolioBlockPortfolioPatch(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description="New owning-entity ID. Unset = unchanged.",
   )
 
@@ -1075,7 +1079,7 @@ class DeletePortfolioBlockOperation(BaseModel):
 
   portfolio_id: str = Field(..., description="Target portfolio ID.")
   confirm_active_positions: bool = Field(
-    False,
+    default=False,
     description=(
       "Required acknowledgement when the portfolio has active "
       "positions. Set `true` to consent to cascade-deleting them; "
@@ -1124,17 +1128,23 @@ class CreateIssuerRequest(BaseModel):
   )
 
   name: str = Field(..., min_length=1, description="The company's name.")
-  legal_name: str | None = Field(None, description="Its legal name, when different.")
-  lei: str | None = Field(None, description="Legal Entity Identifier, if it has one.")
-  cik: str | None = Field(None, description="SEC Central Index Key, if it has one.")
+  legal_name: str | None = Field(
+    default=None, description="Its legal name, when different."
+  )
+  lei: str | None = Field(
+    default=None, description="Legal Entity Identifier, if it has one."
+  )
+  cik: str | None = Field(
+    default=None, description="SEC Central Index Key, if it has one."
+  )
   tax_id: str | None = Field(
-    None, description="Tax identifier (an EIN in the United States)."
+    default=None, description="Tax identifier (an EIN in the United States)."
   )
   entity_type: str | None = Field(
-    None, description="Legal form, e.g. `corporation`, `llc`, `partnership`."
+    default=None, description="Legal form, e.g. `corporation`, `llc`, `partnership`."
   )
-  industry: str | None = Field(None, description="Industry, as free text.")
-  website: str | None = Field(None, description="The company's website.")
+  industry: str | None = Field(default=None, description="Industry, as free text.")
+  website: str | None = Field(default=None, description="The company's website.")
 
 
 class IssuerResponse(BaseModel):
@@ -1142,11 +1152,11 @@ class IssuerResponse(BaseModel):
 
   id: str = Field(..., description="Entity ID; pass it to `ingest-report`.")
   name: str = Field(..., description="The company's name.")
-  legal_name: str | None = Field(None, description="Its legal name.")
-  lei: str | None = Field(None, description="Legal Entity Identifier.")
-  cik: str | None = Field(None, description="SEC Central Index Key.")
-  tax_id: str | None = Field(None, description="Tax identifier.")
-  entity_type: str | None = Field(None, description="Legal form.")
+  legal_name: str | None = Field(default=None, description="Its legal name.")
+  lei: str | None = Field(default=None, description="Legal Entity Identifier.")
+  cik: str | None = Field(default=None, description="SEC Central Index Key.")
+  tax_id: str | None = Field(default=None, description="Tax identifier.")
+  entity_type: str | None = Field(default=None, description="Legal form.")
 
 
 # A report sent as rows is assembled in memory before it is stored, at a cost
@@ -1171,21 +1181,25 @@ class ReportConceptRow(BaseModel):
       "library's must be bound in `namespaces`."
     ),
   )
-  label: str | None = Field(None, description="The line's wording in the report.")
+  label: str | None = Field(
+    default=None, description="The line's wording in the report."
+  )
   kind: str = Field(
-    "monetary",
+    default="monetary",
     description=(
       "The value's type: `monetary`, `shares`, `percent`, `pure`, `decimal`, "
       "`integer`, `string`, `text_block`, `date` or `boolean`."
     ),
   )
   period_type: str | None = Field(
-    None,
+    default=None,
     description="`instant` for a balance at a date, `duration` for a flow over a period.",
   )
-  balance: str | None = Field(None, description="`debit` or `credit`, when monetary.")
+  balance: str | None = Field(
+    default=None, description="`debit` or `credit`, when monetary."
+  )
   abstract: bool = Field(
-    False, description="True for a heading that carries no value of its own."
+    default=False, description="True for a heading that carries no value of its own."
   )
 
 
@@ -1194,11 +1208,11 @@ class ReportLineRow(BaseModel):
 
   concept: str = Field(..., description="The line's concept qname.")
   parent: str | None = Field(
-    None,
+    default=None,
     description="The qname of the line this one sits under; omit for a top line.",
   )
   weight: float | None = Field(
-    None,
+    default=None,
     description=(
       "Set to make the line a term of its parent's total: `1` adds, `-1` "
       "subtracts. The total is then checked against its terms."
@@ -1211,9 +1225,9 @@ class ReportSumRow(BaseModel):
 
   total: str = Field(..., description="The total's concept qname.")
   term: str = Field(..., description="A concept that adds into it.")
-  weight: float = Field(1.0, description="`1` adds, `-1` subtracts.")
+  weight: float = Field(default=1.0, description="`1` adds, `-1` subtracts.")
   group: str | None = Field(
-    None,
+    default=None,
     description=(
       "A name for a second way of reaching the same total, checked on its "
       "own: net position as assets less liabilities, beside net position as "
@@ -1227,21 +1241,21 @@ class ReportSectionRow(BaseModel):
 
   name: str = Field(..., description="The section's title, e.g. `Balance Sheet`.")
   block_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "`balance_sheet`, `income_statement`, `cash_flow_statement` or "
       "`equity_statement` for a primary statement; omit for any other table."
     ),
   )
   head: str | None = Field(
-    None,
+    default=None,
     description=(
       "An abstract concept the section's top lines hang from. Required when "
       "a top line has nothing beneath it, as in a flat KPI table."
     ),
   )
   layout: Literal["library", "given"] | None = Field(
-    None,
+    default=None,
     description=(
       "`library` lays a `balance_sheet` or an `income_statement` out from the "
       "library: every value sent for a concept the statement places becomes "
@@ -1283,21 +1297,22 @@ class ReportFactRow(BaseModel):
     ..., description="The date the value is as of, or the last day of its period."
   )
   start: date | None = Field(
-    None, description="The first day of the period; omit for a balance at a date."
+    default=None,
+    description="The first day of the period; omit for a balance at a date.",
   )
   unit: str | None = Field(
-    None,
+    default=None,
     description="A currency code (`USD`), `shares` or `pure`. Required for a number.",
   )
   decimals: int | None = Field(
-    None,
+    default=None,
     description=(
       "Precision of the number: `0` to the unit, `-3` to the thousand, `2` to "
       "the cent. Totals are checked to this precision."
     ),
   )
   source: str | None = Field(
-    None,
+    default=None,
     description=(
       "Where the value was read from: the document, then `#page=3` for a PDF "
       "or `#sheet=BS&cell=B10` for a workbook, with `&label=` and the line's "
@@ -1328,14 +1343,14 @@ class ReportRowsInput(BaseModel):
 
   period_end: date = Field(..., description="The last day the report covers.")
   kind: str = Field(
-    "monthly-package",
+    default="monthly-package",
     description=(
       "What the report is, e.g. `monthly-package`, `quarterly-financials`. A "
       "later ingest for the same entity, period end and kind replaces this one."
     ),
   )
   attributed_to: str | None = Field(
-    None, description="Who or what read the values out of the source document."
+    default=None, description="Who or what read the values out of the source document."
   )
   namespaces: dict[str, str] = Field(
     default_factory=dict,
@@ -1384,25 +1399,27 @@ class IngestReportRequest(BaseModel):
     ..., description="The entity the report is about (see `create-issuer`)."
   )
   holon: str | None = Field(
-    None,
+    default=None,
     max_length=25 * 1024 * 1024,
     description="The text of a `.holon.jsonld` report file.",
   )
   tavi: str | None = Field(
-    None,
+    default=None,
     max_length=25 * 1024 * 1024,
     description=(
       "The text of a `.tavi.json` compiled model. It is converted to a holon, "
       "which is what is stored."
     ),
   )
-  report: ReportRowsInput | None = Field(None, description="The report as rows.")
-  name: str | None = Field(None, description="A display name for the report.")
+  report: ReportRowsInput | None = Field(
+    default=None, description="The report as rows."
+  )
+  name: str | None = Field(default=None, description="A display name for the report.")
   require_source: bool = Field(
-    False, description="Refuse the report unless every value names its source."
+    default=False, description="Refuse the report unless every value names its source."
   )
   check_breakdowns: bool = Field(
-    False,
+    default=False,
     description=(
       "Also check every total against its terms within each breakdown, "
       "column by column. For a report stated in columns, such as a "
@@ -1420,7 +1437,7 @@ class IngestReportRequest(BaseModel):
     ),
   )
   dry_run: bool = Field(
-    False,
+    default=False,
     description=("Check the report and say what would load, without writing anything."),
   )
 
@@ -1440,11 +1457,15 @@ class ReportDeparture(BaseModel):
       "it. own_layout: the whole statement came with its own lines."
     ),
   )
-  concept: str | None = Field(None, description="The concept, when it is about one.")
-  library_parent: str | None = Field(
-    None, description="For `moved`: the line the library puts it under."
+  concept: str | None = Field(
+    default=None, description="The concept, when it is about one."
   )
-  parent: str | None = Field(None, description="The line the report puts it under.")
+  library_parent: str | None = Field(
+    default=None, description="For `moved`: the line the library puts it under."
+  )
+  parent: str | None = Field(
+    default=None, description="The line the report puts it under."
+  )
   detail: str = Field(..., description="The departure as a sentence.")
 
 
@@ -1453,7 +1474,7 @@ class IngestReportResponse(BaseModel):
 
   dry_run: bool = Field(..., description="True when nothing was written.")
   report_id: str | None = Field(
-    None, description="The report's ID in this graph; null on a dry run."
+    default=None, description="The report's ID in this graph; null on a dry run."
   )
   entity_id: str = Field(..., description="The entity the report hangs on.")
   period_end: date = Field(..., description="The last day the report covers.")
@@ -1467,7 +1488,7 @@ class IngestReportResponse(BaseModel):
     ..., description="Whether total assets were compared with liabilities and equity."
   )
   members_checked: int = Field(
-    0,
+    default=0,
     description=(
       "Members compared with the members beneath them, when `sum_member_axes` "
       "asked for it; all agreed."
@@ -1478,7 +1499,7 @@ class IngestReportResponse(BaseModel):
     description="Concepts the graph did not have, added to its received-reports vocabulary.",
   )
   breakdown_fact_count: int = Field(
-    0,
+    default=0,
     description=(
       "Of `fact_count`, the values that belong to a breakdown: a member of "
       "an axis (a fund, a segment, governmental activities) or a name on a "
@@ -1487,7 +1508,7 @@ class IngestReportResponse(BaseModel):
     ),
   )
   dimensional_facts_not_loaded: int = Field(
-    0,
+    default=0,
     description=(
       "Breakdown values left in the stored file and not loaded: one "
       "reported as nil, or a second statement of a value already loaded."
@@ -1505,7 +1526,7 @@ class IngestReportResponse(BaseModel):
     ),
   )
   conforms_to_library: bool | None = Field(
-    None,
+    default=None,
     description=(
       "For a report sent as rows: true when its balance sheet and income "
       "statement are arranged as the library arranges them, so their lines "

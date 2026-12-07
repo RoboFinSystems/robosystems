@@ -22,9 +22,11 @@ class OAuthInitRequest(BaseModel):
   """Request to initiate OAuth flow."""
 
   connection_id: str = Field(..., description="Connection ID to link OAuth to")
-  redirect_uri: str | None = Field(None, description="Override default redirect URI")
+  redirect_uri: str | None = Field(
+    default=None, description="Override default redirect URI"
+  )
   additional_params: dict[str, str] | None = Field(
-    None, description="Provider-specific parameters"
+    default=None, description="Provider-specific parameters"
   )
 
 
@@ -32,14 +34,14 @@ class OAuthInitResponse(BaseModel):
   """Where the user authorizes: a redirect URL, or a token for an embedded widget."""
 
   auth_url: str | None = Field(
-    None,
+    default=None,
     description=(
       "URL to redirect the user to for authorization. Null for providers that "
       "authorize in an embedded widget (Plaid: see link_token)."
     ),
   )
   link_token: str | None = Field(
-    None,
+    default=None,
     description=(
       "Plaid only: the token that opens Plaid Link. Link's public_token completes "
       "the flow through the callback, as code."
@@ -60,9 +62,11 @@ class OAuthCallbackRequest(BaseModel):
     ),
   )
   state: str = Field(..., description="OAuth state for verification")
-  realm_id: str | None = Field(None, description="QuickBooks-specific realm ID")
-  error: str | None = Field(None, description="OAuth error if authorization failed")
-  error_description: str | None = Field(None, description="OAuth error details")
+  realm_id: str | None = Field(default=None, description="QuickBooks-specific realm ID")
+  error: str | None = Field(
+    default=None, description="OAuth error if authorization failed"
+  )
+  error_description: str | None = Field(default=None, description="OAuth error details")
 
 
 class OAuthCallbackResponse(BaseModel):
@@ -74,7 +78,7 @@ class OAuthCallbackResponse(BaseModel):
     ..., description="Connection the authorization was linked to"
   )
   auto_sync_task_id: str | None = Field(
-    None,
+    default=None,
     description="Task id of the initial sync started after connecting, or null when no sync was kicked off",
   )
 
@@ -83,11 +87,13 @@ class OAuthTokens(BaseModel):
   """OAuth tokens from provider."""
 
   access_token: str = Field(..., description="OAuth access token")
-  refresh_token: str | None = Field(None, description="OAuth refresh token")
-  token_type: str = Field("Bearer", description="Token type")
-  expires_in: int | None = Field(None, description="Token expiry in seconds")
-  expires_at: datetime | None = Field(None, description="Calculated expiry time")
-  scope: str | None = Field(None, description="Granted scopes")
+  refresh_token: str | None = Field(default=None, description="OAuth refresh token")
+  token_type: str = Field(default="Bearer", description="Token type")
+  expires_in: int | None = Field(default=None, description="Token expiry in seconds")
+  expires_at: datetime | None = Field(
+    default=None, description="Calculated expiry time"
+  )
+  scope: str | None = Field(default=None, description="Granted scopes")
 
 
 class OAuthConnectionUpdate(BaseModel):

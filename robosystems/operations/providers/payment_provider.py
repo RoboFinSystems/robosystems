@@ -55,7 +55,8 @@ class PaymentProvider(ABC):
     """Retire a hosted checkout so its URL can no longer be paid.
 
     Returns ``"expired"``, or ``"complete"`` when the customer already paid it;
-    then nothing changed and the caller must keep the subscription row.
+    then nothing changed and the caller must keep the subscription row. ``None``
+    when the provider reports no status, which a caller treats as expired.
     """
     pass
 
@@ -839,10 +840,15 @@ class StripePaymentProvider(PaymentProvider):
         customer = getattr(invoice, "customer", None) or getattr(
           subscription, "customer", None
         )
+        customer_id = (
+          customer if isinstance(customer, str) else getattr(customer, "id", None)
+        )
+        if not customer_id:
+          raise ValueError(
+            f"Invoice {invoice_id} names no customer to bill the credit clawback to"
+          )
         self.stripe.InvoiceItem.create(
-          customer=customer
-          if isinstance(customer, str)
-          else getattr(customer, "id", None),
+          customer=customer_id,
           invoice=invoice_id,
           amount=clawback,
           currency=getattr(invoice, "currency", None) or "usd",

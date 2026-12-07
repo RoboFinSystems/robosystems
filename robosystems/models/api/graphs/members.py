@@ -38,7 +38,8 @@ class GraphMemberResponse(BaseModel):
     description="'explicit' for a direct grant; 'org_role' for implicit admin held by org owners/admins",
   )
   granted_at: datetime | None = Field(
-    None, description="When the explicit grant was created (null for implicit access)"
+    default=None,
+    description="When the explicit grant was created (null for implicit access)",
   )
 
 

@@ -524,9 +524,7 @@ def _build_hierarchy_from_atoms(
   # LiabilitiesAndStockholdersEquity on the BS).
   root_ids.sort(
     key=lambda rid: (
-      elements_by_id[rid].qname
-      if rid in elements_by_id and elements_by_id[rid].qname
-      else rid
+      (elements_by_id[rid].qname if rid in elements_by_id else None) or rid
     )
   )
 

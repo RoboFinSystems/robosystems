@@ -413,7 +413,7 @@ class GraphCreationService:
     from .entity_ticker import derive_ticker
     from .reporting_style_defaults import resolve_reporting_style_id
 
-    entity_data = EntityCreate(**config.entity_data)
+    entity_data = EntityCreate.model_validate(config.entity_data)
     current_time = datetime.now(UTC)
 
     # From the legal form, unless the request names one. Lives on the entity,

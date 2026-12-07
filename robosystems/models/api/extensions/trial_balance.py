@@ -29,7 +29,7 @@ class TrialBalanceResponse(BaseModel):
   total_debits: float
   total_credits: float
   sliced: bool = Field(
-    False,
+    default=False,
     description=(
       "True when read for one management dimension member (or its axis's "
       "Unallocated). Such a balance need not foot: an entry's other side may "

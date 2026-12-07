@@ -7,8 +7,6 @@ from typing import TYPE_CHECKING, Any
 from robosystems.config import env
 from robosystems.logger import logger
 from robosystems.models.api.search import (
-  DocumentListItem,
-  DocumentListResponse,
   DocumentSection,
   DocumentUploadRequest,
   DocumentUploadResponse,
@@ -342,41 +340,6 @@ class SearchService:
       return True
     deleted = self.client.delete_by_document_prefix(graph_id, document_id)
     return deleted > 0
-
-  def list_documents(
-    self, graph_id: str, source_type: str | None = None
-  ) -> DocumentListResponse:
-    """List indexed documents grouped by title."""
-    result = self.client.list_documents(graph_id, source_type)
-    aggs = result.get("aggregations", {})
-    doc_buckets = aggs.get("documents", {}).get("buckets", [])
-
-    documents: list[DocumentListItem] = []
-    for bucket in doc_buckets:
-      source_types = bucket.get("source_type", {}).get("buckets", [])
-      st = source_types[0]["key"] if source_types else "uploaded_doc"
-      folders = bucket.get("folder", {}).get("buckets", [])
-      folder = folders[0]["key"] if folders else None
-      tags_buckets = bucket.get("tags", {}).get("buckets", [])
-      tags = [t["key"] for t in tags_buckets] if tags_buckets else None
-      last_indexed = bucket.get("last_indexed", {}).get("value_as_string")
-
-      documents.append(
-        DocumentListItem(
-          document_title=bucket["key"],
-          section_count=bucket["doc_count"],
-          source_type=st,
-          folder=folder,
-          tags=tags,
-          last_indexed=last_indexed,
-        )
-      )
-
-    return DocumentListResponse(
-      total=len(documents),
-      documents=documents,
-      graph_id=graph_id,
-    )
 
   def index_documents(
     self, graph_id: str, documents: list[dict[str, Any]]

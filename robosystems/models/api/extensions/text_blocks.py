@@ -20,7 +20,7 @@ class BindTextBlockRequest(BaseModel):
     description="Platform Document to bind (see list-documents).",
   )
   section_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Slugified heading id of one section to bind (the section ids "
       "search-documents returns); omit to bind the whole document."
@@ -35,11 +35,11 @@ class BindTextBlockRequest(BaseModel):
     ),
   )
   element_id: str | None = Field(
-    None,
+    default=None,
     description="Disclosure element to tag the text to (id form).",
   )
   element_qname: str | None = Field(
-    None,
+    default=None,
     description=(
       "Disclosure element qname (e.g. 'acme:SignificantAccounting"
       "PoliciesTextBlock') — exactly one of element_id / element_qname."
@@ -51,7 +51,7 @@ class BindTextBlockRequest(BaseModel):
   )
   period_end: date = Field(..., description="Reporting period end.")
   entity_id: str | None = Field(
-    None,
+    default=None,
     description="Entity the fact belongs to, by id; omit for the group parent.",
   )
 

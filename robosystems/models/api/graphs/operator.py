@@ -28,7 +28,7 @@ class OperatorMessage(BaseModel):
     max_length=MAX_OPERATOR_MESSAGE_CHARS,
     description="Message content",
   )
-  timestamp: datetime | None = Field(None, description="Message timestamp")
+  timestamp: datetime | None = Field(default=None, description="Message timestamp")
 
 
 class OperatorMode(str, Enum):
@@ -43,14 +43,16 @@ class OperatorMode(str, Enum):
 class SelectionCriteria(BaseModel):
   """Criteria for operator selection."""
 
-  min_confidence: float = Field(0.3, description="Minimum confidence score")
+  min_confidence: float = Field(default=0.3, description="Minimum confidence score")
   required_capabilities: list[str] = Field(
     default_factory=list, description="Required operator capabilities"
   )
   preferred_mode: OperatorMode | None = Field(
-    None, description="Preferred execution mode"
+    default=None, description="Preferred execution mode"
   )
-  max_response_time: float = Field(60.0, description="Maximum response time in seconds")
+  max_response_time: float = Field(
+    default=60.0, description="Maximum response time in seconds"
+  )
   excluded_operators: list[str] = Field(
     default_factory=list, description="Operators to exclude from selection"
   )
@@ -74,7 +76,7 @@ class OperatorRequest(BaseModel):
     ),
   )
   thread_id: str | None = Field(
-    None,
+    default=None,
     max_length=64,
     pattern=r"^[A-Za-z0-9_-]+$",
     description=(
@@ -86,24 +88,26 @@ class OperatorRequest(BaseModel):
     ),
   )
   context: dict[str, Any] | None = Field(
-    None,
+    default=None,
     description="Additional context for analysis (e.g., enable_rag, include_schema)",
   )
-  mode: OperatorMode | None = Field(OperatorMode.STANDARD, description="Execution mode")
+  mode: OperatorMode | None = Field(
+    default=OperatorMode.STANDARD, description="Execution mode"
+  )
   operator_type: str | None = Field(
-    None, description="Specific operator type to use (optional)"
+    default=None, description="Specific operator type to use (optional)"
   )
   selection_criteria: SelectionCriteria | None = Field(
-    None, description="Criteria for operator selection"
+    default=None, description="Criteria for operator selection"
   )
   force_extended_analysis: bool = Field(
-    False,
+    default=False,
     description="Force extended analysis mode with comprehensive research",
   )
-  enable_rag: bool = Field(True, description="Enable RAG context enrichment")
-  stream: bool = Field(False, description="Enable streaming response")
+  enable_rag: bool = Field(default=True, description="Enable RAG context enrichment")
+  stream: bool = Field(default=False, description="Enable streaming response")
   max_credits: float | None = Field(
-    None,
+    default=None,
     gt=0,
     le=100_000,
     description=(
@@ -162,16 +166,26 @@ class OperatorResponse(BaseModel):
   )
   mode_used: OperatorMode = Field(..., description="The execution mode used")
   metadata: dict[str, Any] | None = Field(
-    None, description="Response metadata including routing info"
+    default=None, description="Response metadata including routing info"
   )
-  tokens_used: dict[str, int] | None = Field(None, description="Token usage statistics")
+  tokens_used: dict[str, int] | None = Field(
+    default=None, description="Token usage statistics"
+  )
   confidence_score: float | None = Field(
-    None, description="Confidence score of the response (0.0-1.0 scale)"
+    default=None, description="Confidence score of the response (0.0-1.0 scale)"
   )
-  operation_id: str | None = Field(None, description="Operation ID for SSE monitoring")
-  is_partial: bool = Field(False, description="Whether this is a partial response")
-  error_details: dict[str, Any] | None = Field(None, description="Error details if any")
-  execution_time: float | None = Field(None, description="Execution time in seconds")
+  operation_id: str | None = Field(
+    default=None, description="Operation ID for SSE monitoring"
+  )
+  is_partial: bool = Field(
+    default=False, description="Whether this is a partial response"
+  )
+  error_details: dict[str, Any] | None = Field(
+    default=None, description="Error details if any"
+  )
+  execution_time: float | None = Field(
+    default=None, description="Execution time in seconds"
+  )
   timestamp: datetime = Field(
     default_factory=datetime.utcnow, description="Response timestamp"
   )
@@ -246,7 +260,7 @@ class OperatorMetadataResponse(BaseModel):
   capabilities: list[str] = Field(..., description="Operator capabilities")
   supported_modes: list[str] = Field(..., description="Supported execution modes")
   requires_credits: bool = Field(..., description="Whether operator requires credits")
-  author: str | None = Field(None, description="Operator author")
+  author: str | None = Field(default=None, description="Operator author")
   tags: list[str] = Field(default_factory=list, description="Operator tags")
 
 
@@ -255,10 +269,12 @@ class OperatorHealthStatus(BaseModel):
 
   operator_type: str = Field(..., description="Operator type identifier")
   status: str = Field(..., description="Health status (healthy/unhealthy/not_found)")
-  name: str | None = Field(None, description="Operator name")
-  version: str | None = Field(None, description="Operator version")
-  error: str | None = Field(None, description="Error message if unhealthy")
-  metadata: dict[str, Any] | None = Field(None, description="Additional metadata")
+  name: str | None = Field(default=None, description="Operator name")
+  version: str | None = Field(default=None, description="Operator version")
+  error: str | None = Field(default=None, description="Error message if unhealthy")
+  metadata: dict[str, Any] | None = Field(
+    default=None, description="Additional metadata"
+  )
 
 
 class OperatorHealthResponse(BaseModel):
@@ -283,7 +299,7 @@ class OperatorMetricsResponse(BaseModel):
   average_response_time: float = Field(
     ..., description="Average response time in seconds"
   )
-  errors: int = Field(0, description="Number of errors")
+  errors: int = Field(default=0, description="Number of errors")
   timestamp: datetime = Field(
     default_factory=datetime.utcnow, description="Metrics timestamp"
   )

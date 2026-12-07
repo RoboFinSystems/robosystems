@@ -86,14 +86,15 @@ def compute_exclude() -> dict:
     def fetch_ids(sql: str) -> set[str]:
       return {r[0] for r in session.execute(text(sql)).fetchall()}
 
-    qname = dict(
-      session.execute(
+    qname = {
+      row[0]: row[1]
+      for row in session.execute(
         text(
           "SELECT e.id, e.qname FROM public.elements e "
           "JOIN public.taxonomies t ON t.id=e.taxonomy_id WHERE t.standard='rs-gaap'"
         )
       ).fetchall()
-    )
+    }
     rg = set(qname)
 
     working = (

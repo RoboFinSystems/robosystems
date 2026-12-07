@@ -137,7 +137,7 @@ class CreateEventBlockRequest(BaseModel):
   )
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books the event lands in, by id; every GL row its "
       "handler writes follows it. Omit for the group parent."
@@ -158,7 +158,7 @@ class CreateEventBlockRequest(BaseModel):
     ),
   )
   event_class: EventClass = Field(
-    "economic",
+    default="economic",
     description=(
       "REA event class. 'economic' events change resources and drive GL "
       "postings; 'support' events are audit-trail / value-chain primitives "
@@ -166,7 +166,7 @@ class CreateEventBlockRequest(BaseModel):
     ),
   )
   event_action: EventAction | None = Field(
-    None,
+    default=None,
     description=(
       "Canonical action verb refining `event_category`. Disambiguates "
       "concepts ERPs collapse: `transferAllRights` (ownership transfer, "
@@ -179,21 +179,21 @@ class CreateEventBlockRequest(BaseModel):
 
   # REA primitives
   agent_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "ID of the counterparty agent (customer, vendor, employee, "
       "lender) involved in the event. `null` for internal-only events."
     ),
   )
   resource_type: ResourceType | None = Field(
-    None,
+    default=None,
     description=(
       "REA resource kind being exchanged. One of: `goods`, `services`, "
       "`money`, `right`, `obligation`, `information`, `labor`."
     ),
   )
   resource_element_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "ID of the specific element being exchanged, when known (e.g. "
       "the cash account for a treasury movement, the inventory item "
@@ -206,11 +206,11 @@ class CreateEventBlockRequest(BaseModel):
     ..., description="When the event happened in the real world"
   )
   effective_at: datetime | None = Field(
-    None,
+    default=None,
     description="Accounting recognition date, if different from occurred_at",
   )
   due_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "When an obligation falls due: an `invoice_issued` or a "
       "`bill_received`. Give it, or `terms_days`; with neither, the "
@@ -218,7 +218,7 @@ class CreateEventBlockRequest(BaseModel):
     ),
   )
   terms_days: int | None = Field(
-    None,
+    default=None,
     ge=0,
     le=3650,
     description=(
@@ -238,7 +238,7 @@ class CreateEventBlockRequest(BaseModel):
     ),
   )
   external_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Source-system dedup key. (source, external_id) is enforced unique "
       "when external_id is provided, so retries from external adapters are "
@@ -246,10 +246,10 @@ class CreateEventBlockRequest(BaseModel):
     ),
   )
   external_url: str | None = Field(
-    None, description="Deep link back to source-system record"
+    default=None, description="Deep link back to source-system record"
   )
   source_version: int | None = Field(
-    None,
+    default=None,
     ge=1,
     description=(
       "The source's revision of this record: a number that only grows, such "
@@ -265,7 +265,7 @@ class CreateEventBlockRequest(BaseModel):
 
   # Economic value (minor currency units — cents, signed)
   amount: int | None = Field(
-    None,
+    default=None,
     description=(
       "Economic value of the event in **cents** of `currency`, signed. "
       "Sign convention follows the perspective of the entity that owns "
@@ -274,13 +274,13 @@ class CreateEventBlockRequest(BaseModel):
     ),
   )
   currency: str = Field(
-    "USD",
+    default="USD",
     description="ISO 4217 currency code for `amount`.",
   )
 
   # Payload
   description: str | None = Field(
-    None,
+    default=None,
     description="Free-text human-readable summary of the event.",
   )
   metadata: dict[str, Any] = Field(
@@ -304,21 +304,21 @@ class CreateEventBlockRequest(BaseModel):
 
   # REA duality links: obligation origin and discharge.
   obligated_by_event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Forward-materialization link: the event that scheduled or obligated "
       "this one (e.g. depreciation entries point at the asset_acquired event)."
     ),
   )
   discharges_event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Settlement link: the obligation this event discharges (e.g. "
       "cash_received pointing at the originating sale_invoiced)."
     ),
   )
   document_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The stored document this event rests on, as evidence: the invoice "
       "PDF, the vendor bill, the receipt photo (upload it with "
@@ -329,7 +329,7 @@ class CreateEventBlockRequest(BaseModel):
   )
 
   apply_handlers: bool = Field(
-    False,
+    default=False,
     description=(
       "When True, resolves the event_type to a handler (Python registry "
       "first, then DSL) and fires it atomically with event creation."
@@ -403,11 +403,11 @@ class EventBlockEnvelope(BaseModel):
     ..., description="When the event happened in the real world (UTC)."
   )
   effective_at: datetime | None = Field(
-    None,
+    default=None,
     description="Accounting recognition date, when different from `occurred_at`.",
   )
   due_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "When the obligation falls due (an `invoice_issued` or a "
       "`bill_received`); null when none was stated, which reads as due on "
@@ -423,24 +423,26 @@ class EventBlockEnvelope(BaseModel):
     ),
   )
   external_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Source-system dedup key. Unique with `source` when set, so "
       "adapter retries are idempotent."
     ),
   )
   external_url: str | None = Field(
-    None, description="Deep link back to the source-system record."
+    default=None, description="Deep link back to the source-system record."
   )
   amount: int | None = Field(
-    None,
+    default=None,
     description=(
       "Economic value in **cents** of `currency`, signed (inflows "
       "positive, outflows negative). `null` for non-economic events."
     ),
   )
   currency: str = Field(..., description="ISO 4217 currency code for `amount`.")
-  description: str | None = Field(None, description="Free-text human-readable summary.")
+  description: str | None = Field(
+    default=None, description="Free-text human-readable summary."
+  )
   metadata: dict[str, Any] = Field(
     ...,
     description=(
@@ -449,7 +451,7 @@ class EventBlockEnvelope(BaseModel):
     ),
   )
   is_reconciling_item: bool = Field(
-    False,
+    default=False,
     description=(
       "True when this event is a reconciling item: a source re-sync "
       "surfaced a changed upstream payload for an event whose GL is "
@@ -478,7 +480,7 @@ class EventBlockEnvelope(BaseModel):
     ),
   )
   event_action: EventAction | None = Field(
-    None,
+    default=None,
     description=(
       "Canonical action verb refining `event_category`. Null when the "
       "source adapter or capture path didn't supply one."
@@ -486,22 +488,22 @@ class EventBlockEnvelope(BaseModel):
   )
 
   agent_id: str | None = Field(
-    None, description="Counterparty agent ID, when the event involves one."
+    default=None, description="Counterparty agent ID, when the event involves one."
   )
   resource_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "REA resource kind being exchanged (`goods`, `services`, "
       "`money`, `right`, `obligation`, `information`, `labor`)."
     ),
   )
   resource_element_id: str | None = Field(
-    None,
+    default=None,
     description="Specific element ID being exchanged, when known.",
   )
 
   replaced_by_event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "ID of the event that replaces this one. Set when this event "
       "was superseded (`status='superseded'`); points forward in the "
@@ -509,7 +511,7 @@ class EventBlockEnvelope(BaseModel):
     ),
   )
   replaces_event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "ID of the event this one replaces, when applicable. Points "
       "backward in the correction chain. Mirror of "
@@ -518,7 +520,7 @@ class EventBlockEnvelope(BaseModel):
   )
 
   obligated_by_event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Forward-materialization link — the event that scheduled or "
       "obligated this one (e.g. depreciation entries point at the "
@@ -526,14 +528,14 @@ class EventBlockEnvelope(BaseModel):
     ),
   )
   discharges_event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Settlement link — the obligation this event discharges (e.g. "
       "`cash_received` pointing at the originating `sale_invoiced`)."
     ),
   )
   document_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The stored document the event rests on (an invoice, a bill, a "
       "receipt, a statement); read it with get-document."
@@ -591,7 +593,7 @@ class UpdateEventBlockRequest(BaseModel):
     Literal["classified", "committed", "pending", "fulfilled", "voided", "superseded"]
     | None
   ) = Field(
-    None,
+    default=None,
     description=(
       "Status transition. Valid moves depend on current status: "
       "captured → classified | committed | voided | superseded; "
@@ -610,26 +612,26 @@ class UpdateEventBlockRequest(BaseModel):
     ),
   )
   superseded_by_id: str | None = Field(
-    None,
+    default=None,
     description="New event id that replaces this one. Required when transition_to='superseded'.",
   )
 
   # Field corrections
   description: str | None = Field(
-    None,
+    default=None,
     description=(
       "Replacement free-text summary. Unset = unchanged; pass an empty string to clear."
     ),
   )
   effective_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "New accounting recognition date. Unset = unchanged. Useful "
       "when an event was captured against the wrong period."
     ),
   )
   due_date: date | None = Field(
-    None,
+    default=None,
     description=(
       "New due date of an obligation (an `invoice_issued` or a "
       "`bill_received`), such as an extension granted. Unset = unchanged. "
@@ -641,7 +643,7 @@ class UpdateEventBlockRequest(BaseModel):
     description="Key-value pairs merged into existing metadata (additive patch, not replace).",
   )
   event_action: EventAction | None = Field(
-    None,
+    default=None,
     description=(
       "Set or correct the canonical action verb. Unset = unchanged. "
       "Useful when an adapter improvement makes a previously-NULL verb "
@@ -652,10 +654,10 @@ class UpdateEventBlockRequest(BaseModel):
   # Duality late-binding (e.g. mark a payment as discharging an invoice
   # after the fact, when the link wasn't known at capture time).
   obligated_by_event_id: str | None = Field(
-    None, description="Set/update the forward-materialization link."
+    default=None, description="Set/update the forward-materialization link."
   )
   discharges_event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Set the settlement link: the one invoice or bill this payment "
       "settles, at its full amount; an empty string clears it. Replaces any "
@@ -663,7 +665,7 @@ class UpdateEventBlockRequest(BaseModel):
     ),
   )
   discharge_allocations: list[DischargeAllocation] | None = Field(
-    None,
+    default=None,
     description=(
       "What this payment settles, document by document: one row per "
       "invoice or bill with the positive cents applied to it, together at "
@@ -678,7 +680,7 @@ class UpdateEventBlockRequest(BaseModel):
     ),
   )
   document_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Set or replace the stored document the event rests on; an empty "
       "string detaches it. Must be a document on this graph. Unset = "
@@ -687,7 +689,7 @@ class UpdateEventBlockRequest(BaseModel):
   )
 
   source_retracted: bool = Field(
-    False,
+    default=False,
     description=(
       "With `transition_to: voided`, for an event from the external ledger "
       "that keeps the entity's books: the source no longer holds this "
@@ -738,7 +740,7 @@ class ExecuteEventBlockRequest(BaseModel):
     ),
   )
   connection_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Override for the connection to route the write through. Used by "
       "the close-period batch path where schedule-originated events "
@@ -764,7 +766,7 @@ class ExecuteEventBlockResponse(BaseModel):
     ),
   )
   qb_external_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "QuickBooks JournalEntry ID of the first entry this call published. "
       "Null when nothing was published. When a call publishes several "
@@ -772,14 +774,14 @@ class ExecuteEventBlockResponse(BaseModel):
     ),
   )
   qb_entry_ids: dict[str, str] | None = Field(
-    None,
+    default=None,
     description=(
       "Every entry of the event now in QuickBooks: ledger entry ID → "
       "QuickBooks JournalEntry ID. Null when none are."
     ),
   )
   qb_error: dict | None = Field(
-    None,
+    default=None,
     description=(
       "QB rejection detail when a publish failed. Shape: "
       "`{code, message, qb_response_at}`. Operator retries after "

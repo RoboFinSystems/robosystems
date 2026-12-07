@@ -173,10 +173,11 @@ class CustomSchemaDefinition(BaseModel):
   )
 
   name: str = Field(..., description="Schema name")
-  version: str = Field("1.0.0", description="Schema version")
-  description: str | None = Field(None, description="Schema description")
+  version: str = Field(default="1.0.0", description="Schema version")
+  description: str | None = Field(default=None, description="Schema description")
   extends: str | None = Field(
-    None, description="Base schema to extend (e.g., 'base' for common utilities)"
+    default=None,
+    description="Base schema to extend (e.g., 'base' for common utilities)",
   )
   nodes: list[dict[str, Any]] = Field(
     default_factory=list, description="List of node definitions with properties"
@@ -307,12 +308,12 @@ relationships:
     ],
   )
   format: str = Field(
-    "json",
+    default="json",
     description="Schema format: json, yaml, or dict",
     examples=["json", "yaml", "dict"],
   )
   check_compatibility: list[str] | None = Field(
-    None,
+    default=None,
     description="List of existing schema extensions to check compatibility with",
     examples=[None, ["roboledger"], ["sec_base", "industry"]],
   )
@@ -336,7 +337,7 @@ class SchemaValidationResponse(BaseModel):
     ],
   )
   errors: list[str] | None = Field(
-    None,
+    default=None,
     description="List of validation errors (only present when valid=false)",
     examples=[
       None,
@@ -348,7 +349,7 @@ class SchemaValidationResponse(BaseModel):
     ],
   )
   warnings: list[str] | None = Field(
-    None,
+    default=None,
     description="List of validation warnings (schema is still valid but has potential issues)",
     examples=[
       None,
@@ -360,7 +361,7 @@ class SchemaValidationResponse(BaseModel):
     ],
   )
   stats: dict[str, int] | None = Field(
-    None,
+    default=None,
     description="Schema statistics (only present when valid=true)",
     examples=[
       {"nodes": 2, "relationships": 1, "total_properties": 7, "primary_keys": 2},
@@ -368,7 +369,7 @@ class SchemaValidationResponse(BaseModel):
     ],
   )
   compatibility: dict[str, Any] | None = Field(
-    None,
+    default=None,
     description="Compatibility check results (only when check_compatibility specified)",
     examples=[
       {
@@ -392,9 +393,11 @@ class SchemaExportRequest(BaseModel):
   """Request model for exporting graph schema."""
 
   graph_id: str = Field(..., description="Graph ID to export schema from")
-  format: str = Field("json", description="Export format: json, yaml, or cypher")
+  format: str = Field(
+    default="json", description="Export format: json, yaml, or cypher"
+  )
   include_data_stats: bool = Field(
-    False, description="Include statistics about actual data in the graph"
+    default=False, description="Include statistics about actual data in the graph"
   )
 
 
@@ -492,7 +495,7 @@ CREATE REL TABLE FILED (
     ..., description="Export timestamp", examples=["2025-10-29T10:30:00Z"]
   )
   data_stats: dict[str, Any] | None = Field(
-    None,
+    default=None,
     description="Data statistics if requested (only when include_data_stats=true)",
     examples=[
       {

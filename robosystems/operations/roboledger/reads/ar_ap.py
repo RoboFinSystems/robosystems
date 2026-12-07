@@ -568,7 +568,12 @@ def _agent_rows(session: Session, items: list[OpenItem]) -> list[AgedAgentRow]:
     by_agent[item.agent_id].append(item)
   ids = [agent_id for agent_id in by_agent if agent_id]
   names = (
-    dict(session.execute(select(Agent.id, Agent.name).where(Agent.id.in_(ids))).all())
+    {
+      row[0]: row[1]
+      for row in session.execute(
+        select(Agent.id, Agent.name).where(Agent.id.in_(ids))
+      ).all()
+    }
     if ids
     else {}
   )

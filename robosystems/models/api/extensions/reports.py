@@ -60,7 +60,7 @@ class CreateReportRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity the report is for, by id. Omit for the entity whose chart "
       "`mapping_id` maps from (the group parent on a one-entity graph). "
@@ -74,7 +74,7 @@ class CreateReportRequest(BaseModel):
     description="Human-readable report name shown in lists and headers.",
   )
   taxonomy_id: str = Field(
-    "rs-gaap",
+    default="rs-gaap",
     description=(
       "Taxonomy that defines the structures (BS / IS / CF / Equity / "
       "Schedules) this report can render. Accepts either an exact "
@@ -106,11 +106,11 @@ class CreateReportRequest(BaseModel):
     ),
   )
   period_type: str = Field(
-    "quarterly",
+    default="quarterly",
     description="Period cadence: `monthly`, `quarterly`, or `annual`.",
   )
   comparative: bool = Field(
-    True,
+    default=True,
     description=(
       "When true, automatically generates a prior-period column "
       "(same length as the current period). Ignored when `periods` is "
@@ -118,7 +118,7 @@ class CreateReportRequest(BaseModel):
     ),
   )
   periods: list[PeriodSpec] | None = Field(
-    None,
+    default=None,
     description=(
       "Explicit period columns. When set, overrides "
       "`period_start`/`period_end`/`comparative`. Use for multi-period "
@@ -179,19 +179,19 @@ class RegenerateReportRequest(BaseModel):
   """
 
   period_start: date | None = Field(
-    None,
+    default=None,
     description=(
       "New current-period start. Optional — omit to keep the existing window."
     ),
   )
   period_end: date | None = Field(
-    None,
+    default=None,
     description=(
       "New current-period end. Optional — omit to keep the existing window."
     ),
   )
   periods: list[PeriodSpec] | None = Field(
-    None,
+    default=None,
     description=(
       "New explicit period columns. Overrides "
       "`period_start`/`period_end` when supplied."
@@ -250,7 +250,7 @@ class FactRowResponse(BaseModel):
   )
   element_name: str = Field(..., description="Human-readable concept label.")
   trait: str | None = Field(
-    None,
+    default=None,
     description=(
       "Concept trait flag from the structure (e.g. 'total', "
       "'subtotal', 'header'). Drives presentation."
@@ -264,14 +264,14 @@ class FactRowResponse(BaseModel):
     ),
   )
   is_subtotal: bool = Field(
-    False, description="True when the row should render as a subtotal line."
+    default=False, description="True when the row should render as a subtotal line."
   )
   depth: int = Field(
-    0,
+    default=0,
     description="Indentation depth in the structure hierarchy (0 = root).",
   )
   period_role: str | None = Field(
-    None,
+    default=None,
     description=(
       "On a roll-forward, `start` for the beginning-balance row and `end` "
       "for the ending-balance row — one concept, two rows. Null elsewhere."
@@ -358,27 +358,27 @@ class ReportResponse(BaseModel):
   period_type: str = Field(
     ..., description="Period cadence: `monthly`, `quarterly`, `annual`."
   )
-  period_start: date | None = Field(None, description="Current-period start.")
-  period_end: date | None = Field(None, description="Current-period end.")
+  period_start: date | None = Field(default=None, description="Current-period start.")
+  period_end: date | None = Field(default=None, description="Current-period end.")
   comparative: bool = Field(
     ..., description="True when an auto-generated prior-period column is included."
   )
   periods: list[PeriodSpec] | None = Field(
-    None,
+    default=None,
     description=(
       "Explicit period columns when the report was created with a multi-period layout."
     ),
   )
   mapping_id: str | None = Field(
-    None, description="CoA → taxonomy mapping the facts were rolled up through."
+    default=None, description="CoA → taxonomy mapping the facts were rolled up through."
   )
   ai_generated: bool = Field(
-    False,
+    default=False,
     description="True when the report was created by an AI agent rather than a user.",
   )
   created_at: datetime = Field(..., description="When the report row was created.")
   last_generated: datetime | None = Field(
-    None, description="When the facts were last (re)generated."
+    default=None, description="When the facts were last (re)generated."
   )
   structures: list[StructureSummary] = Field(
     default_factory=list,
@@ -388,25 +388,25 @@ class ReportResponse(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity the report is about. Null on a shared-in copy, and on a "
       "report from before entities were recorded, which is the group parent's."
     ),
   )
   entity_name: str | None = Field(
-    None,
+    default=None,
     description="Display name of the entity the report is tagged to.",
   )
   filing_status: str = Field(
-    "draft",
+    default="draft",
     description=(
       "Filing lifecycle (orthogonal to `generation_status`): `draft`, "
       "`under_review`, `filed`, `archived`."
     ),
   )
   filed_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "When the report was transitioned to `filed`. On a report shared in "
       "from another graph this is the sender's filing time, carried over "
@@ -415,7 +415,7 @@ class ReportResponse(BaseModel):
     ),
   )
   filed_by: str | None = Field(
-    None,
+    default=None,
     description=(
       "User ID that transitioned the report to `filed`. Always null on a "
       "report shared in from another graph: the sender's user id resolves "
@@ -424,17 +424,17 @@ class ReportResponse(BaseModel):
     ),
   )
   supersedes_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "When this report restates an earlier filing, the predecessor's report ID."
     ),
   )
   superseded_by_id: str | None = Field(
-    None,
+    default=None,
     description=("When this report has been restated, the successor's report ID."),
   )
   origin: str = Field(
-    "authored",
+    default="authored",
     description=(
       "How the report came to be in this graph: `authored` from its own books, "
       "`shared` in from another graph, or `uploaded` as a file. Anything but "
@@ -443,24 +443,25 @@ class ReportResponse(BaseModel):
     ),
   )
   source_graph_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Origin graph for received (shared) reports — populated only on "
       "the recipient's copy."
     ),
   )
   source_report_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Origin report ID for received (shared) reports — populated "
       "only on the recipient's copy."
     ),
   )
   shared_at: datetime | None = Field(
-    None, description="When the report was shared into this graph (recipient side)."
+    default=None,
+    description="When the report was shared into this graph (recipient side).",
   )
   rule_summary: dict[str, int] | None = Field(
-    None,
+    default=None,
     description=(
       "Counts by rule outcome (e.g. `{'passed': 12, 'failed': 1}`) "
       "from the most recent evaluation. Null until rules run."
@@ -482,10 +483,10 @@ class ShareResultItem(BaseModel):
     ),
   )
   error: str | None = Field(
-    None, description="Error message when `status='error'`, else null."
+    default=None, description="Error message when `status='error'`, else null."
   )
   fact_count: int = Field(
-    0, description="Number of facts copied into the target on success."
+    default=0, description="Number of facts copied into the target on success."
   )
 
 
@@ -547,14 +548,14 @@ class StatementResponse(BaseModel):
     description="One row per concept in the structure, in tree order.",
   )
   validation: ValidationCheckResponse | None = Field(
-    None,
+    default=None,
     description=(
       "Outcome of running reporting rules over this structure. Null "
       "when the structure has no rules attached."
     ),
   )
   unmapped_count: int = Field(
-    0,
+    default=0,
     description=(
       "Number of GL elements that fell through the mapping with no "
       "destination concept. Indicates mapping gaps."
@@ -640,7 +641,7 @@ class LiveFinancialStatementRequest(BaseModel):
   """Request for live-financial-statement (OLTP, entity graphs only)."""
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books this acts on, by id. Omit for the group "
       "parent — the single-entity default."
@@ -655,19 +656,22 @@ class LiveFinancialStatementRequest(BaseModel):
     ),
   )
   period_start: date | None = Field(
-    None, description="Explicit window start. Overrides period_type/fiscal_year."
+    default=None,
+    description="Explicit window start. Overrides period_type/fiscal_year.",
   )
   period_end: date | None = Field(
-    None, description="Explicit window end. Overrides period_type/fiscal_year."
+    default=None, description="Explicit window end. Overrides period_type/fiscal_year."
   )
   period_type: str | None = Field(
-    None, description="annual | quarterly | instant (ignored when dates supplied)"
+    default=None,
+    description="annual | quarterly | instant (ignored when dates supplied)",
   )
   fiscal_year: int | None = Field(
-    None, description="Fiscal year for annual window (anchored on FiscalCalendar)"
+    default=None,
+    description="Fiscal year for annual window (anchored on FiscalCalendar)",
   )
   scope: LiveStatementScope | None = Field(
-    None,
+    default=None,
     description=(
       "`entity` (the default): one entity's own books. `combined`: on the "
       "group parent, every member consolidated in full rendered under the "
@@ -684,14 +688,14 @@ class LiveFinancialStatementRequest(BaseModel):
     ),
   )
   consolidated: bool = Field(
-    False,
+    default=False,
     description=(
       "The older spelling of `scope: consolidated`, kept for callers that "
       "pass it; `scope` wins when both are given."
     ),
   )
   limit: int = Field(
-    1000,
+    default=1000,
     ge=1,
     le=1000,
     description=(
@@ -701,7 +705,7 @@ class LiveFinancialStatementRequest(BaseModel):
     ),
   )
   dimension: StatementDimension | None = Field(
-    None,
+    default=None,
     description=(
       "Slice an income statement by a management dimension (department, "
       "class, location, project). `{type, member_id}` reads one member's "
@@ -715,7 +719,7 @@ class LiveFinancialStatementRequest(BaseModel):
     ),
   )
   include_sources: bool = Field(
-    False,
+    default=False,
     description=(
       "Add each row's `origin` and, per column, the accounts its figure was "
       "summed from (`sources`), each keyed by the entity whose books hold "
@@ -735,7 +739,7 @@ class StatementRowSource(BaseModel):
     ..., description="The entity whose books hold the lines, the register to open."
   )
   account_id: str = Field(..., description="The account.")
-  code: str | None = Field(None, description="The account's code.")
+  code: str | None = Field(default=None, description="The account's code.")
   name: str = Field(..., description="The account's name.")
   value: float = Field(
     ..., description="What the account contributed, in the figure's sign."
@@ -752,14 +756,14 @@ class LiveStatementFactRow(BaseModel):
   depth: int = 0
   is_subtotal: bool = False
   period_role: str | None = Field(
-    None,
+    default=None,
     description=(
       "On the equity roll-forward, `start` for the beginning-balance row and "
       "`end` for the ending-balance row. Null elsewhere."
     ),
   )
   origin: Literal["accounts", "subtotal", "computed"] | None = Field(
-    None,
+    default=None,
     description=(
       "With `include_sources`, how the figure was made: `accounts` (summed "
       "from accounts in at least one column; read each column's `sources`, "
@@ -769,7 +773,7 @@ class LiveStatementFactRow(BaseModel):
     ),
   )
   sources: list[list[StatementRowSource]] | None = Field(
-    None,
+    default=None,
     description=(
       "With `include_sources`, per column (aligned with `values`), the "
       "accounts the figure was summed from, largest first; their values add "
@@ -784,10 +788,10 @@ class LiveFinancialStatementResponse(BaseModel):
 
   graph_id: str
   entity_id: str | None = Field(
-    None, description="The entity whose books were rendered."
+    default=None, description="The entity whose books were rendered."
   )
   scope: str = Field(
-    "entity",
+    default="entity",
     description=(
       "What was rendered: `entity`, `combined` (the members summed, nothing "
       "eliminated) or `consolidated` (the members plus the consolidation "
@@ -795,7 +799,7 @@ class LiveFinancialStatementResponse(BaseModel):
     ),
   )
   consolidated: bool = Field(
-    False,
+    default=False,
     description=(
       "Whether the group's entities were summed into this — true for the "
       "`combined` and `consolidated` scopes."
@@ -809,7 +813,7 @@ class LiveFinancialStatementResponse(BaseModel):
     ),
   )
   presentation: str = Field(
-    "live",
+    default="live",
     description=(
       "Always 'live': the books as they stand, through the current mapping. "
       "A closed month's figures as its close stamped them (`as_closed` on "
@@ -841,7 +845,7 @@ class LiveFinancialStatementResponse(BaseModel):
   facts: list[LiveStatementFactRow]
   fact_count: int
   validation: ValidationCheckResponse | None = Field(
-    None,
+    default=None,
     description=(
       "Guard-rail outcome for the rendered columns — accounting equation, "
       "net-income equation, totals footing, operating-plug size. Null only "
@@ -851,7 +855,7 @@ class LiveFinancialStatementResponse(BaseModel):
   unmapped_count: int = 0
   truncated: bool = False
   dimension: StatementDimensionResponse | None = Field(
-    None,
+    default=None,
     description=(
       "How the statement was sliced by a management dimension, when it was: "
       "the axis, the one member read, or the columns and whether they tie "
@@ -877,19 +881,22 @@ class ConsolidationWorksheetRequest(BaseModel):
     ),
   )
   period_start: date | None = Field(
-    None, description="Explicit window start. Overrides period_type/fiscal_year."
+    default=None,
+    description="Explicit window start. Overrides period_type/fiscal_year.",
   )
   period_end: date | None = Field(
-    None, description="Explicit window end. Overrides period_type/fiscal_year."
+    default=None, description="Explicit window end. Overrides period_type/fiscal_year."
   )
   period_type: str | None = Field(
-    None, description="annual | quarterly | instant (ignored when dates supplied)"
+    default=None,
+    description="annual | quarterly | instant (ignored when dates supplied)",
   )
   fiscal_year: int | None = Field(
-    None, description="Fiscal year for annual window (anchored on FiscalCalendar)"
+    default=None,
+    description="Fiscal year for annual window (anchored on FiscalCalendar)",
   )
   limit: int = Field(
-    1000,
+    default=1000,
     ge=1,
     le=1000,
     description="Max rows returned. Defaults to the ceiling: the whole statement.",
@@ -918,13 +925,13 @@ class WorksheetColumn(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None, description="The entity the column reads; null on a total."
+    default=None, description="The entity the column reads; null on a total."
   )
   consolidation_method: str | None = Field(
-    None, description="The entity's `consolidation_method`; null on a total."
+    default=None, description="The entity's `consolidation_method`; null on a total."
   )
   ownership_pct: float | None = Field(
-    None, description="The parent's share of the entity, where it has one."
+    default=None, description="The parent's share of the entity, where it has one."
   )
   in_sum: bool = Field(
     ..., description="Whether the column is part of the consolidated total."
@@ -936,14 +943,14 @@ class WorksheetRow(BaseModel):
 
   qname: str = Field(..., description="The rs-gaap concept of the line.")
   name: str = Field(..., description="The line's label.")
-  trait: str | None = Field(None, description="The concept's classification.")
+  trait: str | None = Field(default=None, description="The concept's classification.")
   values: list[float | None] = Field(
     ..., description="One value per column, aligned with `columns`."
   )
-  depth: int = Field(0, description="Indentation in the statement.")
-  is_subtotal: bool = Field(False, description="Whether the line is a total.")
+  depth: int = Field(default=0, description="Indentation in the statement.")
+  is_subtotal: bool = Field(default=False, description="Whether the line is a total.")
   period_role: str | None = Field(
-    None,
+    default=None,
     description=(
       "On the equity roll-forward, `start` for the beginning-balance row and "
       "`end` for the ending-balance row. Null elsewhere."
@@ -991,7 +998,7 @@ class ConsolidationWorksheetResponse(BaseModel):
     ),
   )
   validation: ValidationCheckResponse | None = Field(
-    None,
+    default=None,
     description=(
       "The guard-rail outcome for the consolidated column, the same checks "
       "live-financial-statement runs."
@@ -1002,9 +1009,9 @@ class ConsolidationWorksheetResponse(BaseModel):
     description="Entities with no CoA mapping yet, so with no column.",
   )
   unmapped_count: int = Field(
-    0, description="Unmapped accounts across the summed columns."
+    default=0, description="Unmapped accounts across the summed columns."
   )
-  truncated: bool = Field(False, description="Whether `limit` cut rows.")
+  truncated: bool = Field(default=False, description="Whether `limit` cut rows.")
 
 
 # ── Financial statement analysis (graph Cypher) ─────────────────────────────
@@ -1018,18 +1025,21 @@ class FinancialStatementAnalysisRequest(BaseModel):
     description="income_statement | balance_sheet | cash_flow_statement | equity_statement",
   )
   ticker: str | None = Field(
-    None,
+    default=None,
     description="Company ticker (required on shared-repo graphs, ignored otherwise)",
   )
   report_id: str | None = Field(
-    None,
+    default=None,
     description="Specific report identifier. If omitted, auto-resolves latest by ticker + filters.",
   )
   fiscal_year: int | None = Field(
-    None, description="Filter by fiscal year focus when auto-resolving the report"
+    default=None,
+    description="Filter by fiscal year focus when auto-resolving the report",
   )
-  period_type: str | None = Field(None, description="annual | quarterly | instant")
-  limit: int = Field(1000, ge=1, le=1000)
+  period_type: str | None = Field(
+    default=None, description="annual | quarterly | instant"
+  )
+  limit: int = Field(default=1000, ge=1, le=1000)
 
 
 class FilingLinks(BaseModel):
@@ -1038,19 +1048,21 @@ class FilingLinks(BaseModel):
   model_config = ConfigDict(extra="allow")
 
   viewer: str | None = Field(
-    None,
+    default=None,
     description="The xbrlkit viewer over the published holon — the link to show the filing",
   )
   holon: str | None = None
   tavi: str | None = None
-  as_filed: str | None = Field(None, description="The primary document as filed")
+  as_filed: str | None = Field(
+    default=None, description="The primary document as filed"
+  )
   exhibits: dict[str, str] | None = Field(
-    None, description="An 8-K's exhibits by exhibit number (EX-99.1)"
+    default=None, description="An 8-K's exhibits by exhibit number (EX-99.1)"
   )
   manifest: str | None = Field(
-    None, description="Every file in the filing's public folder, with its URL"
+    default=None, description="Every file in the filing's public folder, with its URL"
   )
-  edgar: str | None = Field(None, description="The filing's folder on EDGAR")
+  edgar: str | None = Field(default=None, description="The filing's folder on EDGAR")
 
 
 class ResolvedReportInfo(BaseModel):
@@ -1072,7 +1084,7 @@ class AnalyticalStatementFactRow(BaseModel):
   name: str
   value: float | None = None
   unit: str | None = Field(
-    None,
+    default=None,
     description=(
       "The fact's unit, e.g. `USD` or `USD/shares`. A line a filer reports in "
       "two units (its own currency and a US-dollar translation) comes back "
@@ -1096,7 +1108,7 @@ class FinancialStatementAnalysisResponse(BaseModel):
   facts: list[AnalyticalStatementFactRow]
   fact_count: int
   graph_freshness: GraphFreshness | None = Field(
-    None,
+    default=None,
     description=(
       "On a ledger's graph, whether the graph is current with the books; "
       "null on shared repositories, which are not rebuilt from a ledger."
@@ -1121,24 +1133,24 @@ class ReportSelector(BaseModel):
   financial-statement-analysis."""
 
   ticker: str | None = Field(
-    None,
+    default=None,
     description=(
       "Company ticker. On shared-repository graphs (SEC) it resolves the latest "
       "matching filing when report_id is not given; ignored on tenant graphs."
     ),
   )
   report_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Specific report identifier. Required on tenant graphs; on SEC, optional "
       "when ticker is given."
     ),
   )
   fiscal_year: int | None = Field(
-    None, description="Narrow auto-resolution to this fiscal year focus"
+    default=None, description="Narrow auto-resolution to this fiscal year focus"
   )
   period_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Which forms auto-resolution considers: annual (10-K / 20-F / 40-F, the "
       "default) or quarterly (10-Q as well)"
@@ -1150,7 +1162,7 @@ class DisclosuresRequest(ReportSelector):
   """Request for the disclosures view op — the map of a report's sections."""
 
   topic: str | None = Field(
-    None,
+    default=None,
     description=(
       'A disclosure family\'s name, or part of it ("leases", "income taxes"), '
       "for that family's blocks. Omit for the whole map."
@@ -1166,30 +1178,30 @@ class InformationBlockRequest(ReportSelector):
     description="The block id from disclosures (a role name or its last segment also resolves)",
   )
   periods: list[str] | None = Field(
-    None,
+    default=None,
     description=(
       "Period keys to keep, from a previous call's columns. Default keeps the "
       "budgeted set, year and balance columns first on an annual form."
     ),
   )
   member: str | None = Field(
-    None,
+    default=None,
     description="Keep only breakdowns whose member key contains this text (a segment name)",
   )
   max_rows: int | None = Field(
-    None,
+    default=None,
     ge=1,
     le=INFORMATION_BLOCK_MAX_ROWS,
     description=f"Cap on presentation rows (default {INFORMATION_BLOCK_MAX_ROWS})",
   )
   max_members: int | None = Field(
-    None,
+    default=None,
     ge=1,
     le=INFORMATION_BLOCK_MAX_MEMBERS,
     description="An explicit cap on member breakdowns, instead of the response budget",
   )
   offset: int | None = Field(
-    None,
+    default=None,
     ge=0,
     description="Rows to skip: the next_offset a truncated response returned",
   )
@@ -1263,14 +1275,14 @@ class FilingSelector(ReportSelector):
   catalog does not list. A tenant graph is refused: a ledger files no document."""
 
   accession: str | None = Field(
-    None,
+    default=None,
     description=(
       "SEC only, with ticker: one filing by accession number — a report, or an "
       "8-K from resolved_report.recent_releases"
     ),
   )
   form: str | None = Field(
-    None,
+    default=None,
     description=(
       "SEC only, with ticker: '8-K' reads the latest earnings release, or with "
       "fiscal_year the latest filed in that calendar year"
@@ -1296,13 +1308,13 @@ class SearchTextRequest(FilingSelector):
     ),
   )
   window: int | None = Field(
-    None,
+    default=None,
     ge=40,
     le=SEARCH_TEXT_MAX_WINDOW,
     description="Characters of context around each match (default 300)",
   )
   max_hits: int | None = Field(
-    None,
+    default=None,
     ge=1,
     le=SEARCH_TEXT_MAX_HITS,
     description="Matches to return (default 10)",
@@ -1312,9 +1324,9 @@ class SearchTextRequest(FilingSelector):
 class ReadTextRequest(FilingSelector):
   """Request for the read-text view op — a window of one filing's text."""
 
-  offset: int = Field(0, ge=0, description="Character offset to start from")
+  offset: int = Field(default=0, ge=0, description="Character offset to start from")
   length: int | None = Field(
-    None,
+    default=None,
     ge=1,
     le=READ_TEXT_MAX_LENGTH,
     description="Characters to return (default 4000)",

@@ -103,7 +103,7 @@ class CreateViewRequest(BaseModel):
     description="Period end dates (YYYY-MM-DD format)",
   )
   entity: str | None = Field(
-    None,
+    default=None,
     description="Filter by entity ticker, CIK, or name",
   )
   entities: list[str] = Field(
@@ -111,19 +111,19 @@ class CreateViewRequest(BaseModel):
     description="Filter by multiple entity tickers (e.g., ['NVDA', 'AAPL'])",
   )
   form: str | None = Field(
-    None,
+    default=None,
     description="Filter by SEC filing form type (e.g., '10-K', '10-Q'). Shared repositories only.",
   )
   fiscal_year: int | None = Field(
-    None,
+    default=None,
     description="Filter by fiscal year (e.g., 2024). Shared repositories only.",
   )
   fiscal_period: str | None = Field(
-    None,
+    default=None,
     description="Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Shared repositories only.",
   )
   period_type: str | None = Field(
-    None,
+    default=None,
     description="Filter by period type: 'annual', 'quarterly', or 'instant'",
   )
   include_summary: bool = Field(

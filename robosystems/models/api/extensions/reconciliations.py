@@ -43,7 +43,7 @@ class PreviewReconciliationsRequest(BaseModel):
     examples=["2026-08"],
   )
   method: ReconciliationMethod = Field(
-    "source_ledger",
+    default="source_ledger",
     description=(
       "Which check to preview. `source_ledger` compares every account with "
       "the synced accounting system's own trial balance. `schedule_register` "
@@ -54,14 +54,14 @@ class PreviewReconciliationsRequest(BaseModel):
     ),
   )
   include_tied: bool = Field(
-    False,
+    default=False,
     description=(
       "Also return the accounts that tie. Off by default: the differences are "
       "the work, and the counts cover the rest."
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books to compare, by id. Omit for the group parent. "
       "`source_ledger` applies to the group parent only: QuickBooks keeps "
@@ -86,7 +86,7 @@ class ReconciliationComponent(BaseModel):
     ..., description="What this part says the account holds, debit-positive."
   )
   kind: str | None = Field(
-    None,
+    default=None,
     description=(
       "`schedule`, `statement`, `outstanding`: a ledger line on a "
       "bank-fed account that did not come from the feed, dated on or before "
@@ -98,26 +98,26 @@ class ReconciliationComponent(BaseModel):
     ),
   )
   posting_date: date | None = Field(
-    None, description="An `outstanding` line's posting date."
+    default=None, description="An `outstanding` line's posting date."
   )
   entry_id: str | None = Field(
-    None, description="The journal entry an `outstanding` line belongs to."
+    default=None, description="The journal entry an `outstanding` line belongs to."
   )
   structure_id: str | None = Field(
-    None, description="The schedule, for a `schedule_register` part."
+    default=None, description="The schedule, for a `schedule_register` part."
   )
   event_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The recorded balance, for a `statement` part; the event behind an "
       "`outstanding` line, when it has one."
     ),
   )
   document_id: str | None = Field(
-    None, description="The statement document given as evidence, when one was."
+    default=None, description="The statement document given as evidence, when one was."
   )
   note: str | None = Field(
-    None,
+    default=None,
     description=(
       "Why a schedule carries nothing (disposed of, or ended early), or the "
       "note recorded with a statement balance."
@@ -159,7 +159,7 @@ class ReconciliationRollForward(BaseModel):
     ),
   )
   feed_balance: float | None = Field(
-    None,
+    default=None,
     description=(
       "A cross-check, never the figure reconciled: the bank feed's own "
       "balance from the first reading on or after the period end, less the "
@@ -168,7 +168,7 @@ class ReconciliationRollForward(BaseModel):
     ),
   )
   feed_balance_read_on: date | None = Field(
-    None, description="The day of the feed reading `feed_balance` starts from."
+    default=None, description="The day of the feed reading `feed_balance` starts from."
   )
 
 
@@ -179,17 +179,19 @@ class ReconciliationRow(BaseModel):
   """
 
   element_id: str | None = Field(
-    None, description="The chart account; null when the ledger has none for it."
+    default=None, description="The chart account; null when the ledger has none for it."
   )
-  account_code: str | None = Field(None, description="The chart account's code.")
+  account_code: str | None = Field(
+    default=None, description="The chart account's code."
+  )
   account_name: str = Field(
     ..., description="The account's name in the ledger, else in the source."
   )
   source_account_id: str | None = Field(
-    None, description="The account's id in the source system, when it has one."
+    default=None, description="The account's id in the source system, when it has one."
   )
   statement: str | None = Field(
-    None,
+    default=None,
     description=(
       "`balance_sheet` or `income_statement`. Balance-sheet accounts are "
       "compared cumulatively to the period end; income-statement accounts "
@@ -223,7 +225,7 @@ class ReconciliationRow(BaseModel):
     ),
   )
   as_of: date | None = Field(
-    None,
+    default=None,
     description=(
       "The date both balances are stated at, when it is not the period's "
       "last day: a statement that ends mid-period is compared with the "
@@ -239,7 +241,7 @@ class ReconciliationRow(BaseModel):
     ),
   )
   roll_forward: ReconciliationRollForward | None = Field(
-    None,
+    default=None,
     description=(
       "`statement` on a bank-fed account whose statement ends before the "
       "period's last day: the statement carried to it by the feed's lines."
@@ -259,10 +261,10 @@ class ReconciliationPreviewResponse(BaseModel):
   method: ReconciliationMethod
   source: str = Field(..., description="The system the independent side was read from.")
   report_basis: str | None = Field(
-    None, description="Accounting basis the source reported on."
+    default=None, description="Accounting basis the source reported on."
   )
   last_sync_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "When the source was last synced. A difference on a sync older than the "
       "period end may be activity not yet synced, not a fault in the mirror."
@@ -316,7 +318,7 @@ class RefreshReconciliationsRequest(BaseModel):
     examples=["2026-08"],
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books to reconcile, by id. Omit for the group parent. "
       "Each entity's reconciliations, and the close they hold, are its own."
@@ -329,10 +331,10 @@ class SetReconciliationPolicyRequest(BaseModel):
 
   structure_id: str = Field(..., description="The reconciliation block.")
   required_for_close: bool | None = Field(
-    None, description="Whether the period's close waits on it. Omit to keep."
+    default=None, description="Whether the period's close waits on it. Omit to keep."
   )
   materiality: float | None = Field(
-    None,
+    default=None,
     ge=0,
     le=_MAX_AMOUNT,
     allow_inf_nan=False,
@@ -341,14 +343,14 @@ class SetReconciliationPolicyRequest(BaseModel):
     ),
   )
   review_required: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Whether the close also waits for a sign-off, not just for the two "
       "sides to reconcile. Omit to keep."
     ),
   )
   separate_reviewer: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Whether the person who signs off must be someone other than the "
       "person who ran the comparison. It can only be turned on when the "
@@ -356,7 +358,7 @@ class SetReconciliationPolicyRequest(BaseModel):
     ),
   )
   statement_cycle: StatementCycle | None = Field(
-    None,
+    default=None,
     description=(
       "`statement` blocks only: how often the account's statement is "
       "issued. A period is covered by the latest statement ending within "
@@ -376,7 +378,7 @@ class RecordStatementBalanceRequest(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books the account is in, by id. Omit for the group "
       "parent. The account must be in that entity's chart."
@@ -399,7 +401,7 @@ class RecordStatementBalanceRequest(BaseModel):
     examples=[18250.75],
   )
   document_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The statement itself, as a document already added with "
       "create-document. Kept on the record as evidence. Recording the same "
@@ -408,7 +410,7 @@ class RecordStatementBalanceRequest(BaseModel):
     ),
   )
   note: str | None = Field(
-    None, description="Anything worth keeping with the recorded balance."
+    default=None, description="Anything worth keeping with the recorded balance."
   )
 
 
@@ -420,7 +422,7 @@ class SignOffReconciliationRequest(BaseModel):
     ..., description="The period signed off, as YYYY-MM.", examples=["2026-08"]
   )
   note: str | None = Field(
-    None, description="What the reviewer looked at, kept on the sign-off."
+    default=None, description="What the reviewer looked at, kept on the sign-off."
   )
 
 
@@ -433,7 +435,8 @@ class ReconciliationPolicyResponse(BaseModel):
   review_required: bool
   separate_reviewer: bool
   statement_cycle: StatementCycle | None = Field(
-    None, description="`statement` blocks only: how often the statement is issued."
+    default=None,
+    description="`statement` blocks only: how often the statement is issued.",
   )
 
 
@@ -459,7 +462,7 @@ class ReconciliationSummary(BaseModel):
     ),
   )
   element_id: str | None = Field(
-    None, description="The account reconciled; null for a ledger-scope block."
+    default=None, description="The account reconciled; null for a ledger-scope block."
   )
   required_for_close: bool = Field(
     ..., description="Whether the period's close waits on this reconciliation."
@@ -468,7 +471,7 @@ class ReconciliationSummary(BaseModel):
     ..., description="A difference up to this amount still counts as reconciled."
   )
   statement_cycle: str | None = Field(
-    None,
+    default=None,
     description=(
       "`statement` blocks only: how often the account's statement is "
       "issued, `monthly`, `quarterly` or `annual`."
@@ -487,7 +490,7 @@ class ReconciliationSummary(BaseModel):
     ),
   )
   unreconciled_difference: float | None = Field(
-    None,
+    default=None,
     description=(
       "What is left unexplained at the last comparison; null when the period "
       "has not been compared. For a ledger-scope block, the sum of every "
@@ -496,27 +499,28 @@ class ReconciliationSummary(BaseModel):
     ),
   )
   accounts_compared: int | None = Field(
-    None, description="Ledger-scope only: accounts with a balance on either side."
+    default=None,
+    description="Ledger-scope only: accounts with a balance on either side.",
   )
   accounts_different: int | None = Field(
-    None, description="Ledger-scope only: accounts that do not tie."
+    default=None, description="Ledger-scope only: accounts that do not tie."
   )
   ledger_balance: float | None = Field(
-    None,
+    default=None,
     description=(
       "Account-scope only: the account's balance at the last comparison, "
       "debit-positive, as the period's close will leave it."
     ),
   )
   independent_balance: float | None = Field(
-    None,
+    default=None,
     description=(
       "Account-scope only: what the independent source said at the last "
       "comparison, debit-positive."
     ),
   )
   balance_as_of: date | None = Field(
-    None,
+    default=None,
     description=(
       "Account-scope only: the date the two balances are stated at. The "
       "period's last day, unless the statement covering it ended earlier."
@@ -531,26 +535,26 @@ class ReconciliationSummary(BaseModel):
     ),
   )
   roll_forward: ReconciliationRollForward | None = Field(
-    None,
+    default=None,
     description=(
       "`statement` on a bank-fed account whose statement ends before the "
       "period's last day: the statement carried to it by the feed's lines."
     ),
   )
   source: str | None = Field(
-    None, description="The system the independent side was read from."
+    default=None, description="The system the independent side was read from."
   )
   compared_at: datetime | None = Field(
-    None, description="When the two sides were last compared."
+    default=None, description="When the two sides were last compared."
   )
   fact_set_id: str | None = Field(
-    None, description="The FactSet holding the period's comparison."
+    default=None, description="The FactSet holding the period's comparison."
   )
   compared_by: str | None = Field(
-    None, description="The user whose action ran the last comparison."
+    default=None, description="The user whose action ran the last comparison."
   )
   compared_via: str | None = Field(
-    None,
+    default=None,
     description=(
       "`operation` when someone ran refresh-reconciliations; `sync` when a "
       "source sync refreshed it."
@@ -567,17 +571,17 @@ class ReconciliationSummary(BaseModel):
     ),
   )
   reviewed_by: str | None = Field(
-    None,
+    default=None,
     description=(
       "The user who signed off the comparison as it stands. Null when nobody "
       "has, or when the balances changed after the sign-off."
     ),
   )
   reviewed_at: datetime | None = Field(
-    None, description="When the standing sign-off was made."
+    default=None, description="When the standing sign-off was made."
   )
   self_reviewed: bool | None = Field(
-    None,
+    default=None,
     description=(
       "True when the reviewer is the person who ran the comparison they "
       "signed off. Null when there is no standing sign-off."

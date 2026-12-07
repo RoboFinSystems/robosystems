@@ -35,7 +35,7 @@ class ScheduleEntryDueMetadata(BaseModel):
   period_start: date = Field(..., description="Period start to pull facts from.")
   period_end: date = Field(..., description="Period end.")
   memo: str | None = Field(
-    None,
+    default=None,
     description=(
       "Override memo. Defaults to the schedule's memo_template with "
       "{structure_name} interpolated."

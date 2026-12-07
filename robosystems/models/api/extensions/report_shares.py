@@ -21,14 +21,14 @@ class ReportShareResponse(BaseModel):
   report_id: str = Field(..., description="The shared report's ID in this graph.")
   target_graph_id: str = Field(..., description="The recipient's graph ID.")
   target_graph_name: str | None = Field(
-    None, description="Display name of the recipient graph (if known)."
+    default=None, description="Display name of the recipient graph (if known)."
   )
   shared_by: str = Field(..., description="User ID that shared the report.")
   shared_at: datetime = Field(
     ..., description="When the report was shared, or last re-shared."
   )
   revoked_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "When the share was revoked. Null while the recipient holds the copy; "
       "a re-share after a revoke is a new row, so a revoked row stays revoked."

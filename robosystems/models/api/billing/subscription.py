@@ -25,7 +25,7 @@ class AvailableRepository(BaseModel):
     ..., description="Whether repository is available for subscription"
   )
   coming_soon: bool | None = Field(
-    False, description="Whether repository is coming soon"
+    default=False, description="Whether repository is coming soon"
   )
   plans: list[RepositoryPlanInfo] = Field(..., description="Available repository plans")
 
@@ -48,7 +48,9 @@ class SubscriptionInfo(BaseModel):
   addon_tier: str = Field(..., description="Subscription tier")
   is_active: bool = Field(..., description="Whether subscription is active")
   activated_at: str = Field(..., description="Activation date (ISO format)")
-  expires_at: str | None = Field(None, description="Expiration date (ISO format)")
+  expires_at: str | None = Field(
+    default=None, description="Expiration date (ISO format)"
+  )
   monthly_price_cents: int = Field(..., description="Monthly price in cents")
   features: list[str] = Field(..., description="List of features")
   metadata: dict[str, object] = Field(..., description="Additional metadata")
@@ -70,7 +72,7 @@ class SubscriptionRequest(BaseModel):
   repository_type: RepositoryType = Field(
     ..., description="Type of repository to subscribe to"
   )
-  repository_plan: str = Field("starter", description="Repository plan")
+  repository_plan: str = Field(default="starter", description="Repository plan")
 
 
 class SubscriptionResponse(BaseModel):
@@ -102,10 +104,10 @@ class CreditSummary(BaseModel):
   )
   allows_rollover: bool = Field(..., description="Whether rollover is allowed")
   last_allocation_date: str | None = Field(
-    None, description="Last allocation date (ISO format)"
+    default=None, description="Last allocation date (ISO format)"
   )
   next_allocation_date: str | None = Field(
-    None, description="Next allocation date (ISO format)"
+    default=None, description="Next allocation date (ISO format)"
   )
   is_active: bool = Field(..., description="Whether credit pool is active")
 
@@ -121,7 +123,7 @@ class AddOnCreditInfo(BaseModel):
   credits_allocated: float = Field(..., description="Monthly credit allocation")
   credits_consumed: float = Field(..., description="Credits consumed this month")
   rollover_amount: float = Field(
-    0, description="Credits rolled over from previous month"
+    default=0, description="Credits rolled over from previous month"
   )
 
 
@@ -133,7 +135,9 @@ class CreditsSummaryResponse(BaseModel):
     ..., description="Total credits remaining across all subscriptions"
   )
   credits_by_addon: list[dict[str, object]] | None = Field(
-    None, description="Legacy field - Credits breakdown by add-on", deprecated=True
+    default=None,
+    description="Legacy field - Credits breakdown by add-on",
+    deprecated=True,
   )
   addon_count: int = Field(..., description="Number of active add-ons")
 
@@ -143,9 +147,9 @@ class RepositoryCreditsResponse(BaseModel):
 
   repository: str = Field(..., description="Repository identifier")
   has_access: bool = Field(..., description="Whether user has access")
-  message: str | None = Field(None, description="Access message")
+  message: str | None = Field(default=None, description="Access message")
   credits: CreditSummary | None = Field(
-    None, description="Credit summary if access available"
+    default=None, description="Credit summary if access available"
   )
 
 
@@ -175,7 +179,7 @@ class GraphSubscriptionResponse(BaseModel):
   resource_type: str = Field(..., description="Resource type (graph or repository)")
   resource_id: str = Field(..., description="Resource identifier")
   user_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Organization member the subscription belongs to. Set for repository "
       "subscriptions, which are billed to the org but granted per user."
@@ -189,13 +193,15 @@ class GraphSubscriptionResponse(BaseModel):
   status: str = Field(..., description="Subscription status")
   base_price_cents: int = Field(..., description="Base price in cents")
   current_period_start: str | None = Field(
-    None, description="Current billing period start"
+    default=None, description="Current billing period start"
   )
-  current_period_end: str | None = Field(None, description="Current billing period end")
-  started_at: str | None = Field(None, description="Subscription start date")
-  canceled_at: str | None = Field(None, description="Cancellation date")
+  current_period_end: str | None = Field(
+    default=None, description="Current billing period end"
+  )
+  started_at: str | None = Field(default=None, description="Subscription start date")
+  canceled_at: str | None = Field(default=None, description="Cancellation date")
   trial_ends_at: str | None = Field(
-    None,
+    default=None,
     description=(
       "When the free trial ends: the first charge is made then to a card on "
       "file, and with none the subscription ends. Null for a subscription that "
@@ -203,12 +209,12 @@ class GraphSubscriptionResponse(BaseModel):
     ),
   )
   ends_at: str | None = Field(
-    None,
+    default=None,
     description="Subscription end date (when access will be revoked, especially relevant for cancelled subscriptions)",
   )
   created_at: str = Field(..., description="Creation timestamp")
   operation_id: str | None = Field(
-    None,
+    default=None,
     description="Operation ID for tracking async tier changes via SSE",
   )
 
@@ -240,7 +246,7 @@ class UpgradeSubscriptionRequest(BaseModel):
     ..., description="New plan name to change to", examples=["advanced"]
   )
   user_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Organization member whose subscription to change. Defaults to the "
       "caller; targeting another member requires org owner or admin."
@@ -261,7 +267,7 @@ class CancelSubscriptionRequest(BaseModel):
   model_config = ConfigDict(extra="forbid")
 
   immediate: bool = Field(
-    False,
+    default=False,
     description=(
       "If true, cancel immediately and trigger fast-path deprovisioning of "
       "the underlying resource (within ~10 minutes). If false (default), "
@@ -269,14 +275,14 @@ class CancelSubscriptionRequest(BaseModel):
     ),
   )
   confirm: str | None = Field(
-    None,
+    default=None,
     description=(
       "Required when immediate=True. Must equal the subscription's "
       "resource_id (e.g. graph_id) to confirm intent."
     ),
   )
   user_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Organization member whose subscription to cancel. Defaults to the "
       "caller; canceling another member's requires org owner or admin."

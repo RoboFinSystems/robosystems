@@ -10,6 +10,7 @@ import json
 import time
 from dataclasses import asdict, dataclass
 from enum import Enum
+from typing import Any
 
 from ..logger import logger
 from ..middleware.rate_limits import rate_limit_cache
@@ -135,7 +136,7 @@ class AdvancedAuthProtection:
     return json.dumps(value)
 
   @staticmethod
-  def _load(raw):
+  def _load(raw) -> Any:
     """Parse a cached JSON value; already-decoded values pass through."""
     if raw is None:
       return None
@@ -153,8 +154,7 @@ class AdvancedAuthProtection:
 
   @classmethod
   def _load_assessment(cls, raw) -> IPThreatAssessment:
-    data = cls._load(raw)
-    data = dict(data)
+    data: dict[str, Any] = dict(cls._load(raw))
     data["threat_level"] = ThreatLevel(data["threat_level"])
     return IPThreatAssessment(**data)
 

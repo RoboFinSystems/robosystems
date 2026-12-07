@@ -569,7 +569,8 @@ class OpenSearchClient:
           }
         }
       },
-      conflicts="proceed",
+      # The client accepts query parameters as keywords its stubs do not list.
+      conflicts="proceed",  # pyright: ignore[reportCallIssue]
     )
     return result.get("deleted", 0)
 

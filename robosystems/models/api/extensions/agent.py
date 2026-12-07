@@ -39,28 +39,31 @@ class CreateAgentRequest(BaseModel):
   )
   name: str = Field(..., description="Display name shown in lists and on transactions.")
   legal_name: str | None = Field(
-    None, description="Full registered legal name (when different from `name`)."
+    default=None, description="Full registered legal name (when different from `name`)."
   )
 
   # Economic identifiers
   tax_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Tax ID (EIN / SSN / VAT), kept for 1099 and withholding reporting; no "
       "report reads it yet."
     ),
   )
   registration_number: str | None = Field(
-    None, description="Registry-issued company number (e.g. state corp file number)."
+    default=None,
+    description="Registry-issued company number (e.g. state corp file number).",
   )
-  duns: str | None = Field(None, description="Dun & Bradstreet DUNS number.")
-  lei: str | None = Field(None, description="Legal Entity Identifier (ISO 17442).")
+  duns: str | None = Field(default=None, description="Dun & Bradstreet DUNS number.")
+  lei: str | None = Field(
+    default=None, description="Legal Entity Identifier (ISO 17442)."
+  )
 
   # Contact
   email: str | None = None
   phone: str | None = None
   address: dict | None = Field(
-    None,
+    default=None,
     description=(
       "Free-form address object (e.g. "
       '{"line1": "...", "city": "...", "state": "...", "postal_code": "..."}).'
@@ -69,24 +72,24 @@ class CreateAgentRequest(BaseModel):
 
   # Source system linkage
   source: str = Field(
-    "native",
+    default="native",
     description=(
       "Provenance: 'native' (created in-app), 'quickbooks' / 'xero' / "
       "'plaid' (synced from integration). Drives reconciliation behavior."
     ),
   )
   external_id: str | None = Field(
-    None,
+    default=None,
     description="Source system primary key — used to match on subsequent syncs.",
   )
 
   # State
   is_active: bool = Field(
-    True,
+    default=True,
     description="Inactive agents stay in history but can't be picked for new txns.",
   )
   is_1099_recipient: bool = Field(
-    False,
+    default=False,
     description=(
       "Marks a vendor as 1099-eligible: a flag a year-end 1099 summary will "
       "read. No report reads it yet."
@@ -144,12 +147,12 @@ class UpdateAgentRequest(BaseModel):
   phone: str | None = None
   address: dict | None = None
   is_active: bool | None = Field(
-    None,
+    default=None,
     description="Toggle activation. Inactive agents are hidden from new-transaction pickers.",
   )
   is_1099_recipient: bool | None = None
   classification_element_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The chart account this counterparty's bank lines are usually "
       "classified to, suggested on each new line. An empty string clears "
@@ -157,14 +160,14 @@ class UpdateAgentRequest(BaseModel):
     ),
   )
   classification_mode: Literal["suggest", "always_ask"] | None = Field(
-    None,
+    default=None,
     description=(
       "`suggest` offers the default on each line; `always_ask` offers none, "
       "for a counterparty whose lines go to different accounts. Omit to keep."
     ),
   )
   classification_entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose bank lines the default above is for. Each entity "
       "keeps its own default, on its own chart. Omit for the group parent."
@@ -201,7 +204,7 @@ class AgentClassification(BaseModel):
 
   entity_id: str = Field(..., description="The entity whose lines it is for.")
   element_id: str = Field(..., description="The default chart account.")
-  account_name: str | None = Field(None, description="The account's name.")
+  account_name: str | None = Field(default=None, description="The account's name.")
   mode: str = Field(
     ...,
     description=("`suggest`: offered on each new line. `always_ask`: never offered."),
@@ -212,10 +215,10 @@ class AgentClassification(BaseModel):
   overrides: int = Field(
     ..., description="Committed lines that went elsewhere while it was the default."
   )
-  set_by: str | None = Field(None, description="Who set or last moved it.")
-  set_at: str | None = Field(None, description="When it was set or last moved.")
+  set_by: str | None = Field(default=None, description="Who set or last moved it.")
+  set_at: str | None = Field(default=None, description="When it was set or last moved.")
   learned_from: str | None = Field(
-    None, description="The committed line it was learned from, when it was."
+    default=None, description="The committed line it was learned from, when it was."
   )
 
 
@@ -226,7 +229,7 @@ class LearnClassificationDefaultsRequest(BaseModel):
   model_config = ConfigDict(extra="forbid")
 
   dry_run: bool = Field(
-    False, description="Report what would be learned without writing it."
+    default=False, description="Report what would be learned without writing it."
   )
 
 
@@ -277,7 +280,7 @@ class LedgerAgentResponse(BaseModel):
   is_active: bool
   is_1099_recipient: bool
   classification: AgentClassification | None = Field(
-    None,
+    default=None,
     description="The default account the group parent's bank lines are suggested.",
   )
   classifications: list[AgentClassification] = Field(
@@ -322,21 +325,24 @@ class AcceptSuggestionsRequest(BaseModel):
   model_config = ConfigDict(extra="forbid")
 
   entity_id: str | None = Field(
-    None, description="The entity whose inbox to act on. Omit for the group parent."
+    default=None,
+    description="The entity whose inbox to act on. Omit for the group parent.",
   )
   event_ids: list[str] | None = Field(
-    None,
+    default=None,
     description=(
       "Explicit lines, as from the inbox's multi-select; each is answered, "
       "even one that cannot be taken. The other filters still narrow them."
     ),
   )
   source: str | None = Field(
-    None, description="Only lines from this feed (`plaid`, `mercury`)."
+    default=None, description="Only lines from this feed (`plaid`, `mercury`)."
   )
-  agent_id: str | None = Field(None, description="Only one counterparty's lines.")
+  agent_id: str | None = Field(
+    default=None, description="Only one counterparty's lines."
+  )
   suggestion_source: str | None = Field(
-    None,
+    default=None,
     description=(
       "Only lines whose suggestion came from here: `open_item` (an open bill "
       "or invoice the line pays exactly), `agent_default` (the "
@@ -344,20 +350,20 @@ class AcceptSuggestionsRequest(BaseModel):
     ),
   )
   occurred_from: date | None = Field(
-    None, description="Only lines dated on or after this day."
+    default=None, description="Only lines dated on or after this day."
   )
   occurred_to: date | None = Field(
-    None, description="Only lines dated on or before this day."
+    default=None, description="Only lines dated on or before this day."
   )
   commit: bool = Field(
-    False,
+    default=False,
     description=(
       "Post each taken line as well (captured → committed). Off, the lines "
       "are classified and wait for a person to post them."
     ),
   )
   limit: int = Field(
-    200,
+    default=200,
     ge=1,
     le=1000,
     description=(
@@ -366,7 +372,7 @@ class AcceptSuggestionsRequest(BaseModel):
     ),
   )
   dry_run: bool = Field(
-    False,
+    default=False,
     description=(
       "Report what each line would do without writing. A closed month is "
       "found only when a line actually posts, so a real run can still skip "
@@ -383,7 +389,7 @@ class AcceptSuggestionLine(BaseModel):
     ..., description="What happened to it."
   )
   reason: str | None = Field(
-    None,
+    default=None,
     description=(
       "Why a skipped line was not taken: `not_open` (already classified, "
       "posted or retracted), `no_suggestion` (nothing to take, or a name that "
@@ -397,10 +403,12 @@ class AcceptSuggestionLine(BaseModel):
     ),
   )
   detail: str | None = Field(
-    None, description="The refusal's own words, when there was one."
+    default=None, description="The refusal's own words, when there was one."
   )
-  element_id: str | None = Field(None, description="The account the suggestion names.")
-  description: str | None = Field(None, description="The line's description.")
+  element_id: str | None = Field(
+    default=None, description="The account the suggestion names."
+  )
+  description: str | None = Field(default=None, description="The line's description.")
 
 
 class AcceptSuggestionsResponse(BaseModel):
@@ -450,7 +458,7 @@ class ClassificationStatsResponse(BaseModel):
   """How a month's bank lines were classified, counted from the lines."""
 
   period: str = Field(..., description="The month, `YYYY-MM`.")
-  entity_id: str | None = Field(None, description="The entity counted.")
+  entity_id: str | None = Field(default=None, description="The entity counted.")
   lines: int = Field(
     ...,
     description="Committed bank lines in the month that recorded an outcome.",
@@ -470,7 +478,7 @@ class ClassificationStatsResponse(BaseModel):
     ),
   )
   human_choice_share: float | None = Field(
-    None,
+    default=None,
     description=(
       "The share of lines that needed a person's choice: everything but "
       "`accepted`, over `lines`. Null when no line recorded an outcome."

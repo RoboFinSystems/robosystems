@@ -45,30 +45,32 @@ class TaxonomyBlockElementRequest(BaseModel):
     description="Human-readable element name (e.g. 'Total Assets').",
   )
   trait: str | None = Field(
-    None,
+    default=None,
     description=(
       "FASB metamodel trait for the element. Required for "
       "`chart_of_accounts` blocks; optional for `custom_ontology`."
     ),
   )
   balance_type: str | None = Field(
-    None, description="'debit' | 'credit' | null for non-monetary concepts."
+    default=None, description="'debit' | 'credit' | null for non-monetary concepts."
   )
   element_type: str = Field(
-    "concept",
+    default="concept",
     description="'concept' | 'abstract' | 'axis' | 'member' | 'hypercube'.",
   )
   period_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "'instant' | 'duration' | null (null = derive from classification "
       "during validation)."
     ),
   )
-  is_monetary: bool = Field(True, description="True for dollar-denominated concepts.")
+  is_monetary: bool = Field(
+    default=True, description="True for dollar-denominated concepts."
+  )
   description: str | None = None
   code: str | None = Field(
-    None,
+    default=None,
     description=(
       "Optional chart-of-accounts code (e.g. '1000', '4100-02'). Only "
       "meaningful for `chart_of_accounts` blocks."
@@ -76,7 +78,7 @@ class TaxonomyBlockElementRequest(BaseModel):
   )
   sub_classification: str | None = None
   parent_ref: str | None = Field(
-    None,
+    default=None,
     description=(
       "qname of the parent element — either another envelope-local qname "
       "or, for `reporting_extension` blocks, a library element qname."
@@ -136,7 +138,7 @@ class TaxonomyBlockStructureRequest(BaseModel):
     ),
   )
   concept_arrangement: ConceptArrangement | None = Field(
-    None,
+    default=None,
     description=(
       "Concept Arrangement Pattern (CAP) — how the structure's concepts "
       "relate (mirrors the `structures.concept_arrangement` CHECK "
@@ -147,7 +149,7 @@ class TaxonomyBlockStructureRequest(BaseModel):
   description: str | None = None
   role_uri: str | None = None
   target_framework: str | None = Field(
-    None,
+    default=None,
     description=(
       "`coa_mapping` only: the framework this mapping maps the chart into, "
       "e.g. `rs-gaap`. Omitted means the graph's book framework. A chart "
@@ -155,7 +157,7 @@ class TaxonomyBlockStructureRequest(BaseModel):
     ),
   )
   extends_network: str | None = Field(
-    None,
+    default=None,
     description=(
       "`reporting_extension` only: the role URI of the Reporting Style network "
       "this structure extends (e.g. `https://robosystems.ai/seattle/cm-roles/"
@@ -208,7 +210,7 @@ class TaxonomyBlockAssociationRequest(BaseModel):
   order_value: float | None = None
   arcrole: str | None = None
   weight: float | None = Field(
-    None,
+    default=None,
     description=(
       "Calculation-arc coefficient (+1 / -1 for summation, other values "
       "for weighted rollups). Null for non-calculation arcs."
@@ -279,21 +281,21 @@ class TaxonomyBlockRuleRequest(BaseModel):
   )
   severity: Literal["info", "warning", "error"] = "error"
   target_structure_ref: str | None = Field(
-    None,
+    default=None,
     description=(
       "Envelope-local structure name this rule targets (for structure-"
       "scoped rules). Mutually exclusive with the other target_* fields."
     ),
   )
   target_element_qname: str | None = Field(
-    None,
+    default=None,
     description=(
       "qname of the element this rule targets. Mutually exclusive with "
       "the other target_* fields."
     ),
   )
   target_taxonomy_self: bool = Field(
-    False,
+    default=False,
     description=(
       "True iff the rule targets the envelope's own taxonomy row "
       "(`target_kind='taxonomy'`). Mutually exclusive with the other "
@@ -359,14 +361,14 @@ class CreateTaxonomyBlockRequest(BaseModel):
     ),
   )
   parent_taxonomy_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Required when `taxonomy_type == 'reporting_extension'` — the id "
       "of the library `reporting_standard` being extended."
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "For a `chart_of_accounts`: the entity whose books it keeps, default "
       "the group parent. It becomes that entity's primary chart only if the "
@@ -466,7 +468,7 @@ class ElementUpdatePatch(BaseModel):
   parent_ref: str | None = None
   metadata: dict[str, Any] | None = None
   is_active: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Retire (`false`) or reactivate (`true`) a chart account. Retiring keeps "
       "its history and hides it from account pickers and the chart tree, and "
@@ -570,7 +572,7 @@ class DeleteTaxonomyBlockRequest(BaseModel):
 
   taxonomy_id: str = Field(..., description="The taxonomy to delete.")
   cascade_facts: bool = Field(
-    False,
+    default=False,
     description=(
       "When true, also deletes any Fact rows referencing elements in "
       "this taxonomy. When false (default), the operation fails with "
@@ -638,7 +640,7 @@ class TaxonomyBlockStructure(BaseModel):
   description: str | None = None
   role_uri: str | None = None
   target_framework: str | None = Field(
-    None, description="`coa_mapping` only: the framework the mapping maps into."
+    default=None, description="`coa_mapping` only: the framework the mapping maps into."
   )
 
 
@@ -675,12 +677,12 @@ class TaxonomyBlockRule(BaseModel):
   rule_expression: str
   severity: str = "error"
   origin: str = Field(
-    "native",
+    default="native",
     description="'forked' | 'native' | 'auto' — matches DB CHECK.",
   )
   target_kind: str | None = None
   target_ref: str | None = Field(
-    None,
+    default=None,
     description=(
       "Polymorphic display string — structure_id, element qname, "
       "association_id, or taxonomy_id depending on `target_kind`."

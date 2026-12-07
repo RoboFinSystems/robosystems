@@ -15,7 +15,7 @@ class LibraryLabelResponse(BaseModel):
   """A label on a library element."""
 
   role: str = Field(..., description="Label role: standard/documentation/verbose/…")
-  language: str = Field("en", description="Language code")
+  language: str = Field(default="en", description="Language code")
   text: str = Field(..., description="Label text")
 
 
@@ -23,10 +23,10 @@ class LibraryReferenceResponse(BaseModel):
   """A cross-reference on a library element (FASB ASC, SEC, etc)."""
 
   ref_type: str | None = Field(
-    None, description="'ASC' | 'SEC' | 'SFAC' | 'IFRS' | 'Other'"
+    default=None, description="'ASC' | 'SEC' | 'SFAC' | 'IFRS' | 'Other'"
   )
   citation: str = Field(..., description="Full citation text")
-  uri: str | None = Field(None, description="Dereferenceable URL if available")
+  uri: str | None = Field(default=None, description="Dereferenceable URL if available")
 
 
 class LibraryElementResponse(BaseModel):
@@ -34,10 +34,10 @@ class LibraryElementResponse(BaseModel):
 
   id: str
   qname: str = Field(..., description="Qualified name, e.g. 'fac:Assets'")
-  namespace: str | None = Field(None)
+  namespace: str | None = Field(default=None)
   name: str
   trait: str | None = Field(
-    None,
+    default=None,
     description=(
       "FASB elementsOfFinancialStatements axis: asset | contraAsset | "
       "liability | contraLiability | equity | contraEquity | "
@@ -55,8 +55,8 @@ class LibraryElementResponse(BaseModel):
     ..., description="concept | abstract | axis | member | hypercube"
   )
   source: str = Field(..., description="fac | us-gaap | rs-gaap | …")
-  taxonomy_id: str | None = Field(None)
-  parent_id: str | None = Field(None)
+  taxonomy_id: str | None = Field(default=None)
+  parent_id: str | None = Field(default=None)
   labels: list[LibraryLabelResponse] = Field(default_factory=list)
   references: list[LibraryReferenceResponse] = Field(default_factory=list)
 
@@ -67,7 +67,9 @@ class LibraryTaxonomyResponse(BaseModel):
   id: str
   name: str
   description: str | None = None
-  standard: str | None = Field(None, description="fac | us-gaap | rs-gaap | ifrs")
+  standard: str | None = Field(
+    default=None, description="fac | us-gaap | rs-gaap | ifrs"
+  )
   version: str | None = None
   namespace_uri: str | None = None
   taxonomy_type: str = Field(
@@ -77,7 +79,7 @@ class LibraryTaxonomyResponse(BaseModel):
   is_active: bool = True
   is_locked: bool = True
   element_count: int | None = Field(
-    None, description="Total elements in this taxonomy (computed on demand)"
+    default=None, description="Total elements in this taxonomy (computed on demand)"
   )
 
 
@@ -91,7 +93,9 @@ class LibraryStructureResponse(BaseModel):
     description="balance_sheet | income_statement | cash_flow_statement | custom | …",
   )
   taxonomy_id: str
-  role_uri: str | None = Field(None, description="Original XBRL role URI if any")
+  role_uri: str | None = Field(
+    default=None, description="Original XBRL role URI if any"
+  )
   is_active: bool = True
 
 
@@ -105,7 +109,7 @@ class LibraryAssociationResponse(BaseModel):
   from_element_qname: str | None = None
   from_element_name: str | None = None
   from_element_trait: str | None = Field(
-    None,
+    default=None,
     description="Primary elementsOfFinancialStatements trait (for node coloring)",
   )
   from_element_is_abstract: bool | None = None
@@ -113,7 +117,7 @@ class LibraryAssociationResponse(BaseModel):
   to_element_qname: str | None = None
   to_element_name: str | None = None
   to_element_trait: str | None = Field(
-    None,
+    default=None,
     description="Primary elementsOfFinancialStatements trait (for node coloring)",
   )
   to_element_is_abstract: bool | None = None
@@ -191,7 +195,7 @@ class LibraryElementTraitResponse(BaseModel):
     ..., description="Trait axis (e.g. elementsOfFinancialStatements)"
   )
   identifier: str = Field(..., description="Value within the axis (e.g. expense)")
-  name: str | None = Field(None, description="Human-readable name")
+  name: str | None = Field(default=None, description="Human-readable name")
   is_primary: bool = Field(
-    False, description="True for the element's primary EFS trait assignment"
+    default=False, description="True for the element's primary EFS trait assignment"
   )

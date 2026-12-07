@@ -94,7 +94,7 @@ class UserStatusResponse(BaseModel):
     ..., description="API keys actually revoked, not the number attempted."
   )
   api_keys_failed: int = Field(
-    0,
+    default=0,
     description=(
       "API keys that could not be revoked. Non-zero means the account is only "
       "partially locked down — the surviving keys are refused by the "
@@ -103,7 +103,7 @@ class UserStatusResponse(BaseModel):
     ),
   )
   fully_applied: bool = Field(
-    True,
+    default=True,
     description=(
       "Whether every revocation side effect took, including session and "
       "API-key cache invalidation. False means a cached credential may keep "

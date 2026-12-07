@@ -93,7 +93,7 @@ class CreateEventHandlerRequest(BaseModel):
 
   name: str = Field(..., description="Human-readable handler name (unique per graph).")
   description: str | None = Field(
-    None, description="Free-form description shown in admin UIs."
+    default=None, description="Free-form description shown in admin UIs."
   )
 
   # Match criteria
@@ -105,26 +105,26 @@ class CreateEventHandlerRequest(BaseModel):
     ),
   )
   event_category: str | None = Field(
-    None,
+    default=None,
     description="Optional category filter (e.g. 'expense', 'revenue').",
   )
   match_source: str | None = Field(
-    None,
+    default=None,
     description=(
       "Match the event's `source` field (e.g. 'quickbooks', 'plaid'). "
       "Useful when the same event_type comes from multiple integrations."
     ),
   )
   match_agent_type: str | None = Field(
-    None,
+    default=None,
     description="Match agent-emitted events by agent_type.",
   )
   match_resource_type: str | None = Field(
-    None,
+    default=None,
     description="Match resource-bound events by resource_type.",
   )
   match_metadata_expression: dict | None = Field(
-    None,
+    default=None,
     description=(
       "JSONPath-style equality map against event.metadata, e.g. "
       '{"category": "payroll"} or {"metadata.category": "payroll"}'
@@ -142,16 +142,16 @@ class CreateEventHandlerRequest(BaseModel):
 
   # Priority + lifecycle
   priority: int = Field(
-    0,
+    default=0,
     description=(
       "Tiebreaker when multiple equally-specific handlers match. Higher = wins."
     ),
   )
   is_active: bool = Field(
-    True, description="Inactive handlers are ignored at match time."
+    default=True, description="Inactive handlers are ignored at match time."
   )
   origin: Literal["hub", "tenant"] = Field(
-    "tenant",
+    default="tenant",
     description=(
       "Provenance of the handler. `tenant` = authored on this graph, the "
       "only value a caller may set; `hub` = platform-shipped template."
@@ -240,8 +240,10 @@ class UpdateEventHandlerRequest(BaseModel):
 
   event_handler_id: str = Field(..., description="The handler to update.")
 
-  name: str | None = Field(None, description="New name. Omit to leave unchanged.")
-  description: str | None = Field(None, description="New description.")
+  name: str | None = Field(
+    default=None, description="New name. Omit to leave unchanged."
+  )
+  description: str | None = Field(default=None, description="New description.")
 
   # Match criteria patches
   event_category: str | None = None
@@ -252,7 +254,7 @@ class UpdateEventHandlerRequest(BaseModel):
 
   # Template replacement (full replace, not patch)
   transaction_template: TransactionTemplate | None = Field(
-    None,
+    default=None,
     description=(
       "Replacement template. Whole-template replace — no partial patch. "
       "Omit to leave unchanged."
@@ -261,7 +263,7 @@ class UpdateEventHandlerRequest(BaseModel):
 
   priority: int | None = None
   is_active: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Toggle activation. False removes the handler from match-time "
       "consideration without deleting it."
@@ -270,7 +272,7 @@ class UpdateEventHandlerRequest(BaseModel):
 
   # Approval shortcut — True sets approved_by + approved_at; False clears them
   approve: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Approval shortcut: True stamps approved_by/approved_at to the "
       "current user; False clears both. Approving an AI-suggested handler "
@@ -278,7 +280,7 @@ class UpdateEventHandlerRequest(BaseModel):
     ),
   )
   expected_updated_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "The handler's `updated_at` as shown when it was reviewed. Required "
       "with `approve=true` on an AI-suggested handler, so the approval covers "
@@ -318,23 +320,23 @@ class EventHandlerResponse(BaseModel):
 
   id: str = Field(..., description="Handler id (`hdl_`-prefixed).")
   name: str = Field(..., description="Human-readable handler name.")
-  description: str | None = Field(None, description="What the handler is for.")
+  description: str | None = Field(default=None, description="What the handler is for.")
 
   event_type: str = Field(..., description="The event type the handler matches.")
   event_category: str | None = Field(
-    None, description="Match on the event's category; null matches any."
+    default=None, description="Match on the event's category; null matches any."
   )
   match_source: str | None = Field(
-    None, description="Match on the event's source system; null matches any."
+    default=None, description="Match on the event's source system; null matches any."
   )
   match_agent_type: str | None = Field(
-    None, description="Match on the counterparty's role; null matches any."
+    default=None, description="Match on the counterparty's role; null matches any."
   )
   match_resource_type: str | None = Field(
-    None, description="Match on the resource type; null matches any."
+    default=None, description="Match on the resource type; null matches any."
   )
   match_metadata_expression: dict | None = Field(
-    None, description="Equality matches against the event's metadata."
+    default=None, description="Equality matches against the event's metadata."
   )
 
   transaction_template: dict = Field(
@@ -352,30 +354,32 @@ class EventHandlerResponse(BaseModel):
   )
 
   suggested_by: str | None = Field(
-    None,
+    default=None,
     description=(
       "`ai` when an AI client created the handler or last changed what it "
       "matches or books; null when a person did."
     ),
   )
   confidence: float | None = Field(
-    None, description="The suggesting AI's confidence, when it gave one."
+    default=None, description="The suggesting AI's confidence, when it gave one."
   )
   approved_by: str | None = Field(
-    None, description="The user who approved an AI-suggested handler."
+    default=None, description="The user who approved an AI-suggested handler."
   )
-  approved_at: datetime | None = Field(None, description="When it was approved.")
+  approved_at: datetime | None = Field(
+    default=None, description="When it was approved."
+  )
   awaiting_approval: bool = Field(
-    False,
+    default=False,
     description=(
       "True for an AI-suggested handler no one has approved: it takes no part "
       "in matching until a person approves it."
     ),
   )
 
-  created_at: datetime | None = Field(None, description="When it was created.")
-  updated_at: datetime | None = Field(None, description="When it last changed.")
-  created_by: str | None = Field(None, description="The user who created it.")
+  created_at: datetime | None = Field(default=None, description="When it was created.")
+  updated_at: datetime | None = Field(default=None, description="When it last changed.")
+  created_by: str | None = Field(default=None, description="The user who created it.")
 
 
 class EventHandlerListResponse(BaseModel):

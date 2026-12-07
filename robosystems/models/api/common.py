@@ -70,17 +70,17 @@ class ErrorResponse(BaseModel):
     examples=["Insufficient credits for operation"],
   )
   code: str | None = Field(
-    None,
+    default=None,
     description="Machine-readable error code for programmatic handling",
     examples=["INSUFFICIENT_CREDITS"],
   )
   request_id: str | None = Field(
-    None,
+    default=None,
     description="Unique request ID for tracking and debugging",
     examples=["req_1234567890abcdef"],
   )
   timestamp: datetime | None = Field(
-    None,
+    default=None,
     description="Timestamp when the error occurred",
     examples=["2024-01-01T00:00:00Z"],
   )
@@ -101,7 +101,7 @@ class SuccessResponse(BaseModel):
   """Standard success response for operations without specific return data."""
 
   success: bool = Field(
-    True, description="Indicates the operation completed successfully"
+    default=True, description="Indicates the operation completed successfully"
   )
   message: str = Field(
     ...,
@@ -109,7 +109,7 @@ class SuccessResponse(BaseModel):
     examples=["Operation completed successfully"],
   )
   data: dict[str, Any] | None = Field(
-    None, description="Optional additional data related to the operation"
+    default=None, description="Optional additional data related to the operation"
   )
 
   class Config:
@@ -153,7 +153,7 @@ class HealthStatus(BaseModel):
     ..., description="Time of health check", examples=["2024-01-01T00:00:00Z"]
   )
   details: dict[str, Any] | None = Field(
-    None, description="Additional health check details"
+    default=None, description="Additional health check details"
   )
 
 
@@ -191,7 +191,9 @@ class CreditCostInfo(BaseModel):
     ..., description="Total credits that will be consumed", examples=[1.5]
   )
   cached: bool = Field(
-    False, description="Whether this is a cached operation (free)", examples=[False]
+    default=False,
+    description="Whether this is a cached operation (free)",
+    examples=[False],
   )
 
 

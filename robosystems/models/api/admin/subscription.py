@@ -22,7 +22,7 @@ class SubscriptionUpdateRequest(BaseModel):
 
   status: SubscriptionStatus | None = None
   plan_name: str | None = None
-  base_price_cents: int | None = Field(None, ge=0)
+  base_price_cents: int | None = Field(default=None, ge=0)
   cancel_at_period_end: bool | None = None
 
 

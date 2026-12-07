@@ -37,12 +37,12 @@ class BlockSourceGraphRequest(BaseModel):
     ),
   )
   reason: str | None = Field(
-    None,
+    default=None,
     max_length=500,
     description=("Free-form note for your own records. Never disclosed to the sender."),
   )
   purge: bool = Field(
-    False,
+    default=False,
     description=(
       "Also delete every report already shared in from this source, with "
       "their fact sets and facts. Reports you authored are never touched."
@@ -82,11 +82,13 @@ class BlockedSourceGraphResponse(BaseModel):
   id: str = Field(..., description="Block row identifier (ULID).")
   source_graph_id: str = Field(..., description="The blocked sender's graph ID.")
   source_graph_name: str | None = Field(
-    None, description="Display name of the blocked graph (if known)."
+    default=None, description="Display name of the blocked graph (if known)."
   )
   blocked_by: str = Field(..., description="User ID that created the block.")
   blocked_at: datetime = Field(..., description="When the block was created.")
-  reason: str | None = Field(None, description="Recipient's own note, if given.")
+  reason: str | None = Field(
+    default=None, description="Recipient's own note, if given."
+  )
 
 
 class BlockSourceGraphResult(BaseModel):
@@ -94,14 +96,14 @@ class BlockSourceGraphResult(BaseModel):
 
   block: BlockedSourceGraphResponse = Field(..., description="The block record.")
   already_blocked: bool = Field(
-    False,
+    default=False,
     description=(
       "True when the source was already blocked and this call was a no-op "
       "apart from any purge."
     ),
   )
   purged_report_count: int = Field(
-    0,
+    default=0,
     description=(
       "Number of previously-shared reports deleted from this graph. Zero "
       "unless `purge` was set."

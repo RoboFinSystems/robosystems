@@ -40,10 +40,10 @@ class ConsolidationProposalLine(BaseModel):
   element_id: str = Field(..., description="The consolidation entity's account.")
   account_name: str = Field(..., description="The account's name.")
   concept: str = Field(..., description="The rs-gaap concept the account maps to.")
-  debit_amount: int = Field(0, description="Debit, in cents.")
-  credit_amount: int = Field(0, description="Credit, in cents.")
+  debit_amount: int = Field(default=0, description="Debit, in cents.")
+  credit_amount: int = Field(default=0, description="Credit, in cents.")
   flow_qname: str | None = Field(
-    None,
+    default=None,
     description=(
       "The cash flow row the line offsets, when it eliminates one: the row "
       "the member's own line produced, so the consolidated cash flow nets it."
@@ -72,7 +72,7 @@ class ConsolidationProposal(BaseModel):
     ..., description="The entry's lines; they balance."
   )
   opening: bool = Field(
-    False,
+    default=False,
     description=(
       "Part of the consolidation entity's opening balance: what the members' "
       "history before the group's first month already needed eliminated, so "
@@ -100,7 +100,7 @@ class ConsolidationResidual(BaseModel):
   )
   explanation: str = Field(..., description="What the two figures are.")
   cause: Literal["unexplained", "pre_acquisition"] = Field(
-    "unexplained",
+    default="unexplained",
     description=(
       "`pre_acquisition` when the member joined the group mid-life and its "
       "acquisition is not recorded: the parent paid its sellers, not the "
@@ -158,14 +158,14 @@ class PreviewConsolidationEntriesResponse(BaseModel):
     ),
   )
   closed: bool = Field(
-    False,
+    default=False,
     description=(
       "True when the consolidation entity has closed the month: its entries "
       "are as posted, and nothing is recomputed."
     ),
   )
   incomplete: bool = Field(
-    False,
+    default=False,
     description=(
       "True when the engine left an entry out — a member's books it cannot "
       "read, an account the consolidation entity lacks; `notes` says which. "
@@ -187,14 +187,14 @@ class ProposeConsolidationEntriesResponse(BaseModel):
   period: str = Field(..., description="The month, as YYYY-MM.")
   consolidation_entity_id: str = Field(..., description="The entity the drafts are in.")
   closed: bool = Field(
-    False, description="True when the month is closed and nothing was drafted."
+    default=False, description="True when the month is closed and nothing was drafted."
   )
   entries: list[JournalEntryResponse] = Field(
     default_factory=list,
     description="The drafts written; the consolidation entity's close posts them.",
   )
   replaced: int = Field(
-    0, description="Earlier drafts of this month's entries, replaced by these."
+    default=0, description="Earlier drafts of this month's entries, replaced by these."
   )
   residuals: list[ConsolidationResidual] = Field(
     default_factory=list,
@@ -218,26 +218,27 @@ class SetAllocationOverrideRequest(BaseModel):
   entity_id: str = Field(..., description="The member, consolidated in full.")
   period: str = _PERIOD
   amount: int | None = Field(
-    None,
+    default=None,
     description=(
       "The outside owners' share of the month's result, in cents; negative "
       "for a share of a loss."
     ),
   )
   percentage: float | None = Field(
-    None,
+    default=None,
     ge=0,
     le=100,
     description="The outside owners' share as a percentage of the month's result.",
   )
   basis: str | None = Field(
-    None,
+    default=None,
     description=(
       "Why the share differs from the ownership percentage; required to set one."
     ),
   )
   clear: bool = Field(
-    False, description="Remove the month's override, back to the pro-rata share."
+    default=False,
+    description="Remove the month's override, back to the pro-rata share.",
   )
 
 
@@ -246,13 +247,17 @@ class AllocationOverrideResponse(BaseModel):
 
   entity_id: str = Field(..., description="The member.")
   period: str = Field(..., description="The month, as YYYY-MM.")
-  amount: int | None = Field(None, description="The share, in cents, when set so.")
-  percentage: float | None = Field(
-    None, description="The share as a percentage, when set so."
+  amount: int | None = Field(
+    default=None, description="The share, in cents, when set so."
   )
-  basis: str | None = Field(None, description="Why it differs from pro rata.")
-  set_by: str | None = Field(None, description="Who set it.")
-  cleared: bool = Field(False, description="True when the override was removed.")
+  percentage: float | None = Field(
+    default=None, description="The share as a percentage, when set so."
+  )
+  basis: str | None = Field(default=None, description="Why it differs from pro rata.")
+  set_by: str | None = Field(default=None, description="Who set it.")
+  cleared: bool = Field(
+    default=False, description="True when the override was removed."
+  )
 
 
 class AcquisitionAllocation(BaseModel):
@@ -297,7 +302,7 @@ class RecordAcquisitionRequest(BaseModel):
     ),
   )
   nci_fair_value: int | None = Field(
-    None,
+    default=None,
     ge=0,
     description=(
       "Cents: the fair value of the outside owners' interest at acquisition, "
@@ -319,7 +324,7 @@ class RecordAcquisitionRequest(BaseModel):
     ),
   )
   confirm_bargain_purchase: bool = Field(
-    False,
+    default=False,
     description=(
       "Required when the parent paid less than its share of the fair value "
       "of what it acquired. ASC 805 has the acquirer reassess before "
@@ -358,7 +363,7 @@ class AcquisitionResponse(BaseModel):
     description="Cents of goodwill; negative for a bargain purchase gain.",
   )
   noncontrolling_interest: int = Field(
-    0,
+    default=0,
     description=(
       "Cents added to the outside owners' interest beyond their share of the "
       "member's book equity."
@@ -368,7 +373,8 @@ class AcquisitionResponse(BaseModel):
     ..., description="The acquisition entry, a draft the close posts."
   )
   replaced: bool = Field(
-    False, description="True when it replaced an earlier draft of the acquisition."
+    default=False,
+    description="True when it replaced an earlier draft of the acquisition.",
   )
 
 
@@ -376,12 +382,15 @@ class AllocationOverrideRecord(BaseModel):
   """A member's allocation override for one month, as set."""
 
   period: str = Field(..., description="The month, as YYYY-MM.")
-  amount: Cents | None = Field(None, description="The share, in cents, when set so.")
-  percentage: float | None = Field(
-    None, description="The share as a percentage of the month's result, when set so."
+  amount: Cents | None = Field(
+    default=None, description="The share, in cents, when set so."
   )
-  basis: str | None = Field(None, description="Why it differs from pro rata.")
-  set_by: str | None = Field(None, description="Who set it.")
+  percentage: float | None = Field(
+    default=None,
+    description="The share as a percentage of the month's result, when set so.",
+  )
+  basis: str | None = Field(default=None, description="Why it differs from pro rata.")
+  set_by: str | None = Field(default=None, description="Who set it.")
 
 
 class AllocationShareResponse(BaseModel):
@@ -396,7 +405,7 @@ class AllocationShareResponse(BaseModel):
     ..., description="How the member is consolidated: full, equity, cost or none."
   )
   ownership_pct: float | None = Field(
-    None, description="The parent's ownership, as a percentage."
+    default=None, description="The parent's ownership, as a percentage."
   )
   outside_pct: float = Field(
     ..., description="The outside owners' ownership, as a percentage."
@@ -409,7 +418,7 @@ class AllocationShareResponse(BaseModel):
     ..., description="Cents: the outside owners' percentage of the month's result."
   )
   override: AllocationOverrideRecord | None = Field(
-    None, description="The month's override, when one is set."
+    default=None, description="The month's override, when one is set."
   )
   effective_amount: Cents = Field(
     ...,
@@ -418,7 +427,7 @@ class AllocationShareResponse(BaseModel):
     ),
   )
   closed: bool = Field(
-    False,
+    default=False,
     description=(
       "True when the consolidation entity has closed the month, so the "
       "override can no longer change."
@@ -509,7 +518,7 @@ class OwnershipChangeResponse(BaseModel):
     ),
   )
   premium_transferred: int = Field(
-    0,
+    default=0,
     description=(
       "Cents: the share bought of the outside owners' interest beyond their "
       "share of book value (from the acquisition at fair value, or its "
@@ -517,7 +526,7 @@ class OwnershipChangeResponse(BaseModel):
     ),
   )
   carrying_released: int = Field(
-    0,
+    default=0,
     description=(
       "Cents, for a sale: the carrying amount of the shares sold on the "
       "parent's books, its cost pro rata, which its sale entry credits "
@@ -525,7 +534,7 @@ class OwnershipChangeResponse(BaseModel):
     ),
   )
   gain_reversed: int = Field(
-    0,
+    default=0,
     description=(
       "Cents, for a sale: the gain (a loss negative) the parent's own books "
       "take, the price less the carrying amount released, which the entry "
@@ -545,7 +554,7 @@ class OwnershipChangeResponse(BaseModel):
     ..., description="The ownership change entry, a draft the close posts."
   )
   replaced: bool = Field(
-    False, description="True when it replaced an earlier draft for the month."
+    default=False, description="True when it replaced an earlier draft for the month."
   )
 
 
@@ -621,7 +630,7 @@ class DeconsolidationResponse(BaseModel):
     ),
   )
   earnings_restored: int = Field(
-    0,
+    default=0,
     description=(
       "Cents: the member's results since it joined, credited to the group's "
       "equity as they leave with its books; they were the group's income. "
@@ -640,5 +649,6 @@ class DeconsolidationResponse(BaseModel):
     ..., description="The deconsolidation entry, a draft the close posts."
   )
   replaced: bool = Field(
-    False, description="True when it replaced an earlier draft of the deconsolidation."
+    default=False,
+    description="True when it replaced an earlier draft of the deconsolidation.",
   )

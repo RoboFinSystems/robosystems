@@ -61,14 +61,14 @@ class ElementLite(BaseModel):
   balance_type: str | None = None
   period_type: str | None = None
   item_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Value-domain vocabulary (monetary | ratio | percent | multiple | "
       "days | string | …). None means untyped; fall back to is_monetary."
     ),
   )
   documentation: str | None = Field(
-    None,
+    default=None,
     description=(
       "The element's documentation-role label — the catalog's "
       "authoritative value semantics (e.g. whether a percent driver is "
@@ -119,14 +119,14 @@ class ClassificationLite(BaseModel):
     ),
   )
   confidence: float | None = Field(
-    None,
+    default=None,
     description=(
       "AI/adapter-supplied confidence (0.0-1.0). Null for deterministic "
       "library-seeded rows."
     ),
   )
   source: str | None = Field(
-    None,
+    default=None,
     description=(
       "Provenance — 'arcrole_analysis', 'disclosure_mechanics', "
       "'fac-traits', adapter name, etc."
@@ -180,14 +180,14 @@ class FactLite(BaseModel):
   element_name: str | None = None
   element_qname: str | None = None
   value: float | None = Field(
-    None, description="Numeric value; null for Nonnumeric (text-block) facts."
+    default=None, description="Numeric value; null for Nonnumeric (text-block) facts."
   )
   text_value: str | None = Field(
-    None, description="Text payload for Nonnumeric facts; null for numeric."
+    default=None, description="Text payload for Nonnumeric facts; null for numeric."
   )
-  fact_type: str = Field("Numeric", description="Numeric | Nonnumeric")
+  fact_type: str = Field(default="Numeric", description="Numeric | Nonnumeric")
   content_type: str | None = Field(
-    None, description="MIME type of text_value (e.g. 'text/markdown')."
+    default=None, description="MIME type of text_value (e.g. 'text/markdown')."
   )
   period_start: date | None = None
   period_end: date
@@ -196,7 +196,7 @@ class FactLite(BaseModel):
   fact_scope: str = Field(..., description="historical | in_scope")
   fact_set_id: str | None = None
   provenance: dict | None = Field(
-    None,
+    default=None,
     description=(
       "The fact's own typed `FactProvenance` descriptor (discriminated on "
       "`origin`): a `pivot` names the accounts that foot to it, a `rollup` the "
@@ -205,7 +205,7 @@ class FactLite(BaseModel):
     ),
   )
   frozen_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "When the fact's column froze: its period fully closed, so the value is "
       "the record. Null is a live column that follows the books."
@@ -235,14 +235,14 @@ class FactSetLite(BaseModel):
   )
   entity_id: str
   report_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Back-pointer to the parent row in `reports`. Null when the FactSet "
       "does not belong to a report package."
     ),
   )
   scenario_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Scenario axis (the forecast engine). NULL = actuals; non-NULL "
       "names the owning forecast block whose parallel universe this "
@@ -250,7 +250,7 @@ class FactSetLite(BaseModel):
     ),
   )
   provenance: dict | None = Field(
-    None,
+    default=None,
     description=(
       "Typed `FactProvenance` descriptor (discriminated on `origin`: "
       "pivot | schedule | derived | asserted | document | forecast | filed) "
@@ -262,7 +262,7 @@ class FactSetLite(BaseModel):
     ),
   )
   created_at: datetime | None = Field(
-    None,
+    default=None,
     description=(
       "When the set was computed. For a close-stamped canonical set "
       "(`report_id` null, type `report`) this is the month as closed on "
@@ -303,7 +303,7 @@ class RuleVariableLite(BaseModel):
     ..., description="Local name in the rule expression, e.g. 'Assets'."
   )
   variable_qname: str | None = Field(
-    None,
+    default=None,
     description=(
       "Concept qname the variable resolves to, e.g. 'fac:Assets'. Null for "
       "tenant CoA elements (which key on `code`/`element_id`, not qname) — "
@@ -311,7 +311,7 @@ class RuleVariableLite(BaseModel):
     ),
   )
   variable_element_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Element id the variable binds to directly. Set for schedule SumEquals "
       "rules over CoA-debit elements that have no qname; null otherwise."
@@ -412,7 +412,7 @@ class RuleLite(BaseModel):
     ),
   )
   rule_pattern: str | None = Field(
-    None,
+    default=None,
     description=(
       "Arithmetic / logical pattern evaluated over fact values. "
       "One of 11 cm:BusinessRulePattern mechanisms — Adjustment, "
@@ -423,7 +423,7 @@ class RuleLite(BaseModel):
     ),
   )
   rule_check_kind: str | None = Field(
-    None,
+    default=None,
     description=(
       "Model-structure check kind evaluated over the association graph. "
       "One of 6 kinds — LeafHasClassification, "
@@ -438,14 +438,14 @@ class RuleLite(BaseModel):
   rule_variables: list[RuleVariableLite] = Field(default_factory=list)
   rule_message: str | None = None
   rule_severity: str = Field(
-    "error",
+    default="error",
     description=(
       "Failure severity — 'info' | 'warning' | 'error'. Enum closure "
       "enforced by the `public.rules` CHECK constraint."
     ),
   )
   rule_origin: str = Field(
-    "native",
+    default="native",
     description=(
       "Provenance — 'forked' (from an upstream artifact, e.g. an external "
       "XBRL taxonomy) or 'native' (authored in this seed or by a tenant). Enum "
@@ -475,7 +475,7 @@ class ScheduleMechanics(BaseModel):
     ),
   )
   schedule_metadata: ScheduleMetadataRequest | None = Field(
-    None,
+    default=None,
     description=(
       "Method (straight_line / declining_balance / units_of_production), "
       "original_amount, residual_value, useful_life_months, optional "
@@ -491,17 +491,17 @@ class ScheduleMechanics(BaseModel):
     ),
   )
   period_start: date | None = Field(
-    None, description="The schedule's first period start, as defined."
+    default=None, description="The schedule's first period start, as defined."
   )
   period_end: date | None = Field(
-    None,
+    default=None,
     description=(
       "The schedule's last period end, as defined. An early end is "
       "`end_date`; rebuild-schedule regenerates to this and ends at it again."
     ),
   )
   monthly_amount: int | None = Field(
-    None,
+    default=None,
     description=(
       "The straight-line monthly amount in cents. With `period_start`, "
       "`period_end`, `entry_template` and `schedule_metadata` this is the "
@@ -509,7 +509,7 @@ class ScheduleMechanics(BaseModel):
     ),
   )
   end_date: date | None = Field(
-    None, description="Where terminate-schedule ended it, when it did."
+    default=None, description="Where terminate-schedule ended it, when it did."
   )
   posted_periods: list[str] = Field(
     default_factory=list,
@@ -519,7 +519,7 @@ class ScheduleMechanics(BaseModel):
     ),
   )
   edit_warning: str | None = Field(
-    None,
+    default=None,
     description=(
       "Set once an entry has posted: what deleting, rebuilding or "
       "recreating the schedule would do to that history, and the path an "
@@ -556,7 +556,7 @@ class MetricMechanics(BaseModel):
     ),
   )
   derivation_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Free-form label for the derivation kind — 'ratio', "
       "'trailing_twelve_month', 'covenant_test', etc. The evaluator "
@@ -565,7 +565,7 @@ class MetricMechanics(BaseModel):
     ),
   )
   expression: str | None = Field(
-    None,
+    default=None,
     description=(
       "Derivation expression in the metric DSL — evaluated at envelope "
       "read time to produce the derivative fact value. Opaque string "
@@ -573,7 +573,7 @@ class MetricMechanics(BaseModel):
     ),
   )
   unit: str = Field(
-    "ratio",
+    default="ratio",
     description=(
       "Output unit of the derived value — 'ratio', 'percent', 'USD', "
       "'count', etc. Used by the renderer to format the metric badge."
@@ -596,7 +596,7 @@ class LeverAssertionLite(BaseModel):
   qname: str = Field(..., description="rs-driver lever element qname.")
   element_id: str = Field(..., description="Resolved tenant element id.")
   item_type: str | None = Field(
-    None,
+    default=None,
     description="Format family from the catalog (percent | days | ...).",
   )
   values_by_period: dict[str, float] = Field(
@@ -627,11 +627,11 @@ class LineAssertionLite(BaseModel):
   qname: str = Field(..., description="Asserted statement-leaf qname.")
   element_id: str = Field(..., description="Resolved tenant element id.")
   item_type: str | None = Field(
-    None,
+    default=None,
     description="Format family from the element (monetary | ...).",
   )
   period_type: str = Field(
-    "duration",
+    default="duration",
     description=(
       "The element's period type — duration assertions pin IS lines; "
       "instant assertions pin BS lines through the roll."
@@ -664,7 +664,7 @@ class LineGrowthLite(BaseModel):
   qname: str = Field(..., description="Grown statement-leaf qname.")
   element_id: str = Field(..., description="Resolved tenant element id.")
   item_type: str = Field(
-    "percent",
+    default="percent",
     description="Always 'percent' — the grid row renders rates, not values.",
   )
   values_by_period: dict[str, float] = Field(
@@ -689,7 +689,7 @@ class ForecastMechanics(BaseModel):
 
   kind: Literal["forecast"] = "forecast"
   scenario_kind: Literal["budget", "forecast", "projection"] = Field(
-    "forecast",
+    default="forecast",
     description="Scenario kind — display/filter metadata, not machinery.",
   )
   horizon_months: int = Field(
@@ -711,7 +711,7 @@ class ForecastMechanics(BaseModel):
     ),
   )
   base_anchor: Literal["seam", "fixed"] = Field(
-    "seam",
+    default="seam",
     description=(
       "Where the walk takes its opening balances. `seam` (default) "
       "re-anchors on the newest closed month at or after "
@@ -765,7 +765,7 @@ class StatementMechanics(BaseModel):
 
   kind: Literal["statement_renderer"] = "statement_renderer"
   template_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Pinned template id — when set, the renderer uses that template's "
       "layout instead of the block's default. The templates table is "
@@ -811,14 +811,14 @@ class ReconciliationMechanics(BaseModel):
     ..., description="Where the independent side comes from."
   )
   element_id: str | None = Field(
-    None, description="The account reconciled; null for a ledger-scope block."
+    default=None, description="The account reconciled; null for a ledger-scope block."
   )
   required_for_close: bool = Field(
-    True,
+    default=True,
     description="Whether the period's close waits on this reconciliation.",
   )
   materiality: float = Field(
-    0.0,
+    default=0.0,
     ge=0,
     allow_inf_nan=False,
     description=(
@@ -827,21 +827,21 @@ class ReconciliationMechanics(BaseModel):
     ),
   )
   review_required: bool = Field(
-    False,
+    default=False,
     description=(
       "Whether the close waits for a sign-off as well, not just for the two "
       "sides to reconcile."
     ),
   )
   separate_reviewer: bool = Field(
-    False,
+    default=False,
     description=(
       "Whether the person who signs off must be someone other than the "
       "person who ran the comparison."
     ),
   )
   statement_cycle: StatementCycle | None = Field(
-    None,
+    default=None,
     description=(
       "`statement` blocks only: how often the account's statement is "
       "issued; unset is monthly. A period is covered by the latest "
@@ -869,7 +869,7 @@ class InformationModelResponse(BaseModel):
   """The block's intrinsic shape — concept + member arrangement patterns."""
 
   concept_arrangement: str | None = Field(
-    None,
+    default=None,
     description=(
       "A Concept Arrangement Pattern: set | roll_up | roll_forward | "
       "roll_forward_info | adjustment | variance | arithmetic | text_block, "
@@ -880,7 +880,7 @@ class InformationModelResponse(BaseModel):
     ),
   )
   member_arrangement: str | None = Field(
-    None,
+    default=None,
     description=(
       "is_a | whole_part | nested_whole_part | "
       "two_dimension_aggregation | complex_aggregating_whole_part, "
@@ -893,13 +893,14 @@ class ArtifactResponse(BaseModel):
   """The block's producible-artifact envelope — topic, template, mechanics."""
 
   topic: str | None = Field(
-    None, description="Structure.description — the block's human-readable topic."
+    default=None,
+    description="Structure.description — the block's human-readable topic.",
   )
   renderer_note: str | None = Field(
-    None, description="e.g. 'in thousands', 'except per share'."
+    default=None, description="e.g. 'in thousands', 'except per share'."
   )
   template: dict[str, Any] | None = Field(
-    None,
+    default=None,
     description=(
       "Reusable layout (ordering, subtotals, styling) when attached. "
       "First-class templates are not yet implemented; this field is "
@@ -929,7 +930,7 @@ class RenderingRowLite(BaseModel):
   element_qname: str | None = None
   element_name: str
   classification: str | None = Field(
-    None,
+    default=None,
     description=(
       "FASB elementsOfFinancialStatements trait identifier — 'asset', "
       "'liability', 'equity', 'revenue', 'expense'. Surfaced so the "
@@ -939,7 +940,7 @@ class RenderingRowLite(BaseModel):
   )
   balance_type: str | None = None
   item_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Value-domain format family from the element (monetary | ratio | "
       "percent | multiple | days | …). Drives per-row value formatting; "
@@ -948,7 +949,7 @@ class RenderingRowLite(BaseModel):
   )
   values: list[float | None] = Field(default_factory=list)
   text_value: str | None = Field(
-    None,
+    default=None,
     description=(
       "Narrative payload for text-block disclosure rows (markdown); "
       "numeric rows carry values instead."
@@ -967,7 +968,7 @@ class RenderingPeriodLite(BaseModel):
   end: date
   label: str | None = None
   forecast: bool | None = Field(
-    None,
+    default=None,
     description=(
       "True when this column comes from a forecast scenario's FactSet "
       "— the machine-readable seam marker (labels also carry a "
@@ -976,7 +977,7 @@ class RenderingPeriodLite(BaseModel):
     ),
   )
   presentation: str | None = Field(
-    None,
+    default=None,
     description=(
       "'as_closed' when the column's figures are the ones its month's close "
       "stamped, kept as the month closed; a live read of the books "
@@ -986,7 +987,7 @@ class RenderingPeriodLite(BaseModel):
     ),
   )
   stamped_at: datetime | None = Field(
-    None, description="When the close stamped the column; set with 'as_closed'."
+    default=None, description="When the close stamped the column; set with 'as_closed'."
   )
 
 
@@ -1057,16 +1058,16 @@ class ChartPanelLite(BaseModel):
   model_config = ConfigDict(from_attributes=True)
 
   label: str | None = Field(
-    None, description="Panel heading — e.g. 'Monetary', 'Ratios'."
+    default=None, description="Panel heading — e.g. 'Monetary', 'Ratios'."
   )
   item_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Format family shared by the panel's series (monetary | ratio | "
       "percent | multiple | days); None for the untyped fallback panel."
     ),
   )
-  kind: str = Field("line", description="Per-panel mark — 'line' or 'bar'.")
+  kind: str = Field(default="line", description="Per-panel mark — 'line' or 'bar'.")
   series: list[ChartSeriesLite] = Field(default_factory=list)
 
 
@@ -1128,13 +1129,13 @@ class InformationBlockSummary(BaseModel):
     ..., description="Registry-sourced sidebar grouping ('Close', 'Reporting', …)."
   )
   taxonomy_id: str | None = Field(
-    None, description="Source taxonomy the Structure was seeded from."
+    default=None, description="Source taxonomy the Structure was seeded from."
   )
   taxonomy_name: str | None = Field(
-    None, description="Display name of the source taxonomy."
+    default=None, description="Display name of the source taxonomy."
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books the block reads: its owner for a schedule, "
       "reconciliation or forecast; the entity asked for, else the group "
@@ -1142,14 +1143,16 @@ class InformationBlockSummary(BaseModel):
     ),
   )
   fact_count: int = Field(
-    0,
+    default=0,
     description=(
       "Facts in the block's scope for that entity, every set — what its "
       "envelope carries. Zero on a library-seeded structure variant and on "
       "a schedule that has run off into history, which a picker leaves out."
     ),
   )
-  connection_count: int = Field(0, description="Arcs the block's structure carries.")
+  connection_count: int = Field(
+    default=0, description="Arcs the block's structure carries."
+  )
 
 
 class InformationBlockEnvelope(BaseModel):
@@ -1174,7 +1177,7 @@ class InformationBlockEnvelope(BaseModel):
   )
 
   taxonomy_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Source taxonomy the Structure was seeded from. Always present for "
       "currently-registered block types (the Structure → Taxonomy FK is "
@@ -1183,11 +1186,11 @@ class InformationBlockEnvelope(BaseModel):
     ),
   )
   taxonomy_name: str | None = Field(
-    None, description="Display name of the source taxonomy."
+    default=None, description="Display name of the source taxonomy."
   )
 
   disclosure_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Qname of the named Disclosure this block corresponds to "
       "(e.g., 'disclosures:BalanceSheet'), when an inbound "
@@ -1197,7 +1200,7 @@ class InformationBlockEnvelope(BaseModel):
   )
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books the envelope reads. A schedule, "
       "reconciliation or forecast is one entity's own and always reads its "
@@ -1218,7 +1221,7 @@ class InformationBlockEnvelope(BaseModel):
   # Reserved for later phases — declared so the envelope shape is stable.
   dimensions: list[dict[str, Any]] = Field(default_factory=list)
   fact_set: FactSetLite | None = Field(
-    None,
+    default=None,
     description=(
       "The period-specific FactSet this envelope instantiates. Null "
       "when the underlying block has no FactSet row yet — typically "
@@ -1229,7 +1232,7 @@ class InformationBlockEnvelope(BaseModel):
   )
   verification_results: list[VerificationResultLite] = Field(default_factory=list)
   verification_summary: VerificationSummary | None = Field(
-    None,
+    default=None,
     description=(
       "Server-computed aggregate over `verification_results` — overall "
       "pass/fail/error/skip counts plus a per-rule_category breakdown for "
@@ -1273,7 +1276,8 @@ class PreviewScheduleResponse(BaseModel):
     ),
   )
   replaces: ScheduleReplacementSummary | None = Field(
-    None, description="With `replaces_structure_id`: the schedule being replaced."
+    default=None,
+    description="With `replaces_structure_id`: the schedule being replaced.",
   )
 
 
@@ -1711,7 +1715,7 @@ class EvaluateRulesRequest(BaseModel):
     ),
   )
   fact_set_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Optional FactSet id to stamp on each VerificationResult row. "
       "Allows results to be scoped to a specific period run once write "
@@ -1719,15 +1723,15 @@ class EvaluateRulesRequest(BaseModel):
     ),
   )
   period_start: date | None = Field(
-    None,
+    default=None,
     description="Lower bound on the fact period window (inclusive).",
   )
   period_end: date | None = Field(
-    None,
+    default=None,
     description="Upper bound on the fact period window (inclusive).",
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose facts bind, when no `fact_set_id` pins them; "
       "default the group parent. On a group, each entity's statements "
@@ -1780,7 +1784,7 @@ class ComputedMetricLite(BaseModel):
   rule_id: str = Field(..., description="Derive rule that produced the value.")
   element_id: str = Field(..., description="Metric element the fact was written for.")
   element_qname: str | None = Field(
-    None, description="Metric element qname (e.g. rs-metric:CurrentRatio)."
+    default=None, description="Metric element qname (e.g. rs-metric:CurrentRatio)."
   )
   name: str = Field(..., description="Metric display name.")
   value: float = Field(..., description="Computed value.")
@@ -1789,7 +1793,7 @@ class ComputedMetricLite(BaseModel):
   )
   period_type: str = Field(..., description="'instant' or 'duration'.")
   item_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Format family from the metric element (monetary | ratio | percent "
       "| multiple | days). None means untyped; fall back to unit."
@@ -1807,7 +1811,7 @@ class SkippedMetricLite(BaseModel):
 
   rule_id: str = Field(..., description="Derive rule that was skipped.")
   element_qname: str | None = Field(
-    None, description="Metric element qname the rule targets."
+    default=None, description="Metric element qname the rule targets."
   )
   reason: str = Field(..., description="Why the metric was skipped.")
   missing: list[str] = Field(
@@ -1840,20 +1844,20 @@ class ComputeMetricsRequest(BaseModel):
     ),
   )
   period_start: date | None = Field(
-    None,
+    default=None,
     description=(
       "Optional lower bound for duration-operand binding and the "
       "standing FactSet's period_start."
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose metrics to compute, by id. Omit for the group parent."
     ),
   )
   scenario_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Compute on a scenario slice: operands bind that scenario's facts "
       "(actuals as the fallback across the seam) and the standing metric "
@@ -1885,7 +1889,7 @@ class ComputeMetricsResponse(BaseModel):
   entity_id: str
   period_end: date
   fact_set_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Standing metric FactSet for the period — None when every metric "
       "was skipped and no prior set existed."
@@ -1921,7 +1925,7 @@ class AssertedMetricLite(BaseModel):
   )
   period_type: str = Field(..., description="'instant' or 'duration'.")
   item_type: str | None = Field(
-    None,
+    default=None,
     description=(
       "Format family from the metric element (monetary | ratio | percent "
       "| multiple | days). None means untyped; fall back to unit."
@@ -1958,14 +1962,14 @@ class AssertMetricsRequest(BaseModel):
     ),
   )
   period_start: date | None = Field(
-    None,
+    default=None,
     description=(
       "Window start for duration concepts and the standing FactSet's "
       "period_start. Instant concepts ignore it."
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity the asserted values belong to, by id. Omit for the group parent."
     ),
@@ -1979,7 +1983,7 @@ class AssertMetricsRequest(BaseModel):
     ),
   )
   basis_note: str | None = Field(
-    None,
+    default=None,
     description="Free-text basis / source reference for the observations.",
   )
   observations: list[MetricObservation] = Field(
@@ -2018,7 +2022,7 @@ class AssertMetricsResponse(BaseModel):
   )
   asserted: list[AssertedMetricLite] = Field(default_factory=list)
   replaced: bool = Field(
-    False,
+    default=False,
     description=(
       "True when a prior standing set existed for the period and its "
       "facts were replaced."
@@ -2033,11 +2037,11 @@ class ForecastMonthLite(BaseModel):
   period_start: date
   period_end: date
   income_statement_fact_set_id: str | None = Field(
-    None,
+    default=None,
     description="Scenario IS FactSet upserted for the month.",
   )
   balance_sheet_fact_set_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Scenario BS FactSet upserted for the month — the full roll: "
       "carry-forward, rule-driven working capital, schedule movements, "
@@ -2045,17 +2049,17 @@ class ForecastMonthLite(BaseModel):
     ),
   )
   cash_flow_fact_set_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Scenario CF FactSet upserted for the month — indirect-method, "
       "derived from BS deltas + NI, reconciled to the balancing ΔCash."
     ),
   )
   computed_count: int = Field(
-    0, description="Number of facts emitted for the month across all sets."
+    default=0, description="Number of facts emitted for the month across all sets."
   )
   verification_passed: bool | None = Field(
-    None,
+    default=None,
     description=(
       "Whether every rule evaluated against the month's scenario sets "
       "passed. Three states, and the third is not the first: `true` = "
@@ -2107,7 +2111,7 @@ class ComputeForecastRequest(BaseModel):
     description="Forecast block structure (block_type='forecast') to compute.",
   )
   months: int | None = Field(
-    None,
+    default=None,
     ge=1,
     description=(
       "Forward months to compute — defaults to the block's full "
@@ -2116,7 +2120,7 @@ class ComputeForecastRequest(BaseModel):
     ),
   )
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Entity to compute for. Defaults to the lever FactSet's entity "
       "(the entity the scenario was authored against)."
@@ -2166,7 +2170,7 @@ class ComputeForecastResponse(BaseModel):
   months: int = Field(..., description="Forward months requested.")
   months_computed: list[ForecastMonthLite] = Field(default_factory=list)
   halted_at: str | None = Field(
-    None,
+    default=None,
     description=(
       "Month (`YYYY-MM`) where the walk stopped because verification "
       "failed, or null if it ran the full horizon. Each month's opening "

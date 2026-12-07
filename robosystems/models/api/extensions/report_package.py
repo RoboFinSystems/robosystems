@@ -93,7 +93,7 @@ class ReportPackageItem(BaseModel):
 
   fact_set_id: str = Field(..., description="The FactSet snapshot pinned to this item.")
   structure_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The Structure shape this item renders. Comes from "
       "`fact_sets.structure_id`; null only for legacy rows where the "
@@ -101,7 +101,7 @@ class ReportPackageItem(BaseModel):
     ),
   )
   display_order: int = Field(
-    0,
+    default=0,
     description=(
       "Display position in the package. Derived from "
       "`Structure.block_type` ordering (BS → IS → CF → Equity → "

@@ -38,14 +38,14 @@ class InitializeLedgerRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books this acts on, by id. Omit for the group "
       "parent — the single-entity default."
     ),
   )
   closed_through: str | None = Field(
-    None,
+    default=None,
     pattern=PERIOD_PATTERN,
     description=(
       "YYYY-MM period. Periods ≤ this date are treated as historical "
@@ -54,20 +54,20 @@ class InitializeLedgerRequest(BaseModel):
     ),
   )
   fiscal_year_start_month: int = Field(
-    1,
+    default=1,
     ge=1,
     le=12,
     description="Fiscal year start month (1-12). Defaults to calendar year.",
   )
   auto_seed_schedules: bool = Field(
-    False,
+    default=False,
     description=(
       "If true, run the SchedulerAgent to create schedules from historical "
       "BS activity. NOT YET IMPLEMENTED — returns a warning in v1."
     ),
   )
   earliest_data_period: str | None = Field(
-    None,
+    default=None,
     pattern=PERIOD_PATTERN,
     description=(
       "YYYY-MM period representing the earliest month that has transaction "
@@ -76,7 +76,7 @@ class InitializeLedgerRequest(BaseModel):
     ),
   )
   note: str | None = Field(
-    None, description="Free-form note attached to the audit event"
+    default=None, description="Free-form note attached to the audit event"
   )
 
   model_config = ConfigDict(
@@ -111,7 +111,7 @@ class ChangeCalendarStartRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books this acts on, by id. Omit for the group "
       "parent — the single-entity default."
@@ -123,7 +123,7 @@ class ChangeCalendarStartRequest(BaseModel):
     description="YYYY-MM: the new first month of the calendar, open.",
   )
   note: str | None = Field(
-    None, description="Free-form note attached to the audit event"
+    default=None, description="Free-form note attached to the audit event"
   )
 
 
@@ -138,7 +138,7 @@ class SetCloseTargetRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books this acts on, by id. Omit for the group "
       "parent — the single-entity default."
@@ -150,7 +150,7 @@ class SetCloseTargetRequest(BaseModel):
     description="Target period in YYYY-MM format. Must be > current `closed_through`.",
   )
   note: str | None = Field(
-    None, description="Free-form note attached to the audit event"
+    default=None, description="Free-form note attached to the audit event"
   )
 
   model_config = ConfigDict(
@@ -183,24 +183,24 @@ class ClosePeriodRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books this acts on, by id. Omit for the group "
       "parent — the single-entity default."
     ),
   )
   note: str | None = Field(
-    None, description="Free-form note attached to the close event"
+    default=None, description="Free-form note attached to the close event"
   )
   allow_stale_sync: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the sync-currency gate. Only use when you have manually "
       "verified that the source data for the period is complete."
     ),
   )
   allow_stranded_obligations: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the stranded-obligation gate — close even though matured "
       "classified obligations have no drafted closing entry, knowingly "
@@ -211,7 +211,7 @@ class ClosePeriodRequest(BaseModel):
     ),
   )
   allow_reconciling_items: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the reconciling-item gate — close even though posted events "
       "in the period are still flagged as changed in the source system, "
@@ -222,7 +222,7 @@ class ClosePeriodRequest(BaseModel):
     ),
   )
   allow_unposted_source_events: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the unposted-source-event gate — close even though source "
       "events dated in the period (bank-feed lines, QuickBooks transactions "
@@ -233,7 +233,7 @@ class ClosePeriodRequest(BaseModel):
     ),
   )
   allow_unreconciled_accounts: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the reconciliation gate — close even though a reconciliation "
       "the close waits on is not reconciled for the period, or was never "
@@ -243,7 +243,7 @@ class ClosePeriodRequest(BaseModel):
     ),
   )
   allow_held_bank_lines: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the held-bank-line gate — close even though bank lines a sync "
       "held out of an earlier, closed month (dated there, arriving after it "
@@ -254,7 +254,7 @@ class ClosePeriodRequest(BaseModel):
     ),
   )
   allow_unexplained_residuals: bool = Field(
-    False,
+    default=False,
     description=(
       "On the consolidation entity, the group close: close even though a "
       "residual or an intercompany disagreement is left unexplained. Its "
@@ -279,7 +279,7 @@ class ReopenPeriodRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books this acts on, by id. Omit for the group "
       "parent — the single-entity default."
@@ -290,7 +290,7 @@ class ReopenPeriodRequest(BaseModel):
     min_length=1,
     description="Required reason for the reopen (captured in audit log)",
   )
-  note: str | None = Field(None, description="Additional free-form note")
+  note: str | None = Field(default=None, description="Additional free-form note")
 
 
 class BackfillPlanHistoryRequest(BaseModel):
@@ -314,14 +314,14 @@ class BackfillPlanHistoryRequest(BaseModel):
   """
 
   entity_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The entity whose books this acts on, by id. Omit for the group "
       "parent — the single-entity default."
     ),
   )
   start_period: str | None = Field(
-    None,
+    default=None,
     pattern=PERIOD_PATTERN,
     description=(
       "YYYY-MM period to backfill from. Clamped to the earliest month "
@@ -330,7 +330,7 @@ class BackfillPlanHistoryRequest(BaseModel):
     ),
   )
   max_periods: int = Field(
-    12,
+    default=12,
     ge=1,
     le=24,
     description=(
@@ -340,7 +340,7 @@ class BackfillPlanHistoryRequest(BaseModel):
     ),
   )
   allow_stale_sync: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the sync-currency gate on each reclose. Historical "
       "months predate the last sync in the normal case, so this is "
@@ -348,7 +348,7 @@ class BackfillPlanHistoryRequest(BaseModel):
     ),
   )
   allow_stranded_obligations: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the stranded-obligation gate on each reclose. Only "
       "needed when a matured classified obligation without a drafted "
@@ -357,7 +357,7 @@ class BackfillPlanHistoryRequest(BaseModel):
     ),
   )
   allow_reconciling_items: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the reconciling-item gate on each reclose. Only needed "
       "when an event inside the backfill window is still flagged as "
@@ -365,7 +365,7 @@ class BackfillPlanHistoryRequest(BaseModel):
     ),
   )
   allow_unposted_source_events: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the unposted-source-event gate on each reclose. Only needed "
       "when a source event inside the backfill window was never committed "
@@ -373,7 +373,7 @@ class BackfillPlanHistoryRequest(BaseModel):
     ),
   )
   allow_unreconciled_accounts: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the reconciliation gate on each reclose. Needed when a month "
       "inside the backfill window has a reconciliation the close waits on "
@@ -382,14 +382,14 @@ class BackfillPlanHistoryRequest(BaseModel):
     ),
   )
   allow_unexplained_residuals: bool = Field(
-    False,
+    default=False,
     description=(
       "Override the group close's residual gate on each reclose of the "
       "consolidation entity's months."
     ),
   )
   restamp: bool = Field(
-    False,
+    default=False,
     description=(
       "Also re-derive months that ALREADY have canonical statement "
       "sets (default: skip them). Use after an engine improvement "
@@ -400,7 +400,7 @@ class BackfillPlanHistoryRequest(BaseModel):
     ),
   )
   note: str | None = Field(
-    None, description="Free-form note attached to each close audit event"
+    default=None, description="Free-form note attached to each close audit event"
   )
 
   model_config = ConfigDict(
@@ -431,7 +431,7 @@ class FiscalPeriodSummary(BaseModel):
   status: str = Field(..., description="'open' | 'closing' | 'closed'")
   closed_at: datetime | None = None
   has_close_receipt: bool = Field(
-    False,
+    default=False,
     description=(
       "Whether this period carries a close receipt. A flag rather than the "
       "receipt itself keeps the calendar listing compact; fetch the receipt "
@@ -458,16 +458,19 @@ class FiscalCalendarResponse(BaseModel):
   """Current fiscal calendar state for one entity of a graph."""
 
   graph_id: str
-  entity_id: str | None = Field(None, description="The entity whose calendar this is.")
+  entity_id: str | None = Field(
+    default=None, description="The entity whose calendar this is."
+  )
   fiscal_year_start_month: int
   closed_through: str | None = Field(
-    None, description="Latest closed period (YYYY-MM), or null if nothing closed"
+    default=None,
+    description="Latest closed period (YYYY-MM), or null if nothing closed",
   )
   close_target: str | None = Field(
-    None, description="Target period the user wants closed through (YYYY-MM)"
+    default=None, description="Target period the user wants closed through (YYYY-MM)"
   )
   gap_periods: int = Field(
-    0,
+    default=0,
     description=(
       "Number of periods between closed_through and close_target (inclusive "
       "of close_target). 0 means caught up."
@@ -478,7 +481,7 @@ class FiscalCalendarResponse(BaseModel):
     description="Ordered list of periods that a close run would process",
   )
   closeable_now: bool = Field(
-    False,
+    default=False,
     description=(
       "Whether the next period in the catch-up sequence passes all closeable gates"
     ),
@@ -499,7 +502,7 @@ class FiscalCalendarResponse(BaseModel):
   )
   # Populated only when the matching code is in `blockers`.
   pending_obligation_count: int = Field(
-    0,
+    default=0,
     description=(
       "Number of pending schedule_entry_due events blocking close. Non-zero "
       "only when `pending_obligations` is in `blockers`."
@@ -514,14 +517,14 @@ class FiscalCalendarResponse(BaseModel):
     ),
   )
   earliest_pending_period: str | None = Field(
-    None,
+    default=None,
     description=(
       "Earliest period (YYYY-MM) with a pending obligation blocking close. "
       "Null when no pending_obligations blocker is active."
     ),
   )
   sync_stale_days: int | None = Field(
-    None,
+    default=None,
     description=(
       "Days the most recent sync is stale relative to the period to close. "
       "Populated only when `sync_stale` is in `blockers` and last_sync_at "
@@ -529,7 +532,7 @@ class FiscalCalendarResponse(BaseModel):
     ),
   )
   stranded_obligation_count: int = Field(
-    0,
+    default=0,
     description=(
       "Matured schedule_entry_due events already at 'classified' with no "
       "drafted closing entry for their (schedule, period) — adjusting "
@@ -546,7 +549,7 @@ class FiscalCalendarResponse(BaseModel):
     ),
   )
   reconciling_item_count: int = Field(
-    0,
+    default=0,
     description=(
       "Posted events in or before this period whose source payload changed "
       "afterwards and that nobody has dispositioned — differences between "
@@ -563,7 +566,7 @@ class FiscalCalendarResponse(BaseModel):
     ),
   )
   unposted_source_event_count: int = Field(
-    0,
+    default=0,
     description=(
       "Source events dated in this period that were never committed: bank-feed "
       "lines still captured or classified, and QuickBooks transactions whose "
@@ -579,7 +582,7 @@ class FiscalCalendarResponse(BaseModel):
     ),
   )
   held_bank_line_count: int = Field(
-    0,
+    default=0,
     description=(
       "Bank lines a sync held out of an earlier, closed month — dated there, "
       "arriving after it closed — that no close has decided on. They block "
@@ -597,7 +600,7 @@ class FiscalCalendarResponse(BaseModel):
     ),
   )
   unreconciled_account_count: int = Field(
-    0,
+    default=0,
     description=(
       "Reconciliations the close waits on that are not reconciled for this "
       "period, including any never compared for it. Run "
@@ -614,7 +617,7 @@ class FiscalCalendarResponse(BaseModel):
     ),
   )
   unmapped_account_count: int = Field(
-    0,
+    default=0,
     description=(
       "Accounts in this entity's chart with postings through the period that "
       "its mapping does not map to a reporting concept. Their balances are in "
@@ -663,7 +666,7 @@ class FiscalCalendarResponse(BaseModel):
   last_close_at: datetime | None = None
   initialized_at: datetime | None = None
   last_sync_at: datetime | None = Field(
-    None,
+    default=None,
     description="Most recent QB sync timestamp (if connected)",
   )
   periods: list[FiscalPeriodSummary] = Field(
@@ -675,7 +678,7 @@ class FiscalCalendarResponse(BaseModel):
 class InitializeLedgerResponse(BaseModel):
   fiscal_calendar: FiscalCalendarResponse
   periods_created: int = Field(
-    0, description="Number of FiscalPeriod rows created by initialization"
+    default=0, description="Number of FiscalPeriod rows created by initialization"
   )
   warnings: list[str] = Field(
     default_factory=list,
@@ -686,10 +689,10 @@ class InitializeLedgerResponse(BaseModel):
 class ChangeCalendarStartResponse(BaseModel):
   fiscal_calendar: FiscalCalendarResponse
   periods_created: int = Field(
-    0, description="Open FiscalPeriod rows added by moving the start earlier"
+    default=0, description="Open FiscalPeriod rows added by moving the start earlier"
   )
   periods_removed: int = Field(
-    0, description="Empty FiscalPeriod rows removed by moving the start later"
+    default=0, description="Empty FiscalPeriod rows removed by moving the start later"
   )
 
 
@@ -699,7 +702,7 @@ class ClosePeriodResponse(BaseModel):
   fiscal_calendar: FiscalCalendarResponse
   period: str
   entries_posted: int = Field(
-    0,
+    default=0,
     description=(
       "Total draft entries the close transitioned to posted, across both "
       "post paths (QB pre-publish + local bulk transition). See "
@@ -707,14 +710,14 @@ class ClosePeriodResponse(BaseModel):
     ),
   )
   entries_published_to_qb: int = Field(
-    0,
+    default=0,
     description=(
       "Drafts published to QuickBooks by the close's pre-publish step "
       "(each is promoted to posted at publish time)."
     ),
   )
   entries_posted_locally: int = Field(
-    0,
+    default=0,
     description=(
       "Drafts posted by the local bulk transition (entries that don't "
       "publish to QuickBooks, e.g. native-only graphs or local-only "
@@ -722,11 +725,11 @@ class ClosePeriodResponse(BaseModel):
     ),
   )
   target_auto_advanced: bool = Field(
-    False,
+    default=False,
     description="Whether close_target was auto-advanced because it was reached",
   )
   rule_summary: dict[str, int] | None = Field(
-    None,
+    default=None,
     description=(
       "Aggregated rule-eval outcome across every schedule Structure with "
       "facts in the closed period — keys: pass/fail/error/skipped. None when "
@@ -741,7 +744,7 @@ class ClosePeriodResponse(BaseModel):
     ),
   )
   statements_stamped: bool = Field(
-    False,
+    default=False,
     description=(
       "Whether the close stamped the period's canonical statement "
       "FactSets (the close-time pivot). False when the tenant hasn't "
@@ -749,7 +752,7 @@ class ClosePeriodResponse(BaseModel):
     ),
   )
   shadow: bool = Field(
-    False,
+    default=False,
     description=(
       "True when the close ran in shadow (the QuickBooks connection's "
       "write_policy is 'shadow'): nothing was written to QuickBooks, nothing "
@@ -758,7 +761,7 @@ class ClosePeriodResponse(BaseModel):
     ),
   )
   entries_shadowed: int = Field(
-    0,
+    default=0,
     description=(
       "Drafts a shadow close took as expectations (status 'shadowed') "
       "instead of posting. Always 0 outside shadow."
@@ -780,7 +783,7 @@ class ClosePeriodResponse(BaseModel):
     ),
   )
   statement_stamp_note: str | None = Field(
-    None,
+    default=None,
     description=(
       "Soft-skip reason when statements_stamped is false: "
       "no_coa_mapping | no_entity | no_statement_structures | no_taxonomy."
@@ -794,7 +797,7 @@ class ClosePeriodResponse(BaseModel):
     ),
   )
   statement_rule_summary: dict[str, int] | None = Field(
-    None,
+    default=None,
     description=(
       "Aggregated statement-rule verification outcome across the stamped "
       "structures — keys: pass/fail/error/skipped. None when no statement "
@@ -817,24 +820,24 @@ class BackfillPeriodOutcome(BaseModel):
     ),
   )
   statements_stamped: bool = Field(
-    False,
+    default=False,
     description=(
       "Whether the reclose stamped canonical statement FactSets. False "
       "with a statement_stamp_note soft-skip when reporting isn't set up."
     ),
   )
   statement_stamp_note: str | None = Field(
-    None, description="Soft-skip reason when statements_stamped is false"
+    default=None, description="Soft-skip reason when statements_stamped is false"
   )
   statement_rule_summary: dict[str, int] | None = Field(
-    None,
+    default=None,
     description=(
       "Statement-rule verification tally for the month's stamped sets "
       "(pass/fail/error/skipped); None when no rules ran."
     ),
   )
   detail: str | None = Field(
-    None, description="Human-readable detail for skipped/failed months"
+    default=None, description="Human-readable detail for skipped/failed months"
   )
 
 
@@ -854,7 +857,7 @@ class BackfillPlanHistoryResponse(BaseModel):
     ..., description="The close boundary the backfill runs up to (inclusive)"
   )
   period_rows_created: int = Field(
-    0,
+    default=0,
     description=(
       "FiscalPeriod rows seeded (baseline-closed) for months the calendar "
       "didn't cover yet"
@@ -897,24 +900,24 @@ class DraftEntryResponse(BaseModel):
   type: str = Field(..., description="Entry type (e.g., 'closing', 'adjusting')")
   memo: str | None = None
   provenance: str | None = Field(
-    None,
+    default=None,
     description=(
       "Where the entry came from (ENTRY_PROVENANCE_VALUES): source_sync, "
       "ai_generated, manual_entry, schedule_derived, system_computed, event_handler"
     ),
   )
   source_structure_id: str | None = Field(
-    None, description="Schedule structure that generated this entry (if any)"
+    default=None, description="Schedule structure that generated this entry (if any)"
   )
   source_structure_name: str | None = Field(
-    None, description="Human-readable name of the source schedule"
+    default=None, description="Human-readable name of the source schedule"
   )
   line_items: list[DraftLineItem]
   total_debit: Cents = Field(..., description="Sum of debit amounts in cents")
   total_credit: Cents = Field(..., description="Sum of credit amounts in cents")
   balanced: bool = Field(..., description="True if total_debit == total_credit")
   will_publish_to_qb: bool = Field(
-    False,
+    default=False,
     description=(
       "True if closing the period will publish this draft to QuickBooks — "
       "i.e. the graph has a qb_authoritative/hybrid QB connection AND this "
@@ -923,7 +926,7 @@ class DraftEntryResponse(BaseModel):
     ),
   )
   close_disposition: str = Field(
-    "post",
+    default="post",
     description=(
       "What the close does with this draft: 'publish' writes it to "
       "QuickBooks, 'post' posts it locally, 'shadow' takes it as an "
@@ -945,7 +948,7 @@ class PeriodDraftsResponse(BaseModel):
     ..., description="True if every draft entry has debit == credit"
   )
   qb_writeback_connection_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "Id of the QuickBooks connection these drafts publish to on close, or "
       "null when the graph has no qb_authoritative/hybrid QB connection (the "
@@ -953,7 +956,7 @@ class PeriodDraftsResponse(BaseModel):
     ),
   )
   qb_write_policy: str | None = Field(
-    None,
+    default=None,
     description=(
       "write_policy of the publishing QB connection ('qb_authoritative' / "
       "'hybrid'), 'shadow' when the connection runs in shadow, or null when "
@@ -961,15 +964,15 @@ class PeriodDraftsResponse(BaseModel):
     ),
   )
   qb_publish_count: int = Field(
-    0,
+    default=0,
     description="Number of drafts that will publish to QuickBooks on close.",
   )
   local_only_count: int = Field(
-    0,
+    default=0,
     description="Number of drafts that post locally only (no QB write-back).",
   )
   shadow: bool = Field(
-    False,
+    default=False,
     description=(
       "True when the connection runs in shadow: the close writes nothing to "
       "QuickBooks and posts nothing; every draft becomes a shadowed "
@@ -977,6 +980,7 @@ class PeriodDraftsResponse(BaseModel):
     ),
   )
   shadowed_count: int = Field(
-    0, description="Number of drafts the close will shadow (all of them, in shadow)."
+    default=0,
+    description="Number of drafts the close will shadow (all of them, in shadow).",
   )
   drafts: list[DraftEntryResponse]

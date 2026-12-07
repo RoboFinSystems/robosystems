@@ -33,9 +33,11 @@ class TableCreate(BaseModel):
 class TableInfo(BaseModel):
   table_name: str = Field(..., description="Table name")
   row_count: int = Field(..., description="Approximate row count")
-  file_count: int = Field(0, description="Number of files")
-  total_size_bytes: int = Field(0, description="Total size in bytes")
-  s3_location: str | None = Field(None, description="S3 location for external tables")
+  file_count: int = Field(default=0, description="Number of files")
+  total_size_bytes: int = Field(default=0, description="Total size in bytes")
+  s3_location: str | None = Field(
+    default=None, description="S3 location for external tables"
+  )
 
 
 class TableListResponse(BaseModel):
@@ -208,9 +210,11 @@ class BulkIngestRequest(BaseModel):
 class TableIngestResult(BaseModel):
   table_name: str = Field(..., description="Table name")
   status: str = Field(..., description="Ingestion status (success/failed/skipped)")
-  rows_ingested: int = Field(0, description="Number of rows ingested")
-  execution_time_ms: float = Field(0, description="Ingestion time in milliseconds")
-  error: str | None = Field(None, description="Error message if failed")
+  rows_ingested: int = Field(default=0, description="Number of rows ingested")
+  execution_time_ms: float = Field(
+    default=0, description="Ingestion time in milliseconds"
+  )
+  error: str | None = Field(default=None, description="Error message if failed")
 
 
 class BulkIngestResponse(BaseModel):
@@ -238,18 +242,20 @@ class FileInfo(BaseModel):
   file_name: str = Field(..., description="Original file name")
   file_format: str = Field(..., description="File format (parquet, csv, etc.)")
   size_bytes: int = Field(..., description="File size in bytes")
-  row_count: int | None = Field(None, description="Estimated row count")
+  row_count: int | None = Field(default=None, description="Estimated row count")
   upload_status: str = Field(..., description="Current upload status")
   upload_method: str = Field(..., description="Upload method used")
-  created_at: str | None = Field(None, description="File creation timestamp")
-  uploaded_at: str | None = Field(None, description="File upload completion timestamp")
+  created_at: str | None = Field(default=None, description="File creation timestamp")
+  uploaded_at: str | None = Field(
+    default=None, description="File upload completion timestamp"
+  )
   s3_key: str = Field(..., description="S3 object key")
 
 
 class ListTableFilesResponse(BaseModel):
   graph_id: str = Field(..., description="Graph database identifier")
   table_name: str | None = Field(
-    None, description="Table name (null if listing all files in graph)"
+    default=None, description="Table name (null if listing all files in graph)"
   )
   files: list[FileInfo] = Field(..., description="List of files in the table")
   total_files: int = Field(..., description="Total number of files")
@@ -258,9 +264,11 @@ class ListTableFilesResponse(BaseModel):
 
 class FileLayerStatus(BaseModel):
   status: str = Field(..., description="Layer status")
-  timestamp: str | None = Field(None, description="Status timestamp")
-  row_count: int | None = Field(None, description="Row count (if available)")
-  size_bytes: int | None = Field(None, description="Size in bytes (S3 layer only)")
+  timestamp: str | None = Field(default=None, description="Status timestamp")
+  row_count: int | None = Field(default=None, description="Row count (if available)")
+  size_bytes: int | None = Field(
+    default=None, description="Size in bytes (S3 layer only)"
+  )
 
 
 class EnhancedFileStatusLayers(BaseModel):
@@ -277,15 +285,17 @@ class GetFileInfoResponse(BaseModel):
   file_id: str = Field(..., description="Unique file identifier")
   graph_id: str = Field(..., description="Graph database identifier")
   table_id: str = Field(..., description="Table identifier")
-  table_name: str | None = Field(None, description="Table name")
+  table_name: str | None = Field(default=None, description="Table name")
   file_name: str = Field(..., description="Original file name")
   file_format: str = Field(..., description="File format (parquet, csv, etc.)")
   size_bytes: int = Field(..., description="File size in bytes")
-  row_count: int | None = Field(None, description="Estimated row count")
+  row_count: int | None = Field(default=None, description="Estimated row count")
   upload_status: str = Field(..., description="Current upload status")
   upload_method: str = Field(..., description="Upload method used")
-  created_at: str | None = Field(None, description="File creation timestamp")
-  uploaded_at: str | None = Field(None, description="File upload completion timestamp")
+  created_at: str | None = Field(default=None, description="File creation timestamp")
+  uploaded_at: str | None = Field(
+    default=None, description="File upload completion timestamp"
+  )
   s3_key: str = Field(..., description="S3 object key")
   layers: EnhancedFileStatusLayers | None = Field(
     default=None,
@@ -302,7 +312,8 @@ class DeleteFileResponse(BaseModel):
     default=False, description="Whether cascade deletion was performed"
   )
   tables_affected: list[str] | None = Field(
-    None, description="Tables from which file data was deleted (if cascade=true)"
+    default=None,
+    description="Tables from which file data was deleted (if cascade=true)",
   )
   graph_marked_stale: bool = Field(
     default=False, description="Whether graph was marked as stale"

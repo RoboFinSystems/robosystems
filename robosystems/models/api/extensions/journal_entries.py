@@ -33,16 +33,17 @@ class JournalEntryLineItemInput(BaseModel):
     ..., description="Element ULID identifying the account to post to."
   )
   debit_amount: int = Field(
-    0, description="Debit amount in cents. Must be 0 if `credit_amount` > 0."
+    default=0, description="Debit amount in cents. Must be 0 if `credit_amount` > 0."
   )
   credit_amount: int = Field(
-    0, description="Credit amount in cents. Must be 0 if `debit_amount` > 0."
+    default=0, description="Credit amount in cents. Must be 0 if `debit_amount` > 0."
   )
   description: str | None = Field(
-    None, description="Per-line memo (overrides the entry-level memo on this line)."
+    default=None,
+    description="Per-line memo (overrides the entry-level memo on this line).",
   )
   flow_qname: str | None = Field(
-    None,
+    default=None,
     description=(
       "The cash flow row this line's cash belongs to, an rs-gaap flow qname "
       "(`list-flow-candidates` over MCP and `flowCandidates` over GraphQL "
@@ -60,7 +61,7 @@ class JournalEntryLineItemInput(BaseModel):
     ),
   )
   dimension_ids: list[str] | None = Field(
-    None,
+    default=None,
     description=(
       "The management dimension members this line carries (department, "
       "class, location, project), by id from `dimensions`; at most one per "
@@ -68,7 +69,7 @@ class JournalEntryLineItemInput(BaseModel):
     ),
   )
   metadata: dict[str, Any] | None = Field(
-    None,
+    default=None,
     description=(
       "Optional per-line metadata stamped on `LineItem.metadata_`. "
       "Used to carry source-system fields the standard columns don't "
@@ -91,7 +92,7 @@ class JournalEntryLineItemResponse(BaseModel):
   description: str | None = None
   line_order: int
   flow_qname: str | None = Field(
-    None,
+    default=None,
     description=(
       "The cash flow row this line carries, when tagged; null means the "
       "account's default flow."
@@ -187,7 +188,7 @@ class JournalEntryLineFlow(BaseModel):
 
   line_id: str = Field(..., description="The line to re-tag, by id.")
   flow_qname: str | None = Field(
-    None,
+    default=None,
     description=(
       "The rs-gaap flow qname the line takes; null clears it, back to the "
       "account's default flow."
@@ -222,14 +223,14 @@ class UpdateJournalEntryRequest(BaseModel):
   """
 
   entry_id: str = Field(..., description="The draft entry to update.")
-  posting_date: date | None = Field(None, description="New posting date.")
-  memo: str | None = Field(None, description="New entry-level memo.")
+  posting_date: date | None = Field(default=None, description="New posting date.")
+  memo: str | None = Field(default=None, description="New entry-level memo.")
   type: Literal["standard", "adjusting", "closing", "reversing"] | None = Field(
-    None,
+    default=None,
     description="New entry type. `closing` should normally only be set by close-period.",
   )
   line_items: list[JournalEntryLineItemInput] | None = Field(
-    None,
+    default=None,
     description=(
       "Replacement line items. Whole-list replacement (not patch). The "
       "new set must still balance (total_debit == total_credit). Omit to "
@@ -237,7 +238,7 @@ class UpdateJournalEntryRequest(BaseModel):
     ),
   )
   line_flows: list[JournalEntryLineFlow] | None = Field(
-    None,
+    default=None,
     min_length=1,
     description=(
       "Re-tag lines in place: each named line takes its `flow_qname` (null "
@@ -253,7 +254,7 @@ class UpdateJournalEntryRequest(BaseModel):
     ),
   )
   line_dimensions: list[JournalEntryLineDimensions] | None = Field(
-    None,
+    default=None,
     min_length=1,
     description=(
       "Re-tag lines' management dimensions in place: each named line carries "
@@ -342,15 +343,16 @@ class OpeningBalanceInput(BaseModel):
   (a contra account the other way)."""
 
   element_id: str = Field(..., description="The balance-sheet account, by id.")
-  debit_amount: int = Field(0, ge=0, description="Debit balance in cents.")
-  credit_amount: int = Field(0, ge=0, description="Credit balance in cents.")
+  debit_amount: int = Field(default=0, ge=0, description="Debit balance in cents.")
+  credit_amount: int = Field(default=0, ge=0, description="Credit balance in cents.")
 
 
 class RecordOpeningBalanceRequest(BaseModel):
   """The balance sheet a ledger starts from."""
 
   entity_id: str | None = Field(
-    None, description="The entity whose books start here; omit for the group parent."
+    default=None,
+    description="The entity whose books start here; omit for the group parent.",
   )
   balances: list[OpeningBalanceInput] = Field(
     ...,
@@ -362,7 +364,7 @@ class RecordOpeningBalanceRequest(BaseModel):
     ),
   )
   equity_element_id: str | None = Field(
-    None,
+    default=None,
     description=(
       "The equity account that takes any difference between debits and "
       "credits, usually Opening Balance Equity. Required when the balances "
@@ -370,5 +372,5 @@ class RecordOpeningBalanceRequest(BaseModel):
     ),
   )
   memo: str | None = Field(
-    None, description="The entry's memo; defaults to 'Opening balances'."
+    default=None, description="The entry's memo; defaults to 'Opening balances'."
   )
