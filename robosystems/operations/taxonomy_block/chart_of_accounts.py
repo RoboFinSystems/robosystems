@@ -129,12 +129,14 @@ def _update_efs_classification(
 ) -> None:
   """Re-assign an element's EFS trait — clears existing EFS rows, then adds."""
   session.execute(
-    sql_delete(ElementTrait).where(
+    sql_delete(ElementTrait)
+    .where(
       ElementTrait.element_id == element_id,
       ElementTrait.trait_id.in_(
         select(Trait.id).where(Trait.category == "elementsOfFinancialStatements")
       ),
     )
+    .execution_options(synchronize_session=False)
   )
   _assign_efs_classification(session, element_id, identifier)
 

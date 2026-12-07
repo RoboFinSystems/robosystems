@@ -373,6 +373,7 @@ def apply_elements_to_remove(
     update(Element)
     .where(Element.id.in_(element_ids), Element.parent_id.in_(element_ids))
     .values(parent_id=None)
+    .execution_options(synchronize_session=False)
   )
 
   # Rules and association classifications FK these rows with no ON DELETE.
@@ -535,7 +536,11 @@ def apply_rules_to_remove(
   """Delete rules by id — validator already rejected auto-origin."""
   if not payload.rules_to_remove:
     return
-  session.execute(delete(Rule).where(Rule.id.in_(payload.rules_to_remove)))
+  session.execute(
+    delete(Rule)
+    .where(Rule.id.in_(payload.rules_to_remove))
+    .execution_options(synchronize_session=False)
+  )
 
 
 def apply_rules_to_add(
