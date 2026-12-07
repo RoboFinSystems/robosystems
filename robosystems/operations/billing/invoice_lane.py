@@ -45,6 +45,10 @@ class InvoiceLaneMoveError(ValueError):
   """The subscription cannot be moved to invoice billing as it stands."""
 
 
+class ProviderCancelError(InvoiceLaneMoveError):
+  """The provider did not cancel its subscription; the move can be retried."""
+
+
 @dataclass(frozen=True)
 class InvoiceLaneMove:
   """One subscription's move, planned or applied.
@@ -89,8 +93,20 @@ def plan_move_to_invoice(
   """What moving the subscription would do. Changes nothing.
 
   Raises InvoiceLaneMoveError when the move would bill a period twice, skip
-  one, or leave the row on a lane nothing renews.
+  one, or leave the row on a lane nothing renews. A move already detached is
+  never refused: finishing it is what stops the provider billing.
   """
+  metadata = subscription.subscription_metadata or {}
+  if subscription.stripe_subscription_id is None:
+    left = metadata.get(MOVED_FROM_PROVIDER)
+    if not left:
+      raise InvoiceLaneMoveError(
+        f"Subscription {subscription.id} is already invoice-billed"
+      )
+    # Already detached by a move that never reached the provider, which may
+    # still be billing. Nothing is left to refuse: only the cancel remains.
+    return _move(subscription, left, resumed=True)
+
   customer = BillingCustomer.get_by_org_id(subscription.org_id, session)
   if customer is None or not customer.invoice_billing_enabled:
     raise InvoiceLaneMoveError(
@@ -117,18 +133,13 @@ def plan_move_to_invoice(
       "wait for the provider's renewal to land"
     )
 
-  provider_subscription_id = subscription.stripe_subscription_id
-  resumed = False
-  if provider_subscription_id is None:
-    provider_subscription_id = (subscription.subscription_metadata or {}).get(
-      MOVED_FROM_PROVIDER
-    )
-    resumed = True
-  if not provider_subscription_id:
-    raise InvoiceLaneMoveError(
-      f"Subscription {subscription.id} is already invoice-billed"
-    )
+  return _move(subscription, subscription.stripe_subscription_id, resumed=False)
 
+
+def _move(
+  subscription: BillingSubscription, provider_subscription_id: str, *, resumed: bool
+) -> InvoiceLaneMove:
+  period_end = subscription.current_period_end
   return InvoiceLaneMove(
     subscription_id=subscription.id,
     org_id=subscription.org_id,
@@ -137,7 +148,7 @@ def plan_move_to_invoice(
     plan_name=subscription.plan_name,
     base_price_cents=subscription.base_price_cents,
     provider_subscription_id=provider_subscription_id,
-    paid_through=_as_utc(period_end),
+    paid_through=_as_utc(period_end) if period_end else datetime.now(UTC),
     resumed=resumed,
   )
 
@@ -151,8 +162,9 @@ def apply_move_to_invoice(
 ) -> InvoiceLaneMove:
   """Move the subscription to invoice billing and stop the provider billing it.
 
-  Raises InvoiceLaneMoveError if the move is refused or the provider cancel
-  fails; on a failed cancel the row is left provider-billed, as it was.
+  Raises InvoiceLaneMoveError if the move is refused and ProviderCancelError
+  if the provider cancel fails; on a failed cancel the row is left
+  provider-billed, as it was.
   """
   from robosystems.operations.providers.payment_provider import get_payment_provider
 
@@ -186,12 +198,13 @@ def apply_move_to_invoice(
       }
       subscription.updated_at = datetime.now(UTC)
       session.commit()
-    raise InvoiceLaneMoveError(
+      raise ProviderCancelError(
+        f"Could not cancel the provider subscription for {subscription.id}; "
+        "it is still provider-billed"
+      ) from exc
+    raise ProviderCancelError(
       f"Could not cancel the provider subscription for {subscription.id}; "
-      "it is still provider-billed"
-      if not move.resumed
-      else f"Could not cancel the provider subscription for {subscription.id}; "
-      "run the move again"
+      "it is detached but the provider may still be billing: run the move again"
     ) from exc
 
   BillingAuditLog.log_event(

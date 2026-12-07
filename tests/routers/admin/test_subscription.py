@@ -968,6 +968,22 @@ class TestMoveSubscriptionToInvoice:
     assert response.status_code == 409
     assert "invoice billing" in response.json()["detail"]
 
+  def test_a_failed_provider_cancel_answers_502(
+    self, client, db_session, provider_billed, mock_admin_auth
+  ):
+    subscription, stripe_id = provider_billed
+    with patch(self.PROVIDER) as get_provider:
+      get_provider.return_value.cancel_subscription.side_effect = RuntimeError("down")
+      response = client.post(
+        f"/admin/v1/subscriptions/{subscription.id}/move-to-invoice",
+        params={"dry_run": "false"},
+        headers={"Authorization": "Bearer test-admin-key"},
+      )
+
+    assert response.status_code == 502
+    db_session.expire_all()
+    assert subscription.stripe_subscription_id == stripe_id
+
   def test_an_unknown_subscription_answers_404(self, client, mock_admin_auth):
     response = client.post(
       "/admin/v1/subscriptions/bsub_missing/move-to-invoice",

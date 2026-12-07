@@ -490,6 +490,7 @@ async def move_subscription_to_invoice(
   """
   from ...operations.billing.invoice_lane import (
     InvoiceLaneMoveError,
+    ProviderCancelError,
     apply_move_to_invoice,
     plan_move_to_invoice,
   )
@@ -520,6 +521,10 @@ async def move_subscription_to_invoice(
             "admin_name": request.state.admin.get("name"),
           },
         )
+    except ProviderCancelError as exc:
+      raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)
+      ) from exc
     except InvoiceLaneMoveError as exc:
       raise HTTPException(
         status_code=status.HTTP_409_CONFLICT, detail=str(exc)

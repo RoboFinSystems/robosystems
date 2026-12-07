@@ -30,6 +30,7 @@ from robosystems.models.core.billing.audit_log import BillingEventType
 from robosystems.operations.billing.invoice_lane import (
   MOVED_FROM_PROVIDER,
   InvoiceLaneMoveError,
+  ProviderCancelError,
   apply_move_to_invoice,
   moved_subscription_for,
   plan_move_to_invoice,
@@ -185,7 +186,7 @@ class TestApply:
     provider.cancel_subscription.side_effect = RuntimeError("provider down")
 
     with patch(PROVIDER, return_value=provider):
-      with pytest.raises(InvoiceLaneMoveError, match="still provider-billed"):
+      with pytest.raises(ProviderCancelError, match="still provider-billed"):
         apply_move_to_invoice(sub, test_db)
 
     row = _row(test_db, sub)
@@ -211,6 +212,43 @@ class TestApply:
     assert move.resumed is True
     provider.cancel_subscription.assert_called_once_with(stripe_id)
     assert _row(test_db, sub).stripe_subscription_id is None
+
+  def test_a_detached_move_is_finished_even_after_its_period_ended(self, test_db):
+    _, sub = _provider_billed(
+      test_db, period_end=datetime.now(UTC) - timedelta(hours=1)
+    )
+    stripe_id = sub.stripe_subscription_id
+    sub.stripe_subscription_id = None
+    sub.provider_subscription_id = None
+    sub.payment_provider = "invoice"
+    sub.subscription_metadata = {MOVED_FROM_PROVIDER: stripe_id}
+    test_db.commit()
+    provider = MagicMock()
+
+    with patch(PROVIDER, return_value=provider):
+      move = apply_move_to_invoice(sub, test_db)
+
+    assert move.resumed is True
+    provider.cancel_subscription.assert_called_once_with(stripe_id)
+
+  def test_a_failed_cancel_on_a_detached_move_stays_detached(self, test_db):
+    _, sub = _provider_billed(test_db)
+    stripe_id = sub.stripe_subscription_id
+    sub.stripe_subscription_id = None
+    sub.provider_subscription_id = None
+    sub.payment_provider = "invoice"
+    sub.subscription_metadata = {MOVED_FROM_PROVIDER: stripe_id}
+    test_db.commit()
+    provider = MagicMock()
+    provider.cancel_subscription.side_effect = RuntimeError("provider down")
+
+    with patch(PROVIDER, return_value=provider):
+      with pytest.raises(ProviderCancelError, match="run the move again"):
+        apply_move_to_invoice(sub, test_db)
+
+    row = _row(test_db, sub)
+    assert row.stripe_subscription_id is None
+    assert row.subscription_metadata == {MOVED_FROM_PROVIDER: stripe_id}
 
 
 @pytest.mark.unit
