@@ -1151,13 +1151,16 @@ class GraphMCPTools:
     """Each hand-written tool by name, with what to say where it is absent.
 
     Built per call, so a tool swapped on the instance is the one that runs.
+    `test_operation_exposure` reads the keys of the one dict literal here as
+    the dispatchable tool names; keep it the only one in this function.
     """
     workspace = "MCP_WORKSPACE_ENABLED"
     subgraph_ops = "MCP_SUBGRAPH_OPS_ENABLED"
     memory = "MCP_SEMANTIC_MEMORY_ENABLED"
     search = "SEMANTIC_SEARCH_ENABLED"
     return {
-      "read-graph-cypher": _Route(self.cypher_tool),
+      # Always built; the reason is there so the row reads like the rest.
+      "read-graph-cypher": _Route(self.cypher_tool, "tool is not available."),
       "get-example-queries": _Route(self.example_queries_tool, _NO_LEDGER_SCHEMA),
       "resolve-element": _Route(
         self.resolve_element_tool,
