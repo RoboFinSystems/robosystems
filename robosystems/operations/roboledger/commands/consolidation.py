@@ -7,6 +7,7 @@ acquisition, whose consideration and fair values only a person can give."""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import exists, select, text
 from sqlalchemy.exc import IntegrityError
@@ -947,7 +948,7 @@ def record_ownership_change(
     f"{name} is being updated by another process. Retry in a moment.",
   )
   if locked is not None:
-    locked.ownership_pct = body.ownership_pct
+    locked.ownership_pct = Decimal(str(body.ownership_pct))
   session.commit()
   return OwnershipChangeResponse(
     entity_id=str(member.id),

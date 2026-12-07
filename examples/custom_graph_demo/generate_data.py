@@ -148,7 +148,7 @@ class CustomGraphDataGenerator:
     relative = output_path.relative_to(Path(__file__).parent)
     print(f"   ✅ {label}: {len(records):,} rows -> {relative}")
 
-  def _random_choice(self, items: Iterable[str]) -> str:
+  def _random_choice[T](self, items: Iterable[T]) -> T:
     items = list(items)
     return items[self.random.randrange(len(items))]
 

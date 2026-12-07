@@ -270,7 +270,6 @@ venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
 reportArgumentType = "none"
-reportAttributeAccessIssue = "none"
 
 [tool.coverage.run]
 source = ["robosystems"]

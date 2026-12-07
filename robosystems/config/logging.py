@@ -33,19 +33,19 @@ class StructuredFormatter(logging.Formatter):
     }
 
     if hasattr(record, "action"):
-      log_entry["action"] = record.action
+      log_entry["action"] = getattr(record, "action", None)
 
     if hasattr(record, "user_id"):
-      log_entry["user_id"] = record.user_id
+      log_entry["user_id"] = getattr(record, "user_id", None)
     if hasattr(record, "entity_id"):
-      log_entry["entity_id"] = record.entity_id
+      log_entry["entity_id"] = getattr(record, "entity_id", None)
     if hasattr(record, "database"):
-      log_entry["database"] = record.database
+      log_entry["database"] = getattr(record, "database", None)
 
     if hasattr(record, "duration_ms"):
-      log_entry["duration_ms"] = record.duration_ms
+      log_entry["duration_ms"] = getattr(record, "duration_ms", None)
     if hasattr(record, "status_code"):
-      log_entry["status_code"] = record.status_code
+      log_entry["status_code"] = getattr(record, "status_code", None)
 
     if record.levelno >= logging.ERROR:
       if record.exc_info:
@@ -56,23 +56,23 @@ class StructuredFormatter(logging.Formatter):
         }
 
       if hasattr(record, "error_category"):
-        log_entry["error_category"] = record.error_category
+        log_entry["error_category"] = getattr(record, "error_category", None)
 
     if hasattr(record, "metadata"):
-      log_entry["metadata"] = record.metadata
+      log_entry["metadata"] = getattr(record, "metadata", None)
 
     if hasattr(record, "request_id"):
-      log_entry["request_id"] = record.request_id
+      log_entry["request_id"] = getattr(record, "request_id", None)
 
     # Operation-audit payload from middleware.operations.log_operation_audit.
     if hasattr(record, "audit"):
-      log_entry["audit"] = record.audit
+      log_entry["audit"] = getattr(record, "audit", None)
 
     # Auth-anomaly detection needs source IP and the success flag.
     if hasattr(record, "ip_address"):
-      log_entry["ip_address"] = record.ip_address
+      log_entry["ip_address"] = getattr(record, "ip_address", None)
     if hasattr(record, "success"):
-      log_entry["success"] = record.success
+      log_entry["success"] = getattr(record, "success", None)
 
     return json.dumps(log_entry, default=str, separators=(",", ":"))
 

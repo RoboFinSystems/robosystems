@@ -424,7 +424,8 @@ class DuckDBTableManager:
         # Peek at the first file: an "identifier" column means a node table,
         # "from"/"to" means a relationship table. hive_partitioning=false stops
         # DuckDB auto-adding partition columns.
-        sample_file = request.s3_pattern[0] if is_list else request.s3_pattern
+        pattern = request.s3_pattern
+        sample_file = pattern[0] if isinstance(pattern, list) else pattern
 
         probe_result = conn.execute(
           "SELECT * FROM read_parquet(?, hive_partitioning=false) LIMIT 0",
@@ -558,7 +559,7 @@ class DuckDBTableManager:
 
         # Single quotes are doubled so an S3 path cannot break out of the
         # literal.
-        if is_list:
+        if isinstance(request.s3_pattern, list):
           files_list = (
             "["
             + ", ".join(

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import threading
 import time
+from typing import Any
 
 from xbrlkit.edgar import EdgarClient
 
@@ -88,7 +89,8 @@ def complete_submissions_strict(cik: str) -> dict:
   pages = (filings or {}).get("files") if isinstance(filings, dict) else None
   declared = len([p for p in (pages or []) if isinstance(p, dict) and p.get("name")])
   complete = client.complete_submissions(cik)
-  merged = int((complete.get("_metadata") or {}).get("paginationFilesMerged") or 0)
+  metadata: Any = complete.get("_metadata") if isinstance(complete, dict) else None
+  merged = int((metadata or {}).get("paginationFilesMerged") or 0)
   if merged < declared:
     raise IncompleteSubmissions(
       f"CIK {cik}: {merged} of {declared} submissions pages fetched"

@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, time
 from sqlalchemy import bindparam, func, select, text, update
 from sqlalchemy.orm import Session
 
+from robosystems.db.results import rowcount
 from robosystems.logger import logger
 from robosystems.models.api.fact_provenance import (
   AssertedProvenance,
@@ -1030,7 +1031,7 @@ class ScheduleService:
       .where(Event.id.in_(pending_ids), Event.status.in_(voidable_statuses))
       .values(**update_values)
     )
-    voided_count = int(result.rowcount or 0)
+    voided_count = int(rowcount(result) or 0)
     if voided_count == 0:
       return 0
 
@@ -1880,7 +1881,7 @@ class ScheduleService:
       """),
       {"sid": structure_id, "new_end": new_end_date},
     )
-    facts_deleted = del_result.rowcount or 0
+    facts_deleted = rowcount(del_result) or 0
 
     now = datetime.now(UTC)
     metadata = dict(structure.metadata_ or {})

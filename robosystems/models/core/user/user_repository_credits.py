@@ -24,6 +24,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.database import Base
+from robosystems.db.results import rowcount
 from robosystems.utils.ulid import generate_prefixed_ulid
 
 logger = logging.getLogger(__name__)
@@ -235,7 +236,7 @@ class UserRepositoryCredits(Base):
       {"amount": float(amount), "now": now, "credit_id": self.id},
     )
 
-    if result.rowcount == 0:
+    if rowcount(result) == 0:
       # The WHERE clause covers both causes; re-read to say which one it was.
       session.refresh(self)
       if not self.is_active:

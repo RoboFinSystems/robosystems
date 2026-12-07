@@ -178,7 +178,7 @@ class MaskUnexpectedErrors(SchemaExtension):
     if hasattr(result, "errors"):
       self._process_result(result)
     elif hasattr(result, "initial_result"):
-      self._process_result(result.initial_result)
+      self._process_result(getattr(result, "initial_result", None))
 
 
 class ExtensionsSchema(strawberry.Schema):

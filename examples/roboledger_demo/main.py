@@ -44,6 +44,7 @@ numbered list of close prompts to try.
 """
 
 from __future__ import annotations
+from typing import Any
 
 import json
 import os
@@ -571,7 +572,7 @@ def create_business_events(
   *,
   bank_from: date | None = None,
   commit_through: date | None = None,
-) -> dict[str, int | dict[str, int]]:
+) -> dict[str, Any]:
   """Create typed business events from synthetic transactions.
 
   Branches per txn_type so the demo exercises the rich event vocabulary

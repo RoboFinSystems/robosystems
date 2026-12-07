@@ -250,7 +250,7 @@ def create_backup(
   with db.get_session() as session:
     backup_record = GraphBackup.get_by_id(backup_id, session)
     if backup_record:
-      backup_record.s3_key = backup_info.s3_key
+      backup_record.s3_key = backup_info.s3_key or backup_record.s3_key
       # The retention sweep deletes the sidecar only if the row knows its key.
       backup_record.s3_metadata_key = backup_info.s3_metadata_key
       backup_record.complete_backup(
@@ -436,12 +436,6 @@ def restore_backup(
   verification_status = "verified" if config.verify_after_restore else "not_verified"
   if config.verify_after_restore:
     context.log.info("Restore verification successful")
-
-  with db.get_session() as session:
-    backup_record = GraphBackup.get_by_id(config.backup_id, session)
-    if backup_record and hasattr(backup_record, "last_restored_at"):
-      backup_record.last_restored_at = datetime.now(UTC)
-      session.commit()
 
   context.log.info(f"Restore completed: {verification_status}")
 

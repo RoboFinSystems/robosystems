@@ -14,7 +14,9 @@ from typing import Any
 
 from graphql import (
   DocumentNode,
+  FragmentDefinitionNode,
   GraphQLSchema,
+  OperationDefinitionNode,
   OperationType,
   get_introspection_query,
   print_type,
@@ -94,9 +96,9 @@ def _types_sdl(core: GraphQLSchema, names: list[str]) -> tuple[str, list[str]]:
 
 def _reject_non_query(doc: DocumentNode) -> str | None:
   for defn in doc.definitions:
-    if hasattr(defn, "operation"):
-      if defn.operation in (OperationType.MUTATION, OperationType.SUBSCRIPTION):
-        return defn.operation.value
+    operation = getattr(defn, "operation", None)
+    if operation in (OperationType.MUTATION, OperationType.SUBSCRIPTION):
+      return operation.value
   return None
 
 
@@ -161,11 +163,11 @@ def _check_complexity(doc: DocumentNode) -> str | None:
   """Error string when an operation exceeds a limit; unused fragments cost nothing."""
   fragments: dict[str, Any] = {}
   for defn in doc.definitions:
-    if type(defn).__name__ == "FragmentDefinitionNode":
+    if isinstance(defn, FragmentDefinitionNode):
       fragments[defn.name.value] = defn
 
   for defn in doc.definitions:
-    if type(defn).__name__ != "OperationDefinitionNode":
+    if not isinstance(defn, OperationDefinitionNode):
       continue
     if not getattr(defn, "selection_set", None):
       continue

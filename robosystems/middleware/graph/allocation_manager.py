@@ -66,7 +66,7 @@ def _get_valid_graph_id_regex() -> re.Pattern[str]:
 VALID_INSTANCE_ID_PATTERN = re.compile(r"^i-[0-9a-f]{8,17}$")  # AWS instance ID format
 
 
-def get_dynamodb_resource():
+def get_dynamodb_resource() -> Any:
   """DynamoDB resource; the dev stack's endpoint when one is configured."""
   return boto3.resource("dynamodb", **env.get_dynamodb_config())
 

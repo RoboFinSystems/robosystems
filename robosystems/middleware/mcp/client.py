@@ -70,6 +70,11 @@ class GraphMCPClient:
   """
 
   _config_cache = None
+
+  # Set by whoever builds the client, for the tools that attribute writes.
+  user: Any
+  user_id: str
+  audit_caller: Any
   _config_cache_time = 0
 
   @classmethod
@@ -302,8 +307,9 @@ class GraphMCPClient:
 
       user_msg = "Query execution failed"
       try:
-        if hasattr(e, "response") and e.response is not None:
-          status_code = e.response.status_code
+        response = getattr(e, "response", None)
+        if response is not None:
+          status_code = response.status_code
           if status_code == 400:
             user_msg = "Invalid query. Please check your syntax."
           elif status_code == 401:
@@ -320,7 +326,7 @@ class GraphMCPClient:
             user_msg = "Service temporarily unavailable. Please try again later."
           else:
             try:
-              error_detail = e.response.json()
+              error_detail = response.json()
               detail = error_detail.get("detail", "")
               if detail:
                 user_msg = self._sanitize_error_message(

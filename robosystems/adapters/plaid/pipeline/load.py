@@ -942,7 +942,7 @@ def find_waiting_leg(
     .scalars()
     .all()
   )
-  rows.sort(key=lambda event: event.occurred_at)
+  rows = sorted(rows, key=lambda event: event.occurred_at)
   candidates = [event for event in rows if str(event.id) not in consumed]
   if not candidates:
     return None

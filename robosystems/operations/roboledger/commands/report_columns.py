@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from robosystems.db.results import rowcount
 from robosystems.logger import logger
 from robosystems.models.extensions import Report
 from robosystems.models.extensions.roboledger.fiscal_calendar import FiscalCalendar
@@ -420,4 +421,4 @@ def unfreeze_reports_after_reopen(session: Session, *, entity_id: str) -> int:
     ),
     {"cutoff": cutoff or date.min, "entity": entity_id},
   )
-  return result.rowcount
+  return rowcount(result)

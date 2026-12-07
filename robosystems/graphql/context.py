@@ -10,6 +10,7 @@ import asyncio
 from typing import Any, NotRequired, TypedDict
 
 import strawberry
+import strawberry.exceptions
 from fastapi import Depends, HTTPException, Path, Request, Security
 from sqlalchemy.orm import Session
 from strawberry.types import Info

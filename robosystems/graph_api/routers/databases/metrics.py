@@ -18,6 +18,12 @@ from robosystems.logger import logger
 router = APIRouter(prefix="/databases", tags=["Metrics"])
 
 
+def _single(result: Any) -> Any:
+  """The result of a single-statement query; the engine types every execute as
+  one result or a list of them."""
+  return result[0] if isinstance(result, list) else result
+
+
 @router.get("/{graph_id}/metrics")
 async def get_database_metrics(
   graph_id: str = PathParam(..., description="Graph database identifier"),
@@ -62,12 +68,12 @@ async def get_database_metrics(
 
         pool = get_connection_pool()
         with pool.get_connection(validated_graph_id, read_only=True) as conn:
-          result = conn.execute("MATCH (n) RETURN count(n) as count")
+          result = _single(conn.execute("MATCH (n) RETURN count(n) as count"))
           if result.has_next():
             node_count = result.get_next()[0]
           result.close()
 
-          result = conn.execute("MATCH ()-[r]->() RETURN count(r) as count")
+          result = _single(conn.execute("MATCH ()-[r]->() RETURN count(r) as count"))
           if result.has_next():
             relationship_count = result.get_next()[0]
           result.close()

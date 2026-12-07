@@ -8,6 +8,7 @@ from sqlalchemy import Select, bindparam, func, or_, select, text
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
+from robosystems.db.results import rowcount
 from robosystems.models.api.extensions.schedules import (
   MAX_SCHEDULE_MONTHS,
   CreateScheduleRequest,
@@ -347,7 +348,7 @@ def reinstate_reopened_schedule_scopes(session: Session, entity_id: str) -> int:
     ),
     {"closed_through": closed_through, "entity_id": entity_id},
   )
-  return result.rowcount or 0
+  return rowcount(result) or 0
 
 
 def _checked_dimensions(session: Session, dimension_ids: list[str]) -> list[str]:

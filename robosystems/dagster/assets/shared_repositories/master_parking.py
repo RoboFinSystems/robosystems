@@ -36,7 +36,7 @@ def _ec2_client():
   return boto3.client("ec2", region_name=env.AWS_REGION)
 
 
-def _dynamodb_resource():
+def _dynamodb_resource() -> Any:
   return boto3.resource("dynamodb", **env.get_dynamodb_config())
 
 

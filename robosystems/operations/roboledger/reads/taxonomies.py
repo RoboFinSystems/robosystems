@@ -1097,7 +1097,7 @@ def _load_calc_parents(session: Session) -> dict[str, set[str]]:
   """``child_element_id → {parent_element_id, …}`` over all calc arcs (the
   inverse of their declared direction), plus the parents the renderer
   synthesizes (``SYNTHESIZED_PARENTS``). Cached on the session."""
-  cached = getattr(session, "_calc_parents_cache", None)
+  cached = session.info.get("_calc_parents_cache")
   if isinstance(cached, dict):
     return cached
   rows = session.execute(
@@ -1124,16 +1124,13 @@ def _load_calc_parents(session: Session) -> dict[str, set[str]]:
     child_id, parent_id = qname_ids.get(child_qname), qname_ids.get(parent_qname)
     if child_id is not None and parent_id is not None:
       parents.setdefault(child_id, set()).add(parent_id)
-  try:
-    session._calc_parents_cache = parents
-  except AttributeError, TypeError:
-    pass  # MagicMock or other immutable session in tests
+  session.info["_calc_parents_cache"] = parents
   return parents
 
 
 def _resolve_root_ids(session: Session) -> set[str]:
   """Element ids of the canonical rs-gaap roots. Cached on the session."""
-  cached = getattr(session, "_root_ids_cache", None)
+  cached = session.info.get("_root_ids_cache")
   if isinstance(cached, set):
     return cached
   rows = session.execute(
@@ -1141,10 +1138,7 @@ def _resolve_root_ids(session: Session) -> set[str]:
     {"qnames": list(_CANONICAL_ROOTS)},
   ).fetchall()
   root_ids = {row[0] for row in rows}
-  try:
-    session._root_ids_cache = root_ids
-  except AttributeError, TypeError:
-    pass
+  session.info["_root_ids_cache"] = root_ids
   return root_ids
 
 

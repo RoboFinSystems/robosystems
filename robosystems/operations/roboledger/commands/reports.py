@@ -460,18 +460,20 @@ def regenerate_report(
   # and the fact rewrite.
   from robosystems.operations.locking import lock_by_id
 
+  # The operation's request model adds `report_id` to this one.
+  report_id: str = getattr(body, "report_id", "")
   report_def = lock_by_id(
     session,
     Report,
-    body.report_id,
-    f"Report {body.report_id} is being written by another process. Retry in a moment.",
+    report_id,
+    f"Report {report_id} is being written by another process. Retry in a moment.",
   )
   if report_def is None:
-    raise ReportNotFoundError(body.report_id)
+    raise ReportNotFoundError(report_id)
   _assert_report_mutable_by(report_def, created_by, "modify")
   if report_def.filing_status in {"filed", "archived"}:
     raise InvalidFilingTransitionError(
-      f"Report '{body.report_id}' is '{report_def.filing_status}' and cannot "
+      f"Report '{report_id}' is '{report_def.filing_status}' and cannot "
       f"be regenerated. To replace it, archive it and create a new report "
       f"for the period."
     )
@@ -508,7 +510,7 @@ def regenerate_report(
   )
   if not refreshed.rewritten:
     raise InvalidFilingTransitionError(
-      f"Report '{body.report_id}' was not regenerated: it was filed, archived "
+      f"Report '{report_id}' was not regenerated: it was filed, archived "
       "or shared out from under the request."
     )
   summary = refreshed.rule_summary

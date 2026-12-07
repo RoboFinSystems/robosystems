@@ -33,7 +33,7 @@ logger.setLevel(logging.INFO)
 
 # Initialize AWS clients
 ec2 = boto3.client("ec2")
-dynamodb = boto3.resource("dynamodb")
+dynamodb: Any = boto3.resource("dynamodb")
 sns = boto3.client("sns")
 cloudwatch = boto3.client("cloudwatch")
 ssm = boto3.client("ssm")

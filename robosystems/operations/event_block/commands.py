@@ -418,7 +418,7 @@ def _replace_with_later_version(
   entries = getattr(typed_metadata, "entries", None) or [typed_metadata]
   fence_dates = {
     *_retraction_fence_dates(session, held.id),
-    *(e.posting_date for e in entries if getattr(e, "posting_date", None)),
+    *(d for e in entries if (d := getattr(e, "posting_date", None))),
   }
   if fence_dates:
     assert_period_not_closed(session, *sorted(fence_dates), entity_id=entity_id)

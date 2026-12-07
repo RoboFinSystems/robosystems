@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from robosystems.db.results import rowcount
 from robosystems.models.extensions import Element, Entity
 
 SEVERABLE_SOURCES: frozenset[str] = frozenset({"quickbooks"})
@@ -46,7 +47,7 @@ def sever_synced_chart(
     .where(Entity.connection_id == connection_id)
     .values(connection_id=None)
   )
-  return int(result.rowcount or 0)
+  return int(rowcount(result) or 0)
 
 
 # Provider payload keys scrubbed from accepted events on disconnect; the
@@ -163,7 +164,7 @@ def _release_unposted_effects(
     .scalars()
     .all()
   )
-  return [i for i in event_ids if i not in owners], int(drafts.rowcount or 0)
+  return [i for i in event_ids if i not in owners], int(rowcount(drafts) or 0)
 
 
 def purge_bank_feed(

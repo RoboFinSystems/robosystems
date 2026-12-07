@@ -302,9 +302,9 @@ async def materialize_op(
       envelope = wrap_completed(op_name, result=result, created_by=user_id)
     else:
       operation_id = (
-        result.operation_id
-        if hasattr(result, "operation_id")
-        else result.get("operation_id", generate_operation_id())
+        result.get("operation_id", generate_operation_id())
+        if isinstance(result, dict)
+        else result.operation_id
       )
       envelope = wrap_pending(
         op_name,
@@ -587,7 +587,11 @@ async def create_subgraph_op(
       result = await create_subgraph(
         request=body, graph_id=graph_id, current_user=user, db=db
       )
-      operation_id = result.get("operation_id", generate_operation_id())
+      operation_id = (
+        result.get("operation_id", generate_operation_id())
+        if isinstance(result, dict)
+        else generate_operation_id()
+      )
 
       envelope = wrap_pending(
         op_name,

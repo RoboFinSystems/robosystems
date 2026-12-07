@@ -272,6 +272,8 @@ class TempLadybugContext:
 
     if result is None:
       return []
+    if isinstance(result, list):
+      result = result[0]
 
     columns = result.get_column_names()
     rows = []
@@ -348,6 +350,8 @@ class TempLadybugContext:
       return []
     try:
       result = self._conn.execute(f"CALL table_info('{table_name}') RETURN name")
+      if isinstance(result, list):
+        result = result[0]
       cols = []
       while result.has_next():
         cols.append(result.get_next()[0])

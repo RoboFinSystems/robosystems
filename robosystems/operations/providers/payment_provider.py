@@ -7,7 +7,7 @@ processor's SDK. Get an instance from :func:`get_payment_provider`.
 import threading
 import time
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, Literal, overload
 
 from ...config import env
 from ...config.billing import BillingConfig
@@ -973,6 +973,16 @@ class StripePaymentProvider(PaymentProvider):
     except Exception as e:
       logger.error(f"Failed to create portal session: {e}", exc_info=True)
       raise
+
+
+@overload
+def get_payment_provider(
+  provider_name: Literal["stripe"] = "stripe",
+) -> StripePaymentProvider: ...
+
+
+@overload
+def get_payment_provider(provider_name: str) -> PaymentProvider: ...
 
 
 def get_payment_provider(provider_name: str = "stripe") -> PaymentProvider:

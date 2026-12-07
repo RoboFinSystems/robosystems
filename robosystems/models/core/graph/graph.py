@@ -29,6 +29,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from robosystems.config.graph_tier import GraphTier
 from robosystems.database import Model
+from robosystems.db.results import rowcount
 
 
 class GraphStatus(str, Enum):
@@ -670,7 +671,7 @@ class Graph(Model):
       clear = clear.where(
         or_(Graph.graph_stale_at.is_(None), Graph.graph_stale_at <= started_at)
       )
-    cleared = (session.execute(clear).rowcount or 0) > 0
+    cleared = (rowcount(session.execute(clear)) or 0) > 0
     if not cleared and started_at is not None:
       # A write landed during the build. The sensor's max wait restarts from
       # now, the end of this refresh, so a graph written faster than it
