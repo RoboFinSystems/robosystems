@@ -9,6 +9,7 @@
 @prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
 @prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
 @prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix schema:  <https://schema.org/> .
 # Sections of the XBRL 2.1 specification, as cited by rdfs:seeAlso below.
 @prefix xbrl21:  <https://www.xbrl.org/Specification/XBRL-2.1/REC-2003-12-31/XBRL-2.1-REC-2003-12-31+corrected-errata-2013-02-20.html#_> .
 
@@ -31,8 +32,10 @@
 #
 # Declarations are RDFS: a class, a property, a label, a comment, and
 # a domain or range where a term has exactly one. A term used on
-# several kinds of node says so in its comment instead. There are no
-# OWL axioms here and nothing is meant to be reasoned over.
+# several classes names them with schema:domainIncludes, which says
+# where the term is used and entails nothing, and its comment says
+# what it means on each. There are no OWL axioms here and nothing is
+# meant to be reasoned over.
 #
 # Where a term comes from outside this vocabulary, its declaration
 # says so in a form a program can follow:
@@ -154,6 +157,7 @@ rs:structureOrder a rdf:Property ;
 rs:blockType a rdf:Property ;
   rdfs:label "block type" ;
   rdfs:comment "What kind of section this is: balance_sheet, income_statement, cash_flow_statement, equity_statement, comprehensive_income, regulatory_disclosure, metric, validation_rules, custom. On a structure and on an information block." ;
+  schema:domainIncludes rs:Structure , rs:InformationBlock ;
   rdfs:range xsd:string .
 
 rs:conceptArrangementPattern a rdf:Property ;
@@ -165,6 +169,7 @@ rs:conceptArrangementPattern a rdf:Property ;
 rs:internalId a rdf:Property ;
   rdfs:label "internal id" ;
   rdfs:comment "The node's identifier in the system that produced it. For an element it is the QName; for a ledger row, the row's id. A holon carries it on every node a reader may need to cite." ;
+  schema:domainIncludes rs:Element , rs:Structure , rs:Fact , rs:InformationBlock , rs:Entity , rs:LedgerEntity , rs:Agent , rs:Account , rs:Event , rs:Transaction , rs:Entry , rs:LineItem ;
   rdfs:range xsd:string .
 
 rs:elementType a rdf:Property ;
@@ -214,6 +219,7 @@ rs:substitutionGroup a rdf:Property ;
 rs:source a rdf:Property ;
   rdfs:label "source" ;
   rdfs:comment "Where the node came from. On an element, the framework or chart that owns it (rs-gaap, fac, native); on a transaction or an event, the system that recorded it." ;
+  schema:domainIncludes rs:Element , rs:Trait , rs:Transaction , rs:Event ;
   rdfs:range xsd:string .
 
 # Labels. A label is a literal with a role, so it is one triple and not
@@ -568,6 +574,7 @@ rs:hasTrait a rdf:Property ;
 rs:category a rdf:Property ;
   rdfs:label "category" ;
   rdfs:comment "On a trait, the category it is a value of. On a ledger transaction, the bookkeeping category the source gave it." ;
+  schema:domainIncludes rs:Trait , rs:Transaction ;
   rdfs:range xsd:string .
 
 rs:identifier a rdf:Property ;
@@ -708,7 +715,8 @@ rs:ChartMapping a rdfs:Class ;
 
 rs:account a rdf:Property ;
   rdfs:label "account" ;
-  rdfs:comment "An account. On a chart template, one of its accounts, in order. In a holon's #lineage, the rs:Account a ledger line posts to or a contribution is drawn from." .
+  rdfs:comment "An account. On a chart template, one of its accounts, in order. In a holon's #lineage, the rs:Account a ledger line posts to or a contribution is drawn from." ;
+  schema:domainIncludes rs:ChartTemplate , rs:LineItem , rs:Contribution .
 
 rs:code a rdf:Property ;
   rdfs:label "code" ;
@@ -789,7 +797,8 @@ rs:InformationBlock a rdfs:Class ;
 
 rs:entity a rdf:Property ;
   rdfs:label "entity" ;
-  rdfs:comment "Who the node is about. On a report or a fact, the rs:Entity. In #lineage, on a contribution, line, entry, transaction or event, the rs:LedgerEntity whose books it is in." .
+  rdfs:comment "Who the node is about. On a report or a fact, the rs:Entity. In #lineage, on a contribution, line, entry, transaction or event, the rs:LedgerEntity whose books it is in." ;
+  schema:domainIncludes rs:Report , rs:Fact , rs:Contribution , rs:LineItem , rs:Entry , rs:Transaction , rs:Event .
 
 rs:element a rdf:Property ;
   rdfs:label "element" ;
@@ -814,11 +823,13 @@ rs:dimension a rdf:Property ;
 rs:factSet a rdf:Property ;
   rdfs:label "fact set" ;
   rdfs:comment "A fact set the node belongs to. A fact and the information block for its section share one, and a fact may sit in several." ;
+  schema:domainIncludes rs:Fact , rs:InformationBlock , rs:Structure ;
   rdfs:range rs:FactSet .
 
 rs:structure a rdf:Property ;
   rdfs:label "structure" ;
   rdfs:comment "The structure a fact is pinned to, or the structure an information block fills." ;
+  schema:domainIncludes rs:Fact , rs:InformationBlock ;
   rdfs:range rs:Structure .
 
 rs:factType a rdf:Property ;
@@ -1075,6 +1086,7 @@ rs:substantiates a rdf:Property ;
 rs:amount a rdf:Property ;
   rdfs:label "amount" ;
   rdfs:comment "An amount of money. On a contribution, what the account contributed to the fact; on a transaction or an event, its total; on a discharge, the amount applied." ;
+  schema:domainIncludes rs:Contribution , rs:Transaction , rs:Event , rs:Discharge ;
   rdfs:range xsd:decimal ;
   rdfs:seeAlso <https://www.xbrl.org/taxonomy/int/gl/2015-03-25/cor/gl-cor-2015-03-25.xsd#gl-cor_amount> .
 
@@ -1231,11 +1243,13 @@ rs:transactionDate a rdf:Property ;
 rs:dueDate a rdf:Property ;
   rdfs:label "due date" ;
   rdfs:comment "The date a transaction or an obligation event falls due." ;
+  schema:domainIncludes rs:Transaction , rs:Event ;
   rdfs:range xsd:date .
 
 rs:currency a rdf:Property ;
   rdfs:label "currency" ;
   rdfs:comment "The currency a transaction's or an event's amount is in." ;
+  schema:domainIncludes rs:Transaction , rs:Event ;
   rdfs:range xsd:string .
 
 rs:merchantName a rdf:Property ;
@@ -1288,6 +1302,7 @@ rs:obligatedBy a rdf:Property ;
 rs:discharges a rdf:Property ;
   rdfs:label "discharges" ;
   rdfs:comment "The obligation event that a payment event, or one rs:Discharge of it, settles." ;
+  schema:domainIncludes rs:Event , rs:Discharge ;
   rdfs:range rs:Event ;
   dcterms:source <https://doi.org/10.2308/tar-4487748> .
 

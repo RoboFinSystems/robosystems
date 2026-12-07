@@ -91,6 +91,47 @@ def test_a_term_names_what_it_stands_for_outside_the_vocabulary() -> None:
   assert _record("vocab/calendarYear.json")["see_also"] == []
 
 
+def test_a_class_lists_the_properties_it_shares_with_other_classes() -> None:
+  """A property on several classes has no domain, so no class's own list has
+  it: the record names it as shared, and the property names its classes."""
+  structure = _record("vocab/Structure.json")
+  assert "blockType" in structure["shared_properties"]
+  assert "blockType" not in structure["properties"]
+  assert "blockType" in _record("vocab/InformationBlock.json")["shared_properties"]
+  assert _record("vocab/blockType.json")["used_on"] == [
+    "rs:Structure",
+    "rs:InformationBlock",
+  ]
+  assert _record("vocab/blockType.json")["domain"] is None
+  # A property with a domain is on one class and shared with none.
+  assert _record("vocab/roleUri.json")["used_on"] == []
+  assert _record("vocab/blockType.json")["shared_properties"] == []
+
+
+def test_a_shared_property_names_two_declared_classes_and_no_domain() -> None:
+  graph = Graph().parse(
+    data="""
+      @prefix rs: <https://robosystems.ai/vocab/> .
+      @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+      @prefix schema: <https://schema.org/> .
+      rs:A a rdfs:Class . rs:B a rdfs:Class .
+      rs:both schema:domainIncludes rs:A , rs:B ; rdfs:domain rs:A .
+      rs:one schema:domainIncludes rs:A .
+      rs:stray schema:domainIncludes rs:A , rs:Missing .
+      rs:fine schema:domainIncludes rs:B , rs:A .
+    """,
+    format="turtle",
+  )
+  build = pv.Build()
+  by_class, used_on = pv._shared_properties(graph, {"A": 0, "B": 1}, build)
+  assert used_on == {"fine": ["rs:A", "rs:B"]}
+  assert by_class == {"A": ["fine"], "B": ["fine"]}
+  assert len(build.errors) == 3
+  assert any("rs:both has both" in e for e in build.errors)
+  assert any("rs:one names one class" in e for e in build.errors)
+  assert any("rs:stray" in e and "Missing" in e for e in build.errors)
+
+
 def test_a_class_lists_what_it_carries_from_another_vocabulary() -> None:
   """A period's dates are XBRL's own terms, so its rs: properties are not all
   it carries: the record names the rest, in the order shapes.ttl lists them."""
