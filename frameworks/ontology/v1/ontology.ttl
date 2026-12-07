@@ -159,7 +159,7 @@ rs:blockType a rdf:Property ;
 rs:conceptArrangementPattern a rdf:Property ;
   rdfs:label "concept arrangement pattern" ;
   rdfs:comment "How the structure's concepts relate, in the Seattle Method's terms: set, roll_up, roll_forward, arithmetic, level1_textblock." ;
-  rdfs:range xsd:string ;
+  rdfs:domain rs:Structure ; rdfs:range xsd:string ;
   dcterms:source <http://xbrlsite.com/seattlemethod/objects/12.InformationObjects.pdf> .
 
 rs:internalId a rdf:Property ;
@@ -170,12 +170,12 @@ rs:internalId a rdf:Property ;
 rs:elementType a rdf:Property ;
   rdfs:label "element type" ;
   rdfs:comment "The element's structural role: concept, abstract, axis, member or hypercube." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Element ; rdfs:range xsd:string .
 
 rs:itemType a rdf:Property ;
   rdfs:label "item type" ;
   rdfs:comment "The kind of value the element's facts carry: monetary, shares, decimal, percent, ratio, multiple, days, date, boolean, string, textBlock. Independent of the element's structural role." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Element ; rdfs:range xsd:string .
 
 rs:dataType a rdf:Property ;
   rdfs:label "data type" ;
@@ -191,13 +191,13 @@ rs:baseType a rdf:Property ;
 rs:abstract a rdf:Property ;
   rdfs:label "abstract" ;
   rdfs:comment "True when the element groups others and is never reported with a value." ;
-  rdfs:range xsd:boolean ;
+  rdfs:domain rs:Element ; rdfs:range xsd:boolean ;
   rdfs:seeAlso xbrl21:5.1.1 .
 
 rs:monetary a rdf:Property ;
   rdfs:label "monetary" ;
   rdfs:comment "True when the element's facts are amounts of money." ;
-  rdfs:range xsd:boolean .
+  rdfs:domain rs:Element ; rdfs:range xsd:boolean .
 
 rs:nillable a rdf:Property ;
   rdfs:label "nillable" ;
@@ -208,6 +208,7 @@ rs:nillable a rdf:Property ;
 rs:substitutionGroup a rdf:Property ;
   rdfs:label "substitution group" ;
   rdfs:comment "The XBRL substitution group the element is declared in (xbrli:item, xbrldt:dimensionItem, xbrldt:hypercubeItem)." ;
+  rdfs:domain rs:Element ;
   rdfs:seeAlso xbrl21:5.1.1 .
 
 rs:source a rdf:Property ;
@@ -502,17 +503,17 @@ rs:negatedPeriodEnd a rdf:Property ;
 rs:statementContext a rdf:Property ;
   rdfs:label "statement context" ;
   rdfs:comment "The statement an element belongs to by nature: balance_sheet, income_statement, cash_flow, equity_changes, disclosure, analysis, metadata." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Element ; rdfs:range xsd:string .
 
 rs:derivationRole a rdf:Property ;
   rdfs:label "derivation role" ;
   rdfs:comment "The part an element plays in derivation: primitive (reported), aggregate (summed), ratio (computed), structural, identifier." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Element ; rdfs:range xsd:string .
 
 rs:deprecated a rdf:Property ;
   rdfs:label "deprecated" ;
   rdfs:comment "True when the element is kept for existing data and should not be used for new facts." ;
-  rdfs:range xsd:boolean .
+  rdfs:domain rs:Element ; rdfs:range xsd:boolean .
 
 rs:replacedBy a rdf:Property ;
   rdfs:label "replaced by" ;
@@ -522,7 +523,7 @@ rs:replacedBy a rdf:Property ;
 rs:secType a rdf:Property ;
   rdfs:label "SEC type" ;
   rdfs:comment "What a named disclosure is in an SEC filing: statement, statement_component, disclosure or document." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Structure ; rdfs:range xsd:string .
 
 # Labels and references, as a package stores them: a node per label or
 # reference, hanging off the element. (A holon flattens labels to the
@@ -609,12 +610,13 @@ rs:conceptArrangementPatternRequiresConcept a rdf:Property ;
 rs:reportingStyleCode a rdf:Property ;
   rdfs:label "reporting style code" ;
   rdfs:comment "The style's code, composed from its choice for each statement (for example BSC-CORP-IS02-CF1)." ;
-  rdfs:range xsd:string ;
+  rdfs:domain rs:Structure ; rdfs:range xsd:string ;
   dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:reportingStyleNetworks a rdf:Property ;
   rdfs:label "reporting style networks" ;
   rdfs:comment "One of the style's statements: a node pairing rs:statementType with rs:networkRoleUri." ;
+  rdfs:domain rs:Structure ;
   dcterms:source <http://xbrlsite.com/seattlemethod/SeattleMethod.pdf> .
 
 rs:statementType a rdf:Property ;
@@ -630,7 +632,7 @@ rs:networkRoleUri a rdf:Property ;
 rs:retainedEarningsConcept a rdf:Property ;
   rdfs:label "retained earnings concept" ;
   rdfs:comment "The QName of the concept a style closes net income into." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Structure ; rdfs:range xsd:string .
 
 # Rules: a check or a derivation over named concepts.
 
@@ -927,12 +929,13 @@ rs:axisType a rdf:Property ;
 rs:scheme a rdf:Property ;
   rdfs:label "scheme" ;
   rdfs:comment "The scheme the entity's identifier belongs to, as XBRL's entity scheme." ;
+  rdfs:domain rs:Entity ;
   rdfs:seeAlso xbrl21:4.7.3.1 .
 
 rs:legalName a rdf:Property ;
   rdfs:label "legal name" ;
   rdfs:comment "The entity's registered name." ;
-  rdfs:range xsd:string ;
+  rdfs:domain rs:Entity ; rdfs:range xsd:string ;
   rdfs:seeAlso <https://xbrl.sec.gov/dei/2026/dei-2026.xsd#dei_EntityRegistrantName> .
 
 rs:ein a rdf:Property ;
@@ -949,12 +952,12 @@ rs:country a rdf:Property ;
 rs:serializationVersion a rdf:Property ;
   rdfs:label "serialization version" ;
   rdfs:comment "The version of the holon format the document is written in." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Report ; rdfs:range xsd:string .
 
 rs:mode a rdf:Property ;
   rdfs:label "mode" ;
   rdfs:comment "Whether the document is a fixed report or a view of data still open." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Report ; rdfs:range xsd:string .
 
 rs:reportingStyle a rdf:Property ;
   rdfs:label "reporting style" ;
@@ -1302,7 +1305,7 @@ rs:agentType a rdf:Property ;
 rs:entityRole a rdf:Property ;
   rdfs:label "entity role" ;
   rdfs:comment "The part a ledger entity plays in its group, such as operating." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:LedgerEntity ; rdfs:range xsd:string .
 
 rs:parentEntity a rdf:Property ;
   rdfs:label "parent entity" ;

@@ -53,9 +53,11 @@ def test_a_term_says_what_it_is_and_which_part_it_belongs_to() -> None:
   assert contribution["section"] == "Ledger"
   assert contribution["subclass_of"] == ["prov:Collection"]
   assert "substantiates" in contribution["properties"]
-  assert {"roleUri", "structureName"} <= set(
+  assert {"roleUri", "structureName", "secType"} <= set(
     _record("vocab/Structure.json")["properties"]
   )
+  assert "elementType" in _record("vocab/Element.json")["properties"]
+  assert "legalName" in _record("vocab/Entity.json")["properties"]
 
   element = _record("vocab/element.json")
   assert (element["kind"], element["domain"], element["range"]) == (
