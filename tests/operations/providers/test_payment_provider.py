@@ -1120,3 +1120,46 @@ class TestRecoverFailedSubscriptions:
     assert provider.recover_failed_subscriptions("cus_1", "pm_new") == []
     provider.stripe.Subscription.modify.assert_not_called()
     provider.stripe.Invoice.pay.assert_not_called()
+
+
+class TestStripePriceResolution:
+  """A plan the billing config cannot price never reaches Stripe."""
+
+  @pytest.fixture
+  def provider(self):
+    import threading
+
+    with patch.object(StripePaymentProvider, "__init__", lambda self: None):
+      provider = StripePaymentProvider()
+    provider.stripe = Mock()
+    provider._price_cache = {}
+    provider._price_lock = threading.Lock()
+    return provider
+
+  def test_a_plan_with_no_price_is_refused_before_stripe(self, provider):
+    with (
+      patch("robosystems.operations.providers.payment_provider.env"),
+      patch(
+        "robosystems.operations.providers.payment_provider.BillingConfig"
+      ) as config,
+    ):
+      config.get_subscription_plan.return_value = {"name": "ladybug-standard"}
+      with pytest.raises(ValueError, match="has no price in billing config"):
+        provider.get_or_create_price("ladybug-standard")
+
+    provider.stripe.Product.search.assert_not_called()
+    provider.stripe.Price.create.assert_not_called()
+
+  def test_a_plan_with_no_name_creates_no_product(self, provider):
+    provider.stripe.Product.search.return_value = Mock(data=[])
+    with (
+      patch("robosystems.operations.providers.payment_provider.env"),
+      patch(
+        "robosystems.operations.providers.payment_provider.BillingConfig"
+      ) as config,
+    ):
+      config.get_subscription_plan.return_value = {"base_price_cents": 4900}
+      with pytest.raises(ValueError, match="has no name in billing config"):
+        provider.get_or_create_price("ladybug-standard")
+
+    provider.stripe.Product.create.assert_not_called()

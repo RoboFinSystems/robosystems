@@ -215,3 +215,28 @@ class TestSubscriptionHelperFunctions:
     import robosystems.operations.graph.subscription_service as sub_service
 
     assert sub_service.get_max_plan_tier() == "ladybug-xlarge"
+
+
+def test_invoice_refuses_a_subscription_with_no_billing_period():
+  """Refused before the invoice is written, not after at its line item."""
+  from robosystems.operations.graph.subscription_service import (
+    generate_subscription_invoice,
+  )
+
+  subscription = Mock(
+    id="sub_1",
+    current_period_start=None,
+    current_period_end=None,
+    resource_id="kg1",
+    base_price_cents=4900,
+  )
+  session = Mock()
+
+  with patch(
+    "robosystems.operations.graph.subscription_service.BillingInvoice"
+  ) as invoice:
+    with pytest.raises(ValueError, match="no billing period or resource"):
+      generate_subscription_invoice(subscription, Mock(), "Standard plan", session)
+
+  invoice.create_invoice.assert_not_called()
+  session.commit.assert_not_called()
