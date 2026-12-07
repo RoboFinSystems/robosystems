@@ -48,7 +48,8 @@ def _with_default_timeout(session: requests.Session) -> None:
 # developer.intuit.com, which Intuit's CDN now refuses with a 403; the same
 # document is served from developer.api.intuit.com. Rewriting the URL here
 # keeps ``environment`` as 'production'/'sandbox', which python-quickbooks
-# reads to pick its API host.
+# reads to pick its API host. Remove once an intuit-oauth release carries
+# intuit/oauth-pythonclient#59; TestDiscoveryHost fails on that upgrade.
 _DISCOVERY_URL_REWRITES: dict[str, str] = {
   url: url.replace("://developer.intuit.com/", "://developer.api.intuit.com/")
   for url in INTUIT_DISCOVERY_URLS.values()

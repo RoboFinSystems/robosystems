@@ -334,6 +334,15 @@ class TestDiscoveryHost:
   """Intuit's CDN refuses intuitlib's discovery URL on developer.intuit.com
   (403 since 2026-12-07); the document is served from developer.api.intuit.com."""
 
+  def test_the_rewrite_still_has_work_to_do(self):
+    """Fails once intuitlib ships the new host itself (upstream PR #59): the
+    rewrite in ``api.AuthClient`` is then dead and should be removed."""
+    from intuitlib.config import DISCOVERY_URL
+
+    assert set(api._DISCOVERY_URL_REWRITES) == set(DISCOVERY_URL.values())
+    for old, new in api._DISCOVERY_URL_REWRITES.items():
+      assert old != new, f"intuitlib already uses {old}; remove _DISCOVERY_URL_REWRITES"
+
   @pytest.mark.parametrize(
     ("environment", "expected"),
     [
