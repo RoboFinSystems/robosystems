@@ -138,13 +138,13 @@ rs:targetRole a rdf:Property ;
 rs:roleUri a rdf:Property ;
   rdfs:label "role URI" ;
   rdfs:comment "The extended link role URI that names the structure." ;
-  rdfs:range xsd:string ;
+  rdfs:domain rs:Structure ; rdfs:range xsd:string ;
   rdfs:seeAlso xbrl21:5.1.3 .
 
 rs:structureName a rdf:Property ;
   rdfs:label "structure name" ;
   rdfs:comment "The structure's name as a reader sees it." ;
-  rdfs:range xsd:string .
+  rdfs:domain rs:Structure ; rdfs:range xsd:string .
 
 rs:structureOrder a rdf:Property ;
   rdfs:label "structure order" ;
