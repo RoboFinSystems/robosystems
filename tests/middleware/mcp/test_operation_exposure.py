@@ -217,14 +217,26 @@ def _module_name_tuples(tree: ast.Module) -> dict[str, list[ast.expr]]:
 
 
 def _dispatchable_tool_names() -> set[str]:
-  """String literals the dispatch ladder (``_dispatch_tool``, behind the
-  audited ``call_tool``) compares the incoming tool name against, directly or
-  through a module-level tuple of them."""
+  """Tool names the dispatcher (``_run_tool``, behind the audited
+  ``call_tool``) answers: string literals it compares the incoming name
+  against, directly or through a module-level tuple of them, plus the keys of
+  the route table (``_tool_routes``)."""
   names: set[str] = set()
   tree = _parse(MANAGER)
   constants = _module_name_tuples(tree)
   for node in ast.walk(tree):
-    if not isinstance(node, ast.AsyncFunctionDef) or node.name != "_dispatch_tool":
+    if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+      continue
+    if node.name == "_tool_routes":
+      for inner in ast.walk(node):
+        if isinstance(inner, ast.Dict):
+          names.update(
+            key.value
+            for key in inner.keys
+            if isinstance(key, ast.Constant) and isinstance(key.value, str)
+          )
+      continue
+    if node.name != "_run_tool":
       continue
     for inner in ast.walk(node):
       if not isinstance(inner, ast.Compare):
@@ -346,7 +358,7 @@ def test_every_declared_tool_name_is_dispatchable():
       continue
     if class_name not in manager_classes:
       # Operator-only class: reached by class, never by name. Nothing to
-      # assert about the dispatch ladder.
+      # assert about the dispatcher.
       continue
     if declared not in dispatchable:
       undispatchable.append(f"{class_name} declares '{declared}' with no branch")
