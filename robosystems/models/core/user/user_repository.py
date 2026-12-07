@@ -462,7 +462,7 @@ class UserRepository(Model):
     """Check if user has admin access to repository."""
     if not safe_bool(self.is_active) or self.is_expired():
       return False
-    return self.access_level == RepositoryAccessLevel.ADMIN  # type: ignore[return-value]
+    return self.access_level == RepositoryAccessLevel.ADMIN
 
   def get_graph_connection_info(self) -> dict[str, Any]:
     """Graph-database connection info, read from the related ``Graph`` row.
@@ -472,7 +472,7 @@ class UserRepository(Model):
     if self.graph:
       graph_tier = self.graph.graph_tier
       if isinstance(graph_tier, str):
-        graph_tier = GraphTier(graph_tier)  # type: ignore[misc]
+        graph_tier = GraphTier(graph_tier)
       return {
         "cluster_region": self.graph.graph_cluster_region,
         "instance_tier": graph_tier,

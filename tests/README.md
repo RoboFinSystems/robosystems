@@ -260,7 +260,7 @@ uv run pytest --cov=robosystems --cov-report=term-missing  # with missing lines
 uv run pytest --cov=robosystems --cov-report=html && open htmlcov/index.html
 ```
 
-CI measures coverage on every run and fails below the floor set by `--cov-fail-under` in `.github/workflows/test.yml`; the figure is in the run's summary. What is measured is set in `[tool.coverage]` in `pyproject.toml`.
+CI measures coverage on every run and writes the figure to the run's summary; it sets no floor. What is measured is set in `[tool.coverage]` in `pyproject.toml`.
 
 ## Debugging
 

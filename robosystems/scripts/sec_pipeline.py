@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# type: ignore
 """
 SEC Pipeline - drives the local SEC Dagster jobs.
 

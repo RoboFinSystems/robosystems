@@ -1184,7 +1184,8 @@ def _mint_periods(
           id=pid,
           period_start=period_start,
           period_end=period_end,
-          period_type=period_type,  # type: ignore[arg-type]
+          # A str; the model validates it against its Literal.
+          period_type=cast("Any", period_type),
         )
       )
     fact_to_ref[str(f.id)] = seen[key]

@@ -267,7 +267,8 @@ def _resolve_nested_line_items(
   for entry in entries:
     line_items: list[JournalEntryLineItemInput] = []
     for line in entry.line_items:
-      element_id = line.element_id or resolved[line.element_external_id]  # type: ignore[index]
+      # The line's validator requires exactly one of the two ids.
+      element_id = line.element_id or resolved[str(line.element_external_id)]
       line_items.append(
         JournalEntryLineItemInput(
           element_id=element_id,

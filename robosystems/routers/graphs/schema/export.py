@@ -124,11 +124,11 @@ async def export_graph_schema(
       if schema_record.schema_json:
         schema_def = schema_record.schema_json
         if "name" not in schema_def:
-          schema_def["name"] = schema_name  # type: ignore[index]
+          schema_def["name"] = schema_name
         if "version" not in schema_def:
-          schema_def["version"] = schema_version  # type: ignore[index]
+          schema_def["version"] = schema_version
         if "type" not in schema_def:
-          schema_def["type"] = schema_type  # type: ignore[index]
+          schema_def["type"] = schema_type
 
         # Extension-based schemas: rebuild the full schema from the Python definitions.
         if schema_type == "extensions" and "nodes" not in schema_def:
@@ -181,11 +181,11 @@ async def export_graph_schema(
             }
             relationships.append(rel_dict)
 
-          schema_def["nodes"] = nodes  # type: ignore[index]
-          schema_def["relationships"] = relationships  # type: ignore[index]
-          schema_def["extends"] = base_schema  # type: ignore[index]
+          schema_def["nodes"] = nodes
+          schema_def["relationships"] = relationships
+          schema_def["extends"] = base_schema
           if "base" in schema_def:
-            del schema_def["base"]  # type: ignore[index]
+            del schema_def["base"]
       else:
         # Construct from DDL if JSON not available
         logger.info(f"No schema_json found for {graph_id}, falling back to DDL export")

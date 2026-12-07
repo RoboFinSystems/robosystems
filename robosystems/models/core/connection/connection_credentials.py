@@ -207,7 +207,7 @@ class ConnectionCredentials(Model):
     """Check if credentials are expired."""
     if not self.expires_at:
       return False
-    return datetime.now(UTC) > self.expires_at  # type: ignore[return-value]
+    return datetime.now(UTC) > self.expires_at
 
   def update_expiry(self, expires_at: datetime, session: Session) -> None:
     """Update credential expiry time."""

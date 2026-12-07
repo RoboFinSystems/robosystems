@@ -23,11 +23,11 @@ from robosystems.middleware.graph.allocation_manager import (
 )
 
 if TYPE_CHECKING:
-  from mypy_boto3_cloudwatch import CloudWatchClient  # type: ignore[import-not-found]
-  from mypy_boto3_dynamodb import (  # type: ignore[import-not-found]
+  from mypy_boto3_cloudwatch import CloudWatchClient  # pyright: ignore[reportMissingImports]
+  from mypy_boto3_dynamodb import (  # pyright: ignore[reportMissingImports]
     DynamoDBServiceResource,
   )
-  from mypy_boto3_ec2 import EC2Client  # type: ignore[import-not-found]
+  from mypy_boto3_ec2 import EC2Client  # pyright: ignore[reportMissingImports]
 
 
 STALE_GRAPH_DAYS = 7

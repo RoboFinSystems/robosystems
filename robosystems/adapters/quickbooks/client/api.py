@@ -41,7 +41,7 @@ def _with_default_timeout(session: requests.Session) -> None:
     kwargs.setdefault("timeout", QB_TIMEOUT)
     return send(method, url, **kwargs)
 
-  session.request = request  # type: ignore[method-assign]
+  session.request = request  # pyright: ignore[reportAttributeAccessIssue]
 
 
 # intuitlib (through 1.2.7) fetches its discovery document from
@@ -61,7 +61,7 @@ class AuthClient(_IntuitAuthClient):
   every call, including the discovery fetch its constructor makes, and that
   fetch pointed at the host Intuit still serves it from."""
 
-  def request(self, method, url, *args, **kwargs):  # type: ignore[override]
+  def request(self, method, url, *args, **kwargs):
     kwargs.setdefault("timeout", QB_TOKEN_TIMEOUT)
     if url in _DISCOVERY_URL_REWRITES:
       url = _DISCOVERY_URL_REWRITES[url]

@@ -84,7 +84,9 @@ def _evaluate_equality_pattern(
     )
   tolerance = rule_tolerance(rule)
 
-  bound: dict[str, float] = {n: float(bindings[n]) for n in variable_names}  # type: ignore[arg-type]
+  bound: dict[str, float] = {
+    n: float(value) for n in variable_names if (value := bindings[n]) is not None
+  }
   try:
     parsed = parse_arithmetic_expression(rule.rule_expression, variable_names)
     passed, residual = evaluate_equality(parsed, bound, tolerance=tolerance)

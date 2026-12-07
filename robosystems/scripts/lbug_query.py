@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# type: ignore
 """
 LadybugDB Database Query Tool
 
@@ -61,12 +60,18 @@ def execute_query(db_path: str, query: str, format_output: str = "table"):
     normalized_query = normalize_cypher_quotes(query)
     print(f"Executing query: {normalized_query}")
     result = conn.execute(normalized_query)
+    # The engine types every execute as one result or a list of them.
+    if isinstance(result, list):
+      result = result[0]
 
     column_names = result.get_column_names()
 
     results = []
     while result.has_next():
       row = result.get_next()
+      if isinstance(row, dict):
+        results.append(row)
+        continue
       row_dict = {}
       for i in range(len(row)):
         col_name = (

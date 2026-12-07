@@ -2,12 +2,15 @@
 adapters over ``MemoryService``, the per-graph LanceDB vector store."""
 
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from robosystems.logger import logger
 
 from ..exceptions import GraphAPIError
 from .base_tool import BaseTool
+
+if TYPE_CHECKING:
+  from ..client import GraphMCPClient
 
 # Same shape the REST operations enforce; checked before the id reaches a URL.
 _MEMORY_ID_RE = re.compile(r"^mem_[0-9a-f]{32}$")
@@ -37,12 +40,14 @@ def _block_shared_repo(graph_id: str) -> dict[str, Any] | None:
 class _SemanticMemoryToolMixin:
   """Shared writer-client acquisition + kernel wiring for semantic memory tools."""
 
+  client: GraphMCPClient  # set by BaseTool
+
   async def _with_service(self, run):
     """Run ``run(service, graph_id)`` against a writer-routed MemoryService."""
     from robosystems.graph_api.client.factory import get_graph_client
     from robosystems.operations.memory import get_memory_service
 
-    graph_id = self.client.graph_id  # type: ignore[attr-defined]
+    graph_id = self.client.graph_id
     blocked = _block_shared_repo(graph_id)
     if blocked:
       return blocked

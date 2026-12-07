@@ -485,7 +485,7 @@ class PeriodCloseService:
         session,
         graph_id,
         cal_before,
-        period,  # type: ignore[arg-type]
+        period,
       )
     ):
       calendar = self._fcs.record_reclose(

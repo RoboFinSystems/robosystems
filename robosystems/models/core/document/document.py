@@ -11,6 +11,7 @@ identifies them, and nothing is indexed. A stored file never changes.
 
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from types import EllipsisType
 from typing import Any
 
 from sqlalchemy import (
@@ -193,8 +194,8 @@ class Document(Model):
     session: Session,
     title: str | None = None,
     content: str | None = None,
-    tags: list[str] | None = ...,  # type: ignore[assignment]
-    folder: str | None = ...,  # type: ignore[assignment]
+    tags: list[str] | EllipsisType | None = ...,
+    folder: str | EllipsisType | None = ...,
     sections_indexed: int | None = None,
   ) -> None:
     """Update document fields. Use sentinel (...) to distinguish None from unset."""

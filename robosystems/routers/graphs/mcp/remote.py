@@ -64,6 +64,7 @@ from .execute import (
   _get_user_priority,
   authorize_mcp_tool_call,
   circuit_breaker,
+  cypher_arguments,
   execute_tool_to_json,
 )
 from .handlers import (
@@ -635,8 +636,8 @@ async def _stream_queued_call(
   from robosystems.middleware.mcp.tools.cypher_tool import assert_read_only_cypher
 
   queue_manager = get_query_queue()
-  query: str = tool_call.arguments.get("query", "")  # type: ignore[assignment]
-  parameters = tool_call.arguments.get("parameters") or {}
+  # authorize_mcp_tool_call has already refused arguments of the wrong type.
+  query, parameters = cypher_arguments(tool_call)
 
   payload: dict[str, Any]
   queue_id: str | None = None
@@ -653,7 +654,7 @@ async def _stream_queued_call(
         raise _ReadOnlyViolation(str(exc)) from exc
       queue_id = await queue_manager.submit_query(
         cypher=query,
-        parameters=parameters,  # type: ignore[arg-type]
+        parameters=parameters,
         graph_id=graph_id,
         user_id=str(current_user.id),
         credits_required=10.0,

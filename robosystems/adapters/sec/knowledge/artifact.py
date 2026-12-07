@@ -325,7 +325,7 @@ class ElementKnowledgeBuilder:
           statement_counts[stmt] = statement_counts.get(stmt, 0) + count
 
       if statement_counts:
-        result[qname] = max(statement_counts, key=statement_counts.get)  # type: ignore[arg-type]
+        result[qname] = max(statement_counts, key=statement_counts.__getitem__)
 
     return result
 

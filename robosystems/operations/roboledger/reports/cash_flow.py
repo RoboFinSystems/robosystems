@@ -750,8 +750,8 @@ def _emit_noncash_and_settlement_facts(
       line = _classify(row)
       if line is None:
         out[key] = None
-      elif out.get(key, []) is not None:
-        out.setdefault(key, []).append(line)  # type: ignore[union-attr]
+      elif (lines := out.setdefault(key, [])) is not None:
+        lines.append(line)
     return out
 
   window_start = min(p.start for p in periods)
