@@ -69,9 +69,12 @@ async def get_backup_stats(
     failed_backups = sum(
       1 for backup in backup_records if backup.status == BackupStatus.FAILED
     )
+    # Only backups whose outcome is still on the row count: an expired row no
+    # longer says whether it succeeded, and a running one has not finished.
+    settled_backups = successful_backups + failed_backups
     success_rate = (
-      (successful_backups / total_backups * PERCENTAGE_MULTIPLIER)
-      if total_backups > 0
+      (successful_backups / settled_backups * PERCENTAGE_MULTIPLIER)
+      if settled_backups > 0
       else 0.0
     )
 
