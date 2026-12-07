@@ -20,6 +20,7 @@ from robosystems.middleware.rate_limits import subscription_aware_rate_limit_dep
 from robosystems.models.api.common import RESOURCE_ERROR_RESPONSES
 from robosystems.models.api.graphs.tables import (
   EnhancedFileStatusLayers,
+  FileInfo,
   FileLayerStatus,
   GetFileInfoResponse,
   ListTableFilesResponse,
@@ -134,18 +135,20 @@ async def list_files(
       graph_id=graph_id,
       table_name=table_name,
       files=[
-        {
-          "file_id": f.id,
-          "file_name": f.file_name,
-          "file_format": f.file_format,
-          "size_bytes": f.file_size_bytes,
-          "row_count": f.row_count,
-          "upload_status": f.upload_status,
-          "upload_method": f.upload_method,
-          "created_at": f.created_at.isoformat() if f.created_at else None,
-          "uploaded_at": f.uploaded_at.isoformat() if f.uploaded_at else None,
-          "s3_key": f.s3_key,
-        }
+        FileInfo.model_validate(
+          {
+            "file_id": f.id,
+            "file_name": f.file_name,
+            "file_format": f.file_format,
+            "size_bytes": f.file_size_bytes,
+            "row_count": f.row_count,
+            "upload_status": f.upload_status,
+            "upload_method": f.upload_method,
+            "created_at": f.created_at.isoformat() if f.created_at else None,
+            "uploaded_at": f.uploaded_at.isoformat() if f.uploaded_at else None,
+            "s3_key": f.s3_key,
+          }
+        )
         for f in files
       ],
       total_files=len(files),

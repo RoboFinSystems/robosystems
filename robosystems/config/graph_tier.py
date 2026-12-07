@@ -76,7 +76,9 @@ class GraphTierConfig:
       return cls._config_cache
 
   @classmethod
-  def get_tier_config(cls, tier: str, environment: str | None = None) -> dict[str, Any]:
+  def get_tier_config(
+    cls, tier: str | None, environment: str | None = None
+  ) -> dict[str, Any]:
     """A tier's writer block from graph.yml.
 
     On a shared replica, the replica's ``instance`` overrides (e.g. memory for
@@ -199,7 +201,7 @@ class GraphTierConfig:
     return instance_config.get("ladybug_memory_boost_mb")
 
   @classmethod
-  def get_chunk_size(cls, tier: str, environment: str | None = None) -> int:
+  def get_chunk_size(cls, tier: str | None, environment: str | None = None) -> int:
     """Get the per-operation chunk size for a tier, in rows."""
     tier_config = cls.get_tier_config(tier, environment)
     instance_config = tier_config.get("instance", {})

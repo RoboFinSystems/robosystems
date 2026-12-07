@@ -78,15 +78,15 @@ async def get_subgraph_info(
     )
 
     record_operation_metrics(start_time, "info", graph_id)
-    log_metric("subgraph_info_retrieved", 1, {"subgraph": subgraph.graph_id})
+    log_metric("subgraph_info_retrieved", 1, metadata={"subgraph": subgraph.graph_id})
 
     circuit_breaker.record_success(graph_id, "subgraph_info")
 
     return SubgraphResponse(
       graph_id=subgraph.graph_id,
-      parent_graph_id=subgraph.parent_graph_id,
-      subgraph_index=subgraph.subgraph_index,
-      subgraph_name=subgraph.subgraph_name,
+      parent_graph_id=subgraph.parent_graph_id or "",
+      subgraph_index=subgraph.subgraph_index or 0,
+      subgraph_name=subgraph.subgraph_name or "",
       display_name=subgraph.graph_name,
       description=subgraph.subgraph_metadata.get("description")
       if subgraph.subgraph_metadata
@@ -111,7 +111,7 @@ async def get_subgraph_info(
     raise
   except SQLAlchemyError as e:
     logger.error(f"Database error getting subgraph info: {e}")
-    log_metric("subgraph_info_failed", 1, {"error_type": "database"})
+    log_metric("subgraph_info_failed", 1, metadata={"error_type": "database"})
     circuit_breaker.record_failure(graph_id, "subgraph_info")
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -119,7 +119,7 @@ async def get_subgraph_info(
     )
   except Exception as e:
     logger.error(f"Unexpected error getting subgraph info: {e}", exc_info=True)
-    log_metric("subgraph_info_failed", 1, {"error_type": "unexpected"})
+    log_metric("subgraph_info_failed", 1, metadata={"error_type": "unexpected"})
     circuit_breaker.record_failure(graph_id, "subgraph_info")
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

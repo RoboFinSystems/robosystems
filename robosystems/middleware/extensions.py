@@ -36,7 +36,8 @@ from robosystems.operations.extensions.staleness import mark_graph_stale
 
 # ── Error-map types ──────────────────────────────────────────────────────
 
-ErrorDetailFactory = Callable[[Exception], str]
+# Each entry's factory takes the exception class it is keyed by.
+ErrorDetailFactory = Callable[[Any], str]
 
 # A bare status code (detail is `str(exc)`) or (status, detail_factory).
 ErrorMapEntry = int | tuple[int, ErrorDetailFactory]
@@ -140,7 +141,7 @@ class OperationSpec:
   requires_created_by: bool = True
   requires_graph_id: bool = False
   requires_surface: bool = False
-  pre_validate: Callable[[BaseModel], None] | None = None
+  pre_validate: Callable[[Any], None] | None = None
   on_fresh_success: Callable | None = None
   mark_stale_reason: str | None = None
   result_type: type[BaseModel] | None = None

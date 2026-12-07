@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import false, func
 from sqlalchemy.orm import Session
 
 from ...config.graph_tier import GraphTierConfig
@@ -220,7 +220,7 @@ async def get_org_usage(
           func.sum(GraphUsage.credits_consumed).label("credits"),
         )
         .filter(
-          GraphUsage.graph_id.in_(graph_ids) if graph_ids else False,
+          GraphUsage.graph_id.in_(graph_ids) if graph_ids else false(),
           GraphUsage.recorded_at >= day_start,
           GraphUsage.recorded_at < day_end,
         )

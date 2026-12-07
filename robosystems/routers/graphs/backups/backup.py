@@ -134,7 +134,7 @@ async def list_backups(
           # differs from "had none".
           memory_included=(
             {"included": True, "absent": False}.get(
-              (backup.backup_metadata or {}).get("memory")
+              (backup.backup_metadata or {}).get("memory") or ""
             )
           ),
           status=str(getattr(backup.status, "value", backup.status)),

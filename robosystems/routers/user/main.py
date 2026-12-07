@@ -130,7 +130,7 @@ async def update_user_profile(
       detail="An interactive session is required to update your profile",
       code=ErrorCode.UNAUTHORIZED,
     )
-  user_id = getattr(current_user, "id", None)
+  user_id = current_user.id
 
   try:
     update_data = request.model_dump(exclude_unset=True)

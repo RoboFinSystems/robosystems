@@ -16,7 +16,7 @@ import json
 import secrets
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from sqlalchemy.orm import Session
@@ -375,7 +375,9 @@ def graph_serves_product(graph_id: str, product: str, session: Session) -> bool:
   return product in (graph.schema_extensions or [])
 
 
-async def fixed_graph_access(graph_id: str, user: User, session: Session) -> str:
+async def fixed_graph_access(
+  graph_id: str, user: User, session: Session
+) -> Literal["granted", "subscription_required", "denied"]:
   """Whether ``user`` can consent to a URL-fixed graph, before they click.
 
   The decision runs the same check; answering it on the read lets the

@@ -4,6 +4,13 @@ import logging
 
 from fastapi import APIRouter, Depends
 
+from robosystems.models.api.billing.offering import (
+  GraphSubscriptions,
+  OperationCosts,
+  RepositorySubscriptions,
+  ServiceOfferingSummary,
+)
+
 from ..config import BillingConfig, env
 from ..config.shared_repositories import (
   get_all_manifests as _get_all_manifests,
@@ -185,54 +192,62 @@ async def get_service_offerings(
 
     return ServiceOfferingsResponse(
       billing_enabled=env.BILLING_ENABLED,
-      graph_subscriptions={
-        "description": "Per-graph infrastructure subscriptions - each graph has its own subscription",
-        "pricing_model": "per_graph",
-        "tiers": graph_tiers,
-        "notes": [
-          "Each graph database has its own subscription and monthly cost",
-          "Organizations can create multiple graphs with different infrastructure tiers",
-          "Credits are allocated per graph, not shared across the organization",
-          "Higher tiers provide dedicated infrastructure with better performance",
-          "Storage, row and subgraph limits vary by tier",
-        ],
-      },
-      repository_subscriptions={
-        # Per user, not per org: access, credits and volume limits all key on
-        # the subscribing user.
-        "description": "Per-user shared repository access subscriptions",
-        "pricing_model": "per_user",
-        "repositories": repositories,
-        "notes": [
-          "Repository subscriptions are purchased per user",
-          "Each subscribing user gets their own credits and rate limits",
-          "Repository subscriptions are separate from graph subscriptions",
-          "Can be combined with any graph infrastructure tier",
-          "Repository queries do not consume AI credits",
-          "Rate limits apply based on subscription plan",
-        ],
-      },
-      operation_costs={
-        "description": "Credit costs for AI operations (per-graph credit allocation)",
-        "ai_operations": base_costs,
-        "token_pricing": token_pricing,
-        "included_operations": no_credit_ops,
-        "notes": [
-          "Credits are allocated per graph based on its infrastructure tier",
-          "Only AI agent operations consume credits",
-          "All database operations are included (queries, imports, backups, exports, etc.)",
-          "Token-based pricing applies for actual AI API usage",
-          "Credits do not roll over between billing periods",
-        ],
-      },
-      summary={
-        "total_graph_tiers": len(graph_tiers),
-        "total_repositories": len(repositories),
-        "enabled_repositories": len([r for r in repositories if r["enabled"]]),
-        "coming_soon_repositories": len(
-          [r for r in repositories if r.get("coming_soon", False)]
-        ),
-      },
+      graph_subscriptions=GraphSubscriptions.model_validate(
+        {
+          "description": "Per-graph infrastructure subscriptions - each graph has its own subscription",
+          "pricing_model": "per_graph",
+          "tiers": graph_tiers,
+          "notes": [
+            "Each graph database has its own subscription and monthly cost",
+            "Organizations can create multiple graphs with different infrastructure tiers",
+            "Credits are allocated per graph, not shared across the organization",
+            "Higher tiers provide dedicated infrastructure with better performance",
+            "Storage, row and subgraph limits vary by tier",
+          ],
+        }
+      ),
+      repository_subscriptions=RepositorySubscriptions.model_validate(
+        {
+          # Per user, not per org: access, credits and volume limits all key on
+          # the subscribing user.
+          "description": "Per-user shared repository access subscriptions",
+          "pricing_model": "per_user",
+          "repositories": repositories,
+          "notes": [
+            "Repository subscriptions are purchased per user",
+            "Each subscribing user gets their own credits and rate limits",
+            "Repository subscriptions are separate from graph subscriptions",
+            "Can be combined with any graph infrastructure tier",
+            "Repository queries do not consume AI credits",
+            "Rate limits apply based on subscription plan",
+          ],
+        }
+      ),
+      operation_costs=OperationCosts.model_validate(
+        {
+          "description": "Credit costs for AI operations (per-graph credit allocation)",
+          "ai_operations": base_costs,
+          "token_pricing": token_pricing,
+          "included_operations": no_credit_ops,
+          "notes": [
+            "Credits are allocated per graph based on its infrastructure tier",
+            "Only AI agent operations consume credits",
+            "All database operations are included (queries, imports, backups, exports, etc.)",
+            "Token-based pricing applies for actual AI API usage",
+            "Credits do not roll over between billing periods",
+          ],
+        }
+      ),
+      summary=ServiceOfferingSummary.model_validate(
+        {
+          "total_graph_tiers": len(graph_tiers),
+          "total_repositories": len(repositories),
+          "enabled_repositories": len([r for r in repositories if r["enabled"]]),
+          "coming_soon_repositories": len(
+            [r for r in repositories if r.get("coming_soon", False)]
+          ),
+        }
+      ),
     )
 
   except Exception as e:

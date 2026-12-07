@@ -95,11 +95,11 @@ def subscription_to_response(
   return GraphSubscriptionResponse(
     id=subscription.id,
     resource_type=subscription.resource_type,
-    resource_id=subscription.resource_id,
+    resource_id=subscription.resource_id or "",
     user_id=subscription.user_id,
     plan_name=subscription.plan_name,
     plan_display_name=_get_plan_display_name(
-      subscription.plan_name, subscription.resource_type, subscription.resource_id
+      subscription.plan_name, subscription.resource_type, subscription.resource_id or ""
     ),
     billing_interval=subscription.billing_interval,
     status=subscription.status,
@@ -216,7 +216,7 @@ async def create_repository_subscription(
     description="Repository name (e.g., 'sec', 'industry')",
     pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN,
   ),
-  request: CreateRepositorySubscriptionRequest = ...,
+  request: CreateRepositorySubscriptionRequest = Body(...),
   current_user: User = Depends(get_current_user),
   db: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),
@@ -350,6 +350,8 @@ async def create_repository_subscription(
           repository_id=parent_repo_id,
         )
 
+        if not customer.stripe_customer_id:
+          raise ValueError("The billing customer has no provider customer id")
         stripe_subscription_id = provider.create_subscription(
           customer_id=customer.stripe_customer_id,
           price_id=stripe_price_id,
@@ -489,7 +491,7 @@ async def change_plan(
     description="Graph ID or repository name",
     pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN,
   ),
-  request: UpgradeSubscriptionRequest = ...,
+  request: UpgradeSubscriptionRequest = Body(...),
   current_user: User = Depends(get_current_user),
   db: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),

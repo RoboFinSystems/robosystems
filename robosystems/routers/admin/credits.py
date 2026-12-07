@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import cast
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from sqlalchemy import func
@@ -446,7 +447,8 @@ async def add_bonus_credits_to_repository(
       user_id=pool.user_repository.user_id,
       repository_type=pool.user_repository.repository_type,
       repository_plan=pool.user_repository.repository_plan,
-      current_balance=float(pool.current_balance),
+      # Assigned a server-side expression above; the refresh loaded the value.
+      current_balance=float(cast("Decimal", pool.current_balance)),
       monthly_allocation=float(pool.monthly_allocation),
       consumed_this_month=float(pool.credits_consumed_this_month),
       allows_rollover=pool.allows_rollover,

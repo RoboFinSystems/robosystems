@@ -182,7 +182,7 @@ def record_operation_metrics(
   if additional_tags:
     tags.update(additional_tags)
 
-  log_metric(f"subgraph_{operation_name}_duration", duration_ms, tags)
+  log_metric(f"subgraph_{operation_name}_duration", duration_ms, metadata=tags)
 
 
 def handle_circuit_breaker_check(graph_id: str, operation: str) -> None:

@@ -1,6 +1,8 @@
 """Subgraph read routes (list). Create/delete are graph operations at
 ``POST /v1/graphs/{graph_id}/operations/{create,delete}-subgraph``."""
 
+from typing import Any, cast
+
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -162,7 +164,7 @@ async def list_subgraphs(
     log_metric(
       "subgraph_list_count",
       len(subgraph_summaries),
-      {"graph_id": graph_id, "user_id": str(current_user.id)},
+      metadata={"graph_id": graph_id, "user_id": str(current_user.id)},
     )
 
     record_operation_metrics(
@@ -354,8 +356,11 @@ async def create_subgraph(
     description=request.description,
     subgraph_type=request.subgraph_type or SubgraphType.STATIC,
     status=subgraph_result.get("status", "active"),
-    created_at=subgraph_result.get("created_at"),
-    updated_at=subgraph_result.get("updated_at", subgraph_result.get("created_at")),
+    # The service returns ISO strings; the response model parses them.
+    created_at=cast("Any", subgraph_result.get("created_at")),
+    updated_at=cast(
+      "Any", subgraph_result.get("updated_at", subgraph_result.get("created_at"))
+    ),
     size_mb=None,
     node_count=None,
     edge_count=None,
