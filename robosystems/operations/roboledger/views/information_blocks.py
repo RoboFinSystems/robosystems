@@ -42,7 +42,7 @@ from robosystems.config.storage.shared import (
 )
 from robosystems.config.valkey_registry import ValkeyDatabase, create_async_redis_client
 from robosystems.logger import logger
-from robosystems.middleware.graph import get_graph_repository
+from robosystems.middleware.graph import get_universal_repository
 from robosystems.middleware.graph.utils.subgraph import is_subgraph
 from robosystems.middleware.operations import run_off_loop
 from robosystems.operations.aws.s3 import S3Client
@@ -307,7 +307,7 @@ async def _published_model(
   The folder comes from ``coordinates`` when the resolver gave them; a report
   named by id alone is looked up on the graph."""
   if coordinates is None:
-    repository = await get_graph_repository(graph_id, operation_type="read")
+    repository = await get_universal_repository(graph_id, operation_type="read")
     rows = await repository.execute_query(COORDINATES_QUERY, {"report": report_id})
     if not rows:
       raise ReportNotFoundError(

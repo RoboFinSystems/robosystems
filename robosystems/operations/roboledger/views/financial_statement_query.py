@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from robosystems.middleware.graph import get_graph_repository
+from robosystems.middleware.graph import get_universal_repository
 from robosystems.operations.roboledger.views.fact_dedup import keep_most_precise
 from robosystems.operations.roboledger.views.fact_value import fact_number
 
@@ -134,7 +134,7 @@ async def query_financial_statement(
 
   # "read" is load-bearing on shared repos (SEC): the master's discovery path
   # outlasts the MCP tool timeout, so route to the replicas. Tenants ignore it.
-  repository = await get_graph_repository(graph_id, operation_type="read")
+  repository = await get_universal_repository(graph_id, operation_type="read")
   rows = await repository.execute_query(query, parameters)
   if not rows and statement_type == "income_statement":
     rows = await repository.execute_query(

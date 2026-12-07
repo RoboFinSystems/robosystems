@@ -256,7 +256,7 @@ def cdn(monkeypatch: pytest.MonkeyPatch):
   )
   monkeypatch.setattr(module, "S3Client", lambda: bucket)
   monkeypatch.setattr(
-    module, "get_graph_repository", AsyncMock(return_value=repository)
+    module, "get_universal_repository", AsyncMock(return_value=repository)
   )
   monkeypatch.setattr(module, "is_shared_repository_or_subgraph", lambda graph_id: True)
   monkeypatch.setattr(module.env, "PUBLIC_DATA_BUCKET", "public-data-test")
@@ -445,7 +445,7 @@ class TestResolution:
   async def test_a_ticker_never_asks_the_graph(self, cdn):
     await resolve_filing("sec", ticker="ACME", form="8-K")
     await resolve_filing("sec", ticker="ACME", fiscal_year=2017)
-    module.get_graph_repository.assert_not_awaited()
+    module.get_universal_repository.assert_not_awaited()
 
   @pytest.mark.parametrize(
     ("kwargs", "error"),
@@ -741,7 +741,7 @@ class TestReportsThroughTheCatalog:
       information_blocks, "is_shared_repository_or_subgraph", lambda graph_id: True
     )
     repository = AsyncMock(side_effect=AssertionError("the graph was read"))
-    monkeypatch.setattr(information_blocks, "get_graph_repository", repository)
+    monkeypatch.setattr(information_blocks, "get_universal_repository", repository)
     resolver = AsyncMock(return_value=dict(self.GRAPH_ROW))
     monkeypatch.setattr("robosystems.adapters.sec.mcp.resolve_sec_report", resolver)
     return resolver
@@ -883,7 +883,7 @@ class TestReportsThroughTheCatalog:
       return_value=[{"accession": ACCESSION, "filing_date": "2025-02-05", "cik": CIK}]
     )
     monkeypatch.setattr(
-      information_blocks, "get_graph_repository", AsyncMock(return_value=repository)
+      information_blocks, "get_universal_repository", AsyncMock(return_value=repository)
     )
     report_id, resolved = await information_blocks.resolve_report(
       "sec", report_id=REPORT_ID
@@ -901,7 +901,7 @@ class TestReportsThroughTheCatalog:
     repository = AsyncMock()
     repository.execute_query = AsyncMock(return_value=[])
     monkeypatch.setattr(
-      information_blocks, "get_graph_repository", AsyncMock(return_value=repository)
+      information_blocks, "get_universal_repository", AsyncMock(return_value=repository)
     )
     with pytest.raises(ReportNotFoundError, match="giving the ticker again"):
       await information_blocks.query_disclosures("sec", f"rpt-{OLD}")

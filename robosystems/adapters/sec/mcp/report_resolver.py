@@ -12,7 +12,7 @@ from typing import Any
 from robosystems.config import env
 from robosystems.config.storage.shared import get_filing_catalog_key
 from robosystems.logger import logger
-from robosystems.middleware.graph import get_graph_repository
+from robosystems.middleware.graph import get_universal_repository
 from robosystems.operations.aws.s3 import S3Client
 
 ANNUAL_FORMS: tuple[str, ...] = ("10-K", "20-F", "40-F")
@@ -149,7 +149,7 @@ async def resolve_sec_report(
   try:
     # "read" routes to the replicas; the default "write" path resolves the
     # shared master and times out the MCP tool.
-    repository = await get_graph_repository(graph_id, operation_type="read")
+    repository = await get_universal_repository(graph_id, operation_type="read")
     rows = await repository.execute_query(query, parameters)
   except Exception as e:
     # Never return None here: callers fall back to an unscoped sweep on None,

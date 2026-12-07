@@ -118,7 +118,7 @@ def _repository(conn):
 async def test_the_account_value_is_the_close_not_a_schedule(graph):
   with (
     patch.object(
-      fact_query, "get_graph_repository", AsyncMock(return_value=_repository(graph))
+      fact_query, "get_universal_repository", AsyncMock(return_value=_repository(graph))
     ),
     patch.object(fact_query, "_has_ledger_schema", return_value=True),
     patch.object(fact_query, "_report_standing", return_value={}),
@@ -152,7 +152,9 @@ async def test_a_received_company_is_left_out_unless_named(graph, outside_entiti
   async def grid(**scope):
     with (
       patch.object(
-        fact_query, "get_graph_repository", AsyncMock(return_value=_repository(graph))
+        fact_query,
+        "get_universal_repository",
+        AsyncMock(return_value=_repository(graph)),
       ),
       patch.object(fact_query, "_has_ledger_schema", return_value=True),
       patch.object(fact_query, "_report_standing", return_value={}),
@@ -174,7 +176,7 @@ async def test_a_value_the_close_stamped_says_so(graph):
 
   with (
     patch.object(
-      fact_query, "get_graph_repository", AsyncMock(return_value=_repository(graph))
+      fact_query, "get_universal_repository", AsyncMock(return_value=_repository(graph))
     ),
     patch.object(fact_query, "_has_ledger_schema", return_value=True),
     patch.object(fact_query, "_report_standing", side_effect=standing),
@@ -197,7 +199,7 @@ async def _grid_with_standing_error(graph, pgcode: str):
 
   with (
     patch.object(
-      fact_query, "get_graph_repository", AsyncMock(return_value=_repository(graph))
+      fact_query, "get_universal_repository", AsyncMock(return_value=_repository(graph))
     ),
     patch.object(fact_query, "_has_ledger_schema", return_value=True),
     patch.object(

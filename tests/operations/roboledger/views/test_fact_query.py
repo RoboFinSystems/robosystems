@@ -31,7 +31,9 @@ from robosystems.operations.roboledger.views.fact_query import (
 )
 
 MOCK_GRAPH_ID = "kg_test123"
-PATCH_REPO = "robosystems.operations.roboledger.views.fact_query.get_graph_repository"
+PATCH_REPO = (
+  "robosystems.operations.roboledger.views.fact_query.get_universal_repository"
+)
 PATCH_TENANT = "robosystems.operations.roboledger.views.fact_query.is_ledger_graph"
 PATCH_OUTSIDE = "robosystems.operations.roboledger.views.fact_query._outside_entity_ids"
 

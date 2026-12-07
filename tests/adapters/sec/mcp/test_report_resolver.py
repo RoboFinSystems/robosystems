@@ -53,7 +53,7 @@ class TestResolveSecReport:
   @pytest.mark.unit
   async def test_default_period_type_uses_annual_forms(self, mock_repository):
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,
     ):
       await resolve_sec_report(MOCK_GRAPH, ticker="NVDA")
@@ -65,7 +65,7 @@ class TestResolveSecReport:
   @pytest.mark.unit
   async def test_quarterly_period_type_uses_quarterly_forms(self, mock_repository):
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,
     ):
       await resolve_sec_report(MOCK_GRAPH, ticker="NVDA", period_type="quarterly")
@@ -77,7 +77,7 @@ class TestResolveSecReport:
   async def test_instant_period_type_uses_quarterly_forms(self, mock_repository):
     """Instant uses quarterly-form set (balance sheets appear in both)."""
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,
     ):
       await resolve_sec_report(MOCK_GRAPH, ticker="NVDA", period_type="instant")
@@ -91,7 +91,7 @@ class TestResolveSecReport:
     shared SEC repo). The default "write" path resolves the shared master
     (DynamoDB discovery + retry) and times out the MCP tool. Regression guard."""
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,
     ) as mock_get_repo:
       await resolve_sec_report(MOCK_GRAPH, ticker="NVDA")
@@ -101,7 +101,7 @@ class TestResolveSecReport:
   @pytest.mark.unit
   async def test_fiscal_year_filter_threaded(self, mock_repository):
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,
     ):
       await resolve_sec_report(MOCK_GRAPH, ticker="NVDA", fiscal_year=2025)
@@ -119,7 +119,7 @@ class TestResolveSecReport:
   async def test_no_match_returns_none(self, mock_repository):
     mock_repository.execute_query.return_value = []
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,
     ):
       result = await resolve_sec_report(MOCK_GRAPH, ticker="XYZ")
@@ -138,7 +138,7 @@ class TestResolveSecReport:
       }
     ]
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,
     ):
       result = await resolve_sec_report(MOCK_GRAPH, ticker="NVDA")
@@ -156,7 +156,7 @@ class TestResolveSecReport:
     wrong fiscal year. The swallow was the defect; the old test asserted it.
     """
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       side_effect=RuntimeError("repo down"),
     ):
       with pytest.raises(SECReportResolutionError):
@@ -168,7 +168,7 @@ class TestResolveSecReport:
     """The failure can come from execute_query, not just repo acquisition."""
     mock_repository.execute_query.side_effect = RuntimeError("query timeout")
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,
     ):
       with pytest.raises(SECReportResolutionError):
@@ -247,7 +247,7 @@ class TestRenamedFilers:
     self._seed(catalog, cik="0001390777", moved_to="BNY")
     mock_repository.execute_query.return_value = [{"identifier": "r"}]
     with patch(
-      "robosystems.adapters.sec.mcp.report_resolver.get_graph_repository",
+      "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       AsyncMock(return_value=mock_repository),
     ):
       await resolve_sec_report(MOCK_GRAPH, ticker="BK")
