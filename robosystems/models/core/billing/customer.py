@@ -89,6 +89,16 @@ class BillingCustomer(Base):
       session.query(cls).filter(cls.stripe_customer_id == stripe_customer_id).first()
     )
 
+  @property
+  def bills_through_provider(self) -> bool:
+    """Whether a new subscription is created with the payment provider: a
+    card on file, unless the org is invoice-billed, whose contract wins."""
+    return bool(
+      self.has_payment_method
+      and self.stripe_customer_id
+      and not self.invoice_billing_enabled
+    )
+
   def can_provision_resources(
     self, environment: str, billing_enabled: bool
   ) -> tuple[bool, str | None]:

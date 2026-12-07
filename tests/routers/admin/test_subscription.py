@@ -1,7 +1,7 @@
 """Comprehensive tests for admin subscription router."""
 
 import uuid
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -893,3 +893,84 @@ class TestUpdateOrg:
       json=payload,
     )
     assert response.status_code == 401
+
+
+class TestMoveSubscriptionToInvoice:
+  """Tests for moving a provider-billed subscription to invoice billing."""
+
+  PROVIDER = "robosystems.operations.providers.payment_provider.get_payment_provider"
+
+  @pytest.fixture
+  def provider_billed(self, db_session, test_customer, test_subscription):
+    from datetime import UTC, datetime, timedelta
+
+    test_customer.invoice_billing_enabled = True
+    stripe_id = f"sub_{uuid.uuid4().hex[:10]}"
+    test_subscription.status = SubscriptionStatus.ACTIVE.value
+    test_subscription.payment_provider = "stripe"
+    test_subscription.stripe_subscription_id = stripe_id
+    test_subscription.provider_subscription_id = stripe_id
+    test_subscription.current_period_start = datetime.now(UTC) - timedelta(days=10)
+    test_subscription.current_period_end = datetime.now(UTC) + timedelta(days=20)
+    db_session.commit()
+    return test_subscription, stripe_id
+
+  def test_dry_run_is_the_default_and_changes_nothing(
+    self, client, db_session, provider_billed, mock_admin_auth
+  ):
+    subscription, stripe_id = provider_billed
+    with patch(self.PROVIDER) as get_provider:
+      response = client.post(
+        f"/admin/v1/subscriptions/{subscription.id}/move-to-invoice",
+        headers={"Authorization": "Bearer test-admin-key"},
+      )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["applied"] is False
+    assert body["provider_subscription_id"] == stripe_id
+    get_provider.assert_not_called()
+    db_session.expire_all()
+    assert subscription.stripe_subscription_id == stripe_id
+
+  def test_apply_moves_the_subscription(
+    self, client, db_session, provider_billed, mock_admin_auth
+  ):
+    subscription, stripe_id = provider_billed
+    with patch(self.PROVIDER) as get_provider:
+      response = client.post(
+        f"/admin/v1/subscriptions/{subscription.id}/move-to-invoice",
+        params={"dry_run": "false"},
+        headers={"Authorization": "Bearer test-admin-key"},
+      )
+
+    assert response.status_code == 200
+    assert response.json()["applied"] is True
+    get_provider.return_value.cancel_subscription.assert_called_once_with(stripe_id)
+    db_session.expire_all()
+    assert subscription.stripe_subscription_id is None
+    assert subscription.payment_provider == "invoice"
+    assert subscription.status == SubscriptionStatus.ACTIVE.value
+
+  def test_a_refused_move_answers_409(
+    self, client, db_session, test_customer, provider_billed, mock_admin_auth
+  ):
+    subscription, _ = provider_billed
+    test_customer.invoice_billing_enabled = False
+    db_session.commit()
+
+    response = client.post(
+      f"/admin/v1/subscriptions/{subscription.id}/move-to-invoice",
+      params={"dry_run": "false"},
+      headers={"Authorization": "Bearer test-admin-key"},
+    )
+
+    assert response.status_code == 409
+    assert "invoice billing" in response.json()["detail"]
+
+  def test_an_unknown_subscription_answers_404(self, client, mock_admin_auth):
+    response = client.post(
+      "/admin/v1/subscriptions/bsub_missing/move-to-invoice",
+      headers={"Authorization": "Bearer test-admin-key"},
+    )
+    assert response.status_code == 404

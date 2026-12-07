@@ -49,6 +49,7 @@ class BillingEventType(str, Enum):
 
   INVOICE_BILLING_ENABLED = "invoice_billing_enabled"
   INVOICE_BILLING_DISABLED = "invoice_billing_disabled"
+  SUBSCRIPTION_MOVED_TO_INVOICE = "subscription_moved_to_invoice"
 
   WEBHOOK_RECEIVED = "webhook_received"
 

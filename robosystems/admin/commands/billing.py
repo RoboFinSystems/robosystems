@@ -204,6 +204,37 @@ def update_subscription(
     click.echo(f"   New Price: ${sub['base_price_cents'] / 100:.2f}")
 
 
+@subscriptions.command("move-to-invoice")
+@click.argument("subscription_id")
+@click.option(
+  "--apply", is_flag=True, help="Make the move (default: dry run, report only)"
+)
+@click.pass_obj
+def move_subscription_to_invoice(client, subscription_id, apply):
+  """Move a Stripe-billed subscription to invoice billing.
+
+  Cancels the Stripe subscription without proration and keeps the period it
+  already paid; the first invoice is issued when that period ends. The org
+  needs invoice billing enabled first (orgs update --invoice-billing).
+  """
+  move = client._make_request(
+    "POST",
+    f"/admin/v1/subscriptions/{subscription_id}/move-to-invoice",
+    params={"dry_run": "false" if apply else "true"},
+  )
+
+  heading = "Moved to invoice billing" if apply else "Would move to invoice billing"
+  click.echo(f"\n{heading}: {move['subscription_id']}")
+  click.echo(f"  Resource: {move['resource_type']} {move.get('resource_id') or '—'}")
+  click.echo(f"  Plan: {move['plan_name']} (${move['base_price_cents'] / 100:.2f})")
+  click.echo(f"  Stripe subscription canceled: {move['provider_subscription_id']}")
+  click.echo(f"  Paid through: {move['paid_through'][:10]} (first invoice then)")
+  if move["resumed"]:
+    click.echo("  Finishes an earlier move that did not reach Stripe")
+  if not apply:
+    click.echo("Run again with --apply to make the move.")
+
+
 @subscriptions.command("audit")
 @click.argument("subscription_id")
 @click.option("--event-type", help="Filter by event type")

@@ -999,11 +999,34 @@ async def _apply_subscription_deleted(
     context.log.info(f"Subscription {subscription.id} canceled via Stripe deletion")
 
 
+def _left_for_invoice_billing(
+  subscription_data: dict, db_session: Any, context: Any
+) -> bool:
+  """Whether the event is about a provider subscription whose local row has
+  moved to invoice billing. The row no longer follows it: applying its
+  cancellation would end a subscription that is still in force."""
+  from robosystems.operations.billing.invoice_lane import moved_subscription_for
+
+  stripe_sub_id = subscription_data.get("id")
+  if not isinstance(stripe_sub_id, str) or not stripe_sub_id:
+    return False
+  moved = moved_subscription_for(stripe_sub_id, db_session)
+  if moved is None:
+    return False
+  context.log.info(
+    f"Ignoring event for {stripe_sub_id}: subscription {moved.id} moved to "
+    "invoice billing"
+  )
+  return True
+
+
 async def _handle_subscription_updated(
   subscription_data: dict, db_session: Any, context: OpExecutionContext
 ) -> None:
   """Handle customer.subscription.updated, then bring a repository grant
   into line with the resulting status."""
+  if _left_for_invoice_billing(subscription_data, db_session, context):
+    return
   subscription = _resolve_subscription(
     subscription_data, db_session, context, allow_customer_fallback=False
   )
@@ -1031,6 +1054,8 @@ async def _handle_subscription_deleted(
 ) -> None:
   """Handle customer.subscription.deleted, then bring a repository grant
   into line with the resulting status."""
+  if _left_for_invoice_billing(subscription_data, db_session, context):
+    return
   subscription = _resolve_subscription(
     subscription_data, db_session, context, allow_customer_fallback=False
   )
