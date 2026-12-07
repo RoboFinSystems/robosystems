@@ -10,10 +10,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .fact_grid import (
+from .cash_flow import (
   _CF_OPERATING_SUBTOTAL_QNAME,
   _CF_PLUG_WARN_RATIO,
   _CF_RECONCILING_LEAF_QNAME,
+)
+from .facts import (
   FactRow,
   _infer_classification,
 )

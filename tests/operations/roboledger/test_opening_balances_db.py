@@ -52,8 +52,10 @@ from robosystems.operations.roboledger.reads.reports import (
   get_statement,
 )
 from robosystems.operations.roboledger.reports.fact_grid import (
-  PeriodSpec,
   generate_report_facts,
+)
+from robosystems.operations.roboledger.reports.facts import (
+  PeriodSpec,
 )
 from robosystems.operations.taxonomy_block.coa_mappings import (
   BOOK_FRAMEWORK,

@@ -21,8 +21,10 @@ from robosystems.models.extensions.structure import Structure
 from robosystems.models.extensions.taxonomy import Taxonomy
 from robosystems.models.extensions.trait import Trait
 from robosystems.operations.roboledger.reports.fact_grid import (
-  PeriodSpec,
   generate_report_facts,
+)
+from robosystems.operations.roboledger.reports.facts import (
+  PeriodSpec,
 )
 from tests.ledger_entity import PARENT_ENTITY_ID, seed_parent_entity_on
 

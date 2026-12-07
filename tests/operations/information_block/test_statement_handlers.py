@@ -528,7 +528,7 @@ class TestRenderingSumsDuplicateFacts:
     """The stamped CF can carry two facts on one operating leaf for the
     same month — the derived ΔWC value plus the cash-reconciliation plug
     from ``_reconcile_operating_to_cash``. The balance dict must sum them
-    (mirroring ``fact_grid._facts_to_balance_dict``); overwriting drops
+    (mirroring ``facts._facts_to_balance_dict``); overwriting drops
     the plug from the rendered cell while the stamped subtotal still
     includes it, so the operating section stops footing."""
     from types import SimpleNamespace

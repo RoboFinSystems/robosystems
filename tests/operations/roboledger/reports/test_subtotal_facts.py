@@ -12,10 +12,12 @@ from datetime import date
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.balances import (
+  _emit_subtotal_facts,
+)
+from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec,
   ReportFact,
-  _emit_subtotal_facts,
 )
 
 _P = PeriodSpec(start=date(2025, 1, 1), end=date(2025, 12, 31), label="FY2025")

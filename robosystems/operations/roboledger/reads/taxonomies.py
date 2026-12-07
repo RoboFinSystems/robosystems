@@ -637,7 +637,7 @@ def _load_rollup_concepts(
 
 _SUBTOTAL_CONCEPTS_ATTR_PREFIX = "_subtotal_concepts_cache_"
 
-# The renderer emits net income itself (``fact_grid._emit_net_income_facts``),
+# The renderer emits net income itself (``balances._emit_net_income_facts``),
 # whether or not a calculation arc names it.
 _NET_INCOME_QNAME = "rs-gaap:NetIncomeLoss"
 

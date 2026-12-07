@@ -21,7 +21,7 @@ from robosystems.operations.roboledger.reads.reports import (
   get_statement,
   resolve_reporting_window,
 )
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.facts import (
   FactRow,
 )
 

@@ -179,7 +179,9 @@ def test_filing_fails_when_the_bundle_cannot_be_stored() -> None:
 def test_file_report_refuses_a_column_the_books_have_not_closed() -> None:
   """A filed report states closed periods only: a column past the books'
   closed-through date refuses the filing, naming the column."""
-  from robosystems.operations.roboledger.reports.fact_grid import PeriodSpec
+  from robosystems.operations.roboledger.reports.facts import (
+    PeriodSpec,
+  )
 
   session = MagicMock()
   session.get.return_value = _make_report_def(filing_status="draft")

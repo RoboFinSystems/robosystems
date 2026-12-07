@@ -11,14 +11,16 @@ from __future__ import annotations
 from datetime import date
 from unittest.mock import MagicMock
 
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.facts import (
   FactRow,
   PeriodSpec,
   ReportFact,
+)
+from robosystems.operations.roboledger.reports.guard_rails import validate_report
+from robosystems.operations.roboledger.reports.structure import (
   _place_strays_by_calculation,
   _roll_up_facts_to_structure,
 )
-from robosystems.operations.roboledger.reports.guard_rails import validate_report
 
 JULY = PeriodSpec(start=date(2026, 7, 1), end=date(2026, 7, 31), label="Current")
 JUNE = PeriodSpec(start=date(2026, 6, 1), end=date(2026, 6, 30), label="Prior")

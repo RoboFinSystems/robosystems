@@ -11,7 +11,9 @@ runtime.
 
 from __future__ import annotations
 
-from robosystems.operations.roboledger.reports.fact_grid import _HierarchyNode
+from robosystems.operations.roboledger.reports.facts import (
+  _HierarchyNode,
+)
 from robosystems.scripts.framework_validate import (
   CYCLE,
   ERROR,

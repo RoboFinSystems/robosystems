@@ -139,8 +139,8 @@ class TestRawSqlCountsScoped:
   def test_fact_grid_count_unmapped_has_guard(self):
     import inspect
 
-    from robosystems.operations.roboledger.reports import fact_grid
+    from robosystems.operations.roboledger.reports import balances
 
-    src = inspect.getsource(fact_grid._count_unmapped)
+    src = inspect.getsource(balances._count_unmapped)
     assert "taxonomy_id IS NULL" in src
     assert "taxonomy_type = 'chart_of_accounts'" in src

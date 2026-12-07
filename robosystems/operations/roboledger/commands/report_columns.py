@@ -30,7 +30,9 @@ from robosystems.operations.roboledger.entity_scope import (
 )
 from robosystems.operations.roboledger.fiscal_calendar.periods import period_date_range
 from robosystems.operations.roboledger.reads.reports import build_periods
-from robosystems.operations.roboledger.reports.fact_grid import PeriodSpec
+from robosystems.operations.roboledger.reports.facts import (
+  PeriodSpec,
+)
 from robosystems.operations.roboledger.reports.statement_sets import (
   _build_structure_mapping,
   _evaluate_report_structures,

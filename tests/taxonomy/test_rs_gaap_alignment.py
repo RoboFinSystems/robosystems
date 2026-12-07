@@ -2,7 +2,7 @@
 
 The cash flow's indirect lines come from balance sheet changes through
 ``derivation`` arcs: ``sum of weight * (balance at end - balance at opening)`` on
-natural-sign balances (``fact_grid._derive_cash_flow_facts``). Two rows that
+natural-sign balances (``cash_flow._derive_cash_flow_facts``). Two rows that
 move the same cash flow line in opposite directions need opposite weights.
 """
 

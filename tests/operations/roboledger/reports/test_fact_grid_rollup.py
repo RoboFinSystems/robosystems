@@ -11,8 +11,10 @@ from __future__ import annotations
 from datetime import date
 from unittest.mock import MagicMock
 
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.facts import (
   ReportFact,
+)
+from robosystems.operations.roboledger.reports.structure import (
   _collect_hierarchy_element_ids,
   _resolve_renderable_ancestor,
   _roll_up_facts_to_structure,

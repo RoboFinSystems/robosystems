@@ -21,17 +21,23 @@ from robosystems.models.extensions.structure import Structure
 from robosystems.models.extensions.taxonomy import Taxonomy
 from robosystems.models.extensions.trait import Trait
 from robosystems.operations.roboledger.reports.fact_grid import (
-  ROLLFORWARD_ROOTS,
-  FactRow,
-  PeriodSpec,
-  _build_rows,
   _equity_outside_every_rollforward,
-  _facts_to_balance_dict,
-  _HierarchyNode,
-  _with_opening_balance,
   generate_report_facts,
 )
+from robosystems.operations.roboledger.reports.facts import (
+  FactRow,
+  PeriodSpec,
+  _facts_to_balance_dict,
+  _HierarchyNode,
+)
 from robosystems.operations.roboledger.reports.guard_rails import validate_report
+from robosystems.operations.roboledger.reports.rollforwards import (
+  ROLLFORWARD_ROOTS,
+  _with_opening_balance,
+)
+from robosystems.operations.roboledger.reports.structure import (
+  _build_rows,
+)
 from tests.ledger_entity import PARENT_ENTITY_ID, seed_parent_entity_on
 
 pytestmark = pytest.mark.integration

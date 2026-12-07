@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from robosystems.operations.roboledger.reports.fact_grid import FactRow
+from robosystems.operations.roboledger.reports.facts import (
+  FactRow,
+)
 from robosystems.operations.roboledger.reports.guard_rails import validate_report
 
 

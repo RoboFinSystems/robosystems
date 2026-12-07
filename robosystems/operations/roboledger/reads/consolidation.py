@@ -61,8 +61,10 @@ from robosystems.operations.roboledger.entry_status import (
   landed_entry_bindparam,
 )
 from robosystems.operations.roboledger.fiscal_calendar.periods import next_period
-from robosystems.operations.roboledger.reports.fact_grid import (
+from robosystems.operations.roboledger.reports.cash_flow import (
   _CASH_ANCHOR_QNAMES,
+)
+from robosystems.operations.roboledger.reports.facts import (
   _infer_classification,
 )
 from robosystems.operations.roboledger.reports.network_picker import (
