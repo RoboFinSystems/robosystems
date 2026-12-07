@@ -16,7 +16,7 @@ RUN apt-get update \
         build-essential ca-certificates curl git libpq-dev postgresql valkey-server \
     && rm -rf /var/lib/apt/lists/*
 
-# The uv the repository pins (Dockerfile, Dockerfile.lambda and CI move together).
+# The uv the repository pins: it moves with the other pins listed in the root Dockerfile.
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 
 # Scanner contract: the checkout lives inside the image, at /src.

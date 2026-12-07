@@ -36,8 +36,16 @@ if ! valkey-cli -a valkey --no-auth-warning ping >/dev/null 2>&1; then
   valkey-server --port 6379 --requirepass valkey --daemonize yes --save "" --appendonly no
 fi
 
+valkey_up=false
 for _ in $(seq 1 30); do
-  valkey-cli -a valkey --no-auth-warning ping >/dev/null 2>&1 && break
+  if valkey-cli -a valkey --no-auth-warning ping >/dev/null 2>&1; then
+    valkey_up=true
+    break
+  fi
   sleep 0.5
 done
+if [[ "$valkey_up" != true ]]; then
+  echo "valkey did not answer within 15 seconds" >&2
+  exit 1
+fi
 echo "postgres ${PG_VERSION}/${PG_CLUSTER} and valkey are up"

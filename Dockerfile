@@ -23,8 +23,9 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-reco
     file \
     && rm -rf /var/lib/apt/lists/*
 
-# uv pinned in six places that move together: here (twice), Dockerfile.lambda, and
-# setup-uv's `version` in test.yml, create-release.yml and publish-docs.yml
+# uv pinned in seven places that move together: here (twice), Dockerfile.lambda,
+# .oss-scanner/Dockerfile, and setup-uv's `version` in test.yml, create-release.yml
+# and publish-docs.yml
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 
 # Copy LadybugDB extensions from official extension repository
@@ -142,8 +143,9 @@ RUN echo "os-refresh ${CACHE_DATE}" && apt-get update && apt-get upgrade -y && a
 # its own vendored copies of urllib3, requests and certifi
 RUN /usr/local/bin/python -m pip uninstall -y --root-user-action=ignore pip
 
-# uv pinned in six places that move together: here (twice), Dockerfile.lambda, and
-# setup-uv's `version` in test.yml, create-release.yml and publish-docs.yml
+# uv pinned in seven places that move together: here (twice), Dockerfile.lambda,
+# .oss-scanner/Dockerfile, and setup-uv's `version` in test.yml, create-release.yml
+# and publish-docs.yml
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
 
 # Copy virtual environment from builder stage
