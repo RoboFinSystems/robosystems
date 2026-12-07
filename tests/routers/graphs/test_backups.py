@@ -155,6 +155,52 @@ class TestBackupEndpoints:
       if session in app.dependency_overrides:
         del app.dependency_overrides[session]
 
+  def test_backup_stats_success_rate_ignores_expired_backups(
+    self, client, mock_auth_user
+  ):
+    """Expired and unfinished backups are not counted as failures."""
+    from robosystems.database import get_async_db_session
+    from robosystems.middleware.auth.dependencies import get_current_user_with_graph
+    from robosystems.models.core import BackupStatus
+
+    def backup(status):
+      record = MagicMock()
+      record.status = status.value
+      record.original_size_bytes = 100
+      record.compressed_size_bytes = 50
+      record.created_at = None
+      record.backup_metadata = None
+      record.s3_key = None
+      return record
+
+    records = (
+      [backup(BackupStatus.COMPLETED) for _ in range(3)]
+      + [backup(BackupStatus.FAILED)]
+      + [backup(BackupStatus.EXPIRED) for _ in range(30)]
+      + [backup(BackupStatus.IN_PROGRESS)]
+    )
+    mock_session = MagicMock()
+    mock_session.query.return_value.filter.return_value.all.return_value = records
+
+    app.dependency_overrides[get_current_user_with_graph] = lambda: mock_auth_user
+    app.dependency_overrides[get_async_db_session] = lambda: mock_session
+
+    try:
+      response = client.get(
+        f"/v1/graphs/{VALID_TEST_GRAPH_ID}/backups/stats",
+        headers={"X-API-Key": "test-api-key"},
+      )
+
+      assert response.status_code == 200
+      data = response.json()
+      assert data["total_backups"] == 35
+      assert data["successful_backups"] == 3
+      assert data["failed_backups"] == 1
+      assert data["success_rate"] == 75.0
+    finally:
+      app.dependency_overrides.pop(get_current_user_with_graph, None)
+      app.dependency_overrides.pop(get_async_db_session, None)
+
   def test_openapi_schema_includes_backup_endpoints(self, client):
     """Test that OpenAPI schema includes backup endpoints."""
     response = client.get("/openapi.json")
