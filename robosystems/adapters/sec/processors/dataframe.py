@@ -130,9 +130,9 @@ class DataFrameManager:
               or "member_element" in df_name
               or "fact_set_contains" in df_name
             ):
-              df = pd.DataFrame(columns=["from", "to"])
+              df = pd.DataFrame(columns=pd.Index(["from", "to"]))
             else:
-              df = pd.DataFrame(columns=["from", "to"])
+              df = pd.DataFrame(columns=pd.Index(["from", "to"]))
             self.dataframes[df_name] = df
             logger.debug(
               f"Initialized {df_name} with basic columns: {list(df.columns)}"

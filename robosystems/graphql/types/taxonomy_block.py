@@ -6,6 +6,8 @@ decorator can't derive, and `verification_results` is opaque JSON.
 
 from __future__ import annotations
 
+from typing import cast
+
 import strawberry
 
 from robosystems.models.api.taxonomy_block import (
@@ -128,7 +130,7 @@ class TaxonomyBlockRule:
       id=r.id,
       name=r.name,
       rule_category=r.rule_category,
-      rule_pattern=r.rule_pattern,
+      rule_pattern=r.rule_pattern or "",
       rule_expression=r.rule_expression,
       severity=r.severity,
       origin=r.origin,
@@ -195,7 +197,9 @@ class TaxonomyBlock:
         TaxonomyBlockAssociation.from_pydantic(a) for a in envelope.associations
       ],
       rules=[TaxonomyBlockRule.from_pydantic(r) for r in envelope.rules],
-      verification_results=list(envelope.verification_results),
+      verification_results=cast(
+        "list[VerificationResultPayload]", list(envelope.verification_results)
+      ),
       element_count=envelope.element_count,
       structure_count=envelope.structure_count,
       association_count=envelope.association_count,

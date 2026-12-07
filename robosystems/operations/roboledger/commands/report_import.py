@@ -31,6 +31,7 @@ from robosystems.config.storage.graph import (
   get_report_bundle_key,
   get_report_bundle_uri,
 )
+from robosystems.db.results import core_table
 from robosystems.models.api.fact_provenance import AssertedProvenance
 from robosystems.models.api.taxonomy_block import (
   CreateTaxonomyBlockRequest,
@@ -556,7 +557,7 @@ def _report_dimensions(
   # yields to a row already there, or to one a concurrent import commits
   # first, and the ids are read back afterwards.
   session.execute(
-    pg_insert(Dimension.__table__).on_conflict_do_nothing(
+    pg_insert(core_table(Dimension)).on_conflict_do_nothing(
       constraint="uq_dimension_type_value"
     ),
     [

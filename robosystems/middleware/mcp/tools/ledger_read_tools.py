@@ -310,9 +310,10 @@ class GetClassificationStatsTool:
     return await run_off_loop(self._execute_sync, arguments)
 
   def _execute_sync(self, arguments: dict[str, Any]) -> Any:
-    period = arguments.get("period")
+    raw_period = arguments.get("period")
+    period = raw_period if isinstance(raw_period, str) else ""
     try:
-      parse_period(period if isinstance(period, str) else "")
+      parse_period(period)
     except ValueError as exc:
       return _invalid(str(exc))
     try:
@@ -845,9 +846,10 @@ class ListReconciliationsTool:
     return await run_off_loop(self._execute_sync, arguments)
 
   def _execute_sync(self, arguments: dict[str, Any]) -> Any:
-    period = arguments.get("period")
+    raw_period = arguments.get("period")
+    period = raw_period if isinstance(raw_period, str) else ""
     try:
-      parse_period(period if isinstance(period, str) else "")
+      parse_period(period)
     except ValueError as exc:
       return _invalid(str(exc))
     try:

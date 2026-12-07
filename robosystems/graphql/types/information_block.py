@@ -7,6 +7,8 @@ exposed as JSON and clients branch on the embedded `kind` tag.
 
 from __future__ import annotations
 
+from typing import cast
+
 import strawberry
 
 from robosystems.graphql.types._pydantic import pydantic_type
@@ -220,8 +222,8 @@ class Artifact:
     return cls(
       topic=artifact.topic,
       renderer_note=artifact.renderer_note,
-      template=artifact.template,
-      mechanics=artifact.mechanics.model_dump(mode="json"),
+      template=cast("MechanicsPayload | None", artifact.template),
+      mechanics=cast("MechanicsPayload", artifact.mechanics.model_dump(mode="json")),
     )
 
 
@@ -288,7 +290,7 @@ class InformationBlock:
       ],
       facts=[InformationBlockFact.from_pydantic(f) for f in envelope.facts],
       rules=[InformationBlockRule.from_pydantic(r) for r in envelope.rules],
-      dimensions=list(envelope.dimensions),
+      dimensions=cast("list[MechanicsPayload]", list(envelope.dimensions)),
       fact_set=(
         InformationBlockFactSet.from_pydantic(envelope.fact_set)
         if envelope.fact_set is not None

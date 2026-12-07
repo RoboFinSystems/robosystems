@@ -443,7 +443,7 @@ class DuckDBTableManager:
         # Columns to NULL out (keep in schema, skip data)
         null_cols = set(request.null_columns) if request.null_columns else None
 
-        if has_file_id_map and is_list:
+        if isinstance(request.s3_pattern, list) and request.file_id_map:
           sql = self._build_table_sql_with_file_id(
             quoted_table,
             has_identifier,

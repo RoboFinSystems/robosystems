@@ -217,7 +217,8 @@ def create_demo_graph(scenario: Scenario, entity_type: str) -> str:
   )
   request = CreateGraphRequest(
     metadata=metadata,
-    initial_entity={
+    # The client accepts a plain dict here and builds the model itself.
+    initial_entity={  # pyright: ignore[reportArgumentType]
       "name": scenario.company_name,
       "uri": scenario.uri,
       "entity_type": entity_type,
@@ -1630,7 +1631,7 @@ def run_forecast_scenario(
     print(f"  ERROR: create forecast -> HTTP {resp.status_code}: {resp.text[:200]}")
     return None
   envelope = (resp.json() or {}).get("result") or {}
-  scenario_id = envelope.get("id")
+  scenario_id = str(envelope.get("id") or "")
   mechanics = ((envelope.get("artifact") or {}).get("mechanics")) or {}
   print(f"  Scenario:     {envelope.get('name')} ({scenario_id})")
   print(f"  Base period:  {mechanics.get('base_period')} (+{horizon} months)")

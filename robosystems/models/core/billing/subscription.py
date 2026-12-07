@@ -587,12 +587,12 @@ class BillingSubscription(Base):
   @property
   def is_resumable(self) -> bool:
     """A period-end cancel whose period has not ended yet can be taken back."""
-    ends_at = _as_utc(self.ends_at)
+    if self.ends_at is None:
+      return False
     return (
       self.status == SubscriptionStatus.CANCELED.value
       and self.cancellation_type == CancellationType.PERIOD_END.value
-      and ends_at is not None
-      and ends_at > datetime.now(UTC)
+      and _as_utc(self.ends_at) > datetime.now(UTC)
     )
 
   def resume(self, session: Session) -> None:
@@ -664,8 +664,11 @@ class BillingSubscription(Base):
   def renew_period(self, session: Session) -> None:
     """Advance to the next billing period. Flushes, does not commit."""
     now = datetime.now(UTC)
-    self.current_period_start = self.current_period_end
-    self.current_period_end = self._period_end_after(self.current_period_end)
+    period_end = self.current_period_end
+    if period_end is None:
+      raise ValueError(f"Subscription {self.id} has no period to renew from")
+    self.current_period_start = period_end
+    self.current_period_end = self._period_end_after(period_end)
     self.updated_at = now
 
     session.flush()

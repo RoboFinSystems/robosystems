@@ -109,8 +109,9 @@ def _split_docstring(doc: str) -> tuple[str, dict[str, str]]:
       continue
     entry = _ARG_ENTRY.match(line.strip())
     if entry:
-      current = entry.group(1)
-      args[current] = entry.group(2).strip()
+      name = entry.group(1)
+      current = name
+      args[name] = entry.group(2).strip()
     elif current:
       args[current] = f"{args[current]} {line.strip()}".strip()
 

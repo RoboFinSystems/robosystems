@@ -1,6 +1,8 @@
 """Shared utilities for subgraph operations."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
@@ -116,7 +118,7 @@ def check_subgraph_quota(parent_graph: Graph, session: Session):
 
 
 def validate_subgraph_name_unique(
-  name: str, existing_subgraphs: list, parent_graph_id: str
+  name: str, existing_subgraphs: Sequence[Any], parent_graph_id: str
 ):
   """Raise 400 if the name is malformed, 409 (with a suggestion) if taken."""
   if not validate_subgraph_name(name):

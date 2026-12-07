@@ -269,7 +269,22 @@ pythonVersion = "3.14"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
+
+# reportArgumentType is enforced everywhere except the two packages below,
+# which are being brought up to it one at a time. Remove an entry when its
+# package is clean; the rule has no other exemption.
+[[tool.basedpyright.executionEnvironments]]
+root = "robosystems/operations"
+extraPaths = ["."]
 reportArgumentType = "none"
+
+[[tool.basedpyright.executionEnvironments]]
+root = "robosystems/routers"
+extraPaths = ["."]
+reportArgumentType = "none"
+
+[[tool.basedpyright.executionEnvironments]]
+root = "."
 
 [tool.coverage.run]
 source = ["robosystems"]

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import cast
 
 import strawberry
 from strawberry.scalars import JSON
@@ -101,10 +102,10 @@ class Security:
       name=row.name,
       security_type=row.security_type,
       security_subtype=row.security_subtype,
-      terms=row.terms,  # dict → JSON scalar on the wire
+      terms=cast("JSON", row.terms),  # dict → JSON scalar on the wire
       is_active=row.is_active,
-      authorized_shares=row.authorized_shares,
-      outstanding_shares=row.outstanding_shares,
+      authorized_shares=cast("BigInt | None", row.authorized_shares),
+      outstanding_shares=cast("BigInt | None", row.outstanding_shares),
       created_at=row.created_at,
       updated_at=row.updated_at,
     )

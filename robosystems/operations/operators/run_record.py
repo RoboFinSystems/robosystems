@@ -16,6 +16,7 @@ from functools import cache
 from importlib.metadata import PackageNotFoundError, version
 from typing import Any
 
+from robosystems.db.results import core_table
 from robosystems.logger import logger
 
 _executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="operator-run")
@@ -103,7 +104,7 @@ def _store_contexts(
   from robosystems.models.core import OperatorRunContext
 
   now = datetime.now(UTC)
-  insert = pg_insert(OperatorRunContext.__table__).values(
+  insert = pg_insert(core_table(OperatorRunContext)).values(
     [
       {
         "graph_id": graph_id,

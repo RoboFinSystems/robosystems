@@ -61,7 +61,7 @@ class AdminAuthMiddleware:
     return None
 
   async def __call__(
-    self, request: Request, credentials: HTTPAuthorizationCredentials = None
+    self, request: Request, credentials: HTTPAuthorizationCredentials | None = None
   ):
     """Authenticate an admin request, raising 401 when the key is missing or
     wrong, and publishing the key metadata on `request.state.admin`.

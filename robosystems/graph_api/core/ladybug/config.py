@@ -125,8 +125,7 @@ def get_database_memory_config(database_name: str | None = None) -> int:
 
   tier_config = env.get_lbug_tier_config()
 
-  is_subgraph = database_name is not None and "_" in database_name
-  if is_subgraph:
+  if database_name is not None and "_" in database_name:
     shared_mb = subgraph_share_mb(tier_config, count_subgraph_databases(database_name))
     if shared_mb:
       logger.info(

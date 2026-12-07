@@ -155,7 +155,7 @@ class DuckDBConnectionPool:
       # disabled — DuckDB treats it as external file access. Read queries are
       # therefore memory-bound (memory_limit); an over-limit sort/aggregation
       # errors out, which is an acceptable bounded failure for a read surface.
-      config = {
+      config: dict[str, str | bool | int | float | list[str]] = {
         "enable_external_access": "false",
         "lock_configuration": "true",
       }

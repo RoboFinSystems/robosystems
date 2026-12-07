@@ -304,7 +304,7 @@ class TempLadybugContext:
           table = pq.read_table(f)
         if table.num_rows == 0:
           return
-        tmp_path = Path(self._tmpdir) / f"{table_name}_copy.parquet"
+        tmp_path = self._tmp_root() / f"{table_name}_copy.parquet"
         with open(tmp_path, "wb") as f:
           pq.write_table(table, f)
         self._conn.execute(f'COPY {table_name} FROM "{tmp_path}"')
@@ -334,7 +334,7 @@ class TempLadybugContext:
           df[col] = None
       df = df[schema_cols]
 
-      tmp_path = Path(self._tmpdir) / f"{table_name}_ordered.parquet"
+      tmp_path = self._tmp_root() / f"{table_name}_ordered.parquet"
       import pyarrow as pa
 
       out_table = pa.Table.from_pandas(df, preserve_index=False)
@@ -345,6 +345,11 @@ class TempLadybugContext:
     except Exception as e:
       logger.warning(f"Failed to load {table_name} from {parquet_path}: {e}")
 
+  def _tmp_root(self) -> Path:
+    if self._tmpdir is None:
+      raise RuntimeError("The classifier database is not open")
+    return Path(self._tmpdir)
+
   def _get_table_columns(self, table_name: str) -> list[str]:
     if self._conn is None:
       return []
@@ -354,7 +359,8 @@ class TempLadybugContext:
         result = result[0]
       cols = []
       while result.has_next():
-        cols.append(result.get_next()[0])
+        row: Any = result.get_next()
+        cols.append(row[0])
       return cols
     except Exception:
       return []

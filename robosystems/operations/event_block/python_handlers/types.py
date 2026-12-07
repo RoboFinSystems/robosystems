@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -45,11 +46,11 @@ class EventBlockPythonHandler:
   display_name: str
   metadata_schema: type[BaseModel]
   target_status: str
-  dispatch: Callable[[Session, Event, BaseModel, str], HandlerResult]
+  dispatch: Callable[[Session, Event, Any, str], HandlerResult]
   dispatch_preview: Callable[
-    [Session, CreateEventBlockRequest, BaseModel, str | None], HandlerPreview
+    [Session, CreateEventBlockRequest, Any, str | None], HandlerPreview
   ]
-  validate_classification: Callable[[Session, Event, BaseModel], None] | None = None
+  validate_classification: Callable[[Session, Event, Any], None] | None = None
 
 
 class HandlerMetadataValidationError(Exception):

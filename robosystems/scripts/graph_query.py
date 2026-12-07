@@ -26,6 +26,7 @@ Usage:
 import argparse
 import json
 import sys
+from typing import Any
 
 import requests
 
@@ -175,7 +176,7 @@ def execute_query(
     normalized_query = normalize_cypher_quotes(query)
 
     # Build request payload
-    payload = {"cypher": normalized_query, "database": graph_id}
+    payload: dict[str, Any] = {"cypher": normalized_query, "database": graph_id}
     if parameters:
       payload["parameters"] = parameters
 

@@ -104,7 +104,7 @@ def load_feed(
   account_elements: dict[str, str],
   chart: ChartIndex,
   include_treasury: bool = True,
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
   charts_by_entity: dict[str, ChartIndex] | None = None,
 ) -> MercuryLoadReport:
   report = MercuryLoadReport()
@@ -448,7 +448,7 @@ def settle_with_counterpart(
   raw_by_id: dict[str, dict[str, Any]],
   accounts: dict[str, BankAccount],
   account_elements: dict[str, str],
-  account_entities: dict[str, str] | None,
+  account_entities: dict[str, str | None] | None,
   graph_id: str,
   source: str,
   connection_id: str,
@@ -530,7 +530,7 @@ def _merged_pair(
   raw_by_id: dict[str, dict[str, Any]],
   accounts: dict[str, BankAccount],
   account_elements: dict[str, str],
-  account_entities: dict[str, str] | None,
+  account_entities: dict[str, str | None] | None,
   source: str,
   connection_id: str,
 ) -> dict[str, Any] | None:

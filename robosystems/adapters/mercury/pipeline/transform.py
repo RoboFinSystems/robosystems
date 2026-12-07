@@ -255,7 +255,7 @@ def transform(
   chart: ChartIndex | None = None,
   agent_ids: dict[str, str] | None = None,
   include_treasury: bool = True,
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
   charts_by_entity: dict[str, ChartIndex] | None = None,
   paired_on_graph: dict[str, str | None] | None = None,
   unpairable: frozenset[str] = frozenset(),
@@ -431,7 +431,7 @@ def transfer_event(
   account_elements: dict[str, str],
   source: str,
   connection_id: str,
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
   from_account = accounts.get(str(source_leg.get("accountId")))
   to_account = accounts.get(str(target_leg.get("accountId")))
@@ -492,7 +492,7 @@ def _bank_event(
   agent_ids: dict[str, str],
   source: str,
   connection_id: str,
-  account_entities: dict[str, str] | None = None,
+  account_entities: dict[str, str | None] | None = None,
   charts_by_entity: dict[str, ChartIndex] | None = None,
 ) -> tuple[dict[str, Any], str]:
   amount = cents(txn.get("amount") or 0)
