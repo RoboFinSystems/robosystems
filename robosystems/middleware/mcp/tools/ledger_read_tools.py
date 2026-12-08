@@ -758,7 +758,7 @@ class GetMappedTrialBalanceTool:
 - start_date / end_date (optional, YYYY-MM-DD): the posting window, both inclusive
 
 **RETURNS:**
-`mapping_id` and `rows`: each concept's `reporting_element_id`, `qname`, `reporting_name`, `trait`, `balance_type`, `total_debits`, `total_credits` and `net_balance`. Amounts are in dollars. An account the mapping does not reach is in no row: `get-unmapped-elements` lists those. An id that is not one of this graph's mappings answers `not_found`.
+`mapping_id` and `rows`: each concept's `reporting_element_id`, `qname`, `reporting_name`, `trait`, `balance_type`, `total_debits`, `total_credits`, `net_balance` and `part_of`, and the response's `total_debits` and `total_credits`. A row with `part_of` disaggregates that concept: its accounts also map there, so the totals leave it out. Amounts are in dollars. An account the mapping does not reach is in no row: `get-unmapped-elements` lists those. An id that is not one of this graph's mappings answers `not_found`.
 
 **RELATED TOOLS:**
 - get-trial-balance — the same window by account

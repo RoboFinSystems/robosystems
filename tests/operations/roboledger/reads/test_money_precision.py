@@ -67,6 +67,7 @@ def test_mapped_trial_balance_nets_are_whole_cents():
       reporting_name="Cash",
       trait="asset",
       balance_type="debit",
+      part_of=None,
       total_debits=30,
       total_credits=10,
     )

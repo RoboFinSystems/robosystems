@@ -1147,13 +1147,34 @@ def _resolve_root_ids(session: Session) -> set[str]:
 # ── Mapped Trial Balance ──────────────────────────────────────────────────
 
 
+# An account may map to an anchor concept and to the tenant's disaggregation
+# of it, a calculation child of the anchor. The child's arc is a part of the
+# anchor's: ``part_of`` names the anchor, and the totals leave the part out.
 _MAPPED_TRIAL_BALANCE_SQL = text("""
+  WITH parts AS (
+      SELECT DISTINCT ON (member.id) member.id AS arc_id, anchor.qname AS part_of
+      FROM associations member
+      JOIN associations sibling
+          ON sibling.structure_id = member.structure_id
+          AND sibling.association_type = 'mapping'
+          AND sibling.from_element_id = member.from_element_id
+          AND sibling.to_element_id <> member.to_element_id
+      JOIN associations calc
+          ON calc.association_type = 'calculation'
+          AND calc.from_element_id = sibling.to_element_id
+          AND calc.to_element_id = member.to_element_id
+      JOIN elements anchor ON anchor.id = sibling.to_element_id
+      WHERE member.structure_id = :mapping_id
+        AND member.association_type = 'mapping'
+      ORDER BY member.id, anchor.qname
+  )
   SELECT
       target.id AS reporting_element_id,
       target.qname,
       target.name AS reporting_name,
       tt.identifier AS trait,
       target.balance_type,
+      parts.part_of,
       COALESCE(SUM(li.debit_amount), 0) AS total_debits,
       COALESCE(SUM(li.credit_amount), 0) AS total_credits
   FROM elements source_elem
@@ -1164,6 +1185,7 @@ _MAPPED_TRIAL_BALANCE_SQL = text("""
       AND mapping.association_type = 'mapping'
       AND mapping.structure_id = :mapping_id
   JOIN elements target ON target.id = mapping.to_element_id
+  LEFT JOIN parts ON parts.arc_id = mapping.id
   LEFT JOIN (
       SELECT et.element_id, t.identifier
       FROM element_traits et
@@ -1174,8 +1196,9 @@ _MAPPED_TRIAL_BALANCE_SQL = text("""
   WHERE e.status IN :landed_entry_statuses
       AND (e.posting_date >= :start_date OR :start_date IS NULL)
       AND (e.posting_date <= :end_date OR :end_date IS NULL)
-  GROUP BY target.id, target.qname, target.name, tt.identifier, target.balance_type
-  ORDER BY target.qname
+  GROUP BY target.id, target.qname, target.name, tt.identifier,
+      target.balance_type, parts.part_of
+  ORDER BY target.qname, parts.part_of NULLS FIRST
 """).bindparams(landed_entry_bindparam())
 
 
@@ -1210,9 +1233,15 @@ def get_mapped_trial_balance(
   )
 
   rows: list[MappedTrialBalanceRow] = []
+  # Each account once, at its anchor: a part is already in its anchor's row.
+  grand_debits = 0
+  grand_credits = 0
   for row in result:
     debits = int(row.total_debits)
     credits = int(row.total_credits)
+    if row.part_of is None:
+      grand_debits += debits
+      grand_credits += credits
     rows.append(
       MappedTrialBalanceRow(
         reporting_element_id=row.reporting_element_id,
@@ -1223,7 +1252,13 @@ def get_mapped_trial_balance(
         total_debits=cents_to_dollars(debits),
         total_credits=cents_to_dollars(credits),
         net_balance=cents_to_dollars(debits - credits),
+        part_of=row.part_of,
       )
     )
 
-  return MappedTrialBalanceResponse(mapping_id=mapping_id, rows=rows)
+  return MappedTrialBalanceResponse(
+    mapping_id=mapping_id,
+    rows=rows,
+    total_debits=cents_to_dollars(grand_debits),
+    total_credits=cents_to_dollars(grand_credits),
+  )

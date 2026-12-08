@@ -439,6 +439,14 @@ class MappedTrialBalanceRow(BaseModel):
   total_debits: float
   total_credits: float
   net_balance: float
+  part_of: str | None = Field(
+    default=None,
+    description=(
+      "The qname of the concept this row disaggregates, when its accounts "
+      "also map to that concept: the amounts are already in that row, so a "
+      "total leaves this one out."
+    ),
+  )
 
 
 class MappedTrialBalanceResponse(BaseModel):
@@ -446,6 +454,14 @@ class MappedTrialBalanceResponse(BaseModel):
 
   mapping_id: str
   rows: list[MappedTrialBalanceRow] = Field(default_factory=list)
+  total_debits: float = Field(
+    default=0.0,
+    description="Debits over every row but the parts: each account counted once.",
+  )
+  total_credits: float = Field(
+    default=0.0,
+    description="Credits over every row but the parts: each account counted once.",
+  )
 
 
 # ── Entity ↔ Taxonomy linkage ─────────────────────────────────────────────
