@@ -183,9 +183,9 @@ def _validate_income_statement(
 ) -> None:
   _check_totals_foot(rows, result, column, sign_by_balance=True)
 
-  # Net Income = Σ credit leaves - Σ debit leaves. Leaves avoid
-  # double-counting and catch nonoperating items; balance_type (not
-  # classification) nets contras correctly.
+  # Net Income = Σ credit lines - Σ debit lines, each line once: a row counts
+  # what its own lines do not already state. Leaves catch nonoperating items,
+  # and balance_type (not classification) nets contras correctly.
   _note_check(result, "net_income_equation")
 
   net_income_row = _net_income_row(rows)
@@ -197,21 +197,21 @@ def _validate_income_statement(
     # The NI row is excluded by identity, even if is_subtotal is unset.
     if row.is_abstract or row is net_income_row:
       continue
-    if row.is_subtotal:
-      # A total with nothing under it is the whole of its line, read by what
-      # it is: a received report stating only totals has no line beneath any.
-      sign = _whole_line_sign(rows, index)
-      implied_ni += sign * _value(row, column.index)
-      credit_leaves += sign > 0
-      debit_leaves += sign < 0
-      continue
     # A concept with a chart's own accounts under it is unflagged, and they
     # count on their own rows. A parent that netted to zero left no row, so the
     # line after its accounts covers nothing of theirs, and that sum is zero.
     value = _value(row, column.index) - _direct_children_sum(
       rows, index, column, sign_by_balance=True
     )
-    if row.balance_type == "credit":
+    if row.is_subtotal:
+      # A total counts what its lines leave unstated, in this column: all of
+      # it in a report that states only totals, nothing when they add up. A
+      # computed line (gross profit, operating income) does not enter.
+      sign = _total_sign(row)
+      implied_ni += sign * value
+      credit_leaves += sign > 0
+      debit_leaves += sign < 0
+    elif row.balance_type == "credit":
       implied_ni += value
       credit_leaves += 1
     elif row.balance_type == "debit":
@@ -260,9 +260,9 @@ def _validate_income_statement(
     )
 
 
-# How a total standing for a whole line enters net income, by what it is; a
-# metric (gross profit, operating income) is computed from its siblings and
-# does not enter.
+# How a total's unstated part enters net income, by what it is; a metric
+# (gross profit, operating income) is computed from its siblings and does not
+# enter.
 _INCOME_SIGN = {
   "revenue": 1,
   "gain": 1,
@@ -272,17 +272,17 @@ _INCOME_SIGN = {
 }
 
 
-def _whole_line_sign(rows: list[FactRow], index: int) -> int:
-  """How ``rows[index]``, a total, enters net income when nothing is stated
-  under it; 0 when it has lines under it, which count instead. A total beside
-  a deeper row is taken to have them, whichever order the rows come in."""
-  row = rows[index]
-  neighbours = rows[max(index - 1, 0) : index] + rows[index + 1 : index + 2]
-  if any(n.depth > row.depth for n in neighbours):
-    return 0
-  classification = row.classification or _infer_classification(
-    row.element_qname, row.balance_type
-  )
+def _total_sign(row: FactRow) -> int:
+  """How a total's unstated part enters net income, by what it is; 0 for a
+  computed line or one whose nature is unknown. A result line with no trait
+  (operating income or loss, profit or loss) is computed, though its name
+  reads as a loss."""
+  classification = row.classification
+  if not classification:
+    qname = (row.element_qname or "").lower()
+    if "incomeloss" in qname or "profitloss" in qname:
+      return 0
+    classification = _infer_classification(row.element_qname, row.balance_type)
   return _INCOME_SIGN.get(classification or "", 0)
 
 

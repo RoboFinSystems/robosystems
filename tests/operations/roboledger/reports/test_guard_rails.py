@@ -41,10 +41,10 @@ def _row(
 
 class TestIncomeStatementValidation:
   def test_valid_income_statement(self):
+    # As the renderer lays them out: each total after its lines.
     rows = [
-      _row("Revenues", 1000.0, is_subtotal=True, depth=0),
       _row("Revenue", 1000.0, depth=1, qname="us-gaap:Revenues"),
-      _row("Expenses", 700.0, classification="expense", is_subtotal=True, depth=0),
+      _row("Revenues", 1000.0, is_subtotal=True, depth=0),
       _row(
         "Cost of Revenue",
         300.0,
@@ -52,11 +52,12 @@ class TestIncomeStatementValidation:
         depth=1,
         qname="us-gaap:CostOfRevenue",
       ),
+      _row("R&D", 200.0, classification="expense", depth=2),
+      _row("SG&A", 200.0, classification="expense", depth=2),
       _row(
         "Operating Expenses", 400.0, classification="expense", is_subtotal=True, depth=1
       ),
-      _row("R&D", 200.0, classification="expense", depth=2),
-      _row("SG&A", 200.0, classification="expense", depth=2),
+      _row("Expenses", 700.0, classification="expense", is_subtotal=True, depth=0),
       _row("Net Income", 300.0, depth=0, qname="us-gaap:NetIncomeLoss"),
     ]
     result = validate_report("income_statement", rows)
@@ -67,8 +68,8 @@ class TestIncomeStatementValidation:
     """A pre-revenue month is a fact about the company. Its net income is its
     expenses, and a wrong one still fails."""
     rows = [
-      _row("Expenses", 500.0, classification="expense", is_subtotal=True, depth=0),
       _row("SG&A", 500.0, classification="expense", depth=1),
+      _row("Expenses", 500.0, classification="expense", is_subtotal=True, depth=0),
       _row(
         "Net Income",
         -500.0,
@@ -310,6 +311,94 @@ class TestIncomeStatementStructuralValidation:
     ]
     result = validate_report("income_statement", rows)
     assert result.passed is True, f"Failures: {result.failures}"
+
+  @staticmethod
+  def _net_income(value: float | list[float]) -> FactRow:
+    row = _row(
+      "Net Income",
+      0.0,
+      classification="metric",
+      balance_type="credit",
+      qname="us-gaap:NetIncomeLoss",
+      is_subtotal=True,
+      depth=1,
+    )
+    row.values = value if isinstance(value, list) else [value]
+    return row
+
+  @staticmethod
+  def _total(name: str, value, classification: str, depth: int = 1) -> FactRow:
+    row = _row(name, 0.0, classification=classification, is_subtotal=True, depth=depth)
+    row.values = value if isinstance(value, list) else [value]
+    return row
+
+  def test_a_grouping_total_over_totals_counts_each_once(self):
+    """Totals only, nested: cost of revenue and operating expenses under a
+    costs-and-expenses total. Rows come children first."""
+    rows = [
+      self._total("Revenues", 1000.0, "revenue"),
+      self._total("Cost of Revenue", 400.0, "expense", depth=2),
+      self._total("Operating Expenses", 300.0, "expense", depth=2),
+      self._total("Costs and Expenses", 700.0, "expense"),
+      self._net_income(300.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_a_lone_total_before_the_next_totals_lines_counts_whole(self):
+    """A deeper row after a total is the next total's line, never its own."""
+    rows = [
+      self._total("Revenues", 1000.0, "revenue"),
+      _row("Cost of Goods Sold", 400.0, classification="expense", depth=2),
+      self._total("Cost of Revenue", 400.0, "expense"),
+      self._total("Gross Profit", 600.0, "metric"),
+      self._net_income(600.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_a_total_is_read_per_column(self):
+    """Its line is stated in the current year and not the prior: the prior
+    year's total is the whole of it."""
+    rows = [
+      _row("Revenue From Contracts", 1000.0, prior=0.0, depth=2),
+      self._total("Revenues", [1000.0, 900.0], "revenue"),
+      self._total("Cost of Revenue", [400.0, 300.0], "expense"),
+      self._net_income([600.0, 600.0]),
+    ]
+    result = validate_report(
+      "income_statement", rows, period_labels=["Current", "Prior"]
+    )
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_a_result_line_with_no_trait_is_not_counted_as_a_loss(self):
+    rows = [
+      self._total("Revenues", 1000.0, "revenue"),
+      self._total("Cost of Revenue", 400.0, "expense"),
+      _row(
+        "Operating Income Loss",
+        600.0,
+        classification="",
+        balance_type="credit",
+        qname="rs-gaap:OperatingIncomeLoss",
+        is_subtotal=True,
+        depth=1,
+      ),
+      self._net_income(600.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_a_net_income_short_of_an_expense_total_fails(self):
+    rows = [
+      self._total("Revenues", 1000.0, "revenue"),
+      self._total("Cost of Revenue", 400.0, "expense"),
+      self._total("Operating Expenses", 300.0, "expense"),
+      self._net_income(600.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is False
+    assert any("Net Income mismatch" in f for f in result.failures)
 
   def test_net_income_mismatch_fails(self):
     rows = [
