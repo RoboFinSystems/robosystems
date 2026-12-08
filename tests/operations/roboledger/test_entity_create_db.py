@@ -626,8 +626,10 @@ class TestReads:
 
     assert get_entity(session).id == parent.id
     assert get_entity(session, sub.id).id == sub.id
+    # A counterparty the entity list carries reads by its id too.
+    assert get_entity(session, two_entities.linked.id).id == two_entities.linked.id
     with pytest.raises(EntityNotInGraphError):
-      get_entity(session, two_entities.linked.id)
+      get_entity(session, "ent_nowhere")
 
   def test_get_entity_is_none_on_a_graph_with_no_entity(self, tenant_session):
     assert get_entity(tenant_session) is None

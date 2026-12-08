@@ -14,6 +14,7 @@ if TYPE_CHECKING:
   from robosystems.models.api.extensions.report_package import (
     ReportPackageEnvelope,
   )
+  from robosystems.models.api.information_block import InformationBlockEnvelope
 
 from sqlalchemy import ColumnElement, and_, or_, true
 
@@ -44,18 +45,20 @@ from robosystems.models.api.extensions.reports import (
   WorksheetRow,
 )
 from robosystems.models.extensions import Dimension, Element, Entity, Report
-from robosystems.models.extensions.roboledger import Structure
+from robosystems.models.extensions.roboledger import FactSet, Structure
 from robosystems.operations.aws.s3 import S3Client
 from robosystems.operations.roboledger.entity_scope import (
   GroupMember,
   acquired_eve,
   books_entity_id,
   find_entity_id,
+  find_linked_entity_id,
   group_members,
   is_consolidation_entity,
   is_group_parent,
   left_eve,
   membership_window,
+  report_entity_id,
   resolve_entity_id,
 )
 from robosystems.operations.roboledger.entry_status import landed_entry_bindparam
@@ -314,28 +317,63 @@ def periods_to_json(periods: list[FactPeriodSpec]) -> list[dict]:
   return [{"start": str(p.start), "end": str(p.end), "label": p.label} for p in periods]
 
 
-def load_structures(session: Session, taxonomy_id: str) -> list[StructureSummary]:
-  """Load available (statement-ish) structures for a taxonomy."""
-  result = session.execute(
-    text("""
-      SELECT id, name, block_type FROM structures
-      WHERE taxonomy_id = :taxonomy_id
-        AND block_type NOT IN ('chart_of_accounts', 'coa_mapping')
-        AND is_active = true
-      ORDER BY block_type
-    """),
-    {"taxonomy_id": taxonomy_id},
-  )
-  return [
-    StructureSummary(id=r.id, name=r.name, block_type=r.block_type) for r in result
-  ]
+_NOT_A_REPORT_SECTION = ("chart_of_accounts", "coa_mapping")
+
+
+def report_structures_for(
+  session: Session, reports: list[Report]
+) -> dict[str, list[StructureSummary]]:
+  """Each report's sections, by report id: the structures its fact sets
+  hold, and for a report that arrived as a file every section it brought,
+  one without figures included. Never read by the report's taxonomy: a
+  report records its reporting standard, and its statements sit in the
+  presentation taxonomy. In statement order, then by name."""
+  held: dict[str, set[str]] = {r.id: set() for r in reports}
+  if held:
+    rows = session.execute(
+      select(FactSet.report_id, FactSet.structure_id).where(
+        FactSet.report_id.in_(list(held)), FactSet.structure_id.is_not(None)
+      )
+    ).all()
+    for report_id, structure_id in rows:
+      held[report_id].add(structure_id)
+  for report in reports:
+    if report.origin == "uploaded":
+      brought = ((report.metadata_ or {}).get("import") or {}).get("structure_ids")
+      held[report.id].update(brought or [])
+
+  wanted = set().union(*held.values()) if held else set()
+  found: dict[str, StructureSummary] = {}
+  if wanted:
+    for row in session.execute(
+      select(Structure.id, Structure.name, Structure.block_type).where(
+        Structure.id.in_(wanted), Structure.block_type.not_in(_NOT_A_REPORT_SECTION)
+      )
+    ):
+      found[row.id] = StructureSummary(
+        id=row.id, name=row.name, block_type=row.block_type
+      )
+
+  def order(s: StructureSummary) -> tuple[int, str, str]:
+    return (_BLOCK_TYPE_DISPLAY_ORDER.get(s.block_type, 50), s.name, s.id)
+
+  return {
+    report_id: sorted((found[i] for i in ids if i in found), key=order)
+    for report_id, ids in held.items()
+  }
+
+
+def report_structures(session: Session, report_def: Report) -> list[StructureSummary]:
+  """The report's sections; see :func:`report_structures_for`."""
+  return report_structures_for(session, [report_def])[report_def.id]
 
 
 def resolve_entity_name(session: Session, report_def: Report) -> str | None:
   """The name of the entity the report is about: for a shared-in report, the
   linked row standing for the sender's entity; else the report's own entity,
   falling back to the group parent. The consolidation entity's report is the
-  group's consolidated statements, named for the group parent."""
+  group's consolidated statements, named for the group parent; the group
+  parent's own report is its books alone, and says so."""
   from robosystems.operations.roboledger.entity_scope import (
     find_linked_entity_id,
     find_parent_entity,
@@ -356,12 +394,40 @@ def resolve_entity_name(session: Session, report_def: Report) -> str | None:
     elif entity.entity_role == "consolidation":
       parent = find_parent_entity(session)
       return consolidated_name(parent.name) if parent else entity.name
+    if (
+      entity is not None
+      and not report_def.is_received
+      and is_group_parent(session, entity.id)
+      and len(group_members(session, entity.id, consolidated=False)) > 1
+    ):
+      return parent_only_name(entity.name)
   return entity.name if entity else None
+
+
+def received_entity_id(session: Session, report_def: Report) -> str | None:
+  """The linked row a received report states: for one shared in, the row
+  standing for the sender's entity; for a file, the row it was loaded onto.
+  None for the graph's own reports."""
+  if not report_def.is_received:
+    return None
+  if report_def.source_graph_id:
+    return find_linked_entity_id(
+      session,
+      report_def.source_graph_id,
+      report_entity_id(session, report_def.id),
+    )
+  return report_def.entity_id
 
 
 def consolidated_name(group_name: str) -> str:
   """How a consolidated report names the group it reports."""
   return f"{group_name} (consolidated)"
+
+
+def parent_only_name(parent_name: str) -> str:
+  """How a group parent's own report names it: its books alone, with no
+  subsidiary consolidated."""
+  return f"{parent_name} (parent company only)"
 
 
 def report_to_response(
@@ -454,33 +520,14 @@ def list_reports(
     query = query.where(Report.filing_status != "archived")
   elif lifecycle == ReportLifecycle.ARCHIVED:
     query = query.where(Report.filing_status == "archived")
-  rows = session.execute(query).scalars().all()
+  rows = list(session.execute(query).scalars().all())
 
-  structure_cache: dict[str, list[StructureSummary]] = {}
-  reports = []
-  for r in rows:
-    if r.taxonomy_id not in structure_cache:
-      structure_cache[r.taxonomy_id] = load_structures(session, r.taxonomy_id)
-    entity_name = resolve_entity_name(session, r)
-    reports.append(
-      report_to_response(
-        r, own_structures(r, structure_cache[r.taxonomy_id]), entity_name
-      )
-    )
-
+  structures = report_structures_for(session, rows)
+  reports = [
+    report_to_response(r, structures[r.id], resolve_entity_name(session, r))
+    for r in rows
+  ]
   return ReportListResponse(reports=reports)
-
-
-def own_structures(
-  report: Report, structures: list[StructureSummary]
-) -> list[StructureSummary]:
-  """The sections that are this report's. A report that arrived as a file
-  brought its own, and its vocabulary holds every such report's."""
-  brought = ((report.metadata_ or {}).get("import") or {}).get("structure_ids")
-  if report.origin != "uploaded" or brought is None:
-    return structures
-  own = set(brought)
-  return [s for s in structures if s.id in own]
 
 
 def _counterparty(session: Session, entity_id: str | None) -> Entity | None:
@@ -508,9 +555,7 @@ def get_report(session: Session, report_id: str) -> ReportResponse | None:
   report_def = session.get(Report, report_id)
   if report_def is None:
     return None
-  structures = own_structures(
-    report_def, load_structures(session, report_def.taxonomy_id)
-  )
+  structures = report_structures(session, report_def)
   entity_name = resolve_entity_name(session, report_def)
   return report_to_response(report_def, structures, entity_name)
 
@@ -1191,6 +1236,25 @@ _BLOCK_TYPE_DISPLAY_ORDER: dict[str, int] = {
 }
 
 
+def _as_received(
+  session: Session, report_def: Report, envelope: InformationBlockEnvelope
+) -> InformationBlockEnvelope:
+  """A shared-in report's block as this graph names it: its facts keep the
+  sender's entity id, which is no row here, so the block names the linked
+  row standing for that entity. Any other report's block is returned as is."""
+  if not report_def.source_graph_id or envelope.entity_id is None:
+    return envelope
+  linked_id = find_linked_entity_id(
+    session, report_def.source_graph_id, envelope.entity_id
+  )
+  if linked_id is None:
+    return envelope
+  fact_set = envelope.fact_set
+  if fact_set is not None and fact_set.entity_id == envelope.entity_id:
+    fact_set = fact_set.model_copy(update={"entity_id": linked_id})
+  return envelope.model_copy(update={"entity_id": linked_id, "fact_set": fact_set})
+
+
 def get_report_package(
   session: Session, report_id: str
 ) -> ReportPackageEnvelope | None:
@@ -1236,6 +1300,7 @@ def get_report_package(
     if envelope is None:
       # Structure is not a registered block type.
       continue
+    envelope = _as_received(session, report_def, envelope)
     block_type = structure.block_type if structure is not None else None
     items.append(
       ReportPackageItem(
@@ -1373,15 +1438,19 @@ def get_statement(
       periods=[PeriodSpec(start=p.start, end=p.end, label=p.label) for p in periods],
     )
 
+  # A received report states a company this graph only holds as a linked
+  # row: none of this graph's books are behind it.
+  received_id = received_entity_id(session, report_def)
   if reporting_style_id is None:
     # A consolidated report renders under the group parent's Style.
-    reporting_style_id = (
-      load_entity_reporting_style(
+    if received_id is not None:
+      reporting_style_id = load_entity_reporting_style(session, received_id)
+    elif report_def.entity_id and not report_def.is_received:
+      reporting_style_id = load_entity_reporting_style(
         session, books_entity_id(session, report_def.entity_id)
       )
-      if report_def.entity_id
-      else load_primary_reporting_style(session)
-    )
+    else:
+      reporting_style_id = load_primary_reporting_style(session)
   grid = render_structure_view(
     session=session,
     facts=facts,
@@ -1389,6 +1458,7 @@ def get_statement(
     periods=periods,
     reporting_style_id=reporting_style_id,
     places_flows=bool(report_def.entity_id)
+    and not report_def.is_received
     and is_consolidation_entity(session, report_def.entity_id),
   )
 
@@ -1399,7 +1469,9 @@ def get_statement(
     block_type,
     grid.rows,
     period_labels=[p.label for p in grid.periods],
-    before_the_books=columns_before_the_books(
+    before_the_books=set()
+    if report_def.is_received
+    else columns_before_the_books(
       session,
       block_type,
       grid.periods,

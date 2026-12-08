@@ -410,7 +410,8 @@ class TestListInformationBlockSummaries:
 
     assert len(captured) == 1
     sql = captured[0]
-    assert sql.count("count(") == 2
+    # Facts named by their block, facts named only through their set, arcs.
+    assert sql.count("count(") == 3
     assert "facts" in sql and "associations" in sql and "taxonomies" in sql
     assert "EXISTS" in sql  # the arc-less disclosure guard still applies
     assert "facts.entity_id" in sql  # counted for the entity read as

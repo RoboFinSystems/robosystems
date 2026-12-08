@@ -491,6 +491,7 @@ class TestGetStatementStyle:
     report = MagicMock()
     report.id = "rpt_01"
     report.entity_id = report_entity_id
+    report.is_received = False
     report.period_start = date(2026, 7, 1)
     report.period_end = date(2026, 7, 31)
     report.comparative = False

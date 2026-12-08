@@ -815,7 +815,7 @@ _CREATE_REPORT_COLLABORATORS = (
   "_stamp_report_bundle",
   "resolve_entity_name",
   "report_to_response",
-  "load_structures",
+  "report_structures",
 )
 
 
@@ -853,12 +853,15 @@ def _create_report(body: MagicMock, **replacements) -> dict[str, MagicMock]:
   return mocks
 
 
-def test_create_report_loads_structures_for_the_resolved_taxonomy() -> None:
-  """A standard name ('rs-gaap') resolves to a taxonomy id; the response's
-  structures must be loaded for that id, not the name the caller sent."""
+def test_create_report_answers_with_the_reports_own_sections() -> None:
+  """The response's structures are the ones the new report holds, read
+  through its fact sets, never every structure of its taxonomy: a report
+  records the reporting standard, and its statements sit elsewhere."""
   mocks = _create_report(MagicMock(taxonomy_id="rs-gaap", periods=None, entity_id=None))
 
-  mocks["load_structures"].assert_called_once_with(mocks["session"], "tax_resolved")
+  session, report = mocks["report_structures"].call_args.args
+  assert session is mocks["session"]
+  assert report is mocks["report_to_response"].call_args.args[0]
 
 
 def test_create_report_is_for_the_entity_whose_chart_the_mapping_maps_from() -> None:

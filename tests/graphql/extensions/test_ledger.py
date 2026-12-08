@@ -1438,6 +1438,29 @@ class TestStatementResolver:
     # The graph id comes from the URL-scoped context, never the query.
     assert read.call_args.args[1:] == (GRAPH_ID, "rpt_1", "balance_sheet")
 
+  def test_renders_a_received_report_on_an_investor_only_graph(self) -> None:
+    """A report shared into a fund's graph reads like the report's other
+    fields: an investor-only graph has no `roboledger` to gate on."""
+    from robosystems.models.api.extensions.reports import StatementResponse
+
+    statement = StatementResponse(
+      report_id="rpt_in",
+      structure_id="is_1",
+      structure_name="Income Statement",
+      block_type="income_statement",
+    )
+    with (
+      _patch_session(),
+      patch(f"{_OPS}.reports.get_statement", return_value=statement),
+    ):
+      result = schema.execute_sync(
+        'query { statement(reportId: "rpt_in", blockType: "income_statement") '
+        "{ reportId } }",
+        context_value=_ctx(schema_extensions=("roboinvestor",)),
+      )
+    assert result.errors is None
+    assert result.data == {"statement": {"reportId": "rpt_in"}}
+
   def test_a_block_type_the_report_lacks_is_null(self) -> None:
     from robosystems.operations.roboledger.reads.reports import (
       StatementStructureNotFoundError,
