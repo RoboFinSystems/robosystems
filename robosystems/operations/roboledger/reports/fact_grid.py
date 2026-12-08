@@ -603,13 +603,17 @@ def _whole_month_span(period_start: date, period_end: date) -> int | None:
 
 
 def _compute_prior_period(period_start: date, period_end: date) -> tuple[date, date]:
-  """The comparative prior period ending the day before period_start.
+  """The comparative prior period.
 
-  N whole calendar months -> the N calendar months before (equal-day
-  arithmetic would miss stored monthly FactSets). Otherwise equal length.
+  A month, a calendar quarter or a twelve-month year -> the one before it,
+  in calendar months (equal-day arithmetic would miss stored monthly
+  FactSets). Any other run of whole months, a year to date or a span that is
+  not a quarter -> the same months a year earlier. Otherwise the equal-length
+  window ending the day before period_start.
   """
   from robosystems.operations.roboledger.fiscal_calendar.periods import (
     add_months,
+    last_day_of_month,
     parse_period,
     period_name,
   )
@@ -618,10 +622,18 @@ def _compute_prior_period(period_start: date, period_end: date) -> tuple[date, d
 
   months = _whole_month_span(period_start, period_end)
   if months is not None:
-    prior_year, prior_month = parse_period(
-      add_months(period_name(period_start.year, period_start.month), -months)
+    calendar_quarter = months == 3 and period_start.month % 3 == 1
+    step = months if months in (1, 12) or calendar_quarter else 12
+    start_year, start_month = parse_period(
+      add_months(period_name(period_start.year, period_start.month), -step)
     )
-    return date(prior_year, prior_month, 1), prior_end
+    end_year, end_month = parse_period(
+      add_months(period_name(period_end.year, period_end.month), -step)
+    )
+    return (
+      date(start_year, start_month, 1),
+      date(end_year, end_month, last_day_of_month(end_year, end_month)),
+    )
 
   duration = (period_end - period_start).days + 1
   return prior_end - timedelta(days=duration - 1), prior_end

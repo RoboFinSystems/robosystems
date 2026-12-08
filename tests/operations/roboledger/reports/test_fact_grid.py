@@ -133,11 +133,51 @@ class TestComputePriorPeriod:
         date(2024, 2, 1),
         date(2024, 2, 29),
       ),
+      (
+        "second quarter",
+        date(2026, 4, 1),
+        date(2026, 6, 30),
+        date(2026, 1, 1),
+        date(2026, 3, 31),
+      ),
     ],
   )
   def test_whole_month_ranges_step_back_by_calendar(
     self, label, start, end, want_start, want_end
   ):
+    assert _compute_prior_period(start, end) == (want_start, want_end)
+
+  @pytest.mark.parametrize(
+    ("label", "start", "end", "want_start", "want_end"),
+    [
+      (
+        "year to date",
+        date(2026, 1, 1),
+        date(2026, 10, 31),
+        date(2025, 1, 1),
+        date(2025, 10, 31),
+      ),
+      (
+        "three months that are not a quarter",
+        date(2026, 2, 1),
+        date(2026, 4, 30),
+        date(2025, 2, 1),
+        date(2025, 4, 30),
+      ),
+      (
+        "a span ending in a leap February",
+        date(2025, 1, 1),
+        date(2025, 2, 28),
+        date(2024, 1, 1),
+        date(2024, 2, 29),
+      ),
+    ],
+  )
+  def test_any_other_span_compares_the_same_months_a_year_earlier(
+    self, label, start, end, want_start, want_end
+  ):
+    """Year to date against the months before it would set Jan-Oct beside
+    Mar-Dec of the year before; a reader compares Jan-Oct with Jan-Oct."""
     assert _compute_prior_period(start, end) == (want_start, want_end)
 
   def test_arbitrary_range_falls_back_to_equal_length(self):
