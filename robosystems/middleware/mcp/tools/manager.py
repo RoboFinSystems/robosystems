@@ -67,6 +67,16 @@ SUBGRAPH_SCHEMA_TOOLS = (
   "drop-subgraph-table",
 )
 
+# Served on a subgraph only: a main graph is written through its own tools.
+SUBGRAPH_WRITE_TOOL_NAMES = frozenset(
+  {
+    "write-graph-cypher",
+    *SUBGRAPH_SCHEMA_TOOLS,
+    "create-subgraph-import",
+    "run-subgraph-import",
+  }
+)
+
 SUBGRAPH_TOOL_PROFILE = frozenset(
   {
     # Schema DDL — the point of a subgraph
@@ -109,8 +119,9 @@ ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS = frozenset(
     # tools. Free-form GraphQL stays on the per-graph and universal routes.
     "query-graphql",
     "get-graphql-schema",
-    # The subgraph write tools need no entry: the route serves no subgraph
-    # (consent refuses one), and a main graph does not serve them.
+    # Subgraph-only. A main graph does not serve them and the route reaches
+    # no subgraph (consent refuses one); listed as a backstop all the same.
+    *SUBGRAPH_WRITE_TOOL_NAMES,
     # Workspace administration — a new subgraph needs its own connector.
     "create-subgraph",
     "delete-subgraph",
@@ -418,17 +429,14 @@ class GraphMCPTools:
     # keeps an entity's books, and a pull sync fills a ledger. Another graph's
     # connections are pushed to (a sync answers `no_op`), so neither applies.
     # Not on subgraphs: connections belong to the parent.
-    keeps_ledger_connections = (
-      self._has_extension("roboledger")
-      and not read_only
-      and not self._is_shared_repository()
-    )
+    # Gated like the ledger's other tools, plus writable.
+    keeps_ledger_connections = tenant_ledger and not read_only
     self.set_write_policy_tool = None
     if keeps_ledger_connections:
       self.set_write_policy_tool = SetWritePolicyTool(graph_client)
 
     self.sync_connection_tool = None
-    if keeps_ledger_connections and not self._is_subgraph():
+    if keeps_ledger_connections:
       self.sync_connection_tool = SyncConnectionTool(graph_client)
 
     # Layer 2: period workflow and fiscal calendar
@@ -1094,7 +1102,26 @@ class GraphMCPTools:
     if self._is_tenant_subgraph():
       tools = [t for t in tools if t.get("name") in SUBGRAPH_TOOL_PROFILE]
 
+    if self.read_only:
+      tools = self._without_write_references(tools)
+
     return tools
+
+  @staticmethod
+  def _without_write_references(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A read-only connection serves a writable graph's reads, whose text
+    points at its writes; drop the list items that do."""
+    from .annotations import WRITE_TOOL_HINTS
+    from .unserved_references import drop_unserved_references
+
+    served = {t.get("name") for t in tools}
+    unserved = frozenset(name for name in WRITE_TOOL_HINTS if name not in served)
+    return [
+      {**t, "description": drop_unserved_references(t["description"], unserved)}
+      if isinstance(t.get("description"), str)
+      else t
+      for t in tools
+    ]
 
   def _get_document_tool_definitions(self) -> list[dict[str, Any]]:
     tools = []

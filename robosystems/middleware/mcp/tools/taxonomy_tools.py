@@ -681,6 +681,10 @@ class SearchLibraryElementsTool:
         " Use it to name a line of a report being received with `ingest-report`"
       )
       related.append("- ingest-report — load the received report these concepts name")
+    when.append(
+      "- Reading what a concept means (its documentation, balance type and "
+      "period type) before querying facts or report lines that use it"
+    )
     if self.ledger:
       whole_library += (
         "; a" if self.receives_reports else " A"

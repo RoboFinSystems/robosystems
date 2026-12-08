@@ -234,7 +234,7 @@ class GetReportBundleTool:
     self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
-    regenerate = " — regenerate-report produces one" if self.ledger else ""
+    regenerate = "\n  - regenerate-report produces one" if self.ledger else ""
     return {
       "name": "get-report-bundle",
       "description": f"""Get a short-lived download link for a published report, as a file another tool can open.

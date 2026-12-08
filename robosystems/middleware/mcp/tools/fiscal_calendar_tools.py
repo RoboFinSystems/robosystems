@@ -131,32 +131,37 @@ class GetFiscalCalendarTool:
     with no drafted closing entry — adjusting entries a close would
     silently omit (count + sample ride on the response)
   - `reconciling_items`: posted events whose source payload changed
-    afterwards and that nobody has dispositioned — resolve each with
-    resolve-reconciling-item (count + sample ride on the response)
+    afterwards and that nobody has dispositioned (count + sample ride on
+    the response)
+    - resolve each with resolve-reconciling-item
   - `unposted_source_events`: source events dated in the period were
     never committed (inbox lines still captured or classified, or a
     QuickBooks transaction whose automatic posting failed) and cannot
     post into it once it closes — commit or void each (count + sample
     ride on the response)
   - `unreconciled_accounts`: a reconciliation the close waits on is not
-    reconciled for the period, or was never compared for it — run
-    refresh-reconciliations (count + sample ride on the response)
+    reconciled for the period, or was never compared for it (count +
+    sample ride on the response)
+    - run refresh-reconciliations
   - `unmapped_accounts`: an account with postings through the period that
     the chart's mapping does not map to a concept, so its balances are in
-    no statement — map it with suggest-mapping and
-    create-mapping-association; nothing lifts this one (count + sample
-    ride on the response)
+    no statement; nothing lifts this one (count + sample ride on the
+    response)
+    - map it with suggest-mapping and create-mapping-association
   - `held_bank_lines`: bank lines a sync held out of an earlier, closed
     month (dated there, arriving after it closed) that no close has decided
     on — reopen that month, which gives them back to post, or close over
     them with allow_held_bank_lines (count + sample ride on the response)
   - On the consolidation entity, whose close is the group's (each names
-    its items in the matching `group_*` list): `entity_open` — an entity
-    the month consolidates has not closed it; `adjustments_unposted` — the
-    month's consolidating entries are neither held nor drafted, run
-    propose-consolidation-entries; `residual_unexplained` — a residual or
-    intercompany disagreement is left; `consolidated_does_not_foot` — the
-    consolidated balance sheet or equity statement fails its checks
+    its items in the matching `group_*` list):
+    - `entity_open`: an entity the month consolidates has not closed it
+    - `adjustments_unposted`: the month's consolidating entries are
+      neither held nor drafted
+      - run propose-consolidation-entries
+    - `residual_unexplained`: a residual or intercompany disagreement is
+      left
+    - `consolidated_does_not_foot`: the consolidated balance sheet or
+      equity statement fails its checks
 - `last_sync_at`: most recent QB sync timestamp (null if no QB connection)
 - `periods`: list of all fiscal period rows with status
 

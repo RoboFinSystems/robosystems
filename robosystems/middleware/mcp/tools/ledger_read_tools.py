@@ -407,7 +407,7 @@ class ListBankAccountsTool:
 - entity_id (optional): one entity's accounts; omit for every entity in the group
 
 **RETURNS:**
-`accounts`, by code then name: each account's `id`, `code`, `name`, `kind` (`bank` or `credit`), `entity_id` and `entity_name`, `source` (`plaid`, `mercury`, `quickbooks`, or null for one kept by hand), `connection_id`, `feed_account_id` (the provider's id, which `link-bank-account` takes), the institution, and the connection's status and last sync. `total` counts them.
+`accounts`, by code then name: each account's `id`, `code`, `name`, `kind` (`bank` or `credit`), `entity_id` and `entity_name`, `source` (`plaid`, `mercury`, `quickbooks`, or null for one kept by hand), `connection_id`, `feed_account_id` (the provider's id for the account), the institution, and the connection's status and last sync. `total` counts them.
 
 **RELATED TOOLS:**
 - link-bank-account — point a feed account at a chart account

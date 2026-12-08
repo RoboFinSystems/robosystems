@@ -211,14 +211,30 @@ class TestNotApplicableOnSubgraph:
 class TestRoboLedgerRouteToolProfile:
   def test_no_exclusion_is_a_typo(self, all_flags_on):
     """A misspelled exclusion lists a tool it was meant to withhold, and
-    nothing fails. Every name must be a real tool on a RoboLedger graph."""
+    nothing fails. Every name must be a real tool on a RoboLedger graph or
+    on its subgraph: the subgraph's tools stay listed as a backstop, should
+    the route ever reach one."""
     from robosystems.middleware.mcp.tools.manager import (
       ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS,
     )
 
-    real = {t["name"] for t in _tools_for(PARENT).get_tool_definitions_as_dict()}
+    real = {
+      t["name"]
+      for graph_id in (PARENT, SUBGRAPH)
+      for t in _tools_for(graph_id).get_tool_definitions_as_dict()
+    }
     unmatched = ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS - real
     assert unmatched == set(), f"exclusions matching no real tool: {sorted(unmatched)}"
+
+  def test_the_subgraph_write_tools_stay_excluded(self):
+    """Withheld twice over: a main graph does not serve them, and the route
+    lists them, so a route that ever reaches a subgraph still drops them."""
+    from robosystems.middleware.mcp.tools.manager import (
+      ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS,
+      SUBGRAPH_WRITE_TOOL_NAMES,
+    )
+
+    assert SUBGRAPH_WRITE_TOOL_NAMES <= ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS
 
   def test_the_report_bundle_link_stays_off_the_chat_route(self, all_flags_on):
     from robosystems.middleware.mcp.tools.manager import (

@@ -4,12 +4,17 @@ A description, an input schema, the handshake instructions or an error's tool
 list that names a tool the graph does not serve sends the model after an
 operation it cannot call. Each graph type is built at full surface (every flag
 on), and every tool name any graph type serves, plus the operations held from
-MCP, counts as a name to look for.
+MCP, counts as a name to look for. A held operation may be named only as a REST
+operation, written ``the `name` operation (REST)``.
+
+Read-only ledger and investor graphs are the shape the Analyst operator reads;
+the RoboLedger directory route is the ledger's tool list less its exclusions.
 """
 
 import functools
 import json
 import re
+from dataclasses import dataclass
 from unittest.mock import MagicMock
 
 import pytest
@@ -20,6 +25,11 @@ from robosystems.config.shared_repositories import (
 )
 from robosystems.middleware.mcp.exposure_policy import MCP_EXPOSURE_HOLDS
 from robosystems.middleware.mcp.tools.manager import GraphMCPTools
+from robosystems.middleware.mcp.tools.route_profile import (
+  ROBOLEDGER_ROUTE,
+  UNIVERSAL_ROUTE,
+  RouteProfile,
+)
 from robosystems.routers.graphs.mcp.handlers import (
   instructions_for,
   served_tool_definitions,
@@ -28,14 +38,39 @@ from robosystems.routers.graphs.mcp.handlers import (
 PARENT = "kg19ed34f81c37ba3f31fa"
 SUBGRAPH = f"{PARENT}_ws"
 
-GRAPH_TYPES: dict[str, tuple[str, tuple[str, ...]]] = {
-  "generic": (PARENT, ()),
-  "roboledger": (PARENT, ("roboledger",)),
-  "roboinvestor": (PARENT, ("roboinvestor",)),
-  "roboledger+roboinvestor": (PARENT, ("roboledger", "roboinvestor")),
-  "sec": ("sec", ()),  # extensions from the manifest
-  "subgraph-of-ledger": (SUBGRAPH, ("roboledger",)),
-  "subgraph-of-generic": (SUBGRAPH, ()),
+
+@dataclass(frozen=True)
+class Case:
+  graph_id: str
+  extensions: tuple[str, ...]
+  # None: as `MCPHandler` decides it, read-only on a shared repository alone.
+  read_only: bool | None = None
+  route: RouteProfile = UNIVERSAL_ROUTE
+
+  @property
+  def is_read_only(self) -> bool:
+    if self.read_only is not None:
+      return self.read_only
+    return is_shared_repository_or_subgraph(self.graph_id)
+
+
+LEDGER = ("roboledger",)
+INVESTOR = ("roboinvestor",)
+BOTH = ("roboledger", "roboinvestor")
+
+GRAPH_TYPES: dict[str, Case] = {
+  "generic": Case(PARENT, ()),
+  "roboledger": Case(PARENT, LEDGER),
+  "roboinvestor": Case(PARENT, INVESTOR),
+  "roboledger+roboinvestor": Case(PARENT, BOTH),
+  "roboledger-read-only": Case(PARENT, LEDGER, read_only=True),
+  "roboinvestor-read-only": Case(PARENT, INVESTOR, read_only=True),
+  "roboledger+roboinvestor-read-only": Case(PARENT, BOTH, read_only=True),
+  "roboledger-route": Case(PARENT, LEDGER, route=ROBOLEDGER_ROUTE),
+  "roboledger+roboinvestor-route": Case(PARENT, BOTH, route=ROBOLEDGER_ROUTE),
+  "sec": Case("sec", ()),  # extensions from the manifest
+  "subgraph-of-ledger": Case(SUBGRAPH, LEDGER),
+  "subgraph-of-generic": Case(SUBGRAPH, ()),
 }
 SUBGRAPH_TYPES = ("subgraph-of-ledger", "subgraph-of-generic")
 
@@ -78,24 +113,22 @@ def all_flags_on(monkeypatch):
 
 
 def _tools(kind: str) -> GraphMCPTools:
-  graph_id, extensions = GRAPH_TYPES[kind]
-  if graph_id == "sec":
+  case = GRAPH_TYPES[kind]
+  extensions = case.extensions
+  if case.graph_id == "sec":
     extensions = tuple(get_manifest("sec").schema_extensions or ())
   client = MagicMock()
-  client.graph_id = graph_id
-  # As `MCPHandler` builds it: a shared repository is read-only.
+  client.graph_id = case.graph_id
   return GraphMCPTools(
-    client,
-    schema_extensions=extensions,
-    read_only=is_shared_repository_or_subgraph(graph_id),
+    client, schema_extensions=extensions, read_only=case.is_read_only
   )
 
 
 @functools.cache
 def _served(kind: str) -> tuple[dict, ...]:
   """What a connection lists, read once: the flags are the same every test."""
-  graph_id, _ = GRAPH_TYPES[kind]
-  return tuple(served_tool_definitions(_tools(kind), graph_id))
+  case = GRAPH_TYPES[kind]
+  return tuple(case.route.serve(served_tool_definitions(_tools(kind), case.graph_id)))
 
 
 def _names(kind: str) -> set[str]:
@@ -136,6 +169,31 @@ def _text(tool: dict) -> str:
   return tool.get("description", "") + json.dumps(tool.get("inputSchema", {}))
 
 
+_AS_REST = " operation (REST)"
+
+
+def _named_off_rest(text: str, known: set[str]) -> set[str]:
+  """Held operations named anywhere but as a REST operation."""
+  hits = set()
+  for name in known & set(MCP_EXPOSURE_HOLDS):
+    if "-" in name:
+      pattern = rf"`?(?<![\w-]){re.escape(name)}(?![\w-])`?"
+    else:
+      pattern = rf"`{re.escape(name)}`"
+    for match in re.finditer(pattern, text):
+      if not text.startswith(_AS_REST, match.end()):
+        hits.add(name)
+  return hits
+
+
+_HEADER = r"\*\*[A-Z][A-Z0-9 /'&-]+:?\*\*:?"
+
+
+def _empty_sections(description: str) -> list[str]:
+  """Section headers with nothing under them before the next one."""
+  return re.findall(rf"({_HEADER})\s*(?={_HEADER}|\Z)", description)
+
+
 @pytest.mark.unit
 @pytest.mark.parametrize("kind", list(GRAPH_TYPES))
 class TestToolReferencesServed:
@@ -147,26 +205,50 @@ class TestToolReferencesServed:
       text = _text(tool)
       named = _named(text, known) | _unknown_tool_like(text, known)
       missing = {
-        name for name in named - served if (tool["name"], name) not in ALLOWED_MENTIONS
-      }
+        name
+        for name in named - served - set(MCP_EXPOSURE_HOLDS)
+        if (tool["name"], name) not in ALLOWED_MENTIONS
+      } | _named_off_rest(text, known)
       if missing:
         stray[tool["name"]] = sorted(missing)
     assert stray == {}, f"{kind}: tool text names tools it does not serve: {stray}"
 
+  def test_no_section_is_left_empty(self, all_flags_on, kind):
+    """A section whose every line named an unserved tool is dropped whole."""
+    empty = {
+      tool["name"]: found
+      for tool in _served(kind)
+      if (found := _empty_sections(tool.get("description", "")))
+    }
+    assert empty == {}, f"{kind}: empty sections {empty}"
+
   def test_instructions_name_only_served_tools(self, all_flags_on, kind):
-    graph_id, _ = GRAPH_TYPES[kind]
+    case = GRAPH_TYPES[kind]
     served = _names(kind)
     entities = _GROUP if "get-close-playbook" in served else None
-    out = instructions_for(
-      graph_id,
-      served,
-      is_shared_repository_or_subgraph(graph_id),
-      entities,
-    )
+    out = instructions_for(case.graph_id, served, case.is_read_only, entities)
     assert out is not None
     known = _known()
     missing = (_named(out, known) | _unknown_tool_like(out, known)) - served
     assert missing == set(), f"{kind}: instructions name {sorted(missing)}"
+
+
+@pytest.mark.unit
+def test_a_held_operation_is_named_only_as_rest():
+  known = {"auto-map-elements", "initialize"}
+  assert _named_off_rest("the `auto-map-elements` operation (REST)", known) == set()
+  assert _named_off_rest("use `auto-map-elements` for bulk", known) == {
+    "auto-map-elements"
+  }
+  assert _named_off_rest("a calendar (`initialize`)", known) == {"initialize"}
+
+
+@pytest.mark.unit
+def test_an_empty_section_is_found():
+  assert _empty_sections("x\n\n**WHEN TO USE:**\n\n**PARAMETERS:**\n- a") == [
+    "**WHEN TO USE:**"
+  ]
+  assert _empty_sections("**RETURNS:** a JSON object") == []
 
 
 @pytest.mark.unit
