@@ -4,23 +4,22 @@ posting, so it answers no balance rather than an error."""
 
 from __future__ import annotations
 
-from datetime import date
-
 import pytest
 from sqlalchemy import select
 
 from robosystems.models.extensions import Association, Element, Structure
-from robosystems.models.extensions.roboledger.entry import Entry
-from robosystems.models.extensions.roboledger.line_item import LineItem
 from robosystems.operations.roboledger.reads.taxonomies import (
   get_mapped_trial_balance,
   mapping_exists,
 )
 from robosystems.operations.roboledger.reads.trial_balance import get_trial_balance
-from tests.ledger_entity import PARENT_ENTITY_ID
 from tests.operations.roboledger.reads.test_account_rollups import (
   JUNE_END,
   JUNE_START,
+  _arc,
+  _concept,
+  _element,
+  _june_account,
   ext_session,
   seeded_mapping,
 )
@@ -116,54 +115,6 @@ def test_an_account_mapped_to_its_anchor_and_a_member_counts_once(
   assert mapped.total_debits == 0.0
 
 
-def _element(session, qname: str) -> Element:
-  return session.execute(select(Element).where(Element.qname == qname)).scalar_one()
-
-
-def _concept(session, qname: str) -> Element:
-  concept = Element(name=qname.split(":")[1], qname=qname, balance_type="credit")
-  session.add(concept)
-  session.flush()
-  return concept
-
-
-def _arc(session, mapping, kind: str, source: Element, target: Element) -> None:
-  session.add(
-    Association(
-      structure_id=mapping.id,
-      from_element_id=source.id,
-      to_element_id=target.id,
-      association_type=kind,
-      weight=1.0 if kind == "calculation" else None,
-    )
-  )
-  session.flush()
-
-
-def _june_account(session, code: str, credit_cents: int) -> Element:
-  account = Element(name=f"Account {code}", code=code, balance_type="credit")
-  session.add(account)
-  session.flush()
-  entry = Entry(
-    entity_id=PARENT_ENTITY_ID,
-    posting_date=date(2026, 6, 10),
-    status="posted",
-    created_by="usr_test",
-  )
-  session.add(entry)
-  session.flush()
-  session.add(
-    LineItem(
-      entry_id=entry.id,
-      element_id=account.id,
-      debit_amount=0,
-      credit_amount=credit_cents,
-    )
-  )
-  session.flush()
-  return account
-
-
 def test_a_concept_reads_as_one_row_when_only_some_of_it_is_a_breakdown(
   ext_session, seeded_mapping
 ):
@@ -176,7 +127,7 @@ def test_a_concept_reads_as_one_row_when_only_some_of_it_is_a_breakdown(
   saas = _concept(ext_session, "t:SaaSRevenue")
   _arc(ext_session, seeded_mapping, "calculation", revenue, saas)
   _arc(ext_session, seeded_mapping, "mapping", sales, saas)
-  other = _june_account(ext_session, "4100", 150_000)
+  other = _june_account(ext_session, "4100", credit_cents=150_000)
   _arc(ext_session, seeded_mapping, "mapping", other, saas)
 
   mapped = get_mapped_trial_balance(
