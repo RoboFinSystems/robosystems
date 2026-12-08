@@ -496,48 +496,49 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
     f"WHERE sfs.scenario_id IS NULL AND sfs.retracted_at IS NULL)"
   )
 
+  is_abstract = "(e.is_abstract OR e.element_type = 'abstract' OR e.is_placeholder)"
+  is_monetary = (
+    f"(NOT {is_abstract} AND COALESCE(e.item_type = 'monetary', e.is_monetary))"
+  )
   tables["Element"] = f"""
     CREATE OR REPLACE TABLE Element AS
     SELECT
       e.id                            AS identifier,
-      CASE
-        -- Adapter elements: the loader now derives and stores the qname at
-        -- sync time (operations/extensions/loader.py); prefer the stored
-        -- value so OLTP stays the identity authority. The prefixed-code
-        -- fallback covers rows loaded before qnames were written — one
-        -- re-sync heals them and retires the fallback per tenant.
-        WHEN e.external_source = 'quickbooks' THEN COALESCE(e.qname, 'qb:' || e.code)
-        WHEN e.external_source = 'xero' THEN COALESCE(e.qname, 'xero:' || e.code)
-        WHEN e.external_source = 'plaid' THEN COALESCE(e.qname, 'plaid:' || e.code)
-        -- A severed QuickBooks account turns native but keeps its stored
-        -- qname (sever_synced_chart), so the graph keeps it too.
-        WHEN e.source = 'native' AND e.qname LIKE 'qb:%' THEN e.qname
-        -- Library/taxonomy concepts (rs-gaap, fac, us-gaap, cm, disclosures,
-        -- styles, …) already carry a canonical namespaced qname; emit it
-        -- verbatim. Re-prefixing would yield rl:rs-gaap:X, which no canonical
-        -- consumer (build-fact-grid included) recognises. Native/import/system
-        -- CoA accounts do take the 'rl:' tenant prefix.
-        WHEN e.source NOT IN ('native', 'import', 'system')
-          THEN COALESCE(e.qname, e.code)
-        ELSE 'rl:' || e.code
-      END                             AS qname,
+      -- The stored qname is the identity: OLTP keeps it unique across the
+      -- graph, so a sibling entity's chart (`coa-<slug>:4000`) and a tenant
+      -- extension concept (`cadence:X`, no code) stay distinct here too. The
+      -- prefixed code covers only rows stored without a qname.
+      COALESCE(
+        e.qname,
+        CASE
+          WHEN e.external_source = 'quickbooks' THEN 'qb:' || e.code
+          WHEN e.external_source = 'xero' THEN 'xero:' || e.code
+          WHEN e.external_source = 'plaid' THEN 'plaid:' || e.code
+          WHEN e.source NOT IN ('native', 'import', 'system') THEN e.code
+          ELSE 'rl:' || e.code
+        END
+      )                               AS qname,
       e.name,
       e.description,
       e.item_type                     AS item_type,
-      e.balance_type                  AS balance,
-      CASE WHEN e.is_placeholder THEN true ELSE false END AS is_abstract,
+      -- A balance belongs to monetary concepts only; the column itself is
+      -- NOT NULL, so text blocks and counts carry a default 'debit' in OLTP.
+      CASE WHEN {is_monetary} THEN e.balance_type END AS balance,
+      {is_abstract}                   AS is_abstract,
       false                           AS is_dimension_item,
       false                           AS is_domain_member,
       false                           AS is_hypercube_item,
       COALESCE(e.item_type = 'integer', false)  AS is_integer,
-      -- NULL item_type (untyped) keeps the legacy numeric default:
-      -- NULL IN (...) is NULL, COALESCE'd to true.
-      COALESCE(e.item_type IN ('monetary', 'shares', 'decimal', 'integer'), true)
-                                      AS is_numeric,
+      -- Untyped (NULL item_type) falls back to is_monetary, the rule the
+      -- holon export follows too.
+      (NOT {is_abstract}) AND COALESCE(
+        e.item_type NOT IN ('string', 'text_block', 'date', 'boolean'),
+        e.is_monetary
+      )                               AS is_numeric,
       COALESCE(e.item_type = 'shares', false)   AS is_shares,
       false                           AS is_fraction,
       COALESCE(e.item_type = 'text_block', false) AS is_textblock,
-      NULL::VARCHAR                   AS uri,
+      e.uri                           AS uri,
       e.substitution_group            AS substitution_group,
       e.period_type                   AS period_type,
       NULL::VARCHAR                   AS type,
@@ -1075,21 +1076,29 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
     WHERE generation_status = 'published'
   """
 
+  # An instant has no start. Facts store it three ways (NULL, the end date,
+  # or the report window's start); keying on the stored value would split one
+  # date into up to three Period nodes. Period and FACT_HAS_PERIOD share this
+  # key, so a fact and its period still join.
+  period_start = "CASE WHEN period_type = 'instant' THEN NULL ELSE period_start END"
+  period_key = (
+    f"md5(COALESCE(CAST({period_start} AS VARCHAR), 'null') "
+    "|| '_' || CAST(period_end AS VARCHAR) || '_' || period_type)"
+  )
+
   tables["Period"] = f"""
     CREATE OR REPLACE TABLE Period AS
     SELECT DISTINCT
-      md5(COALESCE(CAST(period_start AS VARCHAR), 'null')
-          || '_' || CAST(period_end AS VARCHAR)
-          || '_' || period_type)
+      {period_key}
                                       AS identifier,
       NULL::VARCHAR                   AS uri,
-      CAST(period_start AS VARCHAR)   AS start_date,
+      CAST({period_start} AS VARCHAR) AS start_date,
       CAST(period_end AS VARCHAR)     AS end_date,
       EXTRACT(YEAR FROM period_end)::INT AS calendar_year,
       NULL::VARCHAR                   AS calendar_quarter,
       CASE
-        WHEN period_start IS NOT NULL
-        THEN (period_end - period_start + 1)::INT
+        WHEN {period_start} IS NOT NULL
+        THEN (period_end - {period_start} + 1)::INT
         ELSE 0
       END                             AS days_in_period,
       period_type,
@@ -1305,9 +1314,7 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
     CREATE OR REPLACE TABLE FACT_HAS_PERIOD AS
     SELECT
       id                              AS src,
-      md5(COALESCE(CAST(period_start AS VARCHAR), 'null')
-          || '_' || CAST(period_end AS VARCHAR)
-          || '_' || period_type)
+      {period_key}
                                       AS dst
     FROM {actual_facts} f
   """

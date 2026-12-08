@@ -469,6 +469,102 @@ def test_a_note_of_text_blocks_renders_as_narrative(tenant):
   assert fact.content_type == "text/html"
 
 
+def test_received_concepts_keep_their_item_type_and_abstract_flag(tenant):
+  """The first import creates the received vocabulary and the second adds to
+  it; both keep what each concept is: an abstract head, an integer, a text
+  block, and a monetary concept with its balance."""
+  session = tenant["session"]
+  import_report(
+    session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+  holon = to_holon(
+    build_report(
+      ReportRows(
+        report_id="pkg-acme-revenue-note",
+        entity=EntityRow(identifier="acme-co", name="Acme Co"),
+        reporting_style="authored-package",
+        period_end=OCT,
+        form="revenue-note",
+        attributed_to="package-reader",
+        namespaces={"acme": "https://example.com/taxonomy/acme/v1/"},
+        concepts=[
+          ConceptRow(qname="acme:RevenueHead", label="Revenue", abstract=True),
+          ConceptRow.model_validate(
+            {
+              "qname": "acme:SubscriptionRevenue",
+              "label": "Subscription revenue",
+              "period_type": "duration",
+              "balance": "credit",
+            }
+          ),
+          ConceptRow(
+            qname="acme:RevenuePolicyTextBlock",
+            label="Revenue recognition",
+            kind="text_block",
+            period_type="duration",
+          ),
+        ],
+        sections=[
+          SectionRow(
+            name="Revenue",
+            head="acme:RevenueHead",
+            lines=[
+              LineRow(concept="acme:SubscriptionRevenue"),
+              LineRow(concept="acme:RevenuePolicyTextBlock"),
+            ],
+          )
+        ],
+        facts=[
+          FactRow(
+            concept="acme:SubscriptionRevenue",
+            value=120,
+            start=OCT_1,
+            end=OCT,
+            unit="USD",
+            decimals=0,
+          ),
+          FactRow(
+            concept="acme:RevenuePolicyTextBlock",
+            value="<p>Revenue is recognized when control transfers.</p>",
+            start=OCT_1,
+            end=OCT,
+          ),
+        ],
+      )
+    )
+  )
+  import_report(session, GRAPH, holon_text=holon, entity_id=ISSUER, created_by="usr_1")
+  session.expire_all()
+
+  stored = {
+    str(e.qname): (e.element_type, e.is_abstract, e.item_type, e.is_monetary)
+    for e in session.execute(
+      select(Element).where(
+        Element.qname.in_(
+          [
+            "kpi:KpiHead",
+            "kpi:Headcount",
+            "acme:RevenueHead",
+            "acme:SubscriptionRevenue",
+            "acme:RevenuePolicyTextBlock",
+          ]
+        )
+      )
+    ).scalars()
+  }
+  assert stored == {
+    "kpi:KpiHead": ("abstract", True, None, False),
+    "kpi:Headcount": ("concept", False, "integer", False),
+    "acme:RevenueHead": ("abstract", True, None, False),
+    "acme:SubscriptionRevenue": ("concept", False, "monetary", True),
+    "acme:RevenuePolicyTextBlock": ("concept", False, "text_block", False),
+  }
+  revenue = session.execute(
+    select(Element).where(Element.qname == "acme:SubscriptionRevenue")
+  ).scalar_one()
+  assert revenue.balance_type == "credit"
+
+
 def test_a_fact_on_two_sections_lands_on_both(tenant):
   """As a report the ledger writes holds it: one row per section, so neither
   section loses the line."""

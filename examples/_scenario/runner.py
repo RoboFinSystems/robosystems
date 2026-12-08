@@ -1293,6 +1293,7 @@ def create_custom_metrics(graph_id: str, catalogs: list[dict]) -> list[dict]:
             "element_type": "concept",
             "period_type": m.get("period_type", "instant"),
             "is_monetary": m.get("is_monetary", False),
+            "item_type": m.get("item_type"),
             "balance_type": m.get("balance_type", "debit"),
           }
           for m in metrics
