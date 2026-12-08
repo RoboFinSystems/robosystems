@@ -480,12 +480,14 @@ def create_business_events(
   client = _get_ledger_client()
 
   # Index of open invoice events keyed by (customer_name, amount) so the
-  # subsequent payment can populate `discharges_event_id`. A *stack* per key
+  # subsequent payment can populate `discharges_event_id`. A *queue* per key
   # (not a single id) is essential: a customer can have several identical-amount
   # invoices outstanding at once (e.g. a wholesale account billed the same
   # amount for several months while its payments lag), and each payment must
   # discharge a distinct one. A plain dict would overwrite, leaving the earlier
-  # same-amount invoices forever un-discharged even after they're paid.
+  # same-amount invoices forever un-discharged even after they're paid. The
+  # queue is first in, first out: a payment settles the oldest open invoice,
+  # so the one left open is the latest and the aging reads true.
   invoice_index: dict[tuple[str, int], list[str]] = {}
 
   counts: dict[str, int] = {
@@ -546,7 +548,7 @@ def create_business_events(
 
       elif txn_type == "payment":
         _open = invoice_index.get((agent_name or "", total_amount))
-        invoice_evt_id = _open.pop() if _open else None
+        invoice_evt_id = _open.pop(0) if _open else None
         body = {
           **base_body,
           "event_type": "payment_received",
@@ -2045,7 +2047,7 @@ def create_schedules(
   `LedgerClient.delete_schedule()`.
   """
   from .engine import add_months as demo_add_months
-  from .engine import get_demo_start_date
+  from .engine import capex_first_charge, get_demo_start_date
 
   demo_start = get_demo_start_date(scenario.months)
   taxonomy_name = f"{scenario.company_name.split(',')[0].split()[0]} Schedules"
@@ -2058,7 +2060,9 @@ def create_schedules(
 
   # Derive schedules from the scenario's capex (depreciation) and prepaids
   # (amortization), so the schedule blocks the AI close acts on always match
-  # the posted entries the engine emitted.
+  # the posted entries the engine emitted: each starts in the month of the
+  # engine's first charge (depreciation the month after purchase, a prepaid
+  # the month it is bought) and runs the same straight line.
   # (name, dr_code, cr_code, monthly_cents, original_cents, useful_months, start_offset)
   schedules: list[tuple[str, str, str, int, int, int, int]] = []
   for cx in scenario.capex:
@@ -2070,7 +2074,7 @@ def create_schedules(
         cx.cost // cx.life_months,
         cx.cost,
         cx.life_months,
-        0 if cx.in_opening else cx.purchase_offset,
+        capex_first_charge(cx),
       )
     )
   for pp in scenario.prepaids:

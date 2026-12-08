@@ -376,6 +376,21 @@ def _emit_expense(exp: ExpenseRhythm, start: date, months: int) -> list[Txn]:
   return out
 
 
+def _straight_line(cost: int, life_months: int, month: int) -> int:
+  """The charge for month ``month`` (0-based) of a straight-line run-off: the
+  final month absorbs the rounding so the charges sum to ``cost``, as the
+  Schedule block generates its facts."""
+  monthly = cost // life_months
+  return cost - monthly * (life_months - 1) if month == life_months - 1 else monthly
+
+
+def capex_first_charge(cx: CapexItem) -> int:
+  """The offset of an asset's first depreciation charge: the first month for
+  one already in service when the books open, else the month after purchase.
+  The runner starts the depreciation Schedule at the same offset."""
+  return 0 if cx.in_opening else cx.purchase_offset + 1
+
+
 def _emit_capex(cx: CapexItem, start: date, months: int) -> list[Txn]:
   out: list[Txn] = []
   if not cx.in_opening and 0 <= cx.purchase_offset < months:
@@ -388,11 +403,12 @@ def _emit_capex(cx: CapexItem, start: date, months: int) -> list[Txn]:
         [(cx.asset_account, cx.cost, 0), (cx.cash_account, 0, cx.cost)],
       )
     )
-  monthly = cx.cost // cx.life_months
-  first = 0 if cx.in_opening else cx.purchase_offset + 1
+  first = capex_first_charge(cx)
   # Stops at the close target: the depreciation Schedule owns every period
   # from there on (see `schedule_owned_from`).
-  for off in range(max(first, 0), schedule_owned_from(months)):
+  last = min(first + cx.life_months, schedule_owned_from(months))
+  for off in range(max(first, 0), last):
+    amount = _straight_line(cx.cost, cx.life_months, off - first)
     d = month_date(start, off, 31)
     out.append(
       (
@@ -400,7 +416,7 @@ def _emit_capex(cx: CapexItem, start: date, months: int) -> list[Txn]:
         "journal_entry",
         f"{cx.name} — depreciation",
         None,
-        [(cx.dep_expense_account, monthly, 0), (cx.accum_dep_account, 0, monthly)],
+        [(cx.dep_expense_account, amount, 0), (cx.accum_dep_account, 0, amount)],
       )
     )
   return out
@@ -418,18 +434,18 @@ def _emit_prepaid(pp: PrepaidItem, start: date, months: int) -> list[Txn]:
         [(pp.prepaid_account, pp.cost, 0), (pp.cash_account, 0, pp.cost)],
       )
     )
-  monthly = pp.cost // pp.life_months
   # Same boundary as depreciation: the amortization Schedule owns the close
   # target onward (see `schedule_owned_from`).
   last = min(pp.purchase_offset + pp.life_months, schedule_owned_from(months))
   for off in range(max(pp.purchase_offset, 0), last):
+    amount = _straight_line(pp.cost, pp.life_months, off - pp.purchase_offset)
     out.append(
       (
         month_date(start, off, 27),
         "journal_entry",
         f"{pp.name} — amortization",
         None,
-        [(pp.expense_account, monthly, 0), (pp.prepaid_account, 0, monthly)],
+        [(pp.expense_account, amount, 0), (pp.prepaid_account, 0, amount)],
       )
     )
   return out

@@ -249,8 +249,9 @@ class Member:
   needs beyond it (due to affiliates, the note, distributions, the fee and
   interest expense) are added to the chart. The months post to the
   ``product`` template's codes (1000 cash, 1500 equipment, 3000 contributed
-  capital, 4000 revenue, 6600 utilities for the rebill), so another template
-  has to carry the same ones. ``ownership_pct`` is the parent's share;
+  capital, ``revenue_account`` for sales, each expense line's own account,
+  6600 utilities for the rebill), so another template has to carry the same
+  ones. ``ownership_pct`` is the parent's share;
   ``outside_owner`` holds the rest and contributes it at formation — or, for
   a member ``acquired``, sold the parent its share. Under half, the member is
   on the equity method: never summed, its income picked up at the parent's
@@ -268,10 +269,13 @@ class Member:
   contributed_capital: int = 2_500_000
   monthly_revenue: int = 1_800_000
   revenue_memo: str = "Monthly sales"
-  # (memo, monthly cents) per expense line; each takes the next expense account.
-  expenses: tuple[tuple[str, int], ...] = (
-    ("Rent", 450_000),
-    ("Wages", 720_000),
+  # The member's sales account: the product template's direct sales.
+  revenue_account: str = "4200"
+  # (memo, monthly cents, expense account code) per expense line: rent to the
+  # template's facility rent, wages to salaries and wages.
+  expenses: tuple[tuple[str, int, str], ...] = (
+    ("Rent", 450_000, "6100"),
+    ("Wages", 720_000, "6000"),
   )
   # The parent's monthly management fee, in basis points of revenue, settled
   # on the 10th of the following month with everything else the member owes.
@@ -486,14 +490,6 @@ class _Books:
     except RuntimeError:
       return False
     return True
-
-  def expense_accounts(self) -> list[dict]:
-    rows = self.api.graphql(
-      'query($e: String!) { accounts(entityId: $e, classification: "expense", '
-      "limit: 200) { accounts { id code name } } }",
-      {"e": self.entity_id},
-    )["accounts"]["accounts"]
-    return sorted(rows, key=lambda r: r["code"])
 
   def post(
     self,
@@ -1246,28 +1242,18 @@ def _post_group(
           api, group, member, books, parent, agent_of, start, received[member.ticker]
         )
         count += 2
-      expense_accounts = books.expense_accounts()
-      if len(expense_accounts) < len(member.expenses):
-        raise RuntimeError(
-          f"{member.name}'s chart has {len(expense_accounts)} expense accounts"
-        )
-
       # The member's own month.
       books.post(
         mid,
         member.revenue_memo,
         [
           ("1000", member.monthly_revenue, 0, None),
-          ("4000", 0, member.monthly_revenue, None),
+          (member.revenue_account, 0, member.monthly_revenue, None),
         ],
       )
       count += 1
-      for (memo, cents), account in zip(
-        member.expenses, expense_accounts, strict=False
-      ):
-        books.post(
-          end, memo, [(account["code"], cents, 0, None), ("1000", 0, cents, None)]
-        )
+      for memo, cents, code in member.expenses:
+        books.post(end, memo, [(code, cents, 0, None), ("1000", 0, cents, None)])
         count += 1
 
       # What passes between the member and the parent this month.
