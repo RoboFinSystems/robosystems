@@ -1064,3 +1064,21 @@ def test_a_residual_override_names_each_item_it_closed_over():
     "October group close [residual gate overridden — left in the consolidated "
     "statements: Harbor Café LLC: 500.00 more than its share]"
   )
+
+
+def test_a_schedule_override_names_each_difference_it_closed_over():
+  """Closing over a schedule difference records the account, both balances
+  and the schedule, not only that the gate was lifted."""
+  note = PeriodCloseService._audit_note(
+    None,
+    allow_stale_sync=False,
+    schedule_mismatch_overridden=[
+      "1400 Prepaid Insurance: ledger 1,000.00, schedules 400.00, "
+      "difference 600.00 (Insurance policy)"
+    ],
+  )
+  assert note == (
+    "[schedule gate overridden — closed with the ledger differing from its "
+    "schedules: 1400 Prepaid Insurance: ledger 1,000.00, schedules 400.00, "
+    "difference 600.00 (Insurance policy)]"
+  )

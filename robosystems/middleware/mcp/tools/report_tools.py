@@ -1,10 +1,12 @@
-"""Report tools: list-reports, delete-report and get-report-bundle.
+"""Report tools: list-reports, list-report-shares, delete-report and
+get-report-bundle.
 
 delete-report is hand-written because after the rows commit it removes the
 report's published artifacts from the object store, which the registrar
-runner cannot do (it only marks the graph stale). list-reports and
-get-report-bundle are reads the registrar does not generate: the report
-list, and a presigned link to a published report's serialization.
+runner cannot do (it only marks the graph stale). list-reports,
+list-report-shares and get-report-bundle are reads the registrar does not
+generate: the report list, the record of where reports were shared, and a
+presigned link to a published report's serialization.
 """
 
 from typing import Any
@@ -26,14 +28,22 @@ from robosystems.operations.roboledger.commands.reports import (
   delete_report_artifacts,
 )
 from robosystems.operations.roboledger.entity_scope import EntityNotInGraphError
+from robosystems.operations.roboledger.reads import (
+  report_shares as reads_report_shares,
+)
 from robosystems.operations.roboledger.reads import reports as reads_reports
 from robosystems.operations.serialization.flavors import RdfFlavor, XbrlFlavor
 
-from ._arguments import unexpected
+from ._arguments import bounded_int, invalid, optional_bool, unexpected
 from ._errors import database_failure
 from .document_tools import _check_graph_access, _resolve_acting_user
 
 _LIFECYCLES = tuple(lifecycle.value for lifecycle in ReportLifecycle)
+
+# The bounds the GraphQL list fields apply (`resolve_pagination`).
+_SHARES_DEFAULT_LIMIT = 100
+_SHARES_MAX_LIMIT = 1000
+_SHARES_MAX_OFFSET = 1_000_000
 
 
 class ListReportsTool:
@@ -114,6 +124,88 @@ class ListReportsTool:
     return response.model_dump(
       mode="json", exclude={"reports": {"__all__": {"structures"}}}
     )
+
+
+class ListReportSharesTool:
+  """Where this graph's reports have been shared, newest first."""
+
+  def __init__(self, graph_client):
+    self.client = graph_client
+
+  def get_tool_definition(self) -> dict[str, Any]:
+    return {
+      "name": "list-report-shares",
+      "description": """Where this graph's reports have been shared: each recipient graph, when, by whom, how many facts it received, and whether the share was revoked. Newest first.
+
+**WHEN TO USE:**
+- "Who has our Q3 report?", or "Which graphs did we send reports to?"
+- Checking that a share reached its recipient, or that a revoked copy is gone
+
+**PARAMETERS:**
+- report_id (optional): one report's shares; omit for every share this graph has made
+- include_revoked (optional, default false): also list revoked shares, as history. Without it the list is the copies recipients still hold
+- limit (optional, default 100, 1 to 1000) and offset (optional, default 0): one page
+
+**RETURNS:**
+`report_shares`: each with `id`, `report_id`, `target_graph_id` and `target_graph_name` (the recipient; the name is null where it is not known), `shared_by` (the user id), `shared_at` (when it was shared, or last shared again), `revoked_at` (null while the recipient holds the copy) and `fact_count`. A recipient shared to, revoked and shared to again has two rows. `pagination` gives the total and whether more follow.
+
+**RELATED TOOLS:**
+- list-reports — a report's id and where it stands""",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "report_id": {
+            "type": "string",
+            "description": "One report's shares, by id. Omit for every share.",
+          },
+          "include_revoked": {"type": "boolean", "default": False},
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": _SHARES_MAX_LIMIT,
+            "default": _SHARES_DEFAULT_LIMIT,
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": _SHARES_MAX_OFFSET,
+            "default": 0,
+          },
+        },
+      },
+    }
+
+  async def execute(self, arguments: dict[str, Any]) -> Any:
+    return await run_off_loop(self._execute_sync, arguments)
+
+  def _execute_sync(self, arguments: dict[str, Any]) -> Any:
+    try:
+      include_revoked = optional_bool(arguments, "include_revoked") or False
+      limit = bounded_int(
+        arguments,
+        "limit",
+        default=_SHARES_DEFAULT_LIMIT,
+        low=1,
+        high=_SHARES_MAX_LIMIT,
+      )
+      offset = bounded_int(
+        arguments, "offset", default=0, low=0, high=_SHARES_MAX_OFFSET
+      )
+    except ValueError as e:
+      return invalid(str(e))
+    try:
+      with extensions_session(self.client.graph_id) as session:
+        return reads_report_shares.list_report_shares(
+          session,
+          report_id=arguments.get("report_id") or None,
+          include_revoked=include_revoked,
+          limit=limit,
+          offset=offset,
+        ).model_dump(mode="json")
+    except SQLAlchemyError as e:
+      return database_failure("list-report-shares", e)
+    except Exception:
+      return unexpected("list-report-shares")
 
 
 class DeleteReportTool:

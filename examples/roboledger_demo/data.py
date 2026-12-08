@@ -51,11 +51,17 @@ BANK_FROM = DEMO_MONTHS - 2 - LIVE_MONTHS
 
 # The recurring closing schedules:
 # (name, debit code, credit code, monthly cents, original cents, life in
-# months, first month's offset). `create_schedules` loads them, and the
-# ledger benchmark reads the same list for the entries a close should draft.
+# months, first month's offset). `create_schedules` loads them, the ledger
+# benchmark reads the same list for the entries a close should draft, and the
+# history below books each one's run-off through the months before
+# SCHEDULE_OWNED_FROM, so ledger and schedule agree at every month-end.
+# A schedule books its first month's charge in the month at its offset.
+# Depreciation begins the month after an asset is placed in service (the
+# computer comes in with the founding contribution at offset 0, the furniture
+# is bought at offset 2); a prepaid amortizes from the month it is bought.
 SCHEDULES = (
-  ("Computer Equipment Depreciation", "7000", "1350", 13_333, 480_000, 36, 0),
-  ("Office Furniture Depreciation", "7000", "1350", 2_500, 150_000, 60, 2),
+  ("Computer Equipment Depreciation", "7000", "1350", 13_333, 480_000, 36, 1),
+  ("Office Furniture Depreciation", "7000", "1350", 2_500, 150_000, 60, 3),
   ("Business Insurance", "6400", "1200", 10_000, 120_000, 12, 2),
   ("Business Insurance (Year 2 Renewal)", "6400", "1200", 10_000, 120_000, 12, 14),
   ("Software Subscription", "6100", "1210", 2_500, 30_000, 12, 5),
@@ -130,78 +136,78 @@ _REVENUE_BY_OFFSET: dict[int, list[tuple[str, str, int]]] = {
   1: [
     ("TechCorp Inc", "4000", 7_000_00),
     ("Global Dynamics LLC", "4100", 3_500_00),
-    ("Meridian Capital", "4200", 2_000_00),
+    ("Brindlewood Partners", "4200", 2_000_00),
   ],
   2: [
     ("TechCorp Inc", "4000", 7_500_00),
     ("Global Dynamics LLC", "4100", 4_000_00),
-    ("Meridian Capital", "4200", 2_500_00),
+    ("Brindlewood Partners", "4200", 2_500_00),
   ],
   3: [
     ("TechCorp Inc", "4000", 8_000_00),
     ("Global Dynamics LLC", "4100", 4_500_00),
-    ("Meridian Capital", "4200", 3_000_00),
+    ("Brindlewood Partners", "4200", 3_000_00),
   ],
   4: [
     ("TechCorp Inc", "4000", 8_500_00),
     ("Global Dynamics LLC", "4100", 5_000_00),
-    ("Meridian Capital", "4200", 3_000_00),
+    ("Brindlewood Partners", "4200", 3_000_00),
   ],
   5: [
     ("TechCorp Inc", "4000", 9_000_00),
     ("Global Dynamics LLC", "4100", 5_000_00),
-    ("Meridian Capital", "4200", 3_500_00),
+    ("Brindlewood Partners", "4200", 3_500_00),
   ],
   6: [
     ("TechCorp Inc", "4000", 8_000_00),
     ("Global Dynamics LLC", "4100", 4_500_00),
-    ("Meridian Capital", "4200", 3_000_00),
+    ("Brindlewood Partners", "4200", 3_000_00),
   ],  # summer dip
   7: [
     ("TechCorp Inc", "4000", 7_500_00),
     ("Global Dynamics LLC", "4100", 4_000_00),
-    ("Meridian Capital", "4200", 3_000_00),
+    ("Brindlewood Partners", "4200", 3_000_00),
   ],
   8: [
     ("TechCorp Inc", "4000", 9_500_00),
     ("Global Dynamics LLC", "4100", 5_500_00),
-    ("Meridian Capital", "4200", 3_500_00),
+    ("Brindlewood Partners", "4200", 3_500_00),
   ],
   9: [
     ("TechCorp Inc", "4000", 10_000_00),
     ("Global Dynamics LLC", "4100", 6_000_00),
-    ("Meridian Capital", "4200", 4_000_00),
+    ("Brindlewood Partners", "4200", 4_000_00),
   ],
   10: [
     ("TechCorp Inc", "4000", 10_500_00),
     ("Global Dynamics LLC", "4100", 6_500_00),
-    ("Meridian Capital", "4200", 4_500_00),
+    ("Brindlewood Partners", "4200", 4_500_00),
   ],
   11: [
     ("TechCorp Inc", "4000", 9_000_00),
     ("Global Dynamics LLC", "4100", 5_000_00),
-    ("Meridian Capital", "4200", 3_500_00),
+    ("Brindlewood Partners", "4200", 3_500_00),
   ],
   # Year 2: established
   12: [
     ("TechCorp Inc", "4000", 8_500_00),
     ("Global Dynamics LLC", "4100", 5_500_00),
-    ("Meridian Capital", "4200", 4_000_00),
+    ("Brindlewood Partners", "4200", 4_000_00),
   ],
   13: [
     ("TechCorp Inc", "4000", 10_000_00),
     ("Global Dynamics LLC", "4100", 6_000_00),
-    ("Meridian Capital", "4200", 4_500_00),
+    ("Brindlewood Partners", "4200", 4_500_00),
   ],
   14: [
     ("TechCorp Inc", "4000", 11_000_00),
     ("Global Dynamics LLC", "4100", 7_000_00),
-    ("Meridian Capital", "4200", 4_000_00),
+    ("Brindlewood Partners", "4200", 4_000_00),
   ],
   15: [
     ("TechCorp Inc", "4000", 9_000_00),
     ("Global Dynamics LLC", "4100", 5_000_00),
-    ("Meridian Capital", "4200", 5_000_00),
+    ("Brindlewood Partners", "4200", 5_000_00),
   ],
 }
 
@@ -268,17 +274,31 @@ _PROF_DEV_BY_OFFSET = {
 
 
 def _opening_balances(start: date) -> list[tuple]:
-  """Founding balance sheet on day 1 of month 0."""
+  """The founding member contributions on day 1 of month 0.
+
+  Cascade is an LLC, so its capital is member's equity (3000). The founder put
+  in cash and the firm's computer equipment; the two are separate entries so
+  the equipment reads as a contribution in kind, not as cash spent on it.
+  """
   return [
     (
       start,
       "journal_entry",
-      "Opening balances — founding contribution",
+      "Member capital contribution — founding (cash)",
       None,
       [
         ("1000", 30_000_00, 0),  # Cash: $30,000
+        ("3000", 0, 30_000_00),  # Member's equity
+      ],
+    ),
+    (
+      start,
+      "journal_entry",
+      "Member capital contribution — founding (computer equipment)",
+      None,
+      [
         ("1300", 4_800_00, 0),  # Computer equipment: $4,800
-        ("3000", 0, 34_800_00),  # Owner's equity: $34,800
+        ("3000", 0, 4_800_00),  # Member's equity
       ],
     ),
   ]
@@ -299,7 +319,7 @@ def _annual_events(start: date) -> list[tuple]:
       get_month_date(start, 2, 1),
       "bill_payment",
       "Annual business insurance policy",
-      "Nationwide Insurance",
+      "Keelhaven Mutual Insurance",
       [("1200", 1_200_00, 0), ("1000", 0, 1_200_00)],
     ),
     # Month 5: Software license annual purchase
@@ -318,11 +338,11 @@ def _annual_events(start: date) -> list[tuple]:
       "Amazon Web Services",
       [("1220", 600_00, 0), ("1000", 0, 600_00)],
     ),
-    # Month 3: Owner's additional capital contribution
+    # Month 3: the member's additional capital contribution
     (
       get_month_date(start, 3, 15),
       "journal_entry",
-      "Owner additional capital contribution",
+      "Member additional capital contribution",
       None,
       [("1000", 15_000_00, 0), ("3000", 0, 15_000_00)],
     ),
@@ -331,7 +351,7 @@ def _annual_events(start: date) -> list[tuple]:
       get_month_date(start, 14, 1),
       "bill_payment",
       "Annual business insurance renewal",
-      "Nationwide Insurance",
+      "Keelhaven Mutual Insurance",
       [("1200", 1_200_00, 0), ("1000", 0, 1_200_00)],
     ),
   ]
@@ -471,38 +491,59 @@ def _monthly_transactions(start: date, offset: int) -> list[tuple]:
       )
     )
 
-  # End-of-month — Depreciation. Straight-line per the asset schedules
-  # in policies.py: Computer Equipment ($4,800 cost / 36 mo = $133.33/mo)
-  # starts depreciating the month after purchase (offset 0); Office
-  # Furniture ($1,500 cost / 60 mo = $25/mo) starts after offset 2.
-  # Posting DR 7000 Depreciation Expense / CR 1350 Accumulated Depreciation.
-  # The closed history posts these directly so the loaded books already
-  # balance. From SCHEDULE_OWNED_FROM on, the schedule workflow supplies the
-  # identical posting at close-period, so the stream stops — the two must
-  # never both book the same month.
-  dep_lines: list[tuple[str, int, int]] = []
-  if offset < SCHEDULE_OWNED_FROM:
-    if offset >= 1:
-      dep_lines.append(("7000", 133_33, 0))
-      dep_lines.append(("1350", 0, 133_33))
-    if offset >= 3:
-      dep_lines.append(("7000", 25_00, 0))
-      dep_lines.append(("1350", 0, 25_00))
-  if dep_lines:
-    # Collapse to one balanced entry: sum DR 7000 / sum CR 1350.
-    total_dr = sum(d for c, d, _ in dep_lines if c == "7000")
-    total_cr = sum(cr for c, _, cr in dep_lines if c == "1350")
-    txns.append(
+  txns.extend(_schedule_runoff(start, offset))
+  return txns
+
+
+def schedule_charge(schedule: tuple, offset: int) -> int:
+  """Cents a schedule books in the month at ``offset``, 0 outside its life.
+
+  Straight-line, the final month absorbing the rounding so the charges sum to
+  the original amount, the way the schedule engine generates its facts.
+  """
+  _name, _dr, _cr, monthly, original, life, first = schedule
+  if not first <= offset < first + life:
+    return 0
+  if offset == first + life - 1:
+    return original - monthly * (life - 1)
+  return monthly
+
+
+def _schedule_runoff(start: date, offset: int) -> list[tuple]:
+  """End-of-month run-off of every schedule in SCHEDULES: depreciation
+  (DR 7000 / CR 1350) and each prepaid's amortization (DR its expense / CR its
+  prepaid).
+
+  The closed history posts these directly so the loaded books match the
+  schedules at every month-end. From SCHEDULE_OWNED_FROM on, the schedule
+  workflow supplies the identical posting at close-period, so the stream stops:
+  the two must never both book the same month.
+  """
+  if offset >= SCHEDULE_OWNED_FROM:
+    return []
+  month_start = add_months(start, offset)
+  month_end = date(
+    month_start.year,
+    month_start.month,
+    _last_day_of_month(month_start.year, month_start.month),
+  )
+  label = month_start.strftime("%B %Y")
+  out: list[tuple] = []
+  for schedule in SCHEDULES:
+    cents = schedule_charge(schedule, offset)
+    if cents <= 0:
+      continue
+    name, debit, credit = schedule[0], schedule[1], schedule[2]
+    out.append(
       (
-        date(year, m, end_day),
+        month_end,
         "journal_entry",
-        f"Depreciation - {date(year, m, 1).strftime('%B %Y')}",
+        f"{name} - {label}",
         None,
-        [("7000", total_dr, 0), ("1350", 0, total_cr)],
+        [(debit, cents, 0), (credit, 0, cents)],
       )
     )
-
-  return txns
+  return out
 
 
 def get_all_transactions(start: date | None = None) -> list[tuple]:

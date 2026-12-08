@@ -142,6 +142,7 @@ def build_envelope(session: Session, taxonomy_id: str) -> TaxonomyBlockEnvelope 
       period_type=e.period_type,
       element_type=e.element_type,
       is_monetary=e.is_monetary,
+      item_type=e.item_type,
       parent_qname=parent_qname_by_id.get(e.id),
       depth=e.depth,
       origin=origin,

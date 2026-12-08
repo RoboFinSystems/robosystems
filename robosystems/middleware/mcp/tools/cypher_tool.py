@@ -57,6 +57,27 @@ class CypherTool(BaseTool):
       logger.debug(f"Tenant-graph check failed for {self.client.graph_id}: {e}")
       return False
 
+  def _row_cap_guidance(self) -> str:
+    """The row cap and how a cut is reported, at the configured cap."""
+    from ..client import mcp_row_cap
+
+    cap = mcp_row_cap()
+    if cap is None:
+      cap_line = "Rows are not capped by count here."
+    else:
+      cap_line = (
+        f"At most {cap:,} rows come back: a query with no LIMIT, or a larger "
+        "one, is capped there."
+      )
+    return (
+      f"**ROW CAP:** {cap_line} When anything cuts the rows (this cap, the "
+      "response size limit, or the graph engine's own row limit), a notice "
+      'block comes before the array: `{"truncation": {"truncated": true, ...}}` '
+      "naming each cut (`row_cap`, `size_limit_mb`, `engine_row_limit`), with "
+      "`row_count` and a `message`. Without that block, no cap cut the rows. "
+      "The rows are always the last block."
+    )
+
   def get_tool_definition(self) -> dict[str, Any]:
     description = """Execute read-only Cypher queries against the graph database.
 
@@ -64,8 +85,12 @@ class CypherTool(BaseTool):
 - To traverse the graph directly when no typed tool covers the question
 - Call `get-graph-schema` first to discover node types and relationships
 
-**RETURNS:** The rows the query RETURNs, as records. Read-only: the write
-verbs are rejected before execution, and query complexity is monitored.
+**RETURNS:** The rows the query RETURNs, as a JSON array of objects keyed by
+the RETURN column names — the same shape whether or not the query has a LIMIT.
+Read-only: the write verbs are rejected before execution, and query
+complexity is monitored.
+
+{row_cap}
 
 **NOTES:**
 - Always include LIMIT clause for large result sets
@@ -99,6 +124,7 @@ The dialect is LadybugDB, not Neo4j: a node's or relationship's type is
 string, so `labels(n)[0]` is not the label.
 
 **RELATED TOOLS:** `get-graph-schema` for what is in the graph"""
+    description = description.replace("{row_cap}", self._row_cap_guidance())
     # `get-example-queries` comes with the roboledger extension.
     if "roboledger" in self.schema_extensions:
       description += (

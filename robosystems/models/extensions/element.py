@@ -55,6 +55,24 @@ ELEMENT_SOURCE_VALUES: tuple[str, ...] = (
   "linked",
 )
 
+# `elements.item_type` vocabulary: the value domain of a concept's facts,
+# orthogonal to element_type (its structural role). No CHECK constraint backs
+# it; the authoring request's Literal is held to this tuple by a test.
+ELEMENT_ITEM_TYPE_VALUES: tuple[str, ...] = (
+  "monetary",
+  "string",
+  "date",
+  "boolean",
+  "shares",
+  "decimal",
+  "integer",
+  "text_block",
+  "ratio",
+  "percent",
+  "multiple",
+  "days",
+)
+
 # Seeded into every library but left off every listing: cm's two posting-role
 # concepts are read by nothing a customer sees. A lookup by id or qname still
 # resolves them.
@@ -146,10 +164,8 @@ class Element(ExtensionsBase):
   is_abstract: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
   is_monetary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
   element_type: Mapped[str] = mapped_column(String, nullable=False, default="concept")
-  # Value domain, orthogonal to element_type (the structural role). Open
-  # vocabulary: monetary | string | date | boolean | shares | decimal |
-  # integer | text_block | ratio | percent | multiple | days. NULL falls back
-  # to is_monetary.
+  # Value domain, orthogonal to element_type (the structural role): one of
+  # ELEMENT_ITEM_TYPE_VALUES. NULL falls back to is_monetary.
   item_type: Mapped[str | None] = mapped_column(String, nullable=True)
 
   # Parent element; classification hierarchy lives in associations instead.

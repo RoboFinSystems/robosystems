@@ -97,4 +97,7 @@ def test_a_subsidiary_reads_its_own_dealings(vendor):
   assert activity.entity_id == vendor.sub.id
   assert (activity.event_count, activity.transaction_count) == (1, 1)
   assert [e["id"] for e in activity.recent_events] == vendor.sub_events
-  assert [t.amount for t in activity.recent_transactions] == [40_000]
+  # Transactions read in dollars, as every ledger transaction read does; the
+  # events stay event-block envelopes, whose amount is cents.
+  assert [t.amount for t in activity.recent_transactions] == [400.0]
+  assert [e["amount"] for e in activity.recent_events] == [-40_000]

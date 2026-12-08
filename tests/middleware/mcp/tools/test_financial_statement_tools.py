@@ -28,6 +28,7 @@ from robosystems.middleware.mcp.tools.financial_statement_tools import (
   cap_periods,
   compact_fact,
   default_period_type,
+  empty_statement_tip,
 )
 from robosystems.operations.roboledger.reads.consolidation import (
   NoConsolidationEntityError,
@@ -104,6 +105,36 @@ class TestLiveFinancialStatementToolExecute:
     assert result["statement_type"] == "income_statement"
     assert result["fact_count"] == 0
     assert "tip" in result  # empty results trigger the tip
+
+  @pytest.mark.unit
+  @pytest.mark.parametrize(
+    ("period_start", "period_end", "unmapped", "says", "never"),
+    [
+      (date(2027, 1, 1), date(2027, 3, 31), 0, "not begun", "mapping"),
+      (date(2027, 1, 1), date(2027, 3, 31), 4, "not begun", "mapping"),
+      (date(2026, 3, 1), date(2026, 3, 31), 0, "No activity", "mapping"),
+      (date(2026, 3, 1), date(2026, 3, 31), 4, "mapping", "future"),
+      # The window a call with no period gets: begun, not ended.
+      (date(2026, 12, 1), date(2026, 12, 31), 4, "mapping", "future"),
+      (date(2026, 12, 1), date(2026, 12, 31), 0, "so far", "mapping"),
+    ],
+  )
+  def test_an_empty_statement_says_why(
+    self, period_start, period_end, unmapped, says, never
+  ):
+    """A period not begun has nothing booked in it yet; telling the reader
+    to check the mappings sends them after a fault that is not there. A
+    period under way may hold activity on unmapped accounts, so it says so."""
+    tip = empty_statement_tip(
+      "income_statement",
+      period_start,
+      period_end,
+      unmapped,
+      today=date(2026, 12, 8),
+    )
+
+    assert says in tip
+    assert never not in tip.lower()
 
   @pytest.mark.unit
   async def test_the_named_entity_reaches_the_read(self):
@@ -588,6 +619,27 @@ class TestFinancialStatementAnalysisToolExecute:
       )
     assert result["report_id"] == "rpt_xyz"
     mock_resolve.assert_not_called()
+
+  @pytest.mark.unit
+  async def test_a_report_the_graph_does_not_hold_is_an_error(self):
+    from robosystems.operations.roboledger.views.information_blocks import (
+      ReportNotFoundError,
+    )
+
+    tool = FinancialStatementAnalysisTool(_make_client("kg_abc"))
+    with (
+      patch(f"{MODULE}.is_shared_repository_or_subgraph", return_value=False),
+      patch(
+        f"{MODULE}.query_financial_statement",
+        new_callable=AsyncMock,
+        side_effect=ReportNotFoundError("No report 'rpt_nope' on graph kg_abc."),
+      ),
+    ):
+      result = await tool.execute(
+        {"statement_type": "balance_sheet", "report_id": "rpt_nope"}
+      )
+
+    assert result == {"error": "No report 'rpt_nope' on graph kg_abc."}
 
   @pytest.mark.unit
   async def test_invalid_statement_type(self):

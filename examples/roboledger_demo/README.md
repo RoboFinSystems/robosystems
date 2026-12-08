@@ -38,7 +38,7 @@ The `just demo-roboledger` recipe loads `.env.local` (via `UV_ENV_FILE`), so the
 |---|---|---|
 | **Accounts** | 27 | Clean chart of accounts (assets, liabilities, equity, revenue, expenses) |
 | **Agents** | 17 | 6 customers + 8 vendors + 2 employees + 1 government (IRS). Same shape a real QB sync produces. |
-| **Business Events** | ~250 | Typed event stream emulating data arriving from outside. The older history is posted directly: `invoice_issued` + `payment_received` pairs, `bill_received` + `bill_paid` pairs, `journal_entry_recorded` for opening balances, payroll, card purchases and settlements. From the last three closed months on, money in and out arrives as `bank_transaction` lines instead |
+| **Business Events** | ~290 | Typed event stream emulating data arriving from outside. The older history is posted directly: `invoice_issued` + `payment_received` pairs, `bill_received` + `bill_paid` pairs, `journal_entry_recorded` for member contributions, payroll, depreciation, prepaid amortization and settlements. From the last three closed months on, money in and out arrives as `bank_transaction` lines instead |
 | **Bank lines** | ~38 | The last three closed months' lines were classified, committed and posted by each month's close, which is what teaches every counterparty its account. The close target's lines (about ten) wait unclassified in the inbox, most carrying a learned suggestion |
 | **Discharge chains** | ~110 | A payment settles its invoice and a bill payment its bill, whether it arrived as a `payment_received` / `bill_paid` event or as a bank line |
 | **Mappings** | 27 | CoA → US GAAP reporting concept associations |
@@ -59,7 +59,7 @@ The demo emits the same typed vocabulary a QuickBooks sync produces, exercising 
 | `payment_received` | sales | Customer pays an invoice (DR cash, CR AR) | `invoice_issued` event_id |
 | `bill_received` | purchase | Vendor bill arrives (DR expense/asset, CR AP) | — |
 | `bill_paid` | purchase | Bill settled (DR AP, CR cash) | `bill_received` event_id |
-| `journal_entry_recorded` | adjustment | Opening balances, payroll, settlements not from external counterparties | — |
+| `journal_entry_recorded` | adjustment | Member contributions, payroll, the closed history's depreciation and prepaid amortization, settlements not from external counterparties | — |
 | `bank_transaction` | treasury | A line from the bank: a customer's payment, a bill's payment or a card purchase. Lands `captured`; classifying and committing it drafts the entry the close posts | the invoice or bill it settles, if any |
 
 ## The Company
@@ -70,6 +70,7 @@ The demo emits the same typed vocabulary a QuickBooks sync produces, exercising 
 - Key expenses: Payroll ($9,500/mo), rent ($2,500/mo), software ($450/mo), cloud hosting ($180/mo)
 - Fixed assets: Computer equipment ($4,800), office furniture ($1,500)
 - Prepaids: Insurance ($1,200/yr), software licenses ($300/yr), AWS prepay ($600/yr)
+- Equity: members' capital. The founding member contributed cash and the computer equipment, and added capital in month 3. The entity is created as an LLC, so the statements render members' equity; `--entity-type=corporation` or `--entity-type=partnership` loads the same books under that form into its own graph
 
 ## AI Close Workflow
 
@@ -137,12 +138,12 @@ Monthly transaction pattern:
 
 ## Schedules
 
-Schedules are anchored to month offsets from the demo start date, so they stay aligned with the rolling transaction window. Multiple insurance policies simulate year-over-year renewal:
+Schedules are anchored to month offsets from the demo start date, so they stay aligned with the rolling transaction window. Multiple insurance policies simulate year-over-year renewal. The start offset is the month of the first charge: depreciation starts the month after an asset is placed in service, a prepaid amortizes from the month it is bought. The loaded history books every schedule's charges through the last closed month, so each schedule's remaining balance matches its account:
 
 | Schedule | Start Offset | Life | Monthly | Entry |
 |---|---|---|---|---|
-| Computer Equipment Depreciation | month 0 | 36 mo | $133.33 | DR Depreciation Exp / CR Accum Depreciation |
-| Office Furniture Depreciation | month 2 | 60 mo | $25.00 | DR Depreciation Exp / CR Accum Depreciation |
+| Computer Equipment Depreciation | month 1 | 36 mo | $133.33 | DR Depreciation Exp / CR Accum Depreciation |
+| Office Furniture Depreciation | month 3 | 60 mo | $25.00 | DR Depreciation Exp / CR Accum Depreciation |
 | Business Insurance | month 2 | 12 mo | $100.00 | DR Business Insurance / CR Prepaid Insurance |
 | Business Insurance (Year 2 Renewal) | month 14 | 12 mo | $100.00 | DR Business Insurance / CR Prepaid Insurance |
 | Software Subscription | month 5 | 12 mo | $25.00 | DR Software Subscriptions / CR Prepaid Software |

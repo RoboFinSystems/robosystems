@@ -53,13 +53,13 @@ class TestEnvelopeHelpers:
       "isError": False,
     }
 
-  def test_to_tool_result_puts_freshness_beside_the_rows(self):
+  def test_to_tool_result_puts_freshness_ahead_of_the_rows(self):
     freshness = {"stale": True, "stale_since": "2026-10-01T09:00:00+00:00"}
     result = _to_tool_result(
       {"type": "text", "text": "[]", "graph_freshness": freshness}
     )
-    assert result["content"][0] == {"type": "text", "text": "[]"}
-    assert json.loads(result["content"][1]["text"]) == {"graph_freshness": freshness}
+    assert json.loads(result["content"][0]["text"]) == {"graph_freshness": freshness}
+    assert result["content"][1] == {"type": "text", "text": "[]"}
     assert result["isError"] is False
 
   def test_to_tool_result_serializes_non_text_result(self):
@@ -686,6 +686,100 @@ class TestStreamQueuedCall:
     assert finals[0]["result"]["isError"] is False
     manager.cancel_query.assert_not_awaited()
 
+  async def test_completed_query_answers_in_the_direct_shape(self):
+    """Under load the read is queued; it is still capped like the other
+    paths, and its result is still the rows as a JSON array."""
+    rows = [{"id": i} for i in range(3)]
+    manager = _make_queue_manager(
+      [{"status": QueryStatus.COMPLETED}],
+      result={
+        "status": "completed",
+        "data": {"data": rows, "columns": ["id"], "row_count": 3},
+        "execution_time": 0.1,
+      },
+    )
+    with (
+      patch.object(remote, "circuit_breaker", Mock()),
+      patch.object(remote, "_get_user_priority", Mock(return_value=5)),
+      patch.object(remote, "_QUEUE_POLL_SECONDS", 0),
+      patch.object(remote, "stale_graph_notice_for", AsyncMock(return_value=None)),
+      patch(
+        "robosystems.middleware.graph.query_queue.get_query_queue",
+        return_value=manager,
+      ),
+    ):
+      events = [
+        event
+        async for event in remote._stream_queued_call(
+          "kg123", _make_tool_call(), _make_user(), 8, None
+        )
+      ]
+
+    final = json.loads(events[-1]["data"])
+    assert final["result"] == {
+      "content": [{"type": "text", "text": json.dumps(rows, indent=2)}],
+      "isError": False,
+    }
+    submitted = manager.submit_query.await_args.kwargs["cypher"]
+    assert submitted == "MATCH (n) RETURN n LIMIT 1000"
+
+  async def test_completed_query_carries_the_graph_freshness(self):
+    notice = {"stale": True, "stale_since": "2026-10-01T09:00:00+00:00"}
+    manager = _make_queue_manager(
+      [{"status": QueryStatus.COMPLETED}],
+      result={"status": "completed", "data": {"data": [{"id": 1}]}},
+    )
+    with (
+      patch.object(remote, "circuit_breaker", Mock()),
+      patch.object(remote, "_get_user_priority", Mock(return_value=5)),
+      patch.object(remote, "_QUEUE_POLL_SECONDS", 0),
+      patch.object(remote, "stale_graph_notice_for", AsyncMock(return_value=notice)),
+      patch(
+        "robosystems.middleware.graph.query_queue.get_query_queue",
+        return_value=manager,
+      ),
+    ):
+      events = [
+        event
+        async for event in remote._stream_queued_call(
+          "kg123", _make_tool_call(), _make_user(), 8, None
+        )
+      ]
+
+    content = json.loads(events[-1]["data"])["result"]["content"]
+    assert json.loads(content[0]["text"]) == {"graph_freshness": notice}
+    assert json.loads(content[1]["text"]) == [{"id": 1}]
+
+  async def test_an_over_complex_query_is_refused_before_submission(self):
+    manager = _make_queue_manager([{"status": QueryStatus.COMPLETED}])
+    tool_call = _make_tool_call()
+    tool_call.arguments = {
+      "query": "MATCH (n) " + "WITH n " * 11 + "RETURN n",
+      "parameters": {},
+    }
+    breaker = Mock()
+    with (
+      patch.object(remote, "circuit_breaker", breaker),
+      patch.object(remote, "_get_user_priority", Mock(return_value=5)),
+      patch.object(remote, "_QUEUE_POLL_SECONDS", 0),
+      patch(
+        "robosystems.middleware.graph.query_queue.get_query_queue",
+        return_value=manager,
+      ),
+    ):
+      events = [
+        event
+        async for event in remote._stream_queued_call(
+          "kg123", tool_call, _make_user(), 8, None
+        )
+      ]
+
+    final = json.loads(events[-1]["data"])
+    assert final["result"]["isError"] is True
+    assert "too complex" in final["result"]["content"][0]["text"]
+    manager.submit_query.assert_not_awaited()
+    breaker.record_failure.assert_not_called()
+
   async def test_failed_query_is_tool_error(self):
     manager = _make_queue_manager(
       [{"status": QueryStatus.FAILED, "error": "syntax error"}]
@@ -784,6 +878,25 @@ class TestToolFailureClassification:
     result = _to_tool_result(aggregated)
     assert result["isError"] is True
     assert result["content"] == [{"type": "text", "text": "boom"}]
+
+  def test_notices_come_before_the_rows(self):
+    """A client that joins and clips the blocks keeps the notices."""
+    truncation = {"truncated": True, "row_cap": 1000, "row_count": 1000}
+    freshness = {"stale": True}
+    result = _to_tool_result(
+      {
+        "type": "text",
+        "text": "[]",
+        "truncation": truncation,
+        "graph_freshness": freshness,
+      }
+    )
+    texts = [json.loads(block["text"]) for block in result["content"]]
+    assert texts == [
+      {"truncation": truncation},
+      {"graph_freshness": freshness},
+      [],
+    ]
 
   def test_success_shapes_stay_not_error(self):
     for value in (

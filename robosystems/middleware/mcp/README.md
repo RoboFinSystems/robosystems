@@ -46,7 +46,11 @@ query shape — unbounded `LIMIT`, multiple `MATCH` clauses, `ORDER BY` counts,
 and similar. A score above 50 produces a warning; the validator's hard rejects
 are for syntax and write-operation violations, not for the score. Result size
 is bounded separately by `MCPDefaults` (1000 rows, 5 MB) to protect the model's
-context window.
+context window. `ResultBudget` in `client.py` applies both caps on every path
+that runs `read-graph-cypher` (direct, streamed, queued), and a cut is reported
+beside the rows (`QueryRows.truncation`; on the MCP route a
+`{"truncation": ...}` content block ahead of the rows), never as a row among
+them. The graph engine's own row limits join the same notice.
 
 ## Tools
 
@@ -202,6 +206,7 @@ delegates to `robosystems.operations.roboledger.{reads,commands}.*`.
 | `list-discharge-candidates` | `reads/ar_ap.list_discharge_candidates` |
 | `list-bank-accounts` | `reads/bank_accounts.list_bank_accounts` |
 | `list-reports` | `reads/reports.list_reports` |
+| `list-report-shares` | `reads/report_shares.list_report_shares` |
 | `list-entities` | `reads/entity.list_entities` / `get_entity` |
 | `list-industries` | `reads/industries.list_industries` |
 | `get-transaction` | `reads/transactions.get_transaction` |

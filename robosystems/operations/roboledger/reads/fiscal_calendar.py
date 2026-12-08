@@ -189,6 +189,8 @@ def build_fiscal_calendar_response(
     unreconciled_account_sample=(
       list(gate.unreconciled_account_sample) if gate else []
     ),
+    schedule_mismatch_count=gate.schedule_mismatch_count if gate else 0,
+    schedule_mismatch_sample=list(gate.schedule_mismatch_sample) if gate else [],
     unmapped_account_count=gate.unmapped_account_count if gate else 0,
     unmapped_account_sample=list(gate.unmapped_account_sample) if gate else [],
     group_open_entities=list(gate.group_open_entities) if gate else [],

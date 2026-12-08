@@ -2,6 +2,7 @@
 result helpers the MCP routes share."""
 
 import asyncio
+import contextlib
 import json
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -47,6 +48,25 @@ def tool_error_kind(result: Any) -> str | None:
     return None
   kind = result.get("error_kind")
   return kind if isinstance(kind, str) else "backend"
+
+
+def cypher_rows_result(
+  rows: Any,
+  truncation: dict[str, Any] | None = None,
+  graph_freshness: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+  """``read-graph-cypher``'s result on every execution path.
+
+  The rows are a JSON array whether the call ran directly, streamed or
+  queued. A truncation notice and the graph's freshness travel beside the
+  rows, each as its own block, and only when they apply.
+  """
+  result: dict[str, Any] = {"type": "text", "text": json.dumps(rows, indent=2)}
+  if truncation:
+    result["truncation"] = truncation
+  if graph_freshness:
+    result["graph_freshness"] = graph_freshness
+  return result
 
 
 async def validate_mcp_access(
@@ -377,21 +397,22 @@ class MCPHandler:
           timeout=tool_timeout,
           tool_timeout=instance_timeout,  # Pass instance timeout to the tool
         )
+        # Read before masking, which copies the rows into a plain list.
+        truncation = getattr(results, "truncation", None)
         results = mask_tax_ids_for_graph(self.graph_id, results)
-        text = json.dumps(results, indent=2)
         # Tools report a refusal (closed period, not found, bad arguments)
         # as a dict with an `error` code. It is a failed call for the client,
         # but the caller's, not the backend's, so the breaker ignores it.
         if isinstance(results, dict) and results.get("error"):
-          return tool_error_result(text, "constraint")
-        # Cypher returns rows, so its freshness travels beside them.
-        if (
-          name == "read-graph-cypher"
-          and self.mcp_tools is not None
-          and (notice := await self.mcp_tools.stale_graph_notice(name))
-        ):
-          return {"type": "text", "text": text, "graph_freshness": notice}
-        return {"type": "text", "text": text}
+          return tool_error_result(json.dumps(results, indent=2), "constraint")
+        if name == "read-graph-cypher":
+          freshness = (
+            await self.mcp_tools.stale_graph_notice(name)
+            if self.mcp_tools is not None
+            else None
+          )
+          return cypher_rows_result(results, truncation, freshness)
+        return {"type": "text", "text": json.dumps(results, indent=2)}
 
     except TimeoutError:
       error_msg = f"Tool '{name}' timed out after {tool_timeout} seconds"
@@ -426,17 +447,57 @@ class MCPHandler:
   async def execute_query_streaming(
     self, query: str, parameters: dict[str, Any] | None = None, chunk_size: int = 1000
   ):
-    """Execute a read query with streaming support, under the same guards as
-    the direct ``read-graph-cypher`` path."""
+    """Execute a read query with streaming support, under the same guards and
+    caps as the direct ``read-graph-cypher`` path.
+
+    Yields the backend's chunks with the row cap and size limit applied, then,
+    when either applies, a last ``{"notices": {...}}`` item carrying the
+    truncation notice and the graph's freshness that the direct path returns
+    beside its rows.
+    """
     self._ensure_not_closed()
     await self._ensure_initialized()
 
     from robosystems.middleware.mcp.tools.cypher_tool import assert_read_only_cypher
 
     assert_read_only_cypher(query, self.graph_id)
+    budget = None
     if self.graph_client is not None:
-      query = self.graph_client.prepare_read_query(query)
+      prepared = self.graph_client.prepare_read_query(query)
+      budget = self.graph_client.result_budget(query, prepared)
+      query = prepared
 
+    async with contextlib.aclosing(
+      self._query_chunks(query, parameters, chunk_size)
+    ) as chunks:
+      async for chunk in chunks:
+        if budget is None or not isinstance(chunk, dict) or chunk.get("error"):
+          yield chunk
+          continue
+        rows = budget.take(chunk.get("data") or [])
+        # Cuts made before the rows got here: the engine's streaming row
+        # limit, or the tool's own caps on the non-streaming fallback.
+        if chunk.get("truncated"):
+          budget.record_engine_cut(chunk.get("total_rows_sent") or budget.row_count)
+        budget.absorb(chunk.get("truncation"))
+        yield {**chunk, "data": rows}
+        if budget.exhausted:
+          break
+
+    notices: dict[str, Any] = {}
+    if budget is not None and (truncation := budget.notice()):
+      notices["truncation"] = truncation
+    if self.mcp_tools is not None and (
+      freshness := await self.mcp_tools.stale_graph_notice("read-graph-cypher")
+    ):
+      notices["graph_freshness"] = freshness
+    if notices:
+      yield {"notices": notices}
+
+  async def _query_chunks(
+    self, query: str, parameters: dict[str, Any] | None, chunk_size: int
+  ):
+    """The backend's result chunks for an already prepared read query."""
     if hasattr(self.repository, "execute_query_streaming"):
       async for chunk in self.repository.execute_query_streaming(
         query, parameters or {}, chunk_size=chunk_size
@@ -474,6 +535,7 @@ class MCPHandler:
         yield {
           "data": chunk_data,
           "columns": columns,
+          "truncation": getattr(results, "truncation", None),
         }
       except Exception as e:
         logger.error(f"Error in streaming fallback: {e}", exc_info=True)

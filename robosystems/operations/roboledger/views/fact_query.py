@@ -418,6 +418,7 @@ async def query_fact_grid(
     "        p.start_date as period_start,\n"
     "        p.end_date as period_end,\n"
     "        p.duration_type as duration_type,\n"
+    "        p.period_type as period_type,\n"
     "        f.numeric_value as value,\n"
     "        f.value as raw_value,\n"
     "        f.decimals as decimals,\n"
@@ -451,6 +452,10 @@ async def query_fact_grid(
     raise FactGridTooBroadError
   for row in results:
     row["value"] = fact_number(row.pop("raw_value", None), row.get("value"))
+    # An instant has no start, whatever its Period node carries; a start
+    # would also split one balance into two facts at the dedup.
+    if row.get("period_type") == "instant":
+      row["period_start"] = None
 
   standing = None
   fact_ids = [row["fact_id"] for row in results if row.get("fact_id")]

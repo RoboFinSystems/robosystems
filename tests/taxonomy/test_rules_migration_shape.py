@@ -260,6 +260,33 @@ class TestRuleVariableKeyCase:
     )
     assert emitted == [{"variable_name": "Assets", "variable_qname": "rs-gaap:Assets"}]
 
+  def test_fallback_value_is_written_only_when_declared(self) -> None:
+    """compute-metrics reads ``fallback_value`` off the stored variable; a
+    variable without one keeps its two keys."""
+    from robosystems.operations.taxonomy_block.library_creator import (
+      rule_variables_json,
+    )
+    from robosystems.taxonomy.model import RuleVariableSpec
+
+    emitted = rule_variables_json(
+      [
+        RuleVariableSpec(variable_name="Assets", variable_qname="rs-gaap:Assets"),
+        RuleVariableSpec(
+          variable_name="Inventory",
+          variable_qname="rs-gaap:InventoryNet",
+          fallback_value=0.0,
+        ),
+      ]
+    )
+    assert emitted == [
+      {"variable_name": "Assets", "variable_qname": "rs-gaap:Assets"},
+      {
+        "variable_name": "Inventory",
+        "variable_qname": "rs-gaap:InventoryNet",
+        "fallback_value": 0.0,
+      },
+    ]
+
   def test_repair_migration_targets_the_wire_spelling(self) -> None:
     """0031 must key its ``WHERE`` on the camelCase spelling and write the
     snake_case one — inverted, it would re-break every rule it touches."""

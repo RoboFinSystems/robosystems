@@ -600,6 +600,32 @@ class TestQueryFactGrid:
     assert "p.start_date as period_start" in query
     assert "p.end_date as period_end" in query
     assert "p.duration_type as duration_type" in query
+    assert "p.period_type as period_type" in query
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_an_instant_has_no_start_and_reads_once(self, mock_repository):
+    """A ledger's instant Period can carry a start date, so one balance came
+    back as two facts, one of them with a start it does not have."""
+    balance = {
+      "element_id": "rs-gaap:Cash",
+      "element_name": "Cash",
+      "period_end": "2026-03-31",
+      "period_type": "instant",
+      "value": 100.0,
+      "unit": "USD",
+      "entity_ticker": "CASC",
+    }
+    mock_repository.execute_query.return_value = [
+      {**balance, "period_start": "2026-03-01"},
+      {**balance, "period_start": None},
+    ]
+    with patch(PATCH_REPO, return_value=mock_repository):
+      result, _ = await query_fact_grid(MOCK_GRAPH_ID, elements=["rs-gaap:Cash"])
+
+    assert len(result) == 1
+    assert result[0]["period_start"] is None
+    assert result[0]["period_type"] == "instant"
 
 
 class TestDeduplicateFactRows:

@@ -51,7 +51,7 @@ When `just demo-roboledger` finishes (a few minutes), the tenant has:
 - A new entity (or one provisioned into an existing graph) modeling **Cascade Advisory Group LLC**, a 3–5 person boutique consulting firm
 - **16 months** of business data on a rolling window ending at the current month, so the demo always covers "recent history" regardless of when you run it
 - A clean 27-account Chart of Accounts, fully mapped to rs-gaap
-- ~250 typed business events (`invoice_issued`, `payment_received`, `bill_received`, `bill_paid`, `journal_entry_recorded` and, from the last three closed months on, `bank_transaction`) emulating data arriving via the same HTTP API a real adapter uses
+- ~290 typed business events (`invoice_issued`, `payment_received`, `bill_received`, `bill_paid`, `journal_entry_recorded` and, from the last three closed months on, `bank_transaction`) emulating data arriving via the same HTTP API a real adapter uses
 - ~132 discharge chains linking payments to their originating invoices/bills (REA duality)
 - A fiscal calendar closed through the month before last, with the last completed month queued — **one period to close**, once its bank lines in the inbox are worked
 - 6 schedules: 2 depreciation, 4 prepaid amortization, staggered across the window
@@ -103,13 +103,13 @@ To load the demo into an existing graph (e.g. on a user / graph you've already p
 just demo-roboledger <graph_id>
 ```
 
-To give the entity another legal form — which picks the equity-form Reporting Style the statements render with — pass `--entity-type` (with `=`):
+Cascade is an LLC, so its statements render members' equity. To load the same books under another legal form — which picks the equity-form Reporting Style the statements render with — pass `--entity-type` (with `=`):
 
 ```bash
-just demo-roboledger --entity-type=llc   # corporation (default) | partnership | llc
+just demo-roboledger --entity-type=corporation   # llc (default) | corporation | partnership
 ```
 
-Each form gets its own slot in `.local/config.json`, so it builds a separate graph rather than overwriting the corporation one.
+Each other form gets its own slot in `.local/config.json`, so it builds a separate graph rather than overwriting the LLC one. The legal form is fixed when the graph is created, so a run stops if the slot's graph was made under another form.
 
 To validate the data without writing anything:
 
@@ -135,7 +135,7 @@ just demo-roboledger --ai
 |---|---|---|
 | **Chart of Accounts** | 27 | Clean asset / liability / equity / revenue / expense breakdown with realistic small-business categories |
 | **Agents** | 17 | 6 customers + 8 vendors + 2 employees + 1 government (IRS). Same shape a real QB sync produces. |
-| **Business events** | ~250 | Typed event stream. The older history is posted directly: invoice/payment pairs, bill/payment pairs, opening-balance, payroll and card-purchase journal entries. From the last three closed months on, money in and out arrives as `bank_transaction` lines, the way a bank feed delivers it: those months' lines were classified, committed and posted by each month's close, and the close target's wait unclassified in the inbox. |
+| **Business events** | ~290 | Typed event stream. The older history is posted directly: invoice/payment pairs, bill/payment pairs, member-contribution, payroll, depreciation and prepaid-amortization journal entries. From the last three closed months on, money in and out arrives as `bank_transaction` lines, the way a bank feed delivers it: those months' lines were classified, committed and posted by each month's close, and the close target's wait unclassified in the inbox. |
 | **Discharge chains** | ~132 | `payment_received → invoice_issued` and `bill_paid → bill_received` links — the REA duality that drives open-AR / open-AP aging |
 | **CoA → rs-gaap mappings** | 27 | 100% coverage. 24 are renderable under the active Reporting Style; 3 PP&E-gross targets are unreachable — see [The Mapping View](#the-mapping-view) |
 | **Fiscal calendar** | 1 | `closed_through = month_before_last`, `close_target = last_completed_month` |
@@ -162,6 +162,7 @@ The demo emulates **Cascade Advisory Group LLC**, a 3–5 person boutique manage
 | **Key expenses** | Payroll ($9,500/mo), rent ($2,500/mo), software ($450/mo), cloud hosting ($180/mo), professional services |
 | **Fixed assets** | $4,800 computer equipment + $1,500 office furniture (driving depreciation schedules) |
 | **Prepaids** | $1,200/yr insurance + $300/yr software + $600/yr AWS prepay (driving amortization schedules) |
+| **Equity** | Members' capital: the founding contribution (cash and the computer equipment) and one later contribution |
 
 The 16-month rolling window means the demo is always *running* a business — you're never in "future data" or "ancient history." That matches how real customers experience the product.
 
@@ -349,7 +350,7 @@ The demo creates 6 schedules to show RoboLedger's recurring-entry surface:
 | Software Subscription | Prepaid amortization | $300 annual license, 12 months | $25.00 |
 | Cloud Hosting (AWS Savings Plan) | Prepaid amortization | $600 annual commitment, 12 months | $50.00 |
 
-The start offsets and useful lives are staggered on purpose, so the set covers every case: schedules that straddle the `closed_through` boundary, a year-one policy that has already run out before it, and the year-two renewal that starts after it. That mix is what makes the first close draw only the months a real bookkeeper would still owe.
+The history the demo loads already carries every schedule's run-off through the last closed month, so each schedule's remaining balance matches its account in the ledger; from the close target on, the schedules supply the entries. Depreciation starts the month after an asset is placed in service, and a prepaid amortizes from the month it is bought. The start offsets and useful lives are staggered on purpose, so the set covers every case: schedules that straddle the `closed_through` boundary, a year-one policy that has already run out before it, and the year-two renewal that starts after it. That mix is what makes the first close draw only the months a real bookkeeper would still owe.
 
 Schedules generate **schedule facts** for each period in their window. Facts before `closed_through` are flagged `historical` (already baked into the closed-period opening balances). Facts at or after the close target are flagged `in_scope` — they're the obligations the close workflow proposes to materialize as actual entries.
 
@@ -453,7 +454,7 @@ On your own stack, `just demo-roboledger` always runs the demo's `_reset.py` fir
 
 The demo's content lives in `examples/roboledger_demo/`:
 
-- `data.py` — the event generators (about 230 transactions, which load as about 250 events) and the six schedule definitions (`SCHEDULES`). Modify to change the business shape, transaction patterns, monthly volumes, or vendor / customer lists.
+- `data.py` — the event generators (about 270 transactions, which load as about 290 events) and the six schedule definitions (`SCHEDULES`). Modify to change the business shape, transaction patterns, monthly volumes, or vendor / customer lists.
 - `mappings.py` — the CoA → rs-gaap mapping table. Change targets to demo different statement compositions.
 - `policies.py` — the four policy documents loaded as searchable content.
 - `agents.py` — the 17 parties (customers, vendors, employees, government).

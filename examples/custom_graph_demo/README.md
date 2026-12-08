@@ -35,7 +35,7 @@ When you run `just demo-custom-graph`, it automatically:
 1. **Sets up credentials** (`setup_credentials.py`) - Creates a user account and API key (or reuses existing)
 2. **Creates graph** (`create_graph.py`) - Initializes a new graph database with custom schema from `schema.json`
 3. **Generates data** (`generate_data.py`) - Creates 60 people, 8 companies, and 6 projects with relationships
-4. **Uploads & ingests** (`upload_ingest.py`) - Uploads to S3, stages, validates, and materializes into the graph
+4. **Uploads & ingests** (`upload_ingest.py`) - Deletes the files an earlier run uploaded, then uploads to S3, stages, validates, and materializes into the graph, so a rerun replaces the data rather than doubling it
 5. **Runs queries** (`query_graph.py`) - Executes all preset queries to demonstrate capabilities (skipped with `--skip-queries`)
 6. **Indexes documents** (`upload_documents.py`) - Uploads the markdown files in `documents/` to the graph's OpenSearch index and runs sample searches (skipped when `documents/` has no `.md` files)
 7. **Builds a memory subgraph** (`memory_subgraph.py`) - Creates a `knowledge` subgraph with structured memory (Concept / Observation / Session nodes) and exercises semantic memory (`remember` / `recall`) on the parent graph

@@ -72,6 +72,31 @@ def test_structure_update_patch_cap_matches_canonical_vocabulary() -> None:
   assert literal_values == set(CONCEPT_ARRANGEMENT_VALUES)
 
 
+def test_element_request_rejects_an_item_type_outside_the_vocabulary() -> None:
+  """XBRL spellings are not the element vocabulary: stored verbatim, the
+  graph and the export would read them differently."""
+  from robosystems.models.api.taxonomy_block import TaxonomyBlockElementRequest
+
+  for spelling in ("textBlock", "percentItemType", "per_share"):
+    with pytest.raises(ValidationError):
+      TaxonomyBlockElementRequest(
+        qname="acme:X",
+        name="X",
+        item_type=spelling,  # pyright: ignore[reportArgumentType]
+      )
+
+
+def test_element_item_type_literal_matches_canonical_vocabulary() -> None:
+  from robosystems.models.api.taxonomy_block import TaxonomyBlockElementRequest
+  from robosystems.models.extensions.element import ELEMENT_ITEM_TYPE_VALUES
+
+  annotation = TaxonomyBlockElementRequest.model_fields["item_type"].annotation
+  literal_values: set[str] = set()
+  for arg in get_args(annotation):
+    literal_values.update(get_args(arg))
+  assert literal_values == set(ELEMENT_ITEM_TYPE_VALUES)
+
+
 def test_create_request_rejects_missing_parent() -> None:
   """Pydantic-level validator enforces parent_taxonomy_id for extensions."""
   with pytest.raises(ValidationError) as exc:

@@ -125,20 +125,27 @@ def _rule_id(standard: str, local_id: str) -> str:
 # column.
 RULE_VARIABLE_NAME_KEY = "variable_name"
 RULE_VARIABLE_QNAME_KEY = "variable_qname"
+RULE_VARIABLE_FALLBACK_KEY = "fallback_value"
 
 
-def rule_variables_json(variables: Iterable[RuleVariableSpec]) -> list[dict[str, str]]:
+def rule_variables_json(
+  variables: Iterable[RuleVariableSpec],
+) -> list[dict[str, str | float]]:
   """Serialize a rule's variables for the ``rules.rule_variables`` JSONB column.
 
-  Every writer of the column must go through here.
+  Every writer of the column must go through here. ``fallback_value`` is
+  written only when set, so a variable without one keeps its two keys.
   """
-  return [
-    {
+  rows: list[dict[str, str | float]] = []
+  for v in variables:
+    row: dict[str, str | float] = {
       RULE_VARIABLE_NAME_KEY: v.variable_name,
       RULE_VARIABLE_QNAME_KEY: v.variable_qname,
     }
-    for v in variables
-  ]
+    if v.fallback_value is not None:
+      row[RULE_VARIABLE_FALLBACK_KEY] = v.fallback_value
+    rows.append(row)
+  return rows
 
 
 def _default_role_uri(package: TaxonomyPackage) -> str:

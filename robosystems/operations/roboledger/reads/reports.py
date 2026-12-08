@@ -76,6 +76,7 @@ from robosystems.operations.roboledger.reports.fact_grid import (
 from robosystems.operations.roboledger.reports.facts import (
   FactGrid,
   FactRow,
+  without_float_noise,
 )
 from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec as FactPeriodSpec,
@@ -279,6 +280,8 @@ def build_periods(
   period_end: date | None,
   comparative: bool,
   periods_json: list | None = None,
+  *,
+  fiscal_year_start_month: int = 1,
 ) -> list[FactPeriodSpec]:
   """Build period specs from request data.
 
@@ -304,7 +307,9 @@ def build_periods(
 
   specs = [FactPeriodSpec(start=period_start, end=period_end, label="Current")]
   if comparative:
-    prior_start, prior_end = _compute_prior_period(period_start, period_end)
+    prior_start, prior_end = _compute_prior_period(
+      period_start, period_end, fiscal_year_start_month=fiscal_year_start_month
+    )
     specs.append(FactPeriodSpec(start=prior_start, end=prior_end, label="Prior"))
   return specs
 
@@ -1312,6 +1317,7 @@ def get_statement(
     report_def.period_end,
     report_def.comparative,
     report_def.periods,
+    fiscal_year_start_month=get_fiscal_year_start_month(session),
   )
 
   if not periods:
@@ -1510,9 +1516,14 @@ def resolve_reporting_window(
   return start, end
 
 
-def build_current_and_prior_periods(start: date, end: date) -> list[FactPeriodSpec]:
-  """Return [current, prior] period specs of matching duration."""
-  prior_start, prior_end = _compute_prior_period(start, end)
+def build_current_and_prior_periods(
+  start: date, end: date, *, fiscal_year_start_month: int = 1
+) -> list[FactPeriodSpec]:
+  """Return [current, prior] period specs; the prior is the one
+  ``_compute_prior_period`` names under the graph's fiscal year."""
+  prior_start, prior_end = _compute_prior_period(
+    start, end, fiscal_year_start_month=fiscal_year_start_month
+  )
   return [
     FactPeriodSpec(start=start, end=end, label="Current"),
     FactPeriodSpec(start=prior_start, end=prior_end, label="Prior"),
@@ -1701,7 +1712,9 @@ def _add_into(base: FactGrid, other: FactGrid) -> None:
       shared[_row_key(row)] = row
     else:
       target.values = [
-        (a or 0.0) + (b or 0.0) if a is not None or b is not None else None
+        without_float_noise((a or 0.0) + (b or 0.0))
+        if a is not None or b is not None
+        else None
         for a, b in zip(target.values, row.values, strict=False)
       ]
 
@@ -1710,14 +1723,17 @@ def _add_into(base: FactGrid, other: FactGrid) -> None:
 class _WorksheetEntity:
   member: GroupMember
   name: str
+  # The entity's stored ``consolidation_method``; the parent's is ``none``.
   method: str
   ownership_pct: float | None
+  is_parent: bool = False
 
   @property
   def kind(self) -> Literal["adjustments", "member", "not_summed"]:
     if self.member.role == "consolidation":
       return "adjustments"
-    return "member" if self.method == "full" else "not_summed"
+    # The parent is in the sum by being the parent, whatever its record says.
+    return "member" if self.is_parent or self.method == "full" else "not_summed"
 
 
 def _worksheet_entities(session: Session, parent_id: str) -> list[_WorksheetEntity]:
@@ -1746,8 +1762,9 @@ def _worksheet_entities(session: Session, parent_id: str) -> list[_WorksheetEnti
         None if row.id == parent_id else row.left_on,
       ),
       name=str(row.name),
-      method="full" if row.id == parent_id else str(row.consolidation_method),
+      method=str(row.consolidation_method),
       ownership_pct=float(row.ownership_pct) if row.ownership_pct is not None else None,
+      is_parent=row.id == parent_id,
     )
     for row in rows
   ]
@@ -1783,7 +1800,11 @@ def get_consolidation_worksheet(
   Raises ``CoaMappingNotFoundError`` when no summed entity is mapped."""
   parent_id = resolve_entity_id(session, None)
   reporting_style_id = load_entity_reporting_style(session, parent_id)
-  periods = build_current_and_prior_periods(period_start, period_end)
+  periods = build_current_and_prior_periods(
+    period_start,
+    period_end,
+    fiscal_year_start_month=get_fiscal_year_start_month(session),
+  )
 
   # Each list holds (column, grid), already in worksheet order.
   summed_columns: list[tuple[WorksheetColumn, FactGrid]] = []
@@ -2246,7 +2267,11 @@ def get_live_financial_statement(
     reporting_style_id = load_entity_reporting_style(session, entity_id)
   if scope != "entity" and not is_group_parent(session, entity_id):
     raise CombinedViewOnParentOnlyError(entity_id)
-  periods = build_current_and_prior_periods(period_start, period_end)
+  periods = build_current_and_prior_periods(
+    period_start,
+    period_end,
+    fiscal_year_start_month=get_fiscal_year_start_month(session),
+  )
   by_member = dimension is not None and dimension.member_id is None
   columns: list[StatementDimensionColumn] = []
   differences: list[str] = []

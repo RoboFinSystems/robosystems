@@ -466,6 +466,7 @@ def _extract_rules(graph: Graph) -> list[RuleSpec]:
   variables_pred = URIRef(f"{RS_NS}ruleVariables")
   variable_name_pred = URIRef(f"{RS_NS}variableName")
   variable_qname_pred = URIRef(f"{RS_NS}variableQname")
+  variable_fallback_pred = URIRef(f"{RS_NS}variableFallbackValue")
   message_pred = URIRef(f"{RS_NS}ruleMessage")
   severity_pred = URIRef(f"{RS_NS}ruleSeverity")
   origin_pred = URIRef(f"{RS_NS}ruleOrigin")
@@ -510,10 +511,12 @@ def _extract_rules(graph: Graph) -> list[RuleSpec]:
           qname_vals = list(graph.objects(item, variable_qname_pred))
           if not name_vals or not qname_vals:
             continue
+          fallback_vals = list(graph.objects(item, variable_fallback_pred))
           variable_specs.append(
             RuleVariableSpec(
               variable_name=str(name_vals[0]),
               variable_qname=str(qname_vals[0]),
+              fallback_value=float(str(fallback_vals[0])) if fallback_vals else None,
             )
           )
 

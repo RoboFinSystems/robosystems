@@ -42,8 +42,8 @@ GROUP = Group(
       monthly_revenue=2_140_000,
       revenue_memo="Café sales",
       expenses=(
-        ("Café rent", 520_000),
-        ("Barista wages", 880_000),
+        ("Café rent", 520_000, "6100"),
+        ("Barista wages", 880_000, "6000"),
       ),
       management_fee_bps=300,
       note_from_parent=500_000,
@@ -67,8 +67,8 @@ GROUP = Group(
       monthly_revenue=1_960_000,
       revenue_memo="Harbor café sales",
       expenses=(
-        ("Harbor café rent", 610_000),
-        ("Barista wages", 790_000),
+        ("Harbor café rent", 610_000, "6100"),
+        ("Barista wages", 790_000, "6000"),
       ),
       management_fee_bps=300,
       distribution=150_000,
@@ -89,8 +89,8 @@ GROUP = Group(
       monthly_revenue=860_000,
       revenue_memo="Kiosk sales",
       expenses=(
-        ("Kiosk stall fee", 240_000),
-        ("Kiosk wages", 350_000),
+        ("Kiosk stall fee", 240_000, "6100"),
+        ("Kiosk wages", 350_000, "6000"),
       ),
       management_fee_bps=0,
       distribution=120_000,
@@ -111,8 +111,8 @@ GROUP = Group(
       monthly_revenue=1_450_000,
       revenue_memo="Northside café sales",
       expenses=(
-        ("Northside café rent", 380_000),
-        ("Barista wages", 620_000),
+        ("Northside café rent", 380_000, "6100"),
+        ("Barista wages", 620_000, "6000"),
       ),
       management_fee_bps=300,
       distribution=150_000,

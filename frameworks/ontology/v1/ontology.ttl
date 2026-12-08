@@ -692,7 +692,7 @@ rs:targetRef a rdf:Property ;
 
 rs:ruleVariables a rdf:Property ;
   rdfs:label "rule variables" ;
-  rdfs:comment "The rule's variables, in order: each a node carrying rs:variableName and rs:variableQname." .
+  rdfs:comment "The rule's variables, in order: each a node carrying rs:variableName and rs:variableQname, and optionally rs:variableFallbackValue." .
 
 rs:variableName a rdf:Property ;
   rdfs:label "variable name" ;
@@ -703,6 +703,11 @@ rs:variableQname a rdf:Property ;
   rdfs:label "variable QName" ;
   rdfs:comment "The concept a rule variable stands for." ;
   rdfs:range xsd:string .
+
+rs:variableFallbackValue a rdf:Property ;
+  rdfs:label "variable fallback value" ;
+  rdfs:comment "The value a rule variable takes when no fact binds it, as XBRL formula's fallbackValue: 0 for an operand that is often simply absent, such as inventory in a quick ratio. A variable without one leaves the rule unevaluated when its fact is missing." ;
+  rdfs:range xsd:decimal .
 
 # Chart templates: a stencil chart of accounts and its mapping onto a
 # reporting framework. Not framework packages; they use the same vocabulary.
