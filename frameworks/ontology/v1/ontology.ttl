@@ -523,6 +523,11 @@ rs:deprecated a rdf:Property ;
   rdfs:comment "True when the element is kept for existing data and should not be used for new facts." ;
   rdfs:domain rs:Element ; rdfs:range xsd:boolean .
 
+rs:undeclared a rdf:Property ;
+  rdfs:label "undeclared" ;
+  rdfs:comment "True when a filing names the element as a dimension member but its taxonomy declares no such concept: the element is kept with only its qname, so its facts can still be read by that member. Never set on an element the taxonomy gives." ;
+  rdfs:domain rs:Element ; rdfs:range xsd:boolean .
+
 rs:replacedBy a rdf:Property ;
   rdfs:label "replaced by" ;
   rdfs:comment "The element to use in place of a deprecated one." ;
