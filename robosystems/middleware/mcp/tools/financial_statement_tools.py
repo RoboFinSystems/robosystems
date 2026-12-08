@@ -315,30 +315,38 @@ Facts with element qnames, names, classifications, and values aligned with `peri
         fact.pop("sources", None)
     if not result["facts"]:
       result["tip"] = empty_statement_tip(
-        statement_type, end, result.get("unmapped_count") or 0
+        statement_type, start, end, result.get("unmapped_count") or 0
       )
     return result
 
 
 def empty_statement_tip(
   statement_type: str,
+  period_start: date | None,
   period_end: date | None,
   unmapped_count: int,
   *,
   today: date | None = None,
 ) -> str:
-  """Why a live statement came back with no lines: a window not reached yet,
+  """Why a live statement came back with no lines: a window not begun yet,
   accounts with activity but no mapping, or a window with nothing booked."""
-  if period_end is not None and period_end > (today or date.today()):
+  today = today or date.today()
+  if period_start is not None and period_start > today:
     return (
-      f"No {statement_type} lines: the period ends {period_end.isoformat()}, "
-      "which is in the future, so nothing has been booked in it yet."
+      f"No {statement_type} lines: the period starts "
+      f"{period_start.isoformat()} and has not begun, so nothing has been "
+      "booked in it yet."
     )
   if unmapped_count:
     return (
       f"No facts found for {statement_type}: either nothing was booked in "
       f"this period, or it sits on the {unmapped_count} account(s) with no "
       "CoA→GAAP mapping, which no statement reads."
+    )
+  if period_end is not None and period_end > today:
+    return (
+      f"No activity so far in this period, which runs to "
+      f"{period_end.isoformat()}, so the {statement_type} has no lines yet."
     )
   return f"No activity in this period, so the {statement_type} has no lines."
 
