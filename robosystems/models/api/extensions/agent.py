@@ -299,7 +299,7 @@ class TransactionSummary(BaseModel):
   id: str
   type: str
   date: str
-  amount: int
+  amount: float = Field(..., description="Amount in dollars of `currency`.")
   currency: str
   status: str
   description: str | None = None
@@ -309,7 +309,10 @@ class TransactionSummary(BaseModel):
 class AgentActivityResponse(BaseModel):
   agent: LedgerAgentResponse
   entity_id: str | None = None
-  recent_events: list
+  recent_events: list = Field(
+    ...,
+    description="Event-block envelopes; each `amount` is in cents of `currency`.",
+  )
   recent_transactions: list[TransactionSummary]
   event_count: int
   transaction_count: int
