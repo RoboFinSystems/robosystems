@@ -118,6 +118,45 @@ uv run query_examples.py --all
 
 ## Available Preset Queries
 
+`just demo-sec-query --list` prints the presets, `--preset <name>` runs one, and
+`--all` runs them all. There are 15 graph presets:
+
+| Preset | What it returns |
+| --- | --- |
+| `summary` | Overview of node and relationship counts in SEC repository |
+| `entities` | List public companies with their basic information |
+| `recent_reports` | Most recent SEC filings by entity |
+| `report_types` | Count of reports by form type (10-K, 10-Q, etc.) |
+| `financial_facts` | Sample of financial facts and their metadata |
+| `fact_dimensions` | Explore dimensional qualifiers on facts |
+| `fact_periods` | Facts grouped by time periods |
+| `elements` | Most commonly used XBRL elements in reports |
+| `report_structure` | Count of facts per report |
+| `entity_overview` | Summary of entities and their report counts |
+| `fact_aspects` | Facts with all their aspects (Element, Period, Unit, Dimensions) |
+| `fact_with_dimensions` | Facts with dimensional qualifiers showing complete context |
+| `taxonomy_structures` | Report taxonomy structures (Balance Sheet, Income Statement, etc.) |
+| `element_hierarchy` | Element parent-child relationships within taxonomy structures |
+| `report_taxonomy_detail` | Complete report taxonomy structure with element associations |
+
+and 10 document-search presets, which search filing text
+rather than the graph:
+
+| Preset | What it returns |
+| --- | --- |
+| `risk_factors` | Search for risk factor disclosures across all entities |
+| `ai_strategy` | Find mentions of AI and machine learning strategy |
+| `revenue_recognition` | Search for revenue recognition policy disclosures |
+| `cybersecurity` | Find cybersecurity risk and incident disclosures |
+| `goodwill_impairment` | Search for goodwill and impairment discussions |
+| `segment_reporting` | Find operating segment descriptions and breakdowns |
+| `mda_overview` | Management discussion and analysis highlights (10-K Item 7) |
+| `mda_quarterly` | Quarterly MD&A highlights (10-Q Item 2) |
+| `supply_chain` | Search for supply chain and sourcing disclosures |
+| `tariff_trade` | Search for tariff, trade policy, and geopolitical risk mentions (10-K) |
+
+The Cypher behind the first five graph presets:
+
 ### Summary
 Overview of node and relationship counts in the SEC repository.
 
@@ -186,6 +225,10 @@ RETURN
 LIMIT 20
 ```
 
+## Custom Queries
+
+These two are not presets: run them, or your own, with `--query`.
+
 ### Balance Sheet
 View a company's balance sheet line items.
 
@@ -222,7 +265,7 @@ RETURN
 ORDER BY r.report_date DESC, el.qname
 ```
 
-## Custom Queries
+### Run Your Own
 
 Run your own Cypher queries against the SEC data:
 
