@@ -1,0 +1,156 @@
+"""Money reads carry the ledger's precision: whole cents, never float noise.
+
+Dollars summed or subtracted as floats drift off the cent (0.1 + 0.2 is
+0.30000000000000004), and the drift reached readers as 44686.70999999999.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from robosystems.operations.roboledger.reads.reports import _add_into
+from robosystems.operations.roboledger.reads.taxonomies import (
+  get_mapped_trial_balance,
+)
+from robosystems.operations.roboledger.reads.trial_balance import get_trial_balance
+from robosystems.operations.roboledger.reports.facts import (
+  FactGrid,
+  FactRow,
+  _Balance,
+  _HierarchyNode,
+)
+from robosystems.operations.roboledger.reports.structure import _build_rows
+
+pytestmark = pytest.mark.unit
+
+
+def _account(code: str, debits: int, credits: int) -> SimpleNamespace:
+  return SimpleNamespace(
+    id=f"elem_{code}",
+    code=code,
+    name=code,
+    trait="asset",
+    account_type=None,
+    total_debits=debits,
+    total_credits=credits,
+  )
+
+
+def test_trial_balance_totals_and_nets_are_whole_cents():
+  session = MagicMock()
+  session.execute.return_value = [
+    _account("1000", 10, 0),
+    _account("1100", 20, 0),
+    _account("1200", 30, 10),
+  ]
+
+  with patch(
+    "robosystems.operations.roboledger.reads.trial_balance.find_entity_id",
+    return_value=None,
+  ):
+    tb = get_trial_balance(session)
+
+  assert tb.total_debits == 0.6
+  assert tb.total_credits == 0.1
+  assert tb.rows[2].net_balance == 0.2
+
+
+def test_mapped_trial_balance_nets_are_whole_cents():
+  session = MagicMock()
+  session.execute.return_value = [
+    SimpleNamespace(
+      reporting_element_id="elem_x",
+      qname="rs-gaap:Cash",
+      reporting_name="Cash",
+      trait="asset",
+      balance_type="debit",
+      total_debits=30,
+      total_credits=10,
+    )
+  ]
+
+  tb = get_mapped_trial_balance(session, "map_1")
+
+  assert tb.rows[0].net_balance == 0.2
+
+
+def _leaf(element_id: str) -> _HierarchyNode:
+  return _HierarchyNode(
+    element_id=element_id,
+    qname=f"rs-gaap:{element_id}",
+    name=element_id,
+    classification="asset",
+    balance_type="debit",
+    is_abstract=False,
+    depth=1,
+  )
+
+
+def _balance(element_id: str, value: float) -> _Balance:
+  return _Balance(
+    element_id=element_id,
+    qname=f"rs-gaap:{element_id}",
+    name=element_id,
+    classification="asset",
+    balance_type="debit",
+    total_debits=value,
+    total_credits=0.0,
+    net_balance=value,
+  )
+
+
+def test_a_rolled_up_subtotal_is_whole_cents():
+  parent = _HierarchyNode(
+    element_id="total",
+    qname="rs-gaap:total",
+    name="total",
+    classification="asset",
+    balance_type="debit",
+    is_abstract=False,
+    depth=0,
+    children=[_leaf("a"), _leaf("b")],
+  )
+  balances = {"a": _balance("a", 0.1), "b": _balance("b", 0.2)}
+
+  rows = _build_rows([parent], [balances], {})
+
+  assert rows[-1].values == [0.3]
+
+
+def test_a_calculated_subtotal_is_whole_cents():
+  rows = _build_rows(
+    [_leaf("a"), _leaf("b"), _leaf("total")],
+    [{"a": _balance("a", 0.1), "b": _balance("b", 0.2)}],
+    {"total": [("a", 1.0), ("b", 1.0)]},
+  )
+
+  assert next(r for r in rows if r.element_id == "total").values == [0.3]
+
+
+def _grid(value: float) -> FactGrid:
+  return FactGrid(
+    structure_id="s",
+    structure_name="s",
+    block_type="balance_sheet",
+    periods=[],
+    rows=[
+      FactRow(
+        element_id="a",
+        element_qname="rs-gaap:a",
+        element_name="a",
+        classification="asset",
+        balance_type="debit",
+        values=[value],
+      )
+    ],
+  )
+
+
+def test_summing_entities_grids_is_whole_cents():
+  base = _grid(0.1)
+  _add_into(base, _grid(0.2))
+
+  assert base.rows[0].values == [0.3]

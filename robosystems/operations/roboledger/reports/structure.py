@@ -20,6 +20,7 @@ from robosystems.operations.roboledger.reports.facts import (
   _HierarchyNode,
   _natural_sign,
   _unsigned_zero,
+  to_cents_precision,
 )
 
 # ── Ancestor rollup ────────────────────────────────────────────────────────
@@ -702,7 +703,7 @@ def _build_rows(
       vals: list[float | None] = [None] * n_periods
     else:
       vals = [
-        _unsigned_zero(computed_per_period[i].get(node.element_id, 0.0))
+        to_cents_precision(computed_per_period[i].get(node.element_id, 0.0))
         for i in range(n_periods)
       ]
     # Calc targets count too: their summands may be siblings, not children.

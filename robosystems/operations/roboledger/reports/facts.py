@@ -306,3 +306,10 @@ def _natural_sign(net_balance: float, balance_type: str) -> float:
 def _unsigned_zero(value: float | None) -> float | None:
   """Normalize ``-0.0`` so no upstream sign flip renders "-$0.00"."""
   return 0.0 if value == 0.0 else value
+
+
+def to_cents_precision(value: float) -> float:
+  """A dollar amount rounded to cents — the ledger's own precision — so the
+  float noise of summing dollars (0.1 + 0.2) never reaches a reader."""
+  rounded = round(value, 2)
+  return 0.0 if rounded == 0.0 else rounded

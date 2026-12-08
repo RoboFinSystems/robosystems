@@ -76,6 +76,7 @@ from robosystems.operations.roboledger.reports.fact_grid import (
 from robosystems.operations.roboledger.reports.facts import (
   FactGrid,
   FactRow,
+  to_cents_precision,
 )
 from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec as FactPeriodSpec,
@@ -1701,7 +1702,9 @@ def _add_into(base: FactGrid, other: FactGrid) -> None:
       shared[_row_key(row)] = row
     else:
       target.values = [
-        (a or 0.0) + (b or 0.0) if a is not None or b is not None else None
+        to_cents_precision((a or 0.0) + (b or 0.0))
+        if a is not None or b is not None
+        else None
         for a, b in zip(target.values, row.values, strict=False)
       ]
 

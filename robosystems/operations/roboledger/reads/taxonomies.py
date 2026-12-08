@@ -9,6 +9,7 @@ from sqlalchemy import false, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from robosystems.models.api.common import create_pagination_info
+from robosystems.models.api.extensions import cents_to_dollars
 from robosystems.models.api.extensions.taxonomies import (
   AssociationResponse,
   ElementListResponse,
@@ -1210,8 +1211,8 @@ def get_mapped_trial_balance(
 
   rows: list[MappedTrialBalanceRow] = []
   for row in result:
-    debits = float(row.total_debits) / 100.0
-    credits = float(row.total_credits) / 100.0
+    debits = int(row.total_debits)
+    credits = int(row.total_credits)
     rows.append(
       MappedTrialBalanceRow(
         reporting_element_id=row.reporting_element_id,
@@ -1219,9 +1220,9 @@ def get_mapped_trial_balance(
         reporting_name=row.reporting_name,
         trait=row.trait,
         balance_type=row.balance_type,
-        total_debits=debits,
-        total_credits=credits,
-        net_balance=debits - credits,
+        total_debits=cents_to_dollars(debits),
+        total_credits=cents_to_dollars(credits),
+        net_balance=cents_to_dollars(debits - credits),
       )
     )
 
