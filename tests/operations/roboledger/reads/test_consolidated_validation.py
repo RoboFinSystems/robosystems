@@ -49,6 +49,7 @@ def _live(scope: str, *, partly: set[int], before: set[int], notices=()):
   with (
     patch.object(reads, "resolve_entity_id", return_value="ent_parent"),
     patch.object(reads, "load_entity_reporting_style", return_value="style"),
+    patch.object(reads, "get_fiscal_year_start_month", return_value=1),
     patch.object(reads, "is_group_parent", return_value=True),
     patch.object(reads, "group_members", return_value=[]),
     patch.object(reads, "_render_live", return_value=rendered),
