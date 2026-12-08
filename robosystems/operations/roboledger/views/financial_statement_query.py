@@ -12,6 +12,13 @@ from typing import Any
 from robosystems.middleware.graph import get_universal_repository
 from robosystems.operations.roboledger.views.fact_dedup import keep_most_precise
 from robosystems.operations.roboledger.views.fact_value import fact_number
+from robosystems.operations.roboledger.views.information_blocks import (
+  ReportNotFoundError,
+)
+
+_REPORT_HELD = (
+  "MATCH (r:Report {identifier: $report_id}) RETURN r.identifier AS identifier LIMIT 1"
+)
 
 
 def build_financial_statement_query(
@@ -118,7 +125,8 @@ async def query_financial_statement(
   """Run the statement traversal for ``report_id`` or ``ticker`` (one required).
 
   Rows come back raw; the caller runs ``deduplicate_facts`` and truncates to
-  ``limit``.
+  ``limit``. A ``report_id`` the graph does not hold raises
+  ``ReportNotFoundError``; a held report with no such statement reads empty.
 
   A filing that presents one combined statement of operations and
   comprehensive income has no ``income_statement`` structure, so an empty
@@ -140,6 +148,9 @@ async def query_financial_statement(
     rows = await repository.execute_query(
       query, {**parameters, "statement_type": "comprehensive_income"}
     )
+  if not rows and report_id:
+    if not await repository.execute_query(_REPORT_HELD, {"report_id": report_id}):
+      raise ReportNotFoundError(f"No report {report_id!r} on graph {graph_id}.")
   for row in rows:
     row["value"] = fact_number(row.pop("raw_value", None), row.get("value"))
   return rows

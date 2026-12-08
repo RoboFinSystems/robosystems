@@ -18,14 +18,26 @@ from robosystems.operations.roboledger.views.financial_statement_query import (
   deduplicate_facts,
   query_financial_statement,
 )
+from robosystems.operations.roboledger.views.information_blocks import (
+  ReportNotFoundError,
+)
 
 MOCK_GRAPH = "kg_test"
+REPO = (
+  "robosystems.operations.roboledger.views.financial_statement_query"
+  ".get_universal_repository"
+)
+
+
+def _statement_empty_report_held(query, _parameters):
+  """No statement rows; the report itself is in the graph."""
+  return [{"identifier": "rpt"}] if "RETURN r.identifier" in query else []
 
 
 @pytest.fixture
 def mock_repository():
   repo = AsyncMock()
-  repo.execute_query = AsyncMock(return_value=[])
+  repo.execute_query = AsyncMock(side_effect=_statement_empty_report_held)
   return repo
 
 
@@ -52,7 +64,7 @@ class TestQueryFinancialStatement:
         report_id="rpt_abc",
       )
 
-    query, params = mock_repository.execute_query.call_args[0]
+    query, params = mock_repository.execute_query.call_args_list[0].args
     assert "r:Report" in query
     assert "report_id" in params and params["report_id"] == "rpt_abc"
     # ticker path shouldn't be present
@@ -90,7 +102,7 @@ class TestQueryFinancialStatement:
         ticker="NVDA",
       )
 
-    query, params = mock_repository.execute_query.call_args[0]
+    query, params = mock_repository.execute_query.call_args_list[0].args
     assert "ent.ticker" in query or "$ticker" in query
     assert params["ticker"] == "NVDA"
 
@@ -106,7 +118,7 @@ class TestQueryFinancialStatement:
         statement_type="balance_sheet",
         report_id="rpt_bs",
       )
-    query, _ = mock_repository.execute_query.call_args[0]
+    query, _ = mock_repository.execute_query.call_args_list[0].args
     assert "period_type: 'instant'" in query
 
   @pytest.mark.asyncio
@@ -120,7 +132,7 @@ class TestQueryFinancialStatement:
       await query_financial_statement(
         MOCK_GRAPH, statement_type="income_statement", ticker="NVDA"
       )
-    query, _ = mock_repository.execute_query.call_args[0]
+    query, _ = mock_repository.execute_query.call_args_list[0].args
     for col in (
       "p.start_date AS start_date",
       "p.end_date AS end_date",
@@ -141,7 +153,7 @@ class TestQueryFinancialStatement:
         report_id="rpt_inc",
         period_type="annual",
       )
-    query, _ = mock_repository.execute_query.call_args[0]
+    query, _ = mock_repository.execute_query.call_args_list[0].args
     assert "duration_type: 'annual'" in query
 
   @pytest.mark.asyncio
@@ -157,7 +169,7 @@ class TestQueryFinancialStatement:
         report_id="rpt_x",
         limit=400,
       )
-    _, params = mock_repository.execute_query.call_args[0]
+    _, params = mock_repository.execute_query.call_args_list[0].args
     # 400 * 3 = 1200, clamped to 1000
     assert params["limit"] == 1000
 
@@ -192,7 +204,12 @@ class TestQueryFinancialStatement:
   async def test_no_fallback_when_found_or_not_an_income_statement(
     self, mock_repository, statement_type, first_result
   ):
-    mock_repository.execute_query.return_value = first_result
+    def answer(query, parameters):
+      if "RETURN r.identifier" in query:
+        return [{"identifier": "rpt_x"}]
+      return first_result
+
+    mock_repository.execute_query.side_effect = answer
     with patch(
       "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,
@@ -201,7 +218,36 @@ class TestQueryFinancialStatement:
         MOCK_GRAPH, statement_type=statement_type, report_id="rpt_x"
       )
 
-    assert mock_repository.execute_query.call_count == 1
+    statement_types = [
+      call.args[1].get("statement_type")
+      for call in mock_repository.execute_query.call_args_list
+    ]
+    assert "comprehensive_income" not in statement_types
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_report_the_graph_does_not_hold_is_not_found(self, mock_repository):
+    """An unknown report_id answered as an empty statement, as if the report
+    simply had none."""
+    mock_repository.execute_query.side_effect = None
+    mock_repository.execute_query.return_value = []
+    with patch(REPO, return_value=mock_repository):
+      with pytest.raises(ReportNotFoundError, match="rpt_nope"):
+        await query_financial_statement(
+          MOCK_GRAPH, statement_type="balance_sheet", report_id="rpt_nope"
+        )
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_held_report_with_no_such_statement_reads_empty(
+    self, mock_repository
+  ):
+    with patch(REPO, return_value=mock_repository):
+      rows = await query_financial_statement(
+        MOCK_GRAPH, statement_type="balance_sheet", report_id="rpt_held"
+      )
+
+    assert rows == []
 
 
 class TestDeduplicateFacts:
@@ -379,7 +425,7 @@ class TestProjectsUnit:
       await query_financial_statement(
         MOCK_GRAPH, statement_type="income_statement", **selector
       )
-    query, _ = mock_repository.execute_query.call_args[0]
+    query, _ = mock_repository.execute_query.call_args_list[0].args
     assert "(f)-[:FACT_HAS_UNIT]->(u:Unit)" in query
     assert "u.value AS unit" in query
 
@@ -396,7 +442,7 @@ class TestProjectsDecimals:
       await query_financial_statement(
         MOCK_GRAPH, statement_type="income_statement", ticker="MMM"
       )
-    query, _ = mock_repository.execute_query.call_args[0]
+    query, _ = mock_repository.execute_query.call_args_list[0].args
     assert "f.decimals AS decimals" in query
 
 
@@ -459,7 +505,7 @@ class TestStatementValuesFromText:
         MOCK_GRAPH, statement_type="balance_sheet", report_id="rpt_abc"
       )
 
-    query, _ = mock_repository.execute_query.call_args[0]
+    query, _ = mock_repository.execute_query.call_args_list[0].args
     assert "f.value AS raw_value" in query
     assert [row["value"] for row in rows] == [72795612000.0, 4932199000.0]
     assert all("raw_value" not in row for row in rows)
