@@ -185,6 +185,20 @@ class TestDeriveRules:
       "rs-metric:EquityMultiplier",
     }
 
+  def test_only_optional_operands_carry_a_fallback(self, rules: list[RuleSpec]) -> None:
+    """Inventory is the one operand an entity can simply not have: a
+    services company's quick ratio is current assets over current
+    liabilities. Every other operand is one the metric cannot do without,
+    and a fallback on it would invent a value."""
+    fallbacks = {
+      (rule.rule_target.target_ref, var.variable_qname): var.fallback_value
+      for rule in rules
+      if rule.rule_target is not None
+      for var in rule.rule_variables
+      if var.fallback_value is not None
+    }
+    assert fallbacks == {("rs-metric:QuickRatio", "rs-gaap:InventoryNet"): 0.0}
+
   def test_operand_qnames_resolve_in_package_universe(
     self, rules: list[RuleSpec], package: TaxonomyPackage
   ) -> None:

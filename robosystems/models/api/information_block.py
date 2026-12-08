@@ -317,6 +317,14 @@ class RuleVariableLite(BaseModel):
       "rules over CoA-debit elements that have no qname; null otherwise."
     ),
   )
+  fallback_value: float | None = Field(
+    default=None,
+    description=(
+      "Value the variable takes when no fact binds it, e.g. 0 for the "
+      "inventory in a quick ratio. Null means a missing fact leaves the rule "
+      "unevaluated."
+    ),
+  )
 
 
 class VerificationResultLite(BaseModel):

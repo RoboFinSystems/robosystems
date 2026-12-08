@@ -288,6 +288,14 @@ class RuleVariableSpec(BaseModel):
   variable_qname: str = Field(
     ..., description="Concept qname the variable resolves to, e.g. 'fac:Assets'."
   )
+  fallback_value: float | None = Field(
+    default=None,
+    description=(
+      "Value the variable takes when no fact binds it (XBRL formula's "
+      "fallbackValue), e.g. 0 for an inventory an entity does not report. "
+      "None means a missing fact leaves the rule unevaluated."
+    ),
+  )
 
 
 class RuleSpec(BaseModel):

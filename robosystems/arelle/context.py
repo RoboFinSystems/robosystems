@@ -174,6 +174,7 @@ CANONICAL_CONTEXT: dict = {
   "ruleVariables": {"@id": f"{RS_VOCAB}ruleVariables", "@container": "@list"},
   "variableName": {"@id": f"{RS_VOCAB}variableName"},
   "variableQname": {"@id": f"{RS_VOCAB}variableQname"},
+  "variableFallbackValue": {"@id": f"{RS_VOCAB}variableFallbackValue"},
   "targetKind": {"@id": f"{RS_VOCAB}targetKind"},
   "targetRef": {"@id": f"{RS_VOCAB}targetRef"},
 }

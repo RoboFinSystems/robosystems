@@ -735,6 +735,143 @@ class TestUnitFamilies:
     assert response.computed[0].unit == "USD"
 
 
+EL_QR = _element("el_qr", "rs-metric:QuickRatio", "Quick Ratio", item_type="ratio")
+EL_INV = _element("el_inv", "rs-gaap:InventoryNet", "Inventory")
+
+
+def _quick_ratio_rule(fallback: Any = 0) -> SimpleNamespace:
+  """The library's QuickRatio rule, inventory carrying its fallback."""
+  rule = _rule(
+    "rule_qr",
+    "el_qr",
+    "$QuickRatio = (($AssetsCurrent - $Inventory) / $LiabilitiesCurrent)",
+    [
+      ("QuickRatio", "rs-metric:QuickRatio"),
+      ("AssetsCurrent", "rs-gaap:AssetsCurrent"),
+      ("Inventory", "rs-gaap:InventoryNet"),
+      ("LiabilitiesCurrent", "rs-gaap:LiabilitiesCurrent"),
+    ],
+  )
+  rule.rule_variables[2]["fallback_value"] = fallback
+  return rule
+
+
+class TestFallbackValue:
+  """A variable's ``fallback_value`` stands in for a fact that never binds,
+  so a metric skips only for the operands it cannot do without."""
+
+  def _run(self, side_effect: list[Any], rule: SimpleNamespace | None = None):
+    structure = _structure()
+    session = _session(
+      structure,
+      {"el_qr": EL_QR, "el_ac": EL_AC, "el_inv": EL_INV, "el_lc": EL_LC},
+    )
+    session.execute.side_effect = [
+      _scalars([_arc("el_qr", 1.0)]),
+      _scalars([rule or _quick_ratio_rule()]),
+      *side_effect,
+    ]
+    with patch.object(
+      metrics_mod,
+      "create_fact_set",
+      return_value=SimpleNamespace(id="fs_new", provenance=None),
+    ):
+      return metrics_mod.cmd_compute_metrics(session, _body(), "usr_1")
+
+  def test_no_inventory_fact_counts_as_zero(self) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(EL_INV),
+        _first(None),  # the entity reports no inventory
+        _scalar_one(EL_LC),
+        _first((40.0, None)),
+        _scalar_one(None),
+      ]
+    )
+    assert response.skipped == []
+    assert [m.element_qname for m in response.computed] == ["rs-metric:QuickRatio"]
+    assert response.computed[0].value == pytest.approx(2.5)
+
+  def test_inventory_concept_absent_from_the_tenant_counts_as_zero(self) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(None),  # the tenant never received the concept
+        _scalar_one(EL_LC),
+        _first((40.0, None)),
+        _scalar_one(None),
+      ]
+    )
+    assert response.skipped == []
+    assert response.computed[0].value == pytest.approx(2.5)
+
+  def test_inventory_present_is_subtracted_as_before(self) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(EL_INV),
+        _first((20.0, None)),
+        _scalar_one(EL_LC),
+        _first((40.0, None)),
+        _scalar_one(None),
+      ]
+    )
+    assert response.computed[0].value == pytest.approx(2.0)
+
+  @pytest.mark.parametrize(
+    ("assets_current", "liabilities_current", "missing"),
+    [
+      (None, (40.0, None), ["rs-gaap:AssetsCurrent"]),
+      ((100.0, None), None, ["rs-gaap:LiabilitiesCurrent"]),
+    ],
+  )
+  def test_missing_operand_without_fallback_still_skips(
+    self,
+    assets_current: tuple[float, None] | None,
+    liabilities_current: tuple[float, None] | None,
+    missing: list[str],
+  ) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first(assets_current),
+        _scalar_one(EL_INV),
+        _first(None),
+        _scalar_one(EL_LC),
+        _first(liabilities_current),
+        _scalar_one(None),
+      ]
+    )
+    assert response.computed == []
+    assert response.fact_set_id is None
+    assert response.skipped[0].element_qname == "rs-metric:QuickRatio"
+    assert response.skipped[0].missing == missing
+
+  def test_zero_current_liabilities_still_skips_as_division_by_zero(self) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(EL_INV),
+        _first(None),
+        _scalar_one(EL_LC),
+        _first((0.0, None)),
+        _scalar_one(None),
+      ]
+    )
+    assert response.computed == []
+    assert "division by zero" in response.skipped[0].reason
+
+  def test_non_numeric_fallback_skips_the_metric(self) -> None:
+    response = self._run([_scalar_one(None)], rule=_quick_ratio_rule("zero"))
+    assert response.computed == []
+    assert "non-numeric fallback_value" in response.skipped[0].reason
+
+
 class TestScenarioBinding:
   """The scenario pins on operand binding — the compute-side half of the
   hijack fix. Asserted on the emitted SQL (the predicates ARE the

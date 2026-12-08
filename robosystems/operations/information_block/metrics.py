@@ -12,7 +12,11 @@ start - 1 day, or the newest earlier report period end), and an operand
 naming another rule's target is an in-run dependency evaluated first.
 
 Soft-fail per metric: a missing operand, unresolvable qname, missing prior
-period or division by zero skips that metric with a reason.
+period or division by zero skips that metric with a reason. An operand whose
+variable declares ``fallback_value`` (XBRL formula's fallbackValue) takes that
+value instead when no fact binds it — QuickRatio's inventory is 0 for an
+entity that reports none — so only the operands a metric cannot do without
+skip it.
 """
 
 from __future__ import annotations
@@ -159,6 +163,26 @@ def _metric_unit(target: Element) -> str:
   if target.item_type is not None:
     return {"monetary": "USD", "days": "days"}.get(target.item_type, "pure")
   return "USD" if target.is_monetary else "pure"
+
+
+def _fallback_values(variables: list[dict]) -> dict[str, float]:
+  """Declared ``fallback_value`` per variable name, for operands that take a
+  value rather than skip the metric when no fact binds them.
+
+  Raises :class:`ValueError` for a fallback that is not a number, so the rule
+  skips with that reason rather than computing from a bad constant.
+  """
+  fallbacks: dict[str, float] = {}
+  for v in variables:
+    if "fallback_value" not in v or v["fallback_value"] is None:
+      continue
+    raw = v["fallback_value"]
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+      raise ValueError(
+        f"variable {v.get('variable_name')!r} has a non-numeric fallback_value {raw!r}"
+      )
+    fallbacks[v["variable_name"]] = float(raw)
+  return fallbacks
 
 
 def _load_derive_rules(
@@ -320,6 +344,11 @@ def cmd_compute_metrics(
       _skip("rule variables are missing variable_name entries")
       continue
     qname_by_name = {v["variable_name"]: v.get("variable_qname") for v in variables}
+    try:
+      fallback_by_name = _fallback_values(variables)
+    except ValueError as exc:
+      _skip(str(exc))
+      continue
 
     raw_expression = (
       rule.rule_expression if isinstance(rule.rule_expression, str) else ""
@@ -346,17 +375,26 @@ def cmd_compute_metrics(
         values[name] = computed_by_qname[qname]
         continue
       operand_element = _element_by_qname(qname) if qname else None
+      bound = (
+        _bind_operand(
+          session,
+          element_id=operand_element.id,
+          entity_id=entity_id,
+          period_end=body.period_end,
+          period_start=body.period_start,
+          scenario_id=body.scenario_id,
+        )
+        if operand_element is not None
+        else None
+      )
+      if bound is None and name in fallback_by_name:
+        # An absent fact (or a concept the tenant never received) takes the
+        # declared fallback: no inventory reported is zero inventory.
+        values[name] = fallback_by_name[name]
+        continue
       if operand_element is None:
         missing.append(qname or name)
         continue
-      bound = _bind_operand(
-        session,
-        element_id=operand_element.id,
-        entity_id=entity_id,
-        period_end=body.period_end,
-        period_start=body.period_start,
-        scenario_id=body.scenario_id,
-      )
       if bound is None:
         if qname and qname in run_target_qnames:
           missing.append(f"{qname} (metric not computed)")
@@ -378,21 +416,29 @@ def cmd_compute_metrics(
         missing.append(f"{qname or base_name} (no prior period for avg)")
         continue
       operand_element = _element_by_qname(qname) if qname else None
-      if operand_element is None:
+      begin_bound = (
+        _bind_operand(
+          session,
+          element_id=operand_element.id,
+          entity_id=entity_id,
+          period_end=begin_date,
+          period_start=None,
+          scenario_id=body.scenario_id,
+        )
+        if operand_element is not None
+        else None
+      )
+      if begin_bound is not None:
+        begin_value = begin_bound.value
+      elif base_name in fallback_by_name:
+        begin_value = fallback_by_name[base_name]
+      elif operand_element is None:
         missing.append(qname or base_name)
         continue
-      begin_bound = _bind_operand(
-        session,
-        element_id=operand_element.id,
-        entity_id=entity_id,
-        period_end=begin_date,
-        period_start=None,
-        scenario_id=body.scenario_id,
-      )
-      if begin_bound is None:
+      else:
         missing.append(f"{qname} (prior @ {begin_date})")
         continue
-      values[synth_name] = (begin_bound.value + values[base_name]) / 2.0
+      values[synth_name] = (begin_value + values[base_name]) / 2.0
 
     if missing:
       _skip("no report fact bound for operand(s)", missing=missing)

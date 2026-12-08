@@ -98,6 +98,9 @@
     "variableQname": {
       "@id": "https://robosystems.ai/vocab/variableQname"
     },
+    "variableFallbackValue": {
+      "@id": "https://robosystems.ai/vocab/variableFallbackValue"
+    },
     "ruleMessage": {
       "@id": "https://robosystems.ai/vocab/ruleMessage"
     },
@@ -114,7 +117,7 @@
   "namespace_uri": "https://robosystems.ai/taxonomy/rs-gaap/metrics/v1/",
   "default_block_type": "metric",
   "origin": "native",
-  "description": "rs-metric — the library metric catalog (Metrics M-1 + M-2). Each metric is a qname-addressable concept in the rs-metric namespace plus one Derive rule whose ruleExpression computes it from rs-gaap anchor facts ($Metric = f(rs-gaap operands)). The Key Financial Metrics node is both an abstract element and a Structure (block_type='metric', CAP arithmetic) whose presentation arcs enumerate the catalog — the standing metric block every tenant receives. Operand qnames are the canonical calc-DAG anchors the report pivot persists (e.g. InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings, not InventoryNet). compute-metrics binds operands to persisted report facts per period and upserts a standing factset_type='metric' FactSet. Metrics with missing operands or undefined ratios are skipped with a reason, never errored. M-2 adds the avg($Var) period-average aggregate (ReturnOnEquity), metric-on-metric composition in dependency order (the DuPont identity), and itemType format families (monetary | ratio | percent | multiple | days) that drive unit and display formatting. Hand-authored.",
+  "description": "rs-metric — the library metric catalog (Metrics M-1 + M-2). Each metric is a qname-addressable concept in the rs-metric namespace plus one Derive rule whose ruleExpression computes it from rs-gaap anchor facts ($Metric = f(rs-gaap operands)). The Key Financial Metrics node is both an abstract element and a Structure (block_type='metric', CAP arithmetic) whose presentation arcs enumerate the catalog — the standing metric block every tenant receives. Operand qnames are the canonical calc-DAG anchors the report pivot persists (e.g. InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings, not InventoryNet). compute-metrics binds operands to persisted report facts per period and upserts a standing factset_type='metric' FactSet. Metrics with missing operands or undefined ratios are skipped with a reason, never errored; an operand carrying variableFallbackValue (QuickRatio's inventory) takes that value instead of skipping when no fact binds it. M-2 adds the avg($Var) period-average aggregate (ReturnOnEquity), metric-on-metric composition in dependency order (the DuPont identity), and itemType format families (monetary | ratio | percent | multiple | days) that drive unit and display formatting. Hand-authored.",
   "@graph": [
     {
       "@id": "rs-metric:KeyFinancialMetrics",
@@ -163,7 +166,7 @@
       "@id": "rs-metric:QuickRatio",
       "@type": "rs:Element",
       "label": "Quick Ratio",
-      "documentation": "Current assets excluding inventory, over current liabilities (acid test).",
+      "documentation": "Current assets excluding inventory, over current liabilities (acid test). An entity that reports no inventory counts it as zero.",
       "elementType": "concept",
       "periodType": "instant",
       "monetary": false,
@@ -469,7 +472,8 @@
         },
         {
           "variableName": "InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings",
-          "variableQname": "rs-gaap:InventoryNet"
+          "variableQname": "rs-gaap:InventoryNet",
+          "variableFallbackValue": 0
         },
         {
           "variableName": "LiabilitiesCurrent",
