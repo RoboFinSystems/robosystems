@@ -43,7 +43,6 @@ M2_CONCEPTS = {
   "rs-metric:NetProfitMargin",
   "rs-metric:AssetTurnover",
   "rs-metric:EquityMultiplier",
-  "rs-metric:ReturnOnEquityDuPont",
 }
 EXPECTED_CONCEPTS = M1_CONCEPTS | M2_CONCEPTS
 
@@ -57,7 +56,6 @@ EXPECTED_ITEM_TYPES = {
   "rs-metric:NetProfitMargin": "percent",
   "rs-metric:AssetTurnover": "multiple",
   "rs-metric:EquityMultiplier": "multiple",
-  "rs-metric:ReturnOnEquityDuPont": "percent",
 }
 
 
@@ -121,14 +119,14 @@ class TestPackageShape:
     self, package: TaxonomyPackage
   ) -> None:
     arcs = package.associations
-    assert len(arcs) == 10
+    assert len(arcs) == 9
     assert {a.to_qname for a in arcs} == EXPECTED_CONCEPTS
     for arc in arcs:
       assert arc.from_qname == "rs-metric:KeyFinancialMetrics"
       assert arc.association_type == "presentation"
       assert arc.role == ROLE_URI
     orders = sorted(a.order for a in arcs)
-    assert orders == [float(i) for i in range(1, 11)]
+    assert orders == [float(i) for i in range(1, 10)]
 
 
 class TestDeriveRules:
@@ -136,7 +134,7 @@ class TestDeriveRules:
     """Regression against the RULE_PATTERN_VALUES gate: an unknown
     pattern is silently skipped at load, so a missing 'Derive' entry
     would collapse this to zero."""
-    assert len(rules) == 10
+    assert len(rules) == 9
     for rule in rules:
       assert rule.rule_pattern == "Derive"
       assert rule.rule_pattern in RULE_PATTERN_VALUES
@@ -168,22 +166,16 @@ class TestDeriveRules:
       assert lhs[0] == names[0]
       assert rule.rule_variables[0].variable_qname == rule.rule_target.target_ref
 
-  def test_avg_and_composition_are_present(self, rules: list[RuleSpec]) -> None:
-    """The M-2 grammar is exercised by the shipped catalog: at least one
-    avg() rule and one metric-on-metric rule, and the DuPont composite's
-    operands are exactly the three legs."""
+  def test_avg_is_present(self, rules: list[RuleSpec]) -> None:
+    """The M-2 period-average aggregate is exercised by the shipped catalog.
+    Metric-on-metric composition is not: ReturnOnEquity already equals the
+    product of its three DuPont legs, so the catalog carries one ROE, and
+    composition is covered against fixture rules in test_metrics_compute."""
     by_target = {r.rule_target.target_ref: r for r in rules if r.rule_target}
     _, roe_synth = desugar_aggregates(
       by_target["rs-metric:ReturnOnEquity"].rule_expression
     )
     assert roe_synth == {"__avg_StockholdersEquity": "StockholdersEquity"}
-    dupont = by_target["rs-metric:ReturnOnEquityDuPont"]
-    operand_qnames = {v.variable_qname for v in dupont.rule_variables[1:]}
-    assert operand_qnames == {
-      "rs-metric:NetProfitMargin",
-      "rs-metric:AssetTurnover",
-      "rs-metric:EquityMultiplier",
-    }
 
   def test_only_optional_operands_carry_a_fallback(self, rules: list[RuleSpec]) -> None:
     """Short-term investments and receivables are quick assets a company can
