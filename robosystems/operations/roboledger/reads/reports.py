@@ -1758,13 +1758,12 @@ _NOTHING_TO_STATE = (
 )
 
 
-def _nothing_left_to_check(
-  validation: ValidationResult, omitted: set[int], partly: set[int]
-) -> None:
+def _nothing_left_to_check(validation: ValidationResult, partly: set[int]) -> None:
   """A statement whose every column was left out: inconclusive, the check
-  named for why — a member joining or leaving inside the window, or a window
-  reaching back before the books begin."""
-  membership = omitted <= partly
+  named for why the current column (the first) was — a member joining or
+  leaving inside its window, or its window reaching back before the books
+  begin. A comparative left out for the other reason does not decide it."""
+  membership = 0 in partly
   validation.passed = False
   validation.status = "inconclusive"
   validation.checks = [
@@ -2070,7 +2069,7 @@ def get_consolidation_worksheet(
     warnings=consolidated.warnings,
   )
   if 0 in omitted:
-    _nothing_left_to_check(validation, omitted, partly)
+    _nothing_left_to_check(validation, partly)
   else:
     validation.warnings.extend(_group_notices(session, [window], consolidated=True))
 
@@ -2498,7 +2497,7 @@ def get_live_financial_statement(
   )
   if not periods:
     # Nothing left to check is not a pass.
-    _nothing_left_to_check(validation, omitted, partly)
+    _nothing_left_to_check(validation, partly)
   elif scope != "entity":
     validation.warnings.extend(
       _group_notices(session, periods, consolidated=scope == "consolidated")

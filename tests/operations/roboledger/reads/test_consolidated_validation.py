@@ -77,6 +77,20 @@ class TestNothingLeftToCheck:
     assert response.validation.status == "inconclusive"
     assert response.validation.checks == ["membership_change_in_window"]
 
+  def test_a_current_window_crossing_a_membership_change_is_named_for_it(self):
+    """The current column crosses a member's join; the comparative a year
+    back predates the books. The membership change is why nothing is
+    checked: the current column is the statement's."""
+    response, _ = _live("consolidated", partly={0}, before={1})
+
+    assert response.validation.status == "inconclusive"
+    assert response.validation.checks == ["membership_change_in_window"]
+
+  def test_only_a_current_column_before_the_books_names_the_books(self):
+    response, _ = _live("consolidated", partly={1}, before={0})
+
+    assert response.validation.checks == ["before_the_books"]
+
   def test_a_window_before_the_books_is_named_for_it(self):
     response, _ = _live("entity", partly=set(), before={0, 1})
 
