@@ -1,8 +1,9 @@
 """An open bill is settled once: by the first bank line that takes it.
 
-Real Postgres. A waiting line that names a bill has claimed it, so no other
-line is offered it or may take it on an old suggestion, and a line re-pointed
-to another account gives the bill back.
+Real Postgres. A bill is offered to one waiting line, the earliest that pays
+it; a waiting line that names a bill has claimed it, so no other line is
+offered it or may take it on an old suggestion, and a line re-pointed to
+another account gives the bill back.
 """
 
 from __future__ import annotations
@@ -134,7 +135,7 @@ def test_a_batch_gives_one_bill_to_one_line(books):
   bill = _bill(t)
   first, second = _line(t, 9), _line(t, 20)
   assert _event(t, first).metadata_[SETTLES] == bill
-  assert _event(t, second).metadata_[SETTLES] == bill
+  assert SETTLES not in _event(t, second).metadata_
 
   out = accept_suggestions(
     t.session,
@@ -143,7 +144,7 @@ def test_a_batch_gives_one_bill_to_one_line(books):
     graph_id=GRAPH_ID,
   )
 
-  assert [line.outcome for line in out.lines] == ["classified", "skipped"]
+  assert [line.outcome for line in out.lines] == ["classified"]
   assert _event(t, first).discharges_event_id == bill
   assert _event(t, second).discharges_event_id is None
   assert SETTLES not in _event(t, second).metadata_
@@ -170,11 +171,11 @@ def test_an_old_suggestion_cannot_take_a_bill_another_line_holds(books):
   t = books
   _bill(t)
   first, second = _line(t, 9), _line(t, 20)
-  stale = dict(_event(t, second).metadata_)
+  # A suggestion worked out before one bill went to one line: both named it.
+  stale = dict(_event(t, first).metadata_)
   _update(
     t, first, transition_to="classified", metadata_patch={"accept_suggestion": True}
   )
-  # The second line's suggestion as a client read it before the first was taken.
   _event(t, second).metadata_ = stale
   t.session.commit()
 
@@ -272,10 +273,17 @@ def test_a_bill_paid_by_a_later_dated_line_is_not_offered_to_an_earlier_one(book
   """The newer line is taken and posted first. A bill is paid whatever the
   payment's date: the older line must not be handed it back."""
   t = books
-  _bill(t, day=5)
+  bill = _bill(t, day=5)
   older, newer = _line(t, 9), _line(t, 20)
+  assert _event(t, older).metadata_[SETTLES] == bill
 
-  _update(t, newer, transition_to="committed", metadata_patch=ACCEPT)
+  _update(
+    t,
+    newer,
+    transition_to="committed",
+    metadata_patch={"classified_element_id": t.payables},
+    discharges_event_id=bill,
+  )
 
   assert SETTLES not in _event(t, older).metadata_
   out = accept_suggestions(
