@@ -21,7 +21,7 @@ from robosystems.operations.roboledger.reports.facts import (
   FactRow,
   _Balance,
   _HierarchyNode,
-  rounds_to_cents,
+  is_money_element,
 )
 from robosystems.operations.roboledger.reports.structure import _build_rows
 
@@ -134,6 +134,28 @@ def test_a_calculated_subtotal_is_whole_cents():
   assert next(r for r in rows if r.element_id == "total").values == [0.3]
 
 
+def test_a_forecast_equity_walk_articulates_with_net_income():
+  """A forecast carries sub-cent amounts (a 3% growth compounds them). Equity
+  and net income rounded each to the cent on their own stop agreeing: equity
+  rounds 389,715.040 and 412,081.125 to a 22,366.09 move while net income
+  rounds 22,366.085 to 22,366.08. The rows keep the amounts they were given."""
+  rows = _build_rows(
+    [_leaf("equity"), _leaf("ni")],
+    [
+      {"equity": _balance("equity", 389715.04005199997)},
+      {
+        "equity": _balance("equity", 412081.12500556),
+        "ni": _balance("ni", 22366.084953560014),
+      },
+    ],
+    {},
+  )
+
+  by_id = {r.element_id: r.values for r in rows}
+  move = by_id["equity"][1] - by_id["equity"][0]
+  assert abs(move - by_id["ni"][1]) < 0.000_01
+
+
 def test_a_per_share_row_keeps_its_precision():
   """Earnings per share or a ratio in a received report is not money: it is
   read as reported, not rounded to cents."""
@@ -154,7 +176,7 @@ def test_a_per_share_row_keeps_its_precision():
 
   by_id = {r.element_id: r for r in rows}
   assert by_id["eps"].values == [1.2345]
-  assert by_id["a"].values == [0.12]
+  assert by_id["a"].values == [0.125]
 
 
 def _abstract(*children: _HierarchyNode) -> _HierarchyNode:
@@ -210,7 +232,7 @@ def test_an_abstract_over_a_per_share_row_keeps_its_precision():
   ],
 )
 def test_a_row_is_money_by_its_item_type_then_its_flag(item_type, is_monetary, rounds):
-  assert rounds_to_cents(item_type, is_monetary) is rounds
+  assert is_money_element(item_type, is_monetary) is rounds
 
 
 def _grid(value: float) -> FactGrid:

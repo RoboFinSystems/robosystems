@@ -53,7 +53,7 @@ from robosystems.operations.roboledger.reports.facts import (
   ReportFact,
   _Balance,
   _HierarchyNode,
-  rounds_to_cents,
+  is_money_element,
 )
 from robosystems.operations.roboledger.reports.guard_rails import validate_report
 from robosystems.operations.roboledger.reports.rollforwards import (
@@ -556,7 +556,7 @@ def _build_hierarchy_from_atoms(
       is_abstract=bool(elem.is_abstract) if elem is not None else False,
       depth=depth,
       is_monetary=(
-        rounds_to_cents(elem.item_type, elem.is_monetary) if elem is not None else True
+        is_money_element(elem.item_type, elem.is_monetary) if elem is not None else True
       ),
     )
     for _order, child_id in children_by_parent.get(element_id, []):

@@ -178,7 +178,7 @@ class _HierarchyNode:
   is_abstract: bool
   depth: int
   children: list[_HierarchyNode] = field(default_factory=list)
-  # Money rounds to cents; a per-share amount or a ratio keeps its precision.
+  # Money loses its float noise; a per-share amount or a ratio is untouched.
   is_monetary: bool = True
 
 
@@ -317,9 +317,19 @@ def to_cents_precision(value: float) -> float:
   return 0.0 if rounded == 0.0 else rounded
 
 
-def rounds_to_cents(item_type: str | None, is_monetary: bool | None) -> bool:
-  """Whether an element's values are money, read to the cent: its
-  ``item_type`` when it has one, else its ``is_monetary`` flag."""
+def without_float_noise(value: float) -> float:
+  """A dollar amount with the float noise of summing dollars removed
+  (0.1 + 0.2 reads 0.3, never 0.30000000000000004), and nothing more: a
+  forecast's sub-cent amounts are kept, so rows derived from one another
+  still agree. Rounding each row to the cent on its own would break that:
+  equity's move and net income can round a cent apart."""
+  rounded = round(value, 6)
+  return 0.0 if rounded == 0.0 else rounded
+
+
+def is_money_element(item_type: str | None, is_monetary: bool | None) -> bool:
+  """Whether an element's values are money: its ``item_type`` when it has
+  one, else its ``is_monetary`` flag."""
   if item_type is not None:
     return item_type == "monetary"
   return bool(is_monetary)

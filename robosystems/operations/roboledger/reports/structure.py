@@ -20,8 +20,8 @@ from robosystems.operations.roboledger.reports.facts import (
   _HierarchyNode,
   _natural_sign,
   _unsigned_zero,
-  rounds_to_cents,
-  to_cents_precision,
+  is_money_element,
+  without_float_noise,
 )
 
 # ── Ancestor rollup ────────────────────────────────────────────────────────
@@ -387,7 +387,7 @@ def _load_reporting_structure(
       "classification": row.classification,
       "balance_type": row.balance_type or "debit",
       "is_abstract": row.is_abstract,
-      "is_monetary": rounds_to_cents(row.item_type, row.is_monetary),
+      "is_monetary": is_money_element(row.item_type, row.is_monetary),
       "depth": row.depth or 0,
       "order": row.order_value,
     }
@@ -425,7 +425,7 @@ def _load_reporting_structure(
         "classification": row.classification,
         "balance_type": row.balance_type or "debit",
         "is_abstract": row.is_abstract,
-        "is_monetary": rounds_to_cents(row.item_type, row.is_monetary),
+        "is_monetary": is_money_element(row.item_type, row.is_monetary),
         "depth": row.depth or 0,
       }
 
@@ -719,7 +719,7 @@ def _build_rows(
         computed_per_period[i].get(node.element_id, 0.0) for i in range(n_periods)
       ]
       if _is_money(node):
-        vals = [None if v is None else to_cents_precision(v) for v in vals]
+        vals = [None if v is None else without_float_noise(v) for v in vals]
     # Calc targets count too: their summands may be siblings, not children.
     is_subtotal = bool(node.children) or node.element_id in calc_targets
     rows.append(
