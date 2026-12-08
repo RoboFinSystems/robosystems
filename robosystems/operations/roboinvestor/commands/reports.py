@@ -271,7 +271,7 @@ def _holon_from_tavi(tavi_text: str) -> tuple[str, int]:
     model, gaps = from_tavi_report(tavi_text)
   except TaviError as exc:
     raise ReportImportRefusedError(
-      [{"code": "unreadable", "message": f"Not a Tavi compiled model: {exc}"}]
+      [{"code": "unreadable", "message": f"Not a Tavi JSON file: {exc}"}]
     ) from exc
   if gaps.skipped_facts:
     raise ReportImportRefusedError(

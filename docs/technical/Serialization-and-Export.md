@@ -1,6 +1,6 @@
 # Serialization & Export
 
-A published RoboLedger report downloads as a file in three formats: the holon (JSON-LD), the Tavi compiled model, and an XBRL 2.1 package. This page covers what each format contains, what each leaves out, how to download one, and how someone without an account can read it.
+A published RoboLedger report downloads as a file in three formats: the holon (JSON-LD), Tavi JSON, and an XBRL 2.1 package. This page covers what each format contains, what each leaves out, how to download one, and how someone without an account can read it.
 
 **Quick Start:** Publish a report with `create-report`, then query the `reportDownloadUrl` GraphQL field for a short-lived link to the file. With no `format`, the link is to the holon.
 
@@ -33,7 +33,7 @@ A published report is not a rendered document. It is a structured object: the re
 | **Holon JSON-LD with lineage** | `HOLON_JSONLD_LINEAGE` | The same holon with a fourth named graph, `#lineage`: the ledger lines, entries and events behind every frozen figure, so a reader with the file can trace a number to the books. For the graph's own members; built on first download. See [Lineage](#lineage) |
 | **DataBook** | `DATABOOK` | The holon as a document to read: Markdown tables whose values link to their facts in the holon, with the same facts as RDF beneath each. Written from the stored holon on first download. See [DataBook](#databook) |
 | **Workbook** | `WORKBOOK` | The holon as an Excel file: a sheet per section, a row per line, a column per period, each line's breakdowns beneath it. Every number is the reported fact and no cell is a formula. Written from the stored holon on first download. See [Workbook](#workbook) |
-| **Tavi** | `TAVI` | A compact compiled model in XBRL International's Project Tavi form, the form the SEC pipeline also publishes beside each filing; opens in xbrlkit |
+| **Tavi** | `TAVI` | One compact JSON file in XBRL International's Project Tavi format, the form the SEC pipeline also publishes beside each filing; opens in xbrlkit |
 | **XBRL 2.1** | `XBRL_2_1` | A standard XBRL 2.1 package for regulators and XBRL tooling |
 
 ## Prerequisites
@@ -244,7 +244,7 @@ It is written from the stored holon, never from the rows, so a received report h
 
 ### Tavi
 
-The report as a Project Tavi compiled model: one compact JSON document in the OIM-family form XBRL International is drafting, the same form the SEC pipeline writes beside every filing. A RoboLedger report and an SEC filing come out in one shape, and one reader handles both. The document is a `documentInfo` header and an `xbrlModel` holding the concepts, labels, networks, groups, units and facts.
+The report as Tavi JSON: one compact JSON document in Project Tavi, the OIM-family format XBRL International is drafting, the same form the SEC pipeline writes beside every filing. A RoboLedger report and an SEC filing come out in one shape, and one reader handles both. The document is a `documentInfo` header and an `xbrlModel` holding the concepts, labels, networks, groups, units and facts.
 
 Every aspect of a fact, the concept included, is a dimension of it. A fact:
 

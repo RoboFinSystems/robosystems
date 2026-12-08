@@ -62,7 +62,7 @@ A fund's positions with their terms, linked to the businesses that issued them.
 
 - **Portfolios, positions and securities**, with instrument terms (strike price, liquidation preference, vesting)
 - **Cross-graph research**: when a portfolio company on the platform shares a published report, the holding links through to that company's own reported facts
-- **Received reports**: load a report a company sent, from a holon, a compiled model, or rows read out of a PDF or workbook
+- **Received reports**: load a report a company sent, from a holon, a Tavi JSON file, or rows read out of a PDF or workbook
 
 App: [`roboinvestor-app`](https://github.com/RoboFinSystems/roboinvestor-app). Operations: [RoboInvestor Operations](https://robosystems.ai/docs/technical/roboinvestor-operations).
 
