@@ -250,6 +250,67 @@ class TestIncomeStatementStructuralValidation:
     assert "net_income_equation" in result.checks
     assert len(result.failures) == 0
 
+  @staticmethod
+  def _totals_only(net_income: float) -> list[FactRow]:
+    """A received multi-step statement that states only totals: every line
+    is a total in the library, and none has a line under it here."""
+
+    def total(name: str, value: float, classification: str, balance: str):
+      return _row(
+        name,
+        value,
+        classification=classification,
+        balance_type=balance,
+        is_subtotal=True,
+        depth=1,
+      )
+
+    return [
+      total("Revenues", 385.0, "revenue", "credit"),
+      total("Cost of Revenue", 240.0, "expense", "debit"),
+      total("Gross Profit", 145.0, "metric", "credit"),
+      total("Operating Expenses", 410.0, "expense", "debit"),
+      total("Operating Income Loss", -265.0, "metric", "credit"),
+      _row(
+        "Net Income",
+        net_income,
+        classification="metric",
+        balance_type="credit",
+        qname="us-gaap:NetIncomeLoss",
+        is_subtotal=True,
+        depth=1,
+      ),
+    ]
+
+  def test_a_statement_of_totals_counts_every_cost_line(self):
+    """Each total with nothing under it is the whole of its line: cost of
+    revenue counts beside operating expenses, and the computed lines
+    (gross profit, operating income) are not counted again."""
+    result = validate_report("income_statement", self._totals_only(-265.0))
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_a_statement_of_totals_with_a_wrong_net_income_fails(self):
+    result = validate_report("income_statement", self._totals_only(-25.0))
+    assert result.passed is False
+    assert any("Net Income mismatch" in f for f in result.failures)
+
+  def test_a_revenue_total_beside_an_expense_line_counts_both(self):
+    rows = [
+      _row("Revenues", 250.0, classification="revenue", is_subtotal=True, depth=1),
+      _row("Costs and Expenses", 200.0, classification="expense", depth=1),
+      _row(
+        "Net Income",
+        50.0,
+        classification="metric",
+        balance_type="credit",
+        qname="us-gaap:NetIncomeLoss",
+        is_subtotal=True,
+        depth=1,
+      ),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
   def test_net_income_mismatch_fails(self):
     rows = [
       _row("Revenues", 200.0, classification="revenue", is_subtotal=True, depth=1),

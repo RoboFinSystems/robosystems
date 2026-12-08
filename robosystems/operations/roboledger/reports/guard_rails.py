@@ -195,7 +195,15 @@ def _validate_income_statement(
   debit_leaves = 0
   for index, row in enumerate(rows):
     # The NI row is excluded by identity, even if is_subtotal is unset.
-    if row.is_subtotal or row.is_abstract or row is net_income_row:
+    if row.is_abstract or row is net_income_row:
+      continue
+    if row.is_subtotal:
+      # A total with nothing under it is the whole of its line, read by what
+      # it is: a received report stating only totals has no line beneath any.
+      sign = _whole_line_sign(rows, index)
+      implied_ni += sign * _value(row, column.index)
+      credit_leaves += sign > 0
+      debit_leaves += sign < 0
       continue
     # A concept with a chart's own accounts under it is unflagged, and they
     # count on their own rows. A parent that netted to zero left no row, so the
@@ -250,6 +258,32 @@ def _validate_income_statement(
       f"{column.prefix}No Net Income line found; implied NI = "
       f"Σ(income − expense) = {implied_ni:.2f}"
     )
+
+
+# How a total standing for a whole line enters net income, by what it is; a
+# metric (gross profit, operating income) is computed from its siblings and
+# does not enter.
+_INCOME_SIGN = {
+  "revenue": 1,
+  "gain": 1,
+  "expenseReversal": 1,
+  "expense": -1,
+  "loss": -1,
+}
+
+
+def _whole_line_sign(rows: list[FactRow], index: int) -> int:
+  """How ``rows[index]``, a total, enters net income when nothing is stated
+  under it; 0 when it has lines under it, which count instead. A total beside
+  a deeper row is taken to have them, whichever order the rows come in."""
+  row = rows[index]
+  neighbours = rows[max(index - 1, 0) : index] + rows[index + 1 : index + 2]
+  if any(n.depth > row.depth for n in neighbours):
+    return 0
+  classification = row.classification or _infer_classification(
+    row.element_qname, row.balance_type
+  )
+  return _INCOME_SIGN.get(classification or "", 0)
 
 
 def _top_most_subtotal_for_classification(
