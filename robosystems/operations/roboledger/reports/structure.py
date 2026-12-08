@@ -695,6 +695,13 @@ def _build_rows(
 
   calc_targets = set(calculations.keys())
 
+  def _is_money(node: _HierarchyNode) -> bool:
+    """An abstract is stored with no item type and is_monetary false; the
+    value it carries is its children's sum, so it is money when they are."""
+    if node.is_abstract and node.children:
+      return any(_is_money(child) for child in node.children)
+    return node.is_monetary
+
   def _emit(node: _HierarchyNode) -> None:
     for child in node.children or []:
       _emit(child)
@@ -711,7 +718,7 @@ def _build_rows(
       vals = [
         computed_per_period[i].get(node.element_id, 0.0) for i in range(n_periods)
       ]
-      if node.is_monetary:
+      if _is_money(node):
         vals = [None if v is None else to_cents_precision(v) for v in vals]
     # Calc targets count too: their summands may be siblings, not children.
     is_subtotal = bool(node.children) or node.element_id in calc_targets

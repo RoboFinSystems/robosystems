@@ -157,6 +157,48 @@ def test_a_per_share_row_keeps_its_precision():
   assert by_id["a"].values == [0.12]
 
 
+def _abstract(*children: _HierarchyNode) -> _HierarchyNode:
+  """Abstracts are stored with no item type and is_monetary false."""
+  return _HierarchyNode(
+    element_id="abs",
+    qname="rs-gaap:SupplementalCashFlowInformationAbstract",
+    name="abs",
+    classification="",
+    balance_type="debit",
+    is_abstract=True,
+    depth=0,
+    children=list(children),
+    is_monetary=False,
+  )
+
+
+def test_an_abstract_over_money_rounds_as_money():
+  rows = _build_rows(
+    [_abstract(_leaf("a"), _leaf("b"))],
+    [{"a": _balance("a", 0.1), "b": _balance("b", 0.2)}],
+    {},
+  )
+
+  assert next(r for r in rows if r.element_id == "abs").values == [0.3]
+
+
+def test_an_abstract_over_a_per_share_row_keeps_its_precision():
+  eps = _HierarchyNode(
+    element_id="eps",
+    qname="us-gaap:EarningsPerShareBasic",
+    name="EPS",
+    classification="",
+    balance_type="debit",
+    is_abstract=False,
+    depth=1,
+    is_monetary=False,
+  )
+
+  rows = _build_rows([_abstract(eps)], [{"eps": _balance("eps", 1.2345)}], {})
+
+  assert next(r for r in rows if r.element_id == "abs").values == [1.2345]
+
+
 @pytest.mark.parametrize(
   ("item_type", "is_monetary", "rounds"),
   [
