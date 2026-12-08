@@ -110,7 +110,7 @@ curl -X POST "https://api.robosystems.ai/extensions/roboledger/$GRAPH_ID/operati
         {"qname": "rs-driver:DaysPayableOutstanding", "value": 30}
       ],
       "line_assertions": [
-        {"qname": "rs-gaap:NonoperatingIncomeExpense", "value": 0}
+        {"qname": "rs-gaap:OtherNonoperatingIncomeExpense", "value": 0}
       ],
       "line_growth": [
         {

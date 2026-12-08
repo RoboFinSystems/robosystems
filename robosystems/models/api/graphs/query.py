@@ -5,6 +5,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from robosystems.config.constants import MAX_QUERY_LENGTH
+
 NEO4J_DB_COMMANDS = re.compile(
   r"CALL\s+db\.(schema|labels|relationships|relationshipTypes|propertyKeys|indexes|constraints)\s*\(\s*\)",
   re.IGNORECASE | re.MULTILINE,
@@ -20,7 +22,6 @@ NEO4J_TO_LADYBUG_MAPPING = {
   "db.constraints": "SHOW_TABLES()",  # LadybugDB doesn't have constraints like Neo4j
 }
 
-MAX_QUERY_LENGTH = 50000
 DEFAULT_QUERY_TIMEOUT = 60
 
 

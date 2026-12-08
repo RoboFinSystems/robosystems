@@ -119,7 +119,7 @@ The registered command-write operations, grouped by workflow stage. They live in
 
 **Entities and bank lines.** `create-entity` adds a subsidiary, or the consolidation entity, to the graph's group. Give it a chart (`initialize-chart-of-accounts` with `entity_id`) and a calendar (`initialize` with `entity_id`); from then on every ledger operation takes `entity_id`, and omitting it means the group parent. `change-calendar-start` moves where an entity's calendar starts, before its first close only. `link-bank-account` points a bank feed's account at a chart account, which also decides whose books the feed's lines land in. `accept-suggestions` takes the suggestion on every open bank line its filters select (`commit: true` posts them too, `dry_run: true` only counts), and `learn-classification-defaults` seeds each counterparty's default account from the bank lines already committed. `preview-schedule` generates a schedule from a definition and rolls it back, returning the roll-forward to show before `create-information-block` keeps it.
 
-One example, `update-entity`, illustrates the partial-update convention. Only the non-null fields in the body are applied; an empty body returns `400 "No fields provided for update."`
+One example, `update-entity`, illustrates the partial-update convention. A field left out of the body is left alone and a value replaces it. An explicit `null` clears a descriptive field or a membership date (`name` and the group fields take a value only). An empty body returns `400 "No fields provided for update."`
 
 ```bash
 curl -X POST "https://api.robosystems.ai/extensions/roboledger/$GRAPH_ID/operations/update-entity" \
@@ -129,7 +129,6 @@ curl -X POST "https://api.robosystems.ai/extensions/roboledger/$GRAPH_ID/operati
     "legal_name": "Cascade Advisory Group, LLC",
     "tax_id": "12-3456789",
     "state_of_incorporation": "WA",
-    "fiscal_year_end": "12-31",
     "entity_type": "llc"
   }'
 ```
@@ -430,7 +429,7 @@ Any operation against a graph that has no extensions schema returns `404 "Ledger
 
 ### update-entity With an Empty Body
 
-`update-entity` applies only the non-null fields in the body. An empty body returns `400 "No fields provided for update."`
+`update-entity` leaves an omitted field alone, and an explicit `null` clears a descriptive field. An empty body returns `400 "No fields provided for update."`
 
 ### close-period Blockers Are Structured
 

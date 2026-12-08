@@ -11,7 +11,7 @@ If you're the finance lead for several companies, as a fractional CFO, controlle
 
 A graph holds one reporting group's books: its QuickBooks connection, each company's chart of accounts and mapping, schedules, closed months, reports and plans. Everyone with access to a graph sees everything in it, so two clients never share one. A graph connects to one QuickBooks company, the group parent's, so each client gets a graph of its own. See [Connect your books to your AI assistant](connect-your-books.md).
 
-Each graph is its own subscription on your organization's payment method, with its own tier and its own monthly credits. Nothing crosses from one graph to another unless you share a report.
+Each graph is its own subscription on your organization's payment method, with its own tier and its own monthly credits. An organization starts with room for one graph; when you reach the limit, **Create Graph** lets you ask for more. Nothing crosses from one graph to another unless you share a report.
 
 ## Several companies in one graph
 

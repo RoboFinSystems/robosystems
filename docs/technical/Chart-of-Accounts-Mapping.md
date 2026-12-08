@@ -76,11 +76,11 @@ The **MappingOperator** is an AI Operator. It works through the unmapped account
 | --- | --- |
 | ≥ 0.90 | Mapped. The association is written. |
 | 0.70 – 0.89 | Mapped and **flagged for review**. The association is written with its confidence recorded, and the review surfaces show it as medium confidence. |
-| < 0.70 | Skipped. The account stays unmapped. |
+| < 0.70 | No confident match. An expense, or an asset or liability whose current or noncurrent standing is known, is mapped to the **Other** line of its kind at 0.70 and flagged for review. Revenue, equity, contra accounts, and assets and liabilities of unknown liquidity stay unmapped. |
 
 A flagged association leaves review when a person confirms it with `confirm-mapping-association`, which stamps `approved_by` and `approved_at` and leaves the association itself as it was, so it goes through in a closed month. An AI client cannot confirm one (403): a person confirms what an AI proposed. A wrong one is moved instead, with `create-mapping-association` and `replaces_association_id`.
 
-Unambiguous account names can be pinned to a fixed concept, overriding the model. Today there is one such override: an account whose name contains "accumulated depreciation" maps to the accumulated-depreciation concept, never into net PP&E. An override is always applied as a confident match.
+Unambiguous account names can be pinned to a fixed concept, overriding the model. An account whose name contains "accumulated depreciation" maps to the accumulated-depreciation concept, never into net PP&E, and is applied as a confident match. A second fixed rule runs ahead of the model: a contra-asset account takes the concept of its gross sibling.
 
 Auto-map runs in two ways:
 

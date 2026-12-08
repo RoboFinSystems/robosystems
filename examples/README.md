@@ -63,7 +63,7 @@ customer integration would.
 
 ```bash
 just demo-roboledger                  # create graph, load data, file the report
-just demo-roboledger <graph_id>       # load into an existing graph
+just demo-roboledger <graph_id>       # load into an existing graph (locally, its ledger data is cleared first)
 just demo-roboledger --skeleton       # user + empty graph only (connect QuickBooks by hand)
 just demo-roboledger --ai             # map the CoA with the MappingOperator (needs Bedrock)
 just demo-roboledger --dry-run        # validate the generated data, write nothing
@@ -242,18 +242,22 @@ where they are and are no longer reachable with the new API key.
 
 ## The Ingestion Pipeline
 
-The bulk-load demos all follow the same five-step path, which is the same one
-production ingestion uses — this is why they stage through S3 rather than
-inserting rows directly:
+The custom graph demo bulk-loads through staging, the same path production
+ingestion uses:
 
 1. **Generate Parquet files** — node and relationship tables
 2. **Upload to S3** — via presigned URLs issued by the API
-3. **Create staging tables** — load the Parquet files into DuckDB staging
-4. **Validate** — query the staging tables with SQL before committing
-5. **Ingest to graph** — load from staging into the graph database
+3. **Stage** — the files load into DuckDB staging tables
+4. **Materialize** — load from staging into the graph database
+5. **Verify** — check the loaded graph with Cypher
 
-Step 4 is the reason for the detour: staging gives you a place to check the
-data *before* it becomes graph state.
+Staging is where data can be inspected before it becomes graph state. The demo
+does not stop there, but on the local stack you can query a staging table
+yourself with `just tables-query <graph_id> "<sql>"`.
+
+The other demos do not stage files. The RoboLedger, showcase and RoboInvestor
+demos load through extension operations, and the SEC demo runs the Dagster
+pipeline with `just sec-load`.
 
 ## Running Individual Steps
 

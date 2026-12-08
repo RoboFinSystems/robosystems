@@ -4,6 +4,17 @@ Security controls implemented at the infrastructure, application, and data level
 
 Live compliance posture and audit artifacts are published in the [RoboSystems Trust Center](https://trust.robosystems.ai).
 
+## Reporting a Vulnerability
+
+Please do not open a public issue for a security problem. Report it privately, either way:
+
+- Email security@robosystems.ai
+- Open a private advisory: the repository's **Security** tab, then **Report a vulnerability** ([direct link](https://github.com/RoboFinSystems/robosystems/security/advisories/new))
+
+We review all reports. We do not operate a paid bug bounty program and do not offer monetary rewards. Fixes ship in a new release.
+
+The rest of this document describes the controls in place.
+
 ## Authentication and Access Control
 
 ### JWT Authentication

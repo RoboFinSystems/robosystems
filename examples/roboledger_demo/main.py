@@ -4,7 +4,7 @@
 Builds a complete RoboLedger tenant for a synthetic boutique management
 consulting firm: chart of accounts, counterparty agents, typed REA business
 events, CoA→rs-gaap mappings, depreciation and prepaid amortization schedules,
-accounting policy documents, and a filed FY 2025 annual report. The run leaves
+accounting policy documents, and a filed trailing-year annual report. The run leaves
 exactly one fiscal period queued for close, so you can drive the month-end
 close from Claude Desktop or any MCP client the moment it finishes.
 
@@ -39,7 +39,7 @@ account's API key in ``.local/config.<host>.json``; the reset is skipped:
     DEMO_API_URL=https://<api-host> just demo-roboledger <graph_id>
 
 Expect a few minutes of progress output ending in a summary with the graph id,
-the period queued for close, the filed FY 2025 report id and viewer URL, and a
+the period queued for close, the filed annual report id and viewer URL, and a
 numbered list of close prompts to try.
 """
 
@@ -1206,16 +1206,39 @@ def materialize_graph(graph_id: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Step 7: Generate + file FY 2025 annual report
+# Step 7: Generate + file the trailing-year annual report
 # ---------------------------------------------------------------------------
 
 
-def generate_fy2025_report(graph_id: str) -> str | None:
-  """Create a published, filed FY 2025 annual report.
+def filed_year(close_target: str) -> tuple[date, date]:
+  """The twelve months the annual report files: the trailing year ending on
+  the last closed month, one before the close target.
+
+  Derived from the rolling data window so the report always covers months
+  the demo has data for, whenever it runs.
+  """
+  import calendar
+
+  from robosystems.operations.roboledger.fiscal_calendar import parse_period
+
+  from .data import add_months, get_demo_start_date
+
+  year, month = parse_period(close_target)
+  last_closed = add_months(date(year, month, 1), -1)
+  first = max(add_months(last_closed, -11), get_demo_start_date())
+  return first, date(
+    last_closed.year,
+    last_closed.month,
+    calendar.monthrange(last_closed.year, last_closed.month)[1],
+  )
+
+
+def generate_annual_report(graph_id: str, close_target: str) -> str | None:
+  """Create a published, filed annual report for the trailing closed year.
 
   Exercises the Report Block lifecycle end-to-end: ``create-report`` →
   ``get-report-package`` → ``file-report``. The result is a frozen,
-  filed snapshot of the prior year visible at ``/reports/{id}`` in the
+  filed snapshot of the trailing twelve closed months visible at ``/reports/{id}`` in the
   package viewer, alongside the queued-for-close current period.
 
   Returns the report_id (or None on failure) so the caller can print
@@ -1238,13 +1261,16 @@ def generate_fy2025_report(graph_id: str) -> str | None:
   # fac presentation is not copied into tenants.
   taxonomy_id = "rs-gaap"
 
+  period_start, period_end = filed_year(close_target)
+  print(f"  Period:       {period_start} to {period_end}")
+
   report = client.create_report(
     graph_id,
-    name="FY 2025 Annual Report",
+    name=f"Twelve Months Ended {period_end:%B %Y}",
     mapping_id=mapping_id,
     taxonomy_id=taxonomy_id,
-    period_start=date(2025, 1, 1),
-    period_end=date(2025, 12, 31),
+    period_start=period_start,
+    period_end=period_end,
     period_type="annual",
     # CF derivation needs a prior period to delta against; SE roll-forward
     # likewise needs a prior to compute period-over-period equity changes.
@@ -1458,9 +1484,9 @@ def main() -> None:
   print("\nMaterializing to graph...")
   materialize_graph(graph_id)
 
-  # Generate + file FY 2025 annual report
-  print("\nGenerating FY 2025 annual report...")
-  fy2025_report_id = generate_fy2025_report(graph_id)
+  # Generate + file the trailing-year annual report
+  print("\nGenerating annual report...")
+  annual_report_id = generate_annual_report(graph_id, close_target)
 
   # Summary
   print("\n" + "=" * 60)
@@ -1475,9 +1501,9 @@ def main() -> None:
 
   print("\n  Ready for AI close workflow!")
   print(f"\n  Close target:  {close_target} ({close_label})")
-  if fy2025_report_id:
-    print(f"  FY 2025:       filed ({fy2025_report_id})")
-    print(f"  Viewer URL:    /reports/{fy2025_report_id}?graph={graph_id}")
+  if annual_report_id:
+    print(f"  Annual report: filed ({annual_report_id})")
+    print(f"  Viewer URL:    /reports/{annual_report_id}?graph={graph_id}")
   print("\n  Next steps:")
   print("    1. Open Claude Desktop (or MCP client)")
   print(f"    2. Switch to workspace: {graph_id}")
