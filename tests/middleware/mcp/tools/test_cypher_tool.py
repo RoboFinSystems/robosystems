@@ -182,6 +182,22 @@ class TestFactAggregationGuidance:
     assert "once" in fact.description
 
 
+class TestPropertyDiscoveryExample:
+  """On LadybugDB `keys(n)` over an unlabeled match is the union of every
+  node table's columns, so the example reads the catalog instead."""
+
+  @pytest.mark.parametrize(
+    "graph_id", ["kg1a0b7042ceafb8156215", "kg1a0b7042ceafb8156215_memory"]
+  )
+  def test_properties_come_from_the_table_catalog(self, graph_id):
+    description = CypherTool(
+      SimpleNamespace(graph_id=graph_id), schema_extensions=()
+    ).get_tool_definition()["description"]
+    assert "MATCH (n) RETURN label(n) AS label, keys(n)" not in description
+    assert "CALL show_tables()" in description
+    assert "CALL table_info(" in description
+
+
 class TestInvestorAmountGuidance:
   """The graph's Position amounts are dollars; the investor API returns the
   same field names in cents, so the unit is stated where Cypher is written."""

@@ -1604,7 +1604,8 @@ class GraphMCPTools:
         enhanced_msg += "\n\n🔧 Query Syntax Help:"
         enhanced_msg += "\n- Check node labels exist: Use get-graph-schema first"
         enhanced_msg += (
-          "\n- Property access: n.property_name (use keys(n) to discover properties)"
+          "\n- Property access: n.property_name (CALL table_info('Label') lists "
+          "a table's properties)"
         )
         enhanced_msg += "\n- Ensure proper Cypher syntax for graph database"
 

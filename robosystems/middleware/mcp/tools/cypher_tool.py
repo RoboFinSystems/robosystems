@@ -82,8 +82,12 @@ verbs are rejected before execution, and query complexity is monitored.
 MATCH (n)
 RETURN label(n) AS label, count(*) AS count ORDER BY count DESC
 
-// Explore node properties
-MATCH (n) RETURN label(n) AS label, keys(n) AS properties LIMIT 1
+// List the node and relationship tables
+CALL show_tables() RETURN name, type
+
+// One table's properties, a name from show_tables in place of TableName
+// (keys(n) on an unlabeled match lists every table's columns, not n's)
+CALL table_info('TableName') RETURN name, type
 
 // Find relationships between node types
 MATCH (a)-[r]->(b)
