@@ -252,8 +252,9 @@ demo-sec-subscribe plan="sec-starter":
     UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.sec_demo.main --subscribe-only --plan {{plan}}
 
 # Run SEC demo preset queries (pass any args: --all, --preset NAME, --search "query", --list)
+[positional-arguments]
 demo-sec-query *args:
-    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.sec_demo.query_examples {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.sec_demo.query_examples "$@"
 
 # Run the RoboLedger demo — Cascade Advisory, the full accounting arc
 demo-roboledger *args="":
