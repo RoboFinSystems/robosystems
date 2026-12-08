@@ -74,9 +74,14 @@ class TestSubgraphToolProfile:
     A misspelled entry withholds a tool it was meant to keep, and nothing
     fails — the filter just quietly drops it. `get-graph-info` is the one
     deliberate exception: it registers outside this manager and is listed
-    only so the call_tool guard admits it.
+    only so the call_tool guard admits it. The subgraph write tools are
+    served on a subgraph alone, so the parent and a subgraph are read together.
     """
-    real = {t["name"] for t in _tools_for(PARENT).get_tool_definitions_as_dict()}
+    real = {
+      t["name"]
+      for graph_id in (PARENT, SUBGRAPH)
+      for t in _tools_for(graph_id).get_tool_definitions_as_dict()
+    }
     unmatched = SUBGRAPH_TOOL_PROFILE - real
     assert unmatched == {"get-graph-info"}, (
       f"profile names matching no real tool: {sorted(unmatched)}"
@@ -128,6 +133,45 @@ class TestSubgraphToolProfile:
     names = {t["name"] for t in _tools_for(PARENT).get_tool_definitions_as_dict()}
     assert "get-fiscal-calendar" in names
     assert "materialize" in names
+
+  def test_subgraph_writes_are_served_on_subgraphs_only(self, all_flags_on):
+    """A main graph refuses raw writes, so it does not offer them."""
+    parent = {t["name"] for t in _tools_for(PARENT).get_tool_definitions_as_dict()}
+    subgraph = {t["name"] for t in _tools_for(SUBGRAPH).get_tool_definitions_as_dict()}
+    for name in (
+      "write-graph-cypher",
+      "create-subgraph-node-table",
+      "create-subgraph-relationship-table",
+      "alter-subgraph-table",
+      "drop-subgraph-table",
+      "create-subgraph-import",
+      "run-subgraph-import",
+    ):
+      assert name in subgraph, name
+      assert name not in parent, name
+
+  @pytest.mark.parametrize("extensions", [(), ("roboinvestor",)])
+  def test_ledger_connection_tools_need_a_ledger(self, all_flags_on, extensions):
+    """A write policy belongs to a connection that keeps books, and a pull
+    sync fills a ledger; another graph's connections are pushed to."""
+    client = MagicMock()
+    client.graph_id = PARENT
+    names = {
+      t["name"]
+      for t in GraphMCPTools(
+        client, schema_extensions=extensions
+      ).get_tool_definitions_as_dict()
+    }
+    assert "sync-connection" not in names
+    assert "set-write-policy" not in names
+    ledger = {t["name"] for t in _tools_for(PARENT).get_tool_definitions_as_dict()}
+    assert {"sync-connection", "set-write-policy"} <= ledger
+
+  @pytest.mark.asyncio
+  async def test_a_subgraph_write_on_the_parent_says_subgraphs_only(self, all_flags_on):
+    for name in ("write-graph-cypher", "create-subgraph-node-table"):
+      result = await _tools_for(PARENT).call_tool(name, {})
+      assert "writes to a subgraph" in result, name
 
 
 @pytest.mark.unit

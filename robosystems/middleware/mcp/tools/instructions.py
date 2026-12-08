@@ -57,8 +57,8 @@ def build_instructions(
         if has("get-graph-schema")
         else "."
       )
-      + " A tool the parent serves and this subgraph does not runs on the "
-      "parent graph."
+      + " A tool the parent serves and this subgraph does not is not served "
+      f"here: call it on `{parent_graph_id}`."
     )
   elif has_ledger:
     header = (
@@ -439,8 +439,8 @@ def build_instructions(
     if len(mem_lines) > 1:
       sections.append(_block(*mem_lines))
 
-  # Tenant procedure docs, which the generic playbooks defer to.
-  if has("search-documents") and not is_shared_repo:
+  # Tenant procedure docs, which the close playbook defers to.
+  if has("search-documents") and has("get-close-playbook"):
     sections.append(
       "ALSO run `search-documents` for this company's own procedure and policy "
       "docs — they capture tenant-specific accounts and quirks the generic "

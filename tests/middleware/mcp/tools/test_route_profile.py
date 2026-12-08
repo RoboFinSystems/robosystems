@@ -21,7 +21,7 @@ def _tools() -> list[dict]:
     "create-event-handler",
     "execute-event-block",
     "query-graphql",
-    "write-graph-cypher",
+    "materialize",
   )
   return [
     {
@@ -41,8 +41,8 @@ class TestRouteProfile:
   def test_the_route_withholds_only_its_exclusions(self):
     served = {t["name"] for t in ROBOLEDGER_ROUTE.serve(_tools())}
     assert served == {t["name"] for t in _tools()} - ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS
-    assert "write-graph-cypher" not in served
-    assert ROBOLEDGER_ROUTE.withholds("write-graph-cypher")
+    assert "materialize" not in served
+    assert ROBOLEDGER_ROUTE.withholds("materialize")
 
   @pytest.mark.parametrize(
     "name",
@@ -67,7 +67,7 @@ class TestRouteProfile:
     served = ROBOLEDGER_ROUTE.serve(tools)
     assert tools == before
     assert served == [
-      t for t in before if t["name"] not in {"write-graph-cypher", "query-graphql"}
+      t for t in before if t["name"] not in {"materialize", "query-graphql"}
     ]
 
   def test_also_excluded_adds_to_the_route_s_own(self):
@@ -76,4 +76,4 @@ class TestRouteProfile:
 
   def test_the_universal_route_serves_the_tools_as_they_are(self):
     assert UNIVERSAL_ROUTE.serve(_tools()) == _tools()
-    assert not UNIVERSAL_ROUTE.withholds("write-graph-cypher")
+    assert not UNIVERSAL_ROUTE.withholds("materialize")

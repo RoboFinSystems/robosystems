@@ -109,14 +109,8 @@ ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS = frozenset(
     # tools. Free-form GraphQL stays on the per-graph and universal routes.
     "query-graphql",
     "get-graphql-schema",
-    # Subgraph-only; a chat user cannot add a subgraph connector mid-conversation.
-    "write-graph-cypher",
-    "create-subgraph-node-table",
-    "create-subgraph-relationship-table",
-    "alter-subgraph-table",
-    "drop-subgraph-table",
-    "create-subgraph-import",
-    "run-subgraph-import",
+    # The subgraph write tools need no entry: the route serves no subgraph
+    # (consent refuses one), and a main graph does not serve them.
     # Workspace administration — a new subgraph needs its own connector.
     "create-subgraph",
     "delete-subgraph",
@@ -200,8 +194,12 @@ _FILED_TEXT_ONLY = (
   "repository (SEC) holds; a ledger's report reads through disclosures and "
   "information-block."
 )
-_READ_ONLY_OR_SHARED = (
-  "tool is not available on this read-only or shared-repository graph."
+_NO_LEDGER_CONNECTION = (
+  "tool is not available. It acts on a ledger's connection, and this graph is "
+  "read-only, a shared repository, or has no roboledger schema extension."
+)
+_SUBGRAPH_ONLY = (
+  "tool is not available. It writes to a subgraph, and this graph is not one."
 )
 _NEEDS_WRITABLE_LEDGER = (
   "requires a writable roboledger graph "
@@ -352,11 +350,13 @@ class GraphMCPTools:
         self.delete_subgraph_tool = DeleteSubgraphTool(graph_client)
         self.create_backup_tool = CreateBackupTool(graph_client)
 
+    # Subgraphs only: a main graph is read-only to raw statements, and these
+    # refuse there, so serving them would offer a call that cannot succeed.
     self.write_cypher_tool = None
     self.schema_tools: dict[str, Any] = {}
     self.create_subgraph_import_tool = None
     self.run_subgraph_import_tool = None
-    if env.MCP_SUBGRAPH_OPS_ENABLED and not read_only:
+    if env.MCP_SUBGRAPH_OPS_ENABLED and not read_only and self._is_tenant_subgraph():
       self.write_cypher_tool = WriteCypherTool(graph_client)
       self.schema_tools = {
         tool.get_tool_definition()["name"]: tool
@@ -390,14 +390,21 @@ class GraphMCPTools:
       if not read_only:
         self.materialize_tool = MaterializeTool(graph_client)
 
+    # A ledger's connections: a write policy belongs to the connection that
+    # keeps an entity's books, and a pull sync fills a ledger. Another graph's
+    # connections are pushed to (a sync answers `no_op`), so neither applies.
+    # Not on subgraphs: connections belong to the parent.
+    keeps_ledger_connections = (
+      self._has_extension("roboledger")
+      and not read_only
+      and not self._is_shared_repository()
+    )
     self.set_write_policy_tool = None
-    if not read_only and not self._is_shared_repository():
+    if keeps_ledger_connections:
       self.set_write_policy_tool = SetWritePolicyTool(graph_client)
 
-    # Not roboledger-gated, matching the REST sync endpoint. Not on
-    # subgraphs: connections belong to the parent.
     self.sync_connection_tool = None
-    if not read_only and not self._is_shared_repository() and not self._is_subgraph():
+    if keeps_ledger_connections and not self._is_subgraph():
       self.sync_connection_tool = SyncConnectionTool(graph_client)
 
     # Layer 2: period workflow and fiscal calendar
@@ -983,6 +990,13 @@ class GraphMCPTools:
       tools.append(self.read_text_tool.get_tool_definition())
     return tools
 
+  def _subgraph_write_unavailable_reason(self) -> str:
+    """Why a subgraph write tool is absent when the graph is not a writable
+    subgraph; empty when only the feature flag withholds it."""
+    if self.read_only or self._is_tenant_subgraph():
+      return ""
+    return _SUBGRAPH_ONLY
+
   def _tool_unavailable_reason(self, tool_name: str, feature_flag: str) -> str:
     if self.read_only:
       return f"{tool_name} is not available on this read-only graph."
@@ -1158,6 +1172,7 @@ class GraphMCPTools:
     subgraph_ops = "MCP_SUBGRAPH_OPS_ENABLED"
     memory = "MCP_SEMANTIC_MEMORY_ENABLED"
     search = "SEMANTIC_SEARCH_ENABLED"
+    subgraph_write = self._subgraph_write_unavailable_reason()
     return {
       # Always built; the reason is there so the row reads like the rest.
       "read-graph-cypher": _Route(self.cypher_tool, "tool is not available."),
@@ -1192,13 +1207,17 @@ class GraphMCPTools:
         "tool is not available. Set MCP_WORKSPACE_ENABLED=true to enable this feature.",
       ),
       "create-backup": _Route(self.create_backup_tool, flag=workspace),
-      "set-write-policy": _Route(self.set_write_policy_tool, _READ_ONLY_OR_SHARED),
-      "sync-connection": _Route(self.sync_connection_tool, _READ_ONLY_OR_SHARED),
-      "write-graph-cypher": _Route(self.write_cypher_tool, flag=subgraph_ops),
-      "create-subgraph-import": _Route(
-        self.create_subgraph_import_tool, flag=subgraph_ops
+      "set-write-policy": _Route(self.set_write_policy_tool, _NO_LEDGER_CONNECTION),
+      "sync-connection": _Route(self.sync_connection_tool, _NO_LEDGER_CONNECTION),
+      "write-graph-cypher": _Route(
+        self.write_cypher_tool, subgraph_write, flag=subgraph_ops
       ),
-      "run-subgraph-import": _Route(self.run_subgraph_import_tool, flag=subgraph_ops),
+      "create-subgraph-import": _Route(
+        self.create_subgraph_import_tool, subgraph_write, flag=subgraph_ops
+      ),
+      "run-subgraph-import": _Route(
+        self.run_subgraph_import_tool, subgraph_write, flag=subgraph_ops
+      ),
       "remember": _Route(self.semantic_remember_tool, flag=memory),
       "recall": _Route(self.semantic_recall_tool, flag=memory),
       "update-memory": _Route(self.semantic_update_memory_tool, flag=memory),
@@ -1299,7 +1318,12 @@ class GraphMCPTools:
   ) -> Any:
     tool = self.schema_tools.get(name)
     if tool is None:
-      raise ValueError(self._tool_unavailable_reason(name, "MCP_SUBGRAPH_OPS_ENABLED"))
+      why = self._subgraph_write_unavailable_reason()
+      raise ValueError(
+        f"{name} {why}"
+        if why
+        else self._tool_unavailable_reason(name, "MCP_SUBGRAPH_OPS_ENABLED")
+      )
     result = await tool.execute(arguments)
     if isinstance(result, dict) and result.get("success"):
       self.clear_schema_cache()
@@ -1350,16 +1374,22 @@ class GraphMCPTools:
     # A client with a stale tool list can still call a tool this graph no
     # longer advertises; answer it instead of failing in the OLTP validator.
     if self._is_tenant_subgraph() and name not in SUBGRAPH_TOOL_PROFILE:
+      from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
+
+      subgraph = parse_subgraph_id(self.client.graph_id)
+      parent = f" `{subgraph.parent_graph_id}`" if subgraph else ""
       result = {
         "error": "not_applicable_on_subgraph",
         "message": (
-          f"'{name}' is not available on a subgraph. Subgraphs are graph "
-          f"databases — schema and Cypher — with no ledger tables, "
-          f"connections, or materialization of their own. Run this against "
-          f"the parent graph."
+          f"'{name}' is not served on this subgraph, which serves its own "
+          f"schema and Cypher tools (`available_tools`). Run it on the parent "
+          f"graph{parent}."
         ),
         "graph_id": self.client.graph_id,
-        "available_tools": sorted(SUBGRAPH_TOOL_PROFILE),
+        # What this subgraph lists, and the handler's own `get-graph-info`.
+        "available_tools": sorted(
+          {t["name"] for t in self.get_tool_definitions_as_dict()} | {"get-graph-info"}
+        ),
       }
       return result if return_raw else json.dumps(result, indent=2)
 

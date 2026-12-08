@@ -1188,7 +1188,7 @@ class TestRoboLedgerRouteParity:
   @pytest.mark.parametrize(
     ("tool", "arguments"),
     [
-      ("write-graph-cypher", {"query": "RETURN 1"}),
+      ("materialize", {}),
       ("query-graphql", {"query": "{ entity { name } }"}),
       ("get-graphql-schema", {}),
     ],

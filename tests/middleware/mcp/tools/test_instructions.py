@@ -133,6 +133,9 @@ class TestSubgraph:
     assert "custom property graph" not in out
     assert "No financial schema" not in out
     assert "read `get-graph-schema` before creating any" in out
+    # A parent's tool is refused here, not forwarded to the parent.
+    assert "runs on the parent" not in out
+    assert "is not served here: call it on `kgPARENT`" in out
 
   def test_the_schema_tool_is_named_only_when_served(self) -> None:
     out = build_instructions(
@@ -171,6 +174,18 @@ class TestGenericGraph:
     assert "get-close-playbook" not in out
     assert "suggest-mapping" not in out
     assert "write-graph-cypher" not in out
+
+  def test_no_procedure_docs_hint_without_a_close(self) -> None:
+    """The hint points at the docs a close playbook defers to; a graph with
+    no close has none to point at."""
+    out = build_instructions(
+      graph_id="kgPLAIN",
+      tool_names=_CORE | {"search-documents"},
+      is_shared_repo=False,
+      read_only=False,
+    )
+    assert out is not None
+    assert "procedure and policy" not in out
 
 
 class TestPortfolioGraph:

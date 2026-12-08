@@ -528,12 +528,12 @@ A key never travels in the URL: a credential in the query string is rejected. Th
 
    **Querying:**
    - `read-graph-cypher` - Run Cypher reads
-   - `write-graph-cypher` - Run Cypher writes — on a subgraph only; a parent graph answers `subgraph_required`
+   - `write-graph-cypher` - Run Cypher writes — on a subgraph only; a parent graph does not serve it
    - `get-graph-info` - Inspect graph topology and node/relationship counts
 
    **Subgraphs and lifecycle:**
    - `list-subgraphs`, `create-subgraph`, `delete-subgraph`
-   - `create-backup`, `set-write-policy`, `sync-connection`
+   - `create-backup`; on a RoboLedger graph also `set-write-policy` and `sync-connection`
 
    **Memory** — the surface Step 7 exercises:
    - `remember`, `recall`, `update-memory`, `forget`

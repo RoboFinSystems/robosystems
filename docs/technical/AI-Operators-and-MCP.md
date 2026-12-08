@@ -154,13 +154,13 @@ None of the four is served on a subgraph: a subgraph gets no memory store of its
 | --- | --- | --- |
 | `list-subgraphs` | The parent and its subgraphs, each row with its connector URL | Every graph; `MCP_WORKSPACE_ENABLED` |
 | `create-subgraph` / `delete-subgraph` / `create-backup` | Lifecycle writes | Writable graphs; `MCP_WORKSPACE_ENABLED` |
-| `write-graph-cypher` | Write Cypher | Works on a subgraph only (a parent answers `subgraph_required`); `MCP_SUBGRAPH_OPS_ENABLED` |
+| `write-graph-cypher` | Write Cypher | Writable subgraphs only (a main graph does not serve it); `MCP_SUBGRAPH_OPS_ENABLED` |
 | `create-subgraph-node-table` / `create-subgraph-relationship-table` / `alter-subgraph-table` / `drop-subgraph-table` | A subgraph's tables: create, change one property, drop | Same |
 | `create-subgraph-import` / `run-subgraph-import` | Bulk rows into a subgraph's tables from Parquet files, appended without a rebuild | Same |
 | `get-graph-sync-status` | Freshness on both edges: source system → ledger, and ledger → graph | RoboLedger tenant parent graphs |
 | `materialize` | Rebuild the graph from its source data | Writable RoboLedger tenant parent graphs |
-| `sync-connection` | An on-demand resync from a connected source such as QuickBooks | Writable tenant parent graphs |
-| `set-write-policy` | Whether a connection writes back to its source system | Writable tenant graphs |
+| `sync-connection` | An on-demand resync from a connected source such as QuickBooks | Writable RoboLedger tenant parent graphs |
+| `set-write-policy` | Whether a connection writes back to its source system | Writable RoboLedger tenant graphs |
 
 `change-tier` is deliberately absent: it is a multi-minute destructive volume migration with billing consequences, so it stays on REST for humans. Restore is absent because it has no customer-facing surface at all — see [Graph Operations](Graph-Operations.md).
 
@@ -312,7 +312,7 @@ Any other query parameter, or one of these given twice, is a `400`: a misspelt s
 
 #### The RoboLedger route
 
-`/v1/mcp/roboledger` serves a RoboLedger tenant graph's full catalog minus what a chat client cannot use or should not drive. It withholds the subgraph tools (`write-graph-cypher`, the four subgraph table tools, `create-subgraph-import`, `run-subgraph-import`), the workspace administration tools (`create-subgraph`, `delete-subgraph`, `list-subgraphs`, `create-backup`, `materialize`), `get-report-bundle` (its credentialed link has nowhere to go but the transcript), `set-write-policy` (QuickBooks write-back is an owner decision made in the app), `rebuild-schedule` and `backfill-plan-history` (maintenance, not the close), `delete-taxonomy-block`, and the GraphQL pair (`query-graphql`, `get-graphql-schema`): a directory lists named operations, so the route's reads are the typed tools below. Everything else a tenant connection serves, the route serves the same way: the event blocks with every event kind and the handlers that post them. It is an exclusion list, so a new ledger tool appears on the route by default. A withheld tool is absent from `tools/list` and refused on call (`Tool '<name>' is not available on this connection.`); the per-graph and universal routes serve it.
+`/v1/mcp/roboledger` serves a RoboLedger tenant graph's full catalog minus what a chat client cannot use or should not drive. It serves no subgraph, so the subgraph tools never appear on it. It withholds the workspace administration tools (`create-subgraph`, `delete-subgraph`, `list-subgraphs`, `create-backup`, `materialize`), `get-report-bundle` (its credentialed link has nowhere to go but the transcript), `set-write-policy` (QuickBooks write-back is an owner decision made in the app), `rebuild-schedule` and `backfill-plan-history` (maintenance, not the close), `delete-taxonomy-block`, and the GraphQL pair (`query-graphql`, `get-graphql-schema`): a directory lists named operations, so the route's reads are the typed tools below. Everything else a tenant connection serves, the route serves the same way: the event blocks with every event kind and the handlers that post them. It is an exclusion list, so a new ledger tool appears on the route by default. A withheld tool is absent from `tools/list` and refused on call (`Tool '<name>' is not available on this connection.`); the per-graph and universal routes serve it.
 
 Every tenant connection also serves the common ledger reads as tools of their own, so an agent needs no GraphQL for them: `list-accounts`, `list-journal-entries`, `list-transactions`, `get-trial-balance`, `get-mapped-trial-balance`, `get-account-register`, `list-reconciliations`, `list-flow-candidates`, `get-classification-stats`, `list-discharge-candidates`, `list-bank-accounts`, `list-reports`, `list-element-arcs`, `search-library-elements`, `list-entities`, `list-industries`, `get-transaction`, `list-allocation-overrides`, `list-taxonomy-blocks` and `get-taxonomy-block`. They read the live ledger, which the materialized graph behind `read-graph-cypher` trails until its next rebuild.
 
@@ -561,7 +561,7 @@ curl -s -X POST "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/operator?mode=sy
 | Concern | Detail |
 | --- | --- |
 | `read-graph-cypher` is read-only | Write Cypher (`CREATE`/`SET`/`DELETE`/`REMOVE`/`MERGE`/`DROP`) raises "Only read-only queries are allowed" |
-| Write Cypher is a different tool | `write-graph-cypher` works on **subgraphs only**, never the parent graph (which answers `subgraph_required`) or shared repos; gated by `MCP_SUBGRAPH_OPS_ENABLED` |
+| Write Cypher is a different tool | `write-graph-cypher` is served on **subgraphs only**, never on a parent graph or a shared repo; gated by `MCP_SUBGRAPH_OPS_ENABLED` |
 | `query-graphql` is read-only | Mutations and subscriptions are rejected; depth/field/alias complexity is gated |
 | Discover schema first | `get-graph-schema` returns the **Cypher** schema; `get-graphql-schema` returns the **GraphQL SDL** — distinct tools, easy to confuse |
 | Tool catalog varies | Gated by feature flags and per-graph `schema_extensions`; call `tools/list` before assuming a tool exists |
