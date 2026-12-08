@@ -21,6 +21,23 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # ── Request models ─────────────────────────────────────────────────────────
 
+ElementItemType = Literal[
+  "monetary",
+  "string",
+  "date",
+  "boolean",
+  "shares",
+  "decimal",
+  "integer",
+  "text_block",
+  "ratio",
+  "percent",
+  "multiple",
+  "days",
+]
+"""Value domain of an element's facts — mirrors `ELEMENT_ITEM_TYPE_VALUES` in
+`models/extensions/element.py`."""
+
 
 class TaxonomyBlockElementRequest(BaseModel):
   """Element definition inside a Taxonomy Block envelope.
@@ -68,7 +85,7 @@ class TaxonomyBlockElementRequest(BaseModel):
   is_monetary: bool = Field(
     default=True, description="True for dollar-denominated concepts."
   )
-  item_type: str | None = Field(
+  item_type: ElementItemType | None = Field(
     default=None,
     description=(
       "Value domain of the concept's facts: 'monetary' | 'string' | 'date' | "
@@ -626,6 +643,13 @@ class TaxonomyBlockElement(BaseModel):
   period_type: str | None = None
   element_type: str = "concept"
   is_monetary: bool = True
+  item_type: str | None = Field(
+    default=None,
+    description=(
+      "Value domain of the element's facts (monetary | string | text_block | "
+      "integer | ratio | percent | …). None falls back to `is_monetary`."
+    ),
+  )
   parent_qname: str | None = None
   depth: int | None = None
   origin: Literal["library", "tenant"] = Field(

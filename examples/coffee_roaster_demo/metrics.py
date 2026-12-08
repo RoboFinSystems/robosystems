@@ -30,6 +30,7 @@ CUSTOM_METRICS: list[dict] = [
         "description": "Working Capital = Current Assets - Current Liabilities",
         "period_type": "instant",
         "is_monetary": True,
+        "item_type": "monetary",
         "balance_type": "debit",
         "expression": "$WorkingCapital = ($AssetsCurrent - $LiabilitiesCurrent)",
         "variables": [

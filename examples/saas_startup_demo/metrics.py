@@ -28,7 +28,7 @@ CUSTOM_METRICS: list[dict] = [
         ),
         "period_type": "duration",
         "is_monetary": False,
-        "balance_type": "credit",
+        "item_type": "percent",
         "expression": (
           "$GrossMarginPercent = "
           "(($Revenue - $CostOfRevenue) / $Revenue)"

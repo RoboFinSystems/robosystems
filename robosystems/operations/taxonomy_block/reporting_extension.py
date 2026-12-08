@@ -15,6 +15,7 @@ from robosystems.models.api.taxonomy_block import (
   TaxonomyBlockAssociation,
   TaxonomyBlockElement,
   TaxonomyBlockEnvelope,
+  TaxonomyBlockRuleRequest,
   TaxonomyBlockStructure,
   UpdateTaxonomyBlockRequest,
 )
@@ -199,6 +200,7 @@ def create(
     session.add(element)
     elements_by_qname[qname] = element
     parent_refs[qname] = req.parent_ref
+  _type_derived_metrics(elements_by_qname, payload.rules)
 
   session.flush()
 
@@ -311,6 +313,25 @@ def create(
   return taxonomy.id
 
 
+def _type_derived_metrics(
+  elements_by_qname: dict[str, Element], rules: list[TaxonomyBlockRuleRequest]
+) -> None:
+  """A non-monetary metric authored without a value domain is typed as what
+  compute-metrics writes for it: a pure number (`ratio`). Untyped, it would
+  read as non-numeric wherever NULL falls back to `is_monetary`."""
+  for rule in rules:
+    if rule.rule_pattern != "Derive" or rule.target_element_qname is None:
+      continue
+    element = elements_by_qname.get(rule.target_element_qname)
+    if (
+      element is not None
+      and element.element_type == "concept"
+      and element.item_type is None
+      and not element.is_monetary
+    ):
+      element.item_type = "ratio"
+
+
 def _element_factory(req, taxonomy: Taxonomy, updated_by: str) -> tuple[Element, str]:
   qname = req.qname or qname_for(taxonomy.standard, "ext", req.code, req.name)
   element = Element(
@@ -382,6 +403,7 @@ def update(
   _anchor_extension_networks(session, payload.structures_to_add, new_structures)
   session.flush()
   added_by_qname = {str(e.qname): e for e in new_elements.values()}
+  _type_derived_metrics(added_by_qname, payload.rules_to_add)
   for req in payload.elements_to_add:
     qname = req.qname or qname_for(taxonomy.standard, "ext", req.code, req.name)
     element = added_by_qname.get(qname)
@@ -539,6 +561,7 @@ def build_envelope(session: Session, taxonomy_id: str) -> TaxonomyBlockEnvelope 
       period_type=e.period_type,
       element_type=e.element_type,
       is_monetary=e.is_monetary,
+      item_type=e.item_type,
       parent_qname=parent_qname_by_id.get(e.id),
       depth=e.depth,
       origin="tenant",
