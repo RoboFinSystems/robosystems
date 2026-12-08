@@ -217,7 +217,7 @@ The public `POST /v1/graphs/{graph_id}/query/sql` endpoint returns **HTTP 403** 
 
 The same analytical surface is exposed to AI agents through Model Context Protocol tools. Two of them cover the analytical plane:
 
-- **`read-graph-cypher`** — runs read-only Cypher. The same write keywords blocked at the query endpoint (`CREATE`, `SET`, `DELETE`, `REMOVE`, `MERGE`, `DROP`, `DETACH DELETE`, plus any `CALL` outside the [read-only procedures](#read-only-on-main-graphs)) are rejected here. Input is `{ query: string, parameters?: object }`.
+- **`read-graph-cypher`** — runs read-only Cypher. The same write keywords blocked at the query endpoint (`CREATE`, `SET`, `DELETE`, `REMOVE`, `MERGE`, `DROP`, `DETACH DELETE`, plus any `CALL` outside the [read-only procedures](#read-only-on-main-graphs)) are rejected here. Input is `{ query: string, parameters?: object }`. The result's first content block is the rows as a JSON array, in the same shape whatever the query's `LIMIT`. At most 1,000 rows come back: a query with no `LIMIT`, or a larger one, is capped there. When the cap or the response size limit cuts the rows, the next block after the array says so, `{"truncated": true, "row_cap": 1000, "row_count": 1000, "message": "…"}` (`size_limit_mb` in place of `row_cap` for a size cut); no such block means every matching row came back.
 - **`get-graph-schema`** — returns the full graph schema (node types with their properties and data types, plus relationships). No input arguments; the result is cached briefly.
 
 These map directly onto the surfaces above: `read-graph-cypher` is the query endpoint, and `get-graph-schema` is schema discovery. Database reads through MCP — Cypher, schema, and staging — **consume no credits**; only AI/LLM calls cost credits.

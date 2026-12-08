@@ -46,7 +46,10 @@ query shape — unbounded `LIMIT`, multiple `MATCH` clauses, `ORDER BY` counts,
 and similar. A score above 50 produces a warning; the validator's hard rejects
 are for syntax and write-operation violations, not for the score. Result size
 is bounded separately by `MCPDefaults` (1000 rows, 5 MB) to protect the model's
-context window.
+context window. `ResultBudget` in `client.py` applies both caps on every path
+that runs `read-graph-cypher` (direct, streamed, queued), and a cut is reported
+beside the rows (`QueryRows.truncation`, a separate MCP content block), never
+as a row among them.
 
 ## Tools
 

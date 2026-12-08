@@ -952,9 +952,11 @@ class TestGraphMCPAutoLimit:
       actual_query = mock_async_graph_client.query.call_args[1]["cypher"]
       assert "LIMIT 1000" in actual_query
 
-      # Check for truncation marker
-      assert len(result) == 1001  # 1000 results + 1 truncation marker
-      assert result[-1]["_mcp_note"] == "RESULTS_TRUNCATED"
+      # The rows stay rows; the cut is reported beside them.
+      assert len(result) == 1000
+      assert all(set(row) == {"id"} for row in result)
+      assert result.truncation["truncated"] is True
+      assert result.truncation["row_cap"] == 1000
 
   @pytest.mark.asyncio
   @pytest.mark.unit
@@ -980,9 +982,9 @@ class TestGraphMCPAutoLimit:
         parameters=None,
       )
 
-      # No truncation marker for queries with explicit LIMIT
+      # No truncation for a query with its own LIMIT under the cap
       assert len(result) == 50
-      assert not any("_mcp_note" in row for row in result)
+      assert result.truncation is None
 
   @pytest.mark.asyncio
   @pytest.mark.unit
@@ -1038,10 +1040,11 @@ class TestGraphMCPAutoLimit:
 
       result = await client.execute_query("MATCH (n) RETURN n")
 
-      # Results should be truncated due to size limit
+      # Results should be truncated due to size limit, and say so beside them
       assert len(result) < len(large_data)
-      assert result[-1]["_mcp_note"] == "RESULTS_TRUNCATED_BY_SIZE"
-      assert "_mcp_size_mb" in result[-1]
+      assert all(set(row) == {"id", "data"} for row in result)
+      assert result.truncation["truncated"] is True
+      assert result.truncation["size_limit_mb"] == 0.001
 
   @pytest.mark.unit
   def test_cap_rows(self):

@@ -158,6 +158,41 @@ async def test_cypher_on_a_stale_graph_hands_the_model_its_freshness():
   assert '"count": 42' in seen or '"count":42' in seen
 
 
+async def test_capped_cypher_hands_the_model_its_truncation():
+  """A capped result keeps its rows as rows and tells the model beside them."""
+  import json
+
+  from robosystems.middleware.mcp.client import QueryRows
+
+  ai = MagicMock()
+  ai.create_message = AsyncMock(
+    side_effect=[
+      _tool_use("t1", "read-graph-cypher", query="MATCH (e:Entity) RETURN e.name"),
+      _final("At least two companies."),
+    ]
+  )
+  rows = QueryRows([{"e.name": "A"}, {"e.name": "B"}])
+  rows.truncation = {"truncated": True, "row_cap": 2, "row_count": 2, "message": "m"}
+  tools = _tools_mock(call_results=[rows])
+  ctx = _ctx(ai, tools)
+
+  result = await run_tool_loop(
+    ctx,
+    system="sys",
+    tool_names=["read-graph-cypher"],
+    max_iterations=5,
+    max_tokens=1000,
+  )
+
+  assert result.rows == [{"e.name": "A"}, {"e.name": "B"}]
+  blocks = _tool_result_blocks(ai.create_message.call_args_list[1].kwargs["messages"])
+  seen = json.loads(_result_text(blocks[0]))
+  assert seen == {
+    "rows": [{"e.name": "A"}, {"e.name": "B"}],
+    "truncation": rows.truncation,
+  }
+
+
 async def test_tool_error_is_fed_back_and_model_retries():
   """A raised tool error (cypher_tool raises ValueError on a bad query) is
   returned to the model as an is_error tool_result, and the model retries."""

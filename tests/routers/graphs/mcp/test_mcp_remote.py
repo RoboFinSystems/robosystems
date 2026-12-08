@@ -686,6 +686,42 @@ class TestStreamQueuedCall:
     assert finals[0]["result"]["isError"] is False
     manager.cancel_query.assert_not_awaited()
 
+  async def test_completed_query_answers_in_the_direct_shape(self):
+    """Under load the read is queued; it is still capped like the other
+    paths, and its result is still the rows as a JSON array."""
+    rows = [{"id": i} for i in range(3)]
+    manager = _make_queue_manager(
+      [{"status": QueryStatus.COMPLETED}],
+      result={
+        "status": "completed",
+        "data": {"data": rows, "columns": ["id"], "row_count": 3},
+        "execution_time": 0.1,
+      },
+    )
+    with (
+      patch.object(remote, "circuit_breaker", Mock()),
+      patch.object(remote, "_get_user_priority", Mock(return_value=5)),
+      patch.object(remote, "_QUEUE_POLL_SECONDS", 0),
+      patch(
+        "robosystems.middleware.graph.query_queue.get_query_queue",
+        return_value=manager,
+      ),
+    ):
+      events = [
+        event
+        async for event in remote._stream_queued_call(
+          "kg123", _make_tool_call(), _make_user(), 8, None
+        )
+      ]
+
+    final = json.loads(events[-1]["data"])
+    assert final["result"] == {
+      "content": [{"type": "text", "text": json.dumps(rows, indent=2)}],
+      "isError": False,
+    }
+    submitted = manager.submit_query.await_args.kwargs["cypher"]
+    assert submitted == "MATCH (n) RETURN n LIMIT 1000"
+
   async def test_failed_query_is_tool_error(self):
     manager = _make_queue_manager(
       [{"status": QueryStatus.FAILED, "error": "syntax error"}]

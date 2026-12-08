@@ -27,6 +27,7 @@ from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
+from robosystems.config.tuning import TuningConfig
 from robosystems.logger import api_logger, logger
 from robosystems.middleware.auth.dependencies import (
   get_current_user_with_graph_or_oauth,
@@ -43,6 +44,7 @@ from robosystems.middleware.graph.query_telemetry import (
   record_shared_query_outcome,
 )
 from robosystems.middleware.graph.types import GRAPH_OR_SUBGRAPH_ID_PATTERN
+from robosystems.middleware.mcp.client import ResultBudget, cap_rows, mcp_row_cap
 from robosystems.middleware.mcp.tools.annotations import tool_annotations
 from robosystems.middleware.mcp.tools.classification import CYPHER_READ_TOOLS
 from robosystems.middleware.mcp.tools.route_profile import (
@@ -69,8 +71,10 @@ from .execute import (
 )
 from .handlers import (
   MCPHandler,
+  cypher_rows_result,
   is_tool_error_result,
   tool_error_kind,
+  tool_error_result,
   validate_mcp_access,
 )
 from .strategies import MCPExecutionStrategy, MCPStrategySelector
@@ -201,6 +205,8 @@ def _to_tool_result(result: Any) -> dict[str, Any]:
   is_error, _ = _tool_failure(result)
   if isinstance(result, dict) and result.get("type") == "text" and "text" in result:
     content = [{"type": "text", "text": result["text"]}]
+    if truncation := result.get("truncation"):
+      content.append({"type": "text", "text": json.dumps(truncation, indent=2)})
     if freshness := result.get("graph_freshness"):
       content.append(
         {"type": "text", "text": json.dumps({"graph_freshness": freshness}, indent=2)}
@@ -617,6 +623,22 @@ async def _stream_tool_call(
       await handler.close()
 
 
+def _queued_cypher_result(
+  graph_id: str, completed: Any, budget: ResultBudget
+) -> dict[str, Any]:
+  """A completed queued read in ``read-graph-cypher``'s direct shape.
+
+  ``completed`` is the queue's ``{"status", "data", ...}`` record, whose
+  ``data`` is the executor's ``{"data": rows, ...}``.
+  """
+  payload = completed.get("data") if isinstance(completed, dict) else None
+  rows = payload.get("data") if isinstance(payload, dict) else payload
+  if not isinstance(rows, list):
+    return tool_error_result("Error: the queued query returned no rows.", "backend")
+  kept = mask_tax_ids_for_graph(graph_id, budget.take(rows))
+  return cypher_rows_result(kept, budget.notice())
+
+
 async def _stream_queued_call(
   graph_id: str,
   tool_call: MCPToolCall,
@@ -652,8 +674,11 @@ async def _stream_queued_call(
         assert_read_only_cypher(query, graph_id)
       except ValueError as exc:
         raise _ReadOnlyViolation(str(exc)) from exc
+      # The same row cap the direct and streamed paths apply.
+      row_cap = mcp_row_cap()
+      submitted = cap_rows(query, row_cap) if row_cap is not None else query
       queue_id = await queue_manager.submit_query(
-        cypher=query,
+        cypher=submitted,
         parameters=parameters,
         graph_id=graph_id,
         user_id=str(current_user.id),
@@ -697,8 +722,14 @@ async def _stream_queued_call(
 
           if state == "completed":
             query_settled = True
-            result = mask_tax_ids_for_graph(
-              graph_id, await queue_manager.get_query_result(queue_id)
+            result = _queued_cypher_result(
+              graph_id,
+              await queue_manager.get_query_result(queue_id),
+              ResultBudget(
+                max_rows=row_cap,
+                max_size_mb=TuningConfig.get_mcp_max_result_size_mb(),
+                cap_rewrote_query=submitted != query,
+              ),
             )
             failed, failure_kind = _tool_failure(result)
             outcome = "tool_error" if failed else "completed"

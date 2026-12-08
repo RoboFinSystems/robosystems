@@ -10,7 +10,7 @@ from robosystems.logger import logger
 from robosystems.middleware.mcp import GraphQueryComplexityError
 from robosystems.middleware.mcp.tools.sensitive import mask_tax_ids_for_graph
 
-from .handlers import is_tool_error_result, tool_error_kind
+from .handlers import cypher_rows_result, is_tool_error_result, tool_error_kind
 
 
 async def stream_mcp_tool_execution(
@@ -120,6 +120,7 @@ async def stream_cypher_query(
     total_rows = 0
     chunk_count = 0
     all_columns = None
+    notices: dict[str, Any] = {}
 
     stream = handler.execute_query_streaming(query, parameters, chunk_size=chunk_size)
     try:
@@ -157,6 +158,11 @@ async def stream_cypher_query(
         }
         return
 
+      # The handler's closing notices (truncation, freshness) carry no rows.
+      if isinstance(chunk, dict) and "notices" in chunk and "data" not in chunk:
+        notices.update(chunk["notices"])
+        continue
+
       chunk_count += 1
       rows_in_chunk = len(chunk.get("data", []))
       total_rows += rows_in_chunk
@@ -192,6 +198,7 @@ async def stream_cypher_query(
         "total_rows": total_rows,
         "total_chunks": chunk_count,
         "columns": all_columns,
+        **notices,
       },
     }
   else:
@@ -216,6 +223,8 @@ async def stream_cypher_query(
       }
       return
 
+    # `tool_result` is the handler's own result, which aggregation returns
+    # unchanged so this path answers exactly as the direct one does.
     if isinstance(result, dict) and "text" in result:
       try:
         parsed = json.loads(result["text"])
@@ -224,6 +233,7 @@ async def stream_cypher_query(
           "data": {
             "result": parsed,
             "row_count": len(parsed) if isinstance(parsed, list) else 1,
+            "tool_result": result,
           },
         }
       except json.JSONDecodeError:
@@ -232,6 +242,7 @@ async def stream_cypher_query(
           "data": {
             "result": result["text"],
             "row_count": 0,
+            "tool_result": result,
           },
         }
     else:
@@ -240,6 +251,7 @@ async def stream_cypher_query(
         "data": {
           "result": result,
           "row_count": 0,
+          "tool_result": result,
         },
       }
 
@@ -328,6 +340,7 @@ async def stream_schema_retrieval(
 def aggregate_streamed_results(events: list[dict[str, Any]]) -> dict[str, Any]:
   """Fold a list of streaming events into one result.
 
+  A Cypher read folds to exactly what `MCPHandler.call_tool` returns for it.
   Returns a `success: False` shape carrying the error when the stream failed
   or ended without a terminal event.
   """
@@ -350,28 +363,27 @@ def aggregate_streamed_results(events: list[dict[str, Any]]) -> dict[str, Any]:
         failure["error_kind"] = kind
       return failure
 
+  # A Cypher read answers in the direct path's shape, so a caller sees the
+  # same result whether or not its query carried a LIMIT.
   if any(e.get("event") == "query_chunk" for e in events):
-    all_rows = []
-    columns = None
+    all_rows: list[Any] = []
+    truncation = None
+    graph_freshness = None
 
     for event in events:
       if event.get("event") == "query_chunk":
-        data = event["data"]
-        if columns is None and "columns" in data:
-          columns = data["columns"]
-        all_rows.extend(data.get("data", []))
+        all_rows.extend(event["data"].get("data", []))
+      elif event.get("event") == "query_complete":
+        truncation = event["data"].get("truncation")
+        graph_freshness = event["data"].get("graph_freshness")
 
-    return {
-      "success": True,
-      "tool": tool_name,
-      "result": {
-        "columns": columns,
-        "data": all_rows,
-        "row_count": len(all_rows),
-      },
-    }
+    return cypher_rows_result(all_rows, truncation, graph_freshness)
 
-  elif any(e.get("event") == "schema_nodes" for e in events):
+  query_result = next((e for e in events if e.get("event") == "query_result"), None)
+  if query_result is not None and "tool_result" in query_result["data"]:
+    return query_result["data"]["tool_result"]
+
+  if any(e.get("event") == "schema_nodes" for e in events):
     schema = {
       "node_tables": [],
       "relationship_tables": [],
