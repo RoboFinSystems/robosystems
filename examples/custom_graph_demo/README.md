@@ -301,7 +301,7 @@ Run custom Cypher queries against your graph:
 
 ```bash
 # Using just command
-just graph-query <graph_id> "MATCH (p:Person) WHERE p.interests ILIKE '%AI%' RETURN p.name, p.age"
+just graph-query <graph_id> "MATCH (p:Person) WHERE lower(p.interests) CONTAINS 'ai' RETURN p.name, p.age"
 
 # Or use the query script
 cd examples/custom_graph_demo

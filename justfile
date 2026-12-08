@@ -241,23 +241,23 @@ demo:
 
 # Create or reuse demo user (uses shared .local/config.json)
 demo-user *args="":
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.credentials.main {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.credentials.main {{args}}
 
 # Set up the SEC repository demo — load filings, subscribe, run queries
 demo-sec *args="":
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.sec_demo.main {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.sec_demo.main {{args}}
 
 # Create the SEC subscription only, no data load
 demo-sec-subscribe plan="sec-starter":
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.sec_demo.main --subscribe-only --plan {{plan}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.sec_demo.main --subscribe-only --plan {{plan}}
 
 # Run SEC demo preset queries (pass any args: --all, --preset NAME, --search "query", --list)
 demo-sec-query *args:
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.sec_demo.query_examples {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.sec_demo.query_examples {{args}}
 
 # Run the RoboLedger demo — Cascade Advisory, the full accounting arc
 demo-roboledger *args="":
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.roboledger_demo.main {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.roboledger_demo.main {{args}}
 
 # Run the ledger operations benchmark (see benchmarks/ledger/README.md)
 bench-ledger *args="":
@@ -269,19 +269,19 @@ bench-reporting *args="":
 
 # Run the Coffee Roaster showcase — Driftline, profitable but cash-poor
 demo-coffee-roaster *args="":
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.coffee_roaster_demo.main {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.coffee_roaster_demo.main {{args}}
 
 # Run the SaaS Startup showcase — Cadence Labs, burn behind deferred revenue
 demo-saas-startup *args="":
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.saas_startup_demo.main {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.saas_startup_demo.main {{args}}
 
 # Run the RoboInvestor demo — Meridian fund, incl. the cross-graph report share
 demo-roboinvestor *args="":
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.roboinvestor_demo.main {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.roboinvestor_demo.main {{args}}
 
 # Run the custom graph demo end-to-end — your own schema
 demo-custom-graph *args="":
-    UV_ENV_FILE={{_local_env}} uv run python -m examples.custom_graph_demo.main {{args}}
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.custom_graph_demo.main {{args}}
 
 
 ## CI/CD ##

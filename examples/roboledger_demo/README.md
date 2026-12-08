@@ -15,7 +15,8 @@ just start
 # Run the demo setup (creates graph, loads data, creates schedules, uploads policies)
 just demo-roboledger
 
-# Or load into an existing graph
+# Or load into an existing graph. On the local stack its ledger data is
+# cleared first, so name an empty or disposable graph.
 just demo-roboledger <graph_id>
 
 # Dry run (validate data only)

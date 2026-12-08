@@ -176,11 +176,12 @@ Sample of financial facts and their metadata.
 ```cypher
 MATCH (r:Report)-[:REPORT_HAS_FACT]->(f:Fact)-[:FACT_HAS_ELEMENT]->(e:Element)
 WHERE f.numeric_value IS NOT NULL
+OPTIONAL MATCH (f)-[:FACT_HAS_UNIT]->(u:Unit)
 RETURN
     r.report_date AS report_date,
     e.qname AS element,
     f.numeric_value AS value,
-    f.unit_ref AS unit,
+    u.measure AS unit,
     f.decimals AS decimals
 LIMIT 20
 ```

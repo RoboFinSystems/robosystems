@@ -151,7 +151,7 @@ ORDER BY role, company
 ### Find people with specific interests for project staffing
 ```cypher
 MATCH (p:Person)-[:PERSON_WORKS_FOR_COMPANY]->(c:Company)
-WHERE p.interests ILIKE '%Machine Learning%'
+WHERE lower(p.interests) CONTAINS 'machine learning'
 RETURN p.name, p.title, c.name AS company, p.interests
 ORDER BY p.title
 ```

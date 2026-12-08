@@ -111,7 +111,7 @@ The request body is a `CypherStatementRequest`:
 
 | Field | Type | Notes |
 | --- | --- | --- |
-| **`query`** | string | The Cypher query; 1–50,000 characters. |
+| **`query`** | string | The Cypher query; 1–10,000 characters. |
 | **`parameters`** | object | Named parameters referenced as `$name` in the query. |
 | **`timeout`** | int | 1–300 seconds; defaults to 60. |
 
@@ -379,7 +379,7 @@ More worked queries — a statement for a ticker's latest 10-K, a metric across 
 - **Two parameter conventions.** Cypher takes named `$param` with a `parameters` object. Staging SQL takes either a `parameters` list for positional `?` (or `$1`, `$2`), or an object for named `$param` — never both in one statement.
 - **Write attempts return 403 on main graphs.** Data enters by materialization — from the extensions database on an entity graph, from staged uploads on a custom graph. Only *user* subgraphs accept writes through the query path — and only for callers with the `member` or `admin` role. Shared repositories and their subgraphs never do.
 - **Shared-repo staging SQL is blocked on the public API.** `POST /v1/graphs/{shared}/query/sql` returns 403 for shared repositories and their subgraphs — query the graph with Cypher instead.
-- **Cypher query length is capped at 50,000 characters** and `timeout` is 1–300 seconds (default 60), of which the query gets 60 seconds less.
+- **Cypher query length is capped at 10,000 characters**, over REST and MCP alike, and `timeout` is 1–300 seconds (default 60), of which the query gets 60 seconds less.
 - **Queries are scoped to one graph.** There are no cross-database or cross-graph queries; each request targets a single `graph_id`.
 - **Ingestion is sequential and single-writer.** Each database allows one writer at a time and a limited number of concurrent connections, so favor read-only traversals when querying live graphs.
 - **`CALL db.*` introspection is refused on main graphs and shared repositories.** Only the [read-only procedures](#read-only-on-main-graphs) pass; use `CALL show_tables() RETURN *`, `CALL table_info('Label') RETURN *`, or `get-graph-schema`.

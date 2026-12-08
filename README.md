@@ -92,7 +92,7 @@ To deploy to your own AWS account, fork the repo and run `just bootstrap`: see t
 
 ```bash
 just demo-sec               # NVIDIA's SEC filings through the pipeline
-just demo-roboledger        # a ledger end to end: entries, schedules, a filed FY 2025 report, an AI close
+just demo-roboledger        # a ledger end to end: entries, schedules, a filed annual report, one period left open for an AI close
 just demo-roboinvestor      # from a private holding to its issuer's filed report
 just demo-custom-graph      # your own schema, loaded and queried
 just demo-coffee-roaster    # a synthetic manufacturer

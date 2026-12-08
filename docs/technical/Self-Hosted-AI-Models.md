@@ -13,7 +13,7 @@ The server-side AI operators can run on an open-weight model through any OpenAI-
 
 Operators are the server-side AI: the chat assistant that answers questions by composing graph reads, the author operator behind the console's `/do` that makes a requested change through a narrow set of writes, and the chart-of-accounts mapping operator. The author operator always runs on the `quality` tier, so map that tier to move it. Everything else the platform does — ingestion, reporting, close, search — runs without a model at all.
 
-On a laptop there is a shorter path to the same Claude models without AWS: the Anthropic API with your own key, for local development only. See [Local Development](Local-Development.md#ai-models).
+On a laptop there is a shorter path to the same Claude models without AWS: the Anthropic API with your own key, on a local or self-hosted stack (not on a deployed AWS environment). See [Local Development](Local-Development.md#ai-models) and [Self-Hosting on a Server](Self-Hosting-on-a-Server.md).
 
 ## Configuring the Operators
 
@@ -58,7 +58,7 @@ Misconfiguration stops the stack at boot rather than failing on someone's first 
 - A tier pointed at a model name that is not registered, or at `openai-compat` while the flag is off.
 - An `OPENAI_COMPAT_MODEL` that collides with a built-in model or tier name — model names resolve by short name, tier name, then wire id, so a collision would silently run and bill something else.
 
-One thing that does *not* change: outside a `dev` stack the platform still checks its AWS credentials at startup, because the rest of it (object storage, the graph registries) runs on AWS regardless of which model answers.
+One thing that does *not* change on an AWS deployment: the rest of the platform (object storage, the graph registries) still runs on AWS regardless of which model answers. A self-hosted stack needs no AWS account at all: see [Self-Hosting on a Server](Self-Hosting-on-a-Server.md).
 
 ## What the Client Sends
 

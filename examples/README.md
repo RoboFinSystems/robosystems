@@ -63,7 +63,7 @@ customer integration would.
 
 ```bash
 just demo-roboledger                  # create graph, load data, file the report
-just demo-roboledger <graph_id>       # load into an existing graph
+just demo-roboledger <graph_id>       # load into an existing graph (locally, its ledger data is cleared first)
 just demo-roboledger --skeleton       # user + empty graph only (connect QuickBooks by hand)
 just demo-roboledger --ai             # map the CoA with the MappingOperator (needs Bedrock)
 just demo-roboledger --dry-run        # validate the generated data, write nothing
