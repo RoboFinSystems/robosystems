@@ -716,7 +716,8 @@ def _build_rows(
       vals: list[float | None] = [None] * n_periods
     else:
       vals = [
-        computed_per_period[i].get(node.element_id, 0.0) for i in range(n_periods)
+        _unsigned_zero(computed_per_period[i].get(node.element_id, 0.0))
+        for i in range(n_periods)
       ]
       if _is_money(node):
         vals = [None if v is None else without_float_noise(v) for v in vals]

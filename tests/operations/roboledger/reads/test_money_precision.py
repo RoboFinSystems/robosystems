@@ -179,6 +179,28 @@ def test_a_per_share_row_keeps_its_precision():
   assert by_id["a"].values == [0.125]
 
 
+def test_a_per_share_row_never_reads_negative_zero():
+  """A non-money column that nets to zero reads 0.0, not -0.0 ("-$0.00")."""
+  eps = _HierarchyNode(
+    element_id="eps",
+    qname="us-gaap:EarningsPerShareBasic",
+    name="EPS",
+    classification="",
+    balance_type="debit",
+    is_abstract=False,
+    depth=1,
+    is_monetary=False,
+  )
+
+  rows = _build_rows(
+    [eps], [{"eps": _balance("eps", -0.0)}, {"eps": _balance("eps", 1.5)}], {}
+  )
+
+  value = next(r for r in rows if r.element_id == "eps").values[0]
+  assert value == 0.0
+  assert str(value) == "0.0"
+
+
 def _abstract(*children: _HierarchyNode) -> _HierarchyNode:
   """Abstracts are stored with no item type and is_monetary false."""
   return _HierarchyNode(
@@ -229,6 +251,7 @@ def test_an_abstract_over_a_per_share_row_keeps_its_precision():
     ("ratio", False, False),
     (None, True, True),
     (None, False, False),
+    (None, None, True),
   ],
 )
 def test_a_row_is_money_by_its_item_type_then_its_flag(item_type, is_monetary, rounds):

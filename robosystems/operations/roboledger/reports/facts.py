@@ -329,7 +329,8 @@ def without_float_noise(value: float) -> float:
 
 def is_money_element(item_type: str | None, is_monetary: bool | None) -> bool:
   """Whether an element's values are money: its ``item_type`` when it has
-  one, else its ``is_monetary`` flag."""
+  one, else its ``is_monetary`` flag. An element with neither counts as
+  money, as the stored column's default does."""
   if item_type is not None:
     return item_type == "monetary"
-  return bool(is_monetary)
+  return True if is_monetary is None else is_monetary
