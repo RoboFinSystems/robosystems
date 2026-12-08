@@ -1,4 +1,4 @@
-"""Quick Ratio is the acid test; the library's metric rules reach every tenant.
+"""Quick Ratio is the acid test, ROE has one definition; both reach every tenant.
 
 rs-metric's ``QuickRatio`` was ``(AssetsCurrent - InventoryNet) /
 LiabilitiesCurrent``: with no inventory fact it computed nothing, and with
@@ -13,6 +13,14 @@ The library seed upserts a rule's expression, message and variables, and the
 tenant resync copies them in place, so this re-runs the rs-metric rule pass
 over ``public`` and resyncs every tenant's pinned library. A tenant's stored
 Quick Ratio facts change only when compute-metrics runs again for the period.
+
+``ReturnOnEquityDuPont`` is retired. It multiplied net profit margin, asset
+turnover and the equity multiplier, which cancel to net income over average
+equity: ``ReturnOnEquity`` by construction, so the catalog showed the same
+figure twice, and the copy went empty whenever a leg could not compute (a
+month with no revenue). The three legs stay. Its element, label, arc, rule
+and stored facts are deleted from ``public`` first, so the resync cannot copy
+it back, then from each tenant before that tenant resyncs.
 
 Revision ID: 0077
 Revises: 0076
@@ -33,7 +41,34 @@ branch_labels = None
 depends_on = None
 
 # tenant-fanout: not-required (data only; every tenant is reached through
-# resync_library_into_tenant below)
+# for_each_tenant_schema below)
+
+
+_RETIRED_QNAMES = ["rs-metric:ReturnOnEquityDuPont"]
+
+
+def _retire(conn, schema: str) -> int:
+  """Delete the retired metrics' content from one schema, FK-safe. Returns the
+  number of facts removed."""
+  s = schema
+  params = {"qnames": _RETIRED_QNAMES}
+  retired = f"SELECT id FROM {s}.elements WHERE qname = ANY(:qnames)"
+  facts = conn.execute(
+    text(f"DELETE FROM {s}.facts WHERE element_id IN ({retired})"), params
+  ).rowcount
+  for stmt in (
+    f"DELETE FROM {s}.verification_results WHERE rule_id IN "
+    f"(SELECT id FROM {s}.rules WHERE target_element_id IN ({retired}))",
+    f"DELETE FROM {s}.rules WHERE target_element_id IN ({retired})",
+    f"DELETE FROM {s}.associations WHERE to_element_id IN ({retired}) "
+    f"OR from_element_id IN ({retired})",
+    f"DELETE FROM {s}.element_traits WHERE element_id IN ({retired})",
+    f"DELETE FROM {s}.element_labels WHERE element_id IN ({retired})",
+    f"DELETE FROM {s}.element_references WHERE element_id IN ({retired})",
+    f"DELETE FROM {s}.elements WHERE qname = ANY(:qnames)",
+  ):
+    conn.execute(text(stmt), params)
+  return facts or 0
 
 
 def _manifest() -> dict:
@@ -78,12 +113,14 @@ def upgrade() -> None:
   conn.execute(text(SET_LIBRARY_RESYNC))
 
   print(f"  [public] rules written={_refresh_public_rules(conn)}")
+  print(f"  [public] retired facts={_retire(conn, 'public')}")
 
   pin = expand_framework_to_pin(_manifest())
 
   def _resync(conn, schema: str) -> None:
+    facts = _retire(conn, schema)
     stats = resync_library_into_tenant(conn, schema, pin=dict(pin))
-    print(f"  [quick ratio -> {schema}] rules={stats.rules}")
+    print(f"  [{schema}] retired facts={facts} rules={stats.rules}")
 
   for_each_tenant_schema(conn, _resync)
 

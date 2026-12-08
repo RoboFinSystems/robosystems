@@ -230,11 +230,10 @@ Every tenant receives the library block `rs-metric:KeyFinancialMetrics`, whose m
 | Quick Ratio | ratio |
 | Debt to Equity | ratio |
 | Interest Coverage | multiple |
-| Return on Equity | percent (on average equity) |
+| Return on Equity | percent (on average equity; the product of the next three) |
 | Net Profit Margin | percent |
 | Asset Turnover | multiple |
 | Equity Multiplier | multiple |
-| Return on Equity (DuPont) | percent (margin × turnover × multiplier) |
 
 ```bash
 curl -X POST "https://api.robosystems.ai/extensions/roboledger/$GRAPH_ID/operations/compute-metrics" \

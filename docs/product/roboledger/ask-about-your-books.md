@@ -51,7 +51,7 @@ For "how are we doing this month", live is right. For "what did we tell the boar
 
 ## Ratios
 
-Your assistant can calculate standard ratios from your saved statements, period by period: working capital, current ratio, quick ratio, debt to equity, interest coverage, net profit margin, asset turnover, equity multiplier, and return on equity, on its own and broken into its DuPont parts.
+Your assistant can calculate standard ratios from your saved statements, period by period: working capital, current ratio, quick ratio, debt to equity, interest coverage, net profit margin, asset turnover, equity multiplier, and return on equity, with the three parts it breaks into (margin, turnover and leverage).
 
 ## Ask so you can check the answer
 
