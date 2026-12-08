@@ -377,10 +377,12 @@ class TestMCPConnectionPoolStats:
       (MagicMock(), now - timedelta(seconds=400), now - timedelta(seconds=400)),
     ]
 
-    stats = await pool.get_stats()
+    with patch("robosystems.middleware.mcp.pool.datetime") as clock:
+      clock.now.return_value = now
+      stats = await pool.get_stats()
 
     fresh, stale = stats["graph1"]["connections"]
-    assert 99 <= fresh["will_expire_in"] <= 100
+    assert fresh["will_expire_in"] == 100
     assert stale["will_expire_in"] == 0
 
   @pytest.mark.asyncio
