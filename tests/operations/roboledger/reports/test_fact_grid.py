@@ -180,6 +180,57 @@ class TestComputePriorPeriod:
     Mar-Dec of the year before; a reader compares Jan-Oct with Jan-Oct."""
     assert _compute_prior_period(start, end) == (want_start, want_end)
 
+  @pytest.mark.parametrize(
+    ("label", "start", "end", "want_start", "want_end"),
+    [
+      (
+        "fiscal quarter of a February year",
+        date(2026, 2, 1),
+        date(2026, 4, 30),
+        date(2025, 11, 1),
+        date(2026, 1, 31),
+      ),
+      (
+        "fiscal year from February",
+        date(2026, 2, 1),
+        date(2027, 1, 31),
+        date(2025, 2, 1),
+        date(2026, 1, 31),
+      ),
+      (
+        "calendar quarter in a February year is not a quarter",
+        date(2026, 1, 1),
+        date(2026, 3, 31),
+        date(2025, 1, 1),
+        date(2025, 3, 31),
+      ),
+    ],
+  )
+  def test_a_fiscal_quarter_or_year_steps_back_one(
+    self, label, start, end, want_start, want_end
+  ):
+    """With a fiscal year that starts in February, its quarters are Feb-Apr,
+    May-Jul, Aug-Oct and Nov-Jan."""
+    assert _compute_prior_period(start, end, fiscal_year_start_month=2) == (
+      want_start,
+      want_end,
+    )
+
+  @pytest.mark.parametrize(
+    ("start", "end", "want_start", "want_end"),
+    [
+      (date(2025, 1, 1), date(2026, 12, 31), date(2023, 1, 1), date(2024, 12, 31)),
+      (date(2025, 1, 1), date(2026, 6, 30), date(2023, 7, 1), date(2024, 12, 31)),
+    ],
+  )
+  def test_a_span_over_a_year_steps_back_its_own_length(
+    self, start, end, want_start, want_end
+  ):
+    """A year back would set two years beside an overlapping window."""
+    prior = _compute_prior_period(start, end)
+    assert prior == (want_start, want_end)
+    assert prior[1] < start
+
   def test_arbitrary_range_falls_back_to_equal_length(self):
     """Only whole-month ranges get calendar treatment.
 
@@ -212,6 +263,31 @@ class TestComputePriorPeriod:
 
     assert (specs[1].start, specs[1].end) == _compute_prior_period(start, end)
     assert (specs[1].start, specs[1].end) == (date(2026, 2, 1), date(2026, 2, 28))
+
+  def test_the_fiscal_year_reaches_every_way_a_prior_column_is_built(self, monkeypatch):
+    """A report's stored columns, a report read without stored columns and
+    the live statement all place the quarter in the graph's fiscal year."""
+    from types import SimpleNamespace
+
+    from robosystems.operations.roboledger.commands import report_columns as rc
+    from robosystems.operations.roboledger.reads.reports import (
+      build_current_and_prior_periods,
+      build_periods,
+    )
+
+    start, end = date(2026, 2, 1), date(2026, 4, 30)
+    want = (date(2025, 11, 1), date(2026, 1, 31))
+    specs = build_current_and_prior_periods(start, end, fiscal_year_start_month=2)
+    assert (specs[1].start, specs[1].end) == want
+    specs = build_periods(start, end, True, fiscal_year_start_month=2)
+    assert (specs[1].start, specs[1].end) == want
+
+    monkeypatch.setattr(rc, "get_fiscal_year_start_month", lambda _session: 2)
+    report = SimpleNamespace(
+      period_start=start, period_end=end, comparative=True, periods=None
+    )
+    columns = rc.report_columns(object(), report)  # pyright: ignore[reportArgumentType]
+    assert (columns[1].start, columns[1].end) == want
 
 
 class TestBuildRows:

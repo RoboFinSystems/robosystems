@@ -602,14 +602,18 @@ def _whole_month_span(period_start: date, period_end: date) -> int | None:
   return months if months >= 1 else None
 
 
-def _compute_prior_period(period_start: date, period_end: date) -> tuple[date, date]:
+def _compute_prior_period(
+  period_start: date, period_end: date, *, fiscal_year_start_month: int = 1
+) -> tuple[date, date]:
   """The comparative prior period.
 
-  A month, a calendar quarter or a twelve-month year -> the one before it,
-  in calendar months (equal-day arithmetic would miss stored monthly
-  FactSets). Any other run of whole months, a year to date or a span that is
-  not a quarter -> the same months a year earlier. Otherwise the equal-length
-  window ending the day before period_start.
+  A month, a quarter of the fiscal year or twelve months -> the one before
+  it, in calendar months (equal-day arithmetic would miss stored monthly
+  FactSets); a span longer than a year -> the span before it, so the two
+  never overlap. Any other run of whole months, a year to date or three
+  months that are not a fiscal quarter -> the same months a year earlier.
+  Otherwise the equal-length window ending the day before period_start.
+  ``fiscal_year_start_month`` places the quarters; 1 is the calendar's.
   """
   from robosystems.operations.roboledger.fiscal_calendar.periods import (
     add_months,
@@ -622,8 +626,10 @@ def _compute_prior_period(period_start: date, period_end: date) -> tuple[date, d
 
   months = _whole_month_span(period_start, period_end)
   if months is not None:
-    calendar_quarter = months == 3 and period_start.month % 3 == 1
-    step = months if months in (1, 12) or calendar_quarter else 12
+    fiscal_quarter = (
+      months == 3 and (period_start.month - fiscal_year_start_month) % 3 == 0
+    )
+    step = months if months in (1, 12) or months > 12 or fiscal_quarter else 12
     start_year, start_month = parse_period(
       add_months(period_name(period_start.year, period_start.month), -step)
     )
