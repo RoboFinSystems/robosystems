@@ -521,6 +521,7 @@ def _with_opening_balance(
   *,
   roots: frozenset[str] = ROLLFORWARD_ROOTS,
   suffixes: tuple[str, str] = (", beginning balance", ", ending balance"),
+  absent_as_none: bool = False,
 ) -> list[FactRow]:
   """Open each roll-forward on its root's balance the day before each column
   starts, so the statement reads beginning balance + changes = ending balance
@@ -528,7 +529,7 @@ def _with_opening_balance(
   noncontrolling interest beside it; the cash flow's cash total above net
   change. The opening is another column's closing where one ends that day,
   else the instant ``_emit_opening_equity_facts`` / ``_emit_opening_cash_facts``
-  stored; none is 0."""
+  stored; none is 0, or null under ``absent_as_none``."""
   # A root's subtree takes the positions just ahead of the root's own, so its
   # opening goes ahead of all of them — in every grid of the Style alike.
   subtree_size = {
@@ -561,8 +562,11 @@ def _with_opening_balance(
     for end, start in sorted(by_context, key=lambda k: (k[0], k[1] or date.min)):
       balance_on.setdefault(end, by_context[(end, start)])
 
-    opening_values = [
-      _unsigned_zero(balance_on.get(_opening_date(p), 0.0)) for p in periods
+    opening_values: list[float | None] = [
+      None
+      if absent_as_none and _opening_date(p) not in balance_on
+      else _unsigned_zero(balance_on.get(_opening_date(p), 0.0))
+      for p in periods
     ]
     first = closing.position - subtree_size[closing.element_id]
     if (

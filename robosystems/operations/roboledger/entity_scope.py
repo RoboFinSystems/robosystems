@@ -228,6 +228,17 @@ def find_linked_entity_id(
   return str(row.id) if row else None
 
 
+def fact_entity_ids(session: Session, entity_id: str) -> list[str]:
+  """The ids an entity's fact sets and facts carry: its own, and for a
+  company whose report was shared in, the sender's id, which what was shared
+  in keeps."""
+  entity = session.get(Entity, entity_id)
+  if entity is None or entity.source != "linked":
+    return [entity_id]
+  sender = (entity.metadata_ or {}).get("source_entity_id")
+  return [entity_id, str(sender)] if sender else [entity_id]
+
+
 @dataclass(frozen=True)
 class GroupMember:
   """An entity a group read sums, with the months it is summed for."""

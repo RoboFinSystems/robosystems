@@ -57,8 +57,8 @@ from robosystems.operations.roboledger.reads.reports import (
   _bundle_outran,
   build_periods,
   consolidated_name,
-  load_structures,
   periods_to_json,
+  report_structures,
   report_to_response,
   resolve_entity_name,
 )
@@ -416,7 +416,7 @@ def create_report(
   report_def.generation_status = "published"
   session.commit()
 
-  structures = load_structures(session, resolved_taxonomy_id)
+  structures = report_structures(session, report_def)
   entity_name = resolve_entity_name(session, report_def)
   resp = report_to_response(report_def, structures, entity_name)
   resp.rule_summary = summary
@@ -547,7 +547,7 @@ def regenerate_report(
   report_def.generation_status = "published"
   session.commit()
 
-  structures = load_structures(session, report_def.taxonomy_id)
+  structures = report_structures(session, report_def)
   entity_name = resolve_entity_name(session, report_def)
   resp = report_to_response(report_def, structures, entity_name)
   resp.rule_summary = summary
@@ -597,7 +597,7 @@ def file_report(
   # Locked: last-writer-wins on the filing audit stamp is not acceptable.
   from robosystems.operations.locking import lock_by_id
   from robosystems.operations.roboledger.reads.reports import (
-    load_structures,
+    report_structures,
     report_to_response,
     resolve_entity_name,
   )
@@ -645,7 +645,7 @@ def file_report(
     _stamp_report_bundle(session, graph_id, report_def)
   session.flush()
 
-  structures = load_structures(session, report_def.taxonomy_id)
+  structures = report_structures(session, report_def)
   entity_name = resolve_entity_name(session, report_def)
   return report_to_response(report_def, structures, entity_name)
 
@@ -662,7 +662,7 @@ def transition_filing_status(
   # `filed_at` / `filed_by` set on a report back in `draft`.
   from robosystems.operations.locking import lock_by_id
   from robosystems.operations.roboledger.reads.reports import (
-    load_structures,
+    report_structures,
     report_to_response,
     resolve_entity_name,
   )
@@ -688,7 +688,7 @@ def transition_filing_status(
   report_def.filing_status = target_status
   session.flush()
 
-  structures = load_structures(session, report_def.taxonomy_id)
+  structures = report_structures(session, report_def)
   entity_name = resolve_entity_name(session, report_def)
   return report_to_response(report_def, structures, entity_name)
 

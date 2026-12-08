@@ -12,11 +12,14 @@ from robosystems.models.api.information_block import (
   InformationBlockEnvelope,
   InformationBlockSummary,
 )
-from robosystems.models.extensions import Association, Structure, Taxonomy
+from robosystems.models.extensions import Association, Entity, Structure, Taxonomy
 from robosystems.models.extensions.roboledger import Fact, FactSet
 from robosystems.operations.information_block import registry as registry_module
 from robosystems.operations.information_block.envelope import DISCLOSURE_BLOCK_TYPE
-from robosystems.operations.roboledger.entity_scope import find_entity_id
+from robosystems.operations.roboledger.entity_scope import (
+  fact_entity_ids,
+  find_entity_id,
+)
 
 
 def _owner_entity_id_column():
@@ -55,18 +58,28 @@ def _requested_entity_id(
   scenario_id: str | None,
   library_sentinel: bool,
 ) -> str | None:
-  """The entity a read asks for: the named one (validated), else the
-  scenario's own, else the group parent. None on the library and on a graph
-  with no entity yet, where no set is anyone's to filter."""
+  """The entity a read asks for: the named one (validated; a company
+  received with a shared report reads as itself), else the scenario's own,
+  else the group parent. None on the library and on a graph with no entity
+  yet, where no set is anyone's to filter."""
   if library_sentinel:
     return None
   if entity_id:
+    if _counterparty(session, entity_id) is not None:
+      return entity_id
     return find_entity_id(session, entity_id)
   if scenario_id:
     scenario_owner = owner_entity_id(session, scenario_id)
     if scenario_owner is not None:
       return scenario_owner
   return find_entity_id(session)
+
+
+def _counterparty(session: Session, entity_id: str) -> Entity | None:
+  """The linked row ``entity_id`` names: a company whose report this graph
+  received, never one of its own ledgers."""
+  entity = session.get(Entity, entity_id)
+  return entity if entity is not None and entity.source == "linked" else None
 
 
 def get_information_block(
@@ -112,19 +125,28 @@ def get_information_block(
     series_forecast=series_forecast,
     entity_id=scope,
   )
-  return _stamp_entity(envelope, scope)
+  return _stamp_entity(session, envelope, scope)
 
 
 def _stamp_entity(
-  envelope: InformationBlockEnvelope | None, entity_id: str | None
+  session: Session, envelope: InformationBlockEnvelope | None, entity_id: str | None
 ) -> InformationBlockEnvelope | None:
   """Name the entity whose books the envelope read; a pinned set names its
-  own."""
+  own. A set shared in keeps the sender's id, and reads as the company's
+  row here."""
   if envelope is None:
     return None
-  if envelope.fact_set is not None and envelope.fact_set.entity_id:
-    entity_id = envelope.fact_set.entity_id
-  return envelope.model_copy(update={"entity_id": entity_id})
+  fact_set = envelope.fact_set
+  if fact_set is None or not fact_set.entity_id:
+    return envelope.model_copy(update={"entity_id": entity_id})
+  if entity_id is None or fact_set.entity_id not in fact_entity_ids(session, entity_id):
+    return envelope.model_copy(update={"entity_id": fact_set.entity_id})
+  return envelope.model_copy(
+    update={
+      "entity_id": entity_id,
+      "fact_set": fact_set.model_copy(update={"entity_id": entity_id}),
+    }
+  )
 
 
 def get_information_block_for_fact_set(
@@ -176,6 +198,7 @@ def list_information_blocks(
       continue
     block_scope = owner_id or scope
     envelope = _stamp_entity(
+      session,
       entry.dispatch_build_envelope(
         session, structure.id, None, scenario_id=scenario_id, entity_id=block_scope
       ),
@@ -212,12 +235,29 @@ def list_information_block_summaries(
   # as. A block one entity owns holds only its owner's, and the page lists
   # owned blocks of that entity alone. ``scope`` is None only on the library
   # and on a graph with no entity row, where no block is anyone's own.
-  fact_filters = [Fact.structure_id == Structure.id, Fact.fact_scope == "in_scope"]
+  fact_filters = [Fact.fact_scope == "in_scope"]
   if scope is not None:
-    fact_filters.append(Fact.entity_id == scope)
-  fact_count = (
-    select(func.count(Fact.id)).where(*fact_filters).correlate(Structure)
-  ).scalar_subquery()
+    fact_filters.append(Fact.entity_id.in_(fact_entity_ids(session, scope)))
+  own_facts = (
+    select(func.count(Fact.id))
+    .where(Fact.structure_id == Structure.id, *fact_filters)
+    .correlate(Structure)
+    .scalar_subquery()
+  )
+  # A fact shared in or loaded from a file names its block only through its
+  # set.
+  set_facts = (
+    select(func.count(Fact.id))
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(
+      FactSet.structure_id == Structure.id,
+      Fact.structure_id.is_(None),
+      *fact_filters,
+    )
+    .correlate(Structure)
+    .scalar_subquery()
+  )
+  fact_count = own_facts + set_facts
   connection_count = (
     select(func.count(Association.id))
     .where(Association.structure_id == Structure.id)

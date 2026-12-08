@@ -59,6 +59,7 @@ from robosystems.operations.roboledger.fiscal_calendar import (
 )
 from robosystems.operations.roboledger.reads import consolidation as engine
 from robosystems.operations.roboledger.reads.reports import (
+  get_consolidation_worksheet,
   get_live_financial_statement,
   list_reports,
 )
@@ -382,6 +383,42 @@ def test_regenerating_keeps_it_consolidated(group):
 
   assert regenerated.entity_name == "Harbor Holdings (consolidated)"
   assert _facts(group, report.id) == before
+
+
+def test_a_consolidated_read_warns_of_consolidating_entries_still_drafts(group):
+  """A draft elimination is not in the figures, which still foot: the read
+  passes with a warning that names the drafts, the worksheet too."""
+  session = group["session"]
+  session.add(
+    Entry(
+      entity_id=group["ids"]["adjustments"],
+      status="draft",
+      posting_date=JULY[1],
+      created_by="test",
+    )
+  )
+  session.commit()
+
+  live = get_live_financial_statement(
+    session,
+    graph_id=GRAPH,
+    statement_type="income_statement",
+    period_start=JULY[0],
+    period_end=JULY[1],
+    entity_id=group["ids"]["parent"],
+    scope="consolidated",
+  )
+  worksheet = get_consolidation_worksheet(
+    session,
+    graph_id=GRAPH,
+    statement_type="income_statement",
+    period_start=JULY[0],
+    period_end=JULY[1],
+  )
+
+  for validation in (live.validation, worksheet.validation):
+    assert validation.status == "passed"
+    assert any("1 consolidating entry is a draft" in w for w in validation.warnings)
 
 
 def test_a_column_spanning_a_member_joining_is_refused(group):

@@ -13,6 +13,7 @@ from robosystems.models.api.extensions.entity import LedgerEntityResponse
 from robosystems.models.extensions import Entity
 from robosystems.models.extensions.roboledger import FiscalCalendar
 from robosystems.operations.roboledger.entity_scope import (
+  EntityNotInGraphError,
   NoEntityError,
   find_parent_entity,
   resolve_entity,
@@ -115,11 +116,17 @@ def get_parent_entity(session: Session) -> LedgerEntityResponse | None:
 def get_entity(
   session: Session, entity_id: str | None = None
 ) -> LedgerEntityResponse | None:
-  """The named entity, validated in this graph, else the group parent; None
-  on a graph with no entity yet. Raises `EntityNotInGraphError` for an id
-  that is not one of this graph's own entities."""
+  """The named entity, any row :func:`list_entities` lists (a counterparty
+  received with a shared report included), else the group parent; None on a
+  graph with no entity yet. Raises `EntityNotInGraphError` for an id that is
+  no entity of this graph."""
+  if entity_id:
+    entity = session.get(Entity, entity_id)
+    if entity is None:
+      raise EntityNotInGraphError(f"Entity {entity_id!r} not found in this graph.")
+    return load_entity_response(session, entity)
   try:
-    entity = resolve_entity(session, entity_id)
+    entity = resolve_entity(session)
   except NoEntityError:
     return None
   return load_entity_response(session, entity)

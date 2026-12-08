@@ -217,6 +217,68 @@ def engine_drafts(
   )
 
 
+def consolidation_notices(
+  session: Session,
+  start: date,
+  end: date,
+  *,
+  consolidated: bool,
+  today: date | None = None,
+) -> list[str]:
+  """What a group statement for ``start`` to ``end`` must say about itself,
+  as warnings, never failures: with ``consolidated``, the consolidating
+  entries in those months the group's close would post, still drafts, whose
+  eliminations and noncontrolling interest the figures leave out; and a
+  window the group has not closed through, whose figures may still move.
+  ``today`` is the server's date: no entity or calendar records a time zone."""
+  # Local imports: the commands package imports this module.
+  from robosystems.operations.roboledger.commands.report_columns import (
+    closed_through_end,
+  )
+  from robosystems.operations.roboledger.fiscal_calendar.close_service import (
+    drafts_close_posts,
+  )
+
+  consolidation = find_consolidation_entity(session)
+  notices: list[str] = []
+  if consolidated and consolidation is not None:
+    drafts = drafts_close_posts(session, start, end, entity_id=consolidation.id).count()
+    if drafts:
+      noun = "entry is a draft" if drafts == 1 else "entries are drafts"
+      notices.append(
+        f"{drafts} consolidating {noun} in the periods shown, not posted: the "
+        "eliminations and noncontrolling interest they hold are not in these "
+        "figures. Review and post them before relying on the consolidated "
+        "totals."
+      )
+  closer = consolidation.id if consolidation is not None else resolve_entity_id(session)
+  closed_through = closed_through_end(session, closer)
+  if closed_through is not None and closed_through >= end:
+    return notices
+  today = today or date.today()
+  if start > today:
+    notices.append(
+      f"The window starts {start.isoformat()} and has not begun: these figures "
+      "hold only what is already dated in it."
+    )
+  elif end >= today:
+    notices.append(
+      f"The window runs to {end.isoformat()}, a month still in progress and "
+      "not closed: these figures are provisional."
+    )
+  else:
+    through = (
+      f"closed through {closed_through.isoformat()}"
+      if closed_through is not None
+      else "no month closed yet"
+    )
+    notices.append(
+      f"The window runs to {end.isoformat()} and is not closed ({through}): "
+      "these figures may still change."
+    )
+  return notices
+
+
 _DraftKey = tuple[str, str, str, str | None]  # kind, member, account, flow
 
 

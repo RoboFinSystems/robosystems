@@ -96,6 +96,8 @@ def _place_strays_by_calculation(
   strays: list[ReportFact],
   periods: list[PeriodSpec],
   parents: dict[str, list[str]],
+  *,
+  absent_as_none: bool = False,
 ) -> list[FactRow]:
   """Give a fact the Style presents no row for a row of its own, as the last
   child of the nearest calculation ancestor the statement does present.
@@ -116,14 +118,14 @@ def _place_strays_by_calculation(
     by_element.setdefault(fact.element_id, []).append(fact)
   valued: dict[str, tuple[ReportFact, list[float | None]]] = {}
   for element_id, facts in by_element.items():
-    values = [
-      _unsigned_zero(
-        sum(
-          f.value for f in facts if (f.period_start, f.period_end) == (p.start, p.end)
-        )
+    values: list[float | None] = []
+    for p in periods:
+      in_column = [
+        f.value for f in facts if (f.period_start, f.period_end) == (p.start, p.end)
+      ]
+      values.append(
+        None if absent_as_none and not in_column else _unsigned_zero(sum(in_column))
       )
-      for p in periods
-    ]
     if any(v not in (None, 0, 0.0) for v in values):
       valued[element_id] = (facts[0], values)
   if not valued:
@@ -614,18 +616,28 @@ def _build_rows(
   calculations: dict[str, list[tuple[str, float]]],
   pre_signed: bool = False,
   keep: frozenset[str] = frozenset(),
+  *,
+  absent_as_none: bool = False,
+  stated_only: bool = False,
 ) -> list[FactRow]:
   """Build FactRows (one value per period) in presentation order.
 
   Pass 1 collects leaf balances and parent rollups, then calc subtotals are
   resolved; pass 2 emits rows post-order. A root in ``keep`` stays at zero:
   a roll-forward's ending balance, whose opening is placed after.
+
+  ``absent_as_none`` leaves a column with no fact for the row null rather
+  than 0.0. ``stated_only`` is a report as it arrived: a row carries only its
+  own facts, never a total computed from its lines or its calculation, and a
+  row is kept when it states something or heads a line that does.
   """
   n_periods = len(period_balances)
 
   # Keyed on presence, not non-zero, so a legitimate 0 wins over a rollup.
   computed_per_period: list[dict[str, float]] = [{} for _ in range(n_periods)]
   present_per_period: list[set[str]] = [set() for _ in range(n_periods)]
+  # Under ``stated_only``: rows heading a line that states something.
+  heads: set[str] = set()
 
   def _collect(node: _HierarchyNode) -> tuple[list[float], list[bool]]:
     """(values, presence) per period; a direct fact, even 0, beats a child rollup."""
@@ -645,7 +657,7 @@ def _build_rows(
         )
         if direct is not None:
           chosen, is_present = direct, True
-        elif child_present[i]:
+        elif child_present[i] and not stated_only:
           chosen, is_present = child_totals[i], True
         else:
           chosen, is_present = 0.0, False
@@ -654,6 +666,11 @@ def _build_rows(
           present_per_period[i].add(node.element_id)
         vals.append(chosen)
         present.append(is_present)
+      if stated_only:
+        if any(child_present):
+          heads.add(node.element_id)
+        # A line stated anywhere below keeps the headings above it.
+        present = [p or c for p, c in zip(present, child_present, strict=True)]
       return vals, present
     else:
       vals = []
@@ -676,8 +693,9 @@ def _build_rows(
   for root in hierarchy:
     _collect(root)
 
-  # Calcs chain, so resolve in dependency order.
-  for elem_id in topo_sort_calculations(calculations):
+  # Calcs chain, so resolve in dependency order. A report as it arrived
+  # states its totals or leaves them out.
+  for elem_id in [] if stated_only else topo_sort_calculations(calculations):
     sources = calculations[elem_id]
     for i in range(n_periods):
       # A pass-1 value is authoritative; the calc is only the fallback.
@@ -716,7 +734,9 @@ def _build_rows(
       vals: list[float | None] = [None] * n_periods
     else:
       vals = [
-        _unsigned_zero(computed_per_period[i].get(node.element_id, 0.0))
+        None
+        if absent_as_none and node.element_id not in present_per_period[i]
+        else _unsigned_zero(computed_per_period[i].get(node.element_id, 0.0))
         for i in range(n_periods)
       ]
       if _is_money(node):
@@ -747,6 +767,8 @@ def _build_rows(
     for r in rows
     if any(v not in (None, 0, 0.0) for v in r.values)
     or (r.depth == 0 and r.element_qname in keep)
+    # A stated zero is stated.
+    or (stated_only and (r.element_id in heads or any(v is not None for v in r.values)))
   ]
 
   # ASC 205-20: without discontinued ops, the continuing-operations subtotal

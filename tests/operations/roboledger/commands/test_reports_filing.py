@@ -66,7 +66,7 @@ def _patch_response_helpers(open_columns: list | None = None):
   return _Patches(
     patch.multiple(
       "robosystems.operations.roboledger.reads.reports",
-      load_structures=MagicMock(return_value=[]),
+      report_structures=MagicMock(return_value=[]),
       resolve_entity_name=MagicMock(return_value=None),
       report_to_response=MagicMock(side_effect=lambda r, _s, _e: r),
     ),

@@ -363,6 +363,66 @@ class TestBuildRows:
     assert rows[2].values == [500.0]
     assert rows[2].is_subtotal is True
 
+  def _revenues(self) -> list[_HierarchyNode]:
+    """A stated total over two lines, as a report presents it."""
+    leaf = lambda eid: _HierarchyNode(  # noqa: E731
+      element_id=eid,
+      qname=f"us-gaap:{eid}",
+      name=eid,
+      classification="revenue",
+      balance_type="credit",
+      is_abstract=False,
+      depth=1,
+    )
+    return [
+      _HierarchyNode(
+        element_id="Revenues",
+        qname="us-gaap:Revenues",
+        name="Revenues",
+        classification="revenue",
+        balance_type="credit",
+        is_abstract=False,
+        depth=0,
+        children=[leaf("Product"), leaf("Service")],
+      )
+    ]
+
+  def test_a_column_with_no_fact_reads_null_and_a_stated_zero_reads_zero(self):
+    columns = [
+      self._make_balances({"Product": 300.0, "Service": 0.0}),
+      self._make_balances({"Service": 75.0}),
+    ]
+
+    rows = {
+      r.element_id: r.values
+      for r in _build_rows(self._revenues(), columns, {}, absent_as_none=True)
+    }
+
+    assert rows == {
+      "Product": [300.0, None],
+      "Service": [0.0, 75.0],
+      "Revenues": [300.0, 75.0],
+    }
+
+  def test_a_report_as_received_states_its_totals_or_leaves_them_out(self):
+    """No total computed from its lines: one the sender stated reads as
+    stated, one it left out reads null over the lines it heads."""
+    stated = self._make_balances({"Product": 300.0, "Revenues": 350.0})
+    unstated = self._make_balances({"Product": 200.0})
+
+    rows = {
+      r.element_id: r.values
+      for r in _build_rows(
+        self._revenues(),
+        [stated, unstated],
+        {"Revenues": [("Product", 1.0), ("Service", 1.0)]},
+        absent_as_none=True,
+        stated_only=True,
+      )
+    }
+
+    assert rows == {"Product": [300.0, 200.0], "Revenues": [350.0, None]}
+
   def test_zero_credit_leaf_carries_no_sign(self):
     """A credit-normal leaf whose current balance is exactly zero (debits
     equal credits) rendered as ``-0.0`` — "-$0.00" on the balance sheet —

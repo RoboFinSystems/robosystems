@@ -272,11 +272,12 @@ class LedgerQuery:
     info: Info[GraphQLContext, None],
     entity_id: str | None = None,
   ) -> LedgerEntity | None:
-    """One entity of the graph's reporting group: the named one, else the
-    group parent. Null on a graph with no entity yet.
+    """One entity of the graph: the named one, any row `entities` lists (a
+    company received with a shared report included), else the group parent.
+    Null on a graph with no entity yet.
 
     Args:
-      entity_id: A subsidiary's id. Omit for the group parent.
+      entity_id: The entity's id. Omit for the group parent.
     """
     try:
       with _open_session_for_any(info, _ENTITY_EXTENSIONS) as session:
@@ -1702,7 +1703,7 @@ class LedgerQuery:
     """
     graph_id = require_graph_id(info)
     try:
-      with _open_session(info, "roboledger") as session:
+      with _open_session_for_any(info, _REPORT_EXTENSIONS) as session:
         # get_statement resolves the report entity's Reporting Style from
         # this same session — no hop to the platform DB.
         response = reads_reports.get_statement(

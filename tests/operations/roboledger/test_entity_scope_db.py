@@ -276,7 +276,10 @@ class TestAReportNamesItsOwnEntity:
   def test_a_report_without_facts_falls_back_to_the_parent(self, two_entities):
     t = two_entities
     report = self._report(t.session)
-    assert resolve_entity_name(t.session, report) == "Harbor Holdings"
+    # The parent's own books, with a subsidiary it does not consolidate here.
+    assert (
+      resolve_entity_name(t.session, report) == "Harbor Holdings (parent company only)"
+    )
 
 
 class TestGraphDisplayName:

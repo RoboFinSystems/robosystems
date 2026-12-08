@@ -62,6 +62,7 @@ def validate_report(
   period_labels: list[str] | None = None,
   warnings: list[str] | None = None,
   before_the_books: set[int] | None = None,
+  not_stated: set[int] | None = None,
 ) -> ValidationResult:
   """Run structural and semantic validation for a rendered structure.
 
@@ -70,7 +71,9 @@ def validate_report(
   were generated (a flow no row presents); they are reported, never
   failures. ``before_the_books`` indexes the columns that reach back before
   the books begin: they carry at most the balances they end on, so they are
-  named once and not checked. Block types with no validators
+  named once and not checked. ``not_stated`` indexes the columns a received
+  report states no activity for, only the balance they end on; they are
+  named and set aside the same way. Block types with no validators
   (``comprehensive_income``) come back ``inconclusive``.
   """
   validator = _VALIDATORS.get(block_type)
@@ -86,10 +89,20 @@ def validate_report(
     )
 
   result = ValidationResult(warnings=list(warnings or []))
-  partial = before_the_books or set()
+  unstated = (not_stated or set()) - (before_the_books or set())
+  partial = (before_the_books or set()) | unstated
   columns = _columns(rows, period_labels)
   for column in columns:
-    if column.index in partial:
+    if column.index in unstated:
+      result.warnings.append(
+        f"Period '{column.label}' has no activity in the report as received"
+        + (
+          " and is not checked"
+          if block_type == "income_statement"
+          else ": it shows only the balance it ends on and is not checked"
+        )
+      )
+    elif column.index in partial:
       result.warnings.append(
         f"Period '{column.label}' starts before the books begin: it shows no "
         "activity and is not checked"
@@ -174,9 +187,9 @@ def _validate_income_statement(
 ) -> None:
   _check_totals_foot(rows, result, column, sign_by_balance=True)
 
-  # Net Income = Σ credit leaves - Σ debit leaves. Leaves avoid
-  # double-counting and catch nonoperating items; balance_type (not
-  # classification) nets contras correctly.
+  # Net Income = Σ credit lines - Σ debit lines, each line once: a row counts
+  # what its own lines do not already state. Leaves catch nonoperating items,
+  # and balance_type (not classification) nets contras correctly.
   _note_check(result, "net_income_equation")
 
   net_income_row = _net_income_row(rows)
@@ -186,7 +199,10 @@ def _validate_income_statement(
   debit_leaves = 0
   for index, row in enumerate(rows):
     # The NI row is excluded by identity, even if is_subtotal is unset.
-    if row.is_subtotal or row.is_abstract or row is net_income_row:
+    if row.is_abstract or row is net_income_row:
+      continue
+    # Its stated lines count on their own rows.
+    if _unstated_heading(row, column.index):
       continue
     # A concept with a chart's own accounts under it is unflagged, and they
     # count on their own rows. A parent that netted to zero left no row, so the
@@ -194,7 +210,15 @@ def _validate_income_statement(
     value = _value(row, column.index) - _direct_children_sum(
       rows, index, column, sign_by_balance=True
     )
-    if row.balance_type == "credit":
+    if row.is_subtotal:
+      # A total counts what its lines leave unstated, in this column: all of
+      # it in a report that states only totals, nothing when they add up. A
+      # computed line (gross profit, operating income) does not enter.
+      sign = _total_sign(row)
+      implied_ni += sign * value
+      credit_leaves += sign > 0
+      debit_leaves += sign < 0
+    elif row.balance_type == "credit":
       implied_ni += value
       credit_leaves += 1
     elif row.balance_type == "debit":
@@ -241,6 +265,32 @@ def _validate_income_statement(
       f"{column.prefix}No Net Income line found; implied NI = "
       f"Σ(income − expense) = {implied_ni:.2f}"
     )
+
+
+# How a total's unstated part enters net income, by what it is; a metric
+# (gross profit, operating income) is computed from its siblings and does not
+# enter.
+_INCOME_SIGN = {
+  "revenue": 1,
+  "gain": 1,
+  "expenseReversal": 1,
+  "expense": -1,
+  "loss": -1,
+}
+
+
+def _total_sign(row: FactRow) -> int:
+  """How a total's unstated part enters net income, by what it is; 0 for a
+  computed line or one whose nature is unknown. A result line with no trait
+  (operating income or loss, profit or loss) is computed, though its name
+  reads as a loss."""
+  classification = row.classification
+  if not classification:
+    qname = (row.element_qname or "").lower()
+    if "incomeloss" in qname or "profitloss" in qname:
+      return 0
+    classification = _infer_classification(row.element_qname, row.balance_type)
+  return _INCOME_SIGN.get(classification or "", 0)
 
 
 def _top_most_subtotal_for_classification(
@@ -357,12 +407,12 @@ def _validate_balance_sheet(
     )
     return
 
-  total_assets = _value(candidates["asset"], column.index)
+  total_assets = _stated_value(rows, candidates["asset"], column)
   liabilities = candidates.get("liability")
-  total_liabilities = _value(liabilities, column.index) if liabilities else 0.0
-  total_equity = _value(candidates["equity"], column.index) + _sibling_equity_leaves(
-    rows, candidates["equity"], column.index
-  )
+  total_liabilities = _stated_value(rows, liabilities, column) if liabilities else 0.0
+  total_equity = _stated_value(
+    rows, candidates["equity"], column
+  ) + _sibling_equity_leaves(rows, candidates["equity"], column.index)
   diff = abs(total_assets - (total_liabilities + total_equity))
   if diff > _TOLERANCE:
     _fail(
@@ -500,6 +550,8 @@ def _check_totals_foot(
       continue
     if not any(v is not None for v in subtotal.values):
       continue
+    if _unstated_heading(subtotal, column.index):
+      continue
     child_sum = _direct_children_sum(rows, idx, column, sign_by_balance=sign_by_balance)
 
     subtotal_val = _value(subtotal, column.index)
@@ -519,14 +571,38 @@ def _direct_children_sum(
   rows one level deeper, back to the first at its own depth or shallower."""
   parent = rows[index]
   total = 0.0
-  for child in reversed(rows[:index]):
+  for child_index in range(index - 1, -1, -1):
+    child = rows[child_index]
     if child.depth <= parent.depth:
       break
     if child.depth == parent.depth + 1:
-      total += _child_weight(child, parent, sign_by_balance) * _value(
-        child, column.index
+      # A heading the report does not state stands for the lines under it.
+      value = (
+        _direct_children_sum(rows, child_index, column, sign_by_balance=sign_by_balance)
+        if _unstated_heading(child, column.index)
+        else _value(child, column.index)
       )
+      total += _child_weight(child, parent, sign_by_balance) * value
   return total
+
+
+def _stated_value(rows: list[FactRow], row: FactRow, column: _Column) -> float:
+  """``row``'s value in ``column``, or the lines under it where the report
+  states them and not the total."""
+  if not _unstated_heading(row, column.index):
+    return _value(row, column.index)
+  index = next(i for i, r in enumerate(rows) if r is row)
+  return _direct_children_sum(rows, index, column, sign_by_balance=True)
+
+
+def _unstated_heading(row: FactRow, col: int) -> bool:
+  """A total with no value in column ``col``: a received report that states
+  its lines and not the total over them."""
+  return (
+    row.is_subtotal
+    and not row.is_abstract
+    and (col >= len(row.values) or row.values[col] is None)
+  )
 
 
 def _child_weight(child: FactRow, subtotal: FactRow, sign_by_balance: bool) -> float:
@@ -545,7 +621,12 @@ def _check_zero_subtotals(
   """Warn about zero-balance subtotal sections."""
   _note_check(result, "zero_subtotals")
   for row in rows:
-    if row.is_subtotal and row.depth <= 1 and _value(row, column.index) == 0.0:
+    if (
+      row.is_subtotal
+      and row.depth <= 1
+      and not _unstated_heading(row, column.index)
+      and _value(row, column.index) == 0.0
+    ):
       result.warnings.append(
         f"{column.prefix}Section '{row.element_name}' has zero balance"
       )

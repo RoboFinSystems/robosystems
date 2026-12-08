@@ -52,6 +52,18 @@ class PeriodSpec:
   label: str
 
 
+def column_starts(
+  period_start: date | None, period_end: date, periods: list[PeriodSpec]
+) -> list[date]:
+  """The starts a stored fact reads under. A report the ledger writes stores
+  a balance on its column's window; a received file states it on its date
+  alone, and it belongs to every column ending that day, else to the day
+  itself (an opening balance before every column)."""
+  if period_start is not None:
+    return [period_start]
+  return [p.start for p in periods if p.end == period_end] or [period_end]
+
+
 @dataclass
 class ReportFacts:
   """All facts generated for a report."""

@@ -393,6 +393,8 @@ def render_structure_view(
   reporting_style_id: str,
   *,
   places_flows: bool = False,
+  absent_as_none: bool = False,
+  stated_only: bool = False,
 ) -> FactGrid:
   """Apply the Reporting Style's structure for ``block_type`` to ``facts``.
 
@@ -405,6 +407,10 @@ def render_structure_view(
   ``places_flows`` extends that to the cash flow statement, for a group read
   under the parent's Style: a member's flow and the consolidation entity's
   offset of it carry the member's form, which the parent's need not present.
+
+  ``absent_as_none`` reads a column with no fact for a row as null, not 0.0;
+  ``stated_only`` renders a report as it arrived, its own facts and the
+  headings over them, no total computed from its lines (``_build_rows``).
   """
   (
     structure_id,
@@ -446,6 +452,8 @@ def render_structure_view(
     calculations,
     pre_signed=True,
     keep=_ROLLFORWARD_ROOTS_BY_BLOCK.get(block_type, frozenset()),
+    absent_as_none=absent_as_none,
+    stated_only=stated_only,
   )
   if strays and (
     block_type in _PLACED_BY_CALCULATION
@@ -463,11 +471,15 @@ def render_structure_view(
       strays = [
         f for f in strays if sections.intersection(ancestry.get(f.element_id, ()))
       ]
-    rows = _place_strays_by_calculation(rows, strays, periods, ancestry)
+    rows = _place_strays_by_calculation(
+      rows, strays, periods, ancestry, absent_as_none=absent_as_none
+    )
   warnings: list[str] = []
   if block_type == "equity_statement":
     warnings = _equity_outside_every_rollforward(session, strays, rows, periods)
-    rows = _with_opening_balance(rows, facts, periods, hierarchy)
+    rows = _with_opening_balance(
+      rows, facts, periods, hierarchy, absent_as_none=absent_as_none
+    )
   if block_type == "cash_flow_statement":
     _show_cash_signed(rows, hierarchy, calculations)
     rows = _with_opening_balance(
@@ -477,6 +489,7 @@ def render_structure_view(
       hierarchy,
       roots=CASH_ROLLFORWARD_ROOTS,
       suffixes=(", beginning of period", ", end of period"),
+      absent_as_none=absent_as_none,
     )
 
   return FactGrid(

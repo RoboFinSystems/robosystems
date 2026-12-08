@@ -35,6 +35,7 @@ from robosystems.models.extensions import (
   VerificationResult,
 )
 from robosystems.models.extensions.roboledger import Fact, FactSet
+from robosystems.operations.roboledger.entity_scope import fact_entity_ids
 
 # Defined here, the lowest module in the statement/disclosure import cluster.
 DISCLOSURE_BLOCK_TYPE = "regulatory_disclosure"
@@ -215,7 +216,7 @@ def load_verification_results_for_structure(
     else FactSet.scenario_id == scenario_id
   )
   if entity_id is not None:
-    scenario_predicate = and_(scenario_predicate, FactSet.entity_id == entity_id)
+    scenario_predicate = and_(scenario_predicate, *_entity_filter(session, entity_id))
   rows = (
     session.execute(
       select(VerificationResult)
@@ -286,9 +287,12 @@ def build_verification_summary(
   )
 
 
-def _entity_filter(entity_id: str | None) -> tuple:
-  """``FactSet.entity_id == entity_id`` when one is named, else nothing."""
-  return () if entity_id is None else (FactSet.entity_id == entity_id,)
+def _entity_filter(session: Session, entity_id: str | None) -> tuple:
+  """The named entity's sets, else nothing: its own id, and for a company
+  shared in, the sender's id the sets keep."""
+  if entity_id is None:
+    return ()
+  return (FactSet.entity_id.in_(fact_entity_ids(session, entity_id)),)
 
 
 def load_latest_fact_set_for_structure(
@@ -313,7 +317,7 @@ def load_latest_fact_set_for_structure(
       if scenario_id is None
       else FactSet.scenario_id == scenario_id,
       FactSet.retracted_at.is_(None),
-      *_entity_filter(entity_id),
+      *_entity_filter(session, entity_id),
     )
     .order_by(
       FactSet.period_end.desc(),
@@ -353,7 +357,7 @@ def load_statement_fact_set_series(
         FactSet.factset_type == "report",
         scenario_predicate,
         FactSet.retracted_at.is_(None),
-        *_entity_filter(entity_id),
+        *_entity_filter(session, entity_id),
       )
       .order_by(
         FactSet.period_end.asc(),
