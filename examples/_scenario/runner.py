@@ -480,12 +480,14 @@ def create_business_events(
   client = _get_ledger_client()
 
   # Index of open invoice events keyed by (customer_name, amount) so the
-  # subsequent payment can populate `discharges_event_id`. A *stack* per key
+  # subsequent payment can populate `discharges_event_id`. A *queue* per key
   # (not a single id) is essential: a customer can have several identical-amount
   # invoices outstanding at once (e.g. a wholesale account billed the same
   # amount for several months while its payments lag), and each payment must
   # discharge a distinct one. A plain dict would overwrite, leaving the earlier
-  # same-amount invoices forever un-discharged even after they're paid.
+  # same-amount invoices forever un-discharged even after they're paid. The
+  # queue is first in, first out: a payment settles the oldest open invoice,
+  # so the one left open is the latest and the aging reads true.
   invoice_index: dict[tuple[str, int], list[str]] = {}
 
   counts: dict[str, int] = {
@@ -546,7 +548,7 @@ def create_business_events(
 
       elif txn_type == "payment":
         _open = invoice_index.get((agent_name or "", total_amount))
-        invoice_evt_id = _open.pop() if _open else None
+        invoice_evt_id = _open.pop(0) if _open else None
         body = {
           **base_body,
           "event_type": "payment_received",
@@ -1582,6 +1584,7 @@ def run_forecast_scenario(
   graph_id: str,
   scenario,
   forecast_levers: dict[str, float],
+  forecast_line_growth: dict[str, float] | None = None,
 ) -> str | None:
   """Author + compute the operating-budget scenario.
 
@@ -1611,8 +1614,15 @@ def run_forecast_scenario(
   #    mechanics (what each lever drives) are the library's Derive rules.
   #    (Provisioning idempotency is owned by ``reset_demo``, which wipes
   #    prior demo state — including any earlier forecast block.)
+  #    Lines no catalog lever drives carry flat unless the episode grows
+  #    them: ``forecast_line_growth`` is a ``{statement leaf qname:
+  #    month-over-month rate}`` map (an opex hiring plan, for one).
   levers = [
     {"qname": qname, "value": value} for qname, value in forecast_levers.items()
+  ]
+  line_growth = [
+    {"qname": qname, "value": value}
+    for qname, value in (forecast_line_growth or {}).items()
   ]
   resp = httpx.post(
     f"{BASE_URL}/extensions/roboledger/{graph_id}/operations/create-information-block",
@@ -1623,6 +1633,7 @@ def run_forecast_scenario(
         "scenario_kind": "budget",
         "horizon_months": horizon,
         "levers": levers,
+        "line_growth": line_growth,
       },
     },
     headers=headers,
@@ -1638,6 +1649,8 @@ def run_forecast_scenario(
   print(f"  Base period:  {mechanics.get('base_period')} (+{horizon} months)")
   for qname, value in forecast_levers.items():
     print(f"    {qname.split(':')[-1]}: {value}")
+  for qname, value in (forecast_line_growth or {}).items():
+    print(f"    {qname.split(':')[-1]}: {value:+.1%}/month")
 
   # 2. Walk the cascade — first to horizon-1 (the compounding /
   #    continuity probes' baseline), then the full horizon (rerun
@@ -2046,7 +2059,7 @@ def create_schedules(
   `LedgerClient.delete_schedule()`.
   """
   from .engine import add_months as demo_add_months
-  from .engine import get_demo_start_date
+  from .engine import capex_first_charge, get_demo_start_date
 
   demo_start = get_demo_start_date(scenario.months)
   taxonomy_name = f"{scenario.company_name.split(',')[0].split()[0]} Schedules"
@@ -2059,7 +2072,9 @@ def create_schedules(
 
   # Derive schedules from the scenario's capex (depreciation) and prepaids
   # (amortization), so the schedule blocks the AI close acts on always match
-  # the posted entries the engine emitted.
+  # the posted entries the engine emitted: each starts in the month of the
+  # engine's first charge (depreciation the month after purchase, a prepaid
+  # the month it is bought) and runs the same straight line.
   # (name, dr_code, cr_code, monthly_cents, original_cents, useful_months, start_offset)
   schedules: list[tuple[str, str, str, int, int, int, int]] = []
   for cx in scenario.capex:
@@ -2071,7 +2086,7 @@ def create_schedules(
         cx.cost // cx.life_months,
         cx.cost,
         cx.life_months,
-        0 if cx.in_opening else cx.purchase_offset,
+        capex_first_charge(cx),
       )
     )
   for pp in scenario.prepaids:
@@ -2459,6 +2474,7 @@ def run_demo(
   custom_metrics: list[dict] | None = None,
   memories: list[dict] | None = None,
   forecast_levers: dict[str, float] | None = None,
+  forecast_line_growth: dict[str, float] | None = None,
   group: Group | None = None,
   argv: list[str] | None = None,
 ) -> None:
@@ -2478,6 +2494,9 @@ def run_demo(
   ``forecast_levers`` (optional) authors + computes an operating-budget
   forecast scenario after the metric series lands (see
   ``run_forecast_scenario``) — a ``{rs-driver qname: value}`` map.
+  ``forecast_line_growth`` (optional) grows the statement lines no lever
+  drives, ``{rs-gaap leaf qname: month-over-month rate}``; without it they
+  carry flat across the horizon.
   ``group`` (optional) puts the company's subsidiaries and a consolidation
   entity in the graph beside it, each with its own books and close, posts
   every intercompany event on both sides with its consolidating entries, and
@@ -2701,7 +2720,9 @@ def run_demo(
   forecast_scenario_id = None
   if report_id and forecast_levers:
     print("\nRunning forecast scenario...")
-    forecast_scenario_id = run_forecast_scenario(graph_id, scenario, forecast_levers)
+    forecast_scenario_id = run_forecast_scenario(
+      graph_id, scenario, forecast_levers, forecast_line_growth
+    )
 
   # Summary
   print("\n" + "=" * 60)

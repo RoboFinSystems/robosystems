@@ -26,9 +26,11 @@ inline on the first run and reused afterwards. Both graphs belong to the
 same user and org — the boundary being crossed is the **graph** boundary,
 which is where report-sharing authorization actually lives.
 
-The fund holds private-company ownership, not listed tickers: a Series A
-preferred, a bridge warrant, a post-money SAFE, LLC units, and a seed
-position that gets disposed mid-run. Two of them — the Cadence
+The fund holds private-company ownership, not listed tickers: Cadence's
+seed preferred and the warrant issued with it, a post-money SAFE, LLC
+units, and a second seed position that gets disposed mid-run. The Cadence
+holdings are the seed round Cadence's opening balance sheet carries, so the
+report the fund receives later shows the same financing it holds. Two of them — the Cadence
 instruments — name an issuer that is also a tenant here.
 
 ## The arc

@@ -130,7 +130,14 @@ class CapexItem:
 
   Drives both the posted depreciation journal entries (so closed periods show
   D&A) and — in the platform wiring — the depreciation Schedule block the AI
-  close acts on for the open period.
+  close acts on for the open period. Depreciation starts the month after
+  purchase.
+
+  An asset ``in_opening`` is already in service when the books open: ``cost``
+  is its carrying amount then (cost less the depreciation taken before the
+  books) and ``life_months`` the life it has left, so the opening balance
+  carries no accumulated depreciation and the Schedule's run-off from the
+  first month matches the ledger.
   """
 
   name: str

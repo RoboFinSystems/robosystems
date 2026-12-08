@@ -2,9 +2,35 @@
 
 These get uploaded to the document store (PostgreSQL + OpenSearch) so the AI
 can search and cite them during the month-end close workflow.
+
+The months they name (when an asset was bought, when a prepaid renews) come
+from the same offsets the ledger is generated from, so they roll with the demo
+window and always agree with the books.
 """
 
-CLOSE_PROCEDURES = """# Month-End Close Procedures — Cascade Advisory Group LLC
+from .data import SCHEDULES, get_demo_start_date, get_month_date
+
+_START = get_demo_start_date()
+_FIRST_CHARGE = {schedule[0]: schedule[6] for schedule in SCHEDULES}
+
+# Month offsets of each purchase in the demo window. A prepaid amortizes from
+# the month it is bought; an asset depreciates from the month after.
+_COMPUTER_OFFSET = _FIRST_CHARGE["Computer Equipment Depreciation"] - 1
+_FURNITURE_OFFSET = _FIRST_CHARGE["Office Furniture Depreciation"] - 1
+_INSURANCE_OFFSET = _FIRST_CHARGE["Business Insurance"]
+_SOFTWARE_OFFSET = _FIRST_CHARGE["Software Subscription"]
+_CLOUD_OFFSET = _FIRST_CHARGE["Cloud Hosting (AWS Savings Plan)"]
+
+
+def _month_year(offset: int) -> str:
+  return get_month_date(_START, offset).strftime("%b %Y")
+
+
+def _month(offset: int) -> str:
+  return get_month_date(_START, offset).strftime("%B")
+
+
+CLOSE_PROCEDURES = f"""# Month-End Close Procedures — Cascade Advisory Group LLC
 
 ## Overview
 
@@ -38,9 +64,9 @@ Post depreciation entries per fixed asset schedules:
 
 ### 5. Prepaid Expense Amortization
 Post amortization entries per individual prepaid schedules:
-- Business Insurance: $100.00/month (annual policy, $1,200 — renews March)
-- Software Subscriptions: $25.00/month (annual license, $300 — renews June)
-- Cloud Hosting (AWS Savings Plan): $50.00/month (annual commitment, $600 — renews September)
+- Business Insurance: $100.00/month (annual policy, $1,200 — renews {_month(_INSURANCE_OFFSET)})
+- Software Subscriptions: $25.00/month (annual license, $300 — renews {_month(_SOFTWARE_OFFSET)})
+- Cloud Hosting (AWS Savings Plan): $50.00/month (annual commitment, $600 — renews {_month(_CLOUD_OFFSET)})
 - Total monthly prepaid amortization: $175.00
 - Entry: DR respective expense account / CR Prepaid account
 - Note: Each prepaid has a different renewal date — check which schedules are active for the current period
@@ -60,7 +86,7 @@ Post amortization entries per individual prepaid schedules:
 After all entries are posted and reviewed, close the fiscal period.
 """
 
-DEPRECIATION_POLICY = """# Depreciation Policy — Cascade Advisory Group LLC
+DEPRECIATION_POLICY = f"""# Depreciation Policy — Cascade Advisory Group LLC
 
 ## Method
 Straight-line depreciation for all fixed assets. No salvage value unless specified.
@@ -79,8 +105,8 @@ A purchase of equipment or furniture is capitalized when a single item costs $1,
 
 | Asset | Purchase Date | Cost | Useful Life | Monthly Depreciation |
 |---|---|---|---|---|
-| Computer Equipment | Jan 2025 | $4,800.00 | 36 months | $133.33 |
-| Office Furniture | Mar 2025 | $1,500.00 | 60 months | $25.00 |
+| Computer Equipment | {_month_year(_COMPUTER_OFFSET)} | $4,800.00 | 36 months | $133.33 |
+| Office Furniture | {_month_year(_FURNITURE_OFFSET)} | $1,500.00 | 60 months | $25.00 |
 
 ## Accounting Entry
 - Debit: Depreciation Expense (7000)
@@ -92,7 +118,7 @@ A purchase of equipment or furniture is capitalized when a single item costs $1,
 - Combined monthly depreciation: $158.33
 """
 
-PREPAID_POLICY = """# Prepaid Expense Policy — Cascade Advisory Group LLC
+PREPAID_POLICY = f"""# Prepaid Expense Policy — Cascade Advisory Group LLC
 
 ## Recognition
 Purchases with a term greater than one month that provide future economic benefit are capitalized as prepaid expenses and amortized straight-line over the service period.
@@ -101,9 +127,9 @@ Purchases with a term greater than one month that provide future economic benefi
 
 | Item | Annual Cost | Monthly Amortization | Renewal Month | Debit Account | Credit Account |
 |---|---|---|---|---|---|
-| Business Insurance | $1,200.00 | $100.00 | March | Business Insurance (6400) | Prepaid Insurance (1200) |
-| Software Subscriptions | $300.00 | $25.00 | June | Software Subscriptions (6100) | Prepaid Software (1210) |
-| Cloud Hosting (AWS) | $600.00 | $50.00 | September | Cloud Hosting (6200) | Prepaid Cloud Hosting (1220) |
+| Business Insurance | $1,200.00 | $100.00 | {_month(_INSURANCE_OFFSET)} | Business Insurance (6400) | Prepaid Insurance (1200) |
+| Software Subscriptions | $300.00 | $25.00 | {_month(_SOFTWARE_OFFSET)} | Software Subscriptions (6100) | Prepaid Software (1210) |
+| Cloud Hosting (AWS) | $600.00 | $50.00 | {_month(_CLOUD_OFFSET)} | Cloud Hosting (6200) | Prepaid Cloud Hosting (1220) |
 
 ## Monthly Total
 Combined prepaid amortization: $175.00/month (when all three are active)
