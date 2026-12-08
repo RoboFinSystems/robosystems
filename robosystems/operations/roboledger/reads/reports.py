@@ -1527,6 +1527,10 @@ def get_statement(
     places_flows=bool(report_def.entity_id)
     and not report_def.is_received
     and is_consolidation_entity(session, report_def.entity_id),
+    # A report reads what it states: nothing in a column is null, and one
+    # received shows no total its sender did not state.
+    absent_as_none=True,
+    stated_only=report_def.is_received,
   )
 
   if not grid.structure_id:

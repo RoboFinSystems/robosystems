@@ -500,6 +500,11 @@ def test_a_saved_report_checks_only_the_columns_its_books_cover(tenant):
       statement.validation.failures,
     )
     assert any("starts before the books" in w for w in statement.validation.warnings)
+  # June holds no fact: its column reads null, not a zero the books never
+  # stated.
+  income = {r.element_qname: r.values for r in statements["income_statement"].rows}
+  assert income["rs-gaap:Revenues"] == [5000.0, None]
+  assert income["rs-gaap:NetIncomeLoss"] == [5000.0, None]
   equity = next(
     i.block for i in package.items if i.block.block_type == "equity_statement"
   )

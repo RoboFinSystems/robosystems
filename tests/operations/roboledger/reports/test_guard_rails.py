@@ -389,6 +389,39 @@ class TestIncomeStatementStructuralValidation:
     result = validate_report("income_statement", rows)
     assert result.passed is True, f"Failures: {result.failures}"
 
+  def test_a_total_the_report_does_not_state_leaves_its_lines_to_count(self):
+    """A received report states its expense lines and not the total over
+    them: the null total is a heading, not a zero, so its lines count on
+    their own rows, the total over it foots on them, and nothing is a zero
+    section."""
+    unstated = self._total("Costs And Expenses", 0.0, "expense")
+    unstated.values = [None]
+    rows = [
+      self._total("Revenues", 1000.0, "revenue"),
+      _row("Cost Of Revenue", 400.0, classification="expense", depth=2),
+      _row("Selling Expense", 300.0, classification="expense", depth=2),
+      unstated,
+      self._net_income(300.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+    assert not [w for w in result.warnings if "zero balance" in w]
+
+    rows[-1] = self._net_income(400.0)
+    assert validate_report("income_statement", rows).passed is False
+
+  def test_a_balance_sheet_reads_a_total_it_does_not_state_from_its_lines(self):
+    equity = _row("Stockholders Equity", 0.0, classification="equity", is_subtotal=True)
+    equity.values = [None]
+    rows = [
+      _row("Assets", 1000.0, classification="asset", is_subtotal=True),
+      _row("Liabilities", 300.0, classification="liability", is_subtotal=True),
+      _row("Members Equity", 700.0, classification="equity", depth=1),
+      equity,
+    ]
+    result = validate_report("balance_sheet", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
   def test_a_net_income_short_of_an_expense_total_fails(self):
     rows = [
       self._total("Revenues", 1000.0, "revenue"),

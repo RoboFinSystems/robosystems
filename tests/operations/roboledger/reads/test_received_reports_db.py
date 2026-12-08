@@ -327,6 +327,40 @@ def test_a_received_balance_sheet_reads_each_balance_on_its_column(tenant, door)
 
 
 @pytest.mark.parametrize("door", [_uploaded, _shared], ids=["uploaded", "shared"])
+def test_a_received_report_shows_only_what_it_states(tenant, door):
+  """A received report is the artifact that arrived: a total the sender
+  never stated is not computed from its lines, a line it does not state is
+  not shown, and a column with no fact reads null, not zero."""
+  report = door(tenant)
+  stated = {
+    "rs-gaap:CashAndCashEquivalentsAtCarryingValue",
+    "rs-gaap:AccountsReceivableNetCurrent",
+    "rs-gaap:Assets",
+    "rs-gaap:Liabilities",
+    "rs-gaap:MembersEquity",
+    "rs-gaap:LiabilitiesAndStockholdersEquity",
+    "rs-gaap:Revenues",
+    "rs-gaap:CostsAndExpenses",
+    "rs-gaap:NetIncomeLoss",
+  }
+
+  for block_type in ("balance_sheet", "income_statement"):
+    statement = report_reads.get_statement(tenant, GRAPH, report.id, block_type)
+    assert statement is not None
+    for row in statement.rows:
+      if row.element_qname not in stated:
+        # A heading over stated lines at most, with nothing of its own.
+        assert row.values == [None, None], (block_type, row.element_qname)
+
+  income = _by_qname(
+    report_reads.get_statement(tenant, GRAPH, report.id, "income_statement")
+  )
+  assert income["rs-gaap:Revenues"] == [250.0, None]
+  assert income["rs-gaap:NetIncomeLoss"] == [50.0, None]
+  assert "rs-gaap:OperatingIncomeLoss" not in income
+
+
+@pytest.mark.parametrize("door", [_uploaded, _shared], ids=["uploaded", "shared"])
 def test_a_received_report_renders_under_the_senders_style(tenant, door):
   """An LLC's report reads as an LLC's, not under the corporate Default and
   not under the receiving fund's own partnership Style."""

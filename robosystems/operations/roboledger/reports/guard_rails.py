@@ -201,6 +201,9 @@ def _validate_income_statement(
     # The NI row is excluded by identity, even if is_subtotal is unset.
     if row.is_abstract or row is net_income_row:
       continue
+    # Its stated lines count on their own rows.
+    if _unstated_heading(row, column.index):
+      continue
     # A concept with a chart's own accounts under it is unflagged, and they
     # count on their own rows. A parent that netted to zero left no row, so the
     # line after its accounts covers nothing of theirs, and that sum is zero.
@@ -404,12 +407,12 @@ def _validate_balance_sheet(
     )
     return
 
-  total_assets = _value(candidates["asset"], column.index)
+  total_assets = _stated_value(rows, candidates["asset"], column)
   liabilities = candidates.get("liability")
-  total_liabilities = _value(liabilities, column.index) if liabilities else 0.0
-  total_equity = _value(candidates["equity"], column.index) + _sibling_equity_leaves(
-    rows, candidates["equity"], column.index
-  )
+  total_liabilities = _stated_value(rows, liabilities, column) if liabilities else 0.0
+  total_equity = _stated_value(
+    rows, candidates["equity"], column
+  ) + _sibling_equity_leaves(rows, candidates["equity"], column.index)
   diff = abs(total_assets - (total_liabilities + total_equity))
   if diff > _TOLERANCE:
     _fail(
@@ -547,6 +550,8 @@ def _check_totals_foot(
       continue
     if not any(v is not None for v in subtotal.values):
       continue
+    if _unstated_heading(subtotal, column.index):
+      continue
     child_sum = _direct_children_sum(rows, idx, column, sign_by_balance=sign_by_balance)
 
     subtotal_val = _value(subtotal, column.index)
@@ -566,14 +571,38 @@ def _direct_children_sum(
   rows one level deeper, back to the first at its own depth or shallower."""
   parent = rows[index]
   total = 0.0
-  for child in reversed(rows[:index]):
+  for child_index in range(index - 1, -1, -1):
+    child = rows[child_index]
     if child.depth <= parent.depth:
       break
     if child.depth == parent.depth + 1:
-      total += _child_weight(child, parent, sign_by_balance) * _value(
-        child, column.index
+      # A heading the report does not state stands for the lines under it.
+      value = (
+        _direct_children_sum(rows, child_index, column, sign_by_balance=sign_by_balance)
+        if _unstated_heading(child, column.index)
+        else _value(child, column.index)
       )
+      total += _child_weight(child, parent, sign_by_balance) * value
   return total
+
+
+def _stated_value(rows: list[FactRow], row: FactRow, column: _Column) -> float:
+  """``row``'s value in ``column``, or the lines under it where the report
+  states them and not the total."""
+  if not _unstated_heading(row, column.index):
+    return _value(row, column.index)
+  index = next(i for i, r in enumerate(rows) if r is row)
+  return _direct_children_sum(rows, index, column, sign_by_balance=True)
+
+
+def _unstated_heading(row: FactRow, col: int) -> bool:
+  """A total with no value in column ``col``: a received report that states
+  its lines and not the total over them."""
+  return (
+    row.is_subtotal
+    and not row.is_abstract
+    and (col >= len(row.values) or row.values[col] is None)
+  )
 
 
 def _child_weight(child: FactRow, subtotal: FactRow, sign_by_balance: bool) -> float:
@@ -592,7 +621,12 @@ def _check_zero_subtotals(
   """Warn about zero-balance subtotal sections."""
   _note_check(result, "zero_subtotals")
   for row in rows:
-    if row.is_subtotal and row.depth <= 1 and _value(row, column.index) == 0.0:
+    if (
+      row.is_subtotal
+      and row.depth <= 1
+      and not _unstated_heading(row, column.index)
+      and _value(row, column.index) == 0.0
+    ):
       result.warnings.append(
         f"{column.prefix}Section '{row.element_name}' has zero balance"
       )
