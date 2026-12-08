@@ -829,9 +829,10 @@ def create_event_block_in_session(
   return event, envelope
 
 
-def _settle_the_suggested_item(session: Session, event: Event) -> None:
+def _settle_the_suggested_item(session: Session, event: Event) -> bool:
   """Taking a suggestion that names an open item settles that item, unless
-  the line already settles something."""
+  the line already settles something. True when it did: the item is the
+  line's now, so the caller works the counterparty's other lines out again."""
   from robosystems.operations.roboledger.classification import (
     SOURCE_OPEN_ITEM,
     SUGGESTED_SETTLES,
@@ -847,9 +848,8 @@ def _settle_the_suggested_item(session: Session, event: Event) -> None:
   ):
     _refuse_an_item_no_longer_open(session, event, str(obligation_id))
     discharges.set_settlement_link(session, event, str(obligation_id))
-    # The item is this line's now: the counterparty's other waiting lines
-    # must not go on being offered it.
-    _resuggest_after_settlement(session, event)
+    return True
+  return False
 
 
 def _refuse_an_item_no_longer_open(
@@ -904,11 +904,12 @@ def _took_the_suggested_item(event: Event) -> bool:
 NOT_A_SETTLEMENT = "not_a_settlement"
 
 
-def _refuse_overlooking_the_open_item(session: Session, event: Event) -> None:
+def _refuse_overlooking_the_open_item(session: Session, event: Event) -> bool:
   """A line suggested as the settlement of an open bill or invoice is not
   classified to another account unless the caller says it settles nothing:
   that would leave the item open and count it a second time. Saying so on a
-  line that had taken the suggestion gives the item back."""
+  line that had taken the suggestion gives the item back; True when it did,
+  so the caller works the counterparty's other lines out again."""
   from robosystems.operations.roboledger.classification import (
     SOURCE_OPEN_ITEM,
     SUGGESTED_ELEMENT_ID,
@@ -933,17 +934,17 @@ def _refuse_overlooking_the_open_item(session: Session, event: Event) -> None:
     or not suggested_item
     or metadata.get(SUGGESTED_ELEMENT_ID) in chosen
   ):
-    return
+    return False
   # A link to some other item is the caller's own settlement, made by hand.
   took_the_suggestion = event.discharges_event_id == suggested_item
   if event.discharges_event_id and not took_the_suggestion:
-    return
+    return False
   if metadata.get(NOT_A_SETTLEMENT) is True:
     # A posted line's entry has already cleared the item: its link stands.
     if took_the_suggestion and not _has_linked_entries(session, str(event.id)):
       discharges.set_settlement_link(session, event, "")
-      _resuggest_counterparty_lines(session, event)
-    return
+      return True
+    return False
   basis = metadata.get(SUGGESTION_BASIS) or "This line matches an open item."
   raise HandlerMetadataValidationError(
     f"Event {event.id}: {basis} Classifying it to another account would leave "
@@ -980,11 +981,68 @@ def _lets_go_of_an_offered_item(
   )
 
 
-def _resuggest_after_settlement(session: Session, event: Event) -> None:
-  """A committed line that settled an item has used it up, so the
-  counterparty's other waiting lines must not go on being offered it."""
-  if event.discharges_event_id:
-    _resuggest_counterparty_lines(session, event)
+def _withdraws_not_a_settlement(
+  before: dict, event: Event, before_status: str | None
+) -> bool:
+  """The update takes back ``not_a_settlement`` on a line still waiting,
+  by itself or by taking the suggestion: the later answer stands."""
+  return (
+    before_status == "captured"
+    and before.get(NOT_A_SETTLEMENT) is True
+    and (event.metadata_ or {}).get(NOT_A_SETTLEMENT) is not True
+  )
+
+
+def _offer_the_line_again(session: Session, event: Event) -> None:
+  """A line no longer called separate is offered an open item again, the way
+  re-suggesting hands items out: oldest line first, so an item an older
+  waiting line is offered stays that line's."""
+  from robosystems.operations.roboledger.classification import (
+    LEARNED_EVENT_TYPES,
+    apply_ladder,
+  )
+  from robosystems.operations.roboledger.reads.ar_ap import (
+    items_offered_to_waiting_lines,
+  )
+
+  if event.event_type not in LEARNED_EVENT_TYPES or not event.agent_id:
+    return
+  session.flush()
+  event.metadata_ = apply_ladder(
+    session,
+    dict(event.metadata_ or {}),
+    str(event.agent_id),
+    str(event.entity_id),
+    amount=event.amount,
+    occurred_at=event.occurred_at,
+    event_id=str(event.id),
+    offered_elsewhere=items_offered_to_waiting_lines(
+      session,
+      entity_id=str(event.entity_id),
+      agent_id=str(event.agent_id),
+      excluding=[str(event.id)],
+      older_than=event,
+    ),
+  )
+
+
+def _refuse_taking_a_suggestion_with_no_item(event: Event) -> None:
+  """Taking the suggestion after calling the line separate means the line
+  settles an item. If its item went to another line meanwhile, posting it to
+  whatever else is suggested would happen without the caller seeing it."""
+  from robosystems.operations.roboledger.classification import (
+    SOURCE_OPEN_ITEM,
+    SUGGESTION_SOURCE,
+  )
+
+  if (event.metadata_ or {}).get(SUGGESTION_SOURCE) != SOURCE_OPEN_ITEM:
+    raise HandlerMetadataValidationError(
+      f"Event {event.id}: the line was called {NOT_A_SETTLEMENT} and its "
+      "item has since been taken, settled, or offered to an older waiting "
+      "line, so there is no open item for it to settle. Classify it to an "
+      f"account (keeping {NOT_A_SETTLEMENT}: true), or link the item it pays "
+      "with discharges_event_id."
+    )
 
 
 def _resuggest_counterparty_lines(session: Session, event: Event) -> None:
@@ -1478,25 +1536,32 @@ def update_event_block(
 
   # What this line settles changed, or it was withdrawn while naming an
   # item: what is on offer to its counterparty's other waiting lines did too.
-  if (
+  # Worked out once, after the update's last change to what the line settles.
+  resuggest = (
     body.discharges_event_id is not None
     or body.discharge_allocations is not None
-    or (body.transition_to in _RETRACTED_STATUSES and event.discharges_event_id)
-  ):
-    _resuggest_counterparty_lines(session, event)
+    or (body.transition_to in _RETRACTED_STATUSES and bool(event.discharges_event_id))
+  )
 
-  if (
+  takes_suggestion = (
     body.discharges_event_id is None
     and body.discharge_allocations is None
     and (body.metadata_patch or {}).get("accept_suggestion") is True
-  ):
-    _settle_the_suggested_item(session, event)
+  )
+  if _withdraws_not_a_settlement(before_patch, event, before_status):
+    _offer_the_line_again(session, event)
+    if takes_suggestion:
+      _refuse_taking_a_suggestion_with_no_item(event)
+    resuggest = True
+
+  if takes_suggestion and _settle_the_suggested_item(session, event):
+    resuggest = True
 
   if body.metadata_patch and body.discharge_allocations is None:
-    _refuse_overlooking_the_open_item(session, event)
+    resuggest = _refuse_overlooking_the_open_item(session, event) or resuggest
 
   if _lets_go_of_an_offered_item(before_patch, event, before_status):
-    _resuggest_counterparty_lines(session, event)
+    resuggest = True
 
   if body.document_id is not None:
     # Checked before the lock; an empty string detaches the document.
@@ -1569,7 +1634,11 @@ def update_event_block(
     from robosystems.operations.roboledger.classification import learn_from_commit
 
     learn_from_commit(session, event, created_by)
-    _resuggest_after_settlement(session, event)
+    # A committed line that settled an item has used it up.
+    resuggest = resuggest or bool(event.discharges_event_id)
+
+  if resuggest:
+    _resuggest_counterparty_lines(session, event)
 
   # Before commit, which expires `event`.
   envelope = _to_envelope(event, _load_dimension_ids(session, event.id))

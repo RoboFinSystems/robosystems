@@ -9,6 +9,7 @@ another account gives the bill back.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import text
@@ -591,3 +592,62 @@ def test_a_bill_one_line_lets_go_of_is_offered_to_the_next(books, let_go):
     assert _event(t, first).status == "captured"
     assert SETTLES not in _event(t, first).metadata_
     assert _event(t, second).metadata_[SETTLES] == bill
+
+
+def test_taking_the_suggestion_after_calling_the_line_separate_settles_the_bill(
+  books,
+):
+  """Calling the line separate and then taking the suggestion are two answers
+  to one question: the later one stands, so the line settles the bill it was
+  offered, and the bill is no longer offered to the next line."""
+  t = books
+  bill = _bill(t)
+  first, second = _line(t, 9), _line(t, 20)
+  _update(t, first, metadata_patch={"not_a_settlement": True})
+  t.session.commit()
+  assert _event(t, second).metadata_[SETTLES] == bill
+
+  _update(t, first, transition_to="classified", metadata_patch=ACCEPT)
+  t.session.commit()
+
+  assert _event(t, first).discharges_event_id == bill
+  assert SETTLES not in _event(t, second).metadata_
+
+
+def test_taking_a_suggestion_whose_bill_went_to_another_line_is_refused(books):
+  """The bill went to the next line while this one was called separate:
+  taking the suggestion now would post the line somewhere else, silently."""
+  t = books
+  _bill(t)
+  first, second = _line(t, 9), _line(t, 20)
+  _update(t, first, metadata_patch={"not_a_settlement": True})
+  t.session.commit()
+  _update(t, second, transition_to="classified", metadata_patch=ACCEPT)
+  t.session.commit()
+
+  with pytest.raises(HandlerMetadataValidationError, match="no open item"):
+    _update(t, first, transition_to="classified", metadata_patch=ACCEPT)
+
+
+@pytest.mark.parametrize("update", ["give back a taken bill", "take and commit"])
+def test_one_update_works_the_counterparty_out_once(books, update):
+  t = books
+  bill = _bill(t)
+  first, _second = _line(t, 9), _line(t, 20)
+  if update == "give back a taken bill":
+    _update(t, first, discharges_event_id=bill)
+    t.session.commit()
+    fields = {
+      "transition_to": "classified",
+      "metadata_patch": {"classified_element_id": t.software, "not_a_settlement": True},
+    }
+  else:
+    fields = {"transition_to": "committed", "metadata_patch": ACCEPT}
+
+  with patch(
+    "robosystems.operations.roboledger.classification.resuggest_open_lines",
+    wraps=resuggest_open_lines,
+  ) as resuggest:
+    _update(t, first, **fields)
+
+  assert resuggest.call_count == 1

@@ -18,7 +18,7 @@ from robosystems.models.extensions.roboledger import Agent, Event
 from robosystems.operations.event_block.commands import (
   _refuse_overlooking_the_open_item,
   _resuggest_after_obligation,
-  _resuggest_after_settlement,
+  _resuggest_counterparty_lines,
   _settle_the_suggested_item,
   create_event_block_in_session,
 )
@@ -598,7 +598,7 @@ def test_a_bill_one_line_has_settled_is_no_longer_offered_to_the_next(payable):
 
   _settle_the_suggested_item(payable.session, first)
   first.status = "committed"
-  _resuggest_after_settlement(payable.session, first)
+  _resuggest_counterparty_lines(payable.session, first)
 
   payable.session.refresh(second)
   assert second.metadata_.get("suggestion_source") != "open_item"

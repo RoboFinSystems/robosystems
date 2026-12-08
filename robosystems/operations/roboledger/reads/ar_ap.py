@@ -19,7 +19,17 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Literal
 
-from sqlalchemy import and_, case, exists, func, or_, select, union_all
+from sqlalchemy import (
+  and_,
+  case,
+  exists,
+  func,
+  literal,
+  or_,
+  select,
+  tuple_,
+  union_all,
+)
 from sqlalchemy.orm import Session, aliased
 
 from robosystems.models.api.extensions.ar_ap import (
@@ -746,10 +756,11 @@ def items_offered_to_waiting_lines(
   entity_id: str,
   agent_id: str,
   excluding: Collection[str] = (),
+  older_than: Event | None = None,
 ) -> set[str]:
   """The open items the counterparty's captured lines in one entity's books
   are already offered as their settlement, leaving out the lines in
-  ``excluding``."""
+  ``excluding`` and, given ``older_than``, every line not older than it."""
   from robosystems.operations.roboledger.classification import (
     SOURCE_OPEN_ITEM,
     SUGGESTED_SETTLES,
@@ -766,6 +777,11 @@ def items_offered_to_waiting_lines(
   )
   if excluding:
     query = query.where(Event.id.not_in(list(excluding)))
+  if older_than is not None:
+    query = query.where(
+      tuple_(Event.occurred_at, Event.id)
+      < tuple_(literal(older_than.occurred_at), literal(str(older_than.id)))
+    )
   return {str(item) for item in session.execute(query).scalars()}
 
 
