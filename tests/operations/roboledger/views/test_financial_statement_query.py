@@ -23,6 +23,10 @@ from robosystems.operations.roboledger.views.information_blocks import (
 )
 
 MOCK_GRAPH = "kg_test"
+LEDGER_HOLDS = (
+  "robosystems.operations.roboledger.views.financial_statement_query."
+  "_ledger_holds_report"
+)
 REPO = (
   "robosystems.operations.roboledger.views.financial_statement_query"
   ".get_universal_repository"
@@ -231,11 +235,42 @@ class TestQueryFinancialStatement:
     simply had none."""
     mock_repository.execute_query.side_effect = None
     mock_repository.execute_query.return_value = []
-    with patch(REPO, return_value=mock_repository):
+    with (
+      patch(REPO, return_value=mock_repository),
+      patch(LEDGER_HOLDS, return_value=False),
+    ):
       with pytest.raises(ReportNotFoundError, match="rpt_nope"):
         await query_financial_statement(
           MOCK_GRAPH, statement_type="balance_sheet", report_id="rpt_nope"
         )
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_ledger_report_not_yet_materialized_reads_empty(
+    self, mock_repository
+  ):
+    """The ledger holds the report; the graph has not been materialized
+    since. That is an empty statement, not a report that does not exist."""
+    mock_repository.execute_query.side_effect = None
+    mock_repository.execute_query.return_value = []
+    with (
+      patch(REPO, return_value=mock_repository),
+      patch(LEDGER_HOLDS, return_value=True) as holds,
+    ):
+      rows = await query_financial_statement(
+        MOCK_GRAPH, statement_type="balance_sheet", report_id="rpt_new"
+      )
+
+    assert rows == []
+    holds.assert_called_once_with(MOCK_GRAPH, "rpt_new")
+
+  @pytest.mark.unit
+  def test_a_shared_repository_has_no_ledger_to_ask(self):
+    from robosystems.operations.roboledger.views import financial_statement_query
+
+    with patch("robosystems.db.extensions.extensions_session") as session:
+      assert not financial_statement_query._ledger_holds_report("sec", "rpt_1")
+    session.assert_not_called()
 
   @pytest.mark.asyncio
   @pytest.mark.unit

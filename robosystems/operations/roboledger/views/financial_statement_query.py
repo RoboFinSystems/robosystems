@@ -9,7 +9,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy.exc import SQLAlchemyError
+
+from robosystems.config import env
+from robosystems.config.shared_repositories import is_shared_repository_or_subgraph
+from robosystems.logger import logger
 from robosystems.middleware.graph import get_universal_repository
+from robosystems.middleware.operations import run_off_loop
 from robosystems.operations.roboledger.views.fact_dedup import keep_most_precise
 from robosystems.operations.roboledger.views.fact_value import fact_number
 from robosystems.operations.roboledger.views.information_blocks import (
@@ -19,6 +25,23 @@ from robosystems.operations.roboledger.views.information_blocks import (
 _REPORT_HELD = (
   "MATCH (r:Report {identifier: $report_id}) RETURN r.identifier AS identifier LIMIT 1"
 )
+
+
+def _ledger_holds_report(graph_id: str, report_id: str) -> bool:
+  """Whether a tenant's ledger holds ``report_id``: a report created since
+  the graph was last materialized is in the ledger and not yet the graph.
+  A shared repository has no ledger, and a graph without one holds none."""
+  if is_shared_repository_or_subgraph(graph_id) or not env.EXTENSIONS_ENABLED:
+    return False
+  from robosystems.db.extensions import extensions_session
+  from robosystems.models.extensions import Report
+
+  try:
+    with extensions_session(graph_id) as session:
+      return session.get(Report, report_id) is not None
+  except SQLAlchemyError as exc:
+    logger.debug(f"No ledger to hold report {report_id} on {graph_id}: {exc}")
+    return False
 
 
 def build_financial_statement_query(
@@ -125,8 +148,9 @@ async def query_financial_statement(
   """Run the statement traversal for ``report_id`` or ``ticker`` (one required).
 
   Rows come back raw; the caller runs ``deduplicate_facts`` and truncates to
-  ``limit``. A ``report_id`` the graph does not hold raises
-  ``ReportNotFoundError``; a held report with no such statement reads empty.
+  ``limit``. A ``report_id`` neither the graph nor the tenant's ledger holds
+  raises ``ReportNotFoundError``; a held report with no such statement, or
+  one the graph has not been materialized with yet, reads empty.
 
   A filing that presents one combined statement of operations and
   comprehensive income has no ``income_statement`` structure, so an empty
@@ -149,7 +173,8 @@ async def query_financial_statement(
       query, {**parameters, "statement_type": "comprehensive_income"}
     )
   if not rows and report_id:
-    if not await repository.execute_query(_REPORT_HELD, {"report_id": report_id}):
+    held = await repository.execute_query(_REPORT_HELD, {"report_id": report_id})
+    if not held and not await run_off_loop(_ledger_holds_report, graph_id, report_id):
       raise ReportNotFoundError(f"No report {report_id!r} on graph {graph_id}.")
   for row in rows:
     row["value"] = fact_number(row.pop("raw_value", None), row.get("value"))
