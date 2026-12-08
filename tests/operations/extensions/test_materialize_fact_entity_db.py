@@ -261,6 +261,28 @@ def _seed_shapes():
           balance_type="debit",
         ),
         Element(
+          id="el_untyped_string",
+          name="DocumentType",
+          qname="cadence:DocumentType",
+          source="native",
+          is_monetary=False,
+          balance_type="debit",
+        ),
+        Element(
+          id="el_no_qname",
+          name="Legacy Sales",
+          code="4900",
+          source="native",
+          balance_type="credit",
+        ),
+        Element(
+          id="el_no_qname_qb",
+          name="Legacy Checking",
+          code="1010",
+          source="quickbooks",
+          external_source="quickbooks",
+        ),
+        Element(
           id="el_shape_cash",
           name="Cash",
           qname="coa:1000",
@@ -371,3 +393,18 @@ def test_one_instant_date_is_one_period_however_its_start_was_stored(shapes):
   )
   assert set(edges.values()) == {period_id}
   assert len(edges) == 3
+
+
+def test_an_untyped_non_monetary_concept_is_neither_numeric_nor_balanced(shapes):
+  """NULL item_type falls back to is_monetary, as the holon export reads it."""
+  element = _element(shapes, "el_untyped_string")
+  assert (element["is_abstract"], element["is_numeric"], element["balance"]) == (
+    False,
+    False,
+    None,
+  )
+
+
+def test_a_row_stored_without_a_qname_falls_back_to_its_prefixed_code(shapes):
+  assert _element(shapes, "el_no_qname")["qname"] == "rl:4900"
+  assert _element(shapes, "el_no_qname_qb")["qname"] == "qb:1010"
