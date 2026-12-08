@@ -6,24 +6,24 @@
 
 | Graph | Verdict | Triples | Shapes | Violations | Warnings |
 |---|---|---:|---:|---:|---:|
-| `#scene` | conforms | 1,119 | 12 | 0 | 0 |
-| `#projection` | conforms | 3,654 | 8 | 0 | 0 |
-| `#boundary` | conforms | 820 | 5 | 0 | 0 |
+| `#scene` | conforms | 1,468 | 13 | 0 | 0 |
+| `#projection` | conforms | 3,442 | 8 | 0 | 0 |
+| `#boundary` | conforms | 770 | 5 | 0 | 0 |
 | `#lineage` | absent | | | | |
-| dataset | conforms | 5,133 | 6 | 0 | 0 |
+| dataset | conforms | 5,233 | 6 | 0 | 0 |
 
-- **Report**: holds together — 46 facts, 17 of 17 calculations foot, 1 balance-sheet comparison(s) made
+- **Report**: holds together — 73 facts, 30 of 30 calculations foot, 2 balance-sheet comparison(s) made
 
 ### `roboledger-demo.lineage.holon.jsonld`
 
 | Graph | Verdict | Triples | Shapes | Violations | Warnings |
 |---|---|---:|---:|---:|---:|
-| `#scene` | conforms | 1,139 | 12 | 0 | 0 |
-| `#projection` | conforms | 3,654 | 8 | 0 | 0 |
-| `#boundary` | conforms | 820 | 5 | 0 | 0 |
-| `#lineage` | conforms | 4,727 | 13 | 0 | 0 |
-| dataset | conforms | 9,879 | 6 | 0 | 0 |
+| `#scene` | conforms | 1,508 | 13 | 0 | 0 |
+| `#projection` | conforms | 3,442 | 8 | 0 | 0 |
+| `#boundary` | conforms | 770 | 5 | 0 | 0 |
+| `#lineage` | conforms | 14,580 | 13 | 0 | 0 |
+| dataset | conforms | 19,852 | 6 | 0 | 0 |
 
-- **Report**: holds together — 46 facts, 17 of 17 calculations foot, 1 balance-sheet comparison(s) made
+- **Report**: holds together — 73 facts, 30 of 30 calculations foot, 2 balance-sheet comparison(s) made
 
 Validated on the host with **xbrlkit** directly against the on-disk holons — no API, no container. Each named graph (`#scene`, what the report states; `#projection`, how it is arranged; `#boundary`, the roll-ups it must obey; `#lineage`, the ledger behind it) is checked against its own SHACL shapes, and the graphs together for references that cross them. Conformance is the claim about the *file*. The *report* line is a second check, on the report read back from it: every fact points at a concept, period and unit that exist, every calculation foots and the balance sheet balances. Neither says the report is complete or true; they say the file is what it claims to be and the report is consistent with itself.
