@@ -83,31 +83,41 @@ class PositionSpec:
 # security matching the source graph in one statement, so a single share
 # must resolve both. One security would not have proven that.
 
+#
+# The Cadence instruments match Cadence's own books, which the fund later
+# receives as a shared report: Cadence opens its window just after a seed
+# round, with $2,835,000 of paid-in capital (the $2,500,000 seed plus the
+# founders' $335,000) and no other financing. So the fund holds the seed
+# round it led, bought before Cadence's opening date, and a warrant issued
+# with it for no cash. A Series A or a bridge note would be a financing
+# Cadence's ledger never shows.
+
 SECURITIES: list[SecuritySpec] = [
   SecuritySpec(
-    key="cadence_series_a",
-    name="Cadence Labs, Inc. — Series A Preferred",
+    key="cadence_seed",
+    name="Cadence Labs, Inc. — Series Seed Preferred",
     security_type="preferred_stock",
-    security_subtype="series_a",
+    security_subtype="series_seed",
     terms={
       "liquidation_preference": "1x_non_participating",
-      "price_per_share_cents": 312,
-      "pre_money_valuation_cents": 18_000_000_00,
+      "price_per_share_cents": 125,
+      "pre_money_valuation_cents": 10_000_000_00,
+      "round_size_cents": 2_500_000_00,
       "board_seats": 1,
       "pro_rata_rights": True,
     },
-    authorized_shares=4_000_000,
-    outstanding_shares=3_205_128,
+    authorized_shares=2_400_000,
+    outstanding_shares=2_000_000,
     links_to_issuer=True,
   ),
   SecuritySpec(
     key="cadence_warrant",
-    name="Cadence Labs, Inc. — Bridge Warrant",
+    name="Cadence Labs, Inc. — Seed Warrant",
     security_type="warrant",
-    security_subtype="bridge_2026",
+    security_subtype="seed_coverage",
     terms={
       "strike_price_cents": 1,
-      "shares_underlying": 120_000,
+      "shares_underlying": 240_000,
       "expiration_years": 10,
       "coverage_pct": 15,
     },
@@ -158,18 +168,22 @@ SECURITIES: list[SecuritySpec] = [
 
 INITIAL_POSITIONS: list[PositionSpec] = [
   PositionSpec(
-    security_key="cadence_series_a",
-    quantity=3_205_128,
+    security_key="cadence_seed",
+    quantity=1_600_000,
     quantity_type="shares",
-    cost_basis=10_000_000_00,
-    acquisition_months_ago=14,
-    current_value=14_500_000_00,
+    cost_basis=2_000_000_00,
+    # Before Cadence's opening date (the first day of its 16-month window),
+    # whose balance sheet already holds the round's cash.
+    acquisition_months_ago=17,
+    current_value=2_900_000_00,
     valuation_source="409a_valuation",
-    notes="Led the Series A; 1 board seat, pro-rata reserved for Series B.",
+    notes="Led the seed round ($2.0M of $2.5M); 1 board seat, pro-rata reserved for the Series A.",
   ),
   PositionSpec(
     security_key="halyard_safe",
-    quantity=750_000_00,
+    # A principal quantity is the face value in the fund's currency, in
+    # units (dollars), not cents: only the money fields are cents.
+    quantity=750_000,
     quantity_type="principal",
     cost_basis=750_000_00,
     acquisition_months_ago=9,
@@ -193,21 +207,21 @@ INITIAL_POSITIONS: list[PositionSpec] = [
 # ── Deltas (the update-portfolio-block envelope) ──────────────────────────
 #
 # One of each kind, applied in a single atomic call:
-#   add     — the bridge warrant taken alongside the Series A, and a new
-#             LLC position from a later close
+#   add     — the warrant issued with the seed round, and a new LLC
+#             position from a later close
 #   update  — a fresh mark on the Cadence position (a 409A refresh)
 #   dispose — Alder Grove exits via acquisition
 
 ADDED_POSITIONS: list[PositionSpec] = [
   PositionSpec(
     security_key="cadence_warrant",
-    quantity=120_000,
+    quantity=240_000,
     quantity_type="shares",
     cost_basis=0,
-    acquisition_months_ago=6,
-    current_value=54_000_00,
+    acquisition_months_ago=17,
+    current_value=130_000_00,
     valuation_source="black_scholes_internal",
-    notes="Warrant coverage on the bridge note; nominal strike.",
+    notes="15% warrant coverage issued with the seed round for no cash; nominal strike.",
   ),
   PositionSpec(
     security_key="thornbury_units",
@@ -221,9 +235,9 @@ ADDED_POSITIONS: list[PositionSpec] = [
   ),
 ]
 
-# The re-mark applied to the Cadence Series A position: a 409A refresh
-# after the company's annual report lands. Cents, like everything else.
-CADENCE_REMARK_VALUE = 17_800_000_00
+# The re-mark applied to the Cadence seed position: a 409A refresh after
+# the company's annual report lands. Cents, like everything else.
+CADENCE_REMARK_VALUE = 3_560_000_00
 CADENCE_REMARK_SOURCE = "409a_valuation_refresh"
 
 DISPOSED_REASON = "Acquired by Northwind Therapeutics — stock-for-stock merger"
@@ -286,7 +300,7 @@ def _preview() -> None:
     spec = security_by_key(pos.security_key)
     print(f"    add      {spec.name[:52]:<52} ${pos.cost_basis / 100:>14,.2f}")
   print(
-    f"    update   {'Cadence Labs Series A — 409A refresh':<52} "
+    f"    update   {'Cadence Labs Series Seed — 409A refresh':<52} "
     f"${CADENCE_REMARK_VALUE / 100:>14,.2f}"
   )
   print(f"    dispose  {'Alder Grove Bio Series Seed':<52} {DISPOSED_REASON}")

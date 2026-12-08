@@ -149,9 +149,9 @@ Three things differ off-local, all deliberate:
 `examples/roboinvestor_demo/` · [walkthrough](roboinvestor_demo/README.md)
 
 The investment side, and the only demo that spans two tenants. Meridian
-Ventures Fund I holds five private instruments — a Series A preferred, a
-bridge warrant, a post-money SAFE, LLC units, and a seed position that
-gets disposed mid-run. Two of them are issued by Cadence Labs, which keeps
+Ventures Fund I holds five private instruments — a seed preferred and the
+warrant issued with it, a post-money SAFE, LLC units, and a second seed
+position that gets disposed mid-run. Two of them are issued by Cadence Labs, which keeps
 its books on this platform, so the fund declares the relationship with
 `source_graph_id` before any link exists.
 

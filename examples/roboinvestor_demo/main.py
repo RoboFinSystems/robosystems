@@ -456,7 +456,7 @@ def apply_position_deltas(
     for p in _field(block, "positions", []) or []
   }
 
-  cadence_position = position_by_security.get(security_ids["cadence_series_a"])
+  cadence_position = position_by_security.get(security_ids["cadence_seed"])
   aldergrove_position = position_by_security.get(security_ids["aldergrove_seed"])
   if not cadence_position or not aldergrove_position:
     print("  ERROR: opening positions missing — cannot apply deltas.")
@@ -485,9 +485,9 @@ def apply_position_deltas(
     }
   }
 
-  print("    add:      2 positions (bridge warrant, LLC units)")
+  print("    add:      2 positions (seed warrant, LLC units)")
   print(
-    f"    update:   Cadence Series A re-marked to "
+    f"    update:   Cadence seed preferred re-marked to "
     f"${portfolio_data.CADENCE_REMARK_VALUE / 100:,.2f}"
   )
   print(f"    dispose:  Alder Grove Bio — {portfolio_data.DISPOSED_REASON}")

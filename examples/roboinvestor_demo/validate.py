@@ -373,7 +373,7 @@ def validate_run(
   cadence_positions = [
     p
     for p in (active_positions or [])
-    if _field(p, "security_id", None) == security_ids["cadence_series_a"]
+    if _field(p, "security_id", None) == security_ids["cadence_seed"]
   ]
   if checks.check("re-marked position found", len(cadence_positions) == 1):
     marked = cadence_positions[0]
