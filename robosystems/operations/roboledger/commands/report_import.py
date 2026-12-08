@@ -1238,6 +1238,38 @@ def _foreign_qnames(
   }
 
 
+# XBRL item type → the `elements.item_type` value domain; the inverse of the
+# holon export's ITEM_TYPE_TO_XBRL.
+_ITEM_TYPES: dict[str, str] = {
+  "monetaryItemType": "monetary",
+  "sharesItemType": "shares",
+  "percentItemType": "percent",
+  "pureItemType": "ratio",
+  "decimalItemType": "decimal",
+  "integerItemType": "integer",
+  "stringItemType": "string",
+  "textBlockItemType": "text_block",
+  "dateItemType": "date",
+  "booleanItemType": "boolean",
+}
+
+
+def _item_type(concept: Concept) -> str:
+  """The value domain of a received concept. A type outside the map (a
+  DTR or filer-defined one) is read from the flags xbrlkit derives from its
+  base type."""
+  mapped = _ITEM_TYPES.get(concept.item_type or "")
+  if mapped is not None:
+    return mapped
+  if concept.is_textblock:
+    return "text_block"
+  if concept.is_shares:
+    return "shares"
+  if concept.is_integer:
+    return "integer"
+  return "decimal" if concept.is_numeric else "string"
+
+
 def _element_request(
   qname: str, concept: Concept | None
 ) -> TaxonomyBlockElementRequest:
@@ -1261,6 +1293,7 @@ def _element_request(
     period_type=concept.period_type if concept.period_type != "forever" else None,
     element_type=element_type,
     is_monetary=concept.item_type == "monetaryItemType",
+    item_type=_item_type(concept) if element_type == "concept" else None,
     metadata={"received": True},
   )
 

@@ -195,22 +195,7 @@ def create(
   parent_refs: dict[str, str | None] = {}
 
   for req in payload.elements:
-    qname = req.qname or qname_for(payload.standard, "ext", req.code, req.name)
-    element = Element(
-      code=req.code,
-      name=req.name,
-      description=req.description,
-      qname=qname,
-      balance_type=req.balance_type or "debit",
-      period_type=req.period_type or "duration",
-      element_type=req.element_type,
-      is_monetary=req.is_monetary,
-      taxonomy_id=taxonomy.id,
-      source="native",
-      is_active=True,
-      metadata_=dict(req.metadata),
-      created_by=created_by,
-    )
+    element, qname = _element_factory(req, taxonomy, created_by)
     session.add(element)
     elements_by_qname[qname] = element
     parent_refs[qname] = req.parent_ref
@@ -336,7 +321,9 @@ def _element_factory(req, taxonomy: Taxonomy, updated_by: str) -> tuple[Element,
     balance_type=req.balance_type or "debit",
     period_type=req.period_type or "duration",
     element_type=req.element_type,
+    is_abstract=req.element_type == "abstract",
     is_monetary=req.is_monetary,
+    item_type=req.item_type,
     taxonomy_id=taxonomy.id,
     source="native",
     is_active=True,

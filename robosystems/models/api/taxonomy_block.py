@@ -68,6 +68,14 @@ class TaxonomyBlockElementRequest(BaseModel):
   is_monetary: bool = Field(
     default=True, description="True for dollar-denominated concepts."
   )
+  item_type: str | None = Field(
+    default=None,
+    description=(
+      "Value domain of the concept's facts: 'monetary' | 'string' | 'date' | "
+      "'boolean' | 'shares' | 'decimal' | 'integer' | 'text_block' | 'ratio' "
+      "| 'percent' | 'multiple' | 'days'. Null falls back to `is_monetary`."
+    ),
+  )
   description: str | None = None
   code: str | None = Field(
     default=None,

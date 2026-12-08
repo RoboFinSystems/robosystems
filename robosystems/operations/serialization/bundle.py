@@ -673,6 +673,13 @@ def _wire_item_type(item_type: str | None) -> str | None:
 
 def _element_to_bundle(e: Any, standard_label: str | None = None) -> BundleElement:
   qname = str(e.qname or e.name)
+  item_type = getattr(e, "item_type", None)
+  is_abstract = bool(e.is_abstract) or str(e.element_type) == "abstract"
+  # A balance belongs to monetary concepts only. The column is NOT NULL, so a
+  # text block or a count carries a default 'debit' that is not a balance.
+  is_monetary_value = not is_abstract and (
+    item_type == "monetary" if item_type else bool(e.is_monetary)
+  )
   prefix = e.namespace or (qname.split(":", 1)[0] if ":" in qname else None)
   return BundleElement(
     id=str(e.id),
@@ -685,14 +692,18 @@ def _element_to_bundle(e: Any, standard_label: str | None = None) -> BundleEleme
     ),
     name=str(e.name),
     label=standard_label or e.description,
-    balance_type=e.balance_type if e.balance_type in {"debit", "credit"} else None,
+    balance_type=(
+      e.balance_type
+      if is_monetary_value and e.balance_type in {"debit", "credit"}
+      else None
+    ),
     period_type=cast("Any", str(e.period_type)),
-    is_abstract=bool(e.is_abstract),
+    is_abstract=is_abstract,
     is_monetary=bool(e.is_monetary),
     element_type=cast("Any", str(e.element_type)),
     substitution_group=e.substitution_group,
     source=str(e.source),
-    item_type=_wire_item_type(getattr(e, "item_type", None)),
+    item_type=_wire_item_type(item_type),
   )
 
 
