@@ -45,6 +45,7 @@ from robosystems.middleware.graph.types import NodeType, RepositoryType
 from robosystems.models.api.graphs.query import translate_neo4j_to_lbug
 
 from .manager import LadybugDatabaseManager
+from .results import integral_decimals_as_int
 
 
 class NoOpSpan:
@@ -491,13 +492,11 @@ class LadybugService:
             if hasattr(query_result, "close"):
               query_result.close()
             break
-          row = query_result.get_next()
+          row = integral_decimals_as_int(list(query_result.get_next()))
 
           if columns:
-            row_list = list(row)
             row_dict = {
-              columns[i]: row_list[i] if i < len(row_list) else None
-              for i in range(len(columns))
+              columns[i]: row[i] if i < len(row) else None for i in range(len(columns))
             }
           else:
             row_dict = {f"col{i}": val for i, val in enumerate(row)}
@@ -726,12 +725,11 @@ class LadybugService:
           # Non-streaming results are fully buffered, so the row cap is what
           # keeps a broad query from exhausting the instance's memory.
           while query_result.has_next() and len(rows) < MAX_BUFFERED_ROWS:
-            row = query_result.get_next()
+            row = integral_decimals_as_int(list(query_result.get_next()))
             if columns:
-              row_list = list(row)
               row_dict = {}
               for i, col in enumerate(columns):
-                row_dict[col] = row_list[i] if i < len(row_list) else None
+                row_dict[col] = row[i] if i < len(row) else None
               rows.append(row_dict)
             else:
               row_dict = {f"col{i}": val for i, val in enumerate(row)}

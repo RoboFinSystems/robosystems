@@ -536,6 +536,68 @@ class TestLadybugServiceExecuteQuery:
     assert len(response.data) == 1
     assert response.data[0]["name"] == "Alice"
 
+  def test_integral_decimal_is_a_json_number(self, service):
+    """``sum`` over an integer column is INT128, which the binding hands back
+    as ``Decimal``. Pydantic writes a Decimal as a string, so without
+    conversion ``sum`` arrives as ``"2440"`` beside a numeric ``count``. A
+    fractional DECIMAL keeps its exact text."""
+    import json
+    from decimal import Decimal
+
+    from robosystems.graph_api.models.database import QueryRequest
+
+    service.db_manager.list_databases.return_value = ["test_db"]
+
+    mock_query_result = MagicMock()
+    mock_query_result.get_schema.return_value = {
+      "s": "INT128",
+      "c": "INT64",
+      "d": "DECIMAL(18, 2)",
+      "cl": "INT128[]",
+    }
+    row_data = [(Decimal("2440"), 2, Decimal("1.50"), [Decimal("3"), Decimal("4")])]
+    call_count = [0]
+
+    def has_next():
+      return call_count[0] < len(row_data)
+
+    def get_next():
+      row = row_data[call_count[0]]
+      call_count[0] += 1
+      return row
+
+    mock_query_result.has_next = has_next
+    mock_query_result.get_next = get_next
+
+    mock_conn = MagicMock()
+    mock_conn.execute.return_value = mock_query_result
+    service.db_manager.get_connection.return_value.__enter__ = MagicMock(
+      return_value=mock_conn
+    )
+    service.db_manager.get_connection.return_value.__exit__ = MagicMock(
+      return_value=False
+    )
+
+    with (
+      patch(f"{SERVICE_MODULE}.TuningConfig") as mock_tuning,
+      patch(f"{SERVICE_MODULE}.ThreadPoolExecutor") as MockExecutor,
+    ):
+      mock_tuning.get_graph_query_timeout.return_value = 30
+      mock_executor = MagicMock()
+      MockExecutor.return_value.__enter__ = MagicMock(return_value=mock_executor)
+      MockExecutor.return_value.__exit__ = MagicMock(return_value=False)
+      mock_future = MagicMock()
+      mock_future.result.return_value = mock_query_result
+      mock_executor.submit.return_value = mock_future
+
+      response = service.execute_query(
+        QueryRequest(database="test_db", cypher="MATCH (n) RETURN n")
+      )
+
+    assert json.loads(response.model_dump_json())["data"] == [
+      {"s": 2440, "c": 2, "d": "1.50", "cl": [3, 4]}
+    ]
+
   def test_query_missing_database_raises_404(self, service):
     """Query on non-existent database raises 404."""
     from robosystems.graph_api.models.database import QueryRequest
@@ -956,6 +1018,45 @@ class TestLadybugServiceStreamingQuery:
     delivered = sum(c.get("row_count", 0) for c in chunks if "error" not in c)
     assert delivered == 4  # capped at MAX_STREAMING_ROWS, not unbounded
     mock_query_result.close.assert_called_once()
+
+  def test_streaming_integral_decimal_is_a_json_number(self, service):
+    """``sum`` over an integer column is INT128, which the binding hands back
+    as ``Decimal``; streamed, it must reach the caller as a number like
+    ``count`` does, while a fractional DECIMAL keeps its exact text."""
+    import json
+    from decimal import Decimal
+
+    from pydantic_core import to_jsonable_python
+
+    from robosystems.graph_api.models.database import QueryRequest
+
+    mock_query_result = MagicMock()
+    mock_query_result.get_schema.return_value = {
+      "s": "INT128",
+      "c": "INT64",
+      "d": "DECIMAL(18, 2)",
+      "st": "STRUCT(x INT128)",
+    }
+    rows = [(Decimal("2440"), 2, Decimal("1.50"), {"x": Decimal("-7")})]
+    idx = [0]
+
+    def _has_next():
+      return idx[0] < len(rows)
+
+    def _get_next():
+      row = rows[idx[0]]
+      idx[0] += 1
+      return row
+
+    mock_query_result.has_next.side_effect = _has_next
+    mock_query_result.get_next.side_effect = _get_next
+    self._wire_streaming_result(service, mock_query_result)
+
+    request = QueryRequest(database="test_db", cypher="MATCH (n) RETURN n")
+    chunks = list(service.execute_query_streaming(request))
+
+    encoded = json.loads(json.dumps(to_jsonable_python(chunks[0]["data"])))
+    assert encoded == [{"s": 2440, "c": 2, "d": "1.50", "st": {"x": -7}}]
 
   def test_streaming_under_cap_is_not_truncated(self, service):
     """A finite result under the cap streams fully and is not flagged."""
