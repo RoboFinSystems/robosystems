@@ -38,6 +38,7 @@ from robosystems.operations.roboledger.reads.reports import (
   resolve_reporting_window,
 )
 from robosystems.operations.roboledger.views import (
+  ReportNotFoundError,
   deduplicate_facts,
   mixed_units_note,
   query_financial_statement,
@@ -313,11 +314,41 @@ Facts with element qnames, names, classifications, and values aligned with `peri
         fact.pop("origin", None)
         fact.pop("sources", None)
     if not result["facts"]:
-      result["tip"] = (
-        f"No facts found for {statement_type}. "
-        "Check that ledger data is loaded and CoA→GAAP mappings are complete."
+      result["tip"] = empty_statement_tip(
+        statement_type, start, end, result.get("unmapped_count") or 0
       )
     return result
+
+
+def empty_statement_tip(
+  statement_type: str,
+  period_start: date | None,
+  period_end: date | None,
+  unmapped_count: int,
+  *,
+  today: date | None = None,
+) -> str:
+  """Why a live statement came back with no lines: a window not begun yet,
+  accounts with activity but no mapping, or a window with nothing booked."""
+  today = today or date.today()
+  if period_start is not None and period_start > today:
+    return (
+      f"No {statement_type} lines: the period starts "
+      f"{period_start.isoformat()} and has not begun, so nothing has been "
+      "booked in it yet."
+    )
+  if unmapped_count:
+    return (
+      f"No facts found for {statement_type}: either nothing was booked in "
+      f"this period, or it sits on the {unmapped_count} account(s) with no "
+      "CoA→GAAP mapping, which no statement reads."
+    )
+  if period_end is not None and period_end > today:
+    return (
+      f"No activity so far in this period, which runs to "
+      f"{period_end.isoformat()}, so the {statement_type} has no lines yet."
+    )
+  return f"No activity in this period, so the {statement_type} has no lines."
 
 
 class ConsolidationWorksheetTool(BaseTool):
@@ -627,14 +658,17 @@ class FinancialStatementAnalysisTool(BaseTool):
 
     rows: list[dict] = []
     if report_id or ticker:
-      rows = await query_financial_statement(
-        graph_id,
-        statement_type=statement_type,
-        report_id=report_id,
-        ticker=ticker,
-        period_type=period_type,
-        limit=QUERY_ROW_CEILING,
-      )
+      try:
+        rows = await query_financial_statement(
+          graph_id,
+          statement_type=statement_type,
+          report_id=report_id,
+          ticker=ticker,
+          period_type=period_type,
+          limit=QUERY_ROW_CEILING,
+        )
+      except ReportNotFoundError as exc:
+        return {"error": str(exc)}
 
     kept, period_keys, omitted = cap_periods(deduplicate_facts(rows), periods)
     facts = [compact_fact(row) for row in kept[:limit]]

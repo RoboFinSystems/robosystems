@@ -18,7 +18,7 @@ from robosystems.models.extensions.roboledger import Agent, Event
 from robosystems.operations.event_block.commands import (
   _refuse_overlooking_the_open_item,
   _resuggest_after_obligation,
-  _resuggest_after_settlement,
+  _resuggest_counterparty_lines,
   _settle_the_suggested_item,
   create_event_block_in_session,
 )
@@ -29,6 +29,7 @@ from robosystems.operations.roboledger.classification import (
   apply_ladder,
   learn_from_commit,
   read_default,
+  resuggest_open_lines,
 )
 from robosystems.operations.roboledger.commands.agent import (
   learn_classification_defaults,
@@ -554,15 +555,50 @@ def test_always_ask_keeps_the_open_item_out(payable):
   assert event.metadata_.get("suggestion_source") != "open_item"
 
 
+def test_one_bill_is_offered_to_one_waiting_line(payable):
+  """Two lines that each pay the bill exactly were both offered it; the
+  earlier keeps it and the later is offered the next bill it pays."""
+  november = _open_bill(payable, day=1)
+  december = _open_bill(payable, day=3)
+  first = _captured_through_the_api(payable)
+  second = _captured_through_the_api(
+    payable, occurred_at=datetime(2026, 10, 12, tzinfo=UTC)
+  )
+  third = _captured_through_the_api(
+    payable, occurred_at=datetime(2026, 10, 15, tzinfo=UTC)
+  )
+
+  assert first.metadata_["suggested_discharges_event_id"] == november.id
+  assert second.metadata_["suggested_discharges_event_id"] == december.id
+  assert "suggested_discharges_event_id" not in third.metadata_
+
+
+def test_resuggesting_hands_each_line_its_own_bill(payable):
+  """Worked out again, the lines take the bills in date order, whatever
+  order they were captured in."""
+  november = _open_bill(payable, day=1)
+  december = _open_bill(payable, day=3)
+  later = _captured_through_the_api(
+    payable, occurred_at=datetime(2026, 10, 12, tzinfo=UTC)
+  )
+  earlier = _captured_through_the_api(payable)
+  assert earlier.metadata_["suggested_discharges_event_id"] == december.id
+
+  resuggest_open_lines(payable.session, payable.agent.id, payable.parent.id)
+
+  assert earlier.metadata_["suggested_discharges_event_id"] == november.id
+  assert later.metadata_["suggested_discharges_event_id"] == december.id
+
+
 def test_a_bill_one_line_has_settled_is_no_longer_offered_to_the_next(payable):
   bill = _open_bill(payable)
   first = _captured_through_the_api(payable)
   second = _captured_through_the_api(payable)
-  assert second.metadata_["suggested_discharges_event_id"] == bill.id
+  assert first.metadata_["suggested_discharges_event_id"] == bill.id
 
   _settle_the_suggested_item(payable.session, first)
   first.status = "committed"
-  _resuggest_after_settlement(payable.session, first)
+  _resuggest_counterparty_lines(payable.session, first)
 
   payable.session.refresh(second)
   assert second.metadata_.get("suggestion_source") != "open_item"

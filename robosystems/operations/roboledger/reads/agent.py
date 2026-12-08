@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from robosystems.models.api.extensions import cents_to_dollars
 from robosystems.models.api.extensions.agent import (
   AgentActivityResponse,
   AgentClassification,
@@ -157,7 +158,7 @@ def get_agent_activity(
         id=t.id,
         type=t.type,
         date=str(t.date),
-        amount=t.amount,
+        amount=cents_to_dollars(t.amount),
         currency=t.currency,
         status=t.status,
         description=t.description,

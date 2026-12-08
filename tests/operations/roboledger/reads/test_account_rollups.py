@@ -15,7 +15,7 @@ import uuid
 from datetime import date
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import sessionmaker
 
 import robosystems.models.extensions  # noqa: F401  (register models on ExtensionsBase)
@@ -130,6 +130,56 @@ def seeded_mapping(ext_session):
   return mapping
 
 
+def _element(session, qname: str) -> Element:
+  return session.execute(select(Element).where(Element.qname == qname)).scalar_one()
+
+
+def _concept(session, qname: str) -> Element:
+  concept = Element(name=qname.split(":")[1], qname=qname, balance_type="credit")
+  session.add(concept)
+  session.flush()
+  return concept
+
+
+def _arc(session, mapping, kind: str, source: Element, target: Element) -> None:
+  session.add(
+    Association(
+      structure_id=mapping.id,
+      from_element_id=source.id,
+      to_element_id=target.id,
+      association_type=kind,
+      weight=1.0 if kind == "calculation" else None,
+    )
+  )
+  session.flush()
+
+
+def _june_account(
+  session, code: str, *, credit_cents: int = 0, debit_cents: int = 0
+) -> Element:
+  account = Element(name=f"Account {code}", code=code, balance_type="credit")
+  session.add(account)
+  session.flush()
+  entry = Entry(
+    entity_id=PARENT_ENTITY_ID,
+    posting_date=date(2026, 6, 10),
+    status="posted",
+    created_by="usr_test",
+  )
+  session.add(entry)
+  session.flush()
+  session.add(
+    LineItem(
+      entry_id=entry.id,
+      element_id=account.id,
+      debit_amount=debit_cents,
+      credit_amount=credit_cents,
+    )
+  )
+  session.flush()
+  return account
+
+
 def _row_by_account(response, account_code: str):
   for group in response.groups:
     for row in group.accounts:
@@ -195,3 +245,52 @@ class TestAccountRollupBalanceFiltering:
     sales_tb = next(r for r in tb.rows if r.account_code == "4000")
     assert sales_rollup.total_credits == sales_tb.total_credits
     assert sales_rollup.total_debits == sales_tb.total_debits
+
+
+class TestAccountRollupBreakdowns:
+  """An account mapped to its anchor and to a breakdown beneath it is one
+  account: listed under both concepts, counted once."""
+
+  def test_an_account_under_its_anchor_and_a_breakdown_counts_once(
+    self, ext_session, seeded_mapping
+  ):
+    revenue = _element(ext_session, "rs-gaap:Revenue")
+    sales = ext_session.execute(
+      select(Element).where(Element.code == "4000")
+    ).scalar_one()
+    subscription = _concept(ext_session, "t:SubscriptionRevenue")
+    monthly = _concept(ext_session, "t:MonthlySubscriptionRevenue")
+    _arc(ext_session, seeded_mapping, "calculation", revenue, subscription)
+    _arc(ext_session, seeded_mapping, "calculation", subscription, monthly)
+    _arc(ext_session, seeded_mapping, "mapping", sales, monthly)
+
+    response = get_account_rollups(
+      ext_session,
+      mapping_id=str(seeded_mapping.id),
+      start_date=JUNE_START,
+      end_date=JUNE_END,
+    )
+
+    by_qname = {g.reporting_qname: g for g in response.groups}
+    assert by_qname["t:MonthlySubscriptionRevenue"].accounts[0].part_of == (
+      "rs-gaap:Revenue"
+    )
+    assert by_qname["rs-gaap:Revenue"].accounts[0].part_of is None
+    # Sales and Equipment.
+    assert response.total_mapped == 2
+
+  def test_a_group_total_is_whole_cents(self, ext_session, seeded_mapping):
+    ppe = _element(ext_session, "rs-gaap:PPE")
+    for code, cents in (("1510", 10), ("1520", 20)):
+      account = _june_account(ext_session, code, debit_cents=cents)
+      _arc(ext_session, seeded_mapping, "mapping", account, ppe)
+
+    response = get_account_rollups(
+      ext_session,
+      mapping_id=str(seeded_mapping.id),
+      start_date=JUNE_START,
+      end_date=JUNE_END,
+    )
+
+    group = next(g for g in response.groups if g.reporting_qname == "rs-gaap:PPE")
+    assert group.total == 0.3

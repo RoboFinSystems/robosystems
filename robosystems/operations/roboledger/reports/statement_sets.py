@@ -59,6 +59,7 @@ from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec,
   ReportFact,
   ReportFacts,
+  to_cents_precision,
 )
 from robosystems.operations.roboledger.reports.network_picker import (
   NoNetworkForStatementTypeError,
@@ -309,11 +310,6 @@ def _pre_create_report_fact_sets(
     )
   # The fact INSERTs reference these rows; flush order is not FK-aware here.
   session.flush()
-
-
-def to_cents_precision(value: float) -> float:
-  """A dollar amount rounded to cents — the ledger's own precision."""
-  return round(value, 2)
 
 
 # XBRL @decimals for a value rounded to cents: what the stored value claims.

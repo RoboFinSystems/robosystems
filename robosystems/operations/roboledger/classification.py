@@ -57,6 +57,9 @@ SUGGESTION_SOURCE = "suggestion_source"
 SUGGESTION_BASIS = "suggestion_basis"
 # The open item the suggestion would settle; taking the suggestion links it.
 SUGGESTED_SETTLES = "suggested_discharges_event_id"
+# Set by the caller: the line is a separate transaction, so it is offered no
+# open item to settle.
+NOT_A_SETTLEMENT = "not_a_settlement"
 # Why a suggestion should not be taken without a look; a batch skips the line.
 SUGGESTION_CAUTION = "suggestion_caution"
 CAUTION_UNUSUAL_AMOUNT = "unusual_amount"
@@ -272,6 +275,7 @@ def apply_ladder(
   amount: int | None = None,
   occurred_at: datetime | date | str | None = None,
   event_id: str | None = None,
+  offered_elsewhere: set[str] | None = None,
 ) -> dict[str, Any]:
   """A captured line's metadata with the highest suggestion available: an
   open item of the agent's the line pays exactly, else the agent's learned
@@ -279,7 +283,10 @@ def apply_ladder(
 
   The open item needs the line's ``amount`` and ``occurred_at``; without
   them that rung is skipped. ``event_id`` keeps the line's own settlement,
-  if it has one, from counting against the item.
+  if it has one, from counting against the item. An item another waiting
+  line is offered is not offered again: ``offered_elsewhere`` names them
+  when the caller hands items out across lines itself. A line the caller
+  called ``not_a_settlement`` is offered none.
 
   The feed's hint is first read from the line's own suggestion and kept in
   ``feed_suggested_*``, so applying the ladder again is idempotent.
@@ -299,7 +306,14 @@ def apply_ladder(
   out.pop(SUGGESTED_SETTLES, None)
   out.pop(SUGGESTION_CAUTION, None)
   day = _as_day(occurred_at)
-  if agent is not None and amount and day is not None and not always_ask:
+  settles_nothing = out.get(NOT_A_SETTLEMENT) is True
+  if (
+    agent is not None
+    and amount
+    and day is not None
+    and not always_ask
+    and not settles_nothing
+  ):
     from robosystems.operations.roboledger.reads.ar_ap import find_settlement_match
 
     match = find_settlement_match(
@@ -309,6 +323,7 @@ def apply_ladder(
       amount=amount,
       as_of=day,
       excluding_payment=event_id,
+      offered_elsewhere=offered_elsewhere,
     )
     if match is not None:
       out[SUGGESTED_ELEMENT_ID] = match.account_id
@@ -359,7 +374,12 @@ def resuggest_open_lines(session: Session, agent_id: str, entity_id: str) -> int
   books. A line another
   transaction holds is skipped rather than waited on: it is being written
   (most likely committed), and waiting could deadlock with that commit's
-  learning, which locks the agent. Returns how many lines changed."""
+  learning, which locks the agent. Open items are handed out oldest line
+  first, each to one line. Returns how many lines changed."""
+  from robosystems.operations.roboledger.reads.ar_ap import (
+    items_offered_to_waiting_lines,
+  )
+
   events = (
     session.execute(
       select(Event)
@@ -369,11 +389,18 @@ def resuggest_open_lines(session: Session, agent_id: str, entity_id: str) -> int
         Event.status == "captured",
         Event.event_type.in_(sorted(LEARNED_EVENT_TYPES)),
       )
-      .order_by(Event.id)
+      .order_by(Event.occurred_at, Event.id)
       .with_for_update(skip_locked=True)
     )
     .scalars()
     .all()
+  )
+  # What the lines skipped here hold stays theirs.
+  offered = items_offered_to_waiting_lines(
+    session,
+    entity_id=entity_id,
+    agent_id=agent_id,
+    excluding=[str(event.id) for event in events],
   )
   changed = 0
   for event in events:
@@ -386,7 +413,12 @@ def resuggest_open_lines(session: Session, agent_id: str, entity_id: str) -> int
       amount=event.amount,
       occurred_at=event.occurred_at,
       event_id=str(event.id),
+      offered_elsewhere=offered,
     )
+    if after.get(SUGGESTION_SOURCE) == SOURCE_OPEN_ITEM and after.get(
+      SUGGESTED_SETTLES
+    ):
+      offered.add(str(after[SUGGESTED_SETTLES]))
     if after != before:
       event.metadata_ = after
       changed += 1
