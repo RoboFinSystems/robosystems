@@ -269,9 +269,14 @@ class TestExceptionCode:
     [
       ("NotFoundError", "not_found"),
       ("ElementNotFoundError", "element_not_found"),
-      ("IOError", "io"),  # acronym run collapses to one token
+      ("IOError", "io"),  # a trailing acronym stays one token
       ("BusyError", "busy"),
-      ("JSONParseError", "jsonparse"),  # acronym+word collapses; OK in practice
+      ("JSONParseError", "json_parse"),
+      ("NotAReconcilingItemError", "not_a_reconciling_item"),
+      ("NotAChartAccountError", "not_a_chart_account"),
+      ("QBAuthFailedError", "qb_auth_failed"),
+      ("QuickBooksKeptEntityError", "quick_books_kept_entity"),
+      ("Value2Error", "value2"),
     ],
   )
   def test_kebab_conversion(self, cls_name: str, expected: str) -> None:

@@ -8,6 +8,7 @@ behaves like the REST handler built from that spec, without FastAPI.
 from __future__ import annotations
 
 import importlib
+import re
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -268,16 +269,17 @@ def translate_error(exc: Exception, error_map: ErrorMap) -> dict[str, Any]:
   return {"error": "command_failed", "message": str(exc)}
 
 
+# A word starts at an uppercase letter after a lowercase one or a digit, and at
+# the last letter of an acronym run when a lowercase letter follows it
+# (`QBAuthFailed` → `qb_auth_failed`, `NotAReconcilingItem` → `not_a_…`).
+_WORD_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
 def _exception_code(exc_type: type[Exception]) -> str:
   name = exc_type.__name__
   if name.endswith("Error"):
     name = name[:-5]
-  out: list[str] = []
-  for i, ch in enumerate(name):
-    if ch.isupper() and i > 0 and not name[i - 1].isupper():
-      out.append("_")
-    out.append(ch.lower())
-  return "".join(out) or "error"
+  return _WORD_BOUNDARY.sub("_", name).lower() or "error"
 
 
 # ── _RegistrarMCPTool ──────────────────────────────────────────────────────
