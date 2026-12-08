@@ -61,6 +61,7 @@ CURRENT = (date(2025, 11, 1), date(2026, 10, 31))
 PRIOR = (date(2024, 11, 1), date(2025, 10, 31))
 LLC = ReportingStyleConstants.LLC_STYLE_ID
 PARTNERSHIP = ReportingStyleConstants.PARTNERSHIP_STYLE_ID
+DEFAULT = ReportingStyleConstants.DEFAULT_STYLE_ID
 _S3 = "robosystems.operations.roboledger.commands.report_import.S3Client"
 
 
@@ -341,26 +342,50 @@ def test_a_received_report_renders_under_the_senders_style(tenant, door):
   assert render.call_args.kwargs["reporting_style_id"] == LLC
 
 
+def _style(session, report: Report) -> str:
+  with patch.object(
+    report_reads,
+    "render_structure_view",
+    wraps=report_reads.render_structure_view,
+  ) as render:
+    report_reads.get_statement(session, GRAPH, report.id, "balance_sheet")
+  return render.call_args.kwargs["reporting_style_id"]
+
+
 def test_a_style_this_graph_does_not_hold_falls_back_to_the_companys_form(tenant):
   """A sender's own authored Style does not travel; the company's legal form
-  picks the Style, and with none known, the receiving graph's own."""
+  picks the Style, and with none known, the corporate Default, never the
+  receiving fund's own partnership Style."""
   report = _uploaded(tenant, reporting_style="authored-package")
   issuer = tenant.get(Entity, ISSUER)
   assert issuer is not None
 
   def style() -> str:
-    with patch.object(
-      report_reads,
-      "render_structure_view",
-      wraps=report_reads.render_structure_view,
-    ) as render:
-      report_reads.get_statement(tenant, GRAPH, report.id, "balance_sheet")
-    return render.call_args.kwargs["reporting_style_id"]
+    return _style(tenant, report)
 
-  assert style() == PARTNERSHIP
+  assert style() == DEFAULT
   issuer.entity_type = "llc"
   tenant.flush()
   assert style() == LLC
+
+
+def test_a_recorded_style_that_cannot_render_is_not_used(tenant):
+  """The file names a Style this graph holds with no statement composed for
+  it: rendering under it would fail, so the company's form decides."""
+  library = tenant.get(Structure, LLC)
+  assert library is not None
+  tenant.add(
+    Structure(
+      id="style_half_built",
+      name="Half-built Style",
+      block_type="reporting_style",
+      taxonomy_id=library.taxonomy_id,
+    )
+  )
+  tenant.flush()
+  report = _uploaded(tenant, reporting_style="style_half_built")
+
+  assert _style(tenant, report) == DEFAULT
 
 
 def test_a_shared_in_companys_blocks_carry_its_facts(tenant):

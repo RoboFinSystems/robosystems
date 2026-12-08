@@ -93,7 +93,6 @@ from robosystems.operations.roboledger.reports.guard_rails import (
   validate_report,
 )
 from robosystems.operations.roboledger.reports.network_picker import (
-  DEFAULT_STYLE_ID,
   load_close_target_concept,
   load_entity_reporting_style,
   load_primary_reporting_style,
@@ -1368,25 +1367,25 @@ def received_report_style(
   session: Session, report_def: Report, received_id: str | None
 ) -> str:
   """The Style a received report reads under: the one its file names, when
-  this graph holds it (the library's Styles travel, a sender's own does
-  not); else the one the company's legal form takes; else this graph's own."""
+  this graph holds it ready to render (the library's Styles travel, a
+  sender's own does not); else the one the company's legal form takes; else
+  the corporate Default. Never the receiving graph's own: a fund's
+  partnership Style says nothing of the companies it holds."""
+  # Local import: the commands package imports this module.
+  from robosystems.operations.roboledger.commands.reporting_style import (
+    ReportingStyleInvalidError,
+    require_reporting_style,
+  )
+
   recorded = ((report_def.metadata_ or {}).get("import") or {}).get("reporting_style")
-  if (
-    recorded
-    and session.execute(
-      select(Structure.id).where(
-        Structure.id == str(recorded), Structure.block_type == "reporting_style"
-      )
-    ).first()
-  ):
-    return str(recorded)
+  if recorded:
+    try:
+      require_reporting_style(session, str(recorded))
+      return str(recorded)
+    except ReportingStyleInvalidError:
+      pass
   company = session.get(Entity, received_id) if received_id else None
-  if company is not None and company.entity_type:
-    return default_style_for(company.entity_type)
-  try:
-    return load_primary_reporting_style(session)
-  except LookupError:
-    return DEFAULT_STYLE_ID
+  return default_style_for(company.entity_type if company is not None else None)
 
 
 def _columns_not_stated(
