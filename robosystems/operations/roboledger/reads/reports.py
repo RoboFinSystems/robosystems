@@ -86,7 +86,10 @@ from robosystems.operations.roboledger.reports.facts import (
 from robosystems.operations.roboledger.reports.facts import (
   ReportFact as ReportFactData,
 )
-from robosystems.operations.roboledger.reports.guard_rails import validate_report
+from robosystems.operations.roboledger.reports.guard_rails import (
+  ValidationResult,
+  validate_report,
+)
 from robosystems.operations.roboledger.reports.network_picker import (
   load_close_target_concept,
   load_entity_reporting_style,
@@ -1688,6 +1691,37 @@ _NOTHING_TO_STATE = (
 )
 
 
+def _nothing_left_to_check(
+  validation: ValidationResult, omitted: set[int], partly: set[int]
+) -> None:
+  """A statement whose every column was left out: inconclusive, the check
+  named for why — a member joining or leaving inside the window, or a window
+  reaching back before the books begin."""
+  membership = omitted <= partly
+  validation.passed = False
+  validation.status = "inconclusive"
+  validation.checks = [
+    "membership_change_in_window" if membership else "before_the_books"
+  ]
+  validation.warnings = [_NOTHING_TO_STATE if membership else _BEFORE_THE_BOOKS]
+
+
+def _group_notices(
+  session: Session, periods: list[FactPeriodSpec], *, consolidated: bool
+) -> list[str]:
+  """The warnings a group statement over ``periods`` carries: consolidating
+  entries still drafts, and a month still in progress."""
+  # Local import: the consolidation reads import this module.
+  from robosystems.operations.roboledger.reads import consolidation
+
+  return consolidation.consolidation_notices(
+    session,
+    min(p.start for p in periods),
+    max(p.end for p in periods),
+    consolidated=consolidated,
+  )
+
+
 def member_windows(
   member: GroupMember,
   statement_type: str,
@@ -1969,11 +2003,9 @@ def get_consolidation_worksheet(
     warnings=consolidated.warnings,
   )
   if 0 in omitted:
-    validation.passed = False
-    validation.status = "inconclusive"
-    validation.warnings = [
-      _NOTHING_TO_STATE if omitted <= partly else _BEFORE_THE_BOOKS
-    ]
+    _nothing_left_to_check(validation, omitted, partly)
+  else:
+    validation.warnings.extend(_group_notices(session, [window], consolidated=True))
 
   # Every column's lines in the Style's order: the consolidated sum and the
   # members outside it hold each line once, where the Style puts it.
@@ -2399,11 +2431,11 @@ def get_live_financial_statement(
   )
   if not periods:
     # Nothing left to check is not a pass.
-    validation.passed = False
-    validation.status = "inconclusive"
-    validation.warnings = [
-      _NOTHING_TO_STATE if omitted <= partly else _BEFORE_THE_BOOKS
-    ]
+    _nothing_left_to_check(validation, omitted, partly)
+  elif scope != "entity":
+    validation.warnings.extend(
+      _group_notices(session, periods, consolidated=scope == "consolidated")
+    )
 
   facts: list[LiveStatementFactRow] = []
   for row in grid.rows:
