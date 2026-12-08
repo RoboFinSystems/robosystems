@@ -1392,16 +1392,19 @@ def received_report_style(
 def _columns_not_stated(
   block_type: str, facts: list[ReportFactData], periods: list[FactPeriodSpec]
 ) -> set[int]:
-  """The columns of a received flow statement its report states no activity
-  for, only the balance they end on: a comparative year before the sender's
-  books, say. None when no column states any, which is checked as it is."""
-  if block_type == "balance_sheet":
+  """The comparative columns of a received flow statement its report states
+  no activity for: a year before the sender's books, say. The current column
+  (the latest) is never among them: a current year with balances and no
+  flows is wrong, not partial, and is checked."""
+  if block_type == "balance_sheet" or not periods:
     return set()
   windows = {
     (f.period_start, f.period_end) for f in facts if f.period_type == "duration"
   }
-  quiet = {i for i, p in enumerate(periods) if (p.start, p.end) not in windows}
-  return quiet if len(quiet) < len(periods) else set()
+  current = max(range(len(periods)), key=lambda i: (periods[i].end, periods[i].start))
+  return {
+    i for i, p in enumerate(periods) if i != current and (p.start, p.end) not in windows
+  }
 
 
 def get_statement(

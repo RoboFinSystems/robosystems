@@ -40,6 +40,14 @@ from robosystems.operations.roboledger.commands.report_import import (
   receive_shared_report,
 )
 from robosystems.operations.roboledger.reads import reports as report_reads
+from robosystems.operations.roboledger.reports.facts import (
+  FactRow as GridRow,
+)
+from robosystems.operations.roboledger.reports.facts import (
+  PeriodSpec,
+  ReportFact,
+)
+from robosystems.operations.roboledger.reports.guard_rails import validate_report
 from tests.tenant_schema import claim_provisioned_schema, release_tenant_schema
 
 pytestmark = pytest.mark.integration
@@ -373,3 +381,69 @@ def test_a_shared_in_companys_blocks_carry_its_facts(tenant):
   assert len(envelope.facts) == 12
   listed = list_information_blocks(tenant, entity_id=LINKED, limit=200)
   assert balance_sheet in {e.id for e in listed if e.facts}
+
+
+def _flow(start: date, end: date) -> ReportFact:
+  return ReportFact(
+    element_id="el_rev",
+    element_qname="rs-gaap:Revenues",
+    element_name="Revenues",
+    classification="revenue",
+    balance_type="credit",
+    value=1.0,
+    period_start=start,
+    period_end=end,
+    period_type="duration",
+  )
+
+
+_COLUMNS = [
+  PeriodSpec(start=CURRENT[0], end=CURRENT[1], label="Current"),
+  PeriodSpec(start=PRIOR[0], end=PRIOR[1], label="Prior"),
+]
+
+
+@pytest.mark.unit
+class TestColumnsNotStated:
+  def test_a_comparative_with_no_activity_is_set_aside(self):
+    facts = [_flow(*CURRENT)]
+    assert report_reads._columns_not_stated("cash_flow_statement", facts, _COLUMNS) == {
+      1
+    }
+
+  def test_the_current_column_is_always_checked(self):
+    """A report whose current year states balances and no flows is wrong,
+    not partial: its roll-forward is checked and fails."""
+    facts = [_flow(*PRIOR)]
+    assert (
+      report_reads._columns_not_stated("cash_flow_statement", facts, _COLUMNS) == set()
+    )
+
+  def test_the_current_column_is_the_latest_whatever_the_order(self):
+    facts = [_flow(*PRIOR)]
+    assert (
+      report_reads._columns_not_stated(
+        "cash_flow_statement", facts, list(reversed(_COLUMNS))
+      )
+      == set()
+    )
+
+
+@pytest.mark.unit
+def test_an_income_statement_column_set_aside_names_no_balance():
+  rows = [
+    GridRow(
+      element_id="el_rev",
+      element_qname="rs-gaap:Revenues",
+      element_name="Revenues",
+      classification="revenue",
+      balance_type="credit",
+      values=[100.0, None],
+    )
+  ]
+  result = validate_report(
+    "income_statement", rows, period_labels=["Current", "Prior"], not_stated={1}
+  )
+  [said] = [w for w in result.warnings if "'Prior'" in w]
+  assert "balance" not in said
+  assert "has no activity in the report as received" in said

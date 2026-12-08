@@ -95,8 +95,12 @@ def validate_report(
   for column in columns:
     if column.index in unstated:
       result.warnings.append(
-        f"Period '{column.label}' has no activity in the report as received: "
-        "it shows only the balance it ends on and is not checked"
+        f"Period '{column.label}' has no activity in the report as received"
+        + (
+          " and is not checked"
+          if block_type == "income_statement"
+          else ": it shows only the balance it ends on and is not checked"
+        )
       )
     elif column.index in partial:
       result.warnings.append(
