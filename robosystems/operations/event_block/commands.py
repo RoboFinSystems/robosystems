@@ -953,6 +953,33 @@ def _refuse_overlooking_the_open_item(session: Session, event: Event) -> None:
   )
 
 
+def _lets_go_of_an_offered_item(
+  before: dict, event: Event, before_status: str | None
+) -> bool:
+  """A waiting line offered an open item it never took has given the item
+  up: it was voided or classified, or called a separate transaction. The
+  item is then for the counterparty's other waiting lines."""
+  from robosystems.operations.roboledger.classification import (
+    SOURCE_OPEN_ITEM,
+    SUGGESTED_SETTLES,
+    SUGGESTION_SOURCE,
+  )
+
+  offered = before.get(SUGGESTED_SETTLES)
+  if (
+    before_status != "captured"
+    or before.get(SUGGESTION_SOURCE) != SOURCE_OPEN_ITEM
+    or not offered
+    or event.discharges_event_id == offered
+  ):
+    return False
+  if event.status != "captured":
+    return True
+  return (event.metadata_ or {}).get(NOT_A_SETTLEMENT) is True and (
+    before.get(NOT_A_SETTLEMENT) is not True
+  )
+
+
 def _resuggest_after_settlement(session: Session, event: Event) -> None:
   """A committed line that settled an item has used it up, so the
   counterparty's other waiting lines must not go on being offered it."""
@@ -1281,6 +1308,7 @@ def update_event_block(
   event = locked.get(body.event_id)
   if event is None:
     raise EventNotFoundError(f"Event not found: {body.event_id}")
+  before_status = str(event.status)
 
   if event.status in _RETRACTED_STATUSES and _has_field_corrections(body):
     raise InvalidEventTransitionError(
@@ -1466,6 +1494,9 @@ def update_event_block(
 
   if body.metadata_patch and body.discharge_allocations is None:
     _refuse_overlooking_the_open_item(session, event)
+
+  if _lets_go_of_an_offered_item(before_patch, event, before_status):
+    _resuggest_counterparty_lines(session, event)
 
   if body.document_id is not None:
     # Checked before the lock; an empty string detaches the document.

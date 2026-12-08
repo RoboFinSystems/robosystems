@@ -57,6 +57,9 @@ SUGGESTION_SOURCE = "suggestion_source"
 SUGGESTION_BASIS = "suggestion_basis"
 # The open item the suggestion would settle; taking the suggestion links it.
 SUGGESTED_SETTLES = "suggested_discharges_event_id"
+# Set by the caller: the line is a separate transaction, so it is offered no
+# open item to settle.
+NOT_A_SETTLEMENT = "not_a_settlement"
 # Why a suggestion should not be taken without a look; a batch skips the line.
 SUGGESTION_CAUTION = "suggestion_caution"
 CAUTION_UNUSUAL_AMOUNT = "unusual_amount"
@@ -282,7 +285,8 @@ def apply_ladder(
   them that rung is skipped. ``event_id`` keeps the line's own settlement,
   if it has one, from counting against the item. An item another waiting
   line is offered is not offered again: ``offered_elsewhere`` names them
-  when the caller hands items out across lines itself.
+  when the caller hands items out across lines itself. A line the caller
+  called ``not_a_settlement`` is offered none.
 
   The feed's hint is first read from the line's own suggestion and kept in
   ``feed_suggested_*``, so applying the ladder again is idempotent.
@@ -302,7 +306,14 @@ def apply_ladder(
   out.pop(SUGGESTED_SETTLES, None)
   out.pop(SUGGESTION_CAUTION, None)
   day = _as_day(occurred_at)
-  if agent is not None and amount and day is not None and not always_ask:
+  settles_nothing = out.get(NOT_A_SETTLEMENT) is True
+  if (
+    agent is not None
+    and amount
+    and day is not None
+    and not always_ask
+    and not settles_nothing
+  ):
     from robosystems.operations.roboledger.reads.ar_ap import find_settlement_match
 
     match = find_settlement_match(

@@ -25,6 +25,7 @@ from robosystems.operations.event_block.commands import (
   create_event_block_in_session,
   update_event_block,
 )
+from robosystems.operations.roboledger.classification import resuggest_open_lines
 from robosystems.operations.roboledger.commands.suggestions import accept_suggestions
 from robosystems.operations.roboledger.reads.ar_ap import list_open_items
 from tests.ledger_entity import entity_account
@@ -557,3 +558,36 @@ def test_allocating_what_is_left_of_the_suggested_bill_posts(books):
 
   assert _event(t, line).status == "committed"
   assert _open_payables(t) == []
+
+
+@pytest.mark.parametrize("let_go", ["classified elsewhere", "flagged", "voided"])
+def test_a_bill_one_line_lets_go_of_is_offered_to_the_next(books, let_go):
+  """The line offered the bill gives it up without taking it: the bill goes
+  to the next waiting line that pays it, and not back to the first."""
+  t = books
+  bill = _bill(t)
+  first, second = _line(t, 9), _line(t, 20)
+  assert _event(t, first).metadata_[SETTLES] == bill
+  assert SETTLES not in _event(t, second).metadata_
+
+  if let_go == "classified elsewhere":
+    _update(
+      t,
+      first,
+      transition_to="classified",
+      metadata_patch={"classified_element_id": t.software, "not_a_settlement": True},
+    )
+  elif let_go == "flagged":
+    _update(t, first, metadata_patch={"not_a_settlement": True})
+  else:
+    _update(t, first, transition_to="voided")
+  t.session.commit()
+
+  assert _event(t, second).metadata_[SETTLES] == bill
+  if let_go == "flagged":
+    # Worked out again, the flagged line is still not offered the bill.
+    resuggest_open_lines(t.session, str(t.agent.id), str(t.parent.id))
+    t.session.commit()
+    assert _event(t, first).status == "captured"
+    assert SETTLES not in _event(t, first).metadata_
+    assert _event(t, second).metadata_[SETTLES] == bill
