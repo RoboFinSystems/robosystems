@@ -716,7 +716,9 @@ class GraphMCPTools:
       )
 
       if not read_only:
-        self.create_document_tool = CreateDocumentTool(graph_client)
+        self.create_document_tool = CreateDocumentTool(
+          graph_client, ledger=tenant_ledger
+        )
         self.update_document_tool = UpdateDocumentTool(graph_client)
         self.delete_document_tool = DeleteDocumentTool(graph_client)
         self.create_document_upload_tool = CreateDocumentUploadTool(

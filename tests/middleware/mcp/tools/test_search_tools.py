@@ -154,6 +154,18 @@ class TestSearchDocumentsTool:
       assert "error" in result
 
 
+class TestSearchTotalIsSections:
+  """A document is indexed section by section, so `total` counts sections."""
+
+  @pytest.mark.parametrize("shared_repo", [False, True])
+  def test_total_is_described_as_sections(self, shared_repo):
+    description = SearchDocumentsTool(
+      MagicMock(), shared_repo=shared_repo
+    ).get_tool_definition()["description"]
+    assert "`total` counts matching documents" not in description
+    assert "`total` counts matching sections" in description
+
+
 class TestGetDocumentSectionTool:
   def test_tool_definition(self, mock_graph_client):
     tool = GetDocumentSectionTool(mock_graph_client)

@@ -124,22 +124,32 @@ def _file_summary(doc) -> dict | None:
 class CreateDocumentTool:
   """Create a markdown document in the graph."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, ledger: bool = False):
     self.client = graph_client
+    # A ledger's documents are its accounting policies and close procedures.
+    self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
+    if self.ledger:
+      kinds = "accounting policies, procedures, or reference documents"
+      policies = (
+        '"policies" for accounting policies, close\n'
+        "  procedures and depreciation methods"
+      )
+    else:
+      kinds = "policies, procedures, or reference documents"
+      policies = '"policies" for policies and procedures'
     return {
       "name": "create-document",
-      "description": """Create a markdown document in the graph's document store.
+      "description": f"""Create a markdown document in the graph's document store.
 
 **WHEN TO USE:**
-- To save accounting policies, procedures, or reference documents
+- To save {kinds}
 - To record observations, analysis notes, or research findings (use folder="memory")
 - To create any persistent document that should be searchable via search-documents
 
 **PARAMETERS:**
-- `folder` groups the document: "policies" for accounting policies, close
-  procedures and depreciation methods; "memory" for analysis, observations and
+- `folder` groups the document: {policies}; "memory" for analysis, observations and
   findings; omit it for general documents
 - `content` is markdown. Use `## Section` headings — sections are split on them
   and become individually searchable
@@ -575,8 +585,8 @@ class ListDocumentsTool:
 **RETURNS:** Document ids, titles, folders and tags — metadata, not content.
 
 **RELATED TOOLS:**
-- search-documents ranks by content using hybrid search (BM25 + KNN) and
-  returns only matches. This tool browses PostgreSQL directly with no ranking
+- search-documents searches content, keyword (BM25) by default and adding
+  KNN with `semantic=true`, and returns only matches. This tool browses PostgreSQL directly with no ranking
   and lists every document, including empty ones""",
       "inputSchema": {
         "type": "object",

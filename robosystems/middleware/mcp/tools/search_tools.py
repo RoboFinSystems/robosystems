@@ -170,7 +170,8 @@ class SearchDocumentsTool(_SearchToolMixin):
 **RETURNS:**
 - Ranked hits, each with document_id, score, source_type, document_title,
   section_label, section_id, snippet, content_length, tags and folder
-- `total` counts matching documents (OpenSearch stops counting at 10,000)
+- `total` counts matching sections, not documents: each `## Section` of a
+  document is indexed apart (OpenSearch stops counting at 10,000)
 - A snippet is an excerpt around the match, not the passage — read the section
   with get-document-section before quoting from it
 
@@ -229,8 +230,9 @@ class SearchDocumentsTool(_SearchToolMixin):
   best-ranked (then newest) filing; `also_in_filings` counts the other filings
   folded into it. With `entity` set nothing is folded, so pass a ticker or CIK
   to see one filer's filings of a section side by side
-- `total` counts matching documents before any folding (OpenSearch stops
-  counting at 10,000), not the distinct results a page can show
+- `total` counts matching sections, each part of a long section apart,
+  before any folding (OpenSearch stops counting at 10,000), not the distinct
+  results a page can show
 - A snippet is an excerpt around the match, not the passage — read the section
   with get-document-section before quoting a figure from it
 - A long section (an MD&A, a commitments note) is indexed in parts of about 25K
