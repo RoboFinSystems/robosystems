@@ -172,7 +172,7 @@ class InformationBlockTool(BaseTool):
 
 **RETURNS:**
 - `block` — id, role, name, disclosure, level; `siblings` (the rest of the family); `merged_roles` when a second drawer of the same section folded in
-- `columns` — the period keys shown; `rows` — depth, concept, label, `values` and/or `members`, `abstract` on headers; `members_omitted` / `periods_omitted` on a row a cut touched
+- `columns` — the period keys shown; `rows` — depth, concept, label, `values` and/or `members`, `abstract` on headers; `negated` on a line shown with its sign reversed (a negated label such as "(Increase) Decrease in …"); `balance: start|end` on a roll-forward's opening or closing row, showing in each period column the balance that period opens or closes with; `members_omitted` / `periods_omitted` on a row a cut touched
 - `axes` (each with the members that carry facts and its default), `calculation` (`foots` / `checked` counts per total; `differences` only where |reported − computed| exceeds half a unit at the stated precision), `text`
 - `truncated` when `max_rows` cut the walk, with `next_offset` for the next page (a later page adds `ancestors` and leaves out axes, calculation and text); `resolved_report` when a ticker was resolved, with `links` on SEC (`viewer` opens the filing in the xbrlkit viewer — give the user that URL to show it)
 

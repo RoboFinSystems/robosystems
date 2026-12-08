@@ -56,6 +56,9 @@ from robosystems.operations.roboledger.views.information_blocks import (
   resolved_report_info,
 )
 from robosystems.operations.serialization.bundle import (
+  NEGATED_LABEL_ROLE,
+  PERIOD_END_LABEL_ROLE,
+  PERIOD_START_LABEL_ROLE,
   BundleArc,
   BundleElement,
   BundleFact,
@@ -487,6 +490,100 @@ def _bundle() -> StatementBundle:
   )
 
 
+def _cash_flow_bundle() -> StatementBundle:
+  """A tenant's indirect cash flow as the exports build it: cash opens and
+  closes the roll-forward under the period start / end label roles, and the
+  change in prepaid expense prints under ``negatedLabel``."""
+
+  def element(id_: str, qname: str, period_type: str) -> BundleElement:
+    return BundleElement(
+      id=id_,
+      qname=qname,
+      name=id_,
+      label=id_,
+      period_type=period_type,
+      balance_type="debit",
+      source="rs-gaap",
+    )
+
+  cash = element("Cash", "rs-gaap:CashAndCashEquivalentsAtCarryingValue", "instant")
+  net_income = element("NetIncome", "rs-gaap:NetIncomeLoss", "duration")
+  prepaid = element("Prepaid", "rs-gaap:IncreaseDecreaseInPrepaidExpense", "duration")
+  root = element("CashFlow", "rs-gaap:StatementOfCashFlowsAbstract", "duration")
+
+  def arc(to: BundleElement, order: float, role: str | None = None) -> BundleArc:
+    return BundleArc(
+      arc_type="presentationArc",
+      arcrole=PARENT_CHILD,
+      from_qname=root.qname,
+      to_qname=to.qname,
+      order_value=order,
+      preferred_label=role,
+    )
+
+  def fact(id_: str, el: BundleElement, value: float, period: str) -> BundleFact:
+    return BundleFact(
+      id=id_,
+      element_id=el.id,
+      element_qname=el.qname,
+      value=value,
+      period_ref=period,
+      unit_ref="u_USD",
+      entity_ref="ent_01",
+      decimals="2",
+      fact_set_id="fs_cf",
+      structure_id="st_cf",
+    )
+
+  return StatementBundle(
+    entity=EntityMeta(id="ent_01", name="Acme LLC"),
+    periods=[PeriodMeta(start=date(2025, 1, 1), end=date(2025, 12, 31), label="FY25")],
+    reporting_style="BSC-CORP-IS02-CF1",
+    framework_pins=[FrameworkPin(framework="rs-gaap", version="v1")],
+    schema_concepts=[root, cash, net_income, prepaid],
+    linkbases=BundleLinkbases(
+      presentation_links=[
+        BundleLinkbaseLink(
+          link_type="presentationLink",
+          role_uri="",
+          structure_id="st_cf",
+          structure_name="Cash Flow Statement",
+          block_type="cash_flow_statement",
+          arcs=[
+            arc(cash, 1.0, PERIOD_START_LABEL_ROLE),
+            arc(net_income, 2.0),
+            arc(prepaid, 3.0, NEGATED_LABEL_ROLE),
+            arc(cash, 4.0, PERIOD_END_LABEL_ROLE),
+          ],
+        )
+      ],
+      calculation_links=[],
+    ),
+    period_nodes=[
+      BundlePeriod(id="p_open", period_end=date(2024, 12, 31), period_type="instant"),
+      BundlePeriod(id="p_close", period_end=date(2025, 12, 31), period_type="instant"),
+      BundlePeriod(
+        id="p_year",
+        period_start=date(2025, 1, 1),
+        period_end=date(2025, 12, 31),
+        period_type="duration",
+      ),
+    ],
+    units=[BundleUnit(id="u_USD", measure="iso4217:USD")],
+    facts=[
+      fact("c0", cash, 100.0, "p_open"),
+      fact("c1", cash, 130.0, "p_close"),
+      fact("ni", net_income, 50.0, "p_year"),
+      fact("pp", prepaid, 20.0, "p_year"),
+    ],
+    ib_envelopes=[],
+    mode="report",
+    report_meta=ReportMeta(
+      report_id=REPORT_ID, generation_count=1, filing_status="filed"
+    ),
+  )
+
+
 class _FakeBucket:
   """``S3Client`` as the view uses it: ``download_string(bucket, key)``, and
   ``read_string`` where a storage fault must not read as a missing file."""
@@ -787,6 +884,24 @@ class TestTenantReport:
     assert assets["values"] == {"2025-12-31": 1500.0}
     [roll] = out["calculation"]
     assert (roll["foots"], roll["checked"]) == (1, 1)
+
+  async def test_a_cash_flow_opens_and_closes_and_reverses_negated_lines(
+    self, tenant, no_cache
+  ) -> None:
+    """The ledger's cash flow reads as its statement does: the opening row
+    shows the balance the year opens with, the closing row the one it closes
+    with, and an increase in prepaid expense prints as a use of cash."""
+    tenant.return_value = _cash_flow_bundle()
+    fam = await query_disclosures("kg1234567890abcdef", REPORT_ID, topic="cash")
+    [block] = fam["blocks"]
+    out = await query_information_block("kg1234567890abcdef", REPORT_ID, block["id"])
+
+    year = "2025-01-01..2025-12-31"
+    _heading, opening, _net_income, prepaid, closing = out["rows"]
+    assert (opening["values"], opening.get("balance")) == ({year: 100.0}, "start")
+    assert (closing["values"], closing.get("balance")) == ({year: 130.0}, "end")
+    assert prepaid["values"] == {year: -20.0}
+    assert prepaid.get("negated") is True
 
   async def test_notes_name_no_tool_a_ledger_lacks(self, tenant, no_cache) -> None:
     fam = await query_disclosures("kg1234567890abcdef", REPORT_ID, topic="balance")
