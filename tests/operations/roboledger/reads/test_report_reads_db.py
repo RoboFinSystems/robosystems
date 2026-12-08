@@ -226,6 +226,34 @@ class TestReceivedReportEntity:
     assert got is not None
     assert (got.id, got.source) == (linked.id, "linked")
 
+  def test_the_consolidation_entity_resolves_as_itself(self, books):
+    """The consolidation entity was always one of the graph's own: naming it
+    returns it, never the group parent it posts for."""
+    s = books.session
+    consolidation = Entity(
+      name="Consolidation Adjustments",
+      is_parent=False,
+      source="native",
+      entity_role="consolidation",
+      parent_entity_id=books.parent.id,
+      created_by="usr_1",
+    )
+    s.add(consolidation)
+    s.flush()
+
+    got = get_entity(s, consolidation.id)
+
+    assert got is not None
+    assert (got.id, got.entity_role) == (consolidation.id, "consolidation")
+
+  def test_no_id_still_means_the_group_parent(self, books):
+    _linked_sender(books.session)
+
+    got = get_entity(books.session)
+
+    assert got is not None
+    assert got.id == books.parent.id
+
   def test_an_unknown_id_is_still_not_in_the_graph(self, books):
     with pytest.raises(EntityNotInGraphError):
       get_entity(books.session, "ent_nowhere")
