@@ -404,10 +404,28 @@ def resolve_entity_name(session: Session, report_def: Report) -> str | None:
       entity is not None
       and not report_def.is_received
       and is_group_parent(session, entity.id)
-      and len(group_members(session, entity.id, consolidated=False)) > 1
+      and _has_member_in_period(session, entity.id, report_def)
     ):
       return parent_only_name(entity.name)
   return entity.name if entity else None
+
+
+def _has_member_in_period(session: Session, parent_id: str, report_def: Report) -> bool:
+  """Whether a company consolidated in full belonged to the parent's group
+  in any of the report's columns: without one, the parent's books are the
+  whole group's."""
+  members = group_members(session, parent_id, consolidated=False)[1:]
+  columns = build_periods(
+    report_def.period_start,
+    report_def.period_end,
+    report_def.comparative,
+    report_def.periods,
+  )
+  if not columns:
+    return bool(members)
+  start = min(c.start for c in columns)
+  end = max(c.end for c in columns)
+  return any(m.is_member_for(start, end) for m in members)
 
 
 def received_entity_id(session: Session, report_def: Report) -> str | None:

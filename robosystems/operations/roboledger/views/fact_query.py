@@ -286,6 +286,27 @@ def _group_labels(graph_id: str) -> dict[str, str]:
     return {str(consolidation.id): consolidated_name(parent.name)}
 
 
+def _with_group_totals(
+  entity_list: list[str] | None, labels: dict[str, str]
+) -> list[str] | None:
+  """The entities asked for, with the group's consolidated totals wherever
+  the group is named: by the name the grid gives them, or by the group's own
+  name, which also finds the parent's books. ``labels`` is
+  :func:`_group_labels`."""
+  if not entity_list or not labels:
+    return entity_list
+  from robosystems.operations.roboledger.reads.reports import consolidated_name
+
+  suffix = consolidated_name("")
+  asked = set(entity_list)
+  totals = [
+    entity_id
+    for entity_id, label in labels.items()
+    if entity_id not in asked and {label, label.removesuffix(suffix)} & asked
+  ]
+  return [*entity_list, *totals]
+
+
 # A schedule fact is one schedule's planned amount, never the account's value:
 # two schedules on one account would dedup to one of them, and projections
 # years out would crowd the actuals. Filtered in the graph because that is the
@@ -370,8 +391,13 @@ async def query_fact_grid(
     graph_id, entities if entities else ([entity] if entity else None)
   )
   tenant = is_ledger_graph(graph_id)
+  ledger = tenant and await run_off_loop(_has_ledger_schema, graph_id)
+  # Read once the rows need naming, or now when a filter may name the group.
+  labels = (
+    await run_off_loop(_group_labels, graph_id) if ledger and entity_list else None
+  )
   entity_filter, entity_where = _build_entity_match(
-    entity_list, parameters, tenant=tenant
+    _with_group_totals(entity_list, labels or {}), parameters, tenant=tenant
   )
   element_pattern, element_where = _build_element_match(
     elements, canonical_concepts, parameters, inline=entity_filter is None
@@ -393,7 +419,6 @@ async def query_fact_grid(
   # Predicates on the nodes around the fact: its element, period and report.
   dimension_where = [*element_where]
 
-  ledger = tenant and await run_off_loop(_has_ledger_schema, graph_id)
   if ledger:
     fact_where.append(_NOT_A_SCHEDULE_FACT)
     # A ledger's unscoped read is its own books. A company whose report it
@@ -471,7 +496,8 @@ async def query_fact_grid(
     return [], False
   if len(results) >= ENGINE_ROW_CAP:
     raise FactGridTooBroadError
-  labels = await run_off_loop(_group_labels, graph_id) if ledger else {}
+  if labels is None:
+    labels = await run_off_loop(_group_labels, graph_id) if ledger else {}
   for row in results:
     row["value"] = fact_number(row.pop("raw_value", None), row.get("value"))
     label = labels.get(row.pop("entity_identifier", None) or "")

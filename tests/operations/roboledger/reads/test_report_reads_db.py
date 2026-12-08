@@ -309,6 +309,28 @@ class TestParentCompanyOnly:
     # The stored name is untouched.
     assert s.get(Entity, books.parent.id).name == "Harbor Holdings"
 
+  @pytest.mark.parametrize(
+    ("joined_on", "left_on"),
+    [(date(2026, 4, 1), None), (None, date(2025, 12, 31))],
+    ids=["joined-after", "left-before"],
+  )
+  def test_a_parent_with_no_member_in_the_period_keeps_its_name(
+    self, books, joined_on, left_on
+  ):
+    """Its books for a quarter with no subsidiary are the whole group's."""
+    s = books.session
+    sub = s.get(Entity, books.sub.id)
+    sub.joined_on, sub.left_on = joined_on, left_on
+    s.flush()
+    report = _report(
+      s, "rpt_parent_alone", entity_id=books.parent.id, comparative=False
+    )
+
+    got = get_report(s, report.id)
+
+    assert got is not None
+    assert got.entity_name == "Harbor Holdings"
+
   def test_a_subsidiarys_report_keeps_its_name(self, books):
     s = books.session
     report = _report(s, "rpt_sub", entity_id=books.sub.id)

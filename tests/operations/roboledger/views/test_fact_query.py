@@ -48,6 +48,16 @@ def no_ledger_schema():
     yield
 
 
+@pytest.fixture(autouse=True)
+def no_group():
+  """No entity is named for a group unless a test says."""
+  with patch(
+    "robosystems.operations.roboledger.views.fact_query._group_labels",
+    return_value={},
+  ):
+    yield
+
+
 @pytest.fixture
 def mock_repository():
   repo = AsyncMock()
@@ -468,6 +478,33 @@ class TestQueryFactGrid:
       ("Harbor Holdings (consolidated)", 175.0),
     ]
     assert all("entity_identifier" not in f for f in facts)
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  @pytest.mark.parametrize(
+    "asked", ["Harbor Holdings (consolidated)", "Harbor Holdings", "DCONS"]
+  )
+  async def test_the_group_is_asked_for_by_its_names(self, mock_repository, asked):
+    """The consolidated totals answer to the name the grid gives them and to
+    the group's own name, besides the consolidation entity's own."""
+    with (
+      patch(PATCH_REPO, return_value=mock_repository),
+      patch(
+        "robosystems.operations.roboledger.views.fact_query._has_ledger_schema",
+        return_value=True,
+      ),
+      patch(PATCH_OUTSIDE, return_value=[]),
+      patch(
+        "robosystems.operations.roboledger.views.fact_query._group_labels",
+        return_value={"ent_cons": "Harbor Holdings (consolidated)"},
+      ),
+    ):
+      await query_fact_grid(MOCK_GRAPH_ID, elements=["rs-gaap:Revenues"], entity=asked)
+
+    params = mock_repository.execute_query.call_args[0][1]
+    assert asked in params["entities"]
+    if asked != "DCONS":
+      assert "ent_cons" in params["entities"]
 
   @pytest.mark.asyncio
   @pytest.mark.unit
