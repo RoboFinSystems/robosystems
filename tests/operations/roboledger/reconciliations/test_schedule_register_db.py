@@ -781,6 +781,173 @@ def test_an_account_that_tied_and_then_drifts_holds_the_close(prepaid):
   assert gate.unreconciled_account_sample == [
     "Prepaid Insurance (schedules): unreconciled"
   ]
+  # The block the close waits on speaks for the account; it is not counted
+  # twice.
+  assert "schedule_mismatches" not in gate.blockers
+  assert gate.schedule_mismatch_count == 0
+
+
+# ── The close's schedule check ──────────────────────────────────────────────
+
+
+def _open_august(session) -> None:
+  from robosystems.models.extensions.roboledger.fiscal_calendar import FiscalCalendar
+
+  session.add(
+    FiscalCalendar(
+      entity_id=PARENT_ENTITY_ID, graph_id=GRAPH_ID, closed_through_period="2026-07"
+    )
+  )
+  session.commit()
+
+
+def _gate(session, **overrides):
+  from robosystems.operations.roboledger.fiscal_calendar import FiscalCalendarService
+
+  return FiscalCalendarService().closeable_gate(
+    session, GRAPH_ID, "2026-08", today=date(2026, 10, 1), **overrides
+  )
+
+
+def test_a_close_passes_the_schedule_check_when_the_ledger_agrees(prepaid):
+  session, _, _ = prepaid
+  _open_august(session)
+
+  gate = _gate(session)
+
+  assert "schedule_mismatches" not in gate.blockers
+  assert (gate.schedule_mismatch_count, gate.schedule_mismatch_sample) == (0, [])
+
+
+def test_a_ledger_that_differs_from_its_schedule_holds_the_close(prepaid):
+  """No reconciliation was ever set up: the close compares anyway, and names
+  the account, both balances and the schedule."""
+  session, accounts, _ = prepaid
+  entry(session, date(2026, 8, 12), accounts["prepaid"], accounts["cash"], 60_000)
+  _open_august(session)
+
+  gate = _gate(session)
+
+  assert "schedule_mismatches" in gate.blockers
+  assert not gate.is_closeable
+  assert gate.schedule_mismatch_count == 1
+  assert gate.schedule_mismatch_sample == [
+    # The fixture's account code is the first eight letters of its name.
+    "Prepaid  Prepaid Insurance: ledger 1,000.00, schedules 400.00, "
+    "difference 600.00 (Insurance policy)"
+  ]
+
+
+def test_depreciation_booked_beyond_the_schedule_holds_the_close(native):
+  session, accounts = native
+  structure_id = _schedule(
+    session,
+    "Roaster",
+    accounts["depreciation"],
+    accounts["accumulated"],
+  )
+  for month in range(1, 9):
+    _book_month(session, structure_id, month)
+  # The same month's depreciation booked a second time by hand.
+  entry(
+    session,
+    date(2026, 8, 31),
+    accounts["depreciation"],
+    accounts["accumulated"],
+    10_000,
+  )
+  _open_august(session)
+
+  gate = _gate(session)
+
+  assert "schedule_mismatches" in gate.blockers
+  assert gate.schedule_mismatch_sample == [
+    "Accumula Accumulated Depreciation: ledger -900.00, schedules -800.00, "
+    "difference -100.00 (Roaster)"
+  ]
+
+
+def test_a_one_cent_difference_holds_the_close(prepaid):
+  """The schedules and the ledger agree to the cent, or they disagree."""
+  session, accounts, _ = prepaid
+  entry(session, date(2026, 8, 12), accounts["prepaid"], accounts["cash"], 1)
+  _open_august(session)
+
+  gate = _gate(session)
+
+  assert gate.schedule_mismatch_sample == [
+    "Prepaid  Prepaid Insurance: ledger 400.01, schedules 400.00, "
+    "difference 0.01 (Insurance policy)"
+  ]
+
+
+def test_a_ledger_with_no_schedules_is_not_checked(native):
+  session, accounts = native
+  entry(session, date(2026, 8, 12), accounts["prepaid"], accounts["cash"], 60_000)
+  _open_august(session)
+
+  gate = _gate(session)
+
+  assert "schedule_mismatches" not in gate.blockers
+  assert gate.schedule_mismatch_count == 0
+
+
+def test_closing_over_a_schedule_difference_is_the_reconciliation_override(prepaid):
+  session, accounts, _ = prepaid
+  entry(session, date(2026, 8, 12), accounts["prepaid"], accounts["cash"], 60_000)
+  _open_august(session)
+
+  gate = _gate(session, allow_unreconciled_accounts=True)
+
+  assert "schedule_mismatches" not in gate.blockers
+  # Still named, so the close's audit note records what it closed over.
+  assert gate.schedule_mismatch_count == 1
+
+
+def test_a_difference_found_on_first_contact_still_holds_the_close(prepaid):
+  """A refresh that meets a difference records a block the close does not
+  wait on. Nobody decided that, so the close's own comparison still holds
+  it."""
+  session, accounts, _ = prepaid
+  entry(session, date(2026, 8, 12), accounts["prepaid"], accounts["cash"], 60_000)
+  session.commit()
+  _open_august(session)
+  (rec,) = _refresh(session).reconciliations
+  assert rec.required_for_close is False
+
+  gate = _gate(session)
+
+  assert "unreconciled_accounts" not in gate.blockers
+  assert "schedule_mismatches" in gate.blockers
+
+
+def test_an_account_released_by_policy_is_left_to_that_decision(prepaid):
+  from robosystems.models.api.extensions.reconciliations import (
+    SetReconciliationPolicyRequest,
+  )
+  from robosystems.operations.roboledger.commands.reconciliations import (
+    set_reconciliation_policy,
+  )
+
+  session, accounts, _ = prepaid
+  _open_august(session)
+  (rec,) = _refresh(session).reconciliations
+  assert rec.required_for_close is True
+  set_reconciliation_policy(
+    session,
+    SetReconciliationPolicyRequest(
+      structure_id=rec.structure_id, required_for_close=False
+    ),
+    graph_id=GRAPH_ID,
+    created_by="usr",
+  )
+  entry(session, date(2026, 8, 12), accounts["prepaid"], accounts["cash"], 60_000)
+  session.commit()
+
+  gate = _gate(session)
+
+  assert "schedule_mismatches" not in gate.blockers
+  assert "unreconciled_accounts" not in gate.blockers
 
 
 def test_an_unscheduled_entry_after_the_comparison_makes_the_account_stale(prepaid):

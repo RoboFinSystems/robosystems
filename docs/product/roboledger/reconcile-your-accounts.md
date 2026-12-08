@@ -51,7 +51,7 @@ Signing off pins the uncleared lines as well as the balances. If one of them cha
 
 A reconciliation with **Holds the close** ticked must be **Reconciled** before its month can close, or **Reviewed** if it needs a review. One that hasn't been run for the month holds the close too. Untick the box to release it.
 
-The first time you run reconciliations, the check against the synced books starts holding the close. A scheduled account's check holds it only if it ties on that first run; one that doesn't is reported without holding the close, so you can look into it first. A statement check holds the close only once you tick the box, which makes it a statement you owe every month.
+The first time you run reconciliations, the check against the synced books starts holding the close. A scheduled account's check is ticked only if it ties on that first run. One that doesn't tie is recorded unticked, but the difference still holds the close: every close compares each scheduled account with its schedules whether or not you have run reconciliations, until the difference is cleared or you close over it. See [Close the month with your AI assistant](month-end-close.md). Unticking a check that was ticked releases the account from both. A statement check holds the close only once you tick the box, which makes it a statement you owe every month.
 
 Once you've run reconciliations and closed your first month, each QuickBooks sync runs the next month's again for the group parent's books, so the close never waits on a comparison nobody remembered to run. Before the first close, and for a subsidiary, run them yourself. A sync refreshes the checks you have and doesn't add new ones.
 

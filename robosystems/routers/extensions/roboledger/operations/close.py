@@ -362,6 +362,9 @@ async def close_period_op(
       if e.gate.unreconciled_account_count:
         detail["unreconciled_account_count"] = e.gate.unreconciled_account_count
         detail["unreconciled_account_sample"] = list(e.gate.unreconciled_account_sample)
+      if e.gate.schedule_mismatch_count:
+        detail["schedule_mismatch_count"] = e.gate.schedule_mismatch_count
+        detail["schedule_mismatch_sample"] = list(e.gate.schedule_mismatch_sample)
       if e.gate.unmapped_account_count:
         detail["unmapped_account_count"] = e.gate.unmapped_account_count
         detail["unmapped_account_sample"] = list(e.gate.unmapped_account_sample)

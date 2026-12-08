@@ -64,6 +64,7 @@ SHADOW_FINDING_BLOCKERS = (
   CloseableGateResult.RECONCILING_ITEMS,
   CloseableGateResult.UNPOSTED_SOURCE_EVENTS,
   CloseableGateResult.UNRECONCILED_ACCOUNTS,
+  CloseableGateResult.SCHEDULE_MISMATCHES,
   CloseableGateResult.UNMAPPED_ACCOUNTS,
   CloseableGateResult.HELD_BANK_LINES,
 )
@@ -90,6 +91,7 @@ def gate_finding_counts(gate: CloseableGateResult) -> dict[str, int]:
     CloseableGateResult.RECONCILING_ITEMS: gate.reconciling_item_count,
     CloseableGateResult.UNPOSTED_SOURCE_EVENTS: gate.unposted_source_event_count,
     CloseableGateResult.UNRECONCILED_ACCOUNTS: gate.unreconciled_account_count,
+    CloseableGateResult.SCHEDULE_MISMATCHES: gate.schedule_mismatch_count,
     CloseableGateResult.UNMAPPED_ACCOUNTS: gate.unmapped_account_count,
     CloseableGateResult.HELD_BANK_LINES: gate.held_bank_line_count,
     CloseableGateResult.ENTITY_OPEN: len(gate.group_open_entities),
@@ -460,6 +462,9 @@ class PeriodCloseService:
       ),
       unreconciled_overridden_count=(
         gate.unreconciled_account_count if allow_unreconciled_accounts else 0
+      ),
+      schedule_mismatch_overridden=(
+        gate.schedule_mismatch_sample if allow_unreconciled_accounts else []
       ),
       unexplained_overridden=(
         gate.group_unexplained if allow_unexplained_residuals else []
@@ -862,6 +867,7 @@ class PeriodCloseService:
     reconciling_overridden_count: int = 0,
     unposted_overridden_count: int = 0,
     unreconciled_overridden_count: int = 0,
+    schedule_mismatch_overridden: list[str] | None = None,
     unexplained_overridden: list[str] | None = None,
     held_overridden_count: int = 0,
     shadow_findings: tuple[str, ...] | None = None,
@@ -895,6 +901,11 @@ class PeriodCloseService:
       suffixes.append(
         "[reconciliation gate overridden — "
         f"{unreconciled_overridden_count} reconciliation(s) not reconciled]"
+      )
+    if schedule_mismatch_overridden:
+      suffixes.append(
+        "[schedule gate overridden — closed with the ledger differing from "
+        "its schedules: " + "; ".join(schedule_mismatch_overridden) + "]"
       )
     if held_overridden_count > 0:
       suffixes.append(
