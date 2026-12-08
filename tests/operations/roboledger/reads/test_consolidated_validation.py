@@ -4,13 +4,13 @@ consolidating entries are still drafts or its month is not over."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from unittest.mock import patch
 
 import pytest
 
 from robosystems.models.extensions import Entity
-from robosystems.models.extensions.roboledger import Entry
+from robosystems.models.extensions.roboledger import Entry, Event, FiscalCalendar
 from robosystems.operations.roboledger.reads import reports as reads
 from robosystems.operations.roboledger.reads.consolidation import (
   consolidation_notices,
@@ -120,9 +120,48 @@ def group(tenant_session):
   return s, parent, adjustments
 
 
-def _entry(s, entity_id: str, on: date, status: str) -> None:
-  s.add(Entry(entity_id=entity_id, status=status, posting_date=on, created_by="u"))
+def _entry(s, entity_id: str, on: date, status: str, event_id: str | None = None):
+  s.add(
+    Entry(
+      entity_id=entity_id,
+      status=status,
+      posting_date=on,
+      triggered_by_event_id=event_id,
+      created_by="u",
+    )
+  )
   s.flush()
+
+
+def _event(s, entity_id: str, status: str) -> str:
+  event = Event(
+    entity_id=entity_id,
+    event_type="consolidation",
+    event_category="adjustment",
+    occurred_at=datetime(2026, 7, 31),
+    status=status,
+    source="native",
+    created_by="u",
+  )
+  s.add(event)
+  s.flush()
+  return event.id
+
+
+def _closed_through(s, entity_id: str, period: str) -> None:
+  s.add(
+    FiscalCalendar(
+      graph_id="kg_group",
+      entity_id=entity_id,
+      fiscal_year_start_month=1,
+      closed_through_period=period,
+    )
+  )
+  s.flush()
+
+
+def _drafts_named(notices: list[str]) -> list[str]:
+  return [n for n in notices if "consolidating" in n]
 
 
 class TestConsolidationNoticesDb:
@@ -138,29 +177,50 @@ class TestConsolidationNoticesDb:
       s, JULY[0], JULY[1], consolidated=True, today=date(2026, 12, 8)
     )
 
-    assert len(notices) == 1
-    assert "2 consolidating entries" in notices[0]
+    [named] = _drafts_named(notices)
+    assert "2 consolidating entries" in named
+
+  def test_a_retracted_events_leftover_drafts_are_not_named(self, group):
+    """The close does not post what a voided or superseded event left
+    behind, so it is no consolidating entry waiting to post."""
+    s, _, adjustments = group
+    for status in ("voided", "superseded"):
+      _entry(
+        s, adjustments.id, date(2026, 7, 31), "draft", _event(s, adjustments.id, status)
+      )
+    _entry(
+      s,
+      adjustments.id,
+      date(2026, 7, 31),
+      "draft",
+      _event(s, adjustments.id, "captured"),
+    )
+
+    notices = consolidation_notices(
+      s, JULY[0], JULY[1], consolidated=True, today=date(2026, 12, 8)
+    )
+
+    [named] = _drafts_named(notices)
+    assert named.startswith("1 consolidating entry is a draft")
 
   def test_drafts_outside_the_window_are_not(self, group):
     s, _, adjustments = group
     _entry(s, adjustments.id, date(2026, 8, 31), "draft")
 
-    assert (
+    assert not _drafts_named(
       consolidation_notices(
         s, JULY[0], JULY[1], consolidated=True, today=date(2026, 12, 8)
       )
-      == []
     )
 
   def test_a_combined_read_does_not_hold_the_adjustments(self, group):
     s, _, adjustments = group
     _entry(s, adjustments.id, date(2026, 7, 31), "draft")
 
-    assert (
+    assert not _drafts_named(
       consolidation_notices(
         s, JULY[0], JULY[1], consolidated=False, today=date(2026, 12, 8)
       )
-      == []
     )
 
   def test_a_month_in_progress_is_provisional(self, group):
@@ -172,3 +232,34 @@ class TestConsolidationNoticesDb:
 
     assert len(notices) == 1
     assert "provisional" in notices[0]
+
+  def test_a_month_that_has_ended_but_is_not_closed_says_so(self, group):
+    s, _, adjustments = group
+    _closed_through(s, adjustments.id, "2026-06")
+
+    [notice] = consolidation_notices(
+      s, JULY[0], JULY[1], consolidated=True, today=date(2026, 12, 8)
+    )
+
+    assert "not closed" in notice and "in progress" not in notice
+    assert "2026-06" in notice
+
+  def test_a_closed_window_says_nothing(self, group):
+    s, _, adjustments = group
+    _closed_through(s, adjustments.id, "2026-07")
+
+    assert (
+      consolidation_notices(
+        s, JULY[0], JULY[1], consolidated=True, today=date(2026, 12, 8)
+      )
+      == []
+    )
+
+  def test_a_window_not_yet_begun_is_not_called_in_progress(self, group):
+    s, _, _ = group
+
+    [notice] = consolidation_notices(
+      s, JULY[0], JULY[1], consolidated=True, today=date(2026, 6, 15)
+    )
+
+    assert "not begun" in notice and "in progress" not in notice
