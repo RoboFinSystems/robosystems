@@ -1713,14 +1713,17 @@ def _add_into(base: FactGrid, other: FactGrid) -> None:
 class _WorksheetEntity:
   member: GroupMember
   name: str
+  # The entity's stored ``consolidation_method``; the parent's is ``none``.
   method: str
   ownership_pct: float | None
+  is_parent: bool = False
 
   @property
   def kind(self) -> Literal["adjustments", "member", "not_summed"]:
     if self.member.role == "consolidation":
       return "adjustments"
-    return "member" if self.method == "full" else "not_summed"
+    # The parent is in the sum by being the parent, whatever its record says.
+    return "member" if self.is_parent or self.method == "full" else "not_summed"
 
 
 def _worksheet_entities(session: Session, parent_id: str) -> list[_WorksheetEntity]:
@@ -1749,8 +1752,9 @@ def _worksheet_entities(session: Session, parent_id: str) -> list[_WorksheetEnti
         None if row.id == parent_id else row.left_on,
       ),
       name=str(row.name),
-      method="full" if row.id == parent_id else str(row.consolidation_method),
+      method=str(row.consolidation_method),
       ownership_pct=float(row.ownership_pct) if row.ownership_pct is not None else None,
+      is_parent=row.id == parent_id,
     )
     for row in rows
   ]
