@@ -1360,7 +1360,7 @@ def main() -> None:
   entity_type = next(
     (a.split("=", 1)[1] for a in sys.argv if a.startswith("--entity-type=")),
     DEFAULT_ENTITY_TYPE,
-  )
+  ).lower()
   args = [a for a in sys.argv[1:] if not a.startswith("--")]
 
   # Add project root to path
