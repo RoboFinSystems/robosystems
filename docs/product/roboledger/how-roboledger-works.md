@@ -14,7 +14,7 @@ RoboLedger turns what happened in your business into statements you can check an
 3. **The ledger** is every entry, line by line, against your chart of accounts. It's what **Journal** and **Trial Balance** show. Events that still need a person wait in the [Inbox](inbox.md).
 4. **Statements are built live.** When you ask for a balance sheet, RoboLedger adds up the ledger through your mapping: each account to a reporting concept, and each concept into the lines above it. Nothing is saved, so the numbers move with every sync and every posted entry. A draft counts once it posts. That's why the [mapping](map-your-chart-of-accounts.md) matters.
 5. **Closing a month saves them.** The close posts the month's draft entries, locks the month, and saves its balance sheet, income statement and cash flow. From then on, that month reads the same whatever happens to the live ledger. See [Close the month with your AI assistant](month-end-close.md).
-6. **A report is a snapshot** you create for a period, to download or share. It stays as it was until you regenerate it. See [Reports and sharing](reports-and-sharing.md).
+6. **A report is a snapshot** you create for a period, to download or share. A closed month's column is fixed, an open month's column keeps up with the books until the month closes, and a copy you share or download stays as it was. See [Reports and sharing](reports-and-sharing.md).
 
 The arithmetic along the way is calculated, not generated. Entries, statements, their checks and forecasts come out the same every time from the same books. RoboLedger uses AI to map your chart of accounts and to answer questions asked inside the app, not to calculate statements. Your own AI assistant reads the calculated figures and does its reasoning on top of them.
 
@@ -37,7 +37,7 @@ It's also why a report carries its own meaning. The statements go out with the c
 
 ## Live, closed and reported
 
-The same line can come from the live ledger, a closed month or a report. Live figures move with every sync; a closed month changes only if it's reopened; a report changes only if you regenerate it. When two answers disagree, this is usually why. The table is in [Ask about your books](ask-about-your-books.md#live-closed-and-reported).
+The same line can come from the live ledger, a closed month or a report. Live figures move with every sync; a closed month changes only if it's reopened; a report's closed months are fixed while its open months keep up with the books, and a shared copy or download never changes. When two answers disagree, this is usually why. The table is in [Ask about your books](ask-about-your-books.md#live-closed-and-reported).
 
 ## Try asking
 

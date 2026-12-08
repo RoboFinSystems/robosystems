@@ -69,7 +69,7 @@ The words RoboLedger and your AI assistant use, in plain terms. Where the techni
 
 **Reopen.** Unlocking a closed month to fix it. Reopening works backwards from the most recent closed month, and each reopen needs a reason. See [Close the month with your AI assistant](month-end-close.md#fixing-a-closed-month).
 
-**Report.** Financial statements for a period, created from the ledger and kept as a snapshot to download or share. It changes only if you regenerate it. See [Reports and sharing](reports-and-sharing.md). In the technical docs: [report package](https://robosystems.ai/docs/technical/reporting-and-rendering#the-report-is-the-package).
+**Report.** Financial statements for a period, created from the ledger and kept to download or share. Its columns for closed months are fixed, its columns for open months keep up with the books, and a shared copy or download stays as it was. See [Reports and sharing](reports-and-sharing.md). In the technical docs: [report package](https://robosystems.ai/docs/technical/reporting-and-rendering#the-report-is-the-package).
 
 **Reporting concept.** A standard line item, such as cash, accounts receivable or cost of revenue, that your accounts map to. See [The reporting library](the-library.md). In the technical docs: [element](https://robosystems.ai/docs/technical/taxonomy-and-frameworks#the-element-atom-and-associations).
 

@@ -9,7 +9,7 @@ flavors are pulled from the report endpoint via the published SDK.
 
 Importable as ``download_bundles_for_report(client, graph_id, report_id,
 out_dir)`` so ``main.py`` can reuse it in-process at the end of
-``generate_fy2025_report`` without a subprocess hop.
+``generate_annual_report`` without a subprocess hop.
 
 Usage:
     uv run python -m examples.roboledger_demo.download_bundles <graph_id>
@@ -44,7 +44,7 @@ def download_bundles_for_report(
 ) -> None:
   """Render the aligned artifact set for a known ``(graph_id, report_id)``.
 
-  Used by ``main.py`` at the tail of ``generate_fy2025_report`` where the ids
+  Used by ``main.py`` at the tail of ``generate_annual_report`` where the ids
   are already in scope.
   """
   render_report_artifacts(client, graph_id, report_id, out_dir, STEM, LABEL)

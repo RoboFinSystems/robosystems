@@ -1,6 +1,6 @@
 # RoboLedger End-to-End Demo
 
-Demonstrates the full RoboLedger workflow — bulk OLTP import, taxonomy & schedule blocks, fiscal calendar, a filed FY 2025 annual report, and an AI-driven month-end close — using synthetic data for a boutique consulting firm (Cascade Advisory Group LLC).
+Demonstrates the full RoboLedger workflow — bulk OLTP import, taxonomy & schedule blocks, fiscal calendar, a filed annual report for the trailing twelve closed months, and an AI-driven month-end close — using synthetic data for a boutique consulting firm (Cascade Advisory Group LLC).
 
 Data is generated on a **rolling 16-month window ending at the current month**, so the demo always covers "recent history" no matter when it's run. All content flows in through the same HTTP API the frontend UI and MCP tools use — emulating data arriving from outside the system the way a real customer's integration would. The only direct-DB path is `_reset.py`, which exists only to clean up between demo re-runs.
 
@@ -47,7 +47,7 @@ The `just demo-roboledger` recipe loads `.env.local` (via `UV_ENV_FILE`), so the
 | **Schedules** | 6 | 2 depreciation + 4 prepaid amortization schedules (staggered renewals) |
 | **Schedule Facts** | mixed | Historical (pre-target) vs in_scope (target onward) — close workflow only acts on in_scope |
 | **Documents** | 4 | Close procedures, depreciation policy (with the capitalization threshold), prepaid policy, revenue policy |
-| **FY 2025 Report** | 1 | Annual report — generated, packaged, and **filed** (Report Block lifecycle end-to-end). The current period stays queued for the AI close workflow. |
+| **Annual Report** | 1 | Annual report for the trailing twelve closed months — generated, packaged, and **filed** (Report Block lifecycle end-to-end). The current period stays queued for the AI close workflow. |
 
 ### Event-type vocabulary
 
@@ -164,7 +164,7 @@ Schedules are anchored to month offsets from the demo start date, so they stay a
 
 ## Output Artifacts
 
-After the filed FY 2025 Report stamps, the demo downloads every
+After the filed annual report stamps, the demo downloads every
 serialization flavor of the Report bundle via the published Python SDK
 (`LedgerClient.download_report_bundle`) into `output/`:
 
