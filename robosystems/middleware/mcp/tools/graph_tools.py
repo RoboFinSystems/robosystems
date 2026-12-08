@@ -122,10 +122,11 @@ class CreateSubgraphTool:
         "- subgraph_type: `static` (default) or `knowledge` (auto-includes the "
         "knowledge schema)\n\n"
         "**RETURNS:** `subgraph_id` (format: `{parent_graph_id}_{name}`) and "
-        "`connector_url`. A subgraph is a separate MCP endpoint, not a mode of "
-        "this one: this connector is anchored to its own graph by URL and "
-        "cannot reach the new subgraph. To work in it, add an MCP connector "
-        "for `connector_url`. Credential: a key-based connector reuses its "
+        "`connector_url`. A subgraph is a graph of its own with its own tools, "
+        "not a mode of this one. A connection to this graph's URL cannot reach "
+        "it: add an MCP connector for `connector_url`. A connection that serves "
+        "many graphs (its tools take a `graph` argument) reaches it by passing "
+        "`subgraph_id` as `graph`. Credential: a key-based connector reuses its "
         "key as-is (a key scoped to the parent covers its subgraphs); an "
         "OAuth connector authorizes the new URL when adding it, because an "
         "OAuth grant is bound to exactly one URL — the consent screen shows "
@@ -274,8 +275,9 @@ class CreateSubgraphTool:
         "connector_url": f"{env.ROBOSYSTEMS_API_URL}/v1/graphs/{subgraph_id}/mcp",
         "credential": _subgraph_credential_hint(parent_graph_id),
         "next_step": (
-          "Add an MCP connector for connector_url. This connector is anchored "
-          "to its own graph by URL and cannot switch to the new subgraph."
+          "On a connection to this graph's URL, add an MCP connector for "
+          "connector_url: this one cannot switch to the new subgraph. On a "
+          "connection that serves many graphs, pass subgraph_id as `graph`."
         ),
       }
     finally:
@@ -424,7 +426,7 @@ class DeleteSubgraphTool:
 
 
 class ListSubgraphsTool:
-  """List subgraphs attached to the current parent graph."""
+  """List the parent graph and its subgraphs, from the parent or any of them."""
 
   def __init__(self, graph_client):
     self.client = graph_client
@@ -433,19 +435,22 @@ class ListSubgraphsTool:
     return {
       "name": "list-subgraphs",
       "description": (
-        "List every subgraph under this parent graph, plus the parent itself "
-        "as the `primary` entry.\n\n"
+        "List the parent graph, as the `primary` entry, and every subgraph "
+        "under it. Called on a subgraph, it lists the same family, the parent "
+        "first, with the calling graph marked `current`.\n\n"
         "**WHEN TO USE:**\n"
         "- To discover what subgraphs exist and how to reach each one\n"
-        "- Before working in a subgraph, to get its `connector_url`\n\n"
-        "**RETURNS:** One row per graph — the parent as `primary` plus each "
-        "subgraph — each carrying `connector_url`, the MCP endpoint that "
-        "serves that graph.\n\n"
+        "- Before working in a subgraph, to get its id and `connector_url`\n\n"
+        "**RETURNS:** `primary_graph_id`, `current_graph_id`, and one row per "
+        "graph — the parent as `primary` plus each subgraph — each with its "
+        "`subgraph_id`, `parent_graph_id` (null on the parent), `current` and "
+        "`connector_url`, the MCP endpoint that serves that graph.\n\n"
         "**NOTES:**\n"
-        "Each subgraph is served at its own endpoint, its `connector_url`. "
-        "This connection stays on its own graph and cannot be retargeted, "
-        "so the tools here answer only for this graph; a subgraph is reached "
-        "by the user connecting its URL.\n\n"
+        "Each graph has its own tools, which answer only for that graph. A "
+        "connection to one graph's URL cannot be retargeted: another graph is "
+        "reached by connecting its `connector_url`. A connection that serves "
+        "many graphs (its tools take a `graph` argument) reaches one by "
+        "passing its `subgraph_id` as `graph`.\n\n"
         "**Credential:** the result's `credential` field says how this "
         "connection authenticates. A key scoped to a parent graph also "
         "covers its subgraphs. An OAuth grant covers exactly one URL. From a "
@@ -461,9 +466,13 @@ class ListSubgraphsTool:
 
   async def execute(self, arguments: dict[str, Any]) -> dict[str, Any]:
     from robosystems.config import env
+    from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
     from robosystems.models.core.graph import Graph
 
-    parent_id = self.client.graph_id
+    current_id = self.client.graph_id
+    # From a subgraph, the family is its parent's.
+    info = parse_subgraph_id(current_id)
+    parent_id = info.parent_graph_id if info else current_id
 
     def connector_url(gid: str) -> str:
       return f"{env.ROBOSYSTEMS_API_URL}/v1/graphs/{gid}/mcp"
@@ -486,6 +495,7 @@ class ListSubgraphsTool:
           "description": parent.graph_name if parent else "Primary graph",
           "type": "primary",
           "parent_graph_id": None,
+          "current": parent_id == current_id,
           "connector_url": connector_url(parent_id),
         }
       )
@@ -497,6 +507,7 @@ class ListSubgraphsTool:
             "description": sg.graph_name,
             "type": "subgraph",
             "parent_graph_id": parent_id,
+            "current": sg.graph_id == current_id,
             "created_at": sg.created_at.isoformat() if sg.created_at else None,
             "connector_url": connector_url(sg.graph_id),
           }
@@ -504,6 +515,7 @@ class ListSubgraphsTool:
 
       return {
         "primary_graph_id": parent_id,
+        "current_graph_id": current_id,
         "total_subgraphs": len(out) - 1,
         "credential": _subgraph_credential_hint(parent_id),
         "subgraphs": out,

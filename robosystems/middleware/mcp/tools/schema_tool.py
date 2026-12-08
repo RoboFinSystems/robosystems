@@ -39,7 +39,8 @@ Property data types, keys and row counts are not included.
 
 **NOTES:**
 - Check relationship direction: ->() vs <-()
-- Property names are case-sensitive""",
+- Property names are case-sensitive
+- A table can be installed and empty: a listed table exists, but may hold no rows yet""",
       "inputSchema": {
         "type": "object",
         "properties": {},

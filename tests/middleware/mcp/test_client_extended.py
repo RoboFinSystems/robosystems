@@ -309,9 +309,12 @@ class TestSchemaInference:
     assert "identifier" in props
 
   def test_get_node_description_known(self):
+    """The schema's declared description, neutral across graph types."""
     client = _create_client()
     desc = client._get_node_description("Entity")
-    assert "Business entities" in desc
+    assert desc.startswith("Core entity representing organizations")
+    assert "SEC" not in desc
+    assert "SEC" not in client._get_node_description("Report")
 
   def test_get_node_description_unknown(self):
     client = _create_client()
@@ -321,7 +324,7 @@ class TestSchemaInference:
   def test_get_relationship_description_known(self):
     client = _create_client()
     desc = client._get_relationship_description("ENTITY_HAS_REPORT")
-    assert "SEC filings" in desc
+    assert desc.startswith("Entity has reports")
 
   def test_get_relationship_description_unknown(self):
     client = _create_client()

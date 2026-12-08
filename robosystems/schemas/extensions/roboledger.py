@@ -65,7 +65,7 @@ REPORTING_RELATIONSHIPS = [
     name="ENTITY_HAS_REPORT",
     from_node="Entity",
     to_node="Report",
-    description="Entity has filed reports",
+    description="Entity has reports (on a shared repository, its filings)",
     properties=xbrl_relationship_properties("ENTITY_HAS_REPORT"),
   ),
   Relationship(
