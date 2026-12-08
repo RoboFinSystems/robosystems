@@ -47,7 +47,9 @@
 #   rdfs:subPropertyOf  a standard property it narrows (Dublin Core,
 #                       and rdfs:label for the label roles)
 #
-# Four parts, in the order a number travels:
+# Four parts, from what a report is written with to the books behind
+# it. (A number travels the other way, from the ledger to the report,
+# and the index at https://robosystems.ai/vocab/ lists them that way.)
 #   1. Taxonomy   elements, structures, arcs: framework packages, and
 #                 a holon's #projection and #boundary graphs
 #   2. Packages   what only a framework package or chart template says
