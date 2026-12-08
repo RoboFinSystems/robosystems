@@ -214,6 +214,83 @@ class TestGraphqlSchemaTool:
 # ---------------------------------------------------------------------------
 
 
+class TestGraphqlSchemaFollowsTheGraph:
+  """The schema is built once for the deployment; a graph answers only the
+  root fields of its own extensions, so that is all the tool lists."""
+
+  @staticmethod
+  def _schema():
+    core = build_schema(
+      """
+      type Query {
+        fiscalCalendar: FiscalCalendar
+        trialBalance: TrialBalance
+        portfolios: PortfolioList!
+        libraryTaxonomies: [String!]!
+        hello: String!
+      }
+      "The ledger's calendar."
+      type FiscalCalendar { closedThrough: String }
+      type TrialBalance { totalDebits: Float! }
+      type PortfolioList { portfolios: [Portfolio!]! }
+      type Portfolio { id: String!, name: String! }
+      """
+    )
+    return SimpleNamespace(_schema=core)
+
+  def _tool(self, mock_client, extensions):
+    return gt.GraphqlSchemaTool(mock_client, schema_extensions=extensions)
+
+  @pytest.mark.asyncio
+  async def test_an_investor_graph_lists_no_ledger_field(self, mock_client):
+    tool = self._tool(mock_client, ("roboinvestor",))
+    with patch(f"{MODULE}._ensure_gql_schema", return_value=self._schema()):
+      index = (await tool.execute({}))["schema"]
+      sdl = (await tool.execute({"format": "sdl"}))["schema"]
+      introspection = (await tool.execute({"format": "introspection"}))["schema"]
+      types = await tool.execute({"types": ["TrialBalance", "Portfolio"]})
+    assert "portfolios: PortfolioList!" in index
+    assert "libraryTaxonomies" in index
+    assert "fiscalCalendar" not in index
+    assert "trialBalance" not in index
+    assert "type Portfolio" in sdl
+    assert "FiscalCalendar" not in sdl
+    assert "fiscalCalendar" not in introspection
+    assert "portfolios" in introspection
+    assert types["unknown_types"] == ["TrialBalance"]
+
+  @pytest.mark.asyncio
+  async def test_a_ledger_graph_lists_no_investor_field(self, mock_client):
+    tool = self._tool(mock_client, ("roboledger",))
+    with patch(f"{MODULE}._ensure_gql_schema", return_value=self._schema()):
+      index = (await tool.execute({}))["schema"]
+    assert "fiscalCalendar" in index
+    assert "portfolios" not in index
+
+  @pytest.mark.asyncio
+  async def test_each_graph_shape_is_cached_apart(self, mock_client):
+    with patch(f"{MODULE}._ensure_gql_schema", return_value=self._schema()):
+      ledger = (await self._tool(mock_client, ("roboledger",)).execute({}))["schema"]
+      investor = (await self._tool(mock_client, ("roboinvestor",)).execute({}))[
+        "schema"
+      ]
+    assert ledger != investor
+
+  def test_the_types_example_follows_the_graph(self, mock_client):
+    ledger = self._tool(mock_client, ("roboledger",)).get_tool_definition()
+    investor = self._tool(mock_client, ("roboinvestor",)).get_tool_definition()
+    assert "TrialBalance" in ledger["description"]
+    assert "TrialBalance" not in investor["description"]
+    assert "'Portfolio'" in investor["description"]
+
+  def test_the_query_example_follows_the_graph(self, mock_client):
+    ledger = gt.GraphqlQueryTool(mock_client, ("roboledger",)).get_tool_definition()
+    investor = gt.GraphqlQueryTool(mock_client, ("roboinvestor",)).get_tool_definition()
+    assert "fiscalCalendar" in ledger["description"]
+    assert "fiscalCalendar" not in investor["description"]
+    assert "{ portfolios {" in investor["description"]
+
+
 class TestGraphqlQueryTool:
   def _make_tool(self, mock_client, schema_extensions=("roboledger",)):
     return gt.GraphqlQueryTool(mock_client, schema_extensions=schema_extensions)

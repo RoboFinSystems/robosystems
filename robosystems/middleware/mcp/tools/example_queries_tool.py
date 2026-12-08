@@ -221,9 +221,9 @@ LIMIT 10""",
               "description": "⭐ Account balances from LIVE entries only",
               "query": """MATCH (e:Entry)-[:ENTRY_HAS_LINE_ITEM]->(li:LineItem)-[:LINE_ITEM_RELATES_TO_ELEMENT]->(el:Element)
 WHERE e.is_live
-RETURN el.qname, sum(li.debit_amount) AS debits, sum(li.credit_amount) AS credits
+RETURN el.identifier AS account, el.qname AS qname, el.name AS name, sum(li.debit_amount) AS debits, sum(li.credit_amount) AS credits
 ORDER BY debits DESC LIMIT 25""",
-              "explanation": "CRITICAL: filter `e.is_live` (⇔ status IN ('posted','reversed')). The graph keeps drafts (entries of voided events stay 'draft'); without this filter uncommitted amounts inflate every balance. A reversed original stays live deliberately — its reversing entry offsets it, and summing only one half of that pair leaves the balance off by the entry. You can filter LineItem directly too — `li.is_live` denormalizes the parent entry's liveness.",
+              "explanation": "Group by `el.identifier`: each entity keeps its own chart of accounts, so in a group of entities the same qname and name recur once per entity, and only the identifier is one entity's account. Grouping by qname or name adds the entities' accounts together. Return the qname and name beside it to say which account a balance is. CRITICAL: filter `e.is_live` (⇔ status IN ('posted','reversed')). The graph keeps drafts (entries of voided events stay 'draft'); without this filter uncommitted amounts inflate every balance. A reversed original stays live deliberately — its reversing entry offsets it, and summing only one half of that pair leaves the balance off by the entry. You can filter LineItem directly too — `li.is_live` denormalizes the parent entry's liveness.",
             },
             {
               "category": "ledger",

@@ -493,7 +493,16 @@ class GraphMCPClient:
         "legal_name",
         "fiscal_year_end",
       ],
-      "Fact": ["identifier", "value", "numeric_value", "fact_type", "decimals", "uri"],
+      "Fact": [
+        "identifier",
+        "value",
+        "numeric_value",
+        "fact_type",
+        "decimals",
+        "uri",
+        "has_dimensions",
+        "dimension_count",
+      ],
       "Report": [
         "form",
         "filing_date",
@@ -556,69 +565,14 @@ class GraphMCPClient:
     return (from_node, to_node, [c["name"] for c in columns if c.get("name")])
 
   def _get_node_description(self, node_name: str) -> str:
-    descriptions = {
-      # Base nodes
-      "Entity": "Business entities (companies, subsidiaries) with financial data and SEC filings",
-      "Period": "Time periods for financial reporting (instant/duration)",
-      "Unit": "Measurement units (USD, shares, percentages)",
-      "Element": "XBRL taxonomy elements defining financial concepts",
-      "Label": "Human-readable labels for XBRL elements",
-      "Reference": "Authoritative references for XBRL elements",
-      "Taxonomy": "XBRL taxonomy definitions and structures",
-      # RoboLedger extension nodes - Reporting section
-      "Report": "SEC filings (10-K annual, 10-Q quarterly reports)",
-      "Fact": "XBRL data points. Use has_dimensions=false for consolidated totals (excludes segment breakdowns)",
-      "Structure": "XBRL presentation and calculation structures",
-      "Dimension": "Dimensional qualifiers for financial data (segments, departments, geography, projects)",
-      "Association": "XBRL calculation relationships between elements",
-      "FactSet": "Logical groupings of related facts",
-      # RoboLedger extension nodes - Transaction section (entity graphs only)
-      "Transaction": "Financial transactions from accounting systems",
-      "LineItem": "Individual accounting entries with debits/credits",
-    }
-    if node_name in descriptions:
-      return descriptions[node_name]
+    # The schema's own description, which holds on every graph that installs
+    # the table: a ledger's Entity and Report are not SEC filers and filings.
     declared = self._declared_node(node_name)
     if declared is not None and declared.description:
       return declared.description
     return f"{node_name} entities in the graph"
 
   def _get_relationship_description(self, rel_name: str) -> str:
-    descriptions = {
-      # Base relationships
-      "ELEMENT_HAS_LABEL": "Links XBRL elements to their human-readable labels",
-      "ELEMENT_HAS_REFERENCE": "Links elements to authoritative references",
-      "TAXONOMY_HAS_LABEL": "Links taxonomies to their labels",
-      "TAXONOMY_HAS_REFERENCE": "Links taxonomies to references",
-      # RoboLedger extension relationships - Reporting section
-      "ENTITY_HAS_REPORT": "Links companies to their SEC filings (10-K, 10-Q, etc.)",
-      "REPORT_HAS_FACT": "Links reports to their financial data points",
-      "FACT_HAS_ELEMENT": "Links facts to their XBRL taxonomy elements (concept definitions)",
-      "FACT_HAS_ENTITY": "Links facts to the reporting entity",
-      "FACT_HAS_PERIOD": "Links facts to their time periods (instant or duration)",
-      "FACT_HAS_UNIT": "Links facts to their measurement units (USD, shares, etc.)",
-      "STRUCTURE_HAS_TAXONOMY": "Links presentation structure to taxonomy",
-      "FACT_HAS_DIMENSION": "Links facts to dimensional qualifiers",
-      "DIMENSION_HAS_AXIS_ELEMENT": "Links dimensions to their axis element definitions",
-      "DIMENSION_HAS_MEMBER_ELEMENT": "Links dimensions to their member element values",
-      "FACT_SET_CONTAINS_FACT": "Groups related facts together",
-      "REPORT_HAS_FACT_SET": "Groups related facts within a report",
-      "REPORT_USES_TAXONOMY": "Links reports to their XBRL taxonomy definitions",
-      "STRUCTURE_HAS_ASSOCIATION": "Links structure to calculation relationships",
-      "ASSOCIATION_HAS_FROM_ELEMENT": "Source element in calculation relationship",
-      "ASSOCIATION_HAS_TO_ELEMENT": "Target element in calculation relationship",
-      # RoboLedger extension relationships - Transaction section (entity graphs only)
-      "LINE_ITEM_HAS_DIMENSION": "Links line items to dimensional qualifiers (department, class, etc.)",
-      "ENTITY_OWNS_ENTITY": "Links a group parent to each subsidiary that keeps its books in the graph",
-      "ENTITY_HAS_TRANSACTION": "Links entities to their financial transactions",
-      "TRANSACTION_HAS_ENTRY": "Links transactions to their ledger entries",
-      "ENTRY_HAS_LINE_ITEM": "Links ledger entries to their line items (debits/credits)",
-      "TRANSACTION_HAS_DIMENSION": "Links transactions to dimensional qualifiers (source system, provenance)",
-      "ENTRY_HAS_DIMENSION": "Links entries to dimensional qualifiers (fund, trust account, product channel)",
-      "LINE_ITEM_RELATES_TO_ELEMENT": "Maps line items to XBRL elements for reporting",
-    }
-    if rel_name in descriptions:
-      return descriptions[rel_name]
     declared = self._declared_relationship(rel_name)
     if declared is not None and declared.description:
       return declared.description

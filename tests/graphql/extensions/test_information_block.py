@@ -131,8 +131,8 @@ class TestInformationBlockQuery:
     assert result.errors is not None
     assert any("Authentication required" in str(e.message) for e in result.errors)
 
-  def test_works_without_extension_flag(self) -> None:
-    """InformationBlock is always-on — no extension gate, unlike entity/schedules."""
+  def test_works_with_either_extension(self) -> None:
+    """Not gated on roboledger: a graph with only roboinvestor reads it too."""
     expected = _envelope()
     with (
       _patch_session(),
@@ -140,10 +140,21 @@ class TestInformationBlockQuery:
     ):
       result = schema.execute_sync(
         f'query {{ informationBlock(id: "struct_ib_01") {_IB_FIELDS} }}',
-        context_value=_ctx(schema_extensions=()),
+        context_value=_ctx(schema_extensions=("roboinvestor",)),
       )
     assert result.errors is None
     assert result.data["informationBlock"]["id"] == "struct_ib_01"
+
+  def test_a_graph_with_no_extension_is_refused(self) -> None:
+    """Its rows would live in an extensions schema the graph does not have."""
+    with _patch_session(), patch(GET_PATH) as get:
+      result = schema.execute_sync(
+        f'query {{ informationBlock(id: "struct_ib_01") {_IB_FIELDS} }}',
+        context_value=_ctx(schema_extensions=()),
+      )
+    assert result.errors is not None
+    assert result.errors[0].extensions["code"] == "EXTENSION_NOT_PROVISIONED"
+    get.assert_not_called()
 
 
 class TestInformationBlocksQuery:

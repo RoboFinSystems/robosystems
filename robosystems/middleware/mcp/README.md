@@ -272,7 +272,9 @@ while more of the part follows, the same paging as xbrlkit's `read_text`.
 
 Graph lifecycle (`graph_tools.py`, `MCP_WORKSPACE_ENABLED`): `create-subgraph`,
 `delete-subgraph`, `list-subgraphs`, `create-backup`, `materialize`,
-`get-graph-sync-status`, `set-write-policy`.
+`get-graph-sync-status`. A ledger's connections (`roboledger` graphs only):
+`sync-connection` and `set-write-policy`; another graph's connections are
+pushed to, so it has nothing to pull and no write policy.
 
 Subgraph writes (`MCP_SUBGRAPH_OPS_ENABLED`, writable subgraphs only):
 `write-graph-cypher`; the table tools `create-subgraph-node-table`,
@@ -280,7 +282,7 @@ Subgraph writes (`MCP_SUBGRAPH_OPS_ENABLED`, writable subgraphs only):
 `drop-subgraph-table` (also REST content operations, logic in
 `operations/graph/subgraph_schema.py`); and the bulk
 pair `create-subgraph-import` / `run-subgraph-import`. The main graph is read-only
-from MCP; these apply to subgraphs.
+from MCP, so these are served on subgraphs alone.
 
 Cypher writes are for crafting a graph a statement at a time (a list parameter
 holds at most 1,000 items and 50,000 characters). Bulk rows go in as Parquet:
@@ -324,7 +326,7 @@ key for the target comes from the app's MCP page.
 | `SEMANTIC_SEARCH_ENABLED` | Layer 3 |
 | `EXTENSIONS_GRAPHQL_ENABLED` + `MCP_GRAPHQL_ENABLED` | GraphQL tools |
 | `MCP_WORKSPACE_ENABLED` | graph-lifecycle tools |
-| `MCP_SUBGRAPH_OPS_ENABLED` | subgraph write/DDL tools |
+| `MCP_SUBGRAPH_OPS_ENABLED` | subgraph write/DDL tools (served on writable subgraphs only) |
 | `SEMANTIC_MEMORY_ENABLED` + `MCP_SEMANTIC_MEMORY_ENABLED` | memory tools |
 
 **`schema_extensions` and the env flag are both required.** Availability is a

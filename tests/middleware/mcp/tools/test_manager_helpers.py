@@ -732,7 +732,7 @@ class TestSubgraphToolGating:
   """
 
   @staticmethod
-  def _tools(graph_id: str):
+  def _tools(graph_id: str, *, roboledger_enabled: bool = True):
     client = AsyncMock()
     client.graph_id = graph_id
     client.close = AsyncMock()
@@ -743,7 +743,7 @@ class TestSubgraphToolGating:
       mock_env.MCP_WORKSPACE_ENABLED = False
       mock_env.MCP_SUBGRAPH_OPS_ENABLED = False
       mock_env.FACT_GRID_ENABLED = False
-      mock_env.ROBOLEDGER_ENABLED = True
+      mock_env.ROBOLEDGER_ENABLED = roboledger_enabled
       mock_env.EXTENSIONS_ENABLED = True
       mock_env.SEMANTIC_SEARCH_ENABLED = False
       mock_env.SEMANTIC_MEMORY_ENABLED = True
@@ -793,6 +793,13 @@ class TestSubgraphToolGating:
 
   def test_sync_connection_offered_on_parent(self):
     assert self._tools("kg0123456789abcdef").sync_connection_tool is not None
+
+  def test_connection_tools_follow_the_roboledger_flag(self):
+    """With RoboLedger off, the ledger's other tools are gone; the two that
+    act on its connections go with them."""
+    tools = self._tools("kg0123456789abcdef", roboledger_enabled=False)
+    assert tools.sync_connection_tool is None
+    assert tools.set_write_policy_tool is None
 
 
 class TestValueErrorClassification:

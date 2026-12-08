@@ -113,19 +113,93 @@ class _SearchToolMixin:
 class SearchDocumentsTool(_SearchToolMixin):
   """Search filing narratives and text content across a graph."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, shared_repo: bool = False):
     self.client = graph_client
+    # A shared repository's index holds filings; another graph's holds the
+    # documents uploaded to it, which carry none of the filing fields.
+    self.shared_repo = shared_repo
 
   def get_tool_definition(self) -> dict[str, Any]:
+    if self.shared_repo:
+      return self._filings_definition()
+    return self._documents_definition()
+
+  @staticmethod
+  def _common_properties() -> dict[str, Any]:
+    return {
+      "semantic": {
+        "type": "boolean",
+        "description": "Enable hybrid semantic search (BM25 + KNN vector similarity). Default is BM25-only which is faster. Use semantic=true for meaning-based search when keyword matching is insufficient.",
+        "default": False,
+      },
+      "size": {
+        "type": "integer",
+        "description": "Max results (default 10, max 50)",
+        "default": 10,
+      },
+      "snippet_chars": {
+        "type": "integer",
+        "description": f"Approximate snippet budget per hit in characters (default {SNIPPET_CHARS_DEFAULT}, max {SNIPPET_CHARS_MAX})",
+        "default": SNIPPET_CHARS_DEFAULT,
+      },
+    }
+
+  def _documents_definition(self) -> dict[str, Any]:
     return {
       "name": "search-documents",
-      "description": """Search across documents. Keyword (BM25) by default; set `semantic=true` to add KNN. Covers SEC filing narratives, user-uploaded documents (policies, procedures, notes), and any other indexed content.
+      "description": """Search this graph's documents: the policies, procedures, notes and other text uploaded to it. Keyword (BM25) by default; set `semantic=true` to add KNN.
 
 **WHEN TO USE:**
-- To find accounting policies, close procedures, or reference documents
-- To search SEC filing narratives (MD&A, risk factors, disclosures)
+- To find a policy, a procedure, or a reference document
 - To discover any document content by topic or keyword
-- For cross-company topic search on shared repositories (e.g., "which companies mention tariff risk?")
+
+**PARAMETERS:**
+- `query` (required) — the search text
+- `semantic` — adds KNN to the BM25 pass; defaults to false, so a plain call
+  is keyword-only
+- `size` — how many hits
+- `snippet_chars` — approximate snippet budget per hit (default 400, max 1500);
+  raise it when the snippets are too short to choose between hits
+
+**RELATED TOOLS:**
+- get-document-section — read the section a hit points at
+- get-document — the whole document, from the database of record
+- list-documents — browses by metadata; does not search content
+- read-graph-cypher — structured data (numbers, relationships), not prose
+
+**RETURNS:**
+- Ranked hits, each with document_id, score, source_type, document_title,
+  section_label, section_id, snippet, content_length, tags and folder
+- `total` counts matching sections, not documents: each `## Section` of a
+  document is indexed apart (OpenSearch stops counting at 10,000)
+- A snippet is an excerpt around the match, not the passage — read the section
+  with get-document-section before quoting from it
+
+**NOTES:**
+- Natural language queries work well ("expense policy", "month end close procedures")
+- A stored file (a PDF or an image) is not indexed, so search does not find it""",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search query (e.g., 'travel expense approval')",
+          },
+          **self._common_properties(),
+        },
+        "required": ["query"],
+      },
+    }
+
+  def _filings_definition(self) -> dict[str, Any]:
+    return {
+      "name": "search-documents",
+      "description": """Search the filings' text. Keyword (BM25) by default; set `semantic=true` to add KNN. Covers SEC filing narratives (MD&A, risk factors), XBRL text blocks and iXBRL disclosure sections.
+
+**WHEN TO USE:**
+- To search SEC filing narratives (MD&A, risk factors, disclosures)
+- For cross-company topic search (e.g., "which companies mention tariff risk?")
+- To discover any filing content by topic or keyword
 
 **PARAMETERS:**
 - `query` (required) — the search text
@@ -136,13 +210,12 @@ class SearchDocumentsTool(_SearchToolMixin):
   raise it when the snippets are too short to choose between hits
 
 **RELATED TOOLS:**
-- get-document-section / get-document — read what a hit points at
+- get-document-section — read what a hit points at
 - search-text — once you know the filing, search INSIDE its whole text (cover
   page, footnotes, anything between the indexed sections); pass a hit's
   accession_number as `accession` with its entity_ticker (a CIK for a filer
   with no ticker)
 - read-graph-cypher — structured data (numbers, relationships), not prose
-- list-documents — browses by metadata; does not search content
 - resolve-element — takes a qname from get-document-section's xbrl_elements on
   to its structured values
 
@@ -157,23 +230,20 @@ class SearchDocumentsTool(_SearchToolMixin):
   best-ranked (then newest) filing; `also_in_filings` counts the other filings
   folded into it. With `entity` set nothing is folded, so pass a ticker or CIK
   to see one filer's filings of a section side by side
-- `total` counts matching documents before any folding (OpenSearch stops
-  counting at 10,000), not the distinct results a page can show
+- `total` counts matching sections, each part of a long section apart,
+  before any folding (OpenSearch stops counting at 10,000), not the distinct
+  results a page can show
 - A snippet is an excerpt around the match, not the passage — read the section
   with get-document-section before quoting a figure from it
 - A long section (an MD&A, a commitments note) is indexed in parts of about 25K
   characters; a hit carries part / part_count and the parts share a
   parent_document_id. get-document-section returns one part and its next_document_id
-- For user docs, use get-document to retrieve the complete document
 
 **NOTES:**
-- Searches user-uploaded documents (created via create-document), SEC filing
-  text blocks and narrative sections, and iXBRL disclosure sections
 - To tie narrative back to reported numbers: get-document-section returns an
   iXBRL disclosure's xbrl_elements (e.g. us-gaap:Goodwill); look one up with
-  resolve-element, then read-graph-cypher for its structured values. Note
-  resolve-element is only published on graphs with semantic enrichment
-- Natural language queries work well ("depreciation policy", "month end close procedures")
+  resolve-element, then read-graph-cypher for its structured values
+- Natural language queries work well ("depreciation policy", "tariff exposure")
 - Use entity filter to focus on one company's filings. Only a CIK selects
   exactly one filer. A company name is a loose word match that takes in other
   filers sharing a word ("Acme Holdings" also matches every filer with
@@ -210,21 +280,7 @@ class SearchDocumentsTool(_SearchToolMixin):
             "type": "integer",
             "description": "Optional: filter by fiscal year",
           },
-          "semantic": {
-            "type": "boolean",
-            "description": "Enable hybrid semantic search (BM25 + KNN vector similarity). Default is BM25-only which is faster. Use semantic=true for meaning-based search when keyword matching is insufficient.",
-            "default": False,
-          },
-          "size": {
-            "type": "integer",
-            "description": "Max results (default 10, max 50)",
-            "default": 10,
-          },
-          "snippet_chars": {
-            "type": "integer",
-            "description": f"Approximate snippet budget per hit in characters (default {SNIPPET_CHARS_DEFAULT}, max {SNIPPET_CHARS_MAX})",
-            "default": SNIPPET_CHARS_DEFAULT,
-          },
+          **self._common_properties(),
         },
         "required": ["query"],
       },
@@ -273,41 +329,51 @@ class SearchDocumentsTool(_SearchToolMixin):
 class GetDocumentSectionTool(_SearchToolMixin):
   """Retrieve the text of a document section found via search, a window at a time."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, shared_repo: bool = False):
     self.client = graph_client
+    self.shared_repo = shared_repo
 
   def get_tool_definition(self) -> dict[str, Any]:
-    return {
-      "name": "get-document-section",
-      "description": f"""Read a document section by ID, a window at a time. Use this after search-documents to read the text behind a hit before answering from it.
-
-**WHEN TO USE:**
-- After search-documents returns results, use the document_id from a hit to read the section
+    if self.shared_repo:
+      when = """- After search-documents returns results, use the document_id from a hit to read the section
 - When you need the text of an MD&A, risk factor, or business description
-- To read the full context around a search snippet
-
-**PARAMETERS:**
-- `document_id` (required) — from a search-documents hit, or the next_document_id of a part
-- `offset` — character offset to start from (default 0)
-- `length` — characters to return (default {SECTION_READ_DEFAULT}, max {SECTION_READ_MAX})
-
-**RETURNS:**
-- `content` — the requested window. `content_length` is the whole part, and
-  `next_offset` is present when more of it follows: call again with it as
-  `offset` to read on rather than answering from a partial read
+- To read the full context around a search snippet"""
+      extra = """
 - Entity, filing, and section metadata
 - A long section is stored in parts of about 25K characters: the result is one
   part (part of part_count, section_label like "MD&A (2/6)") and carries
   next_document_id — call again with it to read the next part; parent_document_id
   is shared by the section's parts
 - content_url for the CDN-hosted clean text (when available)
-- For iXBRL disclosures: xbrl_elements, the XBRL fact tags in this section — use resolve-element or read-graph-cypher to cross-reference with the knowledge graph""",
+- For iXBRL disclosures: xbrl_elements, the XBRL fact tags in this section — use resolve-element or read-graph-cypher to cross-reference with the knowledge graph"""
+    else:
+      when = """- After search-documents returns results, use the document_id from a hit to read the section
+- To read the full context around a search snippet"""
+      extra = """
+- The document and section metadata (title, section label)"""
+    return {
+      "name": "get-document-section",
+      "description": f"""Read a document section by ID, a window at a time. Use this after search-documents to read the text behind a hit before answering from it.
+
+**WHEN TO USE:**
+{when}
+
+**PARAMETERS:**
+- `document_id` (required) — from a search-documents hit{", or the next_document_id of a part" if self.shared_repo else ""}
+- `offset` — character offset to start from (default 0)
+- `length` — characters to return (default {SECTION_READ_DEFAULT}, max {SECTION_READ_MAX})
+
+**RETURNS:**
+- `content` — the requested window. `content_length` is the whole part, and
+  `next_offset` is present when more of it follows: call again with it as
+  `offset` to read on rather than answering from a partial read{extra}""",
       "inputSchema": {
         "type": "object",
         "properties": {
           "document_id": {
             "type": "string",
-            "description": "Document ID from a search-documents result, or the next_document_id of a part",
+            "description": "Document ID from a search-documents result"
+            + (", or the next_document_id of a part" if self.shared_repo else ""),
           },
           "offset": {
             "type": "integer",

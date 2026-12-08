@@ -36,6 +36,12 @@ schedule or classification just written, or "did my write land") use the typed r
 they read the live ledger. Use Cypher for traversal and analysis the typed reads cannot
 express, and check `get-graph-sync-status` when freshness matters."""
 
+# The same lag on a graph with positions but no ledger, which has neither the
+# ledger's typed reads nor its sync status.
+MATERIALIZED_POSITIONS_GUIDANCE = """**⚠️ THE GRAPH LAGS THE WRITES:** this tool reads the
+materialized graph, which a write reaches only at the next materialization. A portfolio,
+security or position just written is not in it until then."""
+
 LEDGER_STATUS_GUIDANCE = """**⚠️ LEDGER STATUS FILTERING (Event / Entry / Transaction / LineItem):**
 The graph is a faithful mirror of the ledger and KEEPS cancelled and replaced rows —
 voided/superseded events and draft/reversed entries are NOT removed (they are real audit
@@ -66,9 +72,21 @@ What `is_live` means per node (the equivalent `status` filter, if you need finer
   activity, add `ev.event_class <> 'support'`, or an account's daily balances are
   added to its flows.
 - `Transaction.is_live` ⇔ `status <> 'void'`. (The `pending` boolean is also still exposed.)
-- `Fact` nodes (the XBRL hypercube / published statements) have NO status and are already
-  filtered at generation time — always safe to aggregate. This note applies ONLY to the
-  ledger spine, not to Fact queries. Scope a Fact aggregate by entity
+- `Fact` nodes (the XBRL hypercube / published statements) have NO status: they are
+  generated from landed entries, so the live-row rule above does not apply to them. They
+  are NOT one row per figure, though, and how they combine depends on their FactSet's
+  `factset_type`:
+  - `report`: one Fact per statement a concept appears on — net income on the income
+    statement, the cash flow statement and the equity statement is three Facts with one
+    value — and the canonical fact sets and each report's snapshot repeat it. Take it
+    once: `DISTINCT` (entity, element, period, value). To read one report's figures,
+    anchor on it: `(:Report)-[:REPORT_HAS_FACT_SET]->(fs)`.
+  - `schedule`: each schedule's Facts are its own amounts — two depreciation schedules
+    booking to one expense account are two amounts for the month. Sum them across the
+    schedule fact sets; never add them to report Facts.
+  For an account's balance, `get-trial-balance` (or `get-mapped-trial-balance`, by
+  reporting concept) answers from the books and is simpler than any Fact query. Scope a
+  Fact aggregate by entity
   (`(f)-[:FACT_HAS_ENTITY]->(ent:Entity)`) all the same: each entity of the group has
   its own facts, and a company whose report the graph received has facts under the same
   concepts. That company's Entity has `is_parent` false and no `parent_entity_id`."""
@@ -106,9 +124,11 @@ Transaction returned **zero rows** against a real non-zero answer.
 LEDGER_AMOUNT_GUIDANCE = """**⚠️ LEDGER AMOUNTS ARE IN DOLLARS, NOT CENTS:**
 `LineItem.debit_amount`, `LineItem.credit_amount`, `Transaction.amount` and
 `Event.amount` are decimal amounts in the ledger's currency: `2835000.0` is
-$2,835,000.00. Report them as returned and never divide by 100. Only the close
-and schedule tools (`list-period-drafts`, schedule and allocation inputs) work in
-integer cents; that convention does not apply to graph queries."""
+$2,835,000.00. Report them as returned and never divide by 100. Some ledger
+tools speak integer cents instead: the event tools (`get-event-block`,
+`list-event-blocks`), `list-period-drafts`, `preview-consolidation-entries`,
+`aged-balances`, and the amounts written to journal entries, schedules and
+allocations. That convention does not apply to graph queries."""
 
 # The same trap: the API returns cost_basis / current_value in cents, the
 # graph's Position holds dollars under the same names.

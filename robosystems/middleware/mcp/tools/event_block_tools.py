@@ -46,7 +46,8 @@ An EventBlockEnvelope with:
 - REA primitives: agent_id, resource_type
 - Occurrence: occurred_at, effective_at, and due_date on an invoice or bill
 - Provenance: source, external_id
-- Economic value: amount, currency
+- Economic value: amount in integer cents of `currency`, signed (inflows
+  positive, outflows negative), and currency
 - metadata (event-type-specific payload)
 - dimension_ids, correction chain (replaced_by_event_id, replaces_event_id)
 
@@ -107,11 +108,12 @@ class ListEventBlocksTool:
 - Post-sync reconciliation: is_reconciling_item=true lists reconciling
   items — committed events whose upstream payload changed after posting,
   so the local GL no longer mirrors the source. Each awaits an explicit
-  disposition: preview-reconciling-item shows the difference,
-  resolve-reconciling-item carries out a restate / catch_up / acknowledge
-  and clears the flag (until it does, the item re-flags on every sync).
-  The stashed incoming payload is in the event's metadata.drift_payload
+  disposition, and until it has one it re-flags on every sync. The
+  stashed incoming payload is in the event's metadata.drift_payload
   (fetch via get-event-block or include_metadata=true)
+  - preview-reconciling-item shows the difference;
+    resolve-reconciling-item carries out a restate / catch_up /
+    acknowledge and clears the flag
 
 **PARAMETERS:**
 - event_type (optional): e.g., 'invoice_issued', 'contract_signed', 'bank_transaction'
@@ -149,7 +151,8 @@ class ListEventBlocksTool:
 - event_count: number of matching events in the page
 - mode: "summary" | "full"
 - events: list of event summaries (or full envelopes when include_metadata=true)
-  ordered by occurred_at descending""",
+  ordered by occurred_at descending. Each `amount` is integer cents of its
+  `currency`, signed (inflows positive)""",
       "inputSchema": {
         "type": "object",
         "properties": {

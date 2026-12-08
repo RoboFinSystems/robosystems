@@ -112,15 +112,19 @@ def open_extensions_session_for_any(
 
 
 def open_library_session(info: Info[GraphQLContext, None]):
-  """Extensions session for library reads, with no extension gate.
+  """Extensions session for library reads.
 
   Rows follow the `search_path`: `library` sees `public`, a tenant sees its
-  own schema then `public`.
+  own schema then `public`. A tenant schema exists only on a graph with an
+  extension, so any other graph is refused before the session opens.
   """
   require_user(info)
   graph_id = require_graph_id(info)
   # Local import keeps this module importable without a running extensions DB.
-  from robosystems.db.extensions import extensions_session
+  from robosystems.db.extensions import LIBRARY_GRAPH_ID, extensions_session
+
+  if graph_id != LIBRARY_GRAPH_ID:
+    require_any_extension(info, ("roboledger", "roboinvestor"))
 
   return extensions_session(graph_id)
 

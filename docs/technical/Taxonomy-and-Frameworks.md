@@ -322,7 +322,7 @@ The `origin` field on each element reports `library` for copied-from-public rows
 
 ## Reading the Library
 
-There is **one** GraphQL endpoint and one composed `Query` root, Strawberry-backed. What changes is the *scope* the URL selects, not the schema: the library fields are composed unconditionally, so every `library*` field resolves on any graph-scoped endpoint too.
+There is **one** GraphQL endpoint and one composed `Query` root, Strawberry-backed. What changes is the *scope* the URL selects, not the schema: the library fields are composed unconditionally, so every `library*` field also resolves on the endpoint of any graph with the roboledger or roboinvestor extension. A graph with neither has no extensions schema to read the library through, and answers `EXTENSION_NOT_PROVISIONED`.
 
 **Browse the canonical public library** through the `library` sentinel — a first-class `graph_id` that pins `search_path=public`:
 

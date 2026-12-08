@@ -88,8 +88,9 @@ class CreateReportRequest(BaseModel):
     ...,
     description=(
       "Mapping structure that rolls up the tenant's chart of accounts "
-      "to the taxonomy's reporting concepts. Created via "
-      "`create-mapping-association` / `auto-map-elements`."
+      "to the taxonomy's reporting concepts. Its associations are created "
+      "one at a time with `create-mapping-association`, or in bulk in the "
+      "background by the `auto-map-elements` operation (REST)."
     ),
   )
   period_start: date = Field(

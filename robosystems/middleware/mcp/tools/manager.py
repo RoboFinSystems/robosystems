@@ -67,6 +67,16 @@ SUBGRAPH_SCHEMA_TOOLS = (
   "drop-subgraph-table",
 )
 
+# Served on a subgraph only: a main graph is written through its own tools.
+SUBGRAPH_WRITE_TOOL_NAMES = frozenset(
+  {
+    "write-graph-cypher",
+    *SUBGRAPH_SCHEMA_TOOLS,
+    "create-subgraph-import",
+    "run-subgraph-import",
+  }
+)
+
 SUBGRAPH_TOOL_PROFILE = frozenset(
   {
     # Schema DDL — the point of a subgraph
@@ -109,14 +119,9 @@ ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS = frozenset(
     # tools. Free-form GraphQL stays on the per-graph and universal routes.
     "query-graphql",
     "get-graphql-schema",
-    # Subgraph-only; a chat user cannot add a subgraph connector mid-conversation.
-    "write-graph-cypher",
-    "create-subgraph-node-table",
-    "create-subgraph-relationship-table",
-    "alter-subgraph-table",
-    "drop-subgraph-table",
-    "create-subgraph-import",
-    "run-subgraph-import",
+    # Subgraph-only. A main graph does not serve them and the route reaches
+    # no subgraph (consent refuses one); listed as a backstop all the same.
+    *SUBGRAPH_WRITE_TOOL_NAMES,
     # Workspace administration — a new subgraph needs its own connector.
     "create-subgraph",
     "delete-subgraph",
@@ -204,8 +209,12 @@ _FILED_TEXT_ONLY = (
   "repository (SEC) holds; a ledger's report reads through disclosures and "
   "information-block."
 )
-_READ_ONLY_OR_SHARED = (
-  "tool is not available on this read-only or shared-repository graph."
+_NO_LEDGER_CONNECTION = (
+  "tool is not available. It acts on a ledger's connection, and this graph is "
+  "read-only, a shared repository, or has no roboledger schema extension."
+)
+_SUBGRAPH_ONLY = (
+  "tool is not available. It writes to a subgraph, and this graph is not one."
 )
 _NEEDS_WRITABLE_LEDGER = (
   "requires a writable roboledger graph "
@@ -289,6 +298,24 @@ class GraphMCPTools:
 
     self.validator = GraphQueryValidator()
 
+    # What a tool's text may name depends on the graph: a shared repository,
+    # a tenant ledger, a graph holding received reports. The flags below are
+    # passed to the tools whose descriptions vary with them.
+    shared_repo = self._is_shared_repository()
+    tenant_ledger = (
+      self._has_extension("roboledger")
+      and env.ROBOLEDGER_ENABLED
+      and not shared_repo
+      and not self._is_subgraph()
+    )
+    receives_reports = (
+      self._has_extension("roboinvestor")
+      and env.ROBOINVESTOR_ENABLED
+      and not shared_repo
+      and not self._is_subgraph()
+      and not read_only
+    )
+
     # Layer 1: core
     self.cypher_tool = CypherTool(
       graph_client, schema_extensions=self.schema_extensions
@@ -296,12 +323,20 @@ class GraphMCPTools:
     self.schema_tool = SchemaTool(graph_client)
 
     # Layer 1: GraphQL. MCP_GRAPHQL_ENABLED is a runtime kill switch checked
-    # at dispatch. Not on shared repos: they have no extensions OLTP schema,
-    # so introspection answers but every real query errors.
+    # at dispatch. Only where an extension's fields resolve: a shared repo has
+    # no extensions OLTP schema, and on a graph with neither extension every
+    # field but the `hello` probe is refused.
     self.graphql_schema_tool: GraphqlSchemaTool | None = None
     self.graphql_query_tool: GraphqlQueryTool | None = None
-    if env.EXTENSIONS_GRAPHQL_ENABLED and not self._is_shared_repository():
-      self.graphql_schema_tool = GraphqlSchemaTool(graph_client)
+    graphql_domains = self._graphql_domains()
+    if (
+      env.EXTENSIONS_GRAPHQL_ENABLED
+      and graphql_domains
+      and not self._is_shared_repository()
+    ):
+      self.graphql_schema_tool = GraphqlSchemaTool(
+        graph_client, schema_extensions=graphql_domains
+      )
       self.graphql_query_tool = GraphqlQueryTool(
         graph_client, schema_extensions=self.schema_extensions
       )
@@ -332,14 +367,18 @@ class GraphMCPTools:
 
       # Graph-backed: shared repos and materialized tenants alike.
       self.financial_statement_analysis_tool = FinancialStatementAnalysisTool(
-        graph_client
+        graph_client, shared_repo=shared_repo
       )
       # xbrlkit over the report held whole (the published filing on a shared
       # repo, the ledger's report on a tenant); the graph is not in the path.
       from .disclosure_tools import DisclosuresTool, InformationBlockTool
 
-      self.disclosures_tool = DisclosuresTool(graph_client)
-      self.information_block_tool = InformationBlockTool(graph_client)
+      self.disclosures_tool = DisclosuresTool(
+        graph_client, shared_repo=shared_repo, ledger=tenant_ledger
+      )
+      self.information_block_tool = InformationBlockTool(
+        graph_client, shared_repo=shared_repo, ledger=tenant_ledger
+      )
       # xbrlkit's text tools over the filing as filed. Shared repositories
       # only: a ledger files no document, and its sections are the pair above.
       if self._is_shared_repository():
@@ -375,11 +414,13 @@ class GraphMCPTools:
         self.delete_subgraph_tool = DeleteSubgraphTool(graph_client)
         self.create_backup_tool = CreateBackupTool(graph_client)
 
+    # Subgraphs only: a main graph is read-only to raw statements, and these
+    # refuse there, so serving them would offer a call that cannot succeed.
     self.write_cypher_tool = None
     self.schema_tools: dict[str, Any] = {}
     self.create_subgraph_import_tool = None
     self.run_subgraph_import_tool = None
-    if env.MCP_SUBGRAPH_OPS_ENABLED and not read_only:
+    if env.MCP_SUBGRAPH_OPS_ENABLED and not read_only and self._is_tenant_subgraph():
       self.write_cypher_tool = WriteCypherTool(graph_client)
       self.schema_tools = {
         tool.get_tool_definition()["name"]: tool
@@ -397,7 +438,9 @@ class GraphMCPTools:
     if env.FACT_GRID_ENABLED:
       from .fact_grid_tool import BuildFactGridTool
 
-      self.build_fact_grid_tool = BuildFactGridTool(graph_client)
+      self.build_fact_grid_tool = BuildFactGridTool(
+        graph_client, shared_repo=shared_repo
+      )
 
     # Layer 2: materialization. User entity graphs only: shared repos use
     # their own pipeline and don't track staleness.
@@ -413,14 +456,18 @@ class GraphMCPTools:
       if not read_only:
         self.materialize_tool = MaterializeTool(graph_client)
 
+    # A ledger's connections: a write policy belongs to the connection that
+    # keeps an entity's books, and a pull sync fills a ledger. Another graph's
+    # connections are pushed to (a sync answers `no_op`), so neither applies.
+    # Not on subgraphs: connections belong to the parent.
+    # Gated like the ledger's other tools, plus writable.
+    keeps_ledger_connections = tenant_ledger and not read_only
     self.set_write_policy_tool = None
-    if not read_only and not self._is_shared_repository():
+    if keeps_ledger_connections:
       self.set_write_policy_tool = SetWritePolicyTool(graph_client)
 
-    # Not roboledger-gated, matching the REST sync endpoint. Not on
-    # subgraphs: connections belong to the parent.
     self.sync_connection_tool = None
-    if not read_only and not self._is_shared_repository() and not self._is_subgraph():
+    if keeps_ledger_connections:
       self.sync_connection_tool = SyncConnectionTool(graph_client)
 
     # Layer 2: period workflow and fiscal calendar
@@ -458,7 +505,7 @@ class GraphMCPTools:
       self.get_fiscal_calendar_tool = GetFiscalCalendarTool(graph_client)
       from .report_tools import GetReportBundleTool
 
-      self.get_report_bundle_tool = GetReportBundleTool(graph_client)
+      self.get_report_bundle_tool = GetReportBundleTool(graph_client, ledger=True)
       if not read_only:
         self.initialize_fiscal_calendar_tool = InitializeFiscalCalendarTool(
           graph_client
@@ -581,13 +628,15 @@ class GraphMCPTools:
           GetTrialBalanceTool(graph_client),
           GetMappedTrialBalanceTool(graph_client),
           ListReconciliationsTool(graph_client),
-          SearchLibraryElementsTool(graph_client),
+          SearchLibraryElementsTool(
+            graph_client, ledger=True, receives_reports=receives_reports
+          ),
           GetAccountRegisterTool(graph_client),
           ListFlowCandidatesTool(graph_client),
           GetClassificationStatsTool(graph_client),
           ListDischargeCandidatesTool(graph_client),
           ListBankAccountsTool(graph_client),
-          ListReportsTool(graph_client),
+          ListReportsTool(graph_client, ledger=True),
           ListReportSharesTool(graph_client),
           ListElementArcsTool(graph_client),
           ListEntitiesTool(graph_client),
@@ -629,8 +678,12 @@ class GraphMCPTools:
     if env.SEMANTIC_SEARCH_ENABLED:
       from .search_tools import GetDocumentSectionTool, SearchDocumentsTool
 
-      self.search_documents_tool = SearchDocumentsTool(graph_client)
-      self.get_document_section_tool = GetDocumentSectionTool(graph_client)
+      self.search_documents_tool = SearchDocumentsTool(
+        graph_client, shared_repo=shared_repo
+      )
+      self.get_document_section_tool = GetDocumentSectionTool(
+        graph_client, shared_repo=shared_repo
+      )
 
     # Semantic memory (LanceDB)
     self.semantic_remember_tool = None
@@ -678,16 +731,26 @@ class GraphMCPTools:
         UpdateDocumentTool,
       )
 
-      self.get_document_tool = GetDocumentTool(graph_client)
+      # Evidence for a ledger's events is written only where it is writable.
+      ledger_evidence = tenant_ledger and not read_only
+      self.get_document_tool = GetDocumentTool(graph_client, ledger=tenant_ledger)
       self.list_documents_tool = ListDocumentsTool(graph_client)
-      self.read_document_file_tool = ReadDocumentFileTool(graph_client)
+      self.read_document_file_tool = ReadDocumentFileTool(
+        graph_client, ledger=ledger_evidence
+      )
 
       if not read_only:
-        self.create_document_tool = CreateDocumentTool(graph_client)
+        self.create_document_tool = CreateDocumentTool(
+          graph_client, ledger=tenant_ledger
+        )
         self.update_document_tool = UpdateDocumentTool(graph_client)
         self.delete_document_tool = DeleteDocumentTool(graph_client)
-        self.create_document_upload_tool = CreateDocumentUploadTool(graph_client)
-        self.complete_document_upload_tool = CompleteDocumentUploadTool(graph_client)
+        self.create_document_upload_tool = CreateDocumentUploadTool(
+          graph_client, ledger=ledger_evidence
+        )
+        self.complete_document_upload_tool = CompleteDocumentUploadTool(
+          graph_client, ledger=ledger_evidence
+        )
 
     # Hand-written: needs both the platform and the tenant extensions session,
     # which the registrar runner doesn't pass.
@@ -723,16 +786,18 @@ class GraphMCPTools:
 
       self.disclosures_tool = DisclosuresTool(graph_client)
       self.information_block_tool = InformationBlockTool(graph_client)
-      self.get_report_bundle_tool = GetReportBundleTool(graph_client)
+      self.get_report_bundle_tool = GetReportBundleTool(graph_client, ledger=False)
       self._typed_read_tools = {
         tool.get_tool_definition()["name"]: tool
         for tool in (
-          SearchLibraryElementsTool(graph_client),
-          ListReportsTool(graph_client),
+          SearchLibraryElementsTool(
+            graph_client, ledger=False, receives_reports=receives_reports
+          ),
+          ListReportsTool(graph_client, ledger=False),
         )
       }
       if not read_only:
-        self.delete_report_tool = DeleteReportTool(graph_client)
+        self.delete_report_tool = DeleteReportTool(graph_client, ledger=False)
 
     self._cache_hits = 0
     self._cache_misses = 0
@@ -1007,6 +1072,13 @@ class GraphMCPTools:
       tools.append(self.read_text_tool.get_tool_definition())
     return tools
 
+  def _subgraph_write_unavailable_reason(self) -> str:
+    """Why a subgraph write tool is absent when the graph is not a writable
+    subgraph; empty when only the feature flag withholds it."""
+    if self.read_only or self._is_tenant_subgraph():
+      return ""
+    return _SUBGRAPH_ONLY
+
   def _tool_unavailable_reason(self, tool_name: str, feature_flag: str) -> str:
     if self.read_only:
       return f"{tool_name} is not available on this read-only graph."
@@ -1064,7 +1136,26 @@ class GraphMCPTools:
     if self._is_tenant_subgraph():
       tools = [t for t in tools if t.get("name") in SUBGRAPH_TOOL_PROFILE]
 
+    if self.read_only:
+      tools = self._without_write_references(tools)
+
     return tools
+
+  @staticmethod
+  def _without_write_references(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """A read-only connection serves a writable graph's reads, whose text
+    points at its writes; drop the list items that do."""
+    from .annotations import WRITE_TOOL_HINTS
+    from .unserved_references import drop_unserved_references
+
+    served = {t.get("name") for t in tools}
+    unserved = frozenset(name for name in WRITE_TOOL_HINTS if name not in served)
+    return [
+      {**t, "description": drop_unserved_references(t["description"], unserved)}
+      if isinstance(t.get("description"), str)
+      else t
+      for t in tools
+    ]
 
   def _get_document_tool_definitions(self) -> list[dict[str, Any]]:
     tools = []
@@ -1179,6 +1270,7 @@ class GraphMCPTools:
     subgraph_ops = "MCP_SUBGRAPH_OPS_ENABLED"
     memory = "MCP_SEMANTIC_MEMORY_ENABLED"
     search = "SEMANTIC_SEARCH_ENABLED"
+    subgraph_write = self._subgraph_write_unavailable_reason()
     return {
       # Always built; the reason is there so the row reads like the rest.
       "read-graph-cypher": _Route(self.cypher_tool, "tool is not available."),
@@ -1213,13 +1305,17 @@ class GraphMCPTools:
         "tool is not available. Set MCP_WORKSPACE_ENABLED=true to enable this feature.",
       ),
       "create-backup": _Route(self.create_backup_tool, flag=workspace),
-      "set-write-policy": _Route(self.set_write_policy_tool, _READ_ONLY_OR_SHARED),
-      "sync-connection": _Route(self.sync_connection_tool, _READ_ONLY_OR_SHARED),
-      "write-graph-cypher": _Route(self.write_cypher_tool, flag=subgraph_ops),
-      "create-subgraph-import": _Route(
-        self.create_subgraph_import_tool, flag=subgraph_ops
+      "set-write-policy": _Route(self.set_write_policy_tool, _NO_LEDGER_CONNECTION),
+      "sync-connection": _Route(self.sync_connection_tool, _NO_LEDGER_CONNECTION),
+      "write-graph-cypher": _Route(
+        self.write_cypher_tool, subgraph_write, flag=subgraph_ops
       ),
-      "run-subgraph-import": _Route(self.run_subgraph_import_tool, flag=subgraph_ops),
+      "create-subgraph-import": _Route(
+        self.create_subgraph_import_tool, subgraph_write, flag=subgraph_ops
+      ),
+      "run-subgraph-import": _Route(
+        self.run_subgraph_import_tool, subgraph_write, flag=subgraph_ops
+      ),
       "remember": _Route(self.semantic_remember_tool, flag=memory),
       "recall": _Route(self.semantic_recall_tool, flag=memory),
       "update-memory": _Route(self.semantic_update_memory_tool, flag=memory),
@@ -1298,6 +1394,16 @@ class GraphMCPTools:
       "schema": result,
     }
 
+  def _graphql_domains(self) -> tuple[str, ...]:
+    """The extensions whose GraphQL fields this graph answers."""
+    enabled = {
+      "roboledger": env.ROBOLEDGER_ENABLED,
+      "roboinvestor": env.ROBOINVESTOR_ENABLED,
+    }
+    return tuple(
+      domain for domain, on in enabled.items() if on and self._has_extension(domain)
+    )
+
   async def _run_graphql_tool(self, name: str, arguments: dict[str, Any]) -> Any:
     tool = (
       self.graphql_schema_tool
@@ -1305,9 +1411,19 @@ class GraphMCPTools:
       else self.graphql_query_tool
     )
     if tool is None:
+      if not env.EXTENSIONS_GRAPHQL_ENABLED:
+        raise ValueError(
+          f"{name} is not available. "
+          "Set EXTENSIONS_GRAPHQL_ENABLED=true to enable this feature."
+        )
+      why = (
+        "a shared repository has no extensions data"
+        if self._is_shared_repository()
+        else "this graph has neither the roboledger nor the roboinvestor "
+        "extension its fields read"
+      )
       raise ValueError(
-        f"{name} is not available. "
-        "Set EXTENSIONS_GRAPHQL_ENABLED=true to enable this feature."
+        f"{name} is not available: {why}. Read the graph with read-graph-cypher."
       )
     if not env.MCP_GRAPHQL_ENABLED:
       raise ValueError(
@@ -1320,7 +1436,12 @@ class GraphMCPTools:
   ) -> Any:
     tool = self.schema_tools.get(name)
     if tool is None:
-      raise ValueError(self._tool_unavailable_reason(name, "MCP_SUBGRAPH_OPS_ENABLED"))
+      why = self._subgraph_write_unavailable_reason()
+      raise ValueError(
+        f"{name} {why}"
+        if why
+        else self._tool_unavailable_reason(name, "MCP_SUBGRAPH_OPS_ENABLED")
+      )
     result = await tool.execute(arguments)
     if isinstance(result, dict) and result.get("success"):
       self.clear_schema_cache()
@@ -1371,16 +1492,22 @@ class GraphMCPTools:
     # A client with a stale tool list can still call a tool this graph no
     # longer advertises; answer it instead of failing in the OLTP validator.
     if self._is_tenant_subgraph() and name not in SUBGRAPH_TOOL_PROFILE:
+      from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
+
+      subgraph = parse_subgraph_id(self.client.graph_id)
+      parent = f" `{subgraph.parent_graph_id}`" if subgraph else ""
       result = {
         "error": "not_applicable_on_subgraph",
         "message": (
-          f"'{name}' is not available on a subgraph. Subgraphs are graph "
-          f"databases — schema and Cypher — with no ledger tables, "
-          f"connections, or materialization of their own. Run this against "
-          f"the parent graph."
+          f"'{name}' is not served on this subgraph, which serves its own "
+          f"schema and Cypher tools (`available_tools`). Run it on the parent "
+          f"graph{parent}."
         ),
         "graph_id": self.client.graph_id,
-        "available_tools": sorted(SUBGRAPH_TOOL_PROFILE),
+        # What this subgraph lists, and the handler's own `get-graph-info`.
+        "available_tools": sorted(
+          {t["name"] for t in self.get_tool_definitions_as_dict()} | {"get-graph-info"}
+        ),
       }
       return result if return_raw else json.dumps(result, indent=2)
 
@@ -1528,7 +1655,8 @@ class GraphMCPTools:
         enhanced_msg += "\n\n🔧 Query Syntax Help:"
         enhanced_msg += "\n- Check node labels exist: Use get-graph-schema first"
         enhanced_msg += (
-          "\n- Property access: n.property_name (use keys(n) to discover properties)"
+          "\n- Property access: n.property_name (CALL table_info('Label') lists "
+          "a table's properties)"
         )
         enhanced_msg += "\n- Ensure proper Cypher syntax for graph database"
 

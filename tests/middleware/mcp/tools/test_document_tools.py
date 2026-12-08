@@ -131,6 +131,30 @@ class TestCreateDocumentTool:
     assert result["error"] == "invalid_input"
 
 
+class TestDocumentToolWording:
+  def test_create_document_is_neutral_without_a_ledger(self, mock_graph_client):
+    description = CreateDocumentTool(mock_graph_client).get_tool_definition()[
+      "description"
+    ]
+    assert "accounting" not in description
+    assert "depreciation" not in description
+
+  def test_create_document_names_accounting_policies_on_a_ledger(
+    self, mock_graph_client
+  ):
+    description = CreateDocumentTool(
+      mock_graph_client, ledger=True
+    ).get_tool_definition()["description"]
+    assert "accounting policies" in description
+
+  def test_list_documents_says_search_is_keyword_by_default(self, mock_graph_client):
+    description = ListDocumentsTool(mock_graph_client).get_tool_definition()[
+      "description"
+    ]
+    assert "hybrid search (BM25 + KNN)" not in description
+    assert "`semantic=true`" in description
+
+
 class TestUpdateDocumentTool:
   def test_tool_definition(self, mock_graph_client):
     tool = UpdateDocumentTool(mock_graph_client)

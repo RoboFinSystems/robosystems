@@ -133,6 +133,28 @@ class TestExtensionGate:
       for e in result.errors
     )
 
+  @pytest.mark.parametrize(
+    "query",
+    [
+      "{ libraryTaxonomies { __typename } }",
+      "{ libraryElements(limit: 1) { __typename } }",
+    ],
+  )
+  def test_library_reads_need_an_extension_off_the_library_graph(self, query) -> None:
+    """A tenant's library rows live in its extensions schema; a graph with
+    neither extension has none, so the read is refused cleanly instead of
+    failing deep in the database."""
+    with patch(
+      "robosystems.db.extensions.extensions_session",
+      side_effect=AssertionError("no session for a graph without an extension"),
+    ):
+      result = schema.execute_sync(query, context_value=_ctx(schema_extensions=()))
+    assert result.errors is not None
+    assert all(
+      (e.extensions or {}).get("code") == "EXTENSION_NOT_PROVISIONED"
+      for e in result.errors
+    )
+
   def test_hello_probe_still_works_without_extension(self) -> None:
     """The liveness probe must stay reachable even on graphs without
     extensions — it never calls `require_extension`."""

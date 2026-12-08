@@ -18,6 +18,7 @@ from robosystems.middleware.mcp.tools.constants import (
   LEDGER_AMOUNT_GUIDANCE,
   LEDGER_STATUS_GUIDANCE,
   MATERIALIZED_GRAPH_GUIDANCE,
+  MATERIALIZED_POSITIONS_GUIDANCE,
 )
 from robosystems.middleware.mcp.tools.cypher_tool import (
   CypherTool,
@@ -155,6 +156,48 @@ class TestLedgerAmountGuidance:
     assert LEDGER_AMOUNT_GUIDANCE not in description
 
 
+class TestFactAggregationGuidance:
+  """How Facts combine depends on their fact set: a concept on several
+  statements is several report Facts with one value, taken once; two
+  schedules booking to one account are two amounts, summed."""
+
+  def test_facts_are_aggregated_distinct_or_anchored(self):
+    assert "always safe to aggregate" not in LEDGER_STATUS_GUIDANCE
+    assert "`DISTINCT`" in LEDGER_STATUS_GUIDANCE
+    assert "FactSet" in LEDGER_STATUS_GUIDANCE
+
+  def test_report_and_schedule_sets_combine_differently(self):
+    assert "factset_type" in LEDGER_STATUS_GUIDANCE
+    assert "`schedule`" in LEDGER_STATUS_GUIDANCE
+    assert "Sum them" in LEDGER_STATUS_GUIDANCE
+
+  def test_a_balance_points_at_the_trial_balance(self):
+    assert "`get-trial-balance`" in LEDGER_STATUS_GUIDANCE
+
+  def test_the_fact_node_says_the_same(self):
+    from robosystems.schemas.extensions.roboledger import REPORTING_NODES
+
+    fact = next(n for n in REPORTING_NODES if n.name == "Fact")
+    assert "schedule" in fact.description
+    assert "once" in fact.description
+
+
+class TestPropertyDiscoveryExample:
+  """On LadybugDB `keys(n)` over an unlabeled match is the union of every
+  node table's columns, so the example reads the catalog instead."""
+
+  @pytest.mark.parametrize(
+    "graph_id", ["kg1a0b7042ceafb8156215", "kg1a0b7042ceafb8156215_memory"]
+  )
+  def test_properties_come_from_the_table_catalog(self, graph_id):
+    description = CypherTool(
+      SimpleNamespace(graph_id=graph_id), schema_extensions=()
+    ).get_tool_definition()["description"]
+    assert "MATCH (n) RETURN label(n) AS label, keys(n)" not in description
+    assert "CALL show_tables()" in description
+    assert "CALL table_info(" in description
+
+
 class TestInvestorAmountGuidance:
   """The graph's Position amounts are dollars; the investor API returns the
   same field names in cents, so the unit is stated where Cypher is written."""
@@ -198,12 +241,28 @@ class TestMaterializedGraphGuidance:
     return tool.get_tool_definition()["description"]
 
   @pytest.mark.parametrize(
-    "extensions", [("roboledger",), ("roboinvestor",), ("roboledger", "roboinvestor")]
+    "extensions", [("roboledger",), ("roboledger", "roboinvestor")]
   )
   def test_tenant_ledger_graph_states_it(self, extensions):
     assert MATERIALIZED_GRAPH_GUIDANCE in self._description(
       "kg1a0b70352e2fdcc071f1", extensions
     )
+
+  def test_an_investor_graph_states_the_lag_without_ledger_tools(self):
+    """The ledger note routes to ledger reads an investor graph does not serve."""
+    description = self._description("kg1a0b70352e2fdcc071f1", ("roboinvestor",))
+    assert MATERIALIZED_GRAPH_GUIDANCE not in description
+    assert MATERIALIZED_POSITIONS_GUIDANCE in description
+
+  def test_a_subgraph_carries_no_ledger_guidance(self):
+    """A subgraph is written directly and serves no ledger tool."""
+    description = self._description("kg1a0b70352e2fdcc071f1_ws", ("roboledger",))
+    assert MATERIALIZED_GRAPH_GUIDANCE not in description
+    assert LEDGER_AMOUNT_GUIDANCE not in description
+    assert "`get-example-queries`" in description
+
+  def test_example_queries_named_only_with_the_ledger_extension(self):
+    assert "get-example-queries" not in self._description("kg1a0b70352e2fdcc071f1", ())
 
   def test_it_precedes_the_query_guidance(self):
     description = self._description("kg1a0b70352e2fdcc071f1", ("roboledger",))

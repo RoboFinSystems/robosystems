@@ -646,31 +646,66 @@ def _brief(element: Any) -> dict[str, Any]:
 class SearchLibraryElementsTool:
   """Reporting concepts and accounts found by a phrase or a qname."""
 
-  def __init__(self, graph_client):
+  def __init__(
+    self, graph_client, *, ledger: bool = True, receives_reports: bool = False
+  ):
     self.client = graph_client
+    # What the graph does with a concept: a ledger maps accounts to it; a
+    # graph that receives reports names their lines with it.
+    self.ledger = ledger
+    self.receives_reports = receives_reports
 
   def get_tool_definition(self) -> dict[str, Any]:
+    when: list[str] = []
+    whole_library = (
+      "- whole_library (optional, default false): search every concept the "
+      "reporting library has, not only the ones this graph already holds."
+    )
+    related: list[str] = []
+    if self.ledger:
+      when += [
+        "- Turning a qname (`rs-gaap:ProceedsFromIssuanceOfLongTermDebt`) or a "
+        'phrase ("deferred revenue") into an element id for a mapping, a flow or '
+        "a schedule",
+        "- Checking which reporting concept an idea is called before mapping to it",
+      ]
+      related += [
+        "- suggest-mapping — ranked concepts for one account",
+        "- list-element-arcs — what an element maps to",
+      ]
+    if self.receives_reports:
+      when.append(
+        "- Naming each line of a report being received with a library concept"
+      )
+      whole_library += (
+        " Use it to name a line of a report being received with `ingest-report`"
+      )
+      related.append("- ingest-report — load the received report these concepts name")
+    when.append(
+      "- Reading what a concept means (its documentation, balance type and "
+      "period type) before querying facts or report lines that use it"
+    )
+    if self.ledger:
+      whole_library += (
+        "; a" if self.receives_reports else " A"
+      ) + " mapping or a schedule needs a concept this graph holds"
+    related_text = "\n\n**RELATED TOOLS:**\n" + "\n".join(related) if related else ""
     return {
       "name": "search-library-elements",
-      "description": """Find taxonomy elements by a phrase or a qname: reporting concepts (rs-gaap and the other standards) and this graph's own accounts, matched against qname, name and label.
+      "description": f"""Find taxonomy elements by a phrase or a qname: reporting concepts (rs-gaap and the other standards) and this graph's own accounts, matched against qname, name and label.
 
 **WHEN TO USE:**
-- Turning a qname (`rs-gaap:ProceedsFromIssuanceOfLongTermDebt`) or a phrase ("deferred revenue") into an element id for a mapping, a flow or a schedule
-- Checking which reporting concept an idea is called before mapping to it
+{chr(10).join(when)}
 
 **PARAMETERS:**
 - query (required): one or more words; each must appear in the qname, name or label text
 - source (optional): one standard only, e.g. `rs-gaap`
-- whole_library (optional, default false): search every concept the reporting library has, not only the ones this graph already holds. Use it to name a line of a report being received with `ingest-report`; a mapping or a schedule needs a concept this graph holds
+{whole_library}
 - brief (optional, default false): return one short row per concept (`id`, `qname`, `label`, `balance_type`, `period_type`, `trait`, `is_abstract`) without documentation and references. Use it when choosing among many candidates
 - limit (optional, default 50, 1 to 500)
 
 **RETURNS:**
-`elements`, closest name first (the exact name, then names that start with the query, then names that contain it, shorter names first): each with `id`, `qname`, `namespace`, `name`, `trait`, `balance_type`, `period_type`, `is_abstract`, `is_monetary`, `element_type`, `source`, `taxonomy_id`, `parent_id`, `labels` and `references`; with `brief`, the short row.
-
-**RELATED TOOLS:**
-- suggest-mapping — ranked concepts for one account
-- list-element-arcs — what an element maps to""",
+`elements`, closest name first (the exact name, then names that start with the query, then names that contain it, shorter names first): each with `id`, `qname`, `namespace`, `name`, `trait`, `balance_type`, `period_type`, `is_abstract`, `is_monetary`, `element_type`, `source`, `taxonomy_id`, `parent_id`, `labels` and `references`; with `brief`, the short row.{related_text}""",
       "inputSchema": {
         "type": "object",
         "properties": {

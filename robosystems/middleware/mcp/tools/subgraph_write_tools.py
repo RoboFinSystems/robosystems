@@ -33,9 +33,9 @@ def _validate_subgraph_context(graph_id: str) -> dict[str, Any] | None:
     return {
       "error": "subgraph_required",
       "message": "This tool only works on subgraphs, not the parent graph. "
-      "Use create-subgraph to create a subgraph first, "
-      "then connect to that subgraph's own MCP endpoint "
-      "(list-subgraphs returns each connector_url).",
+      "Use create-subgraph to create a subgraph first, then run this tool on "
+      "it: connect its connector_url (list-subgraphs returns it), or on a "
+      "connection that serves many graphs, pass its id as `graph`.",
     }
 
   if _get_is_shared_repository_or_subgraph()(graph_id):

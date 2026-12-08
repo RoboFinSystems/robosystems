@@ -28,13 +28,118 @@ from robosystems.operations.roboledger.views import (
 class BuildFactGridTool:
   """Build multidimensional fact grid from graph data."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, shared_repo: bool = False):
     self.client = graph_client
+    # The text and the filters differ: a shared repository holds thousands of
+    # filers' reports; a tenant graph holds its own entities' facts.
+    self.shared_repo = shared_repo
 
   def get_tool_definition(self) -> dict[str, Any]:
+    shared = self.shared_repo
+    if shared:
+      differs = """**HOW IT DIFFERS FROM financial-statement-analysis:**
+- financial-statement-analysis returns ALL line items for a standard statement of one filing
+- build-fact-grid returns SPECIFIC elements you choose, across any combination of periods and entities"""
+      element_hint = "Use resolve-element to find qnames."
+      canonical = "- canonical_concepts: Cross-filer concept ids (e.g., 'revenue'), set on standard us-gaap and ifrs-full elements only. A filer that reports the line under its own extension is missing, and a filer can report two of a concept's elements (a total and a line), so return the qname with each value.\n"
+      filters = """- entity/entities: Filter by ticker, CIK, or name. Use 'entities' array for multi-company.
+- period_type: 'annual', 'quarterly', or 'instant'. Important for duration elements (revenue, net income).
+- form: SEC filing type ('10-K', '10-Q')
+- fiscal_year/fiscal_period: Filter by report fiscal context"""
+      stamped = ""
+      notes = """entity or entities is REQUIRED: this graph hosts thousands of filers, so an unscoped query returns an arbitrary slice of arbitrary companies.
+For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types. Companies may tag the same concept differently: for a cross-company comparison, run resolve-element per company (with its ticker), check the labels, and pass each company's qnames as elements."""
+    else:
+      differs = """**HOW IT DIFFERS FROM financial-statement-analysis / live-financial-statement:**
+- financial-statement-analysis returns ALL line items of one report from the graph-backed XBRL hypercube
+- live-financial-statement returns ALL line items for a standard statement from the live ledger
+- build-fact-grid returns SPECIFIC elements you choose, across any combination of periods and entities"""
+      element_hint = "Use search-library-elements to find a concept's qname."
+      canonical = ""
+      filters = """- entity/entities: Filter by entity id, ticker, or name. Optional: without it a ledger returns its own entities' facts.
+- period_type: 'annual', 'quarterly', or 'instant'. Important for duration elements (revenue, net income)."""
+      stamped = "\n- A value a period's close stamped carries `presentation: 'as_closed'` and `stamped_at`: the month as it closed, which a live read of the books (live-financial-statement) can differ from once a mapping was reclassified after the close"
+      notes = """Without entity or entities a ledger returns its own entities' facts, the group parent and its subsidiaries, each row naming its entity. A company whose report the graph received (an issuer, or the sender of a shared report) is returned only when named in entity or entities.
+Select by `elements` with `periods` or `period_type`. For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types."""
+
+    properties: dict[str, Any] = {
+      "elements": {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "Element qnames to include in the grid (e.g., 'us-gaap:Assets', 'us-gaap:Revenues')."
+        + (" Can be combined with canonical_concepts." if shared else ""),
+      },
+    }
+    if shared:
+      properties["canonical_concepts"] = {
+        "type": "array",
+        "items": {"type": "string"},
+        "description": "Canonical concept names (e.g., 'revenue', 'net_income', 'total_assets'). Set on standard us-gaap and ifrs-full elements only, so a filer that reports the line under its own extension is missing. Can be combined with elements.",
+      }
+    properties["periods"] = {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Period end dates (YYYY-MM-DD format) or quarters (YYYY-QN)",
+    }
+    properties["entity"] = {
+      "type": "string",
+      "description": (
+        "Filter by entity ticker (e.g., 'NVDA'), CIK, or name. Matches against Entity ticker, cik, and name properties."
+        if shared
+        else "Filter by entity id, ticker, or name."
+      ),
+    }
+    properties["entities"] = {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Filter by multiple entities (e.g., ['NVDA', 'AAPL']). Use instead of 'entity' for multi-company comparisons.",
+    }
+    if shared:
+      properties["form"] = {
+        "type": "string",
+        "description": "Filter by SEC filing form type (e.g., '10-K', '10-Q')",
+      }
+      properties["fiscal_year"] = {
+        "type": "integer",
+        "description": "Filter by fiscal year (e.g., 2024). Uses Report.fiscal_year_focus.",
+      }
+      properties["fiscal_period"] = {
+        "type": "string",
+        "description": "Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Uses Report.fiscal_period_focus.",
+      }
+    properties.update(
+      {
+        "period_type": {
+          "type": "string",
+          "description": "Filter by period type: 'annual' (duration facts only), 'quarterly' (duration facts only), 'instant' (point-in-time facts). Default depends on statement type.",
+          "enum": ["annual", "quarterly", "instant"],
+        },
+        "rows": {
+          "type": "array",
+          "description": "Optional aspect scoping, e.g. [{'type': 'period', 'selected_members': ['2024-12-31']}]",
+          "default": [],
+        },
+        "columns": {
+          "type": "array",
+          "description": "Optional aspect scoping; same shape as 'rows'. Rows/columns are naming conventions only — both filter.",
+          "default": [],
+        },
+        "include_summary": {
+          "type": "boolean",
+          "description": "Include per-element statistics: count, min, max for every element; total and average for duration elements only (instants omit them — a balance summed across periods is not a balance). Where windows share an end date, only the narrowest counts. An element reported in more than one unit has no summary.",
+          "default": False,
+        },
+        "limit": {
+          "type": "integer",
+          "description": f"Maximum facts to return (default {DEFAULT_FACT_LIMIT}, max {MAX_FACT_LIMIT}). Applied after dedup and sort, so truncation keeps the most recent periods.",
+          "default": DEFAULT_FACT_LIMIT,
+        },
+      }
+    )
+
     return {
       "name": "build-fact-grid",
-      "description": """Construct multidimensional fact grid from graph data. Retrieves facts based on elements, periods, and optional dimensions. Returns structured data with element names, values, and periods. Use include_summary=true to add per-element statistics: count, min, max for every element, plus total and average for duration elements only — a balance summed or averaged across periods is not a balance, so instants (e.g. total_assets) omit both.
+      "description": f"""Construct multidimensional fact grid from graph data. Retrieves facts based on elements, periods, and optional dimensions. Returns structured data with element names, values, and periods. Use include_summary=true to add per-element statistics: count, min, max for every element, plus total and average for duration elements only — a balance summed or averaged across periods is not a balance, so instants (e.g. total_assets) omit both. Where facts share an end date (a quarter and the year to date ending the same day), the summary counts only the narrowest window, so a quarter is never added into its own year-to-date figure; the facts themselves keep every window.
 
 **WHEN TO USE:**
 - When the user asks to compare specific financial metrics across periods or companies
@@ -42,97 +147,25 @@ class BuildFactGridTool:
 - When you need precise control over which elements, periods, and entities to include
 - For ad-hoc financial analysis that doesn't fit a standard statement format
 
-**HOW IT DIFFERS FROM financial-statement-analysis / live-financial-statement:**
-- financial-statement-analysis returns ALL line items for a standard statement from the graph-backed XBRL hypercube (SEC or materialized tenant)
-- live-financial-statement returns ALL line items for a standard statement from the tenant's live OLTP ledger
-- build-fact-grid returns SPECIFIC elements you choose, across any combination of periods and entities
+{differs}
 
 **PARAMETERS:**
-- elements: XBRL qnames (e.g., 'us-gaap:Assets'). Use resolve-element to find qnames.
-- canonical_concepts: Cross-filer concept ids (e.g., 'revenue'), set on standard us-gaap and ifrs-full elements only. A filer that reports the line under its own extension is missing, and a filer can report two of a concept's elements (a total and a line), so return the qname with each value.
-- periods: End dates in YYYY-MM-DD format
-- entity/entities: Filter by ticker, CIK, or name. Use 'entities' array for multi-company.
-- period_type: 'annual', 'quarterly', or 'instant'. Important for duration elements (revenue, net income).
-- form: SEC filing type ('10-K', '10-Q')
-- fiscal_year/fiscal_period: Filter by report fiscal context
+- elements: XBRL qnames (e.g., 'us-gaap:Assets'). {element_hint}
+{canonical}- periods: End dates in YYYY-MM-DD format
+{filters}
 
 **RETURNS:**
 - Deduplicated facts with element qnames, names, values, periods, units, and entity ticker/name — one record per fact, not a pivot table
 - Only consolidated totals (dimensional breakdowns excluded)
 - `truncated: true` when more facts matched than `limit` allowed; the ones returned are the most recent by period
-- A figure a filer reports in two units (its own currency and a US-dollar translation) comes back once per unit, and `units_note` says so — never put two units in one series
-- On a tenant graph, a value a period's close stamped carries `presentation: 'as_closed'` and `stamped_at`: the month as it closed, which a live read of the books (live-financial-statement) can differ from once a mapping was reclassified after the close
+- A figure reported in two units (its own currency and a US-dollar translation) comes back once per unit, and `units_note` says so — never put two units in one series{stamped}
 
 **NOTES:**
-On shared repositories (e.g. SEC) entity or entities is REQUIRED — those graphs host thousands of filers, so an unscoped query returns an arbitrary slice of arbitrary companies. On a tenant graph the filter is optional: without it a ledger returns its own entities' facts, the group parent and its subsidiaries, each row naming its entity. A company whose report the graph received (an issuer, or the sender of a shared report) is returned only when named in entity or entities.
-On a tenant graph select by `elements` with `periods` or `period_type`: `canonical_concepts`, `form`, `fiscal_year` and `fiscal_period` exist only on shared repositories and are refused there rather than answered with nothing.
-For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types. Companies may tag the same concept differently: for a cross-company comparison, run resolve-element per company (with its ticker), check the labels, and pass each company's qnames as elements.
+{notes}
 """,
       "inputSchema": {
         "type": "object",
-        "properties": {
-          "elements": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Element qnames to include in the grid (e.g., 'us-gaap:Assets', 'us-gaap:Revenues'). Can be combined with canonical_concepts.",
-          },
-          "canonical_concepts": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Canonical concept names (e.g., 'revenue', 'net_income', 'total_assets'). Set on standard us-gaap and ifrs-full elements only, so a filer that reports the line under its own extension is missing. Can be combined with elements.",
-          },
-          "periods": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Period end dates (YYYY-MM-DD format) or quarters (YYYY-QN)",
-          },
-          "entity": {
-            "type": "string",
-            "description": "Filter by entity ticker (e.g., 'NVDA'), CIK, or name. Matches against Entity ticker, cik, and name properties; on a tenant graph an entity id matches too.",
-          },
-          "entities": {
-            "type": "array",
-            "items": {"type": "string"},
-            "description": "Filter by multiple entity tickers (e.g., ['NVDA', 'AAPL']). Use instead of 'entity' for multi-company comparisons.",
-          },
-          "form": {
-            "type": "string",
-            "description": "Filter by SEC filing form type (e.g., '10-K', '10-Q')",
-          },
-          "fiscal_year": {
-            "type": "integer",
-            "description": "Filter by fiscal year (e.g., 2024). Uses Report.fiscal_year_focus.",
-          },
-          "fiscal_period": {
-            "type": "string",
-            "description": "Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Uses Report.fiscal_period_focus.",
-          },
-          "period_type": {
-            "type": "string",
-            "description": "Filter by period type: 'annual' (duration facts only), 'quarterly' (duration facts only), 'instant' (point-in-time facts). Default depends on statement type.",
-            "enum": ["annual", "quarterly", "instant"],
-          },
-          "rows": {
-            "type": "array",
-            "description": "Optional aspect scoping, e.g. [{'type': 'period', 'selected_members': ['2024-12-31']}]",
-            "default": [],
-          },
-          "columns": {
-            "type": "array",
-            "description": "Optional aspect scoping; same shape as 'rows'. Rows/columns are naming conventions only — both filter.",
-            "default": [],
-          },
-          "include_summary": {
-            "type": "boolean",
-            "description": "Include per-element statistics: count, min, max for every element; total and average for duration elements only (instants omit them — a balance summed across periods is not a balance). An element reported in more than one unit has no summary.",
-            "default": False,
-          },
-          "limit": {
-            "type": "integer",
-            "description": f"Maximum facts to return (default {DEFAULT_FACT_LIMIT}, max {MAX_FACT_LIMIT}). Applied after dedup and sort, so truncation keeps the most recent periods.",
-            "default": DEFAULT_FACT_LIMIT,
-          },
-        },
+        "properties": properties,
         "required": [],
       },
     }

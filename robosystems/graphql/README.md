@@ -95,7 +95,7 @@ def _build_query_type() -> type:
     return strawberry.type(type("Query", bases, {}))
 ```
 
-**Always-on mixins** — `InformationBlockQuery`, `TaxonomyBlockQuery`, `LibraryQuery`, and the `_BaseQuery` probe — are composed unconditionally. They work on both the library sentinel (`graph_id='library'`) and any tenant graph, because visibility follows the session `search_path`.
+**Always-on mixins** — `InformationBlockQuery`, `TaxonomyBlockQuery`, `LibraryQuery`, and the `_BaseQuery` probe — are composed unconditionally. They work on both the library sentinel (`graph_id='library'`) and any tenant graph with either extension, because visibility follows the session `search_path`; a graph with neither has no extensions schema, so `open_library_session` answers `EXTENSION_NOT_PROVISIONED` there.
 
 **Domain-gated mixins** — `LedgerQuery`, `InvestorQuery` — are guarded by feature flags. A ledger-only deployment simply has no `InvestorQuery` in its schema, so introspection can't discover `portfolios` and a client can branch on the schema shape rather than trial-and-error against runtime errors. The tradeoff is that introspection sees a different schema per deployment: there is no single published SDL.
 

@@ -12,6 +12,7 @@ from .constants import (
   LEDGER_ANCHOR_GUIDANCE,
   LEDGER_STATUS_GUIDANCE,
   MATERIALIZED_GRAPH_GUIDANCE,
+  MATERIALIZED_POSITIONS_GUIDANCE,
 )
 
 if TYPE_CHECKING:
@@ -40,12 +41,18 @@ class CypherTool(BaseTool):
     return self._is_tenant_graph()
 
   def _is_tenant_graph(self) -> bool:
+    """A tenant's main graph: the one materialized from its books. A
+    subgraph is written directly and serves none of the ledger tools."""
     try:
       from robosystems.config.shared_repositories import (
         is_shared_repository_or_subgraph,
       )
+      from robosystems.middleware.graph.utils import is_subgraph
 
-      return not is_shared_repository_or_subgraph(self.client.graph_id)
+      graph_id = self.client.graph_id
+      return not is_shared_repository_or_subgraph(graph_id) and not is_subgraph(
+        graph_id
+      )
     except Exception as e:
       logger.debug(f"Tenant-graph check failed for {self.client.graph_id}: {e}")
       return False
@@ -100,8 +107,12 @@ complexity is monitored.
 MATCH (n)
 RETURN label(n) AS label, count(*) AS count ORDER BY count DESC
 
-// Explore node properties
-MATCH (n:Entity) RETURN keys(n) LIMIT 1
+// List the node and relationship tables
+CALL show_tables() RETURN name, type
+
+// One table's properties, a name from show_tables in place of TableName
+// (keys(n) on an unlabeled match lists every table's columns, not n's)
+CALL table_info('TableName') RETURN name, type
 
 // Find relationships between node types
 MATCH (a)-[r]->(b)
@@ -112,13 +123,21 @@ The dialect is LadybugDB, not Neo4j: a node's or relationship's type is
 `label(n)` / `label(r)`. `type(r)` does not parse, and `labels(n)` returns a
 string, so `labels(n)[0]` is not the label.
 
-**RELATED TOOLS:** `get-graph-schema` for what is in the graph, and
-`get-example-queries` for patterns that already work against it."""
+**RELATED TOOLS:** `get-graph-schema` for what is in the graph"""
     description = description.replace("{row_cap}", self._row_cap_guidance())
+    # `get-example-queries` comes with the roboledger extension.
+    if "roboledger" in self.schema_extensions:
+      description += (
+        ", and\n`get-example-queries` for patterns that already work against it."
+      )
+    else:
+      description += "."
 
     # Tenant ledgers only: a shared repository has no live books to lag.
-    if self._has_ledger_spine() or self._has_investor_positions():
+    if self._has_ledger_spine():
       description += "\n\n" + MATERIALIZED_GRAPH_GUIDANCE
+    elif self._has_investor_positions():
+      description += "\n\n" + MATERIALIZED_POSITIONS_GUIDANCE
     if self._has_ledger_spine():
       # Anchor first, then status: a query anchored on the wrong node loses
       # rows outright, which no amount of correct status filtering recovers.

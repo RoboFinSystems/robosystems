@@ -488,6 +488,38 @@ class TestListSubgraphsExecute:
     assert f"{GRAPH_ID}_dev" in names
     # The carriage-specific credential answer rides on the result.
     assert "credential" in result
+    assert result["current_graph_id"] == GRAPH_ID
+    assert [entry["current"] for entry in result["subgraphs"]] == [True, False]
+
+  @pytest.mark.asyncio
+  async def test_from_a_subgraph_lists_its_parents_family(
+    self, mock_db: MagicMock
+  ) -> None:
+    """A subgraph is not the primary graph: the parent is, and the calling
+    subgraph is the row marked current."""
+    parent = MagicMock()
+    parent.graph_name = "Main"
+    sg = MagicMock()
+    sg.graph_id = f"{GRAPH_ID}_dev"
+    sg.subgraph_name = "dev"
+    sg.graph_name = "Development"
+    sg.created_at = datetime(2025, 4, 1, tzinfo=UTC)
+    subgraph_q = MagicMock()
+    subgraph_q.filter.return_value.order_by.return_value.all.return_value = [sg]
+    parent_q = MagicMock()
+    parent_q.filter.return_value.first.return_value = parent
+    mock_db.query.side_effect = [subgraph_q, parent_q]
+
+    result = await ListSubgraphsTool(_client(f"{GRAPH_ID}_dev")).execute({})
+
+    assert result["primary_graph_id"] == GRAPH_ID
+    assert result["current_graph_id"] == f"{GRAPH_ID}_dev"
+    primary, row = result["subgraphs"]
+    assert (primary["subgraph_id"], primary["type"]) == (GRAPH_ID, "primary")
+    assert primary["current"] is False
+    assert row["subgraph_id"] == f"{GRAPH_ID}_dev"
+    assert row["parent_graph_id"] == GRAPH_ID
+    assert row["current"] is True
 
 
 # ══════════════════════════════════════════════════════════════════════════

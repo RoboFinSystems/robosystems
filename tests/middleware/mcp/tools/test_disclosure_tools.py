@@ -36,7 +36,7 @@ def _client(graph_id: str = "sec"):
 class TestDefinitions:
   @pytest.mark.unit
   def test_names_and_inputs(self):
-    d = DisclosuresTool(_client()).get_tool_definition()
+    d = DisclosuresTool(_client(), shared_repo=True).get_tool_definition()
     assert d["name"] == "disclosures"
     assert d["inputSchema"]["required"] == []
     assert set(d["inputSchema"]["properties"]) == {
@@ -46,22 +46,55 @@ class TestDefinitions:
       "period_type",
       "topic",
     }
-    b = InformationBlockTool(_client()).get_tool_definition()
+    b = InformationBlockTool(_client(), shared_repo=True).get_tool_definition()
     assert b["name"] == "information-block"
     assert b["inputSchema"]["required"] == ["block"]
     assert b["inputSchema"]["properties"]["periods"]["type"] == "array"
 
   @pytest.mark.unit
+  def test_a_tenant_takes_only_a_report_id(self):
+    """The ticker selectors resolve on a shared repository alone; a tenant
+    refuses them, so its schema does not offer them."""
+    tenant = _client("kg1a0b70352e2fdcc071f1")
+    for tool in (DisclosuresTool(tenant), InformationBlockTool(tenant)):
+      properties = tool.get_tool_definition()["inputSchema"]["properties"]
+      assert "report_id" in properties
+      assert not {"ticker", "fiscal_year", "period_type"} & set(properties)
+
+  @pytest.mark.unit
   def test_descriptions_carry_the_section_contract_and_say_which_is_expensive(self):
-    map_text = DisclosuresTool(_client()).get_tool_definition()["description"]
-    block_text = InformationBlockTool(_client()).get_tool_definition()["description"]
+    tenant = _client("kg1a0b70352e2fdcc071f1")
+    map_text = DisclosuresTool(tenant, ledger=True).get_tool_definition()["description"]
+    block_text = InformationBlockTool(tenant, ledger=True).get_tool_definition()[
+      "description"
+    ]
     for section in ("WHEN TO USE", "PARAMETERS", "RETURNS", "NOTES", "RELATED TOOLS"):
       assert section in map_text and section in block_text
     assert "Cheap" in map_text
     assert "EXPENSIVE" in block_text
-    # On a tenant the pair sits beside the authored envelope's tools; each
+    # On a ledger the pair sits beside the authored envelope's tools; each
     # description says which one reads what.
     assert "get-information-block" in map_text and "get-information-block" in block_text
+
+  @pytest.mark.unit
+  def test_only_a_ledger_names_the_ledger_tools(self):
+    """A shared repository and a graph of received reports serve no authored
+    blocks; the received-reports graph serves no statement or fact grid."""
+    for kwargs in ({"shared_repo": True}, {}):
+      for tool in (DisclosuresTool, InformationBlockTool):
+        text = tool(_client(), **kwargs).get_tool_definition()["description"]
+        assert "get-information-block" not in text
+    received = DisclosuresTool(_client("kg1a0b70352e2fdcc071f1")).get_tool_definition()
+    assert "financial-statement-analysis" not in received["description"]
+
+  @pytest.mark.unit
+  def test_a_topic_returns_the_fields_xbrlkit_writes(self):
+    text = DisclosuresTool(_client(), shared_repo=True).get_tool_definition()[
+      "description"
+    ]
+    for field in ("`concepts`", "`kind`", "`calc: true`", "`block_count`"):
+      assert field in text
+    assert "has_calc" not in text
 
 
 @pytest.mark.asyncio
