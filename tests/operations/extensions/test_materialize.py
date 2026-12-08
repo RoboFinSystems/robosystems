@@ -146,23 +146,14 @@ class TestStagingSql:
     assert "'qb:'" in sql
     assert "'rl:'" in sql
 
-  def test_element_keeps_canonical_taxonomy_qname(self):
-    # Library/taxonomy concepts (rs-gaap, fac, cm, …) already carry a
-    # canonical namespaced qname; the Element staging must emit it verbatim.
-    # Re-prefixing would yield 'rl:rs-gaap:X', which no canonical consumer
-    # recognises. Native/import/system CoA accounts still fall through to
-    # the 'rl:' tenant prefix.
-    sql = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)["Element"]
-    assert "COALESCE(e.qname, e.code)" in sql
-    assert "NOT IN ('native', 'import', 'system')" in sql
-
-  def test_a_severed_quickbooks_account_keeps_its_qname(self):
-    # Sever keeps the stored qb: qname on a now-native row; the graph must not
-    # rename it rl:<code> while OLTP still says qb:<code>.
-    sql = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)["Element"]
-    severed = "WHEN e.source = 'native' AND e.qname LIKE 'qb:%' THEN e.qname"
-    assert severed in sql
-    assert sql.index(severed) < sql.index("ELSE 'rl:' || e.code")
+  def test_element_takes_the_stored_qname_first(self):
+    # OLTP is the identity authority: a stored qname (a library concept, a
+    # tenant extension, a per-entity chart's coa-<slug>:, a severed QuickBooks
+    # account's qb:) is emitted verbatim; the prefixed code covers only rows
+    # stored without one.
+    sql = " ".join(_staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)["Element"].split())
+    assert "COALESCE( e.qname, CASE" in sql
+    assert "e.uri AS uri" in sql
 
   def test_element_reads_from_elements(self):
     tables = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)
@@ -289,10 +280,11 @@ class TestNonnumericFactStaging:
     sql = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)["Element"]
     assert "e.item_type" in sql
     assert "COALESCE(e.item_type = 'text_block', false)" in sql
-    # NULL item_type keeps the legacy numeric default via COALESCE(..., true).
+    # NULL item_type falls back to is_monetary, as the holon export does.
+    flat = " ".join(sql.split())
     assert (
-      "COALESCE(e.item_type IN ('monetary', 'shares', 'decimal', 'integer'), true)"
-      in sql
+      "e.item_type NOT IN ('string', 'text_block', 'date', 'boolean'), "
+      "e.is_monetary )" in flat
     )
 
 
