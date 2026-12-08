@@ -84,3 +84,40 @@ class TestDoesNotDependOnGetAsList:
         raise AttributeError(name)
 
     assert result_rows(TrapResult([["row"]])) == [["row"]]
+
+
+@pytest.mark.unit
+class TestIntegralDecimalsAsInt:
+  """An INT128 is a JSON number only where a JavaScript client reads it
+  exactly; past 2**53 - 1 it is the exact digits as a string."""
+
+  def test_the_safe_range_edges_are_numbers(self):
+    from decimal import Decimal
+
+    from robosystems.graph_api.core.ladybug.results import integral_decimals_as_int
+
+    assert integral_decimals_as_int(Decimal(2**53 - 1)) == 2**53 - 1
+    assert integral_decimals_as_int(Decimal(-(2**53 - 1))) == -(2**53 - 1)
+    assert isinstance(integral_decimals_as_int(Decimal(2**53 - 1)), int)
+
+  def test_past_the_safe_range_is_an_exact_string(self):
+    from decimal import Decimal
+
+    from robosystems.graph_api.core.ladybug.results import integral_decimals_as_int
+
+    assert integral_decimals_as_int(Decimal(2**53)) == "9007199254740992"
+    assert integral_decimals_as_int(Decimal(-(2**53))) == "-9007199254740992"
+    # Exponent notation is written out, not left as "1E+20".
+    assert integral_decimals_as_int(Decimal("1E+20")) == "100000000000000000000"
+
+  def test_fractional_and_nested_values(self):
+    from decimal import Decimal
+
+    from robosystems.graph_api.core.ladybug.results import integral_decimals_as_int
+
+    assert integral_decimals_as_int(Decimal("1.50")) == Decimal("1.50")
+    converted = integral_decimals_as_int(
+      {"s": [Decimal("3"), Decimal(2**60)], "n": Decimal("NaN")}
+    )
+    assert converted["s"] == [3, str(2**60)]
+    assert converted["n"].is_nan()
