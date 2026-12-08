@@ -482,11 +482,20 @@ class TestQueryFactGrid:
   @pytest.mark.asyncio
   @pytest.mark.unit
   @pytest.mark.parametrize(
-    "asked", ["Harbor Holdings (consolidated)", "Harbor Holdings", "DCONS"]
+    ("asked", "consolidated"),
+    [
+      ("Harbor Holdings (consolidated)", True),
+      ("Harbor Holdings", False),
+      ("DCONS", False),
+    ],
   )
-  async def test_the_group_is_asked_for_by_its_names(self, mock_repository, asked):
-    """The consolidated totals answer to the name the grid gives them and to
-    the group's own name, besides the consolidation entity's own."""
+  async def test_the_consolidated_totals_answer_to_their_own_name(
+    self, mock_repository, asked, consolidated
+  ):
+    """The consolidated totals answer to the name the grid gives them, as
+    well as the consolidation entity's own (matched in the graph). The
+    group's own name is the parent's books alone, as its ticker is: a summary
+    over both would count the group twice."""
     with (
       patch(PATCH_REPO, return_value=mock_repository),
       patch(
@@ -503,8 +512,7 @@ class TestQueryFactGrid:
 
     params = mock_repository.execute_query.call_args[0][1]
     assert asked in params["entities"]
-    if asked != "DCONS":
-      assert "ent_cons" in params["entities"]
+    assert ("ent_cons" in params["entities"]) is consolidated
 
   @pytest.mark.asyncio
   @pytest.mark.unit

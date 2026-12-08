@@ -289,20 +289,17 @@ def _group_labels(graph_id: str) -> dict[str, str]:
 def _with_group_totals(
   entity_list: list[str] | None, labels: dict[str, str]
 ) -> list[str] | None:
-  """The entities asked for, with the group's consolidated totals wherever
-  the group is named: by the name the grid gives them, or by the group's own
-  name, which also finds the parent's books. ``labels`` is
-  :func:`_group_labels`."""
+  """The entities asked for, with the group's consolidated totals where they
+  are asked for by the name the grid gives them. Their entity's own id,
+  ticker and name match in the graph; the group's own name is the parent's
+  books alone, as its ticker is. ``labels`` is :func:`_group_labels`."""
   if not entity_list or not labels:
     return entity_list
-  from robosystems.operations.roboledger.reads.reports import consolidated_name
-
-  suffix = consolidated_name("")
   asked = set(entity_list)
   totals = [
     entity_id
     for entity_id, label in labels.items()
-    if entity_id not in asked and {label, label.removesuffix(suffix)} & asked
+    if entity_id not in asked and label in asked
   ]
   return [*entity_list, *totals]
 
