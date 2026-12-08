@@ -8,7 +8,7 @@ because they *succeed*, answering confidently about connections and
 materialization the subgraph does not have.
 """
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -388,3 +388,90 @@ class TestRoboLedgerRouteToolProfile:
     for name in ("create-event-block", "preview-event-block"):
       event_type = universal[name]["inputSchema"]["properties"]["event_type"]
       assert "enum" not in event_type
+
+
+def _names(graph_id: str, extensions: tuple[str, ...], **kwargs) -> set[str]:
+  client = MagicMock()
+  client.graph_id = graph_id
+  tools = GraphMCPTools(client, schema_extensions=extensions, **kwargs)
+  return {t["name"] for t in tools.get_tool_definitions_as_dict()}
+
+
+@pytest.mark.unit
+class TestReportSharesTool:
+  """`list-report-shares` is the MCP twin of the `reportShares` field: a
+  ledger tenant's read, served wherever that graph is, except the
+  `/v1/mcp/roboledger` route."""
+
+  def test_a_ledger_tenant_lists_it_writable_or_read_only(self, all_flags_on):
+    assert "list-report-shares" in _names(PARENT, ("roboledger",))
+    assert "list-report-shares" in _names(PARENT, ("roboledger",), read_only=True)
+
+  def test_a_ledger_tenant_that_also_invests_lists_it(self, all_flags_on):
+    assert "list-report-shares" in _names(PARENT, ("roboledger", "roboinvestor"))
+
+  def test_a_fund_graph_without_a_ledger_does_not(self, all_flags_on, monkeypatch):
+    from robosystems.config.env import EnvConfig
+
+    monkeypatch.setattr(EnvConfig, "ROBOINVESTOR_ENABLED", True)
+    names = _names(PARENT, ("roboinvestor",))
+    assert "list-reports" in names
+    assert "list-report-shares" not in names
+
+  def test_a_generic_graph_does_not(self, all_flags_on):
+    assert "list-report-shares" not in _names(PARENT, ())
+
+  def test_the_sec_repository_does_not(self, all_flags_on):
+    assert "list-report-shares" not in _names("sec", ("roboledger",))
+
+  def test_a_subgraph_does_not(self, all_flags_on):
+    assert "list-report-shares" not in _names(SUBGRAPH, ("roboledger",))
+
+  def test_the_roboledger_route_withholds_it(self, all_flags_on):
+    from robosystems.middleware.mcp.tools.route_profile import ROBOLEDGER_ROUTE
+
+    every = _tools_for(PARENT).get_tool_definitions_as_dict()
+    assert "list-report-shares" not in {
+      t["name"] for t in ROBOLEDGER_ROUTE.serve(every)
+    }
+
+  def test_a_viewer_may_call_it_as_the_field_allows(self):
+    """The field needs graph access and the ledger, any role; the tool is a
+    read, so a viewer's call is not refused as a write."""
+    from robosystems.middleware.mcp.tools.annotations import tool_annotations
+    from robosystems.middleware.mcp.tools.classification import (
+      READ_ONLY_MCP_TOOLS,
+    )
+
+    assert "list-report-shares" in READ_ONLY_MCP_TOOLS
+    assert tool_annotations("list-report-shares", "T")["readOnlyHint"] is True
+
+  @pytest.mark.asyncio
+  async def test_a_call_reaches_the_share_read(self, all_flags_on):
+    from robosystems.models.api.common import PaginationInfo
+    from robosystems.models.api.extensions.report_shares import (
+      ReportShareListResponse,
+    )
+
+    session_cm = MagicMock()
+    session_cm.__enter__ = MagicMock(return_value=MagicMock())
+    session_cm.__exit__ = MagicMock(return_value=False)
+    empty = ReportShareListResponse(
+      report_shares=[],
+      pagination=PaginationInfo(total=0, limit=100, offset=0, has_more=False),
+    )
+    with (
+      patch(
+        "robosystems.middleware.mcp.tools.report_tools.extensions_session",
+        return_value=session_cm,
+      ),
+      patch(
+        "robosystems.operations.roboledger.reads.report_shares.list_report_shares",
+        return_value=empty,
+      ) as read,
+    ):
+      result = await _tools_for(PARENT).call_tool(
+        "list-report-shares", {"report_id": "rpt_1"}, return_raw=True
+      )
+    assert result["report_shares"] == []
+    assert read.call_args.kwargs["report_id"] == "rpt_1"

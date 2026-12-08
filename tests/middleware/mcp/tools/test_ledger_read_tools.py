@@ -32,7 +32,10 @@ from robosystems.middleware.mcp.tools.ledger_read_tools import (
   ListReconciliationsTool,
   ListTransactionsTool,
 )
-from robosystems.middleware.mcp.tools.report_tools import ListReportsTool
+from robosystems.middleware.mcp.tools.report_tools import (
+  ListReportSharesTool,
+  ListReportsTool,
+)
 from robosystems.middleware.mcp.tools.taxonomy_tools import (
   GetTaxonomyBlockTool,
   ListElementArcsTool,
@@ -71,6 +74,10 @@ from robosystems.models.api.extensions.entity import (
 from robosystems.models.api.extensions.reconciliations import (
   ReconciliationListResponse,
   ReconciliationSummary,
+)
+from robosystems.models.api.extensions.report_shares import (
+  ReportShareListResponse,
+  ReportShareResponse,
 )
 from robosystems.models.api.extensions.reports import (
   PeriodSpec,
@@ -583,6 +590,97 @@ class TestListReports:
   def test_an_unknown_lifecycle_is_refused(self):
     result = ListReportsTool(_client())._execute_sync({"lifecycle": "filed"})
     assert result["error"] == "invalid_input"
+
+
+_SHARES = ReportShareListResponse(
+  report_shares=[
+    ReportShareResponse(
+      id="rsh_2",
+      report_id="rpt_q3",
+      target_graph_id="kg0fund0000000000a",
+      target_graph_name="Harbor Fund",
+      shared_by="usr_1",
+      shared_at=datetime(2026, 10, 14, 9, 30, tzinfo=UTC),
+      revoked_at=None,
+      fact_count=412,
+    ),
+    ReportShareResponse(
+      id="rsh_1",
+      report_id="rpt_q3",
+      target_graph_id="kg0bank0000000000b",
+      target_graph_name=None,
+      shared_by="usr_1",
+      shared_at=datetime(2026, 10, 2, 16, 0, tzinfo=UTC),
+      revoked_at=datetime(2026, 10, 9, 8, 0, tzinfo=UTC),
+      fact_count=398,
+    ),
+  ],
+  pagination=PaginationInfo(total=2, limit=100, offset=0, has_more=False),
+)
+
+
+@pytest.mark.unit
+class TestListReportShares:
+  def test_answers_what_the_field_answers(self):
+    with (
+      _sessions() as session,
+      patch(f"{_READS}.report_shares.list_report_shares", return_value=_SHARES) as read,
+    ):
+      field = _graphql(
+        '{ reportShares(reportId: "rpt_q3", includeRevoked: true) '
+        f"{{ {_selection('ReportShareList')} }} }}"
+      )["reportShares"]
+      tool = ListReportSharesTool(_client())._execute_sync(
+        {"report_id": "rpt_q3", "include_revoked": True}
+      )
+
+    _assert_answers(_snake(field), tool)
+    assert read.call_args_list[0].kwargs == read.call_args_list[1].kwargs
+    assert read.call_args.args == (session,)
+    assert read.call_args.kwargs == {
+      "report_id": "rpt_q3",
+      "include_revoked": True,
+      "limit": 100,
+      "offset": 0,
+    }
+
+  def test_names_each_recipient_and_when(self):
+    with (
+      _sessions(),
+      patch(f"{_READS}.report_shares.list_report_shares", return_value=_SHARES),
+    ):
+      result = ListReportSharesTool(_client())._execute_sync({})
+    first, revoked = result["report_shares"]
+    assert first["target_graph_id"] == "kg0fund0000000000a"
+    assert first["target_graph_name"] == "Harbor Fund"
+    assert first["shared_at"].startswith("2026-10-14")
+    assert first["revoked_at"] is None
+    assert first["fact_count"] == 412
+    assert revoked["revoked_at"].startswith("2026-10-09")
+    assert result["pagination"]["total"] == 2
+
+  def test_defaults_to_the_live_copies_of_every_report(self):
+    with (
+      _sessions(),
+      patch(f"{_READS}.report_shares.list_report_shares", return_value=_SHARES) as read,
+    ):
+      ListReportSharesTool(_client())._execute_sync({})
+    assert read.call_args.kwargs == {
+      "report_id": None,
+      "include_revoked": False,
+      "limit": 100,
+      "offset": 0,
+    }
+
+  @pytest.mark.parametrize("value", ["true", 1, "yes"])
+  def test_include_revoked_must_be_a_boolean(self, value):
+    with patch(f"{_READS}.report_shares.list_report_shares") as read:
+      result = ListReportSharesTool(_client())._execute_sync({"include_revoked": value})
+    assert result == {
+      "error": "invalid_arguments",
+      "message": "include_revoked must be true or false",
+    }
+    read.assert_not_called()
 
 
 _ARCS = [
@@ -1469,6 +1567,7 @@ _TOOLS_UNDER_TEST = (
   ListDischargeCandidatesTool,
   ListBankAccountsTool,
   ListReportsTool,
+  ListReportSharesTool,
   ListElementArcsTool,
   ListEntitiesTool,
   ListIndustriesTool,
@@ -1562,6 +1661,7 @@ class TestFaultsAndBounds:
         {"event_id": "evt_1"},
       ),
       (ListReportsTool, f"{_READS}.reports.list_reports", {}),
+      (ListReportSharesTool, f"{_READS}.report_shares.list_report_shares", {}),
       (
         ListElementArcsTool,
         "robosystems.operations.library.reads.get_element_arcs",

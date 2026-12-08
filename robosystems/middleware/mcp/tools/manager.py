@@ -135,6 +135,9 @@ ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS = frozenset(
     "backfill-plan-history",
     # The most destructive tool on the surface (`cascade_facts=true`).
     "delete-taxonomy-block",
+    # Kept off while the route's directory listings are in review: a listing
+    # freezes the route's tool set, so a new read joins it with the next one.
+    "list-report-shares",
   }
 )
 
@@ -154,6 +157,7 @@ TYPED_READ_TOOL_NAMES: tuple[str, ...] = (
   "list-discharge-candidates",
   "list-bank-accounts",
   "list-reports",
+  "list-report-shares",
   "list-element-arcs",
   "search-library-elements",
   "list-entities",
@@ -560,7 +564,7 @@ class GraphMCPTools:
         ListReconciliationsTool,
         ListTransactionsTool,
       )
-      from .report_tools import ListReportsTool
+      from .report_tools import ListReportSharesTool, ListReportsTool
       from .taxonomy_tools import (
         GetTaxonomyBlockTool,
         ListElementArcsTool,
@@ -584,6 +588,7 @@ class GraphMCPTools:
           ListDischargeCandidatesTool(graph_client),
           ListBankAccountsTool(graph_client),
           ListReportsTool(graph_client),
+          ListReportSharesTool(graph_client),
           ListElementArcsTool(graph_client),
           ListEntitiesTool(graph_client),
           ListIndustriesTool(graph_client),

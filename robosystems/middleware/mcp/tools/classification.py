@@ -60,6 +60,7 @@ READ_ONLY_MCP_TOOLS: frozenset[str] = frozenset(
     "list-discharge-candidates",
     "list-bank-accounts",
     "list-reports",
+    "list-report-shares",
     "list-entities",
     "list-industries",
     "get-transaction",

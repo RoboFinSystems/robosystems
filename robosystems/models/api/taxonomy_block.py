@@ -301,7 +301,9 @@ class TaxonomyBlockRuleRequest(BaseModel):
     default_factory=list,
     description=(
       "`$Variable` → qname bindings. Each entry is "
-      "`{'variable_name': str, 'variable_qname': str}`."
+      "`{'variable_name': str, 'variable_qname': str}`, plus an optional "
+      "numeric `fallback_value` a Derive rule uses when no fact binds the "
+      "variable (e.g. 0 for an inventory the entity does not report)."
     ),
   )
   severity: Literal["info", "warning", "error"] = "error"

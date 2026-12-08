@@ -481,6 +481,12 @@ def rule_to_lite(rule: Rule) -> RuleLite:
       variable_name=v.get("variable_name", ""),
       variable_qname=v.get("variable_qname"),
       variable_element_id=v.get("variable_element_id"),
+      fallback_value=(
+        fallback
+        if isinstance(fallback := v.get("fallback_value"), (int, float))
+        and not isinstance(fallback, bool)
+        else None
+      ),
     )
     for v in raw_vars
   ]

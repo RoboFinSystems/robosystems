@@ -206,6 +206,7 @@ delegates to `robosystems.operations.roboledger.{reads,commands}.*`.
 | `list-discharge-candidates` | `reads/ar_ap.list_discharge_candidates` |
 | `list-bank-accounts` | `reads/bank_accounts.list_bank_accounts` |
 | `list-reports` | `reads/reports.list_reports` |
+| `list-report-shares` | `reads/report_shares.list_report_shares` |
 | `list-entities` | `reads/entity.list_entities` / `get_entity` |
 | `list-industries` | `reads/industries.list_industries` |
 | `get-transaction` | `reads/transactions.get_transaction` |

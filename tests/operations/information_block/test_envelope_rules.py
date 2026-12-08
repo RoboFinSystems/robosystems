@@ -125,6 +125,25 @@ class TestRuleToLite:
     assert names == ["Assets", "Liabilities", "Equity"]
     assert qnames == ["fac:Assets", "fac:Liabilities", "fac:Equity"]
 
+  def test_fallback_value_is_projected_when_numeric(self) -> None:
+    rule = _make_rule(
+      rule_variables=[
+        {"variable_name": "Assets", "variable_qname": "fac:Assets"},
+        {
+          "variable_name": "Inventory",
+          "variable_qname": "rs-gaap:InventoryNet",
+          "fallback_value": 0,
+        },
+        {
+          "variable_name": "Bad",
+          "variable_qname": "rs-gaap:Other",
+          "fallback_value": "zero",
+        },
+      ]
+    )
+    lite = rule_to_lite(rule)
+    assert [v.fallback_value for v in lite.rule_variables] == [None, 0.0, None]
+
   def test_missing_variables_become_empty_list(self) -> None:
     """A rule with ``rule_variables=None`` in the DB should project to
     ``[]`` — the JSONB default is ``'[]'`` but the SQLAlchemy attribute

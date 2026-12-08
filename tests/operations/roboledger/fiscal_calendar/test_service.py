@@ -87,6 +87,19 @@ def _all_accounts_mapped(monkeypatch):
   )
 
 
+@pytest.fixture(autouse=True)
+def _schedules_agree(monkeypatch):
+  """And the schedule comparison: it resolves every schedule's balance and
+  reads the ledger as the close will leave it. It runs against a real
+  database in
+  `tests/operations/roboledger/reconciliations/test_schedule_register_db.py`.
+  """
+  monkeypatch.setattr(
+    "robosystems.operations.roboledger.reads.reconciliations.schedule_mismatches_for_close",
+    lambda session, period, *, entity_id: [],
+  )
+
+
 # ────────────────────────────────────────────────────────────────────────────
 # In-memory session stub
 # ────────────────────────────────────────────────────────────────────────────

@@ -141,6 +141,12 @@ class GetFiscalCalendarTool:
   - `unreconciled_accounts`: a reconciliation the close waits on is not
     reconciled for the period, or was never compared for it — run
     refresh-reconciliations (count + sample ride on the response)
+  - `schedule_mismatches`: an account a schedule carries a balance on (a
+    prepaid, accumulated depreciation, an asset's cost, a loan) holds a
+    different amount at the period end than its schedules say —
+    preview-reconciliations with method `schedule_register` shows both
+    sides; correct the entry or the schedule (count + sample, with the
+    ledger and schedule amounts, ride on the response)
   - `unmapped_accounts`: an account with postings through the period that
     the chart's mapping does not map to a concept, so its balances are in
     no statement — map it with suggest-mapping and
@@ -593,9 +599,10 @@ class ClosePeriodTool:
 - allow_unposted_source_events (optional): lifts the unposted-source-event
   gate, closing without bank-feed lines or QuickBooks transactions dated in
   the period that were never committed; they stay out of the period.
-- allow_unreconciled_accounts (optional): lifts the reconciliation gate,
+- allow_unreconciled_accounts (optional): lifts the reconciliation gates,
   closing although a reconciliation the close waits on is not reconciled
-  for the period. refresh-reconciliations reports what does not tie.
+  for the period, or an account differs from its schedules.
+  refresh-reconciliations reports what does not tie.
 - allow_unexplained_residuals (optional): on the consolidation entity, lifts
   the group close's residual gate; each difference stays in the
   consolidated statements and is named in the audit note.
@@ -644,6 +651,8 @@ The receipt:
   allow_unposted_source_events)
 - a reconciliation the close waits on is not reconciled for the period, or
   was never compared for it (lifted by allow_unreconciled_accounts)
+- an account a schedule carries a balance on differs at the period end
+  from what its schedules say (lifted by allow_unreconciled_accounts)
 - bank lines a sync held out of an earlier closed month, undecided (lifted
   by allow_held_bank_lines)
 - on the consolidation entity, the group close: every entity the month
@@ -711,10 +720,10 @@ The receipt:
           "allow_unreconciled_accounts": {
             "type": "boolean",
             "description": (
-              "Override the reconciliation gate (default false). Closes "
+              "Override the reconciliation gates (default false). Closes "
               "although a reconciliation the close waits on is not reconciled "
-              "for the period; the override is recorded in the close audit "
-              "note."
+              "for the period, or an account differs from its schedules; the "
+              "override is recorded in the close audit note."
             ),
           },
           "allow_held_bank_lines": {
@@ -1133,9 +1142,10 @@ class BackfillPlanHistoryTool:
 - allow_unposted_source_events (optional): override the unposted-source-event
   gate on each reclose — only when a source event inside the backfill window
   was never committed and you have decided not to commit or void it first.
-- allow_unreconciled_accounts (optional): override the reconciliation gate
+- allow_unreconciled_accounts (optional): override the reconciliation gates
   on each reclose — needed for months closed before a reconciliation
-  existed, which were never compared.
+  existed, which were never compared, or where an account differs from its
+  schedules at the month's end.
 - restamp (optional, default false): also re-derive months that already
   have canonical sets — the healing pass after an engine improvement.
   Advance start_period between chunks (a restamp run is not
@@ -1201,9 +1211,10 @@ class BackfillPlanHistoryTool:
           "allow_unreconciled_accounts": {
             "type": "boolean",
             "description": (
-              "Override the reconciliation gate on each reclose (default "
+              "Override the reconciliation gates on each reclose (default "
               "false). Needed for months closed before a reconciliation "
-              "existed, which were never compared."
+              "existed, which were never compared, or where an account "
+              "differs from its schedules at the month's end."
             ),
           },
           "allow_unexplained_residuals": {
