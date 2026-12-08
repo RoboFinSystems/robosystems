@@ -1583,6 +1583,7 @@ def run_forecast_scenario(
   graph_id: str,
   scenario,
   forecast_levers: dict[str, float],
+  forecast_line_growth: dict[str, float] | None = None,
 ) -> str | None:
   """Author + compute the operating-budget scenario.
 
@@ -1612,8 +1613,15 @@ def run_forecast_scenario(
   #    mechanics (what each lever drives) are the library's Derive rules.
   #    (Provisioning idempotency is owned by ``reset_demo``, which wipes
   #    prior demo state — including any earlier forecast block.)
+  #    Lines no catalog lever drives carry flat unless the episode grows
+  #    them: ``forecast_line_growth`` is a ``{statement leaf qname:
+  #    month-over-month rate}`` map (an opex hiring plan, for one).
   levers = [
     {"qname": qname, "value": value} for qname, value in forecast_levers.items()
+  ]
+  line_growth = [
+    {"qname": qname, "value": value}
+    for qname, value in (forecast_line_growth or {}).items()
   ]
   resp = httpx.post(
     f"{BASE_URL}/extensions/roboledger/{graph_id}/operations/create-information-block",
@@ -1624,6 +1632,7 @@ def run_forecast_scenario(
         "scenario_kind": "budget",
         "horizon_months": horizon,
         "levers": levers,
+        "line_growth": line_growth,
       },
     },
     headers=headers,
@@ -1639,6 +1648,8 @@ def run_forecast_scenario(
   print(f"  Base period:  {mechanics.get('base_period')} (+{horizon} months)")
   for qname, value in forecast_levers.items():
     print(f"    {qname.split(':')[-1]}: {value}")
+  for qname, value in (forecast_line_growth or {}).items():
+    print(f"    {qname.split(':')[-1]}: {value:+.1%}/month")
 
   # 2. Walk the cascade — first to horizon-1 (the compounding /
   #    continuity probes' baseline), then the full horizon (rerun
@@ -2462,6 +2473,7 @@ def run_demo(
   custom_metrics: list[dict] | None = None,
   memories: list[dict] | None = None,
   forecast_levers: dict[str, float] | None = None,
+  forecast_line_growth: dict[str, float] | None = None,
   group: Group | None = None,
   argv: list[str] | None = None,
 ) -> None:
@@ -2481,6 +2493,9 @@ def run_demo(
   ``forecast_levers`` (optional) authors + computes an operating-budget
   forecast scenario after the metric series lands (see
   ``run_forecast_scenario``) — a ``{rs-driver qname: value}`` map.
+  ``forecast_line_growth`` (optional) grows the statement lines no lever
+  drives, ``{rs-gaap leaf qname: month-over-month rate}``; without it they
+  carry flat across the horizon.
   ``group`` (optional) puts the company's subsidiaries and a consolidation
   entity in the graph beside it, each with its own books and close, posts
   every intercompany event on both sides with its consolidating entries, and
@@ -2704,7 +2719,9 @@ def run_demo(
   forecast_scenario_id = None
   if report_id and forecast_levers:
     print("\nRunning forecast scenario...")
-    forecast_scenario_id = run_forecast_scenario(graph_id, scenario, forecast_levers)
+    forecast_scenario_id = run_forecast_scenario(
+      graph_id, scenario, forecast_levers, forecast_line_growth
+    )
 
   # Summary
   print("\n" + "=" * 60)
