@@ -442,9 +442,10 @@ class MappedTrialBalanceRow(BaseModel):
   part_of: str | None = Field(
     default=None,
     description=(
-      "The qname of the concept this row disaggregates, when its accounts "
-      "also map to that concept: the amounts are already in that row, so a "
-      "total leaves this one out."
+      "The qname of a concept this row breaks down, when some or all of its "
+      "accounts also map to that concept or to one above it in the "
+      "calculation: those amounts are in both rows, so add the response's "
+      "totals rather than the rows."
     ),
   )
 

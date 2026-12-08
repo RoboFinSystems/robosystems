@@ -70,6 +70,8 @@ def test_mapped_trial_balance_nets_are_whole_cents():
       part_of=None,
       total_debits=30,
       total_credits=10,
+      counted_debits=30,
+      counted_credits=10,
     )
   ]
 
