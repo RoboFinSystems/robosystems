@@ -74,12 +74,19 @@ What `is_live` means per node (the equivalent `status` filter, if you need finer
 - `Transaction.is_live` ⇔ `status <> 'void'`. (The `pending` boolean is also still exposed.)
 - `Fact` nodes (the XBRL hypercube / published statements) have NO status: they are
   generated from landed entries, so the live-row rule above does not apply to them. They
-  are NOT one row per figure, though. A report stores one Fact per statement (FactSet) a
-  concept appears on — net income on the income statement, the cash flow statement and
-  the equity statement is three Facts — and the canonical fact sets and each report's
-  snapshot repeat the same values. Before summing or counting, take
-  `DISTINCT` (entity, element, period, value), or anchor on one FactSet, Structure or
-  Report. Scope a Fact aggregate by entity
+  are NOT one row per figure, though, and how they combine depends on their FactSet's
+  `factset_type`:
+  - `report`: one Fact per statement a concept appears on — net income on the income
+    statement, the cash flow statement and the equity statement is three Facts with one
+    value — and the canonical fact sets and each report's snapshot repeat it. Take it
+    once: `DISTINCT` (entity, element, period, value). To read one report's figures,
+    anchor on it: `(:Report)-[:REPORT_HAS_FACT_SET]->(fs)`.
+  - `schedule`: each schedule's Facts are its own amounts — two depreciation schedules
+    booking to one expense account are two amounts for the month. Sum them across the
+    schedule fact sets; never add them to report Facts.
+  For an account's balance, `get-trial-balance` (or `get-mapped-trial-balance`, by
+  reporting concept) answers from the books and is simpler than any Fact query. Scope a
+  Fact aggregate by entity
   (`(f)-[:FACT_HAS_ENTITY]->(ent:Entity)`) all the same: each entity of the group has
   its own facts, and a company whose report the graph received has facts under the same
   concepts. That company's Entity has `is_parent` false and no `parent_entity_id`."""

@@ -195,8 +195,7 @@ class AgentActivityTool:
 - entity_id: the entity the lists and counts are scoped to
 - recent_events: list of EventBlockEnvelopes for this agent (desc by occurred_at);
   each `amount` is integer cents of its `currency`
-- recent_transactions: list of transactions triggered by those events; each
-  `amount` is in dollars
+- recent_transactions: list of transactions triggered by those events
 - event_count: total event count for this agent
 - transaction_count: total transaction count""",
       "inputSchema": {

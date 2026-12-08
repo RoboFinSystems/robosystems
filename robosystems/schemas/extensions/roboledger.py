@@ -43,10 +43,12 @@ REPORTING_NODES = [
     "has_dimensions=false or NOT (f)-[:FACT_HAS_DIMENSION]->() to get consolidated "
     "totals only (dimension_count is 0 for a consolidated total). fact_type is "
     "Numeric or Nonnumeric; value_type is inline or external, and an externalized "
-    "value holds the CDN URL with content_type its MIME type. The same value can "
-    "be held by more than one Fact (a ledger report stores one per statement the "
-    "concept appears on), so aggregate DISTINCT (entity, element, period) values "
-    "or anchor on one FactSet or Report.",
+    "value holds the CDN URL with content_type its MIME type. How Facts combine "
+    "depends on their FactSet's factset_type. Report facts (every fact set of an "
+    "SEC filing) can repeat one value, once per statement the concept appears on, "
+    "so take each (entity, element, period) value once, or anchor on one FactSet "
+    "or Report. Schedule facts (a ledger's amortization and depreciation "
+    "schedules) are each schedule's own amounts: sum them across schedules.",
     properties=xbrl_node_properties("Fact"),
   ),
   Node(

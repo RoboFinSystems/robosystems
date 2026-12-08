@@ -157,13 +157,29 @@ class TestLedgerAmountGuidance:
 
 
 class TestFactAggregationGuidance:
-  """A concept on several statements is several Facts with one value, so a
-  bare sum over Facts multiplies it."""
+  """How Facts combine depends on their fact set: a concept on several
+  statements is several report Facts with one value, taken once; two
+  schedules booking to one account are two amounts, summed."""
 
   def test_facts_are_aggregated_distinct_or_anchored(self):
     assert "always safe to aggregate" not in LEDGER_STATUS_GUIDANCE
     assert "`DISTINCT`" in LEDGER_STATUS_GUIDANCE
     assert "FactSet" in LEDGER_STATUS_GUIDANCE
+
+  def test_report_and_schedule_sets_combine_differently(self):
+    assert "factset_type" in LEDGER_STATUS_GUIDANCE
+    assert "`schedule`" in LEDGER_STATUS_GUIDANCE
+    assert "Sum them" in LEDGER_STATUS_GUIDANCE
+
+  def test_a_balance_points_at_the_trial_balance(self):
+    assert "`get-trial-balance`" in LEDGER_STATUS_GUIDANCE
+
+  def test_the_fact_node_says_the_same(self):
+    from robosystems.schemas.extensions.roboledger import REPORTING_NODES
+
+    fact = next(n for n in REPORTING_NODES if n.name == "Fact")
+    assert "schedule" in fact.description
+    assert "once" in fact.description
 
 
 class TestInvestorAmountGuidance:
