@@ -543,6 +543,8 @@ class TestRenderingSumsDuplicateFacts:
       name="Other operating capital, net",
       balance_type="debit",
       is_abstract=False,
+      is_monetary=True,
+      item_type=None,
     )
     association = MagicMock()
     association.association_type = "presentation"
@@ -591,6 +593,8 @@ class TestRenderingComposesCalcsCrossStructure:
       name=element_id,
       balance_type=balance_type,
       is_abstract=False,
+      is_monetary=True,
+      item_type=None,
     )
 
   @staticmethod
@@ -714,6 +718,8 @@ class TestStampedStatementsReadLikeTheLiveOnes:
       name=element_id,
       balance_type=balance_type,
       is_abstract=False,
+      is_monetary=True,
+      item_type=None,
     )
 
   @staticmethod

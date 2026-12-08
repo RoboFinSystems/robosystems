@@ -178,6 +178,8 @@ class _HierarchyNode:
   is_abstract: bool
   depth: int
   children: list[_HierarchyNode] = field(default_factory=list)
+  # Money rounds to cents; a per-share amount or a ratio keeps its precision.
+  is_monetary: bool = True
 
 
 def _facts_to_balance_dict(
@@ -313,3 +315,11 @@ def to_cents_precision(value: float) -> float:
   float noise of summing dollars (0.1 + 0.2) never reaches a reader."""
   rounded = round(value, 2)
   return 0.0 if rounded == 0.0 else rounded
+
+
+def rounds_to_cents(item_type: str | None, is_monetary: bool | None) -> bool:
+  """Whether an element's values are money, read to the cent: its
+  ``item_type`` when it has one, else its ``is_monetary`` flag."""
+  if item_type is not None:
+    return item_type == "monetary"
+  return bool(is_monetary)

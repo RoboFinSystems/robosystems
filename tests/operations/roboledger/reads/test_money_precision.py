@@ -21,6 +21,7 @@ from robosystems.operations.roboledger.reports.facts import (
   FactRow,
   _Balance,
   _HierarchyNode,
+  rounds_to_cents,
 )
 from robosystems.operations.roboledger.reports.structure import _build_rows
 
@@ -131,6 +132,43 @@ def test_a_calculated_subtotal_is_whole_cents():
   )
 
   assert next(r for r in rows if r.element_id == "total").values == [0.3]
+
+
+def test_a_per_share_row_keeps_its_precision():
+  """Earnings per share or a ratio in a received report is not money: it is
+  read as reported, not rounded to cents."""
+  eps = _HierarchyNode(
+    element_id="eps",
+    qname="us-gaap:EarningsPerShareBasic",
+    name="EPS",
+    classification="",
+    balance_type="debit",
+    is_abstract=False,
+    depth=1,
+    is_monetary=False,
+  )
+
+  rows = _build_rows(
+    [eps, _leaf("a")], [{"eps": _balance("eps", 1.2345), "a": _balance("a", 0.125)}], {}
+  )
+
+  by_id = {r.element_id: r for r in rows}
+  assert by_id["eps"].values == [1.2345]
+  assert by_id["a"].values == [0.12]
+
+
+@pytest.mark.parametrize(
+  ("item_type", "is_monetary", "rounds"),
+  [
+    ("monetary", True, True),
+    ("perShare", True, False),
+    ("ratio", False, False),
+    (None, True, True),
+    (None, False, False),
+  ],
+)
+def test_a_row_is_money_by_its_item_type_then_its_flag(item_type, is_monetary, rounds):
+  assert rounds_to_cents(item_type, is_monetary) is rounds
 
 
 def _grid(value: float) -> FactGrid:

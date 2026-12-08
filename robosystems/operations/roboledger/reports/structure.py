@@ -20,6 +20,7 @@ from robosystems.operations.roboledger.reports.facts import (
   _HierarchyNode,
   _natural_sign,
   _unsigned_zero,
+  rounds_to_cents,
   to_cents_precision,
 )
 
@@ -349,6 +350,8 @@ def _load_reporting_structure(
         cls.identifier AS classification,
         e.balance_type,
         e.is_abstract,
+        e.is_monetary,
+        e.item_type,
         e.depth,
         ea.order_value
       FROM associations ea
@@ -384,6 +387,7 @@ def _load_reporting_structure(
       "classification": row.classification,
       "balance_type": row.balance_type or "debit",
       "is_abstract": row.is_abstract,
+      "is_monetary": rounds_to_cents(row.item_type, row.is_monetary),
       "depth": row.depth or 0,
       "order": row.order_value,
     }
@@ -400,7 +404,7 @@ def _load_reporting_structure(
     root_result = session.execute(
       text(f"""
         SELECT e.id, e.qname, e.name, cls.identifier AS classification,
-               e.balance_type, e.is_abstract, e.depth
+               e.balance_type, e.is_abstract, e.is_monetary, e.item_type, e.depth
         FROM elements e
         LEFT JOIN (
           SELECT et.element_id, t.identifier
@@ -421,6 +425,7 @@ def _load_reporting_structure(
         "classification": row.classification,
         "balance_type": row.balance_type or "debit",
         "is_abstract": row.is_abstract,
+        "is_monetary": rounds_to_cents(row.item_type, row.is_monetary),
         "depth": row.depth or 0,
       }
 
@@ -441,6 +446,7 @@ def _load_reporting_structure(
       balance_type=info.get("balance_type", "debit"),
       is_abstract=info.get("is_abstract", False),
       depth=depth,
+      is_monetary=info.get("is_monetary", True),
     )
     for child_data in children_map.get(element_id, []):
       child_node = _build_tree(child_data["element_id"], depth + 1)
@@ -703,9 +709,10 @@ def _build_rows(
       vals: list[float | None] = [None] * n_periods
     else:
       vals = [
-        to_cents_precision(computed_per_period[i].get(node.element_id, 0.0))
-        for i in range(n_periods)
+        computed_per_period[i].get(node.element_id, 0.0) for i in range(n_periods)
       ]
+      if node.is_monetary:
+        vals = [None if v is None else to_cents_precision(v) for v in vals]
     # Calc targets count too: their summands may be siblings, not children.
     is_subtotal = bool(node.children) or node.element_id in calc_targets
     rows.append(
