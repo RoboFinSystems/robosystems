@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -38,6 +39,9 @@ from .periods import (
   period_date_range,
   previous_period,
 )
+
+if TYPE_CHECKING:
+  from robosystems.models.api.extensions.reconciliations import ReconciliationRow
 
 
 @dataclass
@@ -84,6 +88,11 @@ class CloseableGateResult:
   unreconciled_account_count: int = 0
   unreconciled_account_sample: list[str] = field(default_factory=list)
 
+  # Accounts whose ledger balance at the period end differs from what their
+  # schedules say it carries.
+  schedule_mismatch_count: int = 0
+  schedule_mismatch_sample: list[str] = field(default_factory=list)
+
   # Accounts with postings through the period that the chart's mapping does
   # not reach: their balances are in no statement.
   unmapped_account_count: int = 0
@@ -111,6 +120,7 @@ class CloseableGateResult:
   RECONCILING_ITEMS = "reconciling_items"
   UNPOSTED_SOURCE_EVENTS = "unposted_source_events"
   UNRECONCILED_ACCOUNTS = "unreconciled_accounts"
+  SCHEDULE_MISMATCHES = "schedule_mismatches"
   UNMAPPED_ACCOUNTS = "unmapped_accounts"
   HELD_BANK_LINES = "held_bank_lines"
   ENTITY_OPEN = "entity_open"
@@ -126,6 +136,22 @@ GROUP_GATE_FIELDS = (
   "group_unexplained",
   "group_not_footing",
 )
+
+
+def _schedule_mismatch_label(row: ReconciliationRow) -> str:
+  """One account the schedules disagree with: the account, both balances,
+  the difference and the schedules behind it."""
+  account = row.account_name
+  if row.account_code:
+    account = f"{row.account_code} {account}"
+  schedules = ", ".join(
+    component.name for component in row.components if component.kind == "schedule"
+  )
+  return (
+    f"{account}: ledger {row.ledger_balance:,.2f}, schedules "
+    f"{row.independent_balance:,.2f}, difference {row.difference:,.2f}"
+    + (f" ({schedules})" if schedules else "")
+  )
 
 
 def _is_consolidation_entity(session: Session, entity_id: str) -> bool:
@@ -1112,6 +1138,8 @@ class FiscalCalendarService:
     source event dated in the period left uncommitted (bypass:
     `allow_unposted_source_events`); every reconciliation the close waits on
     is reconciled for the period (bypass: `allow_unreconciled_accounts`);
+    every account a schedule carries a balance on holds, to the cent, what
+    its schedules say at the period end (bypass: `allow_unreconciled_accounts`);
     every account posted to through the period mapped to a concept (no
     bypass: an unmapped account's balances are in no statement, so the
     month cannot be stated until it is mapped); on a forward close, no bank
@@ -1304,6 +1332,24 @@ class FiscalCalendarService:
       for rec in unreconciled[:5]
     ]
 
+    # Every account a schedule carries a balance on must hold what its
+    # schedules say at the period end, whether or not anyone has set up a
+    # reconciliation for it: a prepaid bought outside its schedule, or
+    # depreciation booked twice, otherwise closes clean. Lifted with the
+    # other reconciliation findings by `allow_unreconciled_accounts`.
+    from robosystems.operations.roboledger.reads.reconciliations import (
+      schedule_mismatches_for_close,
+    )
+
+    schedule_mismatches = schedule_mismatches_for_close(
+      session, period, entity_id=entity_id
+    )
+    if schedule_mismatches and not allow_unreconciled_accounts:
+      blockers.append(CloseableGateResult.SCHEDULE_MISMATCHES)
+    schedule_mismatch_sample = [
+      _schedule_mismatch_label(row) for row in schedule_mismatches[:5]
+    ]
+
     # Every account the month's statements read goes through its concept,
     # so an unmapped one with postings leaves its balances out of every
     # statement and every consolidating entry, silently. Nothing lifts this
@@ -1371,6 +1417,8 @@ class FiscalCalendarService:
       unposted_source_event_sample=unposted_sample,
       unreconciled_account_count=unreconciled_count,
       unreconciled_account_sample=unreconciled_sample,
+      schedule_mismatch_count=len(schedule_mismatches),
+      schedule_mismatch_sample=schedule_mismatch_sample,
       unmapped_account_count=len(unmapped_accounts),
       unmapped_account_sample=unmapped_sample,
       held_bank_line_count=held_count,

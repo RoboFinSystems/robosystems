@@ -97,12 +97,13 @@ def get_trial_balance(
   )
 
   rows: list[TrialBalanceRow] = []
-  grand_debits = 0.0
-  grand_credits = 0.0
+  # Summed in cents and converted once: dollars added as floats drift.
+  grand_debits = 0
+  grand_credits = 0
 
   for row in result:
-    debits = cents_to_dollars(row.total_debits)
-    credits = cents_to_dollars(row.total_credits)
+    debits = int(row.total_debits)
+    credits = int(row.total_credits)
     grand_debits += debits
     grand_credits += credits
     rows.append(
@@ -112,15 +113,15 @@ def get_trial_balance(
         account_name=row.name,
         trait=row.trait,
         account_type=row.account_type,
-        total_debits=debits,
-        total_credits=credits,
-        net_balance=debits - credits,
+        total_debits=cents_to_dollars(debits),
+        total_credits=cents_to_dollars(credits),
+        net_balance=cents_to_dollars(debits - credits),
       )
     )
 
   return TrialBalanceResponse(
     rows=rows,
-    total_debits=grand_debits,
-    total_credits=grand_credits,
+    total_debits=cents_to_dollars(grand_debits),
+    total_credits=cents_to_dollars(grand_credits),
     sliced=line_slice is not None,
   )

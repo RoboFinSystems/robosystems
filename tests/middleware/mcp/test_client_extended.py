@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from robosystems.middleware.mcp.client import GraphMCPClient
+from robosystems.middleware.mcp.client import GraphMCPClient, ResultBudget
 from robosystems.middleware.mcp.exceptions import (
   GraphAPIError,
   GraphQueryComplexityError,
@@ -456,8 +456,8 @@ class TestResultTruncation:
   """Tests for result truncation by row count and size."""
 
   @pytest.mark.asyncio
-  async def test_truncation_marker_added_when_limit_reached(self):
-    """Test that truncation marker is appended when auto-limit rows are returned."""
+  async def test_truncation_reported_when_limit_reached(self):
+    """Rows that fill the auto-limit are reported truncated, beside the rows."""
     mock_graph_client = AsyncMock()
     mock_graph_client.query.return_value = {
       "data": [{"id": i} for i in range(1000)],
@@ -472,12 +472,17 @@ class TestResultTruncation:
 
       result = await client.execute_query("MATCH (n) RETURN n")
 
-      # Should have 1000 + 1 truncation marker
-      assert len(result) == 1001
-      assert result[-1]["_mcp_note"] == "RESULTS_TRUNCATED"
+      assert len(result) == 1000
+      assert all(set(row) == {"id"} for row in result)
+      assert result.truncation == {
+        "truncated": True,
+        "row_cap": 1000,
+        "row_count": 1000,
+        "message": result.truncation["message"],
+      }
 
   @pytest.mark.asyncio
-  async def test_truncation_marker_added_when_explicit_limit_is_lowered(self):
+  async def test_truncation_reported_when_explicit_limit_is_lowered(self):
     mock_graph_client = AsyncMock()
     mock_graph_client.query.return_value = {
       "data": [{"id": i} for i in range(1000)],
@@ -493,7 +498,8 @@ class TestResultTruncation:
       result = await client.execute_query("MATCH (n) RETURN n LIMIT 50000")
 
       assert mock_graph_client.query.call_args[1]["cypher"].endswith("LIMIT 1000")
-      assert result[-1]["_mcp_note"] == "RESULTS_TRUNCATED"
+      assert len(result) == 1000
+      assert result.truncation["truncated"] is True
 
   @pytest.mark.asyncio
   async def test_rows_past_an_unreadable_limit_are_cut_at_the_cap(self):
@@ -511,11 +517,12 @@ class TestResultTruncation:
 
       result = await client.execute_query("MATCH (n) RETURN n LIMIT $n", {"n": 1500})
 
-      assert len(result) == 1001
-      assert result[-1]["_mcp_note"] == "RESULTS_TRUNCATED"
+      assert len(result) == 1000
+      assert result.truncation["truncated"] is True
+      assert result.truncation["row_cap"] == 1000
 
   @pytest.mark.asyncio
-  async def test_no_marker_when_the_callers_limit_is_within_the_cap(self):
+  async def test_no_truncation_when_the_callers_limit_is_within_the_cap(self):
     mock_graph_client = AsyncMock()
     mock_graph_client.query.return_value = {
       "data": [{"id": i} for i in range(1000)],
@@ -531,6 +538,7 @@ class TestResultTruncation:
       result = await client.execute_query("MATCH (n) RETURN n LIMIT 1000")
 
       assert len(result) == 1000
+      assert result.truncation is None
 
   @pytest.mark.asyncio
   async def test_size_based_truncation(self):
@@ -558,7 +566,10 @@ class TestResultTruncation:
       result = await client.execute_query("MATCH (n) RETURN n")
 
       assert len(result) < len(large_data)
-      assert result[-1]["_mcp_note"] == "RESULTS_TRUNCATED_BY_SIZE"
+      assert all(set(row) == {"id", "payload"} for row in result)
+      assert result.truncation["truncated"] is True
+      assert result.truncation["size_limit_mb"] == 0.001
+      assert result.truncation["row_count"] == len(result)
 
 
 @pytest.mark.unit
@@ -709,3 +720,122 @@ class TestCloseMethod:
 
       assert mock_graph.query.call_args[1]["cypher"].endswith("LIMIT 1000")
       assert result == [{"count": 42}]
+
+
+@pytest.mark.unit
+class TestResultBudget:
+  """The caps the direct and streaming paths share, applied chunk by chunk."""
+
+  def test_row_cap_spans_chunks_then_takes_nothing(self):
+    budget = ResultBudget(max_rows=5, max_size_mb=10, cap_rewrote_query=False)
+
+    assert len(budget.take([{"i": i} for i in range(3)])) == 3
+    assert len(budget.take([{"i": i} for i in range(3)])) == 2
+    assert budget.exhausted
+    assert budget.take([{"i": 9}]) == []
+    notice = budget.notice()
+    assert notice is not None
+    assert notice["row_cap"] == 5
+    assert notice["row_count"] == 5
+
+  def test_filling_the_cap_is_truncation_only_when_the_cap_set_the_limit(self):
+    rows = [{"i": i} for i in range(5)]
+
+    own_limit = ResultBudget(max_rows=5, max_size_mb=10, cap_rewrote_query=False)
+    own_limit.take(rows)
+    capped = ResultBudget(max_rows=5, max_size_mb=10, cap_rewrote_query=True)
+    capped.take(rows)
+
+    assert own_limit.notice() is None
+    notice = capped.notice()
+    assert notice is not None
+    assert notice["truncated"] is True
+
+  def test_size_limit_spans_chunks(self):
+    row = {"payload": "x" * 400}
+    budget = ResultBudget(max_rows=None, max_size_mb=0.001, cap_rewrote_query=True)
+
+    first = budget.take([row])
+    second = budget.take([row, row])
+
+    assert len(first) + len(second) == 2
+    assert budget.exhausted
+    notice = budget.notice()
+    assert notice is not None
+    assert notice["size_limit_mb"] == 0.001
+    assert notice["row_count"] == 2
+    assert "row_cap" not in notice
+
+  def test_no_row_cap_when_the_auto_limit_is_off(self):
+    budget = ResultBudget(max_rows=None, max_size_mb=10, cap_rewrote_query=False)
+
+    assert len(budget.take([{"i": i} for i in range(5000)])) == 5000
+    assert budget.notice() is None
+
+  def test_row_cap_and_size_limit_cutting_together_are_both_reported(self):
+    row = {"payload": "x" * 400}
+    budget = ResultBudget(max_rows=3, max_size_mb=0.001, cap_rewrote_query=False)
+
+    kept = budget.take([row] * 5)
+
+    notice = budget.notice()
+    assert notice is not None
+    assert notice["row_cap"] == 3
+    assert notice["size_limit_mb"] == 0.001
+    assert notice["row_count"] == len(kept) == 2
+
+  def test_size_message_names_the_limit_without_a_spurious_decimal(self):
+    budget = ResultBudget(max_rows=None, max_size_mb=5.0, cap_rewrote_query=False)
+    budget.take([{"payload": "x" * (3 * 1024 * 1024)}] * 2)
+
+    notice = budget.notice()
+    assert notice is not None
+    assert "5 MB" in notice["message"]
+    assert "5.0 MB" not in notice["message"]
+    assert "compact JSON" in notice["message"]
+
+  def test_an_engine_cut_is_reported(self):
+    budget = ResultBudget(max_rows=None, max_size_mb=10, cap_rewrote_query=False)
+    budget.take([{"i": 1}])
+    budget.record_engine_cut(1_000_000)
+
+    notice = budget.notice()
+    assert notice is not None
+    assert notice["engine_row_limit"] == 1_000_000
+    assert "row_cap" not in notice
+
+  def test_absorbs_an_inner_notice(self):
+    budget = ResultBudget(max_rows=1000, max_size_mb=10, cap_rewrote_query=False)
+    budget.take([{"i": 1}])
+    budget.absorb({"truncated": True, "size_limit_mb": 5, "row_count": 1})
+
+    notice = budget.notice()
+    assert notice is not None
+    assert notice["size_limit_mb"] == 5
+    assert notice["row_count"] == 1
+
+
+@pytest.mark.unit
+class TestEngineRowLimit:
+  """With the auto-limit off, the engine's own buffered limit is the cut."""
+
+  @pytest.mark.asyncio
+  async def test_a_result_at_the_engine_limit_is_reported_truncated(self):
+    from robosystems.config.constants import MAX_ROWS_PER_QUERY
+
+    mock_graph_client = AsyncMock()
+    mock_graph_client.query.return_value = {
+      "data": [{"i": i} for i in range(MAX_ROWS_PER_QUERY)],
+      "execution_time_ms": 50,
+    }
+
+    with patch("robosystems.middleware.mcp.client.httpx.AsyncClient"):
+      client = _create_client()
+      client.graph_client = mock_graph_client
+      client.auto_limit_enabled = False
+
+      result = await client.execute_query("MATCH (n) RETURN n.i AS i")
+
+    assert len(result) == MAX_ROWS_PER_QUERY
+    assert result.truncation is not None
+    assert result.truncation["engine_row_limit"] == MAX_ROWS_PER_QUERY

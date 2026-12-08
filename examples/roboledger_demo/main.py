@@ -31,7 +31,8 @@ Usage:
     just demo-roboledger --skeleton         # user + empty graph, no data — for
                                             #   connecting a QuickBooks sandbox
                                             #   by hand through the UI
-    just demo-roboledger --entity-type=llc  # corporation (default) | partnership | llc
+    just demo-roboledger --entity-type=corporation  # llc (default) | corporation
+                                                    #   | partnership
 
 Against a deployed API, pass an already-provisioned, empty graph and put the
 account's API key in ``.local/config.<host>.json``; the reset is skipped:
@@ -64,6 +65,9 @@ CONNECTION_ID = "demo_cascade"
 CREATED_BY = "demo:cascade"
 DEMO_NAME = "cascade_demo"
 COMPANY_NAME = "Cascade Advisory Group LLC"
+# Cascade's own legal form: an LLC, so its statements render member's equity.
+# `--entity-type` loads the same books under another form into its own slot.
+DEFAULT_ENTITY_TYPE = "llc"
 
 # The API this demo loads into. Defaults to the local stack; set DEMO_API_URL to
 # point at a deployed environment, in which case every step is ordinary API
@@ -155,7 +159,27 @@ def _get_operation_client():
 # ---------------------------------------------------------------------------
 
 
-def create_demo_graph(skeleton: bool = False, entity_type: str = "corporation") -> str:
+def _require_entity_type(graph_id: str, entity_type: str, demo_slot: str) -> None:
+  """Stop when a reused graph's entity has another legal form.
+
+  The form is fixed when the graph is created: it picks the Reporting Style
+  the statements render with, while the equity mappings this run writes follow
+  ``entity_type``. Loading one form's mappings under the other's style drops
+  the equity rows, so a graph made under another form is not reused.
+  """
+  entity = _get_ledger_client().get_entity(graph_id)
+  current = (getattr(entity, "entity_type", None) or "corporation").lower()
+  if current != entity_type:
+    print(f"\n  ERROR: graph {graph_id} in slot '{demo_slot}' was created as a")
+    print(f"  {current}, and this run loads Cascade as a {entity_type}. Remove the")
+    print(f"  '{demo_slot}' slot from {CREDENTIALS_FILE} to create a new graph, or")
+    print(f"  pass --entity-type={current} to load this one under its own form.")
+    sys.exit(1)
+
+
+def create_demo_graph(
+  skeleton: bool = False, entity_type: str = DEFAULT_ENTITY_TYPE
+) -> str:
   """Create user + roboledger graph via the API.
 
   When ``skeleton=True``, provisions an empty graph (placeholder Entity,
@@ -165,8 +189,8 @@ def create_demo_graph(skeleton: bool = False, entity_type: str = "corporation") 
 
   ``entity_type`` sets the entity's legal form on the create request, which
   the backend uses to prefill the graph's Reporting Style (partnership →
-  PART, llc → LLC, else corporate). Non-corporate forms use a separate
-  credential slot so they don't collide with the corporate Cascade graph.
+  PART, llc → LLC, else corporate). Cascade is an LLC; any other form uses a
+  separate credential slot so it doesn't collide with the LLC graph.
 
   Local targets only, as in ``_scenario.runner.create_demo_graph``: registering
   a user and creating a graph on a deployed environment are billed, gated
@@ -214,13 +238,15 @@ def create_demo_graph(skeleton: bool = False, entity_type: str = "corporation") 
 
   if skeleton:
     demo_slot = SKELETON_DEMO_NAME
-  elif entity_type != "corporation":
+  elif entity_type != DEFAULT_ENTITY_TYPE:
     demo_slot = f"{DEMO_NAME}_{entity_type}"
   else:
     demo_slot = DEMO_NAME
   existing = get_graph_id(CREDENTIALS_FILE, demo_slot)
   if existing:
     print(f"\nReusing existing graph: {existing}")
+    if not skeleton:
+      _require_entity_type(existing, entity_type, demo_slot)
     return existing
 
   from robosystems_client.api.graphs.create_graph import (
@@ -257,12 +283,11 @@ def create_demo_graph(skeleton: bool = False, entity_type: str = "corporation") 
     )
     print(f"\nCreating graph: {SKELETON_GRAPH_NAME}")
   else:
-    # Non-corporate forms get a distinct entity name so the equity-form
-    # variant is obvious in the render; entity_type drives the prefilled
-    # Reporting Style.
+    # Another form gets a distinct entity name so the equity-form variant is
+    # obvious in the render; entity_type drives the prefilled Reporting Style.
     company_name = (
       COMPANY_NAME
-      if entity_type == "corporation"
+      if entity_type == DEFAULT_ENTITY_TYPE
       else f"Cascade Advisory Group ({entity_type.upper()})"
     )
     metadata = GraphMetadata(
@@ -277,7 +302,10 @@ def create_demo_graph(skeleton: bool = False, entity_type: str = "corporation") 
         "name": company_name,
         "uri": "https://cascadeadvisory.com",
         "entity_type": entity_type,
-        "ticker": "CAG",
+        # A private LLC has no exchange ticker; the platform still keys the
+        # entity's account names on a short code (derived from the name when
+        # omitted), so name one no exchange could list.
+        "ticker": "CASCADE",
       },
       tags=["demo", "cascade", "roboledger", "close-workflow", entity_type],
     )
@@ -610,11 +638,15 @@ def create_business_events(
   """
   client = _get_ledger_client()
 
-  # Index of invoice events keyed by (customer_name, amount) so the
-  # subsequent payment can populate `discharges_event_id`. LIFO match
-  # via dict deletion handles the case where a single customer has
-  # multiple identical-amount invoices in flight.
-  invoice_index: dict[tuple[str, int], str] = {}
+  # Open invoice events keyed by (customer_name, amount) so the subsequent
+  # payment can populate `discharges_event_id`. A queue per key, oldest first:
+  # when a customer has several identical-amount invoices in flight, a payment
+  # settles the oldest one, as an aging report expects.
+  invoice_index: dict[tuple[str, int], list[str]] = {}
+
+  def settle_oldest(key: tuple[str, int]) -> str | None:
+    queue = invoice_index.get(key)
+    return queue.pop(0) if queue else None
 
   counts: dict[str, int] = {
     "invoice_issued": 0,
@@ -683,11 +715,7 @@ def create_business_events(
       if as_bank and txn_type in ("payment", "card_purchase") and not not_yet:
         money_in = txn_type == "payment"
         contra = next(li["element_id"] for li in li_list if li["element_id"] != cash_id)
-        settles = (
-          invoice_index.pop((agent_name or "", total_amount), None)
-          if money_in
-          else None
-        )
+        settles = settle_oldest((agent_name or "", total_amount)) if money_in else None
         event_id = bank_line(
           txn_date,
           total_amount if money_in else -total_amount,
@@ -713,12 +741,12 @@ def create_business_events(
           "metadata": base_metadata,
         }
         resp = client.create_event_block(graph_id, body)
-        invoice_index[(agent_name or "", total_amount)] = resp.id
+        invoice_index.setdefault((agent_name or "", total_amount), []).append(resp.id)
         counts["invoice_issued"] += 1
         line_item_count += len(li_list)
 
       elif txn_type == "payment":
-        invoice_evt_id = invoice_index.pop((agent_name or "", total_amount), None)
+        invoice_evt_id = settle_oldest((agent_name or "", total_amount))
         body = {
           **base_body,
           "event_type": "payment_received",
@@ -836,7 +864,7 @@ def create_business_events(
 
 
 def create_mappings(
-  graph_id: str, element_lookup: dict[str, str], entity_type: str = "corporation"
+  graph_id: str, element_lookup: dict[str, str], entity_type: str = DEFAULT_ENTITY_TYPE
 ) -> int:
   """Create mapping associations between CoA elements and rs-gaap reporting concepts.
 
@@ -1331,8 +1359,8 @@ def main() -> None:
   skeleton = "--skeleton" in sys.argv
   entity_type = next(
     (a.split("=", 1)[1] for a in sys.argv if a.startswith("--entity-type=")),
-    "corporation",
-  )
+    DEFAULT_ENTITY_TYPE,
+  ).lower()
   args = [a for a in sys.argv[1:] if not a.startswith("--")]
 
   # Add project root to path

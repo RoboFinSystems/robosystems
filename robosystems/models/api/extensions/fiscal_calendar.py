@@ -235,11 +235,13 @@ class ClosePeriodRequest(BaseModel):
   allow_unreconciled_accounts: bool = Field(
     default=False,
     description=(
-      "Override the reconciliation gate — close even though a reconciliation "
+      "Override the reconciliation gates — close even though a reconciliation "
       "the close waits on is not reconciled for the period, or was never "
-      "compared for it. The books are then closed without that check. Prefer "
-      "refresh-reconciliations and clearing what it reports first. The "
-      "override is recorded in the close audit note."
+      "compared for it, or an account's ledger balance differs from what its "
+      "schedules say (schedule_mismatches). The books are then closed without "
+      "that check. Prefer refresh-reconciliations and clearing what it "
+      "reports first. The override, with each schedule difference, is "
+      "recorded in the close audit note."
     ),
   )
   allow_held_bank_lines: bool = Field(
@@ -375,10 +377,11 @@ class BackfillPlanHistoryRequest(BaseModel):
   allow_unreconciled_accounts: bool = Field(
     default=False,
     description=(
-      "Override the reconciliation gate on each reclose. Needed when a month "
+      "Override the reconciliation gates on each reclose. Needed when a month "
       "inside the backfill window has a reconciliation the close waits on "
       "that was never compared for it, which is every month closed before "
-      "the reconciliation existed."
+      "the reconciliation existed, or an account that differs from its "
+      "schedules at that month's end."
     ),
   )
   allow_unexplained_residuals: bool = Field(
@@ -494,7 +497,8 @@ class FiscalCalendarResponse(BaseModel):
       "'calendar_not_initialized', 'period_already_closed', "
       "'pending_obligations', 'stranded_obligations', "
       "'reconciling_items', 'unposted_source_events', "
-      "'unreconciled_accounts', 'unmapped_accounts', 'held_bank_lines'; on the "
+      "'unreconciled_accounts', 'schedule_mismatches', 'unmapped_accounts', "
+      "'held_bank_lines'; on the "
       "consolidation entity, whose close is "
       "the group's, also 'entity_open', 'adjustments_unposted', "
       "'residual_unexplained', 'consolidated_does_not_foot'"
@@ -613,6 +617,28 @@ class FiscalCalendarResponse(BaseModel):
     default_factory=list,
     description=(
       "Name and status of up to 5 of those reconciliations, so the blocker "
+      "names what is holding the close."
+    ),
+  )
+  schedule_mismatch_count: int = Field(
+    default=0,
+    description=(
+      "Accounts a schedule carries a balance on (a prepaid, accumulated "
+      "depreciation, an asset's cost, a loan) whose ledger balance at the "
+      "period end, as the close will leave it, differs to the cent from what "
+      "the schedules say. Correct the books or the schedule "
+      "(preview-reconciliations with method 'schedule_register' shows each "
+      "side), or close over them knowingly with allow_unreconciled_accounts. "
+      "An account with a schedule reconciliation the close already waits on, "
+      "or one released with set-reconciliation-policy, is left to that "
+      "reconciliation."
+    ),
+  )
+  schedule_mismatch_sample: list[str] = Field(
+    default_factory=list,
+    description=(
+      "Up to 5 of those accounts, largest difference first, as 'account: "
+      "ledger X, schedules Y, difference Z (schedule names)', so the blocker "
       "names what is holding the close."
     ),
   )
@@ -773,7 +799,8 @@ class ClosePeriodResponse(BaseModel):
       "Blocker codes a shadow close recorded instead of enforcing: "
       "sync_stale, pending_obligations, stranded_obligations, "
       "reconciling_items, unposted_source_events, unreconciled_accounts, "
-      "unmapped_accounts, held_bank_lines. Empty outside shadow."
+      "schedule_mismatches, unmapped_accounts, held_bank_lines. Empty "
+      "outside shadow."
     ),
   )
   gate_finding_counts: dict[str, int] = Field(

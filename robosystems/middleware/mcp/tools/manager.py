@@ -135,6 +135,9 @@ ROBOLEDGER_ROUTE_TOOL_EXCLUSIONS = frozenset(
     "backfill-plan-history",
     # The most destructive tool on the surface (`cascade_facts=true`).
     "delete-taxonomy-block",
+    # Kept off while the route's directory listings are in review: a listing
+    # freezes the route's tool set, so a new read joins it with the next one.
+    "list-report-shares",
   }
 )
 
@@ -154,6 +157,7 @@ TYPED_READ_TOOL_NAMES: tuple[str, ...] = (
   "list-discharge-candidates",
   "list-bank-accounts",
   "list-reports",
+  "list-report-shares",
   "list-element-arcs",
   "search-library-elements",
   "list-entities",
@@ -243,6 +247,25 @@ def resolve_schema_extensions(graph_id: str) -> list[str]:
     logger.warning(f"Could not resolve schema extensions for {graph_id}")
 
   return []
+
+
+async def _stale_notice(graph_id: str) -> dict[str, Any] | None:
+  freshness = await run_off_loop(graph_freshness, graph_id)
+  if freshness is None or not freshness.stale:
+    return None
+  return freshness.model_dump()
+
+
+async def stale_graph_notice_for(graph_id: str) -> dict[str, Any] | None:
+  """``GraphMCPTools.stale_graph_notice`` for a read run without a tools
+  manager (the queued ``read-graph-cypher`` path), behind the same gate: a
+  RoboLedger graph, which ``graph_freshness`` already limits to user graphs."""
+  if not env.ROBOLEDGER_ENABLED:
+    return None
+  extensions = await run_off_loop(resolve_schema_extensions, graph_id)
+  if "roboledger" not in extensions:
+    return None
+  return await _stale_notice(graph_id)
 
 
 class GraphMCPTools:
@@ -541,7 +564,7 @@ class GraphMCPTools:
         ListReconciliationsTool,
         ListTransactionsTool,
       )
-      from .report_tools import ListReportsTool
+      from .report_tools import ListReportSharesTool, ListReportsTool
       from .taxonomy_tools import (
         GetTaxonomyBlockTool,
         ListElementArcsTool,
@@ -565,6 +588,7 @@ class GraphMCPTools:
           ListDischargeCandidatesTool(graph_client),
           ListBankAccountsTool(graph_client),
           ListReportsTool(graph_client),
+          ListReportSharesTool(graph_client),
           ListElementArcsTool(graph_client),
           ListEntitiesTool(graph_client),
           ListIndustriesTool(graph_client),
@@ -1100,10 +1124,7 @@ class GraphMCPTools:
     """
     if name not in GRAPH_BACKED_READ_TOOLS or self.get_graph_sync_status_tool is None:
       return None
-    freshness = await run_off_loop(graph_freshness, self.client.graph_id)
-    if freshness is None or not freshness.stale:
-      return None
-    return freshness.model_dump()
+    return await _stale_notice(self.client.graph_id)
 
   async def _with_freshness(self, name: str, result: Any) -> Any:
     """``result`` with ``graph_freshness`` added when the graph is behind."""

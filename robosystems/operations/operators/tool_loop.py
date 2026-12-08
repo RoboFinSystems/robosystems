@@ -322,8 +322,16 @@ async def run_tool_loop(
           last_rows = result
           last_cypher = args.get("query")
         if name == "read-graph-cypher" and isinstance(result, list):
+          # Rows are a list, so what is said about them travels beside them,
+          # ahead of the rows: the tool result is clipped at a character cap
+          # that a capped read runs well past.
+          beside: dict[str, Any] = {}
+          if truncation := getattr(result, "truncation", None):
+            beside["truncation"] = truncation
           if notice := await ctx.tools.stale_graph_notice(name):
-            result = {"rows": result, "graph_freshness": notice}
+            beside["graph_freshness"] = notice
+          if beside:
+            result = {**beside, "rows": result}
       except Exception as e:  # cypher_tool raises ValueError on bad queries
         logger.info("run_tool_loop tool %s errored: %s", name, e)
         result = {"error": str(e)}

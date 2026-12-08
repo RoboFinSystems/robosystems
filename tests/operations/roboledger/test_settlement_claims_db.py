@@ -1,13 +1,15 @@
 """An open bill is settled once: by the first bank line that takes it.
 
-Real Postgres. A waiting line that names a bill has claimed it, so no other
-line is offered it or may take it on an old suggestion, and a line re-pointed
-to another account gives the bill back.
+Real Postgres. A bill is offered to one waiting line, the earliest that pays
+it; a waiting line that names a bill has claimed it, so no other line is
+offered it or may take it on an old suggestion, and a line re-pointed to
+another account gives the bill back.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import text
@@ -24,6 +26,7 @@ from robosystems.operations.event_block.commands import (
   create_event_block_in_session,
   update_event_block,
 )
+from robosystems.operations.roboledger.classification import resuggest_open_lines
 from robosystems.operations.roboledger.commands.suggestions import accept_suggestions
 from robosystems.operations.roboledger.reads.ar_ap import list_open_items
 from tests.ledger_entity import entity_account
@@ -134,7 +137,7 @@ def test_a_batch_gives_one_bill_to_one_line(books):
   bill = _bill(t)
   first, second = _line(t, 9), _line(t, 20)
   assert _event(t, first).metadata_[SETTLES] == bill
-  assert _event(t, second).metadata_[SETTLES] == bill
+  assert SETTLES not in _event(t, second).metadata_
 
   out = accept_suggestions(
     t.session,
@@ -143,7 +146,7 @@ def test_a_batch_gives_one_bill_to_one_line(books):
     graph_id=GRAPH_ID,
   )
 
-  assert [line.outcome for line in out.lines] == ["classified", "skipped"]
+  assert [line.outcome for line in out.lines] == ["classified"]
   assert _event(t, first).discharges_event_id == bill
   assert _event(t, second).discharges_event_id is None
   assert SETTLES not in _event(t, second).metadata_
@@ -170,11 +173,11 @@ def test_an_old_suggestion_cannot_take_a_bill_another_line_holds(books):
   t = books
   _bill(t)
   first, second = _line(t, 9), _line(t, 20)
-  stale = dict(_event(t, second).metadata_)
+  # A suggestion worked out before one bill went to one line: both named it.
+  stale = dict(_event(t, first).metadata_)
   _update(
     t, first, transition_to="classified", metadata_patch={"accept_suggestion": True}
   )
-  # The second line's suggestion as a client read it before the first was taken.
   _event(t, second).metadata_ = stale
   t.session.commit()
 
@@ -272,10 +275,17 @@ def test_a_bill_paid_by_a_later_dated_line_is_not_offered_to_an_earlier_one(book
   """The newer line is taken and posted first. A bill is paid whatever the
   payment's date: the older line must not be handed it back."""
   t = books
-  _bill(t, day=5)
+  bill = _bill(t, day=5)
   older, newer = _line(t, 9), _line(t, 20)
+  assert _event(t, older).metadata_[SETTLES] == bill
 
-  _update(t, newer, transition_to="committed", metadata_patch=ACCEPT)
+  _update(
+    t,
+    newer,
+    transition_to="committed",
+    metadata_patch={"classified_element_id": t.payables},
+    discharges_event_id=bill,
+  )
 
   assert SETTLES not in _event(t, older).metadata_
   out = accept_suggestions(
@@ -549,3 +559,95 @@ def test_allocating_what_is_left_of_the_suggested_bill_posts(books):
 
   assert _event(t, line).status == "committed"
   assert _open_payables(t) == []
+
+
+@pytest.mark.parametrize("let_go", ["classified elsewhere", "flagged", "voided"])
+def test_a_bill_one_line_lets_go_of_is_offered_to_the_next(books, let_go):
+  """The line offered the bill gives it up without taking it: the bill goes
+  to the next waiting line that pays it, and not back to the first."""
+  t = books
+  bill = _bill(t)
+  first, second = _line(t, 9), _line(t, 20)
+  assert _event(t, first).metadata_[SETTLES] == bill
+  assert SETTLES not in _event(t, second).metadata_
+
+  if let_go == "classified elsewhere":
+    _update(
+      t,
+      first,
+      transition_to="classified",
+      metadata_patch={"classified_element_id": t.software, "not_a_settlement": True},
+    )
+  elif let_go == "flagged":
+    _update(t, first, metadata_patch={"not_a_settlement": True})
+  else:
+    _update(t, first, transition_to="voided")
+  t.session.commit()
+
+  assert _event(t, second).metadata_[SETTLES] == bill
+  if let_go == "flagged":
+    # Worked out again, the flagged line is still not offered the bill.
+    resuggest_open_lines(t.session, str(t.agent.id), str(t.parent.id))
+    t.session.commit()
+    assert _event(t, first).status == "captured"
+    assert SETTLES not in _event(t, first).metadata_
+    assert _event(t, second).metadata_[SETTLES] == bill
+
+
+def test_taking_the_suggestion_after_calling_the_line_separate_settles_the_bill(
+  books,
+):
+  """Calling the line separate and then taking the suggestion are two answers
+  to one question: the later one stands, so the line settles the bill it was
+  offered, and the bill is no longer offered to the next line."""
+  t = books
+  bill = _bill(t)
+  first, second = _line(t, 9), _line(t, 20)
+  _update(t, first, metadata_patch={"not_a_settlement": True})
+  t.session.commit()
+  assert _event(t, second).metadata_[SETTLES] == bill
+
+  _update(t, first, transition_to="classified", metadata_patch=ACCEPT)
+  t.session.commit()
+
+  assert _event(t, first).discharges_event_id == bill
+  assert SETTLES not in _event(t, second).metadata_
+
+
+def test_taking_a_suggestion_whose_bill_went_to_another_line_is_refused(books):
+  """The bill went to the next line while this one was called separate:
+  taking the suggestion now would post the line somewhere else, silently."""
+  t = books
+  _bill(t)
+  first, second = _line(t, 9), _line(t, 20)
+  _update(t, first, metadata_patch={"not_a_settlement": True})
+  t.session.commit()
+  _update(t, second, transition_to="classified", metadata_patch=ACCEPT)
+  t.session.commit()
+
+  with pytest.raises(HandlerMetadataValidationError, match="no open item"):
+    _update(t, first, transition_to="classified", metadata_patch=ACCEPT)
+
+
+@pytest.mark.parametrize("update", ["give back a taken bill", "take and commit"])
+def test_one_update_works_the_counterparty_out_once(books, update):
+  t = books
+  bill = _bill(t)
+  first, _second = _line(t, 9), _line(t, 20)
+  if update == "give back a taken bill":
+    _update(t, first, discharges_event_id=bill)
+    t.session.commit()
+    fields = {
+      "transition_to": "classified",
+      "metadata_patch": {"classified_element_id": t.software, "not_a_settlement": True},
+    }
+  else:
+    fields = {"transition_to": "committed", "metadata_patch": ACCEPT}
+
+  with patch(
+    "robosystems.operations.roboledger.classification.resuggest_open_lines",
+    wraps=resuggest_open_lines,
+  ) as resuggest:
+    _update(t, first, **fields)
+
+  assert resuggest.call_count == 1

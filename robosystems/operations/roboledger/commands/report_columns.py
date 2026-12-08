@@ -29,6 +29,9 @@ from robosystems.operations.roboledger.entity_scope import (
   resolve_entity_id,
 )
 from robosystems.operations.roboledger.fiscal_calendar.periods import period_date_range
+from robosystems.operations.roboledger.reads.fiscal_calendar import (
+  get_fiscal_year_start_month,
+)
 from robosystems.operations.roboledger.reads.reports import build_periods
 from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec,
@@ -79,19 +82,22 @@ def report_entity(session: Session, report_def: Report) -> str:
   )
 
 
-def report_columns(report_def: Report) -> list[PeriodSpec]:
+def report_columns(session: Session, report_def: Report) -> list[PeriodSpec]:
   return build_periods(
     report_def.period_start,
     report_def.period_end,
     report_def.comparative,
     report_def.periods,
+    fiscal_year_start_month=get_fiscal_year_start_month(session),
   )
 
 
 def open_columns(session: Session, report_def: Report) -> list[PeriodSpec]:
   """The columns whose period the books have not fully closed."""
   cutoff = closed_through_end(session, report_entity(session, report_def))
-  return [p for p in report_columns(report_def) if cutoff is None or p.end > cutoff]
+  return [
+    p for p in report_columns(session, report_def) if cutoff is None or p.end > cutoff
+  ]
 
 
 def _naive_utc(stamp: datetime) -> datetime:
@@ -225,7 +231,7 @@ def refresh_report_columns(
   entity_id = report_entity(session, report_def)
   cutoff = closed_through_end(session, entity_id)
   sets = _statement_sets(session, report_id)
-  periods = report_columns(report_def)
+  periods = report_columns(session, report_def)
   has_live = any(cutoff is None or p.end > cutoff for p in periods)
   if not (
     force

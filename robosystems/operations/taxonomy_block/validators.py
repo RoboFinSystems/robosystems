@@ -420,6 +420,29 @@ def _phase_rule_expression_parse(
       )
       continue
 
+    bad_fallbacks = sorted(
+      str(v.get("variable_name", ""))
+      for v in rule.variables
+      if v.get("fallback_value") is not None
+      and (
+        isinstance(v["fallback_value"], bool)
+        or not isinstance(v["fallback_value"], (int, float))
+      )
+    )
+    if bad_fallbacks:
+      issues.append(
+        ValidationIssue(
+          phase="rule_expression_parse",
+          code="invalid_fallback_value",
+          message=(
+            f"rule {rule.name!r} gives a non-numeric fallback_value to "
+            f"variable(s) {bad_fallbacks}; a fallback must be a number."
+          ),
+          context={"rule_name": rule.name, "variables": bad_fallbacks},
+        )
+      )
+      continue
+
     # Only Derive rules may use avg(); elsewhere it fails the whitelist.
     expression = rule.expression
     parse_names = variable_names

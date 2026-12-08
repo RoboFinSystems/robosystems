@@ -439,6 +439,15 @@ class MappedTrialBalanceRow(BaseModel):
   total_debits: float
   total_credits: float
   net_balance: float
+  part_of: str | None = Field(
+    default=None,
+    description=(
+      "The qname of a concept this row breaks down, when some or all of its "
+      "accounts also map to that concept or to one above it in the "
+      "calculation: those amounts are in both rows, so add the response's "
+      "totals rather than the rows."
+    ),
+  )
 
 
 class MappedTrialBalanceResponse(BaseModel):
@@ -446,6 +455,14 @@ class MappedTrialBalanceResponse(BaseModel):
 
   mapping_id: str
   rows: list[MappedTrialBalanceRow] = Field(default_factory=list)
+  total_debits: float = Field(
+    default=0.0,
+    description="Debits over every row but the parts: each account counted once.",
+  )
+  total_credits: float = Field(
+    default=0.0,
+    description="Credits over every row but the parts: each account counted once.",
+  )
 
 
 # ── Entity ↔ Taxonomy linkage ─────────────────────────────────────────────

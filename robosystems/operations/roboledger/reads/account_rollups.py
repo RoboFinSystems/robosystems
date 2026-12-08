@@ -23,6 +23,7 @@ from robosystems.operations.roboledger.reads.accounts import (
   OWNED_ACCOUNT_SQL,
   mapping_account_scope,
 )
+from robosystems.operations.roboledger.reads.taxonomies import MAPPING_PARTS_CTE
 from robosystems.operations.taxonomy_block.coa_mappings import (
   BOOK_FRAMEWORK,
   find_entity_mapping,
@@ -34,7 +35,7 @@ class MappingNotFoundError(LookupError):
   """A caller-supplied mapping_id does not exist."""
 
 
-def _natural_sign(net_balance: float, balance_type: str) -> float:
+def _natural_sign(net_balance: int, balance_type: str) -> int:
   """Convert net balance (debits - credits) to natural sign for display."""
   if balance_type == "credit":
     return -net_balance
@@ -50,7 +51,12 @@ _CLASSIFICATION_ORDER = {
 }
 
 
-_ROLLUP_SQL = text("""
+# ``part_of`` marks an account's arc to a breakdown of a concept it also maps
+# to (see ``MAPPING_PARTS_CTE``).
+_ROLLUP_SQL = text(
+  "WITH"
+  + MAPPING_PARTS_CTE
+  + """
   SELECT
     target.id AS reporting_element_id,
     target.name AS reporting_name,
@@ -61,10 +67,12 @@ _ROLLUP_SQL = text("""
     source.name AS coa_name,
     source.code AS coa_code,
     COALESCE(bal.total_debits, 0) AS total_debits,
-    COALESCE(bal.total_credits, 0) AS total_credits
+    COALESCE(bal.total_credits, 0) AS total_credits,
+    mapping_parts.part_of
   FROM associations mapping
   JOIN elements source ON source.id = mapping.from_element_id
   JOIN elements target ON target.id = mapping.to_element_id
+  LEFT JOIN mapping_parts ON mapping_parts.arc_id = mapping.id
   LEFT JOIN (
     SELECT et.element_id, tr.identifier
     FROM element_traits et
@@ -93,7 +101,8 @@ _ROLLUP_SQL = text("""
   WHERE mapping.structure_id = :mapping_id
     AND mapping.association_type = 'mapping'
   ORDER BY t.identifier, target.name, source.code
-""").bindparams(landed_entry_bindparam())
+"""
+).bindparams(landed_entry_bindparam())
 
 
 _UNMAPPED_SQL = text(f"""
@@ -163,11 +172,14 @@ def get_account_rollups(
   )
 
   groups_dict: dict[str, AccountRollupGroup] = {}
+  # Summed in cents, converted once: float dollars carry noise into a total.
+  group_cents: dict[str, int] = {}
+  accounts: set[str] = set()
   for row in result:
-    debits = cents_to_dollars(row.total_debits)
-    credits = cents_to_dollars(row.total_credits)
-    net = debits - credits
-    natural = _natural_sign(net, row.balance_type or "debit")
+    debits = int(row.total_debits)
+    credits = int(row.total_credits)
+    natural = _natural_sign(debits - credits, row.balance_type or "debit")
+    accounts.add(str(row.coa_element_id))
 
     key = row.reporting_element_id
     if key not in groups_dict:
@@ -180,18 +192,22 @@ def get_account_rollups(
         total=0.0,
         accounts=[],
       )
+      group_cents[key] = 0
 
     groups_dict[key].accounts.append(
       AccountRollupRow(
         element_id=row.coa_element_id,
         account_name=row.coa_name,
         account_code=row.coa_code,
-        total_debits=debits,
-        total_credits=credits,
-        net_balance=natural,
+        total_debits=cents_to_dollars(debits),
+        total_credits=cents_to_dollars(credits),
+        net_balance=cents_to_dollars(natural),
+        part_of=row.part_of,
       )
     )
-    groups_dict[key].total += natural
+    group_cents[key] += natural
+  for key, cents in group_cents.items():
+    groups_dict[key].total = cents_to_dollars(cents)
 
   groups = sorted(
     groups_dict.values(),
@@ -212,7 +228,7 @@ def get_account_rollups(
   unmapped_row = unmapped_result.fetchone()
   total_unmapped = unmapped_row.cnt if unmapped_row else 0
 
-  total_mapped = sum(len(g.accounts) for g in groups)
+  total_mapped = len(accounts)
 
   return AccountRollupsResponse(
     mapping_id=mapping_id,

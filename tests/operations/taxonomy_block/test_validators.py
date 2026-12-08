@@ -307,6 +307,41 @@ class TestRuleExpressionParse:
     issues = validate_create_envelope(payload, _session_empty())
     assert not any(i.phase == "rule_expression_parse" for i in issues)
 
+  @pytest.mark.parametrize(
+    ("fallback", "accepted"), [(0, True), (1.5, True), ("zero", False), (True, False)]
+  )
+  def test_derive_fallback_value_must_be_numeric(
+    self, fallback: object, accepted: bool
+  ) -> None:
+    payload = _basic_coa(
+      rules=[
+        TaxonomyBlockRuleRequest(
+          name="derive-quick",
+          rule_category="ReportingSystemSpecificRule",
+          rule_pattern="Derive",
+          expression="$Quick = (($Current - $Inventory) / $Liabilities)",
+          variables=[
+            {"variable_name": "Quick", "variable_qname": "ext:Quick"},
+            {"variable_name": "Current", "variable_qname": "rs-gaap:AssetsCurrent"},
+            {
+              "variable_name": "Inventory",
+              "variable_qname": "rs-gaap:InventoryNet",
+              "fallback_value": fallback,
+            },
+            {
+              "variable_name": "Liabilities",
+              "variable_qname": "rs-gaap:LiabilitiesCurrent",
+            },
+          ],
+          target_taxonomy_self=True,
+        )
+      ]
+    )
+    issues = validate_create_envelope(payload, _session_empty())
+    assert any(i.code == "invalid_fallback_value" for i in issues) is not accepted
+    if accepted:
+      assert not any(i.phase == "rule_expression_parse" for i in issues)
+
   def test_derive_avg_of_undeclared_variable_rejected(self) -> None:
     payload = _basic_coa(
       rules=[

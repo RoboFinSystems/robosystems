@@ -615,14 +615,22 @@ def _whole_month_span(period_start: date, period_end: date) -> int | None:
   return months if months >= 1 else None
 
 
-def _compute_prior_period(period_start: date, period_end: date) -> tuple[date, date]:
-  """The comparative prior period ending the day before period_start.
+def _compute_prior_period(
+  period_start: date, period_end: date, *, fiscal_year_start_month: int = 1
+) -> tuple[date, date]:
+  """The comparative prior period.
 
-  N whole calendar months -> the N calendar months before (equal-day
-  arithmetic would miss stored monthly FactSets). Otherwise equal length.
+  A month, a quarter of the fiscal year or twelve months -> the one before
+  it, in calendar months (equal-day arithmetic would miss stored monthly
+  FactSets); a span longer than a year -> the span before it, so the two
+  never overlap. Any other run of whole months, a year to date or three
+  months that are not a fiscal quarter -> the same months a year earlier.
+  Otherwise the equal-length window ending the day before period_start.
+  ``fiscal_year_start_month`` places the quarters; 1 is the calendar's.
   """
   from robosystems.operations.roboledger.fiscal_calendar.periods import (
     add_months,
+    last_day_of_month,
     parse_period,
     period_name,
   )
@@ -631,10 +639,20 @@ def _compute_prior_period(period_start: date, period_end: date) -> tuple[date, d
 
   months = _whole_month_span(period_start, period_end)
   if months is not None:
-    prior_year, prior_month = parse_period(
-      add_months(period_name(period_start.year, period_start.month), -months)
+    fiscal_quarter = (
+      months == 3 and (period_start.month - fiscal_year_start_month) % 3 == 0
     )
-    return date(prior_year, prior_month, 1), prior_end
+    step = months if months in (1, 12) or months > 12 or fiscal_quarter else 12
+    start_year, start_month = parse_period(
+      add_months(period_name(period_start.year, period_start.month), -step)
+    )
+    end_year, end_month = parse_period(
+      add_months(period_name(period_end.year, period_end.month), -step)
+    )
+    return (
+      date(start_year, start_month, 1),
+      date(end_year, end_month, last_day_of_month(end_year, end_month)),
+    )
 
   duration = (period_end - period_start).days + 1
   return prior_end - timedelta(days=duration - 1), prior_end

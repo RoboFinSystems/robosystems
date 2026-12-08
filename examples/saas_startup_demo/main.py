@@ -74,6 +74,19 @@ FORECAST_LEVERS = {
   "rs-driver:DaysPayableOutstanding": 0,
 }
 
+# The hiring plan behind the burn. No catalog lever drives operating
+# expenses, so without these the budget would hold R&D, S&M and G&A at the
+# base month while revenue compounds, and walk the loss toward break-even —
+# the opposite of the story. The rates continue the history's latest slope:
+# engineering and go-to-market headcount growing ~3.5% a month, G&A ~2%
+# (rent stays flat inside it). The monthly loss widens across the year and
+# the bank balance runs down to a few months of cash.
+FORECAST_LINE_GROWTH = {
+  "rs-gaap:ResearchAndDevelopmentExpense": 0.035,
+  "rs-gaap:SellingAndMarketingExpense": 0.035,
+  "rs-gaap:GeneralAndAdministrativeExpense": 0.02,
+}
+
 
 def main(argv: list[str] | None = None) -> None:
   """Run the episode. ``argv`` defaults to ``sys.argv`` inside ``run_demo``.
@@ -96,6 +109,7 @@ def main(argv: list[str] | None = None) -> None:
     custom_metrics=CUSTOM_METRICS,
     memories=MEMORIES,
     forecast_levers=FORECAST_LEVERS,
+    forecast_line_growth=FORECAST_LINE_GROWTH,
   )
 
 

@@ -735,6 +735,307 @@ class TestUnitFamilies:
     assert response.computed[0].unit == "USD"
 
 
+EL_QR = _element("el_qr", "rs-metric:QuickRatio", "Quick Ratio", item_type="ratio")
+EL_INV = _element("el_inv", "rs-gaap:InventoryNet", "Inventory")
+
+
+def _quick_ratio_rule(fallback: Any = 0) -> SimpleNamespace:
+  """A rule that subtracts an optional term, the term carrying a fallback.
+  The mechanism's fixture; the library's own Quick Ratio is below."""
+  rule = _rule(
+    "rule_qr",
+    "el_qr",
+    "$QuickRatio = (($AssetsCurrent - $Inventory) / $LiabilitiesCurrent)",
+    [
+      ("QuickRatio", "rs-metric:QuickRatio"),
+      ("AssetsCurrent", "rs-gaap:AssetsCurrent"),
+      ("Inventory", "rs-gaap:InventoryNet"),
+      ("LiabilitiesCurrent", "rs-gaap:LiabilitiesCurrent"),
+    ],
+  )
+  rule.rule_variables[2]["fallback_value"] = fallback
+  return rule
+
+
+class TestFallbackValue:
+  """A variable's ``fallback_value`` stands in for a fact that never binds,
+  so a metric skips only for the operands it cannot do without."""
+
+  def _run(self, side_effect: list[Any], rule: SimpleNamespace | None = None):
+    structure = _structure()
+    session = _session(
+      structure,
+      {"el_qr": EL_QR, "el_ac": EL_AC, "el_inv": EL_INV, "el_lc": EL_LC},
+    )
+    session.execute.side_effect = [
+      _scalars([_arc("el_qr", 1.0)]),
+      _scalars([rule or _quick_ratio_rule()]),
+      *side_effect,
+    ]
+    with patch.object(
+      metrics_mod,
+      "create_fact_set",
+      return_value=SimpleNamespace(id="fs_new", provenance=None),
+    ):
+      return metrics_mod.cmd_compute_metrics(session, _body(), "usr_1")
+
+  def test_no_inventory_fact_counts_as_zero(self) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(EL_INV),
+        _first(None),  # the entity reports no inventory
+        _scalar_one(EL_LC),
+        _first((40.0, None)),
+        _scalar_one(None),
+      ]
+    )
+    assert response.skipped == []
+    assert [m.element_qname for m in response.computed] == ["rs-metric:QuickRatio"]
+    assert response.computed[0].value == pytest.approx(2.5)
+
+  def test_inventory_concept_absent_from_the_tenant_counts_as_zero(self) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(None),  # the tenant never received the concept
+        _scalar_one(EL_LC),
+        _first((40.0, None)),
+        _scalar_one(None),
+      ]
+    )
+    assert response.skipped == []
+    assert response.computed[0].value == pytest.approx(2.5)
+
+  def test_inventory_present_is_subtracted_as_before(self) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(EL_INV),
+        _first((20.0, None)),
+        _scalar_one(EL_LC),
+        _first((40.0, None)),
+        _scalar_one(None),
+      ]
+    )
+    assert response.computed[0].value == pytest.approx(2.0)
+
+  @pytest.mark.parametrize(
+    ("assets_current", "liabilities_current", "missing"),
+    [
+      (None, (40.0, None), ["rs-gaap:AssetsCurrent"]),
+      ((100.0, None), None, ["rs-gaap:LiabilitiesCurrent"]),
+    ],
+  )
+  def test_missing_operand_without_fallback_still_skips(
+    self,
+    assets_current: tuple[float, None] | None,
+    liabilities_current: tuple[float, None] | None,
+    missing: list[str],
+  ) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first(assets_current),
+        _scalar_one(EL_INV),
+        _first(None),
+        _scalar_one(EL_LC),
+        _first(liabilities_current),
+        _scalar_one(None),
+      ]
+    )
+    assert response.computed == []
+    assert response.fact_set_id is None
+    assert response.skipped[0].element_qname == "rs-metric:QuickRatio"
+    assert response.skipped[0].missing == missing
+
+  def test_zero_current_liabilities_still_skips_as_division_by_zero(self) -> None:
+    response = self._run(
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(EL_INV),
+        _first(None),
+        _scalar_one(EL_LC),
+        _first((0.0, None)),
+        _scalar_one(None),
+      ]
+    )
+    assert response.computed == []
+    assert "division by zero" in response.skipped[0].reason
+
+  def test_non_numeric_fallback_skips_the_metric(self) -> None:
+    response = self._run([_scalar_one(None)], rule=_quick_ratio_rule("zero"))
+    assert response.computed == []
+    assert "non-numeric fallback_value" in response.skipped[0].reason
+
+
+class TestLibraryQuickRatio:
+  """The rs-metric package's own Quick Ratio rule, as a tenant stores it:
+  cash, short-term investments and receivables over current liabilities.
+  Prepaids and inventory are current assets the acid test leaves out."""
+
+  QNAMES = {
+    "rs-gaap:CashAndCashEquivalentsAtCarryingValue": "el_cash",
+    "rs-gaap:ShortTermInvestments": "el_sti",
+    "rs-gaap:AccountsReceivableNetCurrent": "el_ar",
+    "rs-gaap:LiabilitiesCurrent": "el_lc",
+    "rs-gaap:AssetsCurrent": "el_ac",
+    "rs-gaap:InventoryNet": "el_inv",
+    "rs-gaap:PrepaidExpenseCurrent": "el_pre",
+  }
+
+  @staticmethod
+  def _library_rule() -> SimpleNamespace:
+    from robosystems.operations.taxonomy_block.library_creator import (
+      rule_variables_json,
+    )
+    from robosystems.taxonomy.discovery import framework_root
+    from robosystems.taxonomy.loader import load_taxonomy_package
+
+    path = framework_root("rs-gaap") / "packages" / "rs-metric" / "v1"
+    package = load_taxonomy_package(path / "taxonomy.jsonld")
+    spec = next(
+      r
+      for r in package.rules
+      if r.rule_target is not None
+      and r.rule_target.target_ref == "rs-metric:QuickRatio"
+    )
+    return SimpleNamespace(
+      id="rule_qr",
+      target_element_id="el_qr",
+      rule_pattern="Derive",
+      rule_expression=spec.rule_expression,
+      rule_variables=rule_variables_json(spec.rule_variables),
+    )
+
+  def _run(self, facts: dict[str, float]):
+    """Compute with the entity holding exactly ``facts`` (qname → value)."""
+    elements = {
+      element_id: _element(element_id, qname, qname)
+      for qname, element_id in self.QNAMES.items()
+    }
+    by_qname = {e.qname: e for e in elements.values()}
+    value_by_element = {self.QNAMES[q]: v for q, v in facts.items()}
+
+    def _execute(stmt, *args, **kwargs):
+      params = stmt.compile().params
+      qnames = [v for v in params.values() if v in by_qname]
+      if qnames:
+        return _scalar_one(by_qname[qnames[0]])
+      if {t.name for t in stmt.get_final_froms()} == {"associations"}:
+        return _scalars([_arc("el_qr", 1.0)])
+      return _scalar_one(None)
+
+    def _bind(session, *, element_id, **kwargs):
+      if element_id not in value_by_element:
+        return None
+      return SimpleNamespace(value=value_by_element[element_id], period_start=None)
+
+    session = _session(_structure(), {"el_qr": EL_QR, **elements})
+    session.execute.side_effect = _execute
+    with (
+      patch.object(
+        metrics_mod, "_load_derive_rules", return_value=[self._library_rule()]
+      ),
+      patch.object(metrics_mod, "_bind_operand", side_effect=_bind),
+      patch.object(
+        metrics_mod,
+        "create_fact_set",
+        return_value=SimpleNamespace(id="fs_new", provenance=None),
+      ),
+    ):
+      return metrics_mod.cmd_compute_metrics(session, _body(), "usr_1")
+
+  # Cadence at October 2026: no inventory, prepaids of 36,500.
+  CADENCE = {
+    "rs-gaap:CashAndCashEquivalentsAtCarryingValue": 1_557_604.43,
+    "rs-gaap:AccountsReceivableNetCurrent": 9_200.0,
+    "rs-gaap:PrepaidExpenseCurrent": 36_500.0,
+    "rs-gaap:AssetsCurrent": 1_603_304.43,
+    "rs-gaap:LiabilitiesCurrent": 699_538.51,
+  }
+
+  def test_prepaids_are_not_quick_assets(self) -> None:
+    response = self._run(self.CADENCE)
+    assert response.skipped == []
+    value = response.computed[0].value
+    assert value == pytest.approx((1_557_604.43 + 9_200.0) / 699_538.51)
+    assert round(value, 4) == 2.2398
+    # Not the current ratio, which counts the prepaids.
+    assert value != pytest.approx(1_603_304.43 / 699_538.51)
+
+  def test_inventory_is_not_a_quick_asset(self) -> None:
+    response = self._run(
+      {
+        "rs-gaap:CashAndCashEquivalentsAtCarryingValue": 300_000.0,
+        "rs-gaap:AccountsReceivableNetCurrent": 120_000.0,
+        "rs-gaap:InventoryNet": 250_000.0,
+        "rs-gaap:AssetsCurrent": 690_000.0,
+        "rs-gaap:LiabilitiesCurrent": 280_000.0,
+      }
+    )
+    assert response.computed[0].value == pytest.approx(420_000.0 / 280_000.0)
+
+  def test_short_term_investments_are_quick_assets(self) -> None:
+    response = self._run(
+      {
+        "rs-gaap:CashAndCashEquivalentsAtCarryingValue": 100.0,
+        "rs-gaap:ShortTermInvestments": 50.0,
+        "rs-gaap:AccountsReceivableNetCurrent": 30.0,
+        "rs-gaap:LiabilitiesCurrent": 90.0,
+      }
+    )
+    assert response.computed[0].value == pytest.approx(2.0)
+
+  def test_missing_receivables_still_computes(self) -> None:
+    response = self._run(
+      {
+        "rs-gaap:CashAndCashEquivalentsAtCarryingValue": 100.0,
+        "rs-gaap:LiabilitiesCurrent": 40.0,
+      }
+    )
+    assert response.skipped == []
+    assert response.computed[0].value == pytest.approx(2.5)
+
+  def test_missing_current_liabilities_is_no_value(self) -> None:
+    response = self._run(
+      {
+        "rs-gaap:CashAndCashEquivalentsAtCarryingValue": 100.0,
+        "rs-gaap:AccountsReceivableNetCurrent": 30.0,
+      }
+    )
+    assert response.computed == []
+    assert response.skipped[0].missing == ["rs-gaap:LiabilitiesCurrent"]
+
+  def test_zero_current_liabilities_is_no_value(self) -> None:
+    response = self._run(
+      {
+        "rs-gaap:CashAndCashEquivalentsAtCarryingValue": 100.0,
+        "rs-gaap:LiabilitiesCurrent": 0.0,
+      }
+    )
+    assert response.computed == []
+    assert "division by zero" in response.skipped[0].reason
+
+  def test_missing_cash_is_no_value(self) -> None:
+    """Every balance sheet carries cash; without it the numerator would be
+    receivables alone, so the metric is skipped rather than understated."""
+    response = self._run(
+      {
+        "rs-gaap:AccountsReceivableNetCurrent": 30.0,
+        "rs-gaap:LiabilitiesCurrent": 40.0,
+      }
+    )
+    assert response.computed == []
+    assert response.skipped[0].missing == [
+      "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
+    ]
+
+
 class TestScenarioBinding:
   """The scenario pins on operand binding — the compute-side half of the
   hijack fix. Asserted on the emitted SQL (the predicates ARE the

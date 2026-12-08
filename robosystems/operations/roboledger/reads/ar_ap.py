@@ -14,12 +14,22 @@ from __future__ import annotations
 
 import calendar
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Literal
 
-from sqlalchemy import and_, case, exists, func, or_, select, union_all
+from sqlalchemy import (
+  and_,
+  case,
+  exists,
+  func,
+  literal,
+  or_,
+  select,
+  tuple_,
+  union_all,
+)
 from sqlalchemy.orm import Session, aliased
 
 from robosystems.models.api.extensions.ar_ap import (
@@ -740,6 +750,41 @@ class SettlementMatch:
   kind: OpenItemKind
 
 
+def items_offered_to_waiting_lines(
+  session: Session,
+  *,
+  entity_id: str,
+  agent_id: str,
+  excluding: Collection[str] = (),
+  older_than: Event | None = None,
+) -> set[str]:
+  """The open items the counterparty's captured lines in one entity's books
+  are already offered as their settlement, leaving out the lines in
+  ``excluding`` and, given ``older_than``, every line not older than it."""
+  from robosystems.operations.roboledger.classification import (
+    SOURCE_OPEN_ITEM,
+    SUGGESTED_SETTLES,
+    SUGGESTION_SOURCE,
+  )
+
+  offered = Event.metadata_[SUGGESTED_SETTLES].astext
+  query = select(offered).where(
+    Event.entity_id == entity_id,
+    Event.agent_id == agent_id,
+    Event.status == "captured",
+    Event.metadata_[SUGGESTION_SOURCE].astext == SOURCE_OPEN_ITEM,
+    offered.is_not(None),
+  )
+  if excluding:
+    query = query.where(Event.id.not_in(list(excluding)))
+  if older_than is not None:
+    query = query.where(
+      tuple_(Event.occurred_at, Event.id)
+      < tuple_(literal(older_than.occurred_at), literal(str(older_than.id)))
+    )
+  return {str(item) for item in session.execute(query).scalars()}
+
+
 def find_settlement_match(
   session: Session,
   *,
@@ -748,13 +793,23 @@ def find_settlement_match(
   amount: int,
   as_of: date,
   excluding_payment: str | None = None,
+  offered_elsewhere: Collection[str] | None = None,
 ) -> SettlementMatch | None:
   """The counterparty's open item whose open amount is exactly the line's:
   a bill for money out, an invoice for money in. The oldest when several
-  match. An item another waiting line already names is that line's, so two
-  lines are never offered one item. None without exactly one control account
-  to clear it through."""
+  match. An item another waiting line already names or is already offered
+  is that line's, so two lines are never offered one item: by default the
+  items the counterparty's other captured lines are offered, or the caller's
+  ``offered_elsewhere`` when it hands the items out itself. None without
+  exactly one control account to clear it through."""
   kind: OpenItemKind = "payables" if amount < 0 else "receivables"
+  if offered_elsewhere is None:
+    offered_elsewhere = items_offered_to_waiting_lines(
+      session,
+      entity_id=entity_id,
+      agent_id=agent_id,
+      excluding=[excluding_payment] if excluding_payment else (),
+    )
   exact = [
     item
     for item in _open_items(
@@ -766,7 +821,7 @@ def find_settlement_match(
       excluding_payment=excluding_payment,
       unsettled_now=True,
     )
-    if item.open_cents == abs(amount)
+    if item.open_cents == abs(amount) and item.event_id not in offered_elsewhere
   ]
   if not exact:
     return None

@@ -35,6 +35,7 @@ from robosystems.db.results import core_table
 from robosystems.models.api.fact_provenance import AssertedProvenance
 from robosystems.models.api.taxonomy_block import (
   CreateTaxonomyBlockRequest,
+  ElementItemType,
   TaxonomyBlockAssociationRequest,
   TaxonomyBlockElementRequest,
   TaxonomyBlockStructureRequest,
@@ -1239,6 +1240,52 @@ def _foreign_qnames(
   }
 
 
+# XBRL item type → the `elements.item_type` value domain; the inverse of the
+# holon export's ITEM_TYPE_TO_XBRL.
+_ITEM_TYPES: dict[str, ElementItemType] = {
+  "monetaryItemType": "monetary",
+  "sharesItemType": "shares",
+  "percentItemType": "percent",
+  "pureItemType": "ratio",
+  "decimalItemType": "decimal",
+  "integerItemType": "integer",
+  "stringItemType": "string",
+  "textBlockItemType": "text_block",
+  "dateItemType": "date",
+  "booleanItemType": "boolean",
+}
+
+
+def _is_monetary(concept: Concept) -> bool:
+  """Whether a received concept is monetary: its type names it (a derived
+  type such as ``nonNegativeMonetaryItemType``), or it carries a balance,
+  which XBRL 2.1 allows on monetary items only (a filer-defined type whose
+  name says nothing)."""
+  return "monetary" in (concept.item_type or "").lower() or concept.balance in (
+    "debit",
+    "credit",
+  )
+
+
+def _item_type(concept: Concept) -> ElementItemType:
+  """The value domain of a received concept. A type outside the map (a
+  DTR or filer-defined one) is read from the flags xbrlkit derives from its
+  base type; the vocabulary has no per-share domain, so a per-share amount
+  is a decimal."""
+  mapped = _ITEM_TYPES.get(concept.item_type or "")
+  if mapped is not None:
+    return mapped
+  if _is_monetary(concept):
+    return "monetary"
+  if concept.is_textblock:
+    return "text_block"
+  if concept.is_shares:
+    return "shares"
+  if concept.is_integer:
+    return "integer"
+  return "decimal" if concept.is_numeric else "string"
+
+
 def _element_request(
   qname: str, concept: Concept | None
 ) -> TaxonomyBlockElementRequest:
@@ -1261,7 +1308,8 @@ def _element_request(
     balance_type=concept.balance,
     period_type=concept.period_type if concept.period_type != "forever" else None,
     element_type=element_type,
-    is_monetary=concept.item_type == "monetaryItemType",
+    is_monetary=element_type == "concept" and _is_monetary(concept),
+    item_type=_item_type(concept) if element_type == "concept" else None,
     metadata={"received": True},
   )
 

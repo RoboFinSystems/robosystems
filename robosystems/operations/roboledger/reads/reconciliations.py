@@ -329,3 +329,83 @@ def unreconciled_for_close(
     ).reconciliations
     if rec.required_for_close and not ready_for_close(rec)
   ]
+
+
+def _released_by_policy(session: Session, structure_ids: list[str]) -> set[str]:
+  """The blocks whose latest change to ``required_for_close`` released them:
+  a person decided the close need not wait on the account. A block created
+  not required is not released; nobody decided anything."""
+  from robosystems.operations.roboledger.reconciliations.blocks import (
+    POLICY_CHANGE_EVENT_TYPE,
+  )
+
+  if not structure_ids:
+    return set()
+  latest: dict[str, bool] = {}
+  for event in session.execute(
+    select(Event)
+    .where(
+      Event.event_type == POLICY_CHANGE_EVENT_TYPE,
+      Event.metadata_["structure_id"].astext.in_(structure_ids),
+    )
+    .order_by(Event.occurred_at.asc(), Event.created_at.asc())
+  ).scalars():
+    metadata = event.metadata_ or {}
+    change = (metadata.get("changes") or {}).get("required_for_close")
+    if isinstance(change, dict) and "to" in change:
+      latest[str(metadata["structure_id"])] = bool(change["to"])
+  return {structure_id for structure_id, required in latest.items() if not required}
+
+
+def schedule_mismatches_for_close(
+  session: Session, period: str, *, entity_id: str
+) -> list[ReconciliationRow]:
+  """The accounts an entity's schedules carry a balance on whose ledger
+  balance at the end of ``period`` differs from what the schedules say, to
+  the cent: the comparison `preview-reconciliations` makes with
+  ``method='schedule_register'``. The ledger side is the balance the close
+  will leave, so an entry the close is about to post is no difference.
+
+  An account with a schedule reconciliation block the close already waits on
+  is left to that block (its materiality and review apply), and so is one a
+  person released with `set-reconciliation-policy`. Writes nothing.
+  """
+  from robosystems.operations.roboledger.fiscal_calendar.qb_writeback import (
+    closed_under_shadow,
+  )
+  from robosystems.operations.roboledger.reads.fiscal_calendar import (
+    get_fiscal_year_start_month,
+  )
+  from robosystems.operations.roboledger.reconciliations import (
+    ScheduleRegisterResolver,
+    compute_reconciliations,
+    reconciliation_window,
+  )
+  from robosystems.operations.roboledger.reconciliations.blocks import (
+    account_reconciliations,
+  )
+
+  window = reconciliation_window(
+    period,
+    get_fiscal_year_start_month(session),
+    entity_id,
+    shadow=bool(closed_under_shadow(session, period, entity_id)),
+  )
+  side = ScheduleRegisterResolver().resolve(session, window)
+  if not side.covered_element_ids:
+    return []
+  rows = compute_reconciliations(session, window=window, side=side).rows
+
+  blocks = account_reconciliations(session, "schedule_register", entity_id)
+  released = _released_by_policy(
+    session, [str(structure.id) for structure in blocks.values()]
+  )
+  governed = {
+    element_id
+    for element_id, structure in blocks.items()
+    if ReconciliationMechanics.model_validate(
+      structure.artifact_mechanics
+    ).required_for_close
+    or str(structure.id) in released
+  }
+  return [row for row in rows if str(row.element_id) not in governed]

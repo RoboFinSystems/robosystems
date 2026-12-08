@@ -50,6 +50,9 @@ from robosystems.operations.roboledger.fact_set import create_fact_set
 from robosystems.operations.roboledger.reads.blocked_source_graphs import (
   is_source_blocked,
 )
+from robosystems.operations.roboledger.reads.fiscal_calendar import (
+  get_fiscal_year_start_month,
+)
 from robosystems.operations.roboledger.reads.reports import (
   _bundle_outran,
   build_periods,
@@ -315,7 +318,11 @@ def create_report(
   resolved_taxonomy_id = tax_row[0]
 
   periods = build_periods(
-    body.period_start, body.period_end, body.comparative, body.periods
+    body.period_start,
+    body.period_end,
+    body.comparative,
+    body.periods,
+    fiscal_year_start_month=get_fiscal_year_start_month(session),
   )
 
   # The report is the entity's whose chart the mapping maps from. A named
@@ -488,7 +495,12 @@ def regenerate_report(
       raise ValueError("period_end must be >= period_start")
     report_def.period_start = body.period_start
     report_def.period_end = body.period_end
-    periods = build_periods(body.period_start, body.period_end, report_def.comparative)
+    periods = build_periods(
+      body.period_start,
+      body.period_end,
+      report_def.comparative,
+      fiscal_year_start_month=get_fiscal_year_start_month(session),
+    )
     report_def.periods = periods_to_json(periods)
   else:
     periods = build_periods(
@@ -496,6 +508,7 @@ def regenerate_report(
       report_def.period_end,
       report_def.comparative,
       report_def.periods,
+      fiscal_year_start_month=get_fiscal_year_start_month(session),
     )
 
   report_def.generation_status = "generating"

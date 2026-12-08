@@ -5,7 +5,7 @@ standardized reporting line items (US GAAP elements) — the mapping
 taxonomy rendered with current balances.
 """
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class AccountRollupRow(BaseModel):
@@ -17,6 +17,14 @@ class AccountRollupRow(BaseModel):
   total_debits: float
   total_credits: float
   net_balance: float
+  part_of: str | None = Field(
+    default=None,
+    description=(
+      "The qname of a concept above this one in the calculation that the "
+      "account also maps to: the account is a breakdown there, listed under "
+      "both concepts and counted once."
+    ),
+  )
 
 
 class AccountRollupGroup(BaseModel):
@@ -42,5 +50,7 @@ class AccountRollupsResponse(BaseModel):
   mapping_id: str
   mapping_name: str
   groups: list[AccountRollupGroup]
-  total_mapped: int
+  total_mapped: int = Field(
+    description="Accounts the mapping reaches, each counted once."
+  )
   total_unmapped: int

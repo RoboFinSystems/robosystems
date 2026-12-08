@@ -232,20 +232,24 @@ EXPENSES = [
   ),
   ExpenseRhythm("Software & Subscriptions", "6400", 1_500_00, vendor="Shopify", day=1),
   ExpenseRhythm(
-    "Utilities & Supplies", "6600", 1_500_00, vendor="Pacific Power & Light", day=12
+    "Utilities & Supplies", "6600", 1_500_00, vendor="Northbank Power & Light", day=12
   ),
 ]
 
-# Capex — the roasting line is already owned at founding (still depreciating);
-# an automated packaging line is bought at month 8 (more cash out, mid-squeeze).
+# Capex — the roasting line is already owned when the books open (still
+# depreciating); an automated packaging line is bought at month 8 (more cash
+# out, mid-squeeze). The roasting line cost $90,000 over 84 months and had 28
+# months of depreciation ($30,000) behind it, so the books open with it at its
+# $60,000 carrying amount over the 56 months left: the same $1,071.43 a month,
+# and a schedule whose run-off matches the ledger from the first month.
 CAPEX = [
   CapexItem(
     "Roasting & Packaging Line",
     "1500",
     "1550",
     "7000",
-    cost=90_000_00,
-    life_months=84,
+    cost=60_000_00,
+    life_months=56,
     purchase_offset=0,
     in_opening=True,
   ),
@@ -257,7 +261,7 @@ CAPEX = [
     cost=24_000_00,
     life_months=60,
     purchase_offset=8,
-    vendor="Probat Roasters",
+    vendor="Ironkettle Roasting Machines",
   ),
 ]
 
@@ -271,7 +275,7 @@ PREPAIDS = [
     cost=12_000_00,
     life_months=12,
     purchase_offset=1,
-    vendor="Nationwide Insurance",
+    vendor="Harborline Insurance Group",
   ),
   PrepaidItem(
     "Business Insurance (renewal)",
@@ -280,7 +284,7 @@ PREPAIDS = [
     cost=12_000_00,
     life_months=12,
     purchase_offset=13,
-    vendor="Nationwide Insurance",
+    vendor="Harborline Insurance Group",
   ),
   PrepaidItem(
     "Annual Platform Prepay",
@@ -297,8 +301,8 @@ PREPAIDS = [
 def _opening(start: date) -> list:
   """Founding balance sheet: cash, on-hand inventory across the three stages
   (green coffee, roasting WIP, bagged finished goods — the breakdown the
-  inventory-components disclosure note foots), the roasting line (net of
-  accumulated depreciation), and paid-in capital + retained earnings."""
+  inventory-components disclosure note foots), the roasting line at its
+  carrying amount (see CAPEX), and paid-in capital + retained earnings."""
   return [
     (
       start,
@@ -310,8 +314,7 @@ def _opening(start: date) -> list:
         ("1400", 8_000_00, 0),  # Green-coffee inventory on hand
         ("1410", 3_000_00, 0),  # Roasting WIP on the floor
         ("1420", 5_000_00, 0),  # Bagged finished goods
-        ("1500", 90_000_00, 0),  # Roasting & packaging equipment (gross)
-        ("1550", 0, 30_000_00),  # Accumulated depreciation
+        ("1500", 60_000_00, 0),  # Roasting line at its carrying amount
         ("3000", 0, 100_000_00),  # Paid-in capital
         ("3100", 0, 36_000_00),  # Retained earnings
       ],

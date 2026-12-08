@@ -11,6 +11,7 @@ import httpx
 from httpx import HTTPError, TimeoutException
 
 from robosystems.config import env
+from robosystems.config.constants import MAX_QUERY_LENGTH, MAX_ROWS_PER_QUERY
 from robosystems.config.tuning import TuningConfig
 from robosystems.graph_api.client import GraphClient
 from robosystems.graph_api.client.cypher_text import mask_literals
@@ -60,6 +61,121 @@ def _is_caller_query_error(error_str: str) -> bool:
     re.search(pattern, error_str, re.IGNORECASE)
     for pattern in _CALLER_QUERY_ERROR_PATTERNS
   )
+
+
+class QueryRows(list[dict[str, Any]]):
+  """The rows of an MCP read, with ``truncation`` set when a cap cut them.
+
+  Still a list, so every caller that reads rows reads them unchanged; the
+  notice travels beside the rows, never as a row among them.
+  """
+
+  truncation: dict[str, Any] | None = None
+
+
+class ResultBudget:
+  """The row cap and size limit of one MCP read, applied as rows arrive.
+
+  The direct path feeds its rows in one batch and the streaming path chunk by
+  chunk, so a cut is decided, and reported, the same way on both.
+  ``max_rows`` is None when the auto-limit is off; ``cap_rewrote_query`` says
+  the row cap added or lowered the statement's LIMIT, so a result that fills
+  the cap exactly may have more rows behind it. The size limit is measured on
+  the rows as compact JSON. A cut the graph engine made before the rows got
+  here (``record_engine_cut``) or one a nested read already reported
+  (``absorb``) joins the same notice.
+  """
+
+  _CUT_FIELDS = ("row_cap", "size_limit_mb", "engine_row_limit")
+
+  def __init__(
+    self, *, max_rows: int | None, max_size_mb: float, cap_rewrote_query: bool
+  ):
+    self.max_rows = max_rows
+    self.max_size_mb = max_size_mb
+    self.row_count = 0
+    self._max_bytes = max_size_mb * 1024 * 1024
+    self._bytes = 0
+    self._cap_rewrote_query = cap_rewrote_query
+    # Each cut that applied, by its notice field: the cap, limit or row count.
+    self._cuts: dict[str, Any] = {}
+
+  @property
+  def exhausted(self) -> bool:
+    """True once the row cap or size limit has cut: nothing more is taken."""
+    return "row_cap" in self._cuts or "size_limit_mb" in self._cuts
+
+  def take(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The part of ``rows`` that fits the remaining budget."""
+    if self.exhausted:
+      return []
+    # Backstop for a LIMIT the text cap cannot read ($param, an expression).
+    if self.max_rows is not None and self.row_count + len(rows) > self.max_rows:
+      rows = rows[: self.max_rows - self.row_count]
+      self._cuts["row_cap"] = self.max_rows
+
+    size = len(json.dumps(rows, default=str))
+    if self._bytes + size > self._max_bytes:
+      kept: list[dict[str, Any]] = []
+      for row in rows:
+        row_size = len(json.dumps(row, default=str))
+        if self._bytes + row_size > self._max_bytes:
+          break
+        kept.append(row)
+        self._bytes += row_size
+      if len(kept) < len(rows):
+        self._cuts["size_limit_mb"] = self.max_size_mb
+      rows = kept
+    else:
+      self._bytes += size
+
+    self.row_count += len(rows)
+    return rows
+
+  def record_engine_cut(self, row_limit: int) -> None:
+    """The graph engine stopped at its own ``row_limit`` before the rows got
+    here."""
+    self._cuts["engine_row_limit"] = row_limit
+
+  def absorb(self, notice: dict[str, Any] | None) -> None:
+    """Take in the cuts a nested read already reported."""
+    for field in self._CUT_FIELDS:
+      if notice and field in notice:
+        self._cuts.setdefault(field, notice[field])
+
+  def notice(self) -> dict[str, Any] | None:
+    """What the caller is told beside the rows when anything cut them."""
+    cuts = dict(self._cuts)
+    if (
+      "row_cap" not in cuts
+      and self._cap_rewrote_query
+      and self.max_rows is not None
+      and self.row_count == self.max_rows
+    ):
+      cuts["row_cap"] = self.max_rows
+    if not cuts:
+      return None
+
+    reasons = []
+    if "row_cap" in cuts:
+      reasons.append(f"the {cuts['row_cap']:,}-row cap")
+    if "engine_row_limit" in cuts:
+      reasons.append(f"the graph engine's {cuts['engine_row_limit']:,}-row limit")
+    if "size_limit_mb" in cuts:
+      reasons.append(
+        f"the {cuts['size_limit_mb']:g} MB size limit (measured as compact JSON)"
+      )
+    return {
+      "truncated": True,
+      **{field: cuts[field] for field in self._CUT_FIELDS if field in cuts},
+      "row_count": self.row_count,
+      "message": (
+        f"Results cut by {' and '.join(reasons)} at {self.row_count:,} rows; "
+        "more rows may match. Narrow the query with filters or aggregation, "
+        "return fewer columns, or page with ORDER BY, SKIP and LIMIT, to see "
+        "the rest."
+      ),
+    }
 
 
 class GraphMCPClient:
@@ -157,37 +273,7 @@ class GraphMCPClient:
       logger.warning(f"Error closing httpx client: {e}")
 
   def _validate_query_complexity(self, cypher: str) -> None:
-    """Raise GraphQueryComplexityError past the length or subquery limit.
-
-    Unfiltered scan patterns are only logged: a legitimate query can look
-    the same.
-    """
-    if len(cypher) > self.max_query_length:
-      raise GraphQueryComplexityError(
-        f"Query length {len(cypher)} exceeds maximum {self.max_query_length} characters"
-      )
-
-    cypher_upper = cypher.upper()
-
-    risky_patterns = [
-      ("MATCH ()", "Queries matching all nodes without filters"),
-      ("MATCH ()-[]->()", "Queries matching all relationships without filters"),
-      ("CARTESIAN", "Cartesian products can be very expensive"),
-    ]
-
-    for pattern, reason in risky_patterns:
-      if pattern in cypher_upper:
-        logger.warning(f"Potentially expensive query detected: {reason}")
-
-    subquery_count = cypher_upper.count("CALL {") + cypher_upper.count("WITH ")
-    if subquery_count > 10:
-      raise GraphQueryComplexityError(
-        f"Query has {subquery_count} subqueries/WITH clauses, which may be too complex"
-      )
-
-    logger.debug(
-      f"Query complexity validation passed for {len(cypher)} character query"
-    )
+    validate_query_complexity(cypher, self.max_query_length)
 
   def prepare_read_query(self, cypher: str) -> str:
     """Apply the complexity check and the MCP row cap to a read statement.
@@ -206,18 +292,26 @@ class GraphMCPClient:
       logger.info(f"MCP safety: capped result rows at {self.max_result_rows}")
     return capped
 
+  def result_budget(self, original_query: str, prepared_query: str) -> ResultBudget:
+    """The row cap and size limit for one read; ``prepared_query`` is
+    ``original_query`` after ``prepare_read_query``."""
+    return ResultBudget(
+      max_rows=self.max_result_rows if self.auto_limit_enabled else None,
+      max_size_mb=TuningConfig.get_mcp_max_result_size_mb(),
+      cap_rewrote_query=prepared_query != original_query,
+    )
+
   async def execute_query(
     self, cypher: str, parameters: dict[str, Any] | None = None
-  ) -> list[dict[str, Any]]:
+  ) -> QueryRows:
     """Run a read query with the auto-LIMIT and size caps applied.
 
+    A cut is reported on the returned rows' ``truncation``, never as a row.
     Raises GraphAPIError, GraphQueryTimeoutError or GraphQueryComplexityError.
     """
     logger.info(f"MCP execute_query called with: {cypher[:100]}...")
     original_query = cypher
     cypher = self.prepare_read_query(cypher)
-    max_rows = self.max_result_rows
-    auto_limit_enabled = self.auto_limit_enabled
 
     try:
       logger.info(
@@ -248,51 +342,16 @@ class GraphMCPClient:
       logger.info(f"MCP: Full result object keys: {list(result.keys())}")
       logger.info(f"MCP: Result data preview: {data[:2] if data else 'No data'}")
 
-      # Backstop for a LIMIT the text cap cannot read ($param, an expression).
-      over_cap = auto_limit_enabled and len(data) > max_rows
-      if over_cap:
-        del data[max_rows:]
-      if (
-        auto_limit_enabled
-        and len(data) == max_rows
-        and (over_cap or cypher != original_query)
-      ):
-        logger.warning(
-          f"MCP query results truncated at {max_rows} rows for context safety"
-        )
-        data.append(
-          {
-            "_mcp_note": "RESULTS_TRUNCATED",
-            "_mcp_message": f"Results capped at {max_rows} rows for LLM context safety. Narrow the query with filters or aggregation to see the rest.",
-            "_mcp_total_rows": f">={max_rows}",
-          }
-        )
-
-      max_size_mb = TuningConfig.get_mcp_max_result_size_mb()
-      result_size_mb = len(json.dumps(data)) / (1024 * 1024)
-      if result_size_mb > max_size_mb:
-        logger.warning(
-          f"MCP query results too large: {result_size_mb:.1f}MB exceeds {max_size_mb}MB limit"
-        )
-        truncated_data = []
-        current_size = 0
-        for row in data:
-          row_size = len(json.dumps(row))
-          if (current_size + row_size) / (1024 * 1024) > max_size_mb:
-            break
-          truncated_data.append(row)
-          current_size += row_size
-
-        truncated_data.append(
-          {
-            "_mcp_note": "RESULTS_TRUNCATED_BY_SIZE",
-            "_mcp_message": f"Results truncated due to size limit ({max_size_mb}MB). Retrieved {len(truncated_data)} of {len(data)} rows.",
-            "_mcp_size_mb": f"{result_size_mb:.1f}",
-          }
-        )
-        return truncated_data
-
-      return data
+      budget = self.result_budget(original_query, cypher)
+      # The engine buffers at most this many rows and stops there silently;
+      # the REST query endpoint reads a full buffer the same way.
+      if len(data) >= MAX_ROWS_PER_QUERY:
+        budget.record_engine_cut(MAX_ROWS_PER_QUERY)
+      rows = QueryRows(budget.take(data))
+      rows.truncation = budget.notice()
+      if rows.truncation is not None:
+        logger.warning(f"MCP query results truncated: {rows.truncation['message']}")
+      return rows
 
     except GraphQueryTimeoutError:
       raise
@@ -808,24 +867,76 @@ class GraphMCPClient:
     return sanitized
 
   def _cap_rows(self, query: str, cap: int) -> str:
-    """Cap the final RETURN of each UNION branch at ``cap`` rows.
+    return cap_rows(query, cap)
 
-    Clauses are found in a copy with literals and comments blanked, so a
-    keyword inside either is never taken for one. A LIMIT given as a
-    parameter or expression is left alone.
-    """
-    masked = mask_literals(query)
-    parts: list[str] = []
-    start = 0
-    for union in _UNION_RE.finditer(masked):
-      parts.append(
-        _cap_branch(query[start : union.start()], masked[start : union.start()], cap)
-      )
-      parts.append(query[union.start() : union.end()])
-      start = union.end()
-    parts.append(_cap_branch(query[start:], masked[start:], cap))
-    capped = "".join(parts)
-    return query if capped == query else capped.rstrip()
+
+def validate_query_complexity(cypher: str, max_query_length: int) -> None:
+  """Raise GraphQueryComplexityError past the length or subquery limit.
+
+  Unfiltered scan patterns are only logged: a legitimate query can look
+  the same.
+  """
+  if len(cypher) > max_query_length:
+    raise GraphQueryComplexityError(
+      f"Query length {len(cypher)} exceeds maximum {max_query_length} characters"
+    )
+
+  cypher_upper = cypher.upper()
+
+  risky_patterns = [
+    ("MATCH ()", "Queries matching all nodes without filters"),
+    ("MATCH ()-[]->()", "Queries matching all relationships without filters"),
+    ("CARTESIAN", "Cartesian products can be very expensive"),
+  ]
+
+  for pattern, reason in risky_patterns:
+    if pattern in cypher_upper:
+      logger.warning(f"Potentially expensive query detected: {reason}")
+
+  subquery_count = cypher_upper.count("CALL {") + cypher_upper.count("WITH ")
+  if subquery_count > 10:
+    raise GraphQueryComplexityError(
+      f"Query has {subquery_count} subqueries/WITH clauses, which may be too complex"
+    )
+
+  logger.debug(f"Query complexity validation passed for {len(cypher)} character query")
+
+
+def prepare_read_query(
+  cypher: str, *, max_query_length: int = MAX_QUERY_LENGTH, row_cap: int | None
+) -> str:
+  """The complexity check and the MCP row cap, for a read run outside a
+  ``GraphMCPClient`` (the queued path); ``row_cap`` None leaves rows uncapped."""
+  validate_query_complexity(cypher, max_query_length)
+  return cypher if row_cap is None else cap_rows(cypher, row_cap)
+
+
+def mcp_row_cap() -> int | None:
+  """The MCP row cap, or None when the auto-limit is off."""
+  if not env.MCP_AUTO_LIMIT_ENABLED:
+    return None
+  return TuningConfig.get_mcp_max_result_rows()
+
+
+def cap_rows(query: str, cap: int) -> str:
+  """Cap the final RETURN of each UNION branch at ``cap`` rows.
+
+  Clauses are found in a copy with literals and comments blanked, so a
+  keyword inside either is never taken for one. A LIMIT given as a
+  parameter or expression is left alone.
+  """
+  masked = mask_literals(query)
+  parts: list[str] = []
+  start = 0
+  for union in _UNION_RE.finditer(masked):
+    parts.append(
+      _cap_branch(query[start : union.start()], masked[start : union.start()], cap)
+    )
+    parts.append(query[union.start() : union.end()])
+    start = union.end()
+  parts.append(_cap_branch(query[start:], masked[start:], cap))
+  capped = "".join(parts)
+  return query if capped == query else capped.rstrip()
 
 
 _UNION_RE = re.compile(r"(?<![\w.$])UNION(?:\s+ALL)?\b", re.IGNORECASE)

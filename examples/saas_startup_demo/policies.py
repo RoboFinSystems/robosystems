@@ -82,7 +82,7 @@ EXPENSE_POLICY = """# Operating Expense & Burn Policy — Cadence Labs, Inc.
 R&D is expensed as incurred (no internal-use software capitalization in this policy).
 
 ## Depreciation & Prepaids
-Straight-line. Equipment over 36 months; the office build-out over 60 months (DR Depreciation Expense 7000 / CR Accumulated Depreciation 1350). Annual tooling and insurance are capitalized as prepaids and amortized over 12 months.
+Straight-line. Equipment over 36 months; the office build-out over 60 months (DR Depreciation Expense 7000 / CR Accumulated Depreciation 1350). The computer equipment bought before the opening balance carries forward at its $55,000 carrying amount and depreciates over its 25 remaining months, so its schedule starts from the opening balance rather than from original cost. Annual tooling and insurance are capitalized as prepaids and amortized over 12 months.
 
 ## Burn & runway
 - **Monthly operating burn** ≈ operating loss + non-cash addbacks (depreciation/amortization), adjusted for working-capital movements.

@@ -40,7 +40,7 @@ Driftline Coffee Roasters is a specialty coffee roaster selling direct-to-consum
 
 ### 6. Depreciation
 Post depreciation per fixed-asset schedules:
-- Roasting & Packaging Equipment: straight-line, 7-year life, $1,071.43/month
+- Roasting & Packaging Equipment: straight-line, 56 months remaining of a 7-year life, $1,071.43/month
 - Automated Packaging Line: straight-line, 5-year life, $400.00/month
 - Entry: DR Depreciation Expense (7000) / CR Accumulated Depreciation (1550)
 
@@ -101,8 +101,10 @@ Straight-line, no salvage value unless specified. Entry: DR Depreciation Expense
 
 | Asset | Cost | Useful Life | Monthly |
 |---|---|---|---|
-| Roasting & Packaging Equipment | $90,000.00 | 84 months | $1,071.43 |
+| Roasting & Packaging Equipment | $60,000.00 carrying amount when these books opened | 56 months remaining | $1,071.43 |
 | Automated Packaging Line | $24,000.00 | 60 months | $400.00 |
+
+The roasting line was bought for $90,000.00 on an 84-month life and had 28 months ($30,000.00) of depreciation behind it when these books opened. It was brought onto them at its $60,000.00 carrying amount and depreciates over the 56 months it has left. A purchased asset is depreciated from the month after it is placed in service.
 
 ## Prepaid Expense Amortization
 Purchases with a term greater than one month are capitalized and amortized straight-line. Entry: DR expense / CR prepaid account.

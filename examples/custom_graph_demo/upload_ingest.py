@@ -6,6 +6,7 @@ Uploads the generated parquet files for the generic custom graph demo and
 materializes them into the selected graph.
 
 Workflow:
+  0. Delete earlier runs' uploads of the same tables, so a rerun is idempotent
   1. Upload node tables (Company, Project, Person)
   2. Upload relationship tables (PERSON_WORKS_FOR_COMPANY, PERSON_WORKS_ON_PROJECT, COMPANY_SPONSORS_PROJECT)
   3. Trigger materialization
@@ -74,6 +75,32 @@ def _list_parquet_files(directory: Path, expected: Iterable[str]) -> list[Path]:
     )
 
   return files
+
+
+def clear_prior_uploads(
+  clients: RoboSystemsClients,
+  graph_id: str,
+  table_names: Iterable[str],
+) -> None:
+  """Delete the files earlier runs uploaded to this demo's tables.
+
+  The demo reuses its graph, and a rebuild materializes every row still in
+  staging: without this, a rerun doubles each table, and a run interrupted
+  mid-upload leaves a pending file behind. The delete cascades, so each
+  file's rows leave the staging table with it."""
+  print(f"\n{'=' * 70}")
+  print("🧹 Clearing uploads from earlier runs")
+  print("=" * 70)
+
+  removed = 0
+  for table_name in table_names:
+    for prior in clients.files.list(graph_id, table_name=table_name):
+      if not clients.files.delete(graph_id, prior.file_id, cascade=True):
+        raise RuntimeError(
+          f"Could not delete earlier upload {prior.file_id} of {table_name}"
+        )
+      removed += 1
+  print(f"   Removed {removed} earlier upload(s)" if removed else "   None found")
 
 
 def upload_tables(
@@ -324,6 +351,11 @@ def main() -> None:
   clients = RoboSystemsClients(config)
 
   try:
+    clear_prior_uploads(
+      clients,
+      graph_id,
+      [file.stem for file in (*node_files, *relationship_files)],
+    )
     file_ids = upload_tables(clients, graph_id, node_files, "Pass 1 - Node Tables")
     file_ids += upload_tables(
       clients, graph_id, relationship_files, "Pass 2 - Relationship Tables"

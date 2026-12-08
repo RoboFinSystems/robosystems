@@ -327,14 +327,17 @@ async def financial_statement_analysis_op(
 
     rows: list[dict] = []
     if report_id or body.ticker:
-      rows = await query_financial_statement(
-        graph_id,
-        statement_type=body.statement_type,
-        report_id=report_id,
-        ticker=body.ticker,
-        period_type=body.period_type,
-        limit=body.limit,
-      )
+      try:
+        rows = await query_financial_statement(
+          graph_id,
+          statement_type=body.statement_type,
+          report_id=report_id,
+          ticker=body.ticker,
+          period_type=body.period_type,
+          limit=body.limit,
+        )
+      except ReportNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     deduped = deduplicate_facts(rows)[: body.limit]
     facts = [

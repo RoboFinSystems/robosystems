@@ -251,7 +251,8 @@ def seed_memory_data(client: AuthenticatedClient, subgraph_id: str) -> None:
   """
   print("\n📝 Seeding memory subgraph with sample data...")
 
-  now = time.strftime("%Y-%m-%dT%H:%M:%SZ")
+  # The trailing Z declares UTC, so the stamp must be taken in UTC.
+  now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
   # Create concepts
   concepts = [

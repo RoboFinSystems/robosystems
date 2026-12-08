@@ -2,9 +2,9 @@
 
 ## Result: ✅ **Valid XBRL 2.1**
 
-- **Package**: `roboledger-demo.zip` (20,217 bytes)
+- **Package**: `roboledger-demo.zip` (19,276 bytes)
 - **Files in zip**: 5 (`instance.xml, report-cal.xml, report-lab.xml, report-pre.xml, report.xsd`)
-- **Facts loaded by Arelle**: 40
+- **Facts loaded by Arelle**: 64
 - **Load errors**: 0
 - **Validation errors**: 0
 

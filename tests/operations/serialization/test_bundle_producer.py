@@ -52,6 +52,7 @@ class _FakeElement:
   element_type: str = "concept"
   substitution_group: str | None = None
   source: str = "rs-gaap"
+  item_type: str | None = None
 
 
 @dataclass
@@ -149,6 +150,29 @@ class TestElementToBundle:
     )
     b = _element_to_bundle(e)
     assert b.balance_type is None
+
+  def test_only_a_monetary_concept_carries_a_balance(self) -> None:
+    """The balance column is NOT NULL, so a text block, a count or an
+    abstract stores a default 'debit' that the export must not state."""
+    text_block = _FakeElement(
+      id="elem_tb",
+      qname="acme:PolicyTextBlock",
+      name="PolicyTextBlock",
+      item_type="text_block",
+    )
+    untyped_string = _FakeElement(
+      id="elem_s", qname="fac:DocumentType", name="DocumentType", is_monetary=False
+    )
+    abstract = _FakeElement(
+      id="elem_a",
+      qname="acme:Head",
+      name="Head",
+      element_type="abstract",
+      balance_type="credit",
+    )
+    for element in (text_block, untyped_string, abstract):
+      assert _element_to_bundle(element).balance_type is None
+    assert _element_to_bundle(abstract).is_abstract is True
 
   def test_standard_label_overrides_description(self) -> None:
     """The standard label-linkbase entry is authoritative over the element's

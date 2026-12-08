@@ -123,14 +123,18 @@ EXPENSES = [
 ]
 
 # Capex — laptops/equipment owned at founding, plus an office build-out mid-year.
+# The equipment was bought before the window (80,000 over 36 months, about 11
+# months already used), so it opens at its carrying amount, 55,000, over the
+# 25 months left: the opening balance and the depreciation schedule state the
+# same asset, and the schedule's run-off ties to the ledger month by month.
 CAPEX = [
   CapexItem(
     "Computer Equipment",
     "1300",
     "1350",
     "7000",
-    cost=80_000_00,
-    life_months=36,
+    cost=55_000_00,
+    life_months=25,
     purchase_offset=0,
     in_opening=True,
   ),
@@ -173,7 +177,7 @@ PREPAIDS = [
     cost=18_000_00,
     life_months=12,
     purchase_offset=1,
-    vendor="Vouch Insurance",
+    vendor="Fernhollow Insurance",
   ),
   PrepaidItem(
     "Business Insurance (renewal)",
@@ -182,15 +186,20 @@ PREPAIDS = [
     cost=18_000_00,
     life_months=12,
     purchase_offset=13,
-    vendor="Vouch Insurance",
+    vendor="Fernhollow Insurance",
   ),
 ]
 
 
 def _opening(start: date) -> list:
-  """Post-raise opening balance sheet: cash from the round, the equipment, an
-  existing book of annual contracts (deferred revenue), paid-in capital, and
-  the accumulated deficit already burned pre-window."""
+  """Post-raise opening balance sheet: cash from the seed round, the
+  equipment, paid-in capital, and the accumulated deficit already burned
+  pre-window.
+
+  There is no opening deferred revenue: each subscription cohort's first
+  billing in the window covers the contract months already under way, so
+  every month of revenue the window recognizes is backed by a billing in the
+  window. An opening balance on 2300 would never be released."""
   return [
     (
       start,
@@ -198,11 +207,9 @@ def _opening(start: date) -> list:
       "Opening balances — post-seed-round equity & assets",
       None,
       [
-        ("1000", 2_530_000_00, 0),  # Cash on hand after the raise
-        ("1300", 80_000_00, 0),  # Computer equipment (gross)
-        ("1350", 0, 25_000_00),  # Accumulated depreciation
-        ("2300", 0, 450_000_00),  # Deferred revenue — existing annual contracts
-        ("3000", 0, 2_835_000_00),  # Paid-in capital
+        ("1000", 2_080_000_00, 0),  # Cash on hand after the raise
+        ("1300", 55_000_00, 0),  # Computer equipment at its carrying amount
+        ("3000", 0, 2_835_000_00),  # Paid-in capital (seed round + founders)
         ("3100", 700_000_00, 0),  # Accumulated deficit (debit)
       ],
     ),

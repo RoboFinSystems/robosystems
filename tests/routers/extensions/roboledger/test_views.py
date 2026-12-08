@@ -525,6 +525,33 @@ class TestFinancialStatementAnalysisOp:
     mock_query.assert_not_called()
 
   @pytest.mark.unit
+  async def test_a_report_the_graph_does_not_hold_is_404(self):
+    from robosystems.operations.roboledger.views import ReportNotFoundError
+
+    body = FinancialStatementAnalysisRequest(
+      statement_type="balance_sheet", report_id="rpt_nope"
+    )
+    with (
+      patch(f"{MODULE}.is_shared_repository_or_subgraph", return_value=False),
+      patch(
+        f"{MODULE}.query_financial_statement",
+        new_callable=AsyncMock,
+        side_effect=ReportNotFoundError("No report 'rpt_nope' on graph kg_x."),
+      ),
+    ):
+      with pytest.raises(HTTPException) as exc:
+        await financial_statement_analysis_op(
+          body=body,
+          graph_id=GRAPH_ID,
+          user=_make_user(),
+          idempotency_key=None,
+          cache=_FakeCache(),
+        )
+
+    assert exc.value.status_code == 404
+    assert "rpt_nope" in str(exc.value.detail)
+
+  @pytest.mark.unit
   async def test_no_fiscal_year_still_autoresolves_latest(self):
     """Without a fiscal_year there is no scope to violate: the documented
     'auto-resolve the latest filing' behaviour is preserved."""
