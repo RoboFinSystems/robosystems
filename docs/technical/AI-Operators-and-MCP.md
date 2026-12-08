@@ -100,7 +100,7 @@ The tool names below are the exact `name` strings for `tools/call`, grouped by f
 | `get-graph-schema` | The Cypher schema: node tables with their properties, relationship tables with their endpoints | Every graph |
 | `read-graph-cypher` | Read-only Cypher (Plane B) | Every graph (left out of a trial connection to a shared repository) |
 | `get-example-queries` | Working Cypher patterns for the graph's schema | Graphs with the `roboledger` extension, `sec` included |
-| `get-graphql-schema` / `query-graphql` | The GraphQL SDL, and a read-only GraphQL query over the extensions OLTP (Plane A) | Tenant graphs, not shared repositories; `EXTENSIONS_GRAPHQL_ENABLED` + `MCP_GRAPHQL_ENABLED` |
+| `get-graphql-schema` / `query-graphql` | The GraphQL SDL, and a read-only GraphQL query over the extensions OLTP (Plane A) | Graphs with the roboledger or roboinvestor extension, not shared repositories or subgraphs; `EXTENSIONS_GRAPHQL_ENABLED` + `MCP_GRAPHQL_ENABLED` |
 
 **Statements and report views** — read the analytical graph, or the report held whole:
 

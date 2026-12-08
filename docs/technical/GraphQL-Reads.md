@@ -264,11 +264,11 @@ curl -X POST "https://api.robosystems.ai/extensions/$GRAPH_ID/graphql" \
 
 ## From an AI Agent: the MCP Tools
 
-An AI agent reaches the same surface through two MCP tools on the RoboSystems MCP server. The `graph_id` comes from the agent's active workspace context, so — exactly as with the HTTP endpoint — it is never passed as a query argument.
+An AI agent reaches the same surface through two MCP tools on the RoboSystems MCP server, served on a graph with the roboledger or roboinvestor extension: on any other graph every field but `hello` is refused, so the tools are not offered there. The `graph_id` comes from the graph the connection is for, so — exactly as with the HTTP endpoint — it is never passed as a query argument.
 
 | Tool | Purpose |
 | --- | --- |
-| `get-graphql-schema` | Returns the GraphQL schema in the size asked for. Default `format: "index"` lists every Query root field with its arguments and return type, one per line; `types: [...]` returns the named types in full, as SDL; `format: "sdl"` returns the whole schema; `format: "introspection"` returns the full JSON introspection result. |
+| `get-graphql-schema` | Returns the GraphQL schema in the size asked for, cut to the fields this graph answers: a graph with only one of the roboledger and roboinvestor extensions does not see the other's root fields. Default `format: "index"` lists every such Query root field with its arguments and return type, one per line; `types: [...]` returns the named types in full, as SDL; `format: "sdl"` returns the whole schema; `format: "introspection"` returns the full JSON introspection result. |
 | `query-graphql` | Executes a read-only GraphQL query. Arguments: `query` (required), `variables` (optional object), `operationName` (optional). |
 
 The intended flow is to find the field, read the types it returns, then query.

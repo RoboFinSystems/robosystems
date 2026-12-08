@@ -10,15 +10,18 @@ from __future__ import annotations
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 from graphql import (
   DocumentNode,
   FragmentDefinitionNode,
+  GraphQLObjectType,
   GraphQLSchema,
   OperationDefinitionNode,
   OperationType,
   get_introspection_query,
+  graphql_sync,
+  print_schema,
   print_type,
 )
 from graphql import (
@@ -70,6 +73,62 @@ def _anon_ctx(graph_id: str = "") -> dict[str, Any]:
 
 def _core_schema(schema: Any) -> GraphQLSchema:
   return schema._schema
+
+
+# The schema is built once per process for the deployment's flags; a graph
+# answers only the root fields of the extensions it has. Each domain's fields
+# are the ones its resolver class declares.
+def _domain_root_fields(schema: Any) -> dict[str, frozenset[str]]:
+  from strawberry.schema.config import StrawberryConfig
+  from strawberry.types.base import get_object_definition
+
+  from robosystems.graphql.resolvers.investor import InvestorQuery
+  from robosystems.graphql.resolvers.ledger import LedgerQuery
+
+  config = getattr(schema, "config", None) or StrawberryConfig()
+  convert = config.name_converter.get_graphql_name
+  return {
+    domain: frozenset(
+      convert(f) for f in get_object_definition(cls, strict=True).fields
+    )
+    for domain, cls in (("roboledger", LedgerQuery), ("roboinvestor", InvestorQuery))
+  }
+
+
+def _withheld_root_fields(
+  schema: Any, extensions: tuple[str, ...] | None
+) -> frozenset[str]:
+  """Root fields of the domains the graph does not have; ``None`` withholds
+  nothing."""
+  if extensions is None:
+    return frozenset()
+  query = _core_schema(schema).query_type
+  core_fields = set(query.fields) if query is not None else set()
+  return frozenset(
+    name
+    for domain, names in _domain_root_fields(schema).items()
+    if domain not in extensions
+    for name in names & core_fields
+  )
+
+
+def _graph_schema(core: GraphQLSchema, withheld: frozenset[str]) -> GraphQLSchema:
+  """The schema less the withheld root fields, and the types only they reach."""
+  if not withheld:
+    return core
+  query = core.query_type
+  if query is None:
+    return core
+  # graphql-core types the named-type constructor as returning the base class.
+  root = cast(
+    "GraphQLObjectType",
+    GraphQLObjectType(
+      query.name,
+      {name: f for name, f in query.fields.items() if name not in withheld},
+      description=query.description,
+    ),
+  )
+  return GraphQLSchema(query=root, directives=core.directives)
 
 
 def _root_index(core: GraphQLSchema) -> str:
@@ -186,7 +245,18 @@ def _check_complexity(doc: DocumentNode) -> str | None:
 class GraphqlSchemaTool(BaseTool):
   """Return the extensions GraphQL schema: an index, named types, or all of it."""
 
+  def __init__(self, client: Any, schema_extensions: tuple[str, ...] | None = None):
+    super().__init__(client)
+    # The graph's extensions; None lists the deployment's whole schema.
+    self._schema_extensions = schema_extensions
+
   def get_tool_definition(self) -> dict[str, Any]:
+    ledger = self._schema_extensions is None or "roboledger" in self._schema_extensions
+    example = (
+      "['TrialBalance', 'TrialBalanceRow']"
+      if ledger
+      else "['PortfolioList', 'Portfolio']"
+    )
     return {
       "name": "get-graphql-schema",
       "description": (
@@ -194,9 +264,9 @@ class GraphqlSchemaTool(BaseTool):
         "you need.\n\n"
         "**WHEN TO USE:**\n"
         "- Before query-graphql, to discover fields, arguments and types\n"
-        "- When a query fails on an unknown field — the schema is "
-        "per-deployment and depends on which extensions (roboledger, "
-        "roboinvestor) are enabled\n\n"
+        "- When a query fails on an unknown field — the schema lists the "
+        "fields this graph answers, which follow its extensions (roboledger, "
+        "roboinvestor)\n\n"
         "**PARAMETERS:**\n"
         "- ``format``: ``index`` (default) lists every Query root field with "
         "its arguments and return type, one per line — start here. ``sdl`` is "
@@ -205,7 +275,7 @@ class GraphqlSchemaTool(BaseTool):
         "``introspection`` is the full JSON introspection result, for tooling "
         "that consumes the standard format.\n"
         "- ``types``: names of types to read in full, with their fields and "
-        "descriptions, e.g. ``['TrialBalance', 'TrialBalanceRow']``. Takes "
+        f"descriptions, e.g. ``{example}``. Takes "
         "the return types the index names. ``format`` is ignored with it.\n\n"
         "**RETURNS:** ``schema``, the text asked for. With ``types``, "
         "``unknown_types`` names any that the schema does not have."
@@ -251,21 +321,37 @@ class GraphqlSchemaTool(BaseTool):
           "error": "invalid_argument",
           "message": f"types must be a list of 1 to {_MAX_TYPES} type names",
         }
-      sdl, unknown = _types_sdl(_core_schema(_ensure_gql_schema()), types)
+      sdl, unknown = _types_sdl(self._graph_core(_ensure_gql_schema()), types)
       response: dict[str, Any] = {"schema": sdl}
       if unknown:
         response["unknown_types"] = unknown
       return response
 
-    if format_ in _SCHEMA_CACHE:
+    # The deployment's whole schema needs no graph to key it.
+    if self._schema_extensions is None and format_ in _SCHEMA_CACHE:
       return {"schema": _SCHEMA_CACHE[format_]}
 
     schema = _ensure_gql_schema()
+    withheld = _withheld_root_fields(schema, self._schema_extensions)
+    cache_key = format_ if not withheld else f"{format_}:{','.join(sorted(withheld))}"
+    if cache_key in _SCHEMA_CACHE:
+      return {"schema": _SCHEMA_CACHE[cache_key]}
 
+    graph_core = _graph_schema(_core_schema(schema), withheld)
     if format_ == "index":
-      result = _root_index(_core_schema(schema))
+      result = _root_index(graph_core)
     elif format_ == "sdl":
-      result = str(schema)
+      result = print_schema(graph_core) if withheld else str(schema)
+    elif withheld:
+      r = graphql_sync(graph_core, get_introspection_query())
+      if r.errors or r.data is None:
+        logger.warning(f"Introspection query failed: {r.errors}")
+        return {
+          "error": "introspection_failed",
+          "message": "; ".join(str(e.message) for e in (r.errors or []))
+          or "no data returned",
+        }
+      result = json.dumps(r.data)
     else:
       r = schema.execute_sync(
         get_introspection_query(),
@@ -281,8 +367,13 @@ class GraphqlSchemaTool(BaseTool):
         }
       result = json.dumps(r.data)
 
-    _SCHEMA_CACHE[format_] = result
+    _SCHEMA_CACHE[cache_key] = result
     return {"schema": result}
+
+  def _graph_core(self, schema: Any) -> GraphQLSchema:
+    return _graph_schema(
+      _core_schema(schema), _withheld_root_fields(schema, self._schema_extensions)
+    )
 
 
 class GraphqlQueryTool(BaseTool):
@@ -293,6 +384,10 @@ class GraphqlQueryTool(BaseTool):
     self._schema_extensions = schema_extensions
 
   def get_tool_definition(self) -> dict[str, Any]:
+    if "roboledger" in self._schema_extensions or not self._schema_extensions:
+      example = "{ fiscalCalendar { closedThrough closeTarget } }"
+    else:
+      example = "{ portfolios { portfolios { id name } } }"
     return {
       "name": "query-graphql",
       "description": (
@@ -308,8 +403,7 @@ class GraphqlQueryTool(BaseTool):
         "- **graph_id is set from context** — never pass it as a query "
         "argument. The schema already reflects the graph_id from the URL.\n\n"
         "**RETURNS:** The query result, shaped by the fields requested.\n\n"
-        "**NOTES:** A minimal query looks like "
-        "``{ fiscalCalendar { closedThrough closeTarget } }``."
+        f"**NOTES:** A minimal query looks like ``{example}``."
       ),
       "inputSchema": {
         "type": "object",

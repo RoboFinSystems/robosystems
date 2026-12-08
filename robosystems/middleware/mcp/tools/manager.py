@@ -300,12 +300,20 @@ class GraphMCPTools:
     self.schema_tool = SchemaTool(graph_client)
 
     # Layer 1: GraphQL. MCP_GRAPHQL_ENABLED is a runtime kill switch checked
-    # at dispatch. Not on shared repos: they have no extensions OLTP schema,
-    # so introspection answers but every real query errors.
+    # at dispatch. Only where an extension's fields resolve: a shared repo has
+    # no extensions OLTP schema, and on a graph with neither extension every
+    # field but the `hello` probe is refused.
     self.graphql_schema_tool: GraphqlSchemaTool | None = None
     self.graphql_query_tool: GraphqlQueryTool | None = None
-    if env.EXTENSIONS_GRAPHQL_ENABLED and not self._is_shared_repository():
-      self.graphql_schema_tool = GraphqlSchemaTool(graph_client)
+    graphql_domains = self._graphql_domains()
+    if (
+      env.EXTENSIONS_GRAPHQL_ENABLED
+      and graphql_domains
+      and not self._is_shared_repository()
+    ):
+      self.graphql_schema_tool = GraphqlSchemaTool(
+        graph_client, schema_extensions=graphql_domains
+      )
       self.graphql_query_tool = GraphqlQueryTool(
         graph_client, schema_extensions=self.schema_extensions
       )
@@ -1363,6 +1371,16 @@ class GraphMCPTools:
       "schema": result,
     }
 
+  def _graphql_domains(self) -> tuple[str, ...]:
+    """The extensions whose GraphQL fields this graph answers."""
+    enabled = {
+      "roboledger": env.ROBOLEDGER_ENABLED,
+      "roboinvestor": env.ROBOINVESTOR_ENABLED,
+    }
+    return tuple(
+      domain for domain, on in enabled.items() if on and self._has_extension(domain)
+    )
+
   async def _run_graphql_tool(self, name: str, arguments: dict[str, Any]) -> Any:
     tool = (
       self.graphql_schema_tool
@@ -1370,9 +1388,19 @@ class GraphMCPTools:
       else self.graphql_query_tool
     )
     if tool is None:
+      if not env.EXTENSIONS_GRAPHQL_ENABLED:
+        raise ValueError(
+          f"{name} is not available. "
+          "Set EXTENSIONS_GRAPHQL_ENABLED=true to enable this feature."
+        )
+      why = (
+        "a shared repository has no extensions data"
+        if self._is_shared_repository()
+        else "this graph has neither the roboledger nor the roboinvestor "
+        "extension its fields read"
+      )
       raise ValueError(
-        f"{name} is not available. "
-        "Set EXTENSIONS_GRAPHQL_ENABLED=true to enable this feature."
+        f"{name} is not available: {why}. Read the graph with read-graph-cypher."
       )
     if not env.MCP_GRAPHQL_ENABLED:
       raise ValueError(

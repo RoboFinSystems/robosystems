@@ -244,6 +244,56 @@ class TestToolReferencesServed:
     assert missing == set(), f"{kind}: instructions name {sorted(missing)}"
 
 
+GRAPHQL_TOOLS = {"query-graphql", "get-graphql-schema"}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("kind", list(GRAPH_TYPES))
+class TestGraphqlFollowsTheGraph:
+  """GraphQL fields resolve only on a graph with the ledger or investor
+  extension, and its examples name fields that graph answers.
+
+  The schema's own text (`get-graphql-schema` output) is not checked for tool
+  names: it is the GraphQL schema the apps and the REST reference share, and
+  it names the REST operations that act on its objects. The tool lists only
+  the root fields of the graph's own extensions, so another domain's text
+  never reaches it.
+  """
+
+  def test_served_only_with_an_extension(self, all_flags_on, kind):
+    served = _names(kind)
+    case = GRAPH_TYPES[kind]
+    answers = bool({"roboledger", "roboinvestor"} & set(case.extensions))
+    expected = answers and case.graph_id != "sec" and case.graph_id != SUBGRAPH
+    if case.route is ROBOLEDGER_ROUTE:
+      expected = False  # the directory route withholds free-form GraphQL
+    assert (served >= GRAPHQL_TOOLS) is expected
+    assert not (GRAPHQL_TOOLS & served) or expected
+
+  @pytest.mark.asyncio
+  async def test_examples_resolve_on_this_graph(self, all_flags_on, kind):
+    if not _names(kind) >= GRAPHQL_TOOLS:
+      pytest.skip("no GraphQL on this graph type")
+    tools = _tools(kind)
+    by_name = {t["name"]: t for t in _served(kind)}
+    schema_tool = tools.graphql_schema_tool
+    assert schema_tool is not None
+    index = (await schema_tool.execute({}))["schema"]
+    roots = {line.split("(")[0].split(":")[0] for line in index.splitlines()[1:]}
+
+    example = re.search(r"``\{ (\w+) ", by_name["query-graphql"]["description"])
+    assert example, "query-graphql has no example"
+    assert example.group(1) in roots
+
+    names = re.search(
+      r"e\.g\. ``\[([^\]]+)\]``", by_name["get-graphql-schema"]["description"]
+    )
+    assert names, "get-graphql-schema has no types example"
+    types = [n.strip().strip("'") for n in names.group(1).split(",")]
+    result = await schema_tool.execute({"types": types})
+    assert "unknown_types" not in result
+
+
 @pytest.mark.unit
 def test_a_held_operation_is_named_only_as_rest():
   known = {"auto-map-elements", "initialize"}
