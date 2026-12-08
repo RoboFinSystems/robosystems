@@ -72,9 +72,14 @@ What `is_live` means per node (the equivalent `status` filter, if you need finer
   activity, add `ev.event_class <> 'support'`, or an account's daily balances are
   added to its flows.
 - `Transaction.is_live` ⇔ `status <> 'void'`. (The `pending` boolean is also still exposed.)
-- `Fact` nodes (the XBRL hypercube / published statements) have NO status and are already
-  filtered at generation time — always safe to aggregate. This note applies ONLY to the
-  ledger spine, not to Fact queries. Scope a Fact aggregate by entity
+- `Fact` nodes (the XBRL hypercube / published statements) have NO status: they are
+  generated from landed entries, so the live-row rule above does not apply to them. They
+  are NOT one row per figure, though. A report stores one Fact per statement (FactSet) a
+  concept appears on — net income on the income statement, the cash flow statement and
+  the equity statement is three Facts — and the canonical fact sets and each report's
+  snapshot repeat the same values. Before summing or counting, take
+  `DISTINCT` (entity, element, period, value), or anchor on one FactSet, Structure or
+  Report. Scope a Fact aggregate by entity
   (`(f)-[:FACT_HAS_ENTITY]->(ent:Entity)`) all the same: each entity of the group has
   its own facts, and a company whose report the graph received has facts under the same
   concepts. That company's Entity has `is_parent` false and no `parent_entity_id`."""
@@ -112,9 +117,11 @@ Transaction returned **zero rows** against a real non-zero answer.
 LEDGER_AMOUNT_GUIDANCE = """**⚠️ LEDGER AMOUNTS ARE IN DOLLARS, NOT CENTS:**
 `LineItem.debit_amount`, `LineItem.credit_amount`, `Transaction.amount` and
 `Event.amount` are decimal amounts in the ledger's currency: `2835000.0` is
-$2,835,000.00. Report them as returned and never divide by 100. Only the close
-and schedule tools (`list-period-drafts`, schedule and allocation inputs) work in
-integer cents; that convention does not apply to graph queries."""
+$2,835,000.00. Report them as returned and never divide by 100. Some ledger
+tools speak integer cents instead: the event tools (`get-event-block`,
+`list-event-blocks`), `list-period-drafts`, `preview-consolidation-entries`,
+`aged-balances`, and the amounts written to journal entries, schedules and
+allocations. That convention does not apply to graph queries."""
 
 # The same trap: the API returns cost_basis / current_value in cents, the
 # graph's Position holds dollars under the same names.

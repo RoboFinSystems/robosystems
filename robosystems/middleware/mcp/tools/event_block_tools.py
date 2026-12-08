@@ -46,7 +46,8 @@ An EventBlockEnvelope with:
 - REA primitives: agent_id, resource_type
 - Occurrence: occurred_at, effective_at, and due_date on an invoice or bill
 - Provenance: source, external_id
-- Economic value: amount, currency
+- Economic value: amount in integer cents of `currency`, signed (inflows
+  positive, outflows negative), and currency
 - metadata (event-type-specific payload)
 - dimension_ids, correction chain (replaced_by_event_id, replaces_event_id)
 
@@ -149,7 +150,8 @@ class ListEventBlocksTool:
 - event_count: number of matching events in the page
 - mode: "summary" | "full"
 - events: list of event summaries (or full envelopes when include_metadata=true)
-  ordered by occurred_at descending""",
+  ordered by occurred_at descending. Each `amount` is integer cents of its
+  `currency`, signed (inflows positive)""",
       "inputSchema": {
         "type": "object",
         "properties": {

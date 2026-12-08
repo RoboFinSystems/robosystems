@@ -156,6 +156,16 @@ class TestLedgerAmountGuidance:
     assert LEDGER_AMOUNT_GUIDANCE not in description
 
 
+class TestFactAggregationGuidance:
+  """A concept on several statements is several Facts with one value, so a
+  bare sum over Facts multiplies it."""
+
+  def test_facts_are_aggregated_distinct_or_anchored(self):
+    assert "always safe to aggregate" not in LEDGER_STATUS_GUIDANCE
+    assert "`DISTINCT`" in LEDGER_STATUS_GUIDANCE
+    assert "FactSet" in LEDGER_STATUS_GUIDANCE
+
+
 class TestInvestorAmountGuidance:
   """The graph's Position amounts are dollars; the investor API returns the
   same field names in cents, so the unit is stated where Cypher is written."""

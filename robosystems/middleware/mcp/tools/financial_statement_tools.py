@@ -154,7 +154,7 @@ class LiveFinancialStatementTool(BaseTool):
 - `period_type="instant"` / unset → current calendar month
 
 **RETURNS:**
-Facts with element qnames, names, classifications, and values aligned with `periods` — current + prior (equal duration) for every statement type. Abstract scaffolding rows and all-zero rows are filtered out; subtotals are kept and flagged `is_subtotal`. Capped at `limit` rows (default 1000 — the whole statement).
+Facts with element qnames, names, classifications, and values aligned with `periods` — current + prior (equal duration) for every statement type. Abstract scaffolding rows and all-zero rows are filtered out; subtotals are kept and flagged `is_subtotal`. Capped at `limit` rows (default 1000 — the whole statement). Values are in dollars.
 
 `validation` is the guard-rail outcome for the rendered columns (`status`: passed | failed | inconclusive; `failures`; `warnings`). Read it before quoting a number: a `failed` status means the statement does not foot or balance, and a warning about 'Other operating capital, net' means the cash flow was made to foot by a reconciling plug — say so rather than presenting the figure as clean. On the equity statement a failure means beginning balance + changes does not reach the ending balance.
 """,
@@ -339,7 +339,7 @@ class ConsolidationWorksheetTool(BaseTool):
 
 **RETURNS:**
 - `columns` in order: the group parent, each member consolidated in full, `combined` (their sum, nothing eliminated), the consolidation entity (`kind: adjustments`, when the group has one), `consolidated`, then each equity-method or cost member (`kind: not_summed`, `in_sum: false`) — shown for reference, never added in; its effect reaches the group through the adjustments
-- `rows` — every line in the parent's Reporting Style order, `values` aligned with `columns`; a line zero in every column is left out
+- `rows` — every line in the parent's Reporting Style order, `values` aligned with `columns`, in dollars; a line zero in every column is left out
 - `validation` — the guard rails on the consolidated column; read it before quoting a number
 - A member outside its membership interval for the window has no column; `unmapped_entity_ids` names any entity with no mapping yet
 - `omitted_periods` — a window the live statement would leave out (before a summed entity's books begin, or a cash flow or equity statement a member joined or left within) is named here and not totalled; when it is the worksheet's own window, `rows` is empty
@@ -429,7 +429,7 @@ class PreviewConsolidationEntriesTool(BaseTool):
 - `period` (required) — the month, YYYY-MM
 
 **RETURNS:**
-- `proposals` — one entry per kind and member, each the difference between what that adjustment should hold at the month end and what the consolidation entity already holds: `elimination_investment` (the parent's investment against the member's capital, the outside owners' share as noncontrolling interest), `elimination_intercompany` (the balances the companies owe each other, and the month's intercompany income against the matching expense), `nci_allocation` (the outside owners' share of the month's result), `equity_method_pickup` (the parent's share of an equity-method member's result). Each has its `lines` in the consolidation entity's accounts and a `basis` saying how it was computed
+- `proposals` — one entry per kind and member, each the difference between what that adjustment should hold at the month end and what the consolidation entity already holds: `elimination_investment` (the parent's investment against the member's capital, the outside owners' share as noncontrolling interest), `elimination_intercompany` (the balances the companies owe each other, and the month's intercompany income against the matching expense), `nci_allocation` (the outside owners' share of the month's result), `equity_method_pickup` (the parent's share of an equity-method member's result). Each has its `lines` in the consolidation entity's accounts, with `debit_amount` and `credit_amount` in integer cents, and a `basis` saying how it was computed
 - `residuals` — the parent's investment in a member that differs from its share of the member's capital; that member's investment elimination is withheld until it is explained, never plugged
 - `reconciling_items` — intercompany figures the two sides disagree on; the lower amount is eliminated
 - `notes` — what was left out and why, e.g. a cost one company recharged to another at cost, which stays in the group's result

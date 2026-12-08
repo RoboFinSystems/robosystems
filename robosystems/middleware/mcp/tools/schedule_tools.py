@@ -56,7 +56,7 @@ class GetPeriodCloseStatusTool:
 - close_receipt: what the close recorded about itself — entries posted, the
   QuickBooks/local split, statements stamped, rule outcomes. Null while the
   period is open, and for months closed before receipts were persisted
-- List of schedules with their status (pending/drafted/posted) and amounts
+- List of schedules with their status (pending/drafted/posted) and amounts, in dollars
 - Count of draft and posted entries""",
       "inputSchema": {
         "type": "object",
