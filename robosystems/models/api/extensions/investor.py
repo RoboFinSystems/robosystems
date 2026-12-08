@@ -1389,7 +1389,7 @@ class IngestReportRequest(BaseModel):
   """CQRS body for `POST /operations/ingest-report`.
 
   Give exactly one of `holon` (a report file already in the holon format),
-  `tavi` (a Tavi compiled model) or `report` (rows read from a PDF or a
+  `tavi` (a Tavi JSON file) or `report` (rows read from a PDF or a
   workbook, which the server assembles into a holon). Every route ends in a
   holon that is checked, stored as the record of what was received, and
   loaded onto the entity.
@@ -1407,7 +1407,7 @@ class IngestReportRequest(BaseModel):
     default=None,
     max_length=25 * 1024 * 1024,
     description=(
-      "The text of a `.tavi.json` compiled model. It is converted to a holon, "
+      "The text of a `.tavi.json` file. It is converted to a holon, "
       "which is what is stored."
     ),
   )

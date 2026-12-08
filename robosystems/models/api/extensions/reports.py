@@ -625,7 +625,7 @@ class ReportBundleDownloadResponse(BaseModel):
       "`disclosure_notes`: the XBRL 2.1 zip ships statements only — "
       "tenant-authored disclosure notes render on screen and ride the "
       "Tavi and holon flavors, but are excluded from this file. "
-      "The holon and the Tavi compiled model carry the statements, notes, "
+      "The holon and Tavi JSON carry the statements, notes, "
       "reporting style and FactSet partition but have no home for "
       "`ib_envelopes` (the per-Network Information Block payloads), "
       "`definition_links` (equivalence, general-special, essence-alias and "

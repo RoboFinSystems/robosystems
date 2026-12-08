@@ -1030,9 +1030,9 @@ class ReportDownloadFormat(Enum):
   projection), stamped at publish; `HOLON_JSONLD_LINEAGE` is the same holon with its fourth graph,
   `#lineage`: the ledger lines, entries and events behind every frozen
   figure, for this graph's own members and never carried by a report shared
-  in from another graph; `TAVI` is the Project Tavi compiled model, the
-  standards form the SEC pipeline also publishes per filing, and `XBRL_2_1`
-  the XBRL 2.1 package. The last three are materialized on first download
+  in from another graph; `TAVI` is the report as Tavi JSON, the XBRL
+  International standards form the SEC pipeline also publishes per filing,
+  and `XBRL_2_1` the XBRL 2.1 package. The last three are materialized on first download
   off the same bundle. `DATABOOK` is the holon as a document to read: Markdown
   in which each section is a table whose values link to their facts in the
   holon, with the same facts as RDF beneath it. It is to the holon what

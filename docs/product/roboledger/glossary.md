@@ -89,7 +89,7 @@ The words RoboLedger and your AI assistant use, in plain terms. Where the techni
 
 **Sync.** Bringing changes from QuickBooks or a bank feed into RoboLedger. Each connection syncs on its own once a day, and whenever you press **Sync Now** or ask your assistant. A regular QuickBooks sync re-reads the last 60 days and picks up older transactions that were edited or deleted since the last sync. See [Connect your books to your AI assistant](connect-your-books.md#2-connect-quickbooks).
 
-**Tavi.** A compiled model of a report, in JSON, and one of its downloads. It opens in the same viewer as the holon but leaves out some of what the holon carries. See [Reports and sharing](reports-and-sharing.md#download-it).
+**Tavi JSON.** A report in XBRL International's Project Tavi format, one JSON file, and one of its downloads. It opens in the same viewer as the holon but leaves out some of what the holon carries. See [Reports and sharing](reports-and-sharing.md#download-it).
 
 **Voided.** An event that will never post: one someone rejected in the Inbox, or a schedule month the ledger retired. Rejecting an event voids it; there is no separate rejected status. See [Review events in the Inbox](inbox.md).
 
