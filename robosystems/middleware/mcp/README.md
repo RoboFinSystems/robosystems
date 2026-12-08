@@ -48,8 +48,9 @@ are for syntax and write-operation violations, not for the score. Result size
 is bounded separately by `MCPDefaults` (1000 rows, 5 MB) to protect the model's
 context window. `ResultBudget` in `client.py` applies both caps on every path
 that runs `read-graph-cypher` (direct, streamed, queued), and a cut is reported
-beside the rows (`QueryRows.truncation`, a separate MCP content block), never
-as a row among them.
+beside the rows (`QueryRows.truncation`; on the MCP route a
+`{"truncation": ...}` content block ahead of the rows), never as a row among
+them. The graph engine's own row limits join the same notice.
 
 ## Tools
 

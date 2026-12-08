@@ -448,7 +448,13 @@ class MCPHandler:
         if budget is None or not isinstance(chunk, dict) or chunk.get("error"):
           yield chunk
           continue
-        yield {**chunk, "data": budget.take(chunk.get("data") or [])}
+        rows = budget.take(chunk.get("data") or [])
+        # Cuts made before the rows got here: the engine's streaming row
+        # limit, or the tool's own caps on the non-streaming fallback.
+        if chunk.get("truncated"):
+          budget.record_engine_cut(chunk.get("total_rows_sent") or budget.row_count)
+        budget.absorb(chunk.get("truncation"))
+        yield {**chunk, "data": rows}
         if budget.exhausted:
           break
 
@@ -503,6 +509,7 @@ class MCPHandler:
         yield {
           "data": chunk_data,
           "columns": columns,
+          "truncation": getattr(results, "truncation", None),
         }
       except Exception as e:
         logger.error(f"Error in streaming fallback: {e}", exc_info=True)

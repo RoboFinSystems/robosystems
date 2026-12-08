@@ -245,6 +245,25 @@ def resolve_schema_extensions(graph_id: str) -> list[str]:
   return []
 
 
+async def _stale_notice(graph_id: str) -> dict[str, Any] | None:
+  freshness = await run_off_loop(graph_freshness, graph_id)
+  if freshness is None or not freshness.stale:
+    return None
+  return freshness.model_dump()
+
+
+async def stale_graph_notice_for(graph_id: str) -> dict[str, Any] | None:
+  """``GraphMCPTools.stale_graph_notice`` for a read run without a tools
+  manager (the queued ``read-graph-cypher`` path), behind the same gate: a
+  RoboLedger graph, which ``graph_freshness`` already limits to user graphs."""
+  if not env.ROBOLEDGER_ENABLED:
+    return None
+  extensions = await run_off_loop(resolve_schema_extensions, graph_id)
+  if "roboledger" not in extensions:
+    return None
+  return await _stale_notice(graph_id)
+
+
 class GraphMCPTools:
   """Per-graph MCP tools.
 
@@ -1100,10 +1119,7 @@ class GraphMCPTools:
     """
     if name not in GRAPH_BACKED_READ_TOOLS or self.get_graph_sync_status_tool is None:
       return None
-    freshness = await run_off_loop(graph_freshness, self.client.graph_id)
-    if freshness is None or not freshness.stale:
-      return None
-    return freshness.model_dump()
+    return await _stale_notice(self.client.graph_id)
 
   async def _with_freshness(self, name: str, result: Any) -> Any:
     """``result`` with ``graph_freshness`` added when the graph is behind."""

@@ -27,6 +27,7 @@ from fastapi.exceptions import HTTPException
 from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
+from robosystems.config.constants import MAX_ROWS_PER_QUERY
 from robosystems.config.tuning import TuningConfig
 from robosystems.logger import api_logger, logger
 from robosystems.middleware.auth.dependencies import (
@@ -44,9 +45,15 @@ from robosystems.middleware.graph.query_telemetry import (
   record_shared_query_outcome,
 )
 from robosystems.middleware.graph.types import GRAPH_OR_SUBGRAPH_ID_PATTERN
-from robosystems.middleware.mcp.client import ResultBudget, cap_rows, mcp_row_cap
+from robosystems.middleware.mcp import GraphQueryComplexityError
+from robosystems.middleware.mcp.client import (
+  ResultBudget,
+  mcp_row_cap,
+  prepare_read_query,
+)
 from robosystems.middleware.mcp.tools.annotations import tool_annotations
 from robosystems.middleware.mcp.tools.classification import CYPHER_READ_TOOLS
+from robosystems.middleware.mcp.tools.manager import stale_graph_notice_for
 from robosystems.middleware.mcp.tools.route_profile import (
   ROBOLEDGER_ROUTE,
   UNIVERSAL_ROUTE,
@@ -162,8 +169,9 @@ def _rpc_error(
   )
 
 
-class _ReadOnlyViolation(Exception):
-  """A read-graph-cypher statement refused by the read-only guard."""
+class _RefusedRead(Exception):
+  """A read-graph-cypher statement refused before it runs: by the read-only
+  guard, or as too long or too complex."""
 
 
 def _tool_error_payload(msg_id: Any, text: str) -> dict[str, Any]:
@@ -204,13 +212,14 @@ def _to_tool_result(result: Any) -> dict[str, Any]:
   """Map an internal tool result onto the MCP ``tools/call`` result shape."""
   is_error, _ = _tool_failure(result)
   if isinstance(result, dict) and result.get("type") == "text" and "text" in result:
-    content = [{"type": "text", "text": result["text"]}]
-    if truncation := result.get("truncation"):
-      content.append({"type": "text", "text": json.dumps(truncation, indent=2)})
-    if freshness := result.get("graph_freshness"):
-      content.append(
-        {"type": "text", "text": json.dumps({"graph_freshness": freshness}, indent=2)}
-      )
+    # Notices about the rows come before them, each in its own block, so a
+    # client that joins the blocks and clips the text still reads them.
+    content = [
+      {"type": "text", "text": json.dumps({key: result[key]}, indent=2)}
+      for key in ("truncation", "graph_freshness")
+      if result.get(key)
+    ]
+    content.append({"type": "text", "text": result["text"]})
   elif is_error and isinstance(result, dict) and isinstance(result.get("error"), str):
     content = [{"type": "text", "text": result["error"]}]
   else:
@@ -623,7 +632,7 @@ async def _stream_tool_call(
       await handler.close()
 
 
-def _queued_cypher_result(
+async def _queued_cypher_result(
   graph_id: str, completed: Any, budget: ResultBudget
 ) -> dict[str, Any]:
   """A completed queued read in ``read-graph-cypher``'s direct shape.
@@ -635,8 +644,13 @@ def _queued_cypher_result(
   rows = payload.get("data") if isinstance(payload, dict) else payload
   if not isinstance(rows, list):
     return tool_error_result("Error: the queued query returned no rows.", "backend")
+  # The engine buffers at most this many rows and stops there silently.
+  if len(rows) >= MAX_ROWS_PER_QUERY:
+    budget.record_engine_cut(MAX_ROWS_PER_QUERY)
   kept = mask_tax_ids_for_graph(graph_id, budget.take(rows))
-  return cypher_rows_result(kept, budget.notice())
+  return cypher_rows_result(
+    kept, budget.notice(), await stale_graph_notice_for(graph_id)
+  )
 
 
 async def _stream_queued_call(
@@ -669,14 +683,14 @@ async def _stream_queued_call(
   outcome = "client_disconnected"
   try:
     try:
-      # The queue runs the raw statement, so the read-only guard runs first.
+      # The queue runs the statement as given, so the guards the direct and
+      # streamed paths apply run here first: read-only, complexity, row cap.
+      row_cap = mcp_row_cap()
       try:
         assert_read_only_cypher(query, graph_id)
-      except ValueError as exc:
-        raise _ReadOnlyViolation(str(exc)) from exc
-      # The same row cap the direct and streamed paths apply.
-      row_cap = mcp_row_cap()
-      submitted = cap_rows(query, row_cap) if row_cap is not None else query
+        submitted = prepare_read_query(query, row_cap=row_cap)
+      except (ValueError, GraphQueryComplexityError) as exc:
+        raise _RefusedRead(str(exc)) from exc
       queue_id = await queue_manager.submit_query(
         cypher=submitted,
         parameters=parameters,
@@ -722,7 +736,7 @@ async def _stream_queued_call(
 
           if state == "completed":
             query_settled = True
-            result = _queued_cypher_result(
+            result = await _queued_cypher_result(
               graph_id,
               await queue_manager.get_query_result(queue_id),
               ResultBudget(
@@ -762,7 +776,7 @@ async def _stream_queued_call(
             break
 
           await asyncio.sleep(_QUEUE_POLL_SECONDS)
-    except _ReadOnlyViolation as exc:
+    except _RefusedRead as exc:
       # A policy answer, not a backend failure: no breaker hit.
       query_settled = True
       outcome = "denied"

@@ -771,3 +771,71 @@ class TestResultBudget:
 
     assert len(budget.take([{"i": i} for i in range(5000)])) == 5000
     assert budget.notice() is None
+
+  def test_row_cap_and_size_limit_cutting_together_are_both_reported(self):
+    row = {"payload": "x" * 400}
+    budget = ResultBudget(max_rows=3, max_size_mb=0.001, cap_rewrote_query=False)
+
+    kept = budget.take([row] * 5)
+
+    notice = budget.notice()
+    assert notice is not None
+    assert notice["row_cap"] == 3
+    assert notice["size_limit_mb"] == 0.001
+    assert notice["row_count"] == len(kept) == 2
+
+  def test_size_message_names_the_limit_without_a_spurious_decimal(self):
+    budget = ResultBudget(max_rows=None, max_size_mb=5.0, cap_rewrote_query=False)
+    budget.take([{"payload": "x" * (3 * 1024 * 1024)}] * 2)
+
+    notice = budget.notice()
+    assert notice is not None
+    assert "5 MB" in notice["message"]
+    assert "5.0 MB" not in notice["message"]
+    assert "compact JSON" in notice["message"]
+
+  def test_an_engine_cut_is_reported(self):
+    budget = ResultBudget(max_rows=None, max_size_mb=10, cap_rewrote_query=False)
+    budget.take([{"i": 1}])
+    budget.record_engine_cut(1_000_000)
+
+    notice = budget.notice()
+    assert notice is not None
+    assert notice["engine_row_limit"] == 1_000_000
+    assert "row_cap" not in notice
+
+  def test_absorbs_an_inner_notice(self):
+    budget = ResultBudget(max_rows=1000, max_size_mb=10, cap_rewrote_query=False)
+    budget.take([{"i": 1}])
+    budget.absorb({"truncated": True, "size_limit_mb": 5, "row_count": 1})
+
+    notice = budget.notice()
+    assert notice is not None
+    assert notice["size_limit_mb"] == 5
+    assert notice["row_count"] == 1
+
+
+@pytest.mark.unit
+class TestEngineRowLimit:
+  """With the auto-limit off, the engine's own buffered limit is the cut."""
+
+  @pytest.mark.asyncio
+  async def test_a_result_at_the_engine_limit_is_reported_truncated(self):
+    from robosystems.config.constants import MAX_ROWS_PER_QUERY
+
+    mock_graph_client = AsyncMock()
+    mock_graph_client.query.return_value = {
+      "data": [{"i": i} for i in range(MAX_ROWS_PER_QUERY)],
+      "execution_time_ms": 50,
+    }
+
+    with patch("robosystems.middleware.mcp.client.httpx.AsyncClient"):
+      client = _create_client()
+      client.graph_client = mock_graph_client
+      client.auto_limit_enabled = False
+
+      result = await client.execute_query("MATCH (n) RETURN n.i AS i")
+
+    assert len(result) == MAX_ROWS_PER_QUERY
+    assert result.truncation is not None
+    assert result.truncation["engine_row_limit"] == MAX_ROWS_PER_QUERY

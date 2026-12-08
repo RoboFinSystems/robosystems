@@ -159,21 +159,33 @@ async def test_cypher_on_a_stale_graph_hands_the_model_its_freshness():
 
 
 async def test_capped_cypher_hands_the_model_its_truncation():
-  """A capped result keeps its rows as rows and tells the model beside them."""
-  import json
+  """A capped result keeps its rows as rows and tells the model beside them.
 
+  The rows are realistic in size: a capped read runs far past the tool
+  result's character cap, so a notice written after the rows would be cut
+  off before the model saw it.
+  """
   from robosystems.middleware.mcp.client import QueryRows
 
   ai = MagicMock()
   ai.create_message = AsyncMock(
     side_effect=[
       _tool_use("t1", "read-graph-cypher", query="MATCH (e:Entity) RETURN e.name"),
-      _final("At least two companies."),
+      _final("At least a thousand companies."),
     ]
   )
-  rows = QueryRows([{"e.name": "A"}, {"e.name": "B"}])
-  rows.truncation = {"truncated": True, "row_cap": 2, "row_count": 2, "message": "m"}
+  rows = QueryRows(
+    [{"e.name": f"Company {i:04d}", "e.cik": f"{i:010d}"} for i in range(1000)]
+  )
+  rows.truncation = {
+    "truncated": True,
+    "row_cap": 1000,
+    "row_count": 1000,
+    "message": "m",
+  }
   tools = _tools_mock(call_results=[rows])
+  notice = {"stale": True, "stale_since": "2026-10-01T09:00:00+00:00"}
+  tools.stale_graph_notice = AsyncMock(return_value=notice)
   ctx = _ctx(ai, tools)
 
   result = await run_tool_loop(
@@ -184,13 +196,13 @@ async def test_capped_cypher_hands_the_model_its_truncation():
     max_tokens=1000,
   )
 
-  assert result.rows == [{"e.name": "A"}, {"e.name": "B"}]
+  assert result.rows == list(rows)
   blocks = _tool_result_blocks(ai.create_message.call_args_list[1].kwargs["messages"])
-  seen = json.loads(_result_text(blocks[0]))
-  assert seen == {
-    "rows": [{"e.name": "A"}, {"e.name": "B"}],
-    "truncation": rows.truncation,
-  }
+  seen = _result_text(blocks[0])
+  assert "[truncated;" in seen  # the rows did run past the cap
+  assert '"truncation": {"truncated": true, "row_cap": 1000' in seen
+  assert '"graph_freshness": {"stale": true' in seen
+  assert seen.index('"truncation"') < seen.index('"rows"')
 
 
 async def test_tool_error_is_fed_back_and_model_retries():

@@ -827,9 +827,10 @@ class TestCypherResultShape:
       handler, "MATCH (n) RETURN n.id AS id", MCPExecutionStrategy.STREAM_AGGREGATED
     )
 
-    rows = json.loads(result["content"][0]["text"])
+    # The notice comes first, so a client that clips joined blocks keeps it.
+    notice = json.loads(result["content"][0]["text"])["truncation"]
+    rows = json.loads(result["content"][1]["text"])
     assert rows == [{"id": i} for i in range(1000)]
-    notice = json.loads(result["content"][1]["text"])
     assert notice["truncated"] is True
     assert notice["row_cap"] == 1000
     assert notice["row_count"] == 1000
@@ -845,7 +846,7 @@ class TestCypherResultShape:
     streamed = await _mcp_result(handler, query, MCPExecutionStrategy.STREAM_AGGREGATED)
 
     assert direct == streamed
-    rows = json.loads(direct["content"][0]["text"])
+    rows = json.loads(direct["content"][1]["text"])
     assert len(rows) == 1000
     assert all(set(row) == {"id"} for row in rows)
 
@@ -865,8 +866,9 @@ class TestCypherResultShape:
     )
 
     assert streamed == direct
-    assert len(json.loads(streamed["content"][0]["text"])) == 1000
-    assert json.loads(streamed["content"][1]["text"])["truncated"] is True
+    notice = json.loads(streamed["content"][0]["text"])["truncation"]
+    assert notice["truncated"] is True
+    assert len(json.loads(streamed["content"][1]["text"])) == 1000
 
   async def test_the_callers_own_limit_at_the_cap_is_not_truncation(self):
     from robosystems.routers.graphs.mcp.strategies import MCPExecutionStrategy
@@ -881,3 +883,82 @@ class TestCypherResultShape:
       result = await _mcp_result(handler, query, strategy)
       assert len(result["content"]) == 1
       assert len(json.loads(result["content"][0]["text"])) == 1000
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+class TestStreamingTruncationSignals:
+  """Every cut the streamed rows suffered reaches the closing notice."""
+
+  def _handler(self, *, stream=None, tools=None, auto_limit=True):
+    from types import SimpleNamespace
+
+    from robosystems.routers.graphs.mcp.handlers import MCPHandler
+
+    async def _noop():
+      return None
+
+    graph_client = SimpleNamespace(
+      prepare_read_query=lambda q: q,
+      result_budget=lambda original, prepared: ResultBudget(
+        max_rows=1000 if auto_limit else None,
+        max_size_mb=10,
+        cap_rewrote_query=original != prepared,
+      ),
+    )
+    fake = SimpleNamespace(
+      _ensure_not_closed=lambda: None,
+      _ensure_initialized=_noop,
+      graph_id="kg1",
+      graph_client=graph_client,
+      repository=SimpleNamespace(execute_query_streaming=stream)
+      if stream
+      else SimpleNamespace(),
+      mcp_tools=tools,
+    )
+    fake._query_chunks = MCPHandler._query_chunks.__get__(fake)
+    fake.execute_query_streaming = MCPHandler.execute_query_streaming.__get__(fake)
+    return fake
+
+  async def test_the_engines_streaming_cut_is_reported(self):
+    async def _stream(query, params, chunk_size=1000):
+      yield {"data": [{"i": 1}], "columns": ["i"]}
+      yield {
+        "data": [{"i": 2}],
+        "columns": [],
+        "is_last_chunk": True,
+        "truncated": True,
+        "total_rows_sent": 2,
+      }
+
+    handler = self._handler(stream=_stream, auto_limit=False)
+    events = await _collect_events(
+      stream_cypher_query(handler, {"query": "MATCH (n) RETURN n.i AS i"})
+    )
+
+    result = aggregate_streamed_results(events)
+    assert json.loads(result["text"]) == [{"i": 1}, {"i": 2}]
+    assert result["truncation"]["engine_row_limit"] == 2
+
+  async def test_the_fallback_carries_the_tools_own_truncation(self):
+    from robosystems.middleware.mcp.client import QueryRows
+
+    rows = QueryRows([{"i": 1}])
+    rows.truncation = {
+      "truncated": True,
+      "size_limit_mb": 5,
+      "row_count": 1,
+      "message": "m",
+    }
+    tools = AsyncMock()
+    tools.call_tool = AsyncMock(return_value=rows)
+    tools.stale_graph_notice = AsyncMock(return_value=None)
+
+    handler = self._handler(tools=tools)
+    events = await _collect_events(
+      stream_cypher_query(handler, {"query": "MATCH (n) RETURN n.i AS i"})
+    )
+
+    result = aggregate_streamed_results(events)
+    assert json.loads(result["text"]) == [{"i": 1}]
+    assert result["truncation"]["size_limit_mb"] == 5

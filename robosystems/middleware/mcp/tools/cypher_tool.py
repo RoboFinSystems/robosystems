@@ -56,19 +56,19 @@ class CypherTool(BaseTool):
 
     cap = mcp_row_cap()
     if cap is None:
-      cap_line = "Rows are not capped by count."
-      cap_field = "`size_limit_mb`"
+      cap_line = "Rows are not capped by count here."
     else:
       cap_line = (
         f"At most {cap:,} rows come back: a query with no LIMIT, or a larger "
         "one, is capped there."
       )
-      cap_field = f'`"row_cap": {cap}` (`size_limit_mb` for a size cut)'
     return (
-      f"**ROW CAP:** {cap_line} When a cap or the response size limit cuts "
-      "the rows, the next block after the array says so: "
-      f'`{{"truncated": true, ...}}` with {cap_field}, `row_count` and a '
-      "`message`. No such block means every matching row was returned."
+      f"**ROW CAP:** {cap_line} When anything cuts the rows (this cap, the "
+      "response size limit, or the graph engine's own row limit), a notice "
+      'block comes before the array: `{"truncation": {"truncated": true, ...}}` '
+      "naming each cut (`row_cap`, `size_limit_mb`, `engine_row_limit`), with "
+      "`row_count` and a `message`. Without that block, no cap cut the rows. "
+      "The rows are always the last block."
     )
 
   def get_tool_definition(self) -> dict[str, Any]:
