@@ -110,7 +110,7 @@ The consequence: on a ledger-only deployment, a field like `portfolios` is **abs
 
 ### The always-on group in full
 
-The always-on group is larger than one table cell suggests. Three query classes — information blocks, taxonomy blocks, and the library — are composed on every deployment regardless of flags, because they are cross-domain and not gated by a per-graph extension:
+The always-on group is larger than one table cell suggests. Three query classes — information blocks, taxonomy blocks, and the library — are composed on every deployment regardless of flags, because they are cross-domain. Composed is not the same as answered: they read the graph's extensions schema, so they resolve on a graph with the roboledger or roboinvestor extension (and the library fields on the `library` sentinel), and on a graph with neither they answer `EXTENSION_NOT_PROVISIONED`. `hello` answers everywhere:
 
 - **Information blocks** — `informationBlock`, `informationBlocks`, `informationBlockSummaries`
 - **Taxonomy blocks** — `taxonomyBlock`, `taxonomyBlocks`

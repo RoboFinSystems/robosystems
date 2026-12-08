@@ -169,7 +169,18 @@ def _text(tool: dict) -> str:
   return tool.get("description", "") + json.dumps(tool.get("inputSchema", {}))
 
 
-_AS_REST = " operation (REST)"
+_AS_REST = re.compile(r"\s+operation \(REST\)")
+
+
+def _strings(value) -> list[str]:
+  """Every string in a description or schema, as written (not JSON-escaped)."""
+  if isinstance(value, str):
+    return [value]
+  if isinstance(value, dict):
+    return [s for v in value.values() for s in _strings(v)]
+  if isinstance(value, list):
+    return [s for v in value for s in _strings(v)]
+  return []
 
 
 def _named_off_rest(text: str, known: set[str]) -> set[str]:
@@ -181,7 +192,7 @@ def _named_off_rest(text: str, known: set[str]) -> set[str]:
     else:
       pattern = rf"`{re.escape(name)}`"
     for match in re.finditer(pattern, text):
-      if not text.startswith(_AS_REST, match.end()):
+      if not _AS_REST.match(text, match.end()):
         hits.add(name)
   return hits
 
@@ -208,7 +219,7 @@ class TestToolReferencesServed:
         name
         for name in named - served - set(MCP_EXPOSURE_HOLDS)
         if (tool["name"], name) not in ALLOWED_MENTIONS
-      } | _named_off_rest(text, known)
+      } | _named_off_rest("\n".join(_strings(tool)), known)
       if missing:
         stray[tool["name"]] = sorted(missing)
     assert stray == {}, f"{kind}: tool text names tools it does not serve: {stray}"
@@ -241,6 +252,7 @@ def test_a_held_operation_is_named_only_as_rest():
     "auto-map-elements"
   }
   assert _named_off_rest("a calendar (`initialize`)", known) == {"initialize"}
+  assert _named_off_rest("the `auto-map-elements`\n  operation (REST)", known) == set()
 
 
 @pytest.mark.unit
