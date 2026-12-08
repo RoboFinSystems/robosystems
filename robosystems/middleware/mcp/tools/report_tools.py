@@ -39,16 +39,26 @@ _LIFECYCLES = tuple(lifecycle.value for lifecycle in ReportLifecycle)
 class ListReportsTool:
   """One entity's report definitions, newest first."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, ledger: bool = True):
     self.client = graph_client
+    # A graph without the ledger holds only reports it received: it neither
+    # creates nor regenerates one.
+    self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
+    if self.ledger:
+      find = "reading, regenerating or deleting it"
+      related = """- create-report / regenerate-report — generate a report, or re-run one against the latest ledger
+- disclosures — a report's sections, read by its id"""
+    else:
+      find = "reading or deleting it"
+      related = "- disclosures — a report's sections, read by its id"
     return {
       "name": "list-reports",
-      "description": """List one entity's reports, newest first: each report's id, name, periods and where it stands.
+      "description": f"""List one entity's reports, newest first: each report's id, name, periods and where it stands.
 
 **WHEN TO USE:**
-- "What reports do we have?", or finding a report's id before reading, regenerating or deleting it
+- "What reports do we have?", or finding a report's id before {find}
 - Checking whether a report finished generating, or has been filed
 
 **PARAMETERS:**
@@ -59,8 +69,7 @@ class ListReportsTool:
 `reports`: each with `id`, `name`, `taxonomy_id`, `generation_status` (`generating`, `published`, `failed`), `filing_status` (`draft`, `under_review`, `filed`, `archived`), `period_type`, `period_start`, `period_end`, `periods`, `entity_id` and `entity_name`, and when it was created and last generated. The renderable structures each report's taxonomy offers are left out.
 
 **RELATED TOOLS:**
-- create-report / regenerate-report — generate a report, or re-run one against the latest ledger
-- disclosures — a report's sections, read by its id""",
+{related}""",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -110,22 +119,31 @@ class ListReportsTool:
 class DeleteReportTool:
   """Delete a draft or under-review report and its generated facts."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, ledger: bool = True):
     self.client = graph_client
+    # A graph without the ledger holds only reports it received: it neither
+    # creates nor regenerates one.
+    self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
+    if self.ledger:
+      when = """- To remove a draft or under-review report that is wrong or no longer needed
+- To clear an abandoned draft before creating a new report for the same period"""
+      generated = """
+- A generated draft can be deleted; generation does not lock a report, filing does
+- A report's open columns follow the ledger on their own; to change its periods, use regenerate-report instead"""
+    else:
+      when = "- To remove a received report that is wrong or no longer needed"
+      generated = ""
     return {
       "name": "delete-report",
-      "description": """Delete a report that has not been filed, with its generated facts.
+      "description": f"""Delete a report that has not been filed, with its generated facts.
 
 **WHEN TO USE:**
-- To remove a draft or under-review report that is wrong or no longer needed
-- To clear an abandoned draft before creating a new report for the same period
+{when}
 
 **NOTES:**
-- Refused for a filed or archived report: filing makes it a record, and a record is archived, not deleted. Archiving and unarchiving are done by a person
-- A generated draft can be deleted; generation does not lock a report, filing does
-- A report's open columns follow the ledger on their own; to change its periods, use regenerate-report instead
+- Refused for a filed or archived report: filing makes it a record, and a record is archived, not deleted. Archiving and unarchiving are done by a person{generated}
 - Refused while the report is shared to other graphs; revoke the shares first
 - Only the report's author can delete it
 
@@ -209,13 +227,17 @@ _BUNDLE_FORMATS = (
 class GetReportBundleTool:
   """Presigned link to a published report's serialization bundle."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, ledger: bool = True):
     self.client = graph_client
+    # A graph without the ledger holds only reports it received: it neither
+    # creates nor regenerates one.
+    self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
+    regenerate = " — regenerate-report produces one" if self.ledger else ""
     return {
       "name": "get-report-bundle",
-      "description": """Get a short-lived download link for a published report, as a file another tool can open.
+      "description": f"""Get a short-lived download link for a published report, as a file another tool can open.
 
 **WHEN TO USE:**
 - To open a report in a local XBRL reader or report viewer that loads a file by URL
@@ -231,7 +253,7 @@ class GetReportBundleTool:
 **NOTES:**
 - The link carries its own credential and expires in five minutes. Pass it straight to a tool that fetches it on this machine, and fetch a new one when it lapses
 - Never place the link inside another URL, a browser address, or a message: anyone holding it can download the report until it expires
-- Only a report whose generation has finished has a bundle; one still generating, or whose generation failed, is refused — regenerate-report produces one
+- Only a report whose generation has finished has a bundle; one still generating, or whose generation failed, is refused{regenerate}
 """,
       "inputSchema": {
         "type": "object",

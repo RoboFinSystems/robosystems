@@ -18,6 +18,7 @@ from robosystems.middleware.mcp.tools.constants import (
   LEDGER_AMOUNT_GUIDANCE,
   LEDGER_STATUS_GUIDANCE,
   MATERIALIZED_GRAPH_GUIDANCE,
+  MATERIALIZED_POSITIONS_GUIDANCE,
 )
 from robosystems.middleware.mcp.tools.cypher_tool import (
   CypherTool,
@@ -198,12 +199,28 @@ class TestMaterializedGraphGuidance:
     return tool.get_tool_definition()["description"]
 
   @pytest.mark.parametrize(
-    "extensions", [("roboledger",), ("roboinvestor",), ("roboledger", "roboinvestor")]
+    "extensions", [("roboledger",), ("roboledger", "roboinvestor")]
   )
   def test_tenant_ledger_graph_states_it(self, extensions):
     assert MATERIALIZED_GRAPH_GUIDANCE in self._description(
       "kg1a0b70352e2fdcc071f1", extensions
     )
+
+  def test_an_investor_graph_states_the_lag_without_ledger_tools(self):
+    """The ledger note routes to ledger reads an investor graph does not serve."""
+    description = self._description("kg1a0b70352e2fdcc071f1", ("roboinvestor",))
+    assert MATERIALIZED_GRAPH_GUIDANCE not in description
+    assert MATERIALIZED_POSITIONS_GUIDANCE in description
+
+  def test_a_subgraph_carries_no_ledger_guidance(self):
+    """A subgraph is written directly and serves no ledger tool."""
+    description = self._description("kg1a0b70352e2fdcc071f1_ws", ("roboledger",))
+    assert MATERIALIZED_GRAPH_GUIDANCE not in description
+    assert LEDGER_AMOUNT_GUIDANCE not in description
+    assert "`get-example-queries`" in description
+
+  def test_example_queries_named_only_with_the_ledger_extension(self):
+    assert "get-example-queries" not in self._description("kg1a0b70352e2fdcc071f1", ())
 
   def test_it_precedes_the_query_guidance(self):
     description = self._description("kg1a0b70352e2fdcc071f1", ("roboledger",))

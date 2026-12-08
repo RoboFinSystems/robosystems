@@ -3,6 +3,7 @@ result helpers the MCP routes share."""
 
 import asyncio
 import json
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fastapi import HTTPException
@@ -132,13 +133,16 @@ def _graph_scope_line(graph_id: str, is_shared_repo: bool) -> str:
   return f"**GRAPH:** private graph `{graph_id}`."
 
 
-def _graph_info_tool_definition(graph_id: str, is_shared_repo: bool) -> dict[str, Any]:
+def _graph_info_tool_definition(
+  graph_id: str, is_shared_repo: bool, ledger: bool = False
+) -> dict[str, Any]:
   kind = "shared repository" if is_shared_repo else "private graph"
+  ledger = ledger and not is_shared_repo
   entities = (
     ""
-    if is_shared_repo
+    if not ledger
     else (
-      ", and on a ledger graph its `entities` — the reporting group, the group "
+      ", and its `entities` — the reporting group, the group "
       "parent first, each with the `entity_id` the ledger tools take, how the "
       "group treats it (`consolidation_method`) and whether it is the group's "
       "consolidation entity (`entity_role`)"
@@ -155,15 +159,95 @@ def _graph_info_tool_definition(graph_id: str, is_shared_repo: bool) -> dict[str
       "`get-graph-schema`\n"
       "- To size a query from the node count and label list without reading the "
       "full schema\n"
-      + (
-        ""
-        if is_shared_repo
-        else "- To learn the entities of the group before naming one\n"
-      )
+      + ("- To learn the entities of the group before naming one\n" if ledger else "")
       + "\n**RETURNS:** A small JSON object. Takes no arguments."
     ),
     "inputSchema": {"type": "object", "properties": {}},
   }
+
+
+def served_tool_definitions(mcp_tools: Any, graph_id: str) -> list[dict[str, Any]]:
+  """Every tool definition a graph serves, as a connection lists it.
+
+  Authored descriptions are kept whole, with the graph scope prepended and a
+  shared repository's query guidance appended. Replacing them loses the
+  prompt clients write queries from (on SEC it produced wrong revenue series).
+  """
+  from robosystems.config.shared_repositories import (
+    get_manifest,
+    is_shared_repository_or_subgraph,
+    resolve_shared_repository_parent,
+  )
+
+  tools = [dict(tool) for tool in mcp_tools.get_tool_definitions_as_dict()]
+
+  is_shared_repo = is_shared_repository_or_subgraph(graph_id)
+  scope = _graph_scope_line(graph_id, is_shared_repo)
+
+  query_guidance: str | None = None
+  if is_shared_repo:
+    try:
+      manifest = get_manifest(resolve_shared_repository_parent(graph_id))
+    except ValueError:
+      manifest = None
+    query_guidance = getattr(manifest, "cypher_query_guidance", None)
+
+  for tool in tools:
+    if tool["name"] in SCOPED_TOOL_NAMES:
+      tool["description"] = f"{scope}\n\n{tool['description']}"
+    if tool["name"] == "read-graph-cypher" and query_guidance:
+      tool["description"] = f"{tool['description']}\n\n{query_guidance}"
+
+  # A ledger's group of entities is what its `list-entities` reads.
+  ledger = any(tool["name"] == "list-entities" for tool in tools)
+  tools.append(_graph_info_tool_definition(graph_id, is_shared_repo, ledger))
+  return tools
+
+
+def instructions_for(
+  graph_id: str,
+  tool_names: set[str],
+  read_only: bool,
+  entities: Sequence[Mapping[str, Any]] | None,
+) -> str | None:
+  """The handshake instructions for a graph serving ``tool_names``.
+
+  Shared repositories use their manifest's ``agent_instructions`` verbatim; a
+  subgraph is introduced with its parent.
+  """
+  from robosystems.config.shared_repositories import (
+    get_manifest,
+    is_shared_repository_or_subgraph,
+    resolve_shared_repository_parent,
+  )
+  from robosystems.middleware.mcp.tools.instructions import build_instructions
+
+  is_shared_repo = is_shared_repository_or_subgraph(graph_id)
+
+  authored_override: str | None = None
+  if is_shared_repo:
+    try:
+      manifest = get_manifest(resolve_shared_repository_parent(graph_id))
+    except ValueError:
+      manifest = None
+    authored_override = getattr(manifest, "agent_instructions", None)
+
+  parent_graph_id = None
+  if not is_shared_repo:
+    from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
+
+    subgraph = parse_subgraph_id(graph_id)
+    parent_graph_id = subgraph.parent_graph_id if subgraph else None
+
+  return build_instructions(
+    graph_id=graph_id,
+    tool_names=tool_names,
+    is_shared_repo=is_shared_repo,
+    read_only=read_only,
+    authored_override=authored_override,
+    entities=entities,
+    parent_graph_id=parent_graph_id,
+  )
 
 
 class MCPHandler:
@@ -237,42 +321,11 @@ class MCPHandler:
     return "ladybug"
 
   async def get_tools(self) -> list[dict[str, Any]]:
-    """Get available MCP tools, scoped to this graph.
-
-    Authored descriptions are kept whole, with the graph scope prepended and a
-    shared repository's query guidance appended. Replacing them loses the
-    prompt clients write queries from (on SEC it produced wrong revenue series).
-    """
+    """Get available MCP tools, scoped to this graph."""
     self._ensure_not_closed()
     await self._ensure_initialized()
     assert self.mcp_tools is not None, "MCP tools not initialized"
-    tools = [dict(tool) for tool in self.mcp_tools.get_tool_definitions_as_dict()]
-
-    from robosystems.config.shared_repositories import (
-      get_manifest,
-      is_shared_repository_or_subgraph,
-      resolve_shared_repository_parent,
-    )
-
-    is_shared_repo = is_shared_repository_or_subgraph(self.graph_id)
-    scope = _graph_scope_line(self.graph_id, is_shared_repo)
-
-    query_guidance: str | None = None
-    if is_shared_repo:
-      try:
-        manifest = get_manifest(resolve_shared_repository_parent(self.graph_id))
-      except ValueError:
-        manifest = None
-      query_guidance = getattr(manifest, "cypher_query_guidance", None)
-
-    for tool in tools:
-      if tool["name"] in SCOPED_TOOL_NAMES:
-        tool["description"] = f"{scope}\n\n{tool['description']}"
-      if tool["name"] == "read-graph-cypher" and query_guidance:
-        tool["description"] = f"{tool['description']}\n\n{query_guidance}"
-
-    tools.append(_graph_info_tool_definition(self.graph_id, is_shared_repo))
-    return tools
+    return served_tool_definitions(self.mcp_tools, self.graph_id)
 
   def get_instructions(self, tools: list[dict[str, Any]]) -> str | None:
     """Per-graph routing guidance for the MCP handshake.
@@ -282,22 +335,10 @@ class MCPHandler:
     ``agent_instructions`` verbatim.
     """
     from robosystems.config.shared_repositories import (
-      get_manifest,
       is_shared_repository_or_subgraph,
-      resolve_shared_repository_parent,
     )
-    from robosystems.middleware.mcp.tools.instructions import build_instructions
 
     is_shared_repo = is_shared_repository_or_subgraph(self.graph_id)
-
-    authored_override: str | None = None
-    if is_shared_repo:
-      try:
-        manifest = get_manifest(resolve_shared_repository_parent(self.graph_id))
-      except ValueError:
-        manifest = None
-      authored_override = getattr(manifest, "agent_instructions", None)
-
     read_only = bool(getattr(self.mcp_tools, "read_only", is_shared_repo))
 
     tool_names = {str(tool["name"]) for tool in tools}
@@ -307,22 +348,7 @@ class MCPHandler:
 
       entities = ledger_entities(self.graph_id)
 
-    parent_graph_id = None
-    if not is_shared_repo:
-      from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
-
-      subgraph = parse_subgraph_id(self.graph_id)
-      parent_graph_id = subgraph.parent_graph_id if subgraph else None
-
-    return build_instructions(
-      graph_id=self.graph_id,
-      tool_names=tool_names,
-      is_shared_repo=is_shared_repo,
-      read_only=read_only,
-      authored_override=authored_override,
-      entities=entities,
-      parent_graph_id=parent_graph_id,
-    )
+    return instructions_for(self.graph_id, tool_names, read_only, entities)
 
   async def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     """Execute an MCP tool call against the Graph API backend, under a

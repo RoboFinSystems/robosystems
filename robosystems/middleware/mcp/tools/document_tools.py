@@ -379,13 +379,21 @@ change. Content changes are re-indexed in OpenSearch.""",
 class GetDocumentTool:
   """Retrieve full document content by ID."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, ledger: bool = False):
     self.client = graph_client
+    # A ledger names a stored file as an event's evidence; another graph
+    # just keeps it.
+    self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
+    evidence = (
+      " and `evidence_for`,\nthe live events (an invoice, a bill, a statement balance) that name it"
+      if self.ledger
+      else ""
+    )
     return {
       "name": "get-document",
-      "description": """Get the full content of a document by ID.
+      "description": f"""Get the full content of a document by ID.
 
 **WHEN TO USE:**
 - To read a complete policy document or procedure
@@ -393,8 +401,7 @@ class GetDocumentTool:
 - When you know the document ID (from list-documents or a previous interaction)
 
 **RETURNS:** The full document — content, title, tags, folder and metadata;
-for a stored file its `file` (name, type, size, SHA-256) and `evidence_for`,
-the live events (an invoice, a bill, a statement balance) that name it.
+for a stored file its `file` (name, type, size, SHA-256){evidence}.
 
 **RELATED TOOLS:**
 - get-document-section returns one search-indexed section from OpenSearch; use
@@ -644,7 +651,7 @@ class ListDocumentsTool:
 # ── Document files ─────────────────────────────────────────────────────────
 # The bytes never pass through the model: an agent with a shell uploads them
 # with the command create-document-upload returns. A client without one (a
-# chat) cannot, and sends the user to the RoboLedger app to upload instead.
+# chat) cannot; on a ledger it sends the user to the RoboLedger app instead.
 
 _PATH_PLACEHOLDER = "<path-to-file>"
 
@@ -652,18 +659,28 @@ _PATH_PLACEHOLDER = "<path-to-file>"
 class CreateDocumentUploadTool:
   """Presign the upload of a document file, such as a statement PDF."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, ledger: bool = False):
     self.client = graph_client
+    # A ledger names a stored file as an event's evidence; another graph
+    # just keeps it.
+    self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
+    if self.ledger:
+      kind = "a bank statement, an invoice or a receipt"
+      no_shell = """you
+cannot send its bytes: ask the user to upload it in the RoboLedger app, then
+find it with list-documents."""
+    else:
+      kind = "a PDF or an image"
+      no_shell = """you
+cannot send its bytes, so say so; text can be kept with create-document."""
     return {
       "name": "create-document-upload",
-      "description": """Start uploading a file to keep as a document: a bank statement, an invoice or a receipt.
+      "description": f"""Start uploading a file to keep as a document: {kind}.
 
 **WHEN TO USE:** You can run shell commands and the file is on the local disk
-(Claude Code, an agent). Without a shell — a chat with the PDF attached — you
-cannot send its bytes: ask the user to upload it in the RoboLedger app, then
-find it with list-documents.
+(Claude Code, an agent). Without a shell — a chat with the PDF attached — {no_shell}
 
 **WORKFLOW:**
 1. Call this with the file's name (and its local path, to get a ready command).
@@ -752,20 +769,28 @@ upload never completed expires. Stored files are not indexed for search.""",
 class CompleteDocumentUploadTool:
   """Store an uploaded file as a document."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, ledger: bool = False):
     self.client = graph_client
+    # A ledger names a stored file as an event's evidence; another graph
+    # just keeps it.
+    self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
+    evidence = (
+      """ Name it as an event's evidence by passing `document_id` to
+create-event-block (an invoice, a vendor bill, a receipt) or
+record-statement-balance (a statement)."""
+      if self.ledger
+      else ""
+    )
     return {
       "name": "complete-document-upload",
-      "description": """Store a file uploaded with create-document-upload as a document.
+      "description": f"""Store a file uploaded with create-document-upload as a document.
 
 **WHEN TO USE:** After the upload command succeeded.
 
 **RETURNS:** The new document's id, title, folder and its stored file (name,
-size, SHA-256). Name it as an event's evidence by passing `document_id` to
-create-event-block (an invoice, a vendor bill, a receipt) or
-record-statement-balance (a statement); read the file's text with
+size, SHA-256).{evidence} Read the file's text with
 read-document-file.
 
 **NOTES:** The file is checked (a real PDF, within the size cap) and hashed; a
@@ -857,16 +882,23 @@ _MAX_PAGES_PER_READ = 10
 class ReadDocumentFileTool:
   """Read the text of a stored document file."""
 
-  def __init__(self, graph_client):
+  def __init__(self, graph_client, *, ledger: bool = False):
     self.client = graph_client
+    # A ledger names a stored file as an event's evidence; another graph
+    # just keeps it.
+    self.ledger = ledger
 
   def get_tool_definition(self) -> dict[str, Any]:
+    when = (
+      "To read a statement's ending balance, closing date and lines\nbefore recording it with record-statement-balance."
+      if self.ledger
+      else "To read a stored PDF's text."
+    )
     return {
       "name": "read-document-file",
-      "description": f"""Read the text of a stored document file, such as a bank statement PDF, page by page.
+      "description": f"""Read the text of a stored document file, such as {"a bank statement PDF" if self.ledger else "a PDF"}, page by page.
 
-**WHEN TO USE:** To read a statement's ending balance, closing date and lines
-before recording it with record-statement-balance. Find file documents with
+**WHEN TO USE:** {when} Find file documents with
 list-documents (they carry a `file` object).
 
 **RETURNS:** `page_count` and the requested `pages` as text, at most

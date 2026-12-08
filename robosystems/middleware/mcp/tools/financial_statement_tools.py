@@ -471,19 +471,31 @@ class PreviewConsolidationEntriesTool(BaseTool):
 class FinancialStatementAnalysisTool(BaseTool):
   """MCP tool: a financial statement from the graph's XBRL hypercube."""
 
+  def __init__(self, client: Any, *, shared_repo: bool = False):
+    super().__init__(client)
+    self.shared_repo = shared_repo
+
   def get_tool_definition(self) -> dict[str, Any]:
+    if self.shared_repo:
+      when = """- "Show me NVDA's latest 10-K income statement"
+- A company's statements across periods, or the same statement for several companies
+
+**NOTES:**
+- `ticker` REQUIRED. If no `report_id`, auto-resolves the latest matching filing by form type (10-K/10-Q/20-F/40-F)."""
+    else:
+      when = """- Historical analytical reads of a report against the materialized ledger
+- Use when you want cross-period or cross-entity analytical views rather than the current live books (use live-financial-statement for the latter)
+
+**NOTES:**
+- `report_id` REQUIRED."""
     return {
       "name": "financial-statement-analysis",
       "description": """Return a structured financial statement from the graph-backed XBRL hypercube.
 
 **WHEN TO USE:**
-- SEC shared repository: "show me NVDA's latest 10-K income statement"
-- RoboLedger tenant graph post-materialization: historical analytical queries against the materialized ledger
-- Use when you want cross-period or cross-entity analytical views rather than the current live books (use live-financial-statement for the latter)
-
-**NOTES:**
-- Shared-repo (SEC): `ticker` REQUIRED. If no `report_id`, auto-resolves the latest matching filing by form type (10-K/10-Q/20-F/40-F).
-- Tenant graph: `report_id` REQUIRED.
+"""
+      + when
+      + """
 
 **PARAMETERS:**
 - `statement_type` (required) — one of income_statement, balance_sheet,
@@ -495,7 +507,7 @@ class FinancialStatementAnalysisTool(BaseTool):
 - `periods` — how many period end dates to keep, newest first (default
   2 for the balance sheet, 3 for the flow statements — the columns a
   filing presents). Raise it for a longer series
-- `ticker` / `report_id` — which one is required depends on the graph; see NOTES
+- `ticker` / `report_id` — which one is required is in NOTES
 
 **RETURNS:**
 - Deduplicated facts (canonical_concept, qname, value, unit, start_date /

@@ -84,10 +84,27 @@ class TestSearchDocumentsTool:
   def test_description_no_longer_promises_elements_on_a_hit(self, mock_graph_client):
     """The element list moved to get-document-section; the prompt must say so,
     or the model reads a hit expecting a field that is not there."""
-    defn = SearchDocumentsTool(mock_graph_client).get_tool_definition()
+    defn = SearchDocumentsTool(
+      mock_graph_client, shared_repo=True
+    ).get_tool_definition()
     desc = " ".join(defn["description"].split())
     assert "get-document-section returns an iXBRL disclosure's xbrl_elements" in desc
     assert "A snippet is an excerpt around the match" in desc
+
+  def test_filing_filters_are_offered_on_a_shared_repository_only(
+    self, mock_graph_client
+  ):
+    """A tenant's index holds its uploaded documents, which carry none of the
+    filing fields, so a filing filter there would match nothing."""
+    filing = {"entity", "form_type", "section", "element", "fiscal_year"}
+    shared = SearchDocumentsTool(mock_graph_client, shared_repo=True)
+    tenant = SearchDocumentsTool(mock_graph_client)
+    assert filing <= set(shared.get_tool_definition()["inputSchema"]["properties"])
+    tenant_defn = tenant.get_tool_definition()
+    assert not filing & set(tenant_defn["inputSchema"]["properties"])
+    for name in ("search-text", "resolve-element"):
+      assert name not in tenant_defn["description"]
+    assert "list-documents" not in shared.get_tool_definition()["description"]
 
   @pytest.mark.asyncio
   async def test_execute_calls_service(self, mock_graph_client):

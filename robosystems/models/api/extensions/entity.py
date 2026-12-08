@@ -315,7 +315,8 @@ class CreateEntityRequest(BaseModel):
   The new entity is a subsidiary of `parent_entity_id`, default the group
   parent, and keeps its own books: give it a chart next
   (`initialize-chart-of-accounts` with `entity_id`) and a calendar
-  (`initialize`), then name it with `entity_id` on any ledger operation.
+  (`initialize-fiscal-calendar`, the initialize operation over REST), then
+  name it with `entity_id` on any ledger operation.
   A graph created without an entity gets this one as its group parent.
   There is no cap on entities in a graph; capacity is the tier's.
   """

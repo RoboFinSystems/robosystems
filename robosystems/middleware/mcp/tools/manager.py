@@ -264,6 +264,24 @@ class GraphMCPTools:
 
     self.validator = GraphQueryValidator()
 
+    # What a tool's text may name depends on the graph: a shared repository,
+    # a tenant ledger, a graph holding received reports. The flags below are
+    # passed to the tools whose descriptions vary with them.
+    shared_repo = self._is_shared_repository()
+    tenant_ledger = (
+      self._has_extension("roboledger")
+      and env.ROBOLEDGER_ENABLED
+      and not shared_repo
+      and not self._is_subgraph()
+    )
+    receives_reports = (
+      self._has_extension("roboinvestor")
+      and env.ROBOINVESTOR_ENABLED
+      and not shared_repo
+      and not self._is_subgraph()
+      and not read_only
+    )
+
     # Layer 1: core
     self.cypher_tool = CypherTool(
       graph_client, schema_extensions=self.schema_extensions
@@ -307,14 +325,18 @@ class GraphMCPTools:
 
       # Graph-backed: shared repos and materialized tenants alike.
       self.financial_statement_analysis_tool = FinancialStatementAnalysisTool(
-        graph_client
+        graph_client, shared_repo=shared_repo
       )
       # xbrlkit over the report held whole (the published filing on a shared
       # repo, the ledger's report on a tenant); the graph is not in the path.
       from .disclosure_tools import DisclosuresTool, InformationBlockTool
 
-      self.disclosures_tool = DisclosuresTool(graph_client)
-      self.information_block_tool = InformationBlockTool(graph_client)
+      self.disclosures_tool = DisclosuresTool(
+        graph_client, shared_repo=shared_repo, ledger=tenant_ledger
+      )
+      self.information_block_tool = InformationBlockTool(
+        graph_client, shared_repo=shared_repo, ledger=tenant_ledger
+      )
       # xbrlkit's text tools over the filing as filed. Shared repositories
       # only: a ledger files no document, and its sections are the pair above.
       if self._is_shared_repository():
@@ -374,7 +396,9 @@ class GraphMCPTools:
     if env.FACT_GRID_ENABLED:
       from .fact_grid_tool import BuildFactGridTool
 
-      self.build_fact_grid_tool = BuildFactGridTool(graph_client)
+      self.build_fact_grid_tool = BuildFactGridTool(
+        graph_client, shared_repo=shared_repo
+      )
 
     # Layer 2: materialization. User entity graphs only: shared repos use
     # their own pipeline and don't track staleness.
@@ -442,7 +466,7 @@ class GraphMCPTools:
       self.get_fiscal_calendar_tool = GetFiscalCalendarTool(graph_client)
       from .report_tools import GetReportBundleTool
 
-      self.get_report_bundle_tool = GetReportBundleTool(graph_client)
+      self.get_report_bundle_tool = GetReportBundleTool(graph_client, ledger=True)
       if not read_only:
         self.initialize_fiscal_calendar_tool = InitializeFiscalCalendarTool(
           graph_client
@@ -565,13 +589,15 @@ class GraphMCPTools:
           GetTrialBalanceTool(graph_client),
           GetMappedTrialBalanceTool(graph_client),
           ListReconciliationsTool(graph_client),
-          SearchLibraryElementsTool(graph_client),
+          SearchLibraryElementsTool(
+            graph_client, ledger=True, receives_reports=receives_reports
+          ),
           GetAccountRegisterTool(graph_client),
           ListFlowCandidatesTool(graph_client),
           GetClassificationStatsTool(graph_client),
           ListDischargeCandidatesTool(graph_client),
           ListBankAccountsTool(graph_client),
-          ListReportsTool(graph_client),
+          ListReportsTool(graph_client, ledger=True),
           ListElementArcsTool(graph_client),
           ListEntitiesTool(graph_client),
           ListIndustriesTool(graph_client),
@@ -612,8 +638,12 @@ class GraphMCPTools:
     if env.SEMANTIC_SEARCH_ENABLED:
       from .search_tools import GetDocumentSectionTool, SearchDocumentsTool
 
-      self.search_documents_tool = SearchDocumentsTool(graph_client)
-      self.get_document_section_tool = GetDocumentSectionTool(graph_client)
+      self.search_documents_tool = SearchDocumentsTool(
+        graph_client, shared_repo=shared_repo
+      )
+      self.get_document_section_tool = GetDocumentSectionTool(
+        graph_client, shared_repo=shared_repo
+      )
 
     # Semantic memory (LanceDB)
     self.semantic_remember_tool = None
@@ -661,16 +691,24 @@ class GraphMCPTools:
         UpdateDocumentTool,
       )
 
-      self.get_document_tool = GetDocumentTool(graph_client)
+      # Evidence for a ledger's events is written only where it is writable.
+      ledger_evidence = tenant_ledger and not read_only
+      self.get_document_tool = GetDocumentTool(graph_client, ledger=tenant_ledger)
       self.list_documents_tool = ListDocumentsTool(graph_client)
-      self.read_document_file_tool = ReadDocumentFileTool(graph_client)
+      self.read_document_file_tool = ReadDocumentFileTool(
+        graph_client, ledger=ledger_evidence
+      )
 
       if not read_only:
         self.create_document_tool = CreateDocumentTool(graph_client)
         self.update_document_tool = UpdateDocumentTool(graph_client)
         self.delete_document_tool = DeleteDocumentTool(graph_client)
-        self.create_document_upload_tool = CreateDocumentUploadTool(graph_client)
-        self.complete_document_upload_tool = CompleteDocumentUploadTool(graph_client)
+        self.create_document_upload_tool = CreateDocumentUploadTool(
+          graph_client, ledger=ledger_evidence
+        )
+        self.complete_document_upload_tool = CompleteDocumentUploadTool(
+          graph_client, ledger=ledger_evidence
+        )
 
     # Hand-written: needs both the platform and the tenant extensions session,
     # which the registrar runner doesn't pass.
@@ -706,16 +744,18 @@ class GraphMCPTools:
 
       self.disclosures_tool = DisclosuresTool(graph_client)
       self.information_block_tool = InformationBlockTool(graph_client)
-      self.get_report_bundle_tool = GetReportBundleTool(graph_client)
+      self.get_report_bundle_tool = GetReportBundleTool(graph_client, ledger=False)
       self._typed_read_tools = {
         tool.get_tool_definition()["name"]: tool
         for tool in (
-          SearchLibraryElementsTool(graph_client),
-          ListReportsTool(graph_client),
+          SearchLibraryElementsTool(
+            graph_client, ledger=False, receives_reports=receives_reports
+          ),
+          ListReportsTool(graph_client, ledger=False),
         )
       }
       if not read_only:
-        self.delete_report_tool = DeleteReportTool(graph_client)
+        self.delete_report_tool = DeleteReportTool(graph_client, ledger=False)
 
     self._cache_hits = 0
     self._cache_misses = 0

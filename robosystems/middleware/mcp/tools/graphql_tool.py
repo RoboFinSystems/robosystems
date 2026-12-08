@@ -338,14 +338,20 @@ class GraphqlQueryTool(BaseTool):
 
     # As on HTTP (`graphql/context.py`): a subgraph has no extensions schema,
     # and resolvers would otherwise dead-end or resolve to the parent.
-    from robosystems.middleware.graph.utils.subgraph import is_subgraph
+    from robosystems.middleware.graph.utils.subgraph import (
+      is_subgraph,
+      parse_subgraph_id,
+    )
 
-    if is_subgraph(getattr(self.client, "graph_id", "") or ""):
+    graph_id = getattr(self.client, "graph_id", "") or ""
+    if is_subgraph(graph_id):
+      parent = parse_subgraph_id(graph_id)
+      on_parent = f" `{parent.parent_graph_id}`" if parent else ""
       return {
         "error": "invalid_target",
         "message": (
-          "query-graphql is not available on subgraphs; switch the "
-          "workspace to the parent graph to use the extensions surface"
+          "query-graphql is not available on a subgraph, which has no "
+          f"extensions schema; run it on the parent graph{on_parent}."
         ),
       }
 
