@@ -321,7 +321,7 @@ class RuleVariableLite(BaseModel):
     default=None,
     description=(
       "Value the variable takes when no fact binds it, e.g. 0 for the "
-      "inventory in a quick ratio. Null means a missing fact leaves the rule "
+      "receivables in a quick ratio. Null means a missing fact leaves the rule "
       "unevaluated."
     ),
   )

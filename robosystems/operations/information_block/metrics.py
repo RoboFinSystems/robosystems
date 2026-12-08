@@ -14,9 +14,9 @@ naming another rule's target is an in-run dependency evaluated first.
 Soft-fail per metric: a missing operand, unresolvable qname, missing prior
 period or division by zero skips that metric with a reason. An operand whose
 variable declares ``fallback_value`` (XBRL formula's fallbackValue) takes that
-value instead when no fact binds it — QuickRatio's inventory is 0 for an
-entity that reports none — so only the operands a metric cannot do without
-skip it.
+value instead when no fact binds it — QuickRatio's short-term investments
+and receivables are 0 for an entity that reports none — so only the operands
+a metric cannot do without skip it.
 """
 
 from __future__ import annotations

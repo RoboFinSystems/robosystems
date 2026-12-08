@@ -186,10 +186,10 @@ class TestDeriveRules:
     }
 
   def test_only_optional_operands_carry_a_fallback(self, rules: list[RuleSpec]) -> None:
-    """Inventory is the one operand an entity can simply not have: a
-    services company's quick ratio is current assets over current
-    liabilities. Every other operand is one the metric cannot do without,
-    and a fallback on it would invent a value."""
+    """Short-term investments and receivables are quick assets a company can
+    simply not have, so each counts as zero when absent. Cash and current
+    liabilities are what the metric cannot do without, and every other
+    operand likewise: a fallback on any of them would invent a value."""
     fallbacks = {
       (rule.rule_target.target_ref, var.variable_qname): var.fallback_value
       for rule in rules
@@ -197,7 +197,23 @@ class TestDeriveRules:
       for var in rule.rule_variables
       if var.fallback_value is not None
     }
-    assert fallbacks == {("rs-metric:QuickRatio", "rs-gaap:InventoryNet"): 0.0}
+    assert fallbacks == {
+      ("rs-metric:QuickRatio", "rs-gaap:ShortTermInvestments"): 0.0,
+      ("rs-metric:QuickRatio", "rs-gaap:AccountsReceivableNetCurrent"): 0.0,
+    }
+
+  def test_each_variable_is_named_after_its_concept(
+    self, rules: list[RuleSpec]
+  ) -> None:
+    """A variable named for one concept and bound to another misleads every
+    reader of the rule."""
+    misnamed = [
+      (var.variable_name, var.variable_qname)
+      for rule in rules
+      for var in rule.rule_variables
+      if var.variable_qname.partition(":")[2] != var.variable_name
+    ]
+    assert misnamed == []
 
   def test_operand_qnames_resolve_in_package_universe(
     self, rules: list[RuleSpec], package: TaxonomyPackage

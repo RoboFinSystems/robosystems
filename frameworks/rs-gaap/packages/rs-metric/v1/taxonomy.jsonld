@@ -117,7 +117,7 @@
   "namespace_uri": "https://robosystems.ai/taxonomy/rs-gaap/metrics/v1/",
   "default_block_type": "metric",
   "origin": "native",
-  "description": "rs-metric — the library metric catalog (Metrics M-1 + M-2). Each metric is a qname-addressable concept in the rs-metric namespace plus one Derive rule whose ruleExpression computes it from rs-gaap anchor facts ($Metric = f(rs-gaap operands)). The Key Financial Metrics node is both an abstract element and a Structure (block_type='metric', CAP arithmetic) whose presentation arcs enumerate the catalog — the standing metric block every tenant receives. Operand qnames are the canonical calc-DAG anchors the report pivot persists (e.g. InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings, not InventoryNet). compute-metrics binds operands to persisted report facts per period and upserts a standing factset_type='metric' FactSet. Metrics with missing operands or undefined ratios are skipped with a reason, never errored; an operand carrying variableFallbackValue (QuickRatio's inventory) takes that value instead of skipping when no fact binds it. M-2 adds the avg($Var) period-average aggregate (ReturnOnEquity), metric-on-metric composition in dependency order (the DuPont identity), and itemType format families (monetary | ratio | percent | multiple | days) that drive unit and display formatting. Hand-authored.",
+  "description": "rs-metric — the library metric catalog (Metrics M-1 + M-2). Each metric is a qname-addressable concept in the rs-metric namespace plus one Derive rule whose ruleExpression computes it from rs-gaap anchor facts ($Metric = f(rs-gaap operands)). The Key Financial Metrics node is both an abstract element and a Structure (block_type='metric', CAP arithmetic) whose presentation arcs enumerate the catalog — the standing metric block every tenant receives. Operand qnames are the canonical calc-DAG anchors the report pivot persists (e.g. ShortTermInvestments, not its child MarketableSecuritiesCurrent), and each variable is named after its concept. compute-metrics binds operands to persisted report facts per period and upserts a standing factset_type='metric' FactSet. Metrics with missing operands or undefined ratios are skipped with a reason, never errored; an operand carrying variableFallbackValue (QuickRatio's short-term investments and receivables) takes that value instead of skipping when no fact binds it. M-2 adds the avg($Var) period-average aggregate (ReturnOnEquity), metric-on-metric composition in dependency order (the DuPont identity), and itemType format families (monetary | ratio | percent | multiple | days) that drive unit and display formatting. Hand-authored.",
   "@graph": [
     {
       "@id": "rs-metric:KeyFinancialMetrics",
@@ -166,7 +166,7 @@
       "@id": "rs-metric:QuickRatio",
       "@type": "rs:Element",
       "label": "Quick Ratio",
-      "documentation": "Current assets excluding inventory, over current liabilities (acid test). An entity that reports no inventory counts it as zero.",
+      "documentation": "Cash and cash equivalents, short-term investments and accounts receivable, over current liabilities (acid test): the current assets that turn into cash quickly. Inventory and prepaid expenses are left out. An entity that reports no short-term investments or no receivables counts them as zero.",
       "elementType": "concept",
       "periodType": "instant",
       "monetary": false,
@@ -456,7 +456,7 @@
       "@id": "_:rs-metric-derive-quick-ratio",
       "ruleCategory": "ReportingSystemSpecificRule",
       "rulePattern": "Derive",
-      "ruleExpression": "$QuickRatio = (($AssetsCurrent - $InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings) / $LiabilitiesCurrent)",
+      "ruleExpression": "$QuickRatio = (($CashAndCashEquivalentsAtCarryingValue + $ShortTermInvestments + $AccountsReceivableNetCurrent) / $LiabilitiesCurrent)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-metric:QuickRatio"
@@ -467,12 +467,17 @@
           "variableQname": "rs-metric:QuickRatio"
         },
         {
-          "variableName": "AssetsCurrent",
-          "variableQname": "rs-gaap:AssetsCurrent"
+          "variableName": "CashAndCashEquivalentsAtCarryingValue",
+          "variableQname": "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
         },
         {
-          "variableName": "InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings",
-          "variableQname": "rs-gaap:InventoryNet",
+          "variableName": "ShortTermInvestments",
+          "variableQname": "rs-gaap:ShortTermInvestments",
+          "variableFallbackValue": 0
+        },
+        {
+          "variableName": "AccountsReceivableNetCurrent",
+          "variableQname": "rs-gaap:AccountsReceivableNetCurrent",
           "variableFallbackValue": 0
         },
         {
@@ -480,7 +485,7 @@
           "variableQname": "rs-gaap:LiabilitiesCurrent"
         }
       ],
-      "ruleMessage": "Quick Ratio = (Current Assets - Inventory) / Current Liabilities",
+      "ruleMessage": "Quick Ratio = (Cash and Cash Equivalents + Short-Term Investments + Accounts Receivable) / Current Liabilities",
       "ruleSeverity": "info",
       "ruleOrigin": "native"
     },
@@ -515,7 +520,7 @@
       "@id": "_:rs-metric-derive-interest-coverage",
       "ruleCategory": "ReportingSystemSpecificRule",
       "rulePattern": "Derive",
-      "ruleExpression": "$InterestCoverage = ($OperatingIncomeLoss / $InterestExpense)",
+      "ruleExpression": "$InterestCoverage = ($OperatingIncomeLoss / $InterestExpenseNonoperating)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-metric:InterestCoverage"
@@ -530,7 +535,7 @@
           "variableQname": "rs-gaap:OperatingIncomeLoss"
         },
         {
-          "variableName": "InterestExpense",
+          "variableName": "InterestExpenseNonoperating",
           "variableQname": "rs-gaap:InterestExpenseNonoperating"
         }
       ],
