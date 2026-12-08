@@ -47,6 +47,7 @@ from robosystems.models.api.extensions.reports import (
 from robosystems.models.extensions import Dimension, Element, Entity, Report
 from robosystems.models.extensions.roboledger import FactSet, Structure
 from robosystems.operations.aws.s3 import S3Client
+from robosystems.operations.graph.reporting_style_defaults import default_style_for
 from robosystems.operations.roboledger.entity_scope import (
   GroupMember,
   acquired_eve,
@@ -79,6 +80,7 @@ from robosystems.operations.roboledger.reports.fact_grid import (
 from robosystems.operations.roboledger.reports.facts import (
   FactGrid,
   FactRow,
+  column_starts,
 )
 from robosystems.operations.roboledger.reports.facts import (
   PeriodSpec as FactPeriodSpec,
@@ -91,6 +93,7 @@ from robosystems.operations.roboledger.reports.guard_rails import (
   validate_report,
 )
 from robosystems.operations.roboledger.reports.network_picker import (
+  DEFAULT_STYLE_ID,
   load_close_target_concept,
   load_entity_reporting_style,
   load_primary_reporting_style,
@@ -1343,6 +1346,46 @@ def get_report_package(
   )
 
 
+def received_report_style(
+  session: Session, report_def: Report, received_id: str | None
+) -> str:
+  """The Style a received report reads under: the one its file names, when
+  this graph holds it (the library's Styles travel, a sender's own does
+  not); else the one the company's legal form takes; else this graph's own."""
+  recorded = ((report_def.metadata_ or {}).get("import") or {}).get("reporting_style")
+  if (
+    recorded
+    and session.execute(
+      select(Structure.id).where(
+        Structure.id == str(recorded), Structure.block_type == "reporting_style"
+      )
+    ).first()
+  ):
+    return str(recorded)
+  company = session.get(Entity, received_id) if received_id else None
+  if company is not None and company.entity_type:
+    return default_style_for(company.entity_type)
+  try:
+    return load_primary_reporting_style(session)
+  except LookupError:
+    return DEFAULT_STYLE_ID
+
+
+def _columns_not_stated(
+  block_type: str, facts: list[ReportFactData], periods: list[FactPeriodSpec]
+) -> set[int]:
+  """The columns of a received flow statement its report states no activity
+  for, only the balance they end on: a comparative year before the sender's
+  books, say. None when no column states any, which is checked as it is."""
+  if block_type == "balance_sheet":
+    return set()
+  windows = {
+    (f.period_start, f.period_end) for f in facts if f.period_type == "duration"
+  }
+  quiet = {i for i, p in enumerate(periods) if (p.start, p.end) not in windows}
+  return quiet if len(quiet) < len(periods) else set()
+
+
 def get_statement(
   session: Session,
   graph_id: str,
@@ -1425,11 +1468,12 @@ def get_statement(
       classification=r.trait,
       balance_type=r.balance_type or "debit",
       value=r.value,
-      period_start=r.period_start,
+      period_start=start,
       period_end=r.period_end,
       period_type=r.period_type,
     )
     for r in fact_rows
+    for start in column_starts(r.period_start, r.period_end, periods)
   ]
 
   if not facts:
@@ -1446,8 +1490,8 @@ def get_statement(
   received_id = received_entity_id(session, report_def)
   if reporting_style_id is None:
     # A consolidated report renders under the group parent's Style.
-    if received_id is not None:
-      reporting_style_id = load_entity_reporting_style(session, received_id)
+    if report_def.is_received:
+      reporting_style_id = received_report_style(session, report_def, received_id)
     elif report_def.entity_id and not report_def.is_received:
       reporting_style_id = load_entity_reporting_style(
         session, books_entity_id(session, report_def.entity_id)
@@ -1480,6 +1524,9 @@ def get_statement(
       grid.periods,
       [resolve_entity_id(session, report_def.entity_id)],
     ),
+    not_stated=_columns_not_stated(block_type, facts, grid.periods)
+    if report_def.is_received
+    else None,
   )
 
   # Abstract rows are presentation scaffolding carrying their descendants' sum.

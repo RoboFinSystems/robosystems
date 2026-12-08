@@ -16,7 +16,10 @@ from robosystems.models.extensions import Association, Entity, Structure, Taxono
 from robosystems.models.extensions.roboledger import Fact, FactSet
 from robosystems.operations.information_block import registry as registry_module
 from robosystems.operations.information_block.envelope import DISCLOSURE_BLOCK_TYPE
-from robosystems.operations.roboledger.entity_scope import find_entity_id
+from robosystems.operations.roboledger.entity_scope import (
+  fact_entity_ids,
+  find_entity_id,
+)
 
 
 def _owner_entity_id_column():
@@ -79,14 +82,6 @@ def _counterparty(session: Session, entity_id: str) -> Entity | None:
   return entity if entity is not None and entity.source == "linked" else None
 
 
-def _fact_entity_ids(session: Session, entity_id: str) -> list[str]:
-  """The ids an entity's facts carry: its own, and for a company whose report
-  was shared in, the sender's id, which the facts shared in keep."""
-  entity = _counterparty(session, entity_id)
-  sender = (entity.metadata_ or {}).get("source_entity_id") if entity else None
-  return [entity_id, sender] if sender else [entity_id]
-
-
 def get_information_block(
   session: Session,
   structure_id: str,
@@ -130,19 +125,28 @@ def get_information_block(
     series_forecast=series_forecast,
     entity_id=scope,
   )
-  return _stamp_entity(envelope, scope)
+  return _stamp_entity(session, envelope, scope)
 
 
 def _stamp_entity(
-  envelope: InformationBlockEnvelope | None, entity_id: str | None
+  session: Session, envelope: InformationBlockEnvelope | None, entity_id: str | None
 ) -> InformationBlockEnvelope | None:
   """Name the entity whose books the envelope read; a pinned set names its
-  own."""
+  own. A set shared in keeps the sender's id, and reads as the company's
+  row here."""
   if envelope is None:
     return None
-  if envelope.fact_set is not None and envelope.fact_set.entity_id:
-    entity_id = envelope.fact_set.entity_id
-  return envelope.model_copy(update={"entity_id": entity_id})
+  fact_set = envelope.fact_set
+  if fact_set is None or not fact_set.entity_id:
+    return envelope.model_copy(update={"entity_id": entity_id})
+  if entity_id is None or fact_set.entity_id not in fact_entity_ids(session, entity_id):
+    return envelope.model_copy(update={"entity_id": fact_set.entity_id})
+  return envelope.model_copy(
+    update={
+      "entity_id": entity_id,
+      "fact_set": fact_set.model_copy(update={"entity_id": entity_id}),
+    }
+  )
 
 
 def get_information_block_for_fact_set(
@@ -194,6 +198,7 @@ def list_information_blocks(
       continue
     block_scope = owner_id or scope
     envelope = _stamp_entity(
+      session,
       entry.dispatch_build_envelope(
         session, structure.id, None, scenario_id=scenario_id, entity_id=block_scope
       ),
@@ -232,7 +237,7 @@ def list_information_block_summaries(
   # and on a graph with no entity row, where no block is anyone's own.
   fact_filters = [Fact.fact_scope == "in_scope"]
   if scope is not None:
-    fact_filters.append(Fact.entity_id.in_(_fact_entity_ids(session, scope)))
+    fact_filters.append(Fact.entity_id.in_(fact_entity_ids(session, scope)))
   own_facts = (
     select(func.count(Fact.id))
     .where(Fact.structure_id == Structure.id, *fact_filters)

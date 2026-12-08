@@ -346,6 +346,7 @@ def receive_shared_report(
     **(report.metadata_ or {}),
     "import": {
       "report_id": model.filing.report_id,
+      "reporting_style": model.filing.reporting_style,
       "sha256": digest,
       "structure_ids": vocabulary.created,
     },

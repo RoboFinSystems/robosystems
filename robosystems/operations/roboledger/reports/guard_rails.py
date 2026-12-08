@@ -62,6 +62,7 @@ def validate_report(
   period_labels: list[str] | None = None,
   warnings: list[str] | None = None,
   before_the_books: set[int] | None = None,
+  not_stated: set[int] | None = None,
 ) -> ValidationResult:
   """Run structural and semantic validation for a rendered structure.
 
@@ -70,7 +71,9 @@ def validate_report(
   were generated (a flow no row presents); they are reported, never
   failures. ``before_the_books`` indexes the columns that reach back before
   the books begin: they carry at most the balances they end on, so they are
-  named once and not checked. Block types with no validators
+  named once and not checked. ``not_stated`` indexes the columns a received
+  report states no activity for, only the balance they end on; they are
+  named and set aside the same way. Block types with no validators
   (``comprehensive_income``) come back ``inconclusive``.
   """
   validator = _VALIDATORS.get(block_type)
@@ -86,10 +89,16 @@ def validate_report(
     )
 
   result = ValidationResult(warnings=list(warnings or []))
-  partial = before_the_books or set()
+  unstated = (not_stated or set()) - (before_the_books or set())
+  partial = (before_the_books or set()) | unstated
   columns = _columns(rows, period_labels)
   for column in columns:
-    if column.index in partial:
+    if column.index in unstated:
+      result.warnings.append(
+        f"Period '{column.label}' has no activity in the report as received: "
+        "it shows only the balance it ends on and is not checked"
+      )
+    elif column.index in partial:
       result.warnings.append(
         f"Period '{column.label}' starts before the books begin: it shows no "
         "activity and is not checked"
