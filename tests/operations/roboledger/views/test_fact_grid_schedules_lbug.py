@@ -48,8 +48,12 @@ FACTS = [
 
 @pytest.fixture(autouse=True)
 def outside_entities():
-  """The companies whose reports the ledger received: none unless a test says."""
-  with patch.object(fact_query, "_outside_entity_ids", return_value=[]) as lookup:
+  """The companies whose reports the ledger received: none unless a test says.
+  The ledger has no group, so no entity is named for one."""
+  with (
+    patch.object(fact_query, "_outside_entity_ids", return_value=[]) as lookup,
+    patch.object(fact_query, "_group_labels", return_value={}),
+  ):
     yield lookup
 
 

@@ -418,6 +418,59 @@ class TestQueryFactGrid:
 
   @pytest.mark.asyncio
   @pytest.mark.unit
+  async def test_the_groups_consolidated_totals_are_named_for_the_group(
+    self, mock_repository
+  ):
+    """The consolidation entity's facts are the group's consolidated totals,
+    so its column is the group's, never "Consolidation Adjustments"."""
+
+    def _row(entity_id: str, name: str, value: float) -> dict:
+      return {
+        "element_id": "rs-gaap:Revenues",
+        "element_name": "Revenues",
+        "period_start": "2026-10-01",
+        "period_end": "2026-10-31",
+        "duration_type": "monthly",
+        "value": value,
+        "raw_value": str(value),
+        "decimals": "2",
+        "unit": "USD",
+        "entity_ticker": None,
+        "entity_name": name,
+        "entity_identifier": entity_id,
+        "fact_id": None,
+      }
+
+    mock_repository.execute_query = AsyncMock(
+      return_value=[
+        _row("ent_parent", "Harbor Holdings", 135.0),
+        _row("ent_cons", "Consolidation Adjustments", 175.0),
+      ]
+    )
+    with (
+      patch(PATCH_REPO, return_value=mock_repository),
+      patch(
+        "robosystems.operations.roboledger.views.fact_query._has_ledger_schema",
+        return_value=True,
+      ),
+      patch(PATCH_OUTSIDE, return_value=[]),
+      patch(
+        "robosystems.operations.roboledger.views.fact_query._group_labels",
+        return_value={"ent_cons": "Harbor Holdings (consolidated)"},
+      ),
+    ):
+      facts, _ = await query_fact_grid(MOCK_GRAPH_ID, elements=["rs-gaap:Revenues"])
+
+    query = mock_repository.execute_query.call_args[0][0]
+    assert "ent.identifier as entity_identifier" in query
+    assert sorted((f["entity_name"], f["value"]) for f in facts) == [
+      ("Harbor Holdings", 135.0),
+      ("Harbor Holdings (consolidated)", 175.0),
+    ]
+    assert all("entity_identifier" not in f for f in facts)
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
   async def test_a_named_received_company_is_returned(self, mock_repository):
     with (
       patch(PATCH_REPO, return_value=mock_repository),

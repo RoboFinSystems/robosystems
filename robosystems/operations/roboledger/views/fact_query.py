@@ -266,6 +266,26 @@ def _outside_entity_ids(graph_id: str) -> list[str]:
     return [row.id for row in rows]
 
 
+def _group_labels(graph_id: str) -> dict[str, str]:
+  """Entity id -> the name a grid gives its facts, where that is not the
+  entity's own: the consolidation entity's facts are the group's
+  consolidated totals, so they carry the group's name. The elimination
+  entries are the adjustments, and never reach the grid."""
+  from robosystems.db.extensions import extensions_session
+  from robosystems.operations.roboledger.entity_scope import (
+    find_consolidation_entity,
+    find_parent_entity,
+  )
+  from robosystems.operations.roboledger.reads.reports import consolidated_name
+
+  with extensions_session(graph_id) as session:
+    consolidation = find_consolidation_entity(session)
+    parent = find_parent_entity(session) if consolidation is not None else None
+    if consolidation is None or parent is None:
+      return {}
+    return {str(consolidation.id): consolidated_name(parent.name)}
+
+
 # A schedule fact is one schedule's planned amount, never the account's value:
 # two schedules on one account would dedup to one of them, and projections
 # years out would crowd the actuals. Filtered in the graph because that is the
@@ -373,7 +393,8 @@ async def query_fact_grid(
   # Predicates on the nodes around the fact: its element, period and report.
   dimension_where = [*element_where]
 
-  if tenant and await run_off_loop(_has_ledger_schema, graph_id):
+  ledger = tenant and await run_off_loop(_has_ledger_schema, graph_id)
+  if ledger:
     fact_where.append(_NOT_A_SCHEDULE_FACT)
     # A ledger's unscoped read is its own books. A company whose report it
     # received has facts under the same concepts and comes back only by name.
@@ -424,6 +445,7 @@ async def query_fact_grid(
     "        u.value as unit,\n"
     "        ent.ticker as entity_ticker,\n"
     "        ent.name as entity_name,\n"
+    "        ent.identifier as entity_identifier,\n"
     "        f.identifier as fact_id\n      "
   )
 
@@ -449,8 +471,12 @@ async def query_fact_grid(
     return [], False
   if len(results) >= ENGINE_ROW_CAP:
     raise FactGridTooBroadError
+  labels = await run_off_loop(_group_labels, graph_id) if ledger else {}
   for row in results:
     row["value"] = fact_number(row.pop("raw_value", None), row.get("value"))
+    label = labels.get(row.pop("entity_identifier", None) or "")
+    if label is not None:
+      row["entity_name"] = label
 
   standing = None
   fact_ids = [row["fact_id"] for row in results if row.get("fact_id")]
