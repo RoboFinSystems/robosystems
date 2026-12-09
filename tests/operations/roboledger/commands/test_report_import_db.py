@@ -22,6 +22,7 @@ from xbrlkit.author import (
   LineRow,
   ReportRows,
   SectionRow,
+  SumRow,
   build_report,
 )
 from xbrlkit.serialize import to_holon
@@ -33,8 +34,10 @@ from robosystems.models.extensions import (
   Element,
   Fact,
   Report,
+  Rule,
   Structure,
   Taxonomy,
+  VerificationResult,
 )
 from robosystems.models.extensions.dimension import Dimension
 from robosystems.models.extensions.entity import Entity
@@ -45,6 +48,7 @@ from robosystems.models.extensions.roboledger.fact_set import FactSet
 from robosystems.operations.roboledger.commands.report_import import (
   ReportImportEntityNotFoundError,
   ReportImportRefusedError,
+  _total_rules,
   import_report,
   remove_unused_concepts,
 )
@@ -800,6 +804,63 @@ def test_a_package_that_does_not_foot_is_refused_and_nothing_is_written(tenant):
   tenant["s3"].upload_string.assert_not_called()
 
 
+def test_a_total_that_does_not_foot_is_kept_with_the_report_when_asked(tenant):
+  session = tenant["session"]
+  result = import_report(
+    session,
+    GRAPH,
+    holon_text=_holon(cash=500),
+    entity_id=ISSUER,
+    created_by="usr_1",
+    record_footing_differences=True,
+  )
+  assert [(d["code"], d["concept"]) for d in result.footing_differences] == [
+    ("does_not_foot", "rs-gaap:Assets")
+  ]
+  assert result.fact_count == len(session.execute(select(Fact.id)).scalars().all())
+  # The report loads, and the total that does not foot is a failed check on
+  # the section it is in.
+  assert result.totals_checked["fail"] == 1
+  (broken,) = result.totals_failed
+  assert (broken["total"], broken["block_type"]) == ("rs-gaap:Assets", "balance_sheet")
+  (period,) = broken["periods"]
+  assert period["reported"] - period["children_sum"] == period["residual"] != 0
+  stored = (
+    session.execute(
+      select(VerificationResult).where(VerificationResult.status == "fail")
+    )
+    .scalars()
+    .all()
+  )
+  # One result for the total: the section's own rule, not also the library
+  # concept's, which is written for a ledger's precision.
+  assert [r.detail.get("parent") for r in stored] == ["rs-gaap:Assets"]
+
+
+def test_a_package_that_foots_has_every_total_checked_and_passing(tenant):
+  session = tenant["session"]
+  result = import_report(
+    session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+  assert result.totals_failed == []
+  assert result.totals_checked.get("pass", 0) >= 2
+  assert "fail" not in result.totals_checked
+
+
+def test_recording_differences_still_refuses_every_other_failure(tenant):
+  with pytest.raises(ReportImportRefusedError) as refused:
+    import_report(
+      tenant["session"],
+      GRAPH,
+      holon_text=_holon(cash=500),
+      entity_id=ISSUER,
+      created_by="usr_1",
+      expected_facts=999,
+      record_footing_differences=True,
+    )
+  assert [p["code"] for p in refused.value.problems] == ["fact_count"]
+
+
 GOV = "https://example.com/taxonomy/gov/v1/"
 UNIT_AXIS = "gov:UnitAxis"
 FUND_AXIS = "gov:FundAxis"
@@ -1099,3 +1160,208 @@ def test_an_entity_outside_the_graph_is_named(tenant):
       entity_id="ent_nobody",
       created_by="usr_1",
     )
+
+
+def test_a_total_stated_two_ways_is_checked_each_way(tenant):
+  """A lease note gives payments due by year, and again as the liability plus
+  the interest still to accrue. Each is its own sum; added together they
+  would be twice the total."""
+  session = tenant["session"]
+  values = {
+    "co:PaymentsDue": 100,
+    "co:DueYearOne": 60,
+    "co:DueLater": 40,
+    "co:LeaseLiability": 70,
+    "co:InterestToAccrue": 30,
+  }
+  model = build_report(
+    ReportRows(
+      report_id="leases-2026",
+      entity=EntityRow(identifier="acme", name="Acme Co"),
+      reporting_style="authored-package",
+      period_end=OCT,
+      form="note",
+      namespaces={"co": "https://example.com/co"},
+      concepts=[
+        ConceptRow(qname=q, label=q.split(":")[1], period_type="instant")
+        for q in values
+      ]
+      + [ConceptRow(qname="co:LeasesHead", label="Leases", abstract=True)],
+      sections=[
+        SectionRow(
+          name="Lease maturities",
+          head="co:LeasesHead",
+          lines=[
+            LineRow(concept="co:DueYearOne", parent="co:PaymentsDue", weight=1),
+            LineRow(concept="co:DueLater", parent="co:PaymentsDue", weight=1),
+            LineRow(concept="co:PaymentsDue"),
+            LineRow(concept="co:LeaseLiability"),
+            LineRow(concept="co:InterestToAccrue"),
+          ],
+          sums=[
+            SumRow(
+              total="co:PaymentsDue", term="co:LeaseLiability", group="as discounted"
+            ),
+            SumRow(
+              total="co:PaymentsDue", term="co:InterestToAccrue", group="as discounted"
+            ),
+          ],
+        )
+      ],
+      facts=[
+        FactRow(
+          concept=q, value=v, end=OCT, unit="USD", decimals=0, source="note.pdf#page=3"
+        )
+        for q, v in values.items()
+      ],
+    )
+  )
+  result = import_report(
+    session, GRAPH, holon_text=to_holon(model), entity_id=ISSUER, created_by="usr_1"
+  )
+  # Never the two ways added together, which would be 200 against 100.
+  assert result.totals_failed == []
+  assert result.totals_checked.get("pass", 0) >= 1
+
+
+SEP = date(2026, 9, 30)
+
+
+def _equity_holon(*, whole_in_september: bool = False) -> str:
+  """An equity note where common stock is stated by class in October, with
+  no figure for the whole; September, when asked for, states the whole."""
+  axis = "co:ClassOfStockAxis"
+
+  def fact(concept: str, value: float, end: date = OCT, **dims: str) -> FactRow:
+    return FactRow(
+      concept=concept,
+      value=value,
+      end=end,
+      unit="USD",
+      decimals=0,
+      source="report.pdf#page=4",
+      dims=dims and {axis: dims["stock_class"]},
+    )
+
+  model = build_report(
+    ReportRows(
+      report_id="equity-2026",
+      entity=EntityRow(identifier="acme", name="Acme Co"),
+      reporting_style="authored-package",
+      period_end=OCT,
+      form="note",
+      namespaces={"co": "https://example.com/co"},
+      concepts=[
+        ConceptRow(qname="co:EquityHead", label="Equity", abstract=True),
+        ConceptRow(qname=axis, abstract=True),
+        ConceptRow(qname="co:ClassA", abstract=True),
+        ConceptRow(qname="co:ClassB", abstract=True),
+        *(
+          ConceptRow(qname=q, label=q.split(":")[1], period_type="instant")
+          for q in ("co:Equity", "co:CommonStock", "co:RetainedEarnings")
+        ),
+      ],
+      sections=[
+        SectionRow(
+          name="Equity",
+          head="co:EquityHead",
+          lines=[
+            LineRow(concept=axis),
+            LineRow(concept="co:ClassA", parent=axis),
+            LineRow(concept="co:ClassB", parent=axis),
+            LineRow(concept="co:Equity"),
+            LineRow(concept="co:CommonStock", parent="co:Equity", weight=1),
+            LineRow(concept="co:RetainedEarnings", parent="co:Equity", weight=1),
+          ],
+        )
+      ],
+      facts=[
+        fact("co:Equity", 100),
+        fact("co:RetainedEarnings", 60),
+        fact("co:CommonStock", 30, stock_class="co:ClassA"),
+        fact("co:CommonStock", 10, stock_class="co:ClassB"),
+        *(
+          [
+            fact("co:Equity", 90, SEP),
+            fact("co:RetainedEarnings", 55, SEP),
+            fact("co:CommonStock", 35, SEP),
+          ]
+          if whole_in_september
+          else []
+        ),
+      ],
+    )
+  )
+  return to_holon(model)
+
+
+def test_a_total_with_a_term_given_only_by_breakdown_is_not_checked(tenant):
+  """Common stock is stated by class, with no figure for the whole. Its
+  classes are not added up for it: the total is not checked, and says so."""
+  session = tenant["session"]
+  result = import_report(
+    session,
+    GRAPH,
+    holon_text=_equity_holon(),
+    entity_id=ISSUER,
+    created_by="usr_1",
+    record_footing_differences=True,
+  )
+  assert result.totals_failed == []
+  assert result.totals_checked == {"skipped": 1}
+  (stored,) = session.execute(select(VerificationResult)).scalars().all()
+  assert stored.message.startswith("not checked: a term is stated only by breakdown")
+
+
+def test_a_pass_names_the_periods_it_could_not_check(tenant):
+  session = tenant["session"]
+  result = import_report(
+    session,
+    GRAPH,
+    holon_text=_equity_holon(whole_in_september=True),
+    entity_id=ISSUER,
+    created_by="usr_1",
+    record_footing_differences=True,
+  )
+  assert result.totals_checked == {"pass": 1}
+  (stored,) = session.execute(select(VerificationResult)).scalars().all()
+  assert [p["period_end"] for p in stored.detail["periods"]] == [str(SEP)]
+  assert stored.detail["periods_not_checked"] == [str(OCT)]
+
+
+def test_a_sections_rules_are_brought_up_to_date_not_added_again(tenant):
+  """A section an earlier report used keeps its rules. The next report's
+  terms and precision replace what the rule held; no second rule is made."""
+  session = tenant["session"]
+  import_report(
+    session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+  rule = next(
+    r
+    for r in session.execute(select(Rule)).scalars()
+    if (r.metadata_ or {}).get("received")
+  )
+  structure = session.get(Structure, rule.target_structure_id)
+  fact_sets = [
+    str(i)
+    for i in session.execute(
+      select(FactSet.id).where(FactSet.structure_id == structure.id)
+    ).scalars()
+  ]
+  held = {
+    str(r.id)
+    for r in session.execute(
+      select(Rule).where(Rule.target_structure_id == structure.id)
+    ).scalars()
+    if (r.metadata_ or {}).get("received")
+  }
+  assert rule.metadata_["tolerance"] > 0
+
+  # The same section, its values now stated as exact: no rounding room.
+  session.execute(
+    text("UPDATE facts SET decimals = 'INF' WHERE fact_set_id = ANY(:ids)"),
+    {"ids": fact_sets},
+  )
+  again = _total_rules(session, structure, fact_sets, "usr_1")
+  assert {str(r.id) for r in again} == held
+  assert all("tolerance" not in r.metadata_ for r in again)

@@ -176,6 +176,7 @@ def ingest_report(
       require_source=body.require_source,
       check_breakdowns=body.check_breakdowns,
       sum_member_axes=body.sum_member_axes,
+      record_footing_differences=body.record_footing_differences,
       dry_run=body.dry_run,
     )
   except ReportImportRefusedError as exc:
@@ -223,6 +224,9 @@ def ingest_report(
     unplaced_concepts=unplaced,
     conforms_to_library=None if departures is None else not departures,
     departures=departures or [],
+    footing_differences=result.footing_differences,
+    totals_checked=result.totals_checked,
+    totals_failed=result.totals_failed,
   )
 
 

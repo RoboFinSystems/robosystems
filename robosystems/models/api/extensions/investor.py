@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -1436,6 +1436,17 @@ class IngestReportRequest(BaseModel):
       "with no name on a typed axis against the values that have one."
     ),
   )
+  record_footing_differences: bool = Field(
+    default=False,
+    description=(
+      "Load a report whose only failures are totals that differ from the "
+      "terms its calculation lists. For a filing taken as filed, whose own "
+      "arithmetic is the filer's. Each such total is then a failed check on "
+      "the section it is in (`totals_failed`), so the report loads and says "
+      "where it is broken. Every other check still refuses, a balance sheet "
+      "that does not balance and members that do not sum included."
+    ),
+  )
   dry_run: bool = Field(
     default=False,
     description=("Check the report and say what would load, without writing anything."),
@@ -1539,5 +1550,30 @@ class IngestReportResponse(BaseModel):
     description=(
       "Each place the report departs from the library's arrangement. The "
       "report still loads; the list is kept with it."
+    ),
+  )
+  footing_differences: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description=(
+      "Totals that differ from their terms, where "
+      "`record_footing_differences` was set: the concept, the period, the "
+      "value reported and the sum of its terms, as the file's own check "
+      "found them."
+    ),
+  )
+  totals_checked: dict[str, int] = Field(
+    default_factory=dict,
+    description=(
+      "The totals the report states, each checked against its terms as a "
+      "rule on its section, counted by result: pass, fail, skipped (nothing "
+      "to compare). A total is allowed the rounding of its own precision."
+    ),
+  )
+  totals_failed: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description=(
+      "Each total that does not foot: its section, whether that is a "
+      "primary statement, the total, and for each period the value "
+      "reported, the sum of its terms and the difference."
     ),
   )
