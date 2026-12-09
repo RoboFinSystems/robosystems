@@ -44,6 +44,7 @@ from robosystems.models.api.information_block import (
 from robosystems.models.extensions import (
   Association,
   Element,
+  Entity,
   Rule,
   Structure,
 )
@@ -69,10 +70,20 @@ from robosystems.operations.roboledger.reports.calc_dag import topo_sort_calcula
 from robosystems.utils.ulid import generate_prefixed_ulid
 
 
+def _metric_entity_id(session: Session, entity_id: str | None) -> str:
+  """The entity a metric run is for. A company the fund follows has metrics
+  too, over the reports it sent; any other name resolves as a ledger entity."""
+  issuer = session.get(Entity, entity_id) if entity_id else None
+  if issuer is not None and issuer.source == "linked":
+    return str(issuer.id)
+  return resolve_entity_id(session, entity_id)
+
+
 @dataclass(frozen=True)
 class _BoundOperand:
   value: float
   period_start: date | None
+  fact_id: str
 
 
 def _bind_operand(
@@ -95,7 +106,7 @@ def _bind_operand(
   still reaches the actual base month.
   """
   stmt = (
-    select(Fact.value, Fact.period_start)
+    select(Fact.value, Fact.period_start, Fact.id)
     .join(FactSet, Fact.fact_set_id == FactSet.id)
     .where(
       FactSet.factset_type.in_(("report", "metric")),
@@ -103,6 +114,9 @@ def _bind_operand(
       if scenario_id is None
       else or_(FactSet.scenario_id.is_(None), FactSet.scenario_id == scenario_id),
       FactSet.retracted_at.is_(None),
+      # A report's set with no structure holds its breakdowns (a segment's or
+      # a fund's share of a line), never the line itself.
+      or_(FactSet.structure_id.is_not(None), FactSet.report_id.is_(None)),
       Fact.entity_id == entity_id,
       Fact.element_id == element_id,
       Fact.period_end == period_end,
@@ -125,7 +139,7 @@ def _bind_operand(
   row = session.execute(stmt).first()
   if row is None:
     return None
-  return _BoundOperand(value=float(row[0]), period_start=row[1])
+  return _BoundOperand(value=float(row[0]), period_start=row[1], fact_id=str(row[2]))
 
 
 def _latest_report_period_end_before(
@@ -220,7 +234,7 @@ def cmd_compute_metrics(
       f"{body.structure_id!r} is {structure.block_type!r}"
     )
 
-  entity_id = resolve_entity_id(session, body.entity_id)
+  entity_id = _metric_entity_id(session, body.entity_id)
 
   associations = (
     session.execute(
@@ -291,6 +305,7 @@ def cmd_compute_metrics(
   skipped: list[SkippedMetricLite] = []
   pending_facts: list[dict] = []
   computed_by_qname: dict[str, float] = {}
+  fact_id_by_qname: dict[str, str] = {}
 
   qname_cache: dict[str, Element | None] = {}
 
@@ -368,11 +383,18 @@ def cmd_compute_metrics(
     values: dict[str, float] = {}
     missing: list[str] = []
     duration_start: date | None = None
+    # What the value was made from: the facts bound, and the metrics of this
+    # run it used.
+    input_fact_ids: list[str] = []
+    input_concepts: list[str] = []
     for name in operand_names:
       qname = qname_by_name.get(name)
       if qname and qname in computed_by_qname:
         # In-run metric dependency — topo order guarantees it ran first.
         values[name] = computed_by_qname[qname]
+        input_concepts.append(qname)
+        if qname in fact_id_by_qname:
+          input_fact_ids.append(fact_id_by_qname[qname])
         continue
       operand_element = _element_by_qname(qname) if qname else None
       bound = (
@@ -402,6 +424,9 @@ def cmd_compute_metrics(
           missing.append(qname or name)
         continue
       values[name] = bound.value
+      input_fact_ids.append(bound.fact_id)
+      if qname:
+        input_concepts.append(qname)
       if bound.period_start is not None and duration_start is None:
         duration_start = bound.period_start
 
@@ -430,6 +455,7 @@ def cmd_compute_metrics(
       )
       if begin_bound is not None:
         begin_value = begin_bound.value
+        input_fact_ids.append(begin_bound.fact_id)
       elif base_name in fallback_by_name:
         begin_value = fallback_by_name[base_name]
       elif operand_element is None:
@@ -456,13 +482,23 @@ def cmd_compute_metrics(
     if period_type == "duration":
       fact_period_start = body.period_start or duration_start
 
+    fact_id = generate_prefixed_ulid("fact")
+    if target_qname:
+      fact_id_by_qname[target_qname] = fact_id
     pending_facts.append(
       {
+        "id": fact_id,
         "element_id": target.id,
         "value": value,
         "period_start": fact_period_start,
         "period_type": period_type,
         "unit": unit,
+        "provenance": DerivedProvenance(
+          computation="compute-metrics",
+          formula=raw_expression,
+          source_fact_ids=input_fact_ids,
+          source_concepts=input_concepts,
+        ).model_dump(mode="json", exclude_none=True),
       }
     )
     computed.append(
@@ -531,7 +567,7 @@ def cmd_compute_metrics(
     for pf in pending_facts:
       session.add(
         Fact(
-          id=generate_prefixed_ulid("fact"),
+          id=pf.get("id") or generate_prefixed_ulid("fact"),
           element_id=pf["element_id"],
           value=pf["value"],
           fact_type="Numeric",
@@ -542,6 +578,7 @@ def cmd_compute_metrics(
           entity_id=entity_id,
           structure_id=body.structure_id,
           fact_set_id=standing.id,
+          provenance=pf.get("provenance"),
         )
       )
     session.flush()
