@@ -38,7 +38,11 @@ def _scalar_one(value: Any) -> MagicMock:
 
 
 def _first(row: Any) -> MagicMock:
+  """An operand's row: its value and period start, given the id of the fact
+  it was read from."""
   result = MagicMock()
+  if isinstance(row, tuple) and len(row) == 2:
+    row = (*row, f"fact_{row[0]:g}")
   result.first.return_value = row
   return result
 
@@ -217,6 +221,10 @@ class TestComputeMetrics:
       assert fact.period_end == PERIOD_END
       assert fact.period_start is None  # instant metrics
       assert fact.entity_id == "ent_1"
+      # What it was made from: the formula and the facts it bound.
+      assert fact.provenance["origin"] == "derived"
+      assert fact.provenance["formula"]
+      assert fact.provenance["source_fact_ids"] == ["fact_100", "fact_40"]
 
   def test_missing_operand_skips_with_missing_list(self) -> None:
     structure = _structure()
@@ -585,6 +593,15 @@ class TestComposition:
     assert composite.value == pytest.approx(0.4)
     assert response.skipped == []
 
+    # The composite names the metric fact of this run that it used.
+    facts = {
+      c.args[0].element_id: c.args[0]
+      for c in session.add.call_args_list
+      if isinstance(c.args[0], Fact)
+    }
+    assert facts["el_npm"].provenance["source_fact_ids"] == ["fact_20", "fact_100"]
+    assert facts["el_em"].provenance["source_fact_ids"] == [facts["el_npm"].id]
+
   def test_skipped_dependency_cascades_with_reason(self) -> None:
     structure = _structure()
     session = _session(
@@ -933,7 +950,11 @@ class TestLibraryQuickRatio:
     def _bind(session, *, element_id, **kwargs):
       if element_id not in value_by_element:
         return None
-      return SimpleNamespace(value=value_by_element[element_id], period_start=None)
+      return SimpleNamespace(
+        value=value_by_element[element_id],
+        period_start=None,
+        fact_id=f"fact_{element_id}",
+      )
 
     session = _session(_structure(), {"el_qr": EL_QR, **elements})
     session.execute.side_effect = _execute
@@ -1059,6 +1080,21 @@ class TestScenarioBinding:
     sql = self._captured_sql(session)
     assert "scenario_id IS NULL" in sql
 
+  def test_bind_operand_never_reads_a_reports_breakdown(self) -> None:
+    """A report's set with no structure holds its breakdowns (a segment's
+    share of a line). A set with no report is left alone."""
+    session = MagicMock()
+    session.execute.return_value.first.return_value = None
+    metrics_mod._bind_operand(
+      session,
+      element_id="el_1",
+      entity_id="ent_1",
+      period_end=date(2026, 3, 31),
+      period_start=None,
+    )
+    sql = self._captured_sql(session)
+    assert "structure_id IS NOT NULL OR fact_sets.report_id IS NULL" in sql
+
   def test_bind_operand_scenario_widens_with_actual_fallback(self) -> None:
     """Scenario binds reach the scenario slice AND actuals — the seam
     fallback that lets an avg() begin bind at the actual base month."""
@@ -1091,3 +1127,17 @@ class TestScenarioBinding:
     )
     sql = self._captured_sql(session)
     assert "scenario_id = 'struct_budget'" in sql
+
+
+class TestMetricEntity:
+  def test_a_followed_company_is_its_own_entity(self) -> None:
+    session = MagicMock()
+    session.get.return_value = SimpleNamespace(id="ent_issuer", source="linked")
+    assert metrics_mod._metric_entity_id(session, "ent_issuer") == "ent_issuer"
+
+  def test_any_other_name_resolves_as_a_ledger_entity(self) -> None:
+    session = MagicMock()
+    session.get.return_value = SimpleNamespace(id="ent_1", source="native")
+    with patch.object(metrics_mod, "resolve_entity_id", return_value="ent_1") as r:
+      assert metrics_mod._metric_entity_id(session, "ent_1") == "ent_1"
+    r.assert_called_once_with(session, "ent_1")
