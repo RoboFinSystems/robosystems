@@ -1118,21 +1118,29 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
   # Units come from the facts actually present (numeric facts only — XBRL
   # nonNumeric facts carry no unit). The UNION'd static USD row keeps the
   # legacy ``unit_usd`` node present even for fact-less graphs.
+  # One node per identifier: two filers' own units can differ only in case
+  # (``brand``, ``Brand``), and the identifier is lowered.
   tables["Unit"] = f"""
     CREATE OR REPLACE TABLE Unit AS
-    SELECT DISTINCT
-      'unit_' || lower(unit)          AS identifier,
-      {_unit_measure_sql("unit")}     AS uri,
-      {_unit_measure_sql("unit")}     AS measure,
-      unit                            AS value,
+    SELECT
+      identifier,
+      min(uri)                        AS uri,
+      min(measure)                    AS measure,
+      min(value)                      AS value,
       NULL::VARCHAR                   AS numerator_uri,
       NULL::VARCHAR                   AS denominator_uri
-    FROM {actual_facts} f
-    WHERE fact_type = 'Numeric'
-    UNION
-    SELECT
-      'unit_usd', 'iso4217:USD', 'iso4217:USD', 'USD',
-      NULL::VARCHAR, NULL::VARCHAR
+    FROM (
+      SELECT DISTINCT
+        'unit_' || lower(unit)        AS identifier,
+        {_unit_measure_sql("unit")}   AS uri,
+        {_unit_measure_sql("unit")}   AS measure,
+        unit                          AS value
+      FROM {actual_facts} f
+      WHERE fact_type = 'Numeric'
+      UNION
+      SELECT 'unit_usd', 'iso4217:USD', 'iso4217:USD', 'USD'
+    )
+    GROUP BY identifier
   """
 
   # decimals: a currency amount with none stated is cents, the ledger's own
