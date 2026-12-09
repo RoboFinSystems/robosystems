@@ -593,13 +593,25 @@ def _numeric_bundle_fact(provenance: dict | None) -> BundleFact:
       {"origin": "rollup", "rule": "net_income", "children": []},
       "rollup",
       None,
-      "rollup:net_income",
+      None,
     ),
     (
       {"origin": "derived", "computation": "pivot+close_to_retained_earnings"},
       "derived",
       None,
       "pivot+close_to_retained_earnings",
+    ),
+    (
+      {"origin": "derived", "computation": "pivot+rollup:calculation"},
+      "derived",
+      None,
+      "pivot+rollup",
+    ),
+    (
+      {"origin": "derived", "computation": "rollup:net_income"},
+      "derived",
+      None,
+      "rollup",
     ),
     (
       {"origin": "document", "document_id": "doc_1", "asserted_by": "usr_1"},

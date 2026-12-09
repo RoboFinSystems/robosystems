@@ -273,20 +273,37 @@ _ATTRIBUTION_KEYS = {
 }
 
 
+def _computation_words(computation: object) -> str | None:
+  """A derived fact's computation as the parts that were summed. A part that
+  was itself a rollup is stored under ``rollup:<rule>``, a name for the code
+  path; here it reads ``rollup``, so the whole is never shaped like an IRI."""
+  if not computation:
+    return None
+  return "+".join(
+    "rollup" if part.startswith("rollup:") else part
+    for part in str(computation).split("+")
+  )
+
+
 def _fact_provenance(descriptor: dict | None) -> FactProvenance | None:
   """The un-entitled projection of a fact's own descriptor: the kind of
   construction, the hash a reader can check the evidence against (the lines
   behind a frozen pivot; the document section behind a bound text block),
-  and what asserted it. A fact with no descriptor claims nothing."""
+  and what asserted it. A fact with no descriptor claims nothing.
+
+  A rollup names nothing that asserted it: the fact's element is the total it
+  sums to and its structure holds the arcs it was summed over."""
   if not descriptor or not descriptor.get("origin"):
     return None
   origin = str(descriptor["origin"])
   if origin == "pivot":
     attributed_to = "posted ledger"
   elif origin == "rollup":
-    attributed_to = f"rollup:{descriptor.get('rule', 'calculation')}"
+    attributed_to = None
   elif origin == "derived":
-    attributed_to = descriptor.get("computation") or descriptor.get("formula")
+    attributed_to = _computation_words(descriptor.get("computation")) or descriptor.get(
+      "formula"
+    )
   else:
     attributed_to = descriptor.get(_ATTRIBUTION_KEYS.get(origin, ""))
   return FactProvenance(
