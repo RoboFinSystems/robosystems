@@ -273,6 +273,18 @@ _ATTRIBUTION_KEYS = {
 }
 
 
+def _computation_words(computation: object) -> str | None:
+  """A derived fact's computation as the parts that were summed. A part that
+  was itself a rollup is stored under ``rollup:<rule>``, a name for the code
+  path; here it reads ``rollup``, so the whole is never shaped like an IRI."""
+  if not computation:
+    return None
+  return "+".join(
+    "rollup" if part.startswith("rollup:") else part
+    for part in str(computation).split("+")
+  )
+
+
 def _fact_provenance(descriptor: dict | None) -> FactProvenance | None:
   """The un-entitled projection of a fact's own descriptor: the kind of
   construction, the hash a reader can check the evidence against (the lines
@@ -289,7 +301,9 @@ def _fact_provenance(descriptor: dict | None) -> FactProvenance | None:
   elif origin == "rollup":
     attributed_to = None
   elif origin == "derived":
-    attributed_to = descriptor.get("computation") or descriptor.get("formula")
+    attributed_to = _computation_words(descriptor.get("computation")) or descriptor.get(
+      "formula"
+    )
   else:
     attributed_to = descriptor.get(_ATTRIBUTION_KEYS.get(origin, ""))
   return FactProvenance(

@@ -602,6 +602,18 @@ def _numeric_bundle_fact(provenance: dict | None) -> BundleFact:
       "pivot+close_to_retained_earnings",
     ),
     (
+      {"origin": "derived", "computation": "pivot+rollup:calculation"},
+      "derived",
+      None,
+      "pivot+rollup",
+    ),
+    (
+      {"origin": "derived", "computation": "rollup:net_income"},
+      "derived",
+      None,
+      "rollup",
+    ),
+    (
       {"origin": "document", "document_id": "doc_1", "asserted_by": "usr_1"},
       "document",
       None,

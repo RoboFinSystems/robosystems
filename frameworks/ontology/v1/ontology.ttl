@@ -46,8 +46,8 @@
 #                       the FASB meta model, McCarthy's REA model
 #   rdfs:subPropertyOf  a standard property it narrows (Dublin Core,
 #                       and rdfs:label for the label roles)
-# One rdfs:subPropertyOf stays inside the vocabulary: the five
-# properties that say what a fact is about narrow rs:aspect.
+# One parent is inside the vocabulary: the five properties that say
+# what a fact is about each narrow rs:aspect.
 #
 # Four parts, from what a report is written with to the books behind
 # it. (A number travels the other way, from the ledger to the report,
