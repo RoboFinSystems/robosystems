@@ -1439,11 +1439,12 @@ class IngestReportRequest(BaseModel):
   record_footing_differences: bool = Field(
     default=False,
     description=(
-      "Load a report whose only failures are totals that differ from their "
-      "terms. For a filing taken as filed, whose own arithmetic is the "
-      "filer's. Each such total is then a failed check on the section it is "
-      "in (`totals_failed`), so the report loads and says where it is "
-      "broken. Every other check still refuses."
+      "Load a report whose only failures are totals that differ from the "
+      "terms its calculation lists. For a filing taken as filed, whose own "
+      "arithmetic is the filer's. Each such total is then a failed check on "
+      "the section it is in (`totals_failed`), so the report loads and says "
+      "where it is broken. Every other check still refuses, a balance sheet "
+      "that does not balance and members that do not sum included."
     ),
   )
   dry_run: bool = Field(

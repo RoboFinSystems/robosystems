@@ -90,8 +90,10 @@ _TEXT_BLOCK_MEDIA_TYPE = "text/html"
 _STRUCTURE_BLOCK_TYPES = _STATEMENT_BLOCK_TYPES | {_DISCLOSURE_BLOCK_TYPE}
 
 
-# What the check calls a total that differs from its terms.
-FOOTING_CODES = frozenset({"does_not_foot", "members_do_not_sum", "does_not_balance"})
+# What the check calls a total that differs from its terms. A statement that
+# does not balance, or members that do not sum, is not one: nothing stands as
+# a failed rule for it once loaded, so it is still refused.
+FOOTING_CODES = frozenset({"does_not_foot"})
 
 
 class ReportImportRefusedError(Exception):
@@ -352,7 +354,7 @@ def _check_totals(
   a term the report gives only by breakdown is not checked, and says so. The
   rules belong to the section and go when it does.
   """
-  from robosystems.models.extensions import Rule, VerificationResult
+  from robosystems.models.extensions import VerificationResult
   from robosystems.operations.information_block.rules.engine import (
     evaluate_rules_for_structure,
   )
@@ -374,17 +376,7 @@ def _check_totals(
     )
     if not fact_sets:
       continue
-    own = [
-      r
-      for r in session.execute(
-        select(Rule).where(
-          Rule.target_structure_id == structure_id, Rule.rule_pattern == "RollUp"
-        )
-      ).scalars()
-      if isinstance(r.metadata_, dict) and r.metadata_.get("received")
-    ]
-    if not own:
-      own = _total_rules(session, structure, [str(s.id) for s in fact_sets], created_by)
+    own = _total_rules(session, structure, [str(s.id) for s in fact_sets], created_by)
     if not own:
       continue
     own_ids = {str(r.id) for r in own}
@@ -419,7 +411,12 @@ def _check_totals(
 def _total_rules(
   session: Session, structure: Structure, fact_set_ids: list[str], created_by: str
 ) -> list[Any]:
-  """One roll-up rule per total of ``structure`` and per calculation group."""
+  """One roll-up rule per total of ``structure`` and per calculation group.
+
+  A section an earlier report already used keeps its rules; each is brought
+  up to what this report states (its terms, the room its rounding needs), and
+  a total it adds gets a rule of its own.
+  """
   from robosystems.models.extensions import Rule
   from robosystems.operations.information_block.rules.expressions import (
     build_rollup_expression,
@@ -454,17 +451,40 @@ def _total_rules(
       select(Element.id, Element.qname).where(Element.id.in_(wanted))
     ).tuples()
   }
-  # The unit each element is stated to, from its facts here: 10 ** -decimals.
+  # The unit each element is stated to, from its facts here: 10 ** -decimals,
+  # and nothing for a value stated as exact.
   unit: dict[str, float] = {}
   for element_id, decimals in session.execute(
     select(Fact.element_id, Fact.decimals).where(
       Fact.fact_set_id.in_(fact_set_ids), Fact.element_id.in_(wanted)
     )
   ).tuples():
-    if decimals is not None and decimals.lstrip("-").isdigit():
-      unit[str(element_id)] = max(
-        unit.get(str(element_id), 0.0), 10.0 ** -int(decimals)
-      )
+    if decimals is None:
+      continue
+    if decimals.strip().upper() == "INF":
+      stated = 0.0
+    elif decimals.lstrip("-").isdigit():
+      stated = 10.0 ** -int(decimals)
+    else:
+      continue
+    unit[str(element_id)] = max(unit.get(str(element_id), 0.0), stated)
+  existing: dict[tuple[str, str], Any] = {}
+  for held in session.execute(
+    select(Rule).where(
+      Rule.target_structure_id == structure.id, Rule.rule_pattern == "RollUp"
+    )
+  ).scalars():
+    held_meta = held.metadata_ if isinstance(held.metadata_, dict) else {}
+    if not held_meta.get("received"):
+      continue
+    held_vars = held.rule_variables or []
+    if held_vars:
+      existing[
+        (
+          str(held_vars[0].get("variable_element_id")),
+          str(held_meta.get("calc_group") or ""),
+        )
+      ] = held
   rules = []
   for (parent, group), terms in groups.items():
     names = ["Total", *(f"Term{i + 1}" for i in range(len(terms)))]
@@ -475,18 +495,44 @@ def _total_rules(
     }
     if group:
       metadata["calc_group"] = group
+    # Half a unit for the total and for each term, a term with no stated
+    # precision taken at the total's. A total with no stated precision, or
+    # one stated as exact with exact terms, keeps the engine's own tolerance.
     if parent in unit:
-      metadata["tolerance"] = unit[parent] / 2 + sum(
-        unit.get(c, unit[parent]) / 2 for c, _ in terms
-      )
-      metadata["tolerance_basis"] = "rounding"
+      room = unit[parent] / 2 + sum(unit.get(c, unit[parent]) / 2 for c, _ in terms)
+      if room > 0:
+        metadata["tolerance"] = room
+        metadata["tolerance_basis"] = "rounding"
+    expression = build_rollup_expression(
+      names[0], [(names[i + 1], w) for i, (_, w) in enumerate(terms)]
+    )
+    variables = [
+      {
+        "variable_name": names[0],
+        "variable_qname": qname.get(parent) or "",
+        "variable_element_id": parent,
+      },
+      *(
+        {
+          "variable_name": names[i + 1],
+          "variable_qname": qname.get(c) or "",
+          "variable_element_id": c,
+        }
+        for i, (c, _) in enumerate(terms)
+      ),
+    ]
+    held = existing.get((parent, str(group)))
+    if held is not None:
+      held.rule_expression = expression
+      held.rule_variables = variables
+      held.metadata_ = metadata
+      rules.append(held)
+      continue
     rule = Rule(
       taxonomy_id=str(structure.taxonomy_id),
       rule_category="FundamentalAccountingConceptRelation",
       rule_pattern="RollUp",
-      rule_expression=build_rollup_expression(
-        names[0], [(names[i + 1], w) for i, (_, w) in enumerate(terms)]
-      ),
+      rule_expression=expression,
       rule_message=(
         f"{qname.get(parent) or parent} must equal the sum of its terms as the "
         "report states them."
@@ -496,21 +542,7 @@ def _total_rules(
       rule_origin="native",
       target_kind="structure",
       target_structure_id=str(structure.id),
-      rule_variables=[
-        {
-          "variable_name": names[0],
-          "variable_qname": qname.get(parent) or "",
-          "variable_element_id": parent,
-        },
-        *(
-          {
-            "variable_name": names[i + 1],
-            "variable_qname": qname.get(c) or "",
-            "variable_element_id": c,
-          }
-          for i, (c, _) in enumerate(terms)
-        ),
-      ],
+      rule_variables=variables,
       metadata_=metadata,
       created_by=created_by,
     )

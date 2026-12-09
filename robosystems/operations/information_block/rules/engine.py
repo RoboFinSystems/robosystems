@@ -316,7 +316,8 @@ def _evaluate_rollup_arc_derived(
   # each way is a rule of its own.
   named = metadata.get("children")
   if named:
-    children = [(cid, weight) for cid, weight in children if cid in set(named)]
+    named_ids = set(named)
+    children = [(cid, weight) for cid, weight in children if cid in named_ids]
   skip_breakdowns = bool(metadata.get("skip_when_term_is_breakdown")) and bool(
     breakdown_only
   )
@@ -369,11 +370,19 @@ def _evaluate_rollup_arc_derived(
       message="subtotal reported but none of its rollup children are present here",
       detail={"parent": parent_qname, "source": "calc-dag"},
     )
+  # A period left out because a term is given only by breakdown is named, so
+  # a pass says which periods it is a pass for.
+  not_checked = {"periods_not_checked": unknowable} if unknowable else {}
   failed = [p for p in per_period if not p["passed"]]
   if not failed:
     return EvaluationOutcome(
       status="pass",
-      detail={"parent": parent_qname, "source": "calc-dag", "periods": per_period},
+      detail={
+        "parent": parent_qname,
+        "source": "calc-dag",
+        "periods": per_period,
+        **not_checked,
+      },
     )
   worst = max(failed, key=lambda p: abs(p["residual"]))
   return EvaluationOutcome(
@@ -384,6 +393,7 @@ def _evaluate_rollup_arc_derived(
       "source": "calc-dag",
       "tolerance": tolerance,
       "periods": per_period,
+      **not_checked,
     },
   )
 
