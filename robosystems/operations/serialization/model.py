@@ -277,14 +277,17 @@ def _fact_provenance(descriptor: dict | None) -> FactProvenance | None:
   """The un-entitled projection of a fact's own descriptor: the kind of
   construction, the hash a reader can check the evidence against (the lines
   behind a frozen pivot; the document section behind a bound text block),
-  and what asserted it. A fact with no descriptor claims nothing."""
+  and what asserted it. A fact with no descriptor claims nothing.
+
+  A rollup names nothing that asserted it: the fact's element is the total it
+  sums to and its structure holds the arcs it was summed over."""
   if not descriptor or not descriptor.get("origin"):
     return None
   origin = str(descriptor["origin"])
   if origin == "pivot":
     attributed_to = "posted ledger"
   elif origin == "rollup":
-    attributed_to = f"rollup:{descriptor.get('rule', 'calculation')}"
+    attributed_to = None
   elif origin == "derived":
     attributed_to = descriptor.get("computation") or descriptor.get("formula")
   else:
