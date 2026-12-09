@@ -12,7 +12,8 @@ vocabulary is actually spoken:
 - the committed sample holons, and the class names in the writers' source
 
 A term used anywhere there and not declared fails, and so does a declared
-term nothing uses. The other two files are held the same way:
+term nothing uses. A term that only generalizes others (``rs:aspect``) is in
+use when a term that narrows it is. The other two files are held the same way:
 ``context.jsonld`` to the context in code, and the framework packages to
 ``shapes.ttl``.
 """
@@ -140,6 +141,11 @@ def _in_use() -> dict[str, set[str]]:
   for source, terms in sources.items():
     for term in terms:
       used.setdefault(term, set()).add(source)
+  # No document states a general term; it is in use through what narrows it.
+  for narrowing in (RDFS.subPropertyOf, RDFS.subClassOf):
+    for child, parent in _ontology().subject_objects(narrowing):
+      if (general := _term(parent)) and _term(child) in used:
+        used.setdefault(general, set()).add("a term that narrows it")
   return used
 
 

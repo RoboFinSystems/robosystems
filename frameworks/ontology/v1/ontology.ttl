@@ -46,6 +46,8 @@
 #                       the FASB meta model, McCarthy's REA model
 #   rdfs:subPropertyOf  a standard property it narrows (Dublin Core,
 #                       and rdfs:label for the label roles)
+# One rdfs:subPropertyOf stays inside the vocabulary: the five
+# properties that say what a fact is about narrow rs:aspect.
 #
 # Four parts, from what a report is written with to the books behind
 # it. (A number travels the other way, from the ledger to the report,
@@ -66,7 +68,7 @@
   rdfs:label "RoboSystems vocabulary v1" ;
   rdfs:comment "The classes and properties framework packages and holons are written in." ;
   owl:versionInfo "1.0" ;
-  dcterms:modified "2026-11-30"^^xsd:date .
+  dcterms:modified "2026-12-09"^^xsd:date .
 
 
 #################################################################
@@ -807,27 +809,36 @@ rs:InformationBlock a rdfs:Class ;
   rdfs:comment "One section of a report as a unit: a structure together with the fact set that fills it." ;
   dcterms:source <http://xbrlsite.com/seattlemethod/objects/12.InformationObjects.pdf> .
 
+rs:aspect a rdf:Property ;
+  rdfs:label "aspect" ;
+  rdfs:comment "What a fact is about, in one respect: its concept, its entity, its period, its unit, or a dimension. No document states it directly. A fact states each aspect with the property that narrows this one (rs:element, rs:entity, rs:period, rs:unit, rs:dimension), so the five can be asked for together." .
+
 rs:entity a rdf:Property ;
+  rdfs:subPropertyOf rs:aspect ;
   rdfs:label "entity" ;
-  rdfs:comment "Who the node is about. On a report or a fact, the rs:Entity. In #lineage, on a contribution, line, entry, transaction or event, the rs:LedgerEntity whose books it is in." ;
+  rdfs:comment "Who the node is about. On a report or a fact, the rs:Entity; on a fact it is one of the fact's aspects. In #lineage, on a contribution, line, entry, transaction or event, the rs:LedgerEntity whose books it is in." ;
   schema:domainIncludes rs:Report , rs:Fact , rs:Contribution , rs:LineItem , rs:Entry , rs:Transaction , rs:Event .
 
 rs:element a rdf:Property ;
+  rdfs:subPropertyOf rs:aspect ;
   rdfs:label "element" ;
   rdfs:comment "The concept a fact reports." ;
   rdfs:domain rs:Fact ; rdfs:range rs:Element .
 
 rs:period a rdf:Property ;
+  rdfs:subPropertyOf rs:aspect ;
   rdfs:label "period" ;
   rdfs:comment "The period a fact is about." ;
   rdfs:domain rs:Fact ; rdfs:range rs:Period .
 
 rs:unit a rdf:Property ;
+  rdfs:subPropertyOf rs:aspect ;
   rdfs:label "unit" ;
   rdfs:comment "The unit a numeric fact is measured in." ;
   rdfs:domain rs:Fact ; rdfs:range rs:Unit .
 
 rs:dimension a rdf:Property ;
+  rdfs:subPropertyOf rs:aspect ;
   rdfs:label "dimension" ;
   rdfs:comment "A dimension that qualifies a fact. A fact with none is the consolidated figure." ;
   rdfs:domain rs:Fact ; rdfs:range rs:Dimension .
