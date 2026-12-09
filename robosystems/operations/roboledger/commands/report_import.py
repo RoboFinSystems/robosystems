@@ -45,6 +45,7 @@ from robosystems.models.extensions import (
   Association,
   Element,
   Fact,
+  FactSet,
   LineItem,
   Report,
   Structure,
@@ -89,6 +90,10 @@ _TEXT_BLOCK_MEDIA_TYPE = "text/html"
 _STRUCTURE_BLOCK_TYPES = _STATEMENT_BLOCK_TYPES | {_DISCLOSURE_BLOCK_TYPE}
 
 
+# What the check calls a total that differs from its terms.
+FOOTING_CODES = frozenset({"does_not_foot", "members_do_not_sum", "does_not_balance"})
+
+
 class ReportImportRefusedError(Exception):
   """The file was not loaded. ``problems`` says why, one entry per reason."""
 
@@ -124,6 +129,13 @@ class ImportedReport:
   dry_run: bool = False
   # Reports this one replaced; their stored files go when this commits.
   replaced_report_ids: list[str] = field(default_factory=list)
+  # Totals that did not foot to their terms, where the caller asked for them
+  # to be recorded and not refused.
+  footing_differences: list[dict[str, Any]] = field(default_factory=list)
+  # The report's own totals, each checked against its terms by the rules
+  # engine: how many passed, failed or had nothing to check, and the failures.
+  totals_checked: dict[str, int] = field(default_factory=dict)
+  totals_failed: list[dict[str, Any]] = field(default_factory=list)
 
 
 def import_report(
@@ -138,6 +150,7 @@ def import_report(
   require_source: bool = False,
   check_breakdowns: bool = False,
   sum_member_axes: Collection[str] = (),
+  record_footing_differences: bool = False,
   dry_run: bool = False,
 ) -> ImportedReport:
   """Load one holon onto ``entity_id`` as an ``uploaded`` report.
@@ -148,7 +161,16 @@ def import_report(
 
   A second import for the same entity, period end and kind replaces the
   first. Raises ``ReportImportRefusedError`` with the reasons when the file
-  cannot be read or does not check, and writes nothing. ``dry_run`` checks
+  cannot be read or does not check, and writes nothing.
+  ``record_footing_differences`` loads a report whose only failures are totals
+  that do not foot, keeping each on the report: a filing as filed is its
+  filer's statement, and where its own arithmetic differs is a finding about
+  it, not a reason to hold none of it.
+
+  Every total the report states is then a rule on its section (a roll-up,
+  with the room its own rounding needs) and is evaluated, so a total that
+  does not foot is a failed verification result on the section it is in,
+  read the way an authored report's checks are. ``dry_run`` checks
   the file and says what would load, writing nothing. Does not commit.
   """
   model = _read(holon_text)
@@ -159,8 +181,14 @@ def import_report(
     dimensional=check_breakdowns,
     sum_members=list(sum_member_axes) or False,
   )
+  differences: list[dict[str, Any]] = []
   if not verdict.ok:
-    raise ReportImportRefusedError([p.to_dict() for p in verdict.problems])
+    problems = [p.to_dict() for p in verdict.problems]
+    if record_footing_differences:
+      differences = [p for p in problems if p.get("code") in FOOTING_CODES]
+      problems = [p for p in problems if p.get("code") not in FOOTING_CODES]
+    if problems:
+      raise ReportImportRefusedError(problems)
 
   # Locked for the import, so two for one company cannot both find nothing
   # to replace and leave the period with two reports.
@@ -218,6 +246,7 @@ def import_report(
       structure_count=len(sections.blocks),
       concepts_added=_unknown_qnames(session, _cited(sections, loadable, breakdowns)),
       dry_run=True,
+      footing_differences=differences,
       **checks,
     )
 
@@ -256,7 +285,7 @@ def import_report(
         "structure_ids": vocabulary.created,
         "entity_identifier": model.entity.identifier,
         "entity_scheme": model.entity.scheme,
-      }
+      },
     },
   )
   session.add(report)
@@ -288,9 +317,15 @@ def import_report(
     remove_unused_report_dimensions(session)
     remove_unused_concepts(session, created_by)
 
+  totals_checked, totals_failed = _check_totals(
+    session, sorted(set(vocabulary.structure_ids.values())), str(report.id), created_by
+  )
+
   _store(graph_id, report, holon_text)
   _settle_artifacts(session, graph_id, str(report.id), replaced.report_ids)
   return ImportedReport(
+    totals_checked=totals_checked,
+    totals_failed=totals_failed,
     report_id=str(report.id),
     entity_id=entity_id,
     period_end=period_end,
@@ -299,8 +334,190 @@ def import_report(
     structure_count=len(vocabulary.structure_ids),
     concepts_added=vocabulary.concepts_added,
     replaced_report_ids=replaced.report_ids,
+    footing_differences=differences,
     **checks,
   )
+
+
+def _check_totals(
+  session: Session, structure_ids: list[str], report_id: str, created_by: str
+) -> tuple[dict[str, int], list[dict[str, Any]]]:
+  """Make each total the report states a roll-up rule on its section and
+  evaluate it. Returns the results counted by status, and the failures.
+
+  One rule per total and per way of reaching it: a section can state a total
+  as its yearly amounts and again as a balance plus a difference, and each is
+  its own sum. A total gets room for rounding, half a unit at the precision
+  each of its facts states, since each was rounded on its own. A total with
+  a term the report gives only by breakdown is not checked, and says so. The
+  rules belong to the section and go when it does.
+  """
+  from robosystems.models.extensions import Rule, VerificationResult
+  from robosystems.operations.information_block.rules.engine import (
+    evaluate_rules_for_structure,
+  )
+
+  counts: dict[str, int] = {}
+  failed: list[dict[str, Any]] = []
+  for structure_id in structure_ids:
+    structure = session.get(Structure, structure_id)
+    if structure is None:
+      continue
+    fact_sets = (
+      session.execute(
+        select(FactSet).where(
+          FactSet.structure_id == structure_id, FactSet.report_id == report_id
+        )
+      )
+      .scalars()
+      .all()
+    )
+    if not fact_sets:
+      continue
+    own = [
+      r
+      for r in session.execute(
+        select(Rule).where(
+          Rule.target_structure_id == structure_id, Rule.rule_pattern == "RollUp"
+        )
+      ).scalars()
+      if isinstance(r.metadata_, dict) and r.metadata_.get("received")
+    ]
+    if not own:
+      own = _total_rules(session, structure, [str(s.id) for s in fact_sets], created_by)
+    if not own:
+      continue
+    own_ids = {str(r.id) for r in own}
+    for fact_set in fact_sets:
+      # Only the section's own rules: a library concept's rule is written for
+      # a ledger's precision, and would count a rounded total as broken.
+      results: list[VerificationResult] = evaluate_rules_for_structure(
+        session,
+        structure_id,
+        fact_set_id=str(fact_set.id),
+        created_by=created_by,
+        only_rule_ids=own_ids,
+      )
+      for result in results:
+        counts[result.status] = counts.get(result.status, 0) + 1
+        if result.status in ("fail", "error"):
+          detail = result.detail if isinstance(result.detail, dict) else {}
+          failed.append(
+            {
+              "section": structure.name,
+              "block_type": structure.block_type,
+              "total": detail.get("parent"),
+              "message": result.message,
+              "periods": [
+                p for p in detail.get("periods", []) if not p.get("passed", True)
+              ],
+            }
+          )
+  return counts, failed
+
+
+def _total_rules(
+  session: Session, structure: Structure, fact_set_ids: list[str], created_by: str
+) -> list[Any]:
+  """One roll-up rule per total of ``structure`` and per calculation group."""
+  from robosystems.models.extensions import Rule
+  from robosystems.operations.information_block.rules.expressions import (
+    build_rollup_expression,
+  )
+
+  arcs = (
+    session.execute(
+      select(Association)
+      .where(
+        Association.structure_id == structure.id,
+        Association.association_type == "calculation",
+      )
+      .order_by(Association.order_value.asc().nulls_last())
+    )
+    .scalars()
+    .all()
+  )
+  groups: dict[tuple[str, str], list[tuple[str, float]]] = {}
+  for arc in arcs:
+    if arc.from_element_id is None or arc.to_element_id is None:
+      continue
+    group = (arc.metadata_ or {}).get("calc_group") or ""
+    groups.setdefault((str(arc.from_element_id), str(group)), []).append(
+      (str(arc.to_element_id), float(arc.weight if arc.weight is not None else 1.0))
+    )
+  if not groups:
+    return []
+  wanted = {p for p, _ in groups} | {c for terms in groups.values() for c, _ in terms}
+  qname = {
+    str(i): q
+    for i, q in session.execute(
+      select(Element.id, Element.qname).where(Element.id.in_(wanted))
+    ).tuples()
+  }
+  # The unit each element is stated to, from its facts here: 10 ** -decimals.
+  unit: dict[str, float] = {}
+  for element_id, decimals in session.execute(
+    select(Fact.element_id, Fact.decimals).where(
+      Fact.fact_set_id.in_(fact_set_ids), Fact.element_id.in_(wanted)
+    )
+  ).tuples():
+    if decimals is not None and decimals.lstrip("-").isdigit():
+      unit[str(element_id)] = max(
+        unit.get(str(element_id), 0.0), 10.0 ** -int(decimals)
+      )
+  rules = []
+  for (parent, group), terms in groups.items():
+    names = ["Total", *(f"Term{i + 1}" for i in range(len(terms)))]
+    metadata: dict[str, Any] = {
+      "received": True,
+      "children": [c for c, _ in terms],
+      "skip_when_term_is_breakdown": True,
+    }
+    if group:
+      metadata["calc_group"] = group
+    if parent in unit:
+      metadata["tolerance"] = unit[parent] / 2 + sum(
+        unit.get(c, unit[parent]) / 2 for c, _ in terms
+      )
+      metadata["tolerance_basis"] = "rounding"
+    rule = Rule(
+      taxonomy_id=str(structure.taxonomy_id),
+      rule_category="FundamentalAccountingConceptRelation",
+      rule_pattern="RollUp",
+      rule_expression=build_rollup_expression(
+        names[0], [(names[i + 1], w) for i, (_, w) in enumerate(terms)]
+      ),
+      rule_message=(
+        f"{qname.get(parent) or parent} must equal the sum of its terms as the "
+        "report states them."
+      ),
+      rule_severity="error",
+      # The section's own rule, not one the taxonomy re-derives.
+      rule_origin="native",
+      target_kind="structure",
+      target_structure_id=str(structure.id),
+      rule_variables=[
+        {
+          "variable_name": names[0],
+          "variable_qname": qname.get(parent) or "",
+          "variable_element_id": parent,
+        },
+        *(
+          {
+            "variable_name": names[i + 1],
+            "variable_qname": qname.get(c) or "",
+            "variable_element_id": c,
+          }
+          for i, (c, _) in enumerate(terms)
+        ),
+      ],
+      metadata_=metadata,
+      created_by=created_by,
+    )
+    session.add(rule)
+    rules.append(rule)
+  session.flush()
+  return rules
 
 
 def receive_shared_report(
@@ -1085,7 +1302,7 @@ def _write_vocabulary(
   foreign = _foreign_qnames(
     session, set(known), {str(library.id), str(extension.id) if extension else ""}
   )
-  placed_here: list[tuple[str, str, Arc]] = []
+  placed_here: list[tuple[str, str, Arc, dict[str, str]]] = []
 
   structures: list[TaxonomyBlockStructureRequest] = []
   associations: list[TaxonomyBlockAssociationRequest] = []
@@ -1125,8 +1342,11 @@ def _write_vocabulary(
         if pair in linked:
           continue
         linked.add(pair)
+        # A section can state one total two ways, each in a network of its
+        # own; the network is kept, so each stays one sum.
+        group = {"calc_group": network.role_uri} if kind == "calculation" else {}
         if arc.from_qname in foreign or arc.to_qname in foreign:
-          placed_here.append((block.role_uri, kind, arc))
+          placed_here.append((block.role_uri, kind, arc, group))
           continue
         associations.append(
           TaxonomyBlockAssociationRequest(
@@ -1138,6 +1358,7 @@ def _write_vocabulary(
             order_value=arc.order,
             arcrole=arc.arcrole,
             weight=arc.weight if kind == "calculation" else None,
+            metadata=group,
           )
         )
 
@@ -1203,7 +1424,7 @@ def _write_vocabulary(
   structure_ids = {**reused, **created}
   if placed_here:
     element_ids = _element_ids(session, cited)
-    for role, kind, arc in placed_here:
+    for role, kind, arc, group in placed_here:
       session.add(
         Association(
           structure_id=structure_ids[role],
@@ -1213,6 +1434,7 @@ def _write_vocabulary(
           order_value=arc.order,
           arcrole=arc.arcrole,
           weight=arc.weight if kind == "calculation" else None,
+          metadata_=group,
           created_by=created_by,
         )
       )

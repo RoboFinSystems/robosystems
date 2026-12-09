@@ -5,6 +5,7 @@ per-pattern evaluator, and writes one ``VerificationResult`` per rule.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import date
 from typing import Any
 
@@ -253,12 +254,43 @@ def _rollup_parent_element_id(
   return element_id, qname
 
 
+def _load_breakdown_only(
+  session: Session, fact_set_id: str | None
+) -> dict[tuple[date | None, date | None], set[str]]:
+  """For a report's fact set: per period, the elements the report states by
+  breakdown (by class, by instrument, by segment).
+
+  A report can give a line that way and no figure for the whole. Its members
+  are not safely added here: they can overlap, or cut the line another way.
+  A total with such a term is not checked, and says so.
+  """
+  fact_set = session.get(FactSet, fact_set_id) if fact_set_id else None
+  if fact_set is None or not fact_set.report_id:
+    return {}
+  rows = session.execute(
+    select(Fact.element_id, Fact.period_start, Fact.period_end)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(
+      FactSet.report_id == fact_set.report_id,
+      FactSet.structure_id.is_(None),
+      Fact.fact_type == "Numeric",
+      Fact.value.is_not(None),
+    )
+    .distinct()
+  ).all()
+  out: dict[tuple[date | None, date | None], set[str]] = {}
+  for element_id, start, end in rows:
+    out.setdefault((start, end), set()).add(str(element_id))
+  return out
+
+
 def _evaluate_rollup_arc_derived(
   session: Session,
   rule: Rule,
   by_period: dict[tuple[date | None, date | None], tuple[dict[str, float], set[str]]],
   calculations: dict[str, list[tuple[str, float]]],
   cache: dict[str, str | None],
+  breakdown_only: dict[tuple[date | None, date | None], set[str]] | None = None,
 ) -> EvaluationOutcome | None:
   """Evaluate a RollUp against the parent's DIRECT children in the live calc DAG.
 
@@ -279,6 +311,15 @@ def _evaluate_rollup_arc_derived(
 
   parent_label = parent_qname.split(":")[-1] if parent_qname else parent_id
   children = calculations.get(parent_id, [])
+  metadata = rule.metadata_ if isinstance(rule.metadata_, dict) else {}
+  # A rule may name its own terms: a report can state one total two ways, and
+  # each way is a rule of its own.
+  named = metadata.get("children")
+  if named:
+    children = [(cid, weight) for cid, weight in children if cid in set(named)]
+  skip_breakdowns = bool(metadata.get("skip_when_term_is_breakdown")) and bool(
+    breakdown_only
+  )
   periods = [key for key, (_, present) in by_period.items() if parent_id in present]
   if not periods:
     return EvaluationOutcome(
@@ -290,23 +331,38 @@ def _evaluate_rollup_arc_derived(
   tolerance = rule_tolerance(rule)
 
   per_period: list[dict[str, Any]] = []
+  unknowable: list[str] = []
   for key in sorted(periods, key=lambda k: (k[1] is None, k[1] or date.min)):
     balances, present = by_period[key]
+    # A term the report gives only by breakdown: the total is not checked.
+    broken_down = (breakdown_only or {}).get(key, set()) if skip_breakdowns else set()
+    if any(cid not in present and cid in broken_down for cid, _ in children):
+      unknowable.append(str(key[1]) if key[1] is not None else "")
+      continue
     if not any(cid in present for cid, weight in children if weight > 0):
       continue
     children_sum = sum(balances.get(cid, 0.0) * w for cid, w in children)
     reported = balances.get(parent_id, 0.0)
     residual = reported - children_sum
-    per_period.append(
-      {
-        "period_end": str(key[1]) if key[1] is not None else None,
-        "reported": reported,
-        "children_sum": children_sum,
-        "residual": residual,
-        "passed": abs(residual) <= tolerance,
-      }
-    )
+    row: dict[str, Any] = {
+      "period_end": str(key[1]) if key[1] is not None else None,
+      "reported": reported,
+      "children_sum": children_sum,
+      "residual": residual,
+      "passed": abs(residual) <= tolerance,
+    }
+    per_period.append(row)
 
+  if not per_period and unknowable:
+    return EvaluationOutcome(
+      status="skipped",
+      message="not checked: a term is stated only by breakdown, with no figure for the whole",
+      detail={
+        "parent": parent_qname,
+        "source": "calc-dag",
+        "periods_not_checked": unknowable,
+      },
+    )
   if not per_period:
     return EvaluationOutcome(
       status="skipped",
@@ -342,10 +398,12 @@ def evaluate_rules_for_structure(
   created_by: str = "engine",
   global_calculations: dict[str, list[tuple[str, float]]] | None = None,
   entity_id: str | None = None,
+  only_rule_ids: Collection[str] | None = None,
 ) -> list[VerificationResult]:
   """Evaluate every rule scoped to ``structure_id`` (including element- and
   association-scoped ones) and persist one result per rule. Unpinned by
   ``fact_set_id``, facts bind from ``entity_id``'s sets when given.
+  ``only_rule_ids`` narrows the run to those rules.
 
   A per-rule failure writes ``status='error'`` rather than propagating.
   Flushes; the caller owns the commit.
@@ -375,6 +433,9 @@ def evaluate_rules_for_structure(
     association_ids=[a.id for a in associations],
   )
 
+  if only_rule_ids is not None:
+    wanted = {str(i) for i in only_rule_ids}
+    rule_lites = [r for r in rule_lites if str(r.id) in wanted]
   if not rule_lites:
     return []
 
@@ -418,6 +479,14 @@ def evaluate_rules_for_structure(
     by_period = _load_period_balances(
       session, structure_id, fact_set_id, period_start, period_end, entity_id
     )
+  breakdown_only = (
+    _load_breakdown_only(session, fact_set_id)
+    if any(
+      isinstance(r.metadata_, dict) and r.metadata_.get("skip_when_term_is_breakdown")
+      for r in rules
+    )
+    else None
+  )
 
   results: list[VerificationResult] = []
   for rule_lite in rule_lites:
@@ -431,7 +500,7 @@ def evaluate_rules_for_structure(
       outcome: EvaluationOutcome | None = None
       if rule.rule_pattern == "RollUp" and calculations:
         outcome = _evaluate_rollup_arc_derived(
-          session, rule, by_period, calculations, parent_id_cache
+          session, rule, by_period, calculations, parent_id_cache, breakdown_only
         )
       if outcome is None:
         if rule.rule_pattern == "SumEquals":
