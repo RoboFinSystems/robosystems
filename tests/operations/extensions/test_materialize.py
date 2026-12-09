@@ -250,6 +250,32 @@ class TestNonnumericFactStaging:
     # Static USD fallback keeps the legacy node for fact-less graphs.
     assert "'unit_usd'" in sql
 
+  def test_units_that_differ_only_in_case_make_one_node(self):
+    import re
+
+    import duckdb
+
+    # Two reports' own units can differ only in case. The identifier is
+    # lowered, so they are one node; two rows with one key fail the copy.
+    sql = re.sub(
+      r"postgres_scan\('[^']*', '[^']*', '(\w+)'\)",
+      r"\1",
+      _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)["Unit"],
+    )
+    db = duckdb.connect()
+    db.execute(
+      "CREATE TABLE fact_sets AS SELECT 'fs' AS id, NULL AS scenario_id, NULL AS retracted_at"
+    )
+    db.execute(
+      "CREATE TABLE facts AS SELECT * FROM (VALUES "
+      "('fs', 'Numeric', 'USD'), ('fs', 'Numeric', 'brand'), "
+      "('fs', 'Numeric', 'Brand'), ('fs', 'Nonnumeric', NULL)) "
+      "t(fact_set_id, fact_type, unit)"
+    )
+    db.execute(sql)
+    rows = db.execute("SELECT identifier, uri FROM Unit ORDER BY identifier").fetchall()
+    assert rows == [("unit_brand", "Brand"), ("unit_usd", "iso4217:USD")]
+
   def test_unit_measures_prefix_only_currencies_with_iso4217(self):
     import duckdb
 
