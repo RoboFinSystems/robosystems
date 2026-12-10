@@ -703,6 +703,23 @@ def test_a_check_allows_the_rounding_the_report_states_and_no_more(tenant):
   assert tie(dry_run=True, stated_in=1000)["ok"] is True
 
 
+def test_rounding_is_read_from_the_precision_the_values_state():
+  from types import SimpleNamespace
+
+  from robosystems.operations.roboinvestor.commands.standardize import _rounding
+
+  def stated(*decimals) -> float:
+    return _rounding([SimpleNamespace(decimals=d) for d in decimals])
+
+  assert stated("-6", "-6", "-3") == 1_000_000
+  assert stated("2", "2") == 0.01
+  # As many in thousands as in millions: the coarser, whatever the order.
+  assert stated("-3", "-6") == stated("-6", "-3") == 1_000_000
+  # A value that states no precision does not count; with none, the unit.
+  assert stated("INF", None, "-3") == 1000
+  assert stated("INF", None) == 1
+
+
 def test_a_line_on_two_statements_is_stored_once_and_its_total_computed_once(tenant):
   received = _received(tenant)
   taxonomy_id, _ = _framework(tenant, twice=True)

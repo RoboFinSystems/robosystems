@@ -327,7 +327,8 @@ def _weight(arc: Association) -> float:
 
 def _rounding(facts: Any) -> float:
   """The unit a report's values are rounded to (1000000 for millions), from
-  the precision most of them state; 1 where none says."""
+  the precision most of them state (the coarser, where two are as common);
+  1 where none says."""
   stated: Counter[int] = Counter()
   for fact in facts:
     try:
@@ -336,7 +337,8 @@ def _rounding(facts: Any) -> float:
       continue
   if not stated:
     return 1.0
-  return float(10 ** -stated.most_common(1)[0][0])
+  most = max(stated.values())
+  return float(10 ** -min(d for d, n in stated.items() if n == most))
 
 
 def _identities(taxonomy: Taxonomy) -> list[tuple[str, list[tuple[str, float]]]]:
