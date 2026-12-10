@@ -491,7 +491,14 @@ def adjust_report(
     session.get(Entity, entity_id, with_for_update=True)
   end = _period(session, report, body.period_end)
   reported = _reported(session, str(report.id), end)
-  view = _view(session, taxonomy, created_by, create=writes)
+  # Only a new or replaced adjustment can need a view made; accepting one
+  # needs the register it stands in.
+  view = _view(
+    session,
+    taxonomy,
+    created_by,
+    create=body.element is not None or body.supersedes is not None,
+  )
   register = _standing(session, view, entity_id, end, "custom") if view else None
   standing = {e["id"]: e for e in _active(register)}
 
@@ -638,15 +645,18 @@ def reapply_adjustments(session: Session, report_id: str) -> list[str]:
   if view is None:
     return []
   entity_id = str(report.entity_id)
-  registers = session.execute(
-    select(FactSet)
-    .where(
-      FactSet.scenario_id == view.id,
-      FactSet.factset_type == "custom",
-      FactSet.entity_id == entity_id,
-    )
-    .order_by(FactSet.period_end, FactSet.created_at)
-  ).scalars()
+  # Read whole first: the loop writes.
+  registers = list(
+    session.execute(
+      select(FactSet)
+      .where(
+        FactSet.scenario_id == view.id,
+        FactSet.factset_type == "custom",
+        FactSet.entity_id == entity_id,
+      )
+      .order_by(FactSet.period_end, FactSet.created_at)
+    ).scalars()
+  )
   warnings: list[str] = []
   for register in registers:
     end = register.period_end
