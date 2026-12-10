@@ -78,6 +78,12 @@ SUBGRAPH_TYPES = ("subgraph-of-ledger", "subgraph-of-generic")
 ALLOWED_MENTIONS = {
   # Says there is no such tool, so the model stops looking for one.
   ("list-period-drafts", "create-closing-entry"),
+  # One operation with one text serves ledger graphs and a fund's graph. The
+  # two tools named are the ledger's; on a fund's graph `standardize-report`
+  # computes a framework's metrics itself.
+  ("create-taxonomy-block", "compute-metrics"),
+  ("create-taxonomy-block", "create-information-block"),
+  ("update-taxonomy-block", "compute-metrics"),
 }
 
 # A reporting group, as `ledger_entities` returns it for a ledger graph.
@@ -223,6 +229,25 @@ class TestToolReferencesServed:
       if missing:
         stray[tool["name"]] = sorted(missing)
     assert stray == {}, f"{kind}: tool text names tools it does not serve: {stray}"
+
+  def test_a_funds_graph_serves_the_tools_that_define_a_framework(
+    self, all_flags_on, kind
+  ):
+    """They are RoboLedger operations that admit an investor graph
+    (`OperationSpec.also_extensions`), with the two reads beside them."""
+    if kind != "roboinvestor":
+      return
+    assert {
+      "create-taxonomy-block",
+      "update-taxonomy-block",
+      "delete-taxonomy-block",
+      "list-taxonomy-blocks",
+      "get-taxonomy-block",
+      "set-report-mapping",
+      "standardize-report",
+      "preview-report-mapping",
+      "review-report-mapping",
+    } <= _names(kind)
 
   def test_no_section_is_left_empty(self, all_flags_on, kind):
     """A section whose every line named an unserved tool is dropped whole."""

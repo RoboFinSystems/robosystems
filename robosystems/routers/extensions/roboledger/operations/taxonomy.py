@@ -99,6 +99,8 @@ _registrar = make_registrar(router, _OP_TAG)
 create_taxonomy_block_op = _registrar.register(
   OperationSpec(
     name="create-taxonomy-block",
+    # A fund standardizes the reports it receives into a framework of its own.
+    also_extensions=("roboinvestor",),
     summary="Create Taxonomy Block",
     description=(
       "Create a taxonomy block atomically: one envelope carrying the "
@@ -138,6 +140,8 @@ create_taxonomy_block_op = _registrar.register(
 update_taxonomy_block_op = _registrar.register(
   OperationSpec(
     name="update-taxonomy-block",
+    # A fund standardizes the reports it receives into a framework of its own.
+    also_extensions=("roboinvestor",),
     summary="Update Taxonomy Block",
     description=(
       "Incrementally mutate a taxonomy block via typed delta lists "
@@ -178,6 +182,8 @@ update_taxonomy_block_op = _registrar.register(
 delete_taxonomy_block_op = _registrar.register(
   OperationSpec(
     name="delete-taxonomy-block",
+    # A fund standardizes the reports it receives into a framework of its own.
+    also_extensions=("roboinvestor",),
     summary="Delete Taxonomy Block",
     description=(
       "Delete a taxonomy block and return a thin confirmation. "

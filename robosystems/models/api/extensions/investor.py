@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from robosystems.models.api.common import (  # noqa: F401  DeleteResult re-exported
   Cents,
@@ -1577,3 +1577,276 @@ class IngestReportResponse(BaseModel):
       "reported, the sum of its terms and the difference."
     ),
   )
+
+
+# ── Standardizing a received report into a framework ─────────────────────
+
+
+class MappingTerm(BaseModel):
+  """One as-reported line and the sign it enters at."""
+
+  element: str = Field(..., description="The as-reported element's qname.")
+  weight: float = Field(
+    default=1.0,
+    allow_inf_nan=False,
+    description="1 adds, -1 subtracts. Never 0.",
+  )
+
+  @field_validator("weight")
+  @classmethod
+  def _not_zero(cls, value: float) -> float:
+    if value == 0:
+      raise ValueError("A weight of 0 takes the line out; leave the term out.")
+    return value
+
+
+class MappingRemainder(BaseModel):
+  """A line taken as what a reported total leaves once the other lines under
+  the same framework total are taken out. A plug, and marked as one."""
+
+  reported: str = Field(..., description="The total the company reported, by qname.")
+  of: str = Field(..., description="The framework total it is the remainder of.")
+
+
+class MappingRule(BaseModel):
+  """How one framework line is filled for one company."""
+
+  target: str = Field(..., description="The framework line's qname.")
+  terms: list[MappingTerm] = Field(
+    default_factory=list,
+    description="The as-reported lines summed into it. Their sum is one fact.",
+  )
+  absent: Literal["none", "elsewhere"] | None = Field(
+    default=None,
+    description=(
+      "For a line with no terms: `none` when the company has none (it counts "
+      "as zero), `elsewhere` when the company states it somewhere not read "
+      "yet (everything that depends on it is not available)."
+    ),
+  )
+  remainder: MappingRemainder | None = Field(
+    default=None, description="Fill the line as a remainder of a reported total."
+  )
+  note: str | None = Field(
+    default=None, description="Why, where the rule is a judgement."
+  )
+
+
+class MappingTie(BaseModel):
+  """A total the framework computes that the company also reported: the two
+  must agree."""
+
+  target: str = Field(..., description="The framework element's qname.")
+  reported: list[MappingTerm] = Field(
+    ..., min_length=1, description="What the company reported for it."
+  )
+
+
+class SetReportMappingRequest(BaseModel):
+  """CQRS body for `POST /operations/set-report-mapping`."""
+
+  entity_id: str = Field(..., description="The company the mapping is for.")
+  target_taxonomy_id: str = Field(..., description="The framework it maps into.")
+  rules: list[MappingRule] = Field(..., min_length=1, max_length=2000)
+  ties: list[MappingTie] = Field(default_factory=list, max_length=500)
+  suggested_by: str | None = Field(
+    default=None, description="Who or what proposed the mapping."
+  )
+
+
+class ReportMappingResponse(BaseModel):
+  mapping_id: str = Field(..., description="Pass it to `standardize-report`.")
+  entity_id: str
+  target_taxonomy_id: str
+  version: int = Field(..., description="Counts up each time the mapping is set.")
+  status: str = Field(
+    ...,
+    description="Always `draft`: a new version is unreviewed until a person reviews it.",
+  )
+  rule_count: int
+  arc_count: int
+
+
+class StandardizeReportRequest(BaseModel):
+  """CQRS body for `POST /operations/standardize-report`."""
+
+  report_id: str = Field(..., description="The received report to standardize.")
+  mapping_id: str = Field(
+    ..., description="The company's mapping (see `set-report-mapping`)."
+  )
+  period_end: date | None = Field(
+    default=None, description="The period to standardize. Defaults to the report's own."
+  )
+  period_start: date | None = Field(
+    default=None,
+    description="Start of the period for flows. Defaults to the year the report states.",
+  )
+  unit: str | None = Field(
+    default=None, description="Currency code. Defaults to the report's own."
+  )
+  stated_in: float | None = Field(
+    default=None,
+    gt=0,
+    le=1e12,
+    allow_inf_nan=False,
+    description=(
+      "The unit the report rounds to (1000000 for millions). Defaults to the "
+      "precision most of the period's values state, and to 1 where none "
+      "says. A check allows half of it for each value summed."
+    ),
+  )
+  face_sections: list[str] = Field(
+    default_factory=list,
+    max_length=20,
+    description=(
+      "Names of the report's primary statements, for a report whose "
+      "sections do not say which they are."
+    ),
+  )
+  store_with_failures: bool = Field(
+    default=False, description="Store the result even when a check fails."
+  )
+  all_periods: bool = Field(
+    default=False,
+    description=(
+      "Also standardize each earlier period the report states, into the same "
+      "stored report, one column per period. An earlier period is kept when "
+      "the mapping fills at least one of the framework's statements whole; "
+      "its checks are returned and do not stop the report being stored."
+    ),
+  )
+  dry_run: bool = Field(default=False, description="Check and report, storing nothing.")
+
+
+class StandardizeReportResponse(BaseModel):
+  dry_run: bool
+  report_id: str | None = Field(
+    default=None, description="The standardized report, when one was stored."
+  )
+  source_report_id: str
+  entity_id: str
+  mapping_id: str
+  mapping_version: int
+  period_start: date | None
+  period_end: date
+  unit: str
+  lines: list[dict[str, Any]] = Field(
+    default_factory=list, description="Each framework line and total, with its value."
+  )
+  checks: list[dict[str, Any]] = Field(default_factory=list)
+  checks_held: int = 0
+  coverage: dict[str, int] = Field(
+    default_factory=dict,
+    description="The report's face values by how the mapping accounts for them.",
+  )
+  left: list[dict[str, Any]] = Field(
+    default_factory=list, description="Face values the mapping does not account for."
+  )
+  problems: list[str] = Field(default_factory=list)
+  warnings: list[str] = Field(
+    default_factory=list,
+    description=(
+      "Lines mapped or tied to that the received report itself does not "
+      "foot. The result is still stored; the weak point is named."
+    ),
+  )
+  metrics: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description=(
+      "The framework's metrics computed over the stored values for the "
+      "period. Empty on a dry run and when nothing was stored."
+    ),
+  )
+  metrics_skipped: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description="Metrics not computed, each with the inputs it lacks.",
+  )
+  periods: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description=(
+      "Each earlier period standardized with it (see `all_periods`): its "
+      "lines, checks, coverage, what the mapping leaves, problems and "
+      "warnings, and when stored its metrics. A check on a statement the "
+      "period does not state is left out."
+    ),
+  )
+  replaced_report_ids: list[str] = Field(default_factory=list)
+
+
+class PreviewReportMappingRequest(BaseModel):
+  """CQRS body for `POST /operations/preview-report-mapping`."""
+
+  mapping_id: str = Field(..., description="The mapping to read.")
+  report_id: str | None = Field(
+    default=None,
+    description=(
+      "A received report of the same company. With it, each line and each "
+      "reported term carries its value in every period the report states, "
+      "and the checks of a dry run are returned."
+    ),
+  )
+  period_end: date | None = Field(
+    default=None, description="The latest period to show. Defaults to the report's own."
+  )
+  period_start: date | None = Field(default=None)
+  unit: str | None = Field(default=None)
+  stated_in: float | None = Field(default=None, gt=0, le=1e12, allow_inf_nan=False)
+  face_sections: list[str] = Field(default_factory=list, max_length=50)
+
+
+class PreviewReportMappingResponse(BaseModel):
+  mapping_id: str
+  entity_id: str
+  target_taxonomy_id: str
+  version: int
+  status: str = Field(..., description="`draft` or `reviewed`.")
+  suggested_by: str | None = Field(
+    default=None, description="What drafted the mapping, when it said (e.g. `ai`)."
+  )
+  reviewed_by: str | None = None
+  reviewed_at: str | None = None
+  review_note: str | None = None
+  periods: list[str] = Field(
+    default_factory=list, description="The period ends shown, latest first."
+  )
+  rules: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description=(
+      "Each framework line and total in statement order: its value by "
+      "period; for a line, the reported terms that fill it, each with its "
+      "sign and its own value by period, and any note; for a total, what "
+      "the framework computes it from."
+    ),
+  )
+  ties: list[dict[str, Any]] = Field(default_factory=list)
+  checks: dict[str, list[dict[str, Any]]] = Field(
+    default_factory=dict, description="The checks of a dry run, by period end."
+  )
+  left: dict[str, list[dict[str, Any]]] = Field(
+    default_factory=dict,
+    description="Face values the mapping does not account for, by period end.",
+  )
+  problems: list[str] = Field(default_factory=list)
+
+
+class ReviewReportMappingRequest(BaseModel):
+  """CQRS body for `POST /operations/review-report-mapping`."""
+
+  mapping_id: str = Field(..., description="The mapping reviewed.")
+  status: Literal["reviewed", "draft"] = Field(
+    default="reviewed",
+    description="`reviewed` records the review; `draft` takes one back.",
+  )
+  note: str | None = Field(
+    default=None, max_length=4000, description="What the reviewer wants on record."
+  )
+
+
+class ReviewReportMappingResponse(BaseModel):
+  mapping_id: str
+  entity_id: str
+  version: int
+  status: str
+  reviewed_by: str | None = None
+  reviewed_at: str | None = None
+  review_note: str | None = None
