@@ -5,7 +5,13 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+  BaseModel,
+  ConfigDict,
+  Field,
+  field_validator,
+  model_validator,
+)
 
 from robosystems.models.api.common import (  # noqa: F401  DeleteResult re-exported
   Cents,
@@ -1771,6 +1777,207 @@ class StandardizeReportResponse(BaseModel):
     ),
   )
   replaced_report_ids: list[str] = Field(default_factory=list)
+
+
+class AdjustReportRequest(BaseModel):
+  """CQRS body for `POST /operations/adjust-report`."""
+
+  report_id: str = Field(..., description="The standardized report to adjust.")
+  period_end: date | None = Field(
+    default=None,
+    description=(
+      "The period the adjustment is on, for a report that states several. "
+      "Defaults to the report's own."
+    ),
+  )
+  element: str | None = Field(
+    default=None,
+    max_length=500,
+    description="The framework line the adjustment is on, by qname. Never a total.",
+  )
+  amount: float | None = Field(
+    default=None,
+    allow_inf_nan=False,
+    description=(
+      "What to add to the line, signed, in the unit and scale the "
+      "standardized report states the line in."
+    ),
+  )
+  reason: str | None = Field(
+    default=None, max_length=2000, description="Why, in the analyst's words."
+  )
+  category: str | None = Field(
+    default=None,
+    max_length=100,
+    description="The kind of adjustment, e.g. `impairment` or `restructuring`.",
+  )
+  supersedes: str | None = Field(
+    default=None,
+    max_length=100,
+    description=(
+      "An earlier adjustment on the same line that this one replaces. With "
+      "no `element`, the earlier one is withdrawn."
+    ),
+  )
+  suggested_by: str | None = Field(
+    default=None,
+    max_length=100,
+    description="What proposed the adjustment, when it is not the caller (e.g. `ai`).",
+  )
+  accept: str | None = Field(
+    default=None,
+    max_length=100,
+    description=(
+      "A standing adjustment the caller has read and accepts. Recorded on "
+      "it with who and when; the amounts do not change, and a first "
+      "acceptance is kept."
+    ),
+  )
+
+  @model_validator(mode="after")
+  def _whole(self) -> AdjustReportRequest:
+    if self.element is not None and (self.amount is None or not self.reason):
+      raise ValueError("An adjustment needs an `amount` and a `reason`.")
+    if self.element is None and self.amount is not None:
+      raise ValueError("An `amount` needs the `element` it is on.")
+    return self
+
+
+class AdjustReportResponse(BaseModel):
+  report_id: str
+  entity_id: str
+  period_end: date
+  scenario_id: str | None = Field(
+    default=None,
+    description=(
+      "The adjusted view: the slice the adjusted values and the metrics "
+      "computed over them are kept in. Null until the framework has an "
+      "adjustment."
+    ),
+  )
+  adjustment_id: str | None = Field(
+    default=None, description="The adjustment this call recorded, when it did."
+  )
+  adjustments: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description="Every adjustment recorded for the period, those replaced included.",
+  )
+  lines: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description=(
+      "Each line and total an adjustment moves: reported, adjustment and "
+      "adjusted, with the adjustments that move it and the weight each enters at."
+    ),
+  )
+  not_applied: list[str] = Field(
+    default_factory=list,
+    description=(
+      "Standing adjustments that move nothing: the report gives the line no "
+      "value for the period, or gives it for another window than the one "
+      "the adjustment was made on."
+    ),
+  )
+  metrics: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description=(
+      "Each of the framework's metrics computed over the adjusted view, "
+      "beside its reported value."
+    ),
+  )
+
+
+class DisposeCheckRequest(BaseModel):
+  """CQRS body for `POST /operations/dispose-check`."""
+
+  report_id: str = Field(..., description="The received report whose check fails.")
+  total: str | None = Field(
+    default=None, max_length=500, description="The total that does not foot, by qname."
+  )
+  calc_group: str | None = Field(
+    default=None,
+    max_length=200,
+    description="The calculation group, when the report states the total two ways.",
+  )
+  category: (
+    Literal[
+      "source_calculation",
+      "source_bases_mixed",
+      "rounding",
+      "reading_error",
+      "source_error",
+      "other",
+    ]
+    | None
+  ) = Field(
+    default=None,
+    description=(
+      "What the difference is: the source's own calculation does not match "
+      "the table it prints (a line left out, or one counted that is not "
+      "printed), or mixes two bases; rounding; an error in the reading; an "
+      "error in the source's number; or something else."
+    ),
+  )
+  reason: str | None = Field(
+    default=None,
+    max_length=4000,
+    description="What was found, in the reviewer's words.",
+  )
+  supersedes: str | None = Field(
+    default=None,
+    max_length=100,
+    description=(
+      "An earlier disposition on the same total that this one replaces. "
+      "With no `total`, the earlier one is withdrawn."
+    ),
+  )
+  suggested_by: str | None = Field(
+    default=None,
+    max_length=100,
+    description="What drafted the disposition, when it is not the caller (e.g. `ai`).",
+  )
+  accept: str | None = Field(
+    default=None,
+    max_length=100,
+    description=(
+      "A standing disposition the caller has read and accepts. Recorded on "
+      "it with who and when; a first acceptance is kept. One judged on a "
+      "difference the report no longer shows is replaced, not accepted."
+    ),
+  )
+
+  @model_validator(mode="after")
+  def _whole(self) -> DisposeCheckRequest:
+    if self.total is not None and not (self.category and self.reason):
+      raise ValueError("A disposition needs a `category` and a `reason`.")
+    return self
+
+
+class DisposeCheckResponse(BaseModel):
+  report_id: str
+  entity_id: str
+  disposition_id: str | None = Field(
+    default=None, description="The disposition this call recorded, when it did."
+  )
+  checks: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description=(
+      "Each failing check of the report: the total, its section, the "
+      "difference by period, the disposition standing on it, and whether "
+      "that was judged on the difference the report shows now (`holds`)."
+    ),
+  )
+  failing: int = 0
+  disposed: int = Field(
+    default=0, description="Failing checks with a disposition that holds."
+  )
+  accepted: int = Field(
+    default=0,
+    description="Failing checks whose holding disposition a person has accepted.",
+  )
+  dispositions: list[dict[str, Any]] = Field(
+    default_factory=list,
+    description="Every disposition recorded for the company, those replaced included.",
+  )
 
 
 class PreviewReportMappingRequest(BaseModel):
