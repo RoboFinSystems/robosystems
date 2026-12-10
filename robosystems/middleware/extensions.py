@@ -130,6 +130,8 @@ class OperationSpec:
   result_type: types the envelope's `result` in OpenAPI.
   also_extensions: other extensions whose graphs may call the operation,
     for one that is not about the registrar's own domain alone.
+  tag: the OpenAPI tag, where a registrar's operations are filed under more
+    than one; the registrar's own when unset.
   """
 
   name: str
@@ -149,6 +151,7 @@ class OperationSpec:
   result_type: type[BaseModel] | None = None
   # Extensions, beside the registrar's own, whose graphs may also call this.
   also_extensions: tuple[str, ...] = ()
+  tag: str | None = None
 
   @property
   def resolved_path(self) -> str:
@@ -315,7 +318,7 @@ class OperationRegistrar:
       operation_id=spec.openapi_operation_id,
       summary=spec.summary,
       description=spec.description,
-      tags=[self.tag],
+      tags=[spec.tag or self.tag],
       dependencies=[self.rate_limit_dep],
       responses={**OPERATION_ERROR_RESPONSES},
     )(metrics_wrapped)

@@ -140,7 +140,10 @@ from robosystems.operations.taxonomy_block.validators import (
 
 router = APIRouter()
 
-_OP_TAG = "RoboInvestor"
+# One tag per job, in the order a fund does them.
+_OP_TAG = "RoboInvestor: Portfolios"
+_REPORTS_TAG = "RoboInvestor: Received Reports"
+_STANDARDIZATION_TAG = "RoboInvestor: Standardization"
 _RATE_LIMIT = Depends(subscription_aware_rate_limit_dependency)
 
 
@@ -389,6 +392,7 @@ def _refusal(exc: ReportImportRefusedError) -> str:
 create_issuer_op = _registrar.register(
   OperationSpec(
     name="create-issuer",
+    tag=_REPORTS_TAG,
     summary="Create Issuer",
     description=(
       "Add a company the fund holds or follows that keeps its books "
@@ -408,6 +412,7 @@ create_issuer_op = _registrar.register(
 create_report_upload_op = _registrar.register(
   OperationSpec(
     name="create-report-upload",
+    tag=_REPORTS_TAG,
     summary="Create Report Upload",
     description=(
       "Start uploading a report file that is too large to pass as text: a "
@@ -430,6 +435,7 @@ create_report_upload_op = _registrar.register(
 ingest_report_op = _registrar.register(
   OperationSpec(
     name="ingest-report",
+    tag=_REPORTS_TAG,
     summary="Ingest Report",
     description=(
       "Load a report a company sent onto its entity. Give the report as "
@@ -476,6 +482,7 @@ ingest_report_op = _registrar.register(
 set_report_mapping_op = _registrar.register(
   OperationSpec(
     name="set-report-mapping",
+    tag=_STANDARDIZATION_TAG,
     summary="Set Report Mapping",
     description=(
       "Store how one company's reported lines map into a framework the fund "
@@ -500,6 +507,7 @@ set_report_mapping_op = _registrar.register(
 standardize_report_op = _registrar.register(
   OperationSpec(
     name="standardize-report",
+    tag=_STANDARDIZATION_TAG,
     summary="Standardize Report",
     description=(
       "Project a received report through its company's mapping into the "
@@ -532,6 +540,7 @@ standardize_report_op = _registrar.register(
 adjust_report_op = _registrar.register(
   OperationSpec(
     name="adjust-report",
+    tag=_STANDARDIZATION_TAG,
     summary="Adjust Report",
     description=(
       "Record an analyst's adjustment on one line of a standardized report: "
@@ -563,6 +572,7 @@ adjust_report_op = _registrar.register(
 dispose_check_op = _registrar.register(
   OperationSpec(
     name="dispose-check",
+    tag=_REPORTS_TAG,
     summary="Dispose Check",
     description=(
       "Record a judgement on a total a received report states that does not "
@@ -589,6 +599,7 @@ dispose_check_op = _registrar.register(
 preview_report_mapping_op = _registrar.register(
   OperationSpec(
     name="preview-report-mapping",
+    tag=_STANDARDIZATION_TAG,
     summary="Preview Report Mapping",
     description=(
       "Read a company's mapping as a reviewer needs it, storing nothing: "
@@ -614,6 +625,7 @@ preview_report_mapping_op = _registrar.register(
 review_report_mapping_op = _registrar.register(
   OperationSpec(
     name="review-report-mapping",
+    tag=_STANDARDIZATION_TAG,
     summary="Review Report Mapping",
     description=(
       "Record a person's review of a company's mapping: `reviewed`, with who "
