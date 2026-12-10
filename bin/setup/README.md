@@ -153,6 +153,7 @@ just bootstrap-oidc                      # Re-apply the deploy roles only (see b
 | `profile` | `robosystems-admin` (`robosystems-sso` until the profiles are split) | AWS SSO admin profile name |
 | `region` | `us-east-1` | AWS region |
 | `--oidc` | off | Only the OIDC stack and the three identity variables; nothing else is touched |
+| `--ecr` | off | Only the ECR repository; applies `ecr-lifecycle-policy.json` over a live policy that differs (`just bootstrap-ecr-lifecycle`) |
 | `--with-app-config` | off | On a re-run, also offer the Secrets Manager / GitHub-variables setup |
 
 **Re-running**: the script is built to be re-run against a live account without
@@ -564,6 +565,12 @@ just bootstrap-sso
 just setup-aws          # Secrets + SSM parameters
 just setup-gha          # GitHub Actions variables
 just setup-bedrock      # Local Bedrock development
+just bootstrap-ecr-lifecycle    # Re-apply the bundled ECR lifecycle policy
+
+# Application secret, one key at a time (robosystems/{env})
+just secret-keys prod                   # Key names only
+just secret-set prod STRIPE_SECRET_KEY  # Prompts for the value, hidden
+just secret-check prod                  # Keys still holding a placeholder
 
 # SSM Parameter Management
 just ssm-list prod features     # List feature flags
@@ -576,10 +583,8 @@ just generate-key       # Single 32-byte base64 key
 just generate-keys      # All required keys with descriptions
 
 # Verify setup
-gh variable list        # GitHub variables
-gh secret list          # GitHub secrets
-aws sts get-caller-identity  # AWS authentication
-aws secretsmanager list-secrets  # AWS secrets
+just setup-check        # AWS identity, GitHub variables and secrets, placeholder secrets
+just ses-check yourdomain.com   # SES verification, DKIM, production access
 ```
 
 ---
@@ -606,29 +611,17 @@ aws secretsmanager list-secrets  # AWS secrets
 ### Secret Conflicts
 
 ```bash
-# Check if secret exists
-aws secretsmanager describe-secret --secret-id robosystems/prod
-
-# View secret value
-aws secretsmanager get-secret-value --secret-id robosystems/prod \
-  --query SecretString --output text | jq .
-
-# Update specific value
-aws secretsmanager put-secret-value --secret-id robosystems/prod \
-  --secret-string '$(cat updated-secrets.json)'
+just secret-keys prod             # Does the secret exist, and which keys does it hold
+just secret-set prod KEY_NAME     # Change one key; the rest are kept
+just secret-rollback prod         # Restore the previous version
 ```
 
 ### Variable Conflicts
 
 ```bash
-# List all variables
-gh variable list
-
-# Delete a variable
-gh variable delete VARIABLE_NAME
-
-# Update a variable
-gh variable set VARIABLE_NAME --body "new_value"
+just gha-list                     # Repository variables (just gha-list-org for the org's)
+just gha-delete VARIABLE_NAME
+just gha-set VARIABLE_NAME new_value
 ```
 
 ---
