@@ -1187,25 +1187,29 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
   # Where a fact was read. A fact someone read from a document carries a
   # source link in its provenance: the document's address, then a fragment
   # naming the page and the box around the printed value
-  # (`report.pdf#page=9&box=0.79,0.57,0.83,0.58`). A filed report's facts name
-  # the filing by its hash, which is not a place, and get no edge.
+  # (`report.pdf#page=9&box=0.79,0.57,0.83,0.58`). A link is an address with
+  # `://`, or anything with a page fragment; other notes (`Reclass:Q3`, a
+  # filing named by its hash) are not places and get no edge. A document is
+  # its address without the query string, so a signed link neither splits one
+  # document into many nor puts its signature in the graph.
   read_facts = f"""(
     SELECT f.id, json_extract_string(CAST(f.provenance AS VARCHAR), '$.basis_note') AS locator
     FROM {actual_facts} f
     WHERE f.provenance IS NOT NULL
       AND regexp_matches(
         json_extract_string(CAST(f.provenance AS VARCHAR), '$.basis_note'),
-        '^[A-Za-z][A-Za-z0-9+.-]*:[^ ]+$|^[^ #]+#(.*&)?page=[0-9]+'
+        '^[A-Za-z][A-Za-z0-9+.-]*://[^ ]+$|^[^ #]+#(.*&)?page=[0-9]+'
       )
   )"""
-  document_id = "'doc_' || md5(regexp_extract(locator, '^[^#]+'))"
+  document_uri = "regexp_extract(locator, '^[^#?]+')"
+  document_id = f"'doc_' || md5({document_uri})"
   box = "string_split(regexp_extract(locator, '[#&]box=([0-9.,eE+-]+)', 1), ',')"
 
   tables["SourceDocument"] = f"""
     CREATE OR REPLACE TABLE SourceDocument AS
     SELECT DISTINCT
       {document_id}                   AS identifier,
-      regexp_extract(locator, '^[^#]+') AS uri
+      {document_uri}                  AS uri
     FROM {read_facts}
   """
 

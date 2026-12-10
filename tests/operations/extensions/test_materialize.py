@@ -291,7 +291,9 @@ class TestNonnumericFactStaging:
     )
     read = {"basis_note": "https://example.com/r.pdf#page=9&box=0.1,0.2,0.3,0.4"}
     unplaced = {"basis_note": "https://example.com/r.pdf"}
+    signed = {"basis_note": "https://example.com/r.pdf?X-Sig=abc&Expires=9#page=2"}
     filed = {"basis_note": "report=r1 sha256=0a1b"}
+    noted = {"basis_note": "Reclass:Q3"}
     summed = {
       "computation": "report-mapping",
       "source_fact_ids": ["read", "unplaced", "gone"],
@@ -304,7 +306,9 @@ class TestNonnumericFactStaging:
       [
         ("read", "fs", json.dumps(read)),
         ("unplaced", "fs", json.dumps(unplaced)),
+        ("signed", "fs", json.dumps(signed)),
         ("filed", "fs", json.dumps(filed)),
+        ("noted", "fs", json.dumps(noted)),
         ("plain", "fs", None),
         ("summed", "fs", json.dumps(summed)),
         ("ratio", "fs", json.dumps(ratio)),
@@ -317,7 +321,8 @@ class TestNonnumericFactStaging:
         re.sub(r"postgres_scan\('[^']*', '[^']*', '(\w+)'\)", r"\1", tables[name])
       )
 
-    # One node for the document, however many facts were read from it.
+    # One node for the document, however many facts were read from it and
+    # whatever a link's query string carried.
     documents = db.execute("SELECT identifier, uri FROM SourceDocument").fetchall()
     assert [uri for _, uri in documents] == ["https://example.com/r.pdf"]
 
@@ -326,6 +331,7 @@ class TestNonnumericFactStaging:
     ).fetchall()
     assert placed == [
       ("read", documents[0][0], 9, 0.1, 0.2, 0.3, 0.4),
+      ("signed", documents[0][0], 2, None, None, None, None),
       ("unplaced", documents[0][0], None, None, None, None, None),
     ]
 

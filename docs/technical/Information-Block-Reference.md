@@ -114,7 +114,7 @@ A ledger or investor graph carries where a fact came from as edges, so a query c
 | `FACT_DERIVED_FROM_FACT` | `Fact` to `Fact` | `weight`, `computation`, `formula` | Each id in a fact's `source_fact_ids`, where that fact is also in the graph. `weight` comes from `source_weights` and is null for a formula's input |
 | `FACT_READ_FROM_DOCUMENT` | `Fact` to `SourceDocument` | `page`, `x0`, `y0`, `x1`, `y1`, `locator` | A fact whose `basis_note` is a link. A fragment such as `#page=9&box=0.79,0.57,0.83,0.58` gives the page, counted from 1, and the box around the printed value as fractions of the page from its top-left corner; both are null when the link names no place |
 
-`SourceDocument` (`identifier`, `uri`) is one node per document, whatever the number of facts read from it. Facts in a forecast scenario's sets are not in the graph, so they have no edges.
+`SourceDocument` (`identifier`, `uri`) is one node per document, whatever the number of facts read from it. `uri` is the link without its fragment or query string, and a `basis_note` counts as a link when it is an address with `://` or carries a page fragment. Facts in a forecast scenario's sets are not in the graph, so they have no edges.
 
 ## Information Model Vocabulary
 
