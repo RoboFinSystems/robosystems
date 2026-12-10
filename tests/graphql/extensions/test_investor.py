@@ -596,6 +596,64 @@ class TestStandardizationReads:
     assert check["differences"] == {"2026-12-31": 10.0}
     assert check["disposition"]["category"] == "rounding"
 
+  def test_a_report_on_no_company_here_reads_as_null(self) -> None:
+    result, _ = self._run(
+      'query { checkDispositions(reportId: "rpt_shared") { failing } }',
+      "get_check_dispositions",
+      None,
+    )
+    assert result.errors is None, result.errors
+    assert result.data["checkDispositions"] is None
+
+  def test_a_mapping_lists_the_reports_standardized_with_it(self) -> None:
+    from robosystems.models.api.extensions.investor import ReportMappingListResponse
+
+    listed = ReportMappingListResponse.model_validate(
+      {
+        "mappings": [
+          {
+            "mapping_id": "str_1",
+            "entity_id": "ent_1",
+            "target_taxonomy_id": "tax_1",
+            "version": 3,
+            "status": "reviewed",
+            "rule_count": 4,
+            "standardized_reports": [
+              {
+                "report_id": "rpt_s",
+                "source_report_id": "rpt_r",
+                "period_end": "2026-12-31",
+                "mapping_version": 3,
+              }
+            ],
+          }
+        ]
+      }
+    )
+    result, _ = self._run(
+      """
+      query {
+        reportMappings {
+          mappings {
+            mappingId
+            standardizedReports { reportId sourceReportId periodEnd mappingVersion }
+          }
+        }
+      }
+      """,
+      "list_report_mappings",
+      listed,
+    )
+    assert result.errors is None, result.errors
+    assert result.data["reportMappings"]["mappings"][0]["standardizedReports"] == [
+      {
+        "reportId": "rpt_s",
+        "sourceReportId": "rpt_r",
+        "periodEnd": "2026-12-31",
+        "mappingVersion": 3,
+      }
+    ]
+
   def test_a_report_that_cannot_be_read_is_the_callers_error_not_a_missing_module(
     self,
   ) -> None:

@@ -31,9 +31,16 @@ from robosystems.models.api.extensions.investor import (
   StandardizationCheck,
   StandardizationRecord,
   StandardizationRecordPeriod,
+  StandardizedReportRef,
   UnaccountedValue,
 )
-from robosystems.models.extensions import Report, Structure, Taxonomy
+from robosystems.models.extensions import (
+  Association,
+  Element,
+  Report,
+  Structure,
+  Taxonomy,
+)
 from robosystems.models.extensions.entity import Entity
 from robosystems.operations.roboinvestor.commands.adjust import adjust_report
 from robosystems.operations.roboinvestor.commands.dispositions import dispose_check
@@ -55,6 +62,47 @@ def _mappings(session: Session) -> list[Structure]:
   return [s for s in rows if (s.metadata_ or {}).get("kind") == MAPPING_KIND]
 
 
+def _metric_count(session: Session, block: Structure) -> int:
+  """The metrics a metric block lists: the lines of its presentation that are
+  not headings."""
+  return len(
+    set(
+      session.execute(
+        select(Element.id)
+        .join(Association, Association.to_element_id == Element.id)
+        .where(
+          Association.structure_id == block.id,
+          Association.association_type == "presentation",
+          Element.is_abstract.is_(False),
+        )
+      ).scalars()
+    )
+  )
+
+
+def _standardized_by_mapping(
+  session: Session,
+) -> dict[str, list[StandardizedReportRef]]:
+  """Each mapping's stored standardized reports, newest period first."""
+  out: dict[str, list[StandardizedReportRef]] = {}
+  for report in session.execute(select(Report)).scalars():
+    made = (report.metadata_ or {}).get("standardization")
+    if not isinstance(made, dict) or not made.get("mapping_id"):
+      continue
+    version = made.get("mapping_version")
+    out.setdefault(str(made["mapping_id"]), []).append(
+      StandardizedReportRef(
+        report_id=str(report.id),
+        source_report_id=made.get("source_report_id"),
+        period_end=report.period_end,
+        mapping_version=int(version) if version is not None else None,
+      )
+    )
+  for refs in out.values():
+    refs.sort(key=lambda r: (r.period_end or date.min, r.report_id), reverse=True)
+  return out
+
+
 def list_frameworks(session: Session) -> FrameworkListResponse:
   """The graph's own frameworks: custom taxonomies with a statement."""
   mapped: dict[str, int] = {}
@@ -69,11 +117,15 @@ def list_frameworks(session: Session) -> FrameworkListResponse:
     target = _target(session, taxonomy)
     if not target.statements:
       continue
-    metric_blocks = session.execute(
-      select(Structure)
-      .where(Structure.taxonomy_id == taxonomy.id, Structure.block_type == "metric")
-      .order_by(Structure.created_at, Structure.id)
-    ).scalars()
+    metric_blocks = (
+      session.execute(
+        select(Structure)
+        .where(Structure.taxonomy_id == taxonomy.id, Structure.block_type == "metric")
+        .order_by(Structure.created_at, Structure.id)
+      )
+      .scalars()
+      .all()
+    )
     out.append(
       FrameworkSummary(
         id=str(taxonomy.id),
@@ -93,7 +145,7 @@ def list_frameworks(session: Session) -> FrameworkListResponse:
             id=str(block.id),
             name=str(block.name),
             block_type="metric",
-            element_count=0,
+            element_count=_metric_count(session, block),
           )
           for block in metric_blocks
         ],
@@ -116,6 +168,7 @@ def list_report_mappings(
     str(entity.id): str(entity.name)
     for entity in session.execute(select(Entity)).scalars()
   }
+  standardized = _standardized_by_mapping(session)
   out: list[ReportMappingSummary] = []
   for mapping in _mappings(session):
     if entity_id is not None and str(mapping.entity_id) != entity_id:
@@ -135,6 +188,7 @@ def list_report_mappings(
         reviewed_by=meta.get("reviewed_by"),
         reviewed_at=meta.get("reviewed_at"),
         rule_count=len(rules) if isinstance(rules, dict) else 0,
+        standardized_reports=standardized.get(str(mapping.id), []),
       )
     )
   out.sort(key=lambda m: (m.entity_name or "", m.mapping_id))
@@ -223,9 +277,14 @@ def get_adjusted_report(
 
 def get_check_dispositions(
   session: Session, report_id: str, read_by: str
-) -> DisposeCheckResponse:
+) -> DisposeCheckResponse | None:
   """A received report's failing totals with what stands on each. Writes
-  nothing. Raises ``DispositionError`` for a report that is not here."""
+  nothing. None for a report that is on no company here, such as one shared in
+  from another graph: no total of it is checked. Raises ``DispositionError``
+  for a report that is not here."""
+  report = session.get(Report, report_id)
+  if report is not None and not report.entity_id:
+    return None
   return dispose_check(session, DisposeCheckRequest(report_id=report_id), read_by)
 
 
