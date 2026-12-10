@@ -4,7 +4,7 @@ description: Private-company portfolios, reports shared from RoboLedger or loade
 order: 0
 ---
 
-RoboInvestor: equity research on public companies, your fund's positions with their terms, and your portfolio companies' reports, shared from RoboLedger or read from the PDF or spreadsheet they send. It is the holder's view of a company: what you own, in whom, and the statements they send you. Today it covers private-company portfolios, reports shared from a RoboLedger graph or loaded from a file a company sent, the SEC filings of public companies, and research written from those filings.
+RoboInvestor: equity research on public companies, your fund's positions with their terms, and your portfolio companies' reports, shared from RoboLedger or read from the PDF or spreadsheet they send. It is the holder's view of a company: what you own, in whom, and the statements they send you. Today it covers private-company portfolios, reports shared from a RoboLedger graph or loaded from a file a company sent, those reports put into a framework of your own so companies compare line for line, the SEC filings of public companies, and research written from those filings.
 
 Sign up at [roboinvestor.ai](https://roboinvestor.ai/register). One account covers RoboSystems, RoboLedger and RoboInvestor. Creating a graph, your password, API keys and billing live in your RoboSystems account at [robosystems.ai](https://robosystems.ai). The SEC filings subscription can also be bought here, under **Repositories**.
 
@@ -13,7 +13,8 @@ Sign up at [roboinvestor.ai](https://roboinvestor.ai/register). One account cove
 1. [Track private-company holdings](your-portfolio.md): portfolios, securities and positions, and a link back to the issuer when you have one.
 2. [Reports shared with you](reports-you-receive.md): a portfolio company sends statements from RoboLedger. You get the report, never their ledger.
 3. [Load a report from a PDF or a spreadsheet](reports-from-a-file.md): a company that isn't on RoboLedger sends a board package, and your AI assistant reads it into your graph.
-4. [Public companies and SEC filings](research-and-sec-filings.md): the research lane, and the SEC filings graph your AI assistant can read.
+4. [Compare companies in your own framework](your-own-framework.md): put each company's report into statement lines and ratios you define, adjust it, and trace any number back to its source.
+5. [Public companies and SEC filings](research-and-sec-filings.md): the research lane, and the SEC filings graph your AI assistant can read.
 
 ## Connect an AI client
 
@@ -27,4 +28,4 @@ Step-by-step setup is in the [RoboSystems guides](https://robosystems.ai/docs/gu
 
 ## Building on RoboInvestor
 
-RoboInvestor runs on the open-source RoboSystems platform. The technical documentation is at [robosystems.ai/docs/technical](https://robosystems.ai/docs/technical), and the command surface for portfolios and securities is in [RoboInvestor operations](https://robosystems.ai/docs/technical/roboinvestor-operations).
+RoboInvestor runs on the open-source RoboSystems platform. The technical documentation is at [robosystems.ai/docs/technical](https://robosystems.ai/docs/technical), and the command surface for portfolios, received reports and standardization is in [RoboInvestor operations](https://robosystems.ai/docs/technical/roboinvestor-operations).

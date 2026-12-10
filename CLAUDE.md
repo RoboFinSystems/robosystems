@@ -263,8 +263,8 @@ robosystems/
 │   │   ├── reports/              # fact_grid, guard_rails
 │   │   └── schedules/            # ScheduleService
 │   ├── roboinvestor/
-│   │   ├── reads/                # portfolios, securities, positions, holdings
-│   │   └── commands/             # portfolios, securities, positions
+│   │   ├── reads/                # portfolios, securities, positions, holdings; standardization (frameworks, mappings, adjusted view, dispositions)
+│   │   └── commands/             # portfolios, securities, positions; received reports (ingest, upload, sources); standardize, adjust, dispose
 │   ├── graph/                    # Graph services (credit, creation, subscription, deprovision)
 │   ├── extensions/               # OLTP→OLAP materialization (materialize.py, loader.py, staleness.py)
 │   ├── operators/                # AI Operator operations (Claude/MCP executors — distinct from REA Agent counterparty model)

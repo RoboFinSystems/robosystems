@@ -29,7 +29,9 @@ A second load for the same company, period and kind of report replaces the first
 
 Budget and forecast columns are not loaded yet. Neither are columns that only restate other columns, such as a variance or a percentage change.
 
-One report holds up to 3,000 values and 750 concepts, a concept being one named line. A monthly package is a few hundred values, so the limit leaves room for a full annual report with its comparative years. A larger one is refused before anything is saved.
+One report read out of a file holds up to 3,000 values and 750 concepts, a concept being one named line. A monthly package is a few hundred values, so the limit leaves room for a full annual report with its comparative years. A larger one is refused before anything is saved.
+
+A listed company's annual or quarterly report needs no file at all: ask your assistant for it by ticker and it is loaded from the published SEC filing, whole, with the company's own lines. See [Compare companies in your own framework](your-own-framework.md).
 
 ## What you should check
 
