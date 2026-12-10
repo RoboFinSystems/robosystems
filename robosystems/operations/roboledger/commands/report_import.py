@@ -248,12 +248,17 @@ def import_report(
       kind=kind,
       fact_count=sum(1 for f in loadable if f.period_id in dated) + len(breakdowns),
       structure_count=len(sections.blocks),
-      concepts_added=_unknown_qnames(session, _cited(sections, loadable, breakdowns)),
+      concepts_added=_unknown_qnames(
+        session, _cited(model, sections, loadable, breakdowns)
+      ),
       dry_run=True,
       footing_differences=differences,
       **checks,
     )
 
+  # Taken before the report this one replaces is removed: removing it also
+  # writes the vocabulary.
+  _lock_vocabulary(session)
   replaced = _delete_previous(session, entity_id, period_end, kind)
   vocabulary = _write_vocabulary(
     session,
@@ -440,10 +445,17 @@ def _total_rules(
   for arc in arcs:
     if arc.from_element_id is None or arc.to_element_id is None:
       continue
-    group = (arc.metadata_ or {}).get("calc_group") or ""
-    groups.setdefault((str(arc.from_element_id), str(group)), []).append(
-      (str(arc.to_element_id), float(arc.weight if arc.weight is not None else 1.0))
+    held = arc.metadata_ or {}
+    weight = float(arc.weight if arc.weight is not None else 1.0)
+    # A term two ways share is one arc that names both, with its weight in each.
+    shared = held.get("calc_groups")
+    in_groups = (
+      shared if isinstance(shared, dict) else {held.get("calc_group") or "": weight}
     )
+    for group, group_weight in in_groups.items():
+      groups.setdefault((str(arc.from_element_id), str(group)), []).append(
+        (str(arc.to_element_id), float(group_weight))
+      )
   if not groups:
     return []
   wanted = {p for p, _ in groups} | {c for terms in groups.values() for c, _ in terms}
@@ -641,6 +653,8 @@ def delete_received_reports(
 
   if not report_ids:
     return
+  # A delete drops sections and concepts from the vocabulary a load adds to.
+  _lock_vocabulary(session)
   reports = (
     session.execute(select(Report).where(Report.id.in_(report_ids))).scalars().all()
   )
@@ -1169,6 +1183,23 @@ def remove_unused_concepts(session: Session, removed_by: str) -> list[str]:
   return qnames
 
 
+_VOCABULARY_LOCK = "/received-reports-vocabulary"
+
+
+def _lock_vocabulary(session: Session) -> None:
+  """One load at a time writes the graph's received-reports vocabulary.
+
+  Every load adds concepts and sections to the one vocabulary, whatever
+  company it is for, so two at once collide on a concept both bring, and two
+  first loads each make a vocabulary. Held to the end of the transaction;
+  a load for another company waits its turn.
+  """
+  session.execute(
+    text("SELECT pg_advisory_xact_lock(hashtext(current_schema() || :what))"),
+    {"what": _VOCABULARY_LOCK},
+  )
+
+
 def _received_taxonomy(session: Session) -> Taxonomy | None:
   for taxonomy in session.execute(
     select(Taxonomy).where(
@@ -1199,13 +1230,33 @@ def _library_taxonomy(session: Session) -> Taxonomy:
   return library
 
 
-def _arcs(block: InformationBlock) -> list[tuple[str, Network]]:
-  return [("presentation", n) for n in block.presentation] + [
-    ("calculation", n) for n in block.calculation
+def _arcs(
+  block: InformationBlock, model: XbrlModel, sections: _Sections
+) -> list[tuple[str, Network]]:
+  """The section's networks: what it presents, and every way it adds up.
+
+  A second way of reaching a total that the rows name as a group is written
+  in a role beneath the section's own, with no presentation, so it is no
+  section by itself; it is read here with the section it belongs to.
+  """
+  own = {b.role_uri for b in sections.blocks}
+  beneath = f"{block.role_uri}/"
+  grouped = [
+    n
+    for n in model.networks
+    if n.kind == "calculation"
+    and n.role_uri.startswith(beneath)
+    and n.role_uri not in own
   ]
+  return (
+    [("presentation", n) for n in block.presentation]
+    + [("calculation", n) for n in block.calculation]
+    + [("calculation", n) for n in grouped]
+  )
 
 
 def _cited(
+  model: XbrlModel,
   sections: _Sections,
   loadable: list[XbrlFact],
   breakdowns: list[XbrlFact] | None = None,
@@ -1220,7 +1271,7 @@ def _cited(
       if qualifier.member_qname:
         cited.add(qualifier.member_qname)
   for block in sections.blocks:
-    for _, network in _arcs(block):
+    for _, network in _arcs(block, model, sections):
       for arc in network.arcs:
         cited.update((arc.from_qname, arc.to_qname))
   return cited
@@ -1327,8 +1378,10 @@ def _write_vocabulary(
 ) -> _Vocabulary:
   """Put the report's concepts and the sections this graph lacks into the
   graph's received-reports extension."""
+  _lock_vocabulary(session)
   library = _library_taxonomy(session)
   cited = _cited(
+    model,
     sections,
     [f for f in loadable if not f.dims],
     [f for f in loadable if f.dims],
@@ -1389,16 +1442,30 @@ def _write_vocabulary(
     )
     # A line shown twice under one parent (a balance at the start and at the
     # end of a roll-forward) is one association here: the pair is unique.
+    networks = _arcs(block, model, sections)
+    # A section can state one total two ways, each in a network of its own,
+    # and the two can share a term. The pair is stored once, so it keeps
+    # every network it is a term in, with its weight there: each way stays
+    # one whole sum.
+    ways: dict[tuple[str, str], dict[str, float]] = {}
+    for kind, network in networks:
+      if kind == "calculation":
+        for arc in network.arcs:
+          ways.setdefault((arc.from_qname, arc.to_qname), {}).setdefault(
+            network.role_uri, float(arc.weight if arc.weight is not None else 1.0)
+          )
     linked: set[tuple[str, str, str]] = set()
-    for kind, network in _arcs(block):
+    for kind, network in networks:
       for arc in network.arcs:
         pair = (kind, arc.from_qname, arc.to_qname)
         if pair in linked:
           continue
         linked.add(pair)
-        # A section can state one total two ways, each in a network of its
-        # own; the network is kept, so each stays one sum.
-        group = {"calc_group": network.role_uri} if kind == "calculation" else {}
+        group: dict[str, Any] = {}
+        if kind == "calculation":
+          group = {"calc_group": network.role_uri}
+          if len(ways[(arc.from_qname, arc.to_qname)]) > 1:
+            group["calc_groups"] = ways[(arc.from_qname, arc.to_qname)]
         if arc.from_qname in foreign or arc.to_qname in foreign:
           placed_here.append((block.role_uri, kind, arc, group))
           continue
@@ -1638,7 +1705,7 @@ def _fact_row(
       value=fact.numeric_value,
       fact_type="Numeric",
       decimals=fact.decimals,
-      unit=(unit or "").rpartition(":")[2] or "USD",
+      unit=_stored_unit(unit, _is_monetary(concept)),
     )
   content_type = fact.content_type
   if content_type is None and concept.item_type == _TEXT_BLOCK_ITEM:
@@ -1649,6 +1716,18 @@ def _fact_row(
     fact_type="Nonnumeric",
     content_type=content_type,
   )
+
+
+def _stored_unit(measure: str | None, monetary: bool) -> str:
+  """A fact's unit as the facts table keeps it: the measure without its
+  prefix (``iso4217:USD`` is ``USD``), and a divided measure kept whole
+  (``iso4217:USD/xbrli:shares`` is ``USD/shares``: an amount per share is not
+  a count of shares). A value with no unit is ``USD`` only for a monetary
+  concept; any other is ``pure``."""
+  parts = [part.rpartition(":")[2] for part in (measure or "").split("/")]
+  if all(parts):
+    return "/".join(parts)
+  return "USD" if monetary else "pure"
 
 
 def _store(graph_id: str, report: Report, holon_text: str) -> None:

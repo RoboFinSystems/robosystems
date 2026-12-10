@@ -1463,3 +1463,226 @@ def test_a_report_lands_only_on_sections_it_brought_or_the_library_arranges(tena
   delete_report(session, first.report_id, "usr_1")
   session.flush()
   assert _values(session, second.report_id)["co:Total"] == 1000
+
+
+def test_an_amount_per_share_keeps_its_divided_unit(tenant):
+  """A filing states earnings per share in dollars per share. Stored as
+  ``shares`` it reads as a count of shares, on the same unit as one."""
+  from robosystems.operations.roboledger.commands.report_import import _stored_unit
+
+  assert _stored_unit("iso4217:USD/xbrli:shares", False) == "USD/shares"
+  assert _stored_unit("iso4217:EUR", True) == "EUR"
+  assert _stored_unit("xbrli:shares", False) == "shares"
+  assert (_stored_unit(None, True), _stored_unit(None, False)) == ("USD", "pure")
+
+  session = tenant["session"]
+  holon = to_holon(
+    build_report(
+      ReportRows(
+        report_id="per-share",
+        entity=EntityRow(identifier="acme", name="Acme Co"),
+        reporting_style="authored-package",
+        period_end=OCT,
+        form="per-share",
+        namespaces={"co": "https://example.com/co"},
+        concepts=[
+          ConceptRow(qname="co:Head", label="Per share", abstract=True),
+          ConceptRow(
+            qname="co:EarningsPerShare",
+            label="Earnings per share",
+            kind="decimal",
+            period_type="duration",
+          ),
+          ConceptRow(
+            qname="co:SharesOutstanding",
+            label="Shares outstanding",
+            kind="shares",
+            period_type="instant",
+          ),
+        ],
+        sections=[
+          SectionRow(
+            name="Per share",
+            head="co:Head",
+            lines=[
+              LineRow(concept="co:EarningsPerShare"),
+              LineRow(concept="co:SharesOutstanding"),
+            ],
+          )
+        ],
+        facts=[
+          FactRow(
+            concept="co:EarningsPerShare",
+            value=3.44,
+            start=OCT_1,
+            end=OCT,
+            unit="pure",
+            decimals=2,
+          ),
+          FactRow(
+            concept="co:SharesOutstanding",
+            value=1200,
+            end=OCT,
+            unit="shares",
+            decimals=0,
+          ),
+        ],
+      )
+    )
+  )
+  # The row builder writes no divided unit; a filing's own holon states one.
+  assert holon.count('"measure": "xbrli:pure"') == 1
+  holon = holon.replace(
+    '"measure": "xbrli:pure"', '"measure": "iso4217:USD/xbrli:shares"'
+  )
+
+  loaded = import_report(
+    session, GRAPH, holon_text=holon, entity_id=ISSUER, created_by="usr_1"
+  )
+
+  units = dict(
+    session.execute(
+      select(Element.qname, Fact.unit)
+      .join(Fact, Fact.element_id == Element.id)
+      .join(FactSet, FactSet.id == Fact.fact_set_id)
+      .where(FactSet.report_id == loaded.report_id)
+    ).all()
+  )
+  assert units == {
+    "co:EarningsPerShare": "USD/shares",
+    "co:SharesOutstanding": "shares",
+  }
+
+
+def _two_ways(third: float) -> str:
+  """A total stated as A + B, and again, as a named group, as A + C: the two
+  ways share the term A."""
+  values = {"co:Total": 100, "co:A": 60, "co:B": 40, "co:C": third}
+  return to_holon(
+    build_report(
+      ReportRows(
+        report_id="two-ways",
+        entity=EntityRow(identifier="acme", name="Acme Co"),
+        reporting_style="authored-package",
+        period_end=OCT,
+        form="two-ways",
+        namespaces={"co": "https://example.com/co"},
+        concepts=[
+          ConceptRow(qname=q, label=q.split(":")[1], period_type="instant")
+          for q in values
+        ]
+        + [ConceptRow(qname="co:Head", label="Head", abstract=True)],
+        sections=[
+          SectionRow(
+            name="Two ways",
+            head="co:Head",
+            lines=[
+              LineRow(concept="co:A", parent="co:Total", weight=1),
+              LineRow(concept="co:B", parent="co:Total", weight=1),
+              LineRow(concept="co:Total"),
+              LineRow(concept="co:C"),
+            ],
+            sums=[
+              SumRow(total="co:Total", term="co:A", group="another way"),
+              SumRow(total="co:Total", term="co:C", group="another way"),
+            ],
+          )
+        ],
+        facts=[
+          FactRow(concept=q, value=v, end=OCT, unit="USD", decimals=0)
+          for q, v in values.items()
+        ],
+      )
+    )
+  )
+
+
+def _received_rules(session) -> list[list[str]]:
+  from robosystems.models.extensions import Rule
+
+  return sorted(
+    sorted(v["variable_qname"] for v in rule.rule_variables)
+    for rule in session.execute(select(Rule)).scalars()
+    if (rule.metadata_ or {}).get("received")
+  )
+
+
+def test_two_ways_that_share_a_term_are_each_a_whole_sum(tenant):
+  """Each way of reaching a total is its own rule with all of its terms,
+  the shared one included, and a total that foots both ways passes twice."""
+  session = tenant["session"]
+
+  loaded = import_report(
+    session, GRAPH, holon_text=_two_ways(40), entity_id=ISSUER, created_by="usr_1"
+  )
+
+  assert _received_rules(session) == [
+    ["co:A", "co:B", "co:Total"],
+    ["co:A", "co:C", "co:Total"],
+  ]
+  assert (loaded.totals_checked, loaded.totals_failed) == ({"pass": 2}, [])
+
+
+def test_a_second_way_that_does_not_foot_is_a_failed_total_not_a_pass(tenant):
+  session = tenant["session"]
+
+  loaded = import_report(
+    session,
+    GRAPH,
+    holon_text=_two_ways(30),
+    entity_id=ISSUER,
+    created_by="usr_1",
+    record_footing_differences=True,
+  )
+
+  assert loaded.totals_checked == {"pass": 1, "fail": 1}
+  (failed,) = loaded.totals_failed
+  assert failed["total"] == "co:Total"
+
+
+def test_one_load_at_a_time_writes_the_received_vocabulary(tenant):
+  """A load holds the graph's vocabulary until it commits, so a load for
+  another company waits instead of colliding on a concept both bring, and
+  two first loads cannot each make a vocabulary."""
+  from robosystems.operations.roboledger.commands.report_import import (
+    _VOCABULARY_LOCK,
+  )
+
+  session = tenant["session"]
+  free = text("SELECT pg_try_advisory_xact_lock(hashtext(current_schema() || :what))")
+
+  import_report(
+    session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+
+  with extensions_session(GRAPH) as other:
+    assert other.execute(free, {"what": _VOCABULARY_LOCK}).scalar() is False
+  session.commit()
+  with extensions_session(GRAPH) as other:
+    assert other.execute(free, {"what": _VOCABULARY_LOCK}).scalar() is True
+
+
+def test_deleting_a_received_report_takes_its_turn_on_the_vocabulary(tenant):
+  """A delete drops what a report brought from the vocabulary a load adds
+  to, so it waits for a load and a load waits for it."""
+  from robosystems.operations.roboledger.commands.report_import import (
+    _VOCABULARY_LOCK,
+    delete_received_reports,
+  )
+
+  session = tenant["session"]
+  free = text("SELECT pg_try_advisory_xact_lock(hashtext(current_schema() || :what))")
+  loaded = import_report(
+    session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+  session.commit()
+
+  # The step every delete of a received report goes through; it does not
+  # commit, so the lock is still held when it returns.
+  delete_received_reports(session, [loaded.report_id], "usr_1")
+
+  with extensions_session(GRAPH) as other:
+    assert other.execute(free, {"what": _VOCABULARY_LOCK}).scalar() is False
+  session.commit()
+  with extensions_session(GRAPH) as other:
+    assert other.execute(free, {"what": _VOCABULARY_LOCK}).scalar() is True
