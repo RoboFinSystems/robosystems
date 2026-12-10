@@ -904,6 +904,38 @@ def test_closing_over_a_schedule_difference_is_the_reconciliation_override(prepa
   assert gate.schedule_mismatch_count == 1
 
 
+def test_a_schedule_difference_has_a_way_through_of_its_own(prepaid):
+  """A balance that predates its schedules is closed over by its own flag,
+  which leaves every reconciliation the close waits on required."""
+  session, accounts, _ = prepaid
+  entry(session, date(2026, 8, 12), accounts["prepaid"], accounts["cash"], 60_000)
+  _open_august(session)
+
+  gate = _gate(session, allow_schedule_mismatches=True)
+
+  assert "schedule_mismatches" not in gate.blockers
+  # Still named, so the close's audit note records what it closed over.
+  assert gate.schedule_mismatch_count == 1 and gate.schedule_mismatch_sample
+
+
+def test_the_schedule_flag_lifts_no_reconciliation(prepaid):
+  session, accounts, _ = prepaid
+  _open_august(session)
+  _refresh(session)
+  entry(session, date(2026, 8, 12), accounts["prepaid"], accounts["cash"], 60_000)
+  session.commit()
+  (rec,) = _refresh(session).reconciliations
+  assert (rec.status, rec.required_for_close) == ("unreconciled", True)
+
+  gate = _gate(session, allow_schedule_mismatches=True)
+
+  assert "unreconciled_accounts" in gate.blockers
+  assert (
+    "unreconciled_accounts"
+    not in _gate(session, allow_unreconciled_accounts=True).blockers
+  )
+
+
 def test_a_difference_found_on_first_contact_still_holds_the_close(prepaid):
   """A refresh that meets a difference records a block the close does not
   wait on. Nobody decided that, so the close's own comparison still holds

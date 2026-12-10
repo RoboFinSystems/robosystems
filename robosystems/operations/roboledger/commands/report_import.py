@@ -76,6 +76,8 @@ RECEIVED_ELEMENT_SOURCE = "linked"
 RECEIVED_TAXONOMY_NAME = "Received Reports"
 RECEIVED_TAXONOMY_KEY = "received_reports"
 MAX_HOLON_BYTES = 25 * 1024 * 1024
+# The author the library seed writes on every row it owns.
+LIBRARY_SEEDER = "library-seeder"
 HOLON_MEDIA_TYPE = "application/ld+json"
 
 _STATEMENT_BLOCK_TYPES = frozenset(
@@ -1281,14 +1283,34 @@ def _is_text_block(model: XbrlModel, facts: list[XbrlFact]) -> bool:
 def _existing_structures(session: Session, blocks: list[InformationBlock]) -> set[str]:
   """The producer's structures this graph already holds. A library structure
   has the same id in every graph, so a report published from one arrives on
-  the statement the library arranges."""
+  the statement the library arranges.
+
+  Only a statement the library seeded that arranges lines and adds nothing up
+  is reused. A section another report brought is that report's, and goes when
+  it does; a structure that holds the library's own calculation is not a
+  place a report's totals are written.
+  """
   ids = sorted({b.structure_id for b in blocks if b.structure_id})
   if not ids:
     return set()
+  adds_up = (
+    select(Association.id)
+    .where(
+      Association.structure_id == Structure.id,
+      Association.association_type == "calculation",
+    )
+    .exists()
+  )
   return {
     str(sid)
     for sid in session.execute(
-      select(Structure.id).where(Structure.id.in_(ids))
+      select(Structure.id)
+      .join(Taxonomy, Taxonomy.id == Structure.taxonomy_id)
+      .where(
+        Structure.id.in_(ids),
+        Taxonomy.created_by == LIBRARY_SEEDER,
+        ~adds_up,
+      )
     ).scalars()
   }
 
@@ -1395,7 +1417,10 @@ def _write_vocabulary(
         )
 
   if extension is None:
-    taxonomy_id = reporting_extension.create(
+    # The graph's first received report. The extension is made empty and the
+    # report goes in the way every later one does: what a report brings is
+    # bounded as a report, not by the limits on a taxonomy authored whole.
+    created_id = reporting_extension.create(
       session,
       CreateTaxonomyBlockRequest(
         name=RECEIVED_TAXONOMY_NAME,
@@ -1404,33 +1429,32 @@ def _write_vocabulary(
         description=(
           "Concepts and sections of reports received from outside this graph."
         ),
-        elements=elements,
-        structures=structures,
-        associations=associations,
         metadata={RECEIVED_TAXONOMY_KEY: True},
       ),
       created_by,
     )
-  else:
-    live = set(
-      session.execute(
-        select(Structure.id).where(
-          Structure.taxonomy_id == extension.id,
-          Structure.id.in_(remove_structure_ids),
-        )
-      ).scalars()
-    )
-    taxonomy_id = reporting_extension.update(
-      session,
-      UpdateTaxonomyBlockRequest(
-        taxonomy_id=str(extension.id),
-        elements_to_add=elements,
-        structures_to_add=structures,
-        structures_to_remove=sorted(str(s) for s in live),
-        associations_to_add=associations,
-      ),
-      created_by,
-    )
+    session.flush()
+    extension = session.get(Taxonomy, created_id)
+    assert extension is not None
+  live = set(
+    session.execute(
+      select(Structure.id).where(
+        Structure.taxonomy_id == extension.id,
+        Structure.id.in_(remove_structure_ids),
+      )
+    ).scalars()
+  )
+  taxonomy_id = reporting_extension.update(
+    session,
+    UpdateTaxonomyBlockRequest(
+      taxonomy_id=str(extension.id),
+      elements_to_add=elements,
+      structures_to_add=structures,
+      structures_to_remove=sorted(str(s) for s in live),
+      associations_to_add=associations,
+    ),
+    created_by,
+  )
   session.flush()
   if new_qnames:
     # A received concept is not an account of this graph: ``linked`` keeps it

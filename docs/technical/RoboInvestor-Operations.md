@@ -225,7 +225,7 @@ Pass the returned `id` as `entity_id` to `create-security` and to `ingest-report
 - `tavi`: the text of a `.tavi.json` file.
 - `report`: the report as rows, read from the PDF or the workbook. Each value carries its concept, its period, its unit and the page or cell it was read from.
 
-Give exactly one of the three; none, or more than one, is HTTP 422. A report sent as rows takes at most 3,000 values, 750 declared concepts, 50 sections and 500 lines in a section, and a Tavi model is held to the same 3,000 values and 750 concepts; a `holon` or `tavi` text may be up to 25 MB. A monthly package is a few hundred values, so the limits leave room for a full annual report. A report past a limit is refused with HTTP 422 and nothing is loaded.
+Give exactly one of the three; none, or more than one, is HTTP 422. A report sent as rows takes at most 3,000 values, 750 declared concepts, 50 sections and 500 lines in a section, with 5,000 lines and sum rows in all, and a Tavi model is held to the same 3,000 values and 750 concepts and to 5,000 relationships; a `holon` or `tavi` text may be up to 25 MB. A monthly package is a few hundred values, so the limits leave room for a full annual report. A report past a limit is refused with HTTP 422 and nothing is loaded.
 
 For a balance sheet or an income statement, rows are values only. Name the section with its `block_type` and leave out `lines`:
 
@@ -398,7 +398,7 @@ A reported line feeds one framework line only, and a framework line takes one ru
 - A framework line is the signed sum of the reported values mapped to it. A total is computed from the framework's own calculation.
 - Checks run before anything is stored: no reported line is counted inside another the framework adds to it (read from the report's own calculation tree), the identities hold, each tie agrees, and every value on the face of the report is mapped, tied, part of a mapped line, or listed in `left`.
 - A check allows the rounding the report states: half a unit, at the precision most of the period's values carry, for each value summed. `stated_in` overrides it (1000000 for millions).
-- A framework statement counts as stated for a period when at least half of its mapped lines have a reported value. In a statement the period does not state, a line with no value is not available, never zero.
+- A framework statement counts as stated for a period when at least half of its mapped lines have a reported value. In a statement the period does not state, a line is not available unless every one of its terms has a value: never zero, and never the sum of the part stated elsewhere.
 
 A result that fails a check or has `problems` is returned and not stored, unless `store_with_failures` is set; `dry_run` never stores. What is stored is a second report on the company, in the framework's names, replacing an earlier one for the same period. With `all_periods`, each earlier period the report states is standardized into the same stored report, one column per period, when the mapping fills at least one statement whole; its checks are returned in `periods` and do not stop the report being stored.
 
@@ -412,7 +412,7 @@ MATCH (m:Fact)-[:FACT_HAS_ELEMENT]->(:Element {qname: 'fw:NetDebtToEBITDA'}),
 RETURN DISTINCT d.uri, r.page, r.x0, r.y0, r.x1, r.y1, f.numeric_value
 ```
 
-**Limits today.** A mapping is per company and framework, not per report. Only monetary values in the report's main currency are projected; a mapped line stated in another unit is a `problem`. One standardized report is kept per company, framework and period end: standardizing a second report that ends the same day replaces the first. A report standardized again for fewer periods takes the dropped period's metrics with it. A framework a report has been standardized into cannot be deleted until that report is; one with mappings only is deleted with them. The reads are `frameworks`, `reportMappings`, `reportMapping` and `standardization` (see [Reading Data Back With GraphQL](#reading-data-back-with-graphql)).
+**Limits today.** A mapping is per company and framework, not per report. Only monetary values in the report's main currency are projected; a mapped line stated in another unit is a `problem`. One standardized report is kept per company, framework and period end: standardizing a second report that ends the same day replaces the first. A report standardized again for fewer periods takes the dropped period's metrics with it. A framework a report has been standardized into cannot be deleted until that report is; one with mappings only is deleted with them. A standardized report is not rebuilt when the report it was made from is loaded again or deleted: `ingest-report` names it in `stale_standardized_report_ids`, and `standardization` reads `sourceMissing: true` until the report is standardized again. The reads are `frameworks`, `reportMappings`, `reportMapping` and `standardization` (see [Reading Data Back With GraphQL](#reading-data-back-with-graphql)).
 
 ## Adjusting a Standardized Report
 
@@ -467,13 +467,13 @@ The investor query fields are:
 | `holdings` | `portfolioId` (required) | holdings list |
 | `portfolioBlock` | `portfolioId` (required) | the assembled Portfolio Block molecule |
 | `frameworks` | none | the graph's own frameworks: statements, metric blocks, line and total counts, companies mapped |
-| `reportMappings` | `entityId`, `taxonomyId` | each company's mapping, with version and review state, without its rules |
+| `reportMappings` | `entityId`, `taxonomyId` | each company's mapping, with version and review state, without its rules; `standardizedReports` names the stored reports made with it, newest period first |
 | `reportMapping` | `mappingId` (required), `reportId`, `faceSections` | one mapping as a reviewer reads it; with a report, values by period and `byPeriod` checks of a dry run |
 | `standardization` | `reportId` (required) | how a standardized report was made: source, mapping and version, framework, checks, coverage; null for any other report |
 | `adjustedReport` | `reportId` (required), `periodEnd` | a period's adjustments, the lines and totals they move, each metric reported and adjusted |
-| `checkDispositions` | `reportId` (required) | a received report's failing totals with the disposition standing on each |
+| `checkDispositions` | `reportId` (required) | a received report's failing totals with the disposition standing on each; null for a report on no company in this graph, such as one shared in |
 
-The last three return exactly what `preview-report-mapping`, `adjust-report` and `dispose-check` return when given nothing to record: each read calls the same function, so a read and its operation cannot disagree, and none of them writes. A value that is a map by period end (`values`, `differences`) or a count by state (`coverage`) comes back as a JSON object. A standardized report's own lines and metrics read through `reportPackage` and `informationBlock`, like any report's.
+The last three return exactly what `preview-report-mapping`, `adjust-report` and `dispose-check` return when given nothing to record: each read calls the same function, so a read and its operation cannot disagree, and none of them writes. A value that is a map by period end (`values`, `differences`) or a count by state (`coverage`) comes back as a JSON object. A standardized report's own lines and metrics read through `reportPackage` and `informationBlock`, like any report's. To list a framework's standardized reports, read `reportMappings(taxonomyId: ...)` and take each mapping's `standardizedReports`: a standardized report is otherwise listed among the company's reports like one loaded from a file.
 
 ```bash
 curl -X POST "https://api.robosystems.ai/extensions/$GRAPH_ID/graphql" \

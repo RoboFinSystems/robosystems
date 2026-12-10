@@ -46,15 +46,15 @@ stop profile="robosystems":
 teardown profile="robosystems":
     docker compose -f compose.yaml --profile {{profile}} down
 
-# Refresh the images this checkout names (pull a published tag again, or rebuild a local build) and recreate what changed; a pinned deployment moves releases with `just upgrade-to`
+# Pull or rebuild this checkout's images and recreate what changed
 upgrade profile="robosystems" scope="":
     @bin/tools/upgrade.sh {{profile}} {{scope}}
 
-# Move a deployment on published images to a release tag (or `latest`, resolved to the newest one): checkout at the tag, pin the image, upgrade, wait for the version (flags: --dry-run, --migrate-engine to carry the graphs across a storage-format change)
+# Move a published-image deployment to a release tag or `latest` (--dry-run, --migrate-engine)
 upgrade-to tag *flags:
     @bin/tools/upgrade-to.sh {{tag}} {{flags}}
 
-# A graph-engine migration made by `just upgrade-to <tag> --migrate-engine`: status, or cleanup (delete the original databases once the new release has been used)
+# Status or cleanup of a graph-engine migration made by `upgrade-to --migrate-engine`
 engine-migration verb="status":
     @bin/tools/migrate-engine.sh {{verb}}
 
@@ -299,7 +299,7 @@ create-release version="patch" deploy="staging":
 deploy environment="prod" ref="":
     @bin/tools/deploy.sh {{environment}} {{ref}}
 
-# RoboSystems Serve: the platform on one EC2 instance in your own AWS account: launch, status, upgrade, logs, restart, reboot, snapshot, set, tunnel, shell (no arguments lists them)
+# RoboSystems Serve: the platform on one EC2 instance in your AWS account (no arguments lists the verbs)
 [positional-arguments]
 serve *args="":
     @bin/tools/serve.sh "$@"
@@ -315,15 +315,15 @@ bootstrap profile="" region="us-east-1":
 bootstrap-oidc profile="" region="us-east-1":
     @bin/setup/bootstrap.sh --oidc "{{profile}}" "{{region}}"
 
-# Install or update the daily SSO permission sets and split the CLI profiles — previews the change set, asks before applying
+# Install or update the daily SSO permission sets and split the CLI profiles
 bootstrap-sso profile="" region="us-east-1":
     @bin/setup/bootstrap-sso.sh "{{profile}}" "{{region}}"
 
-# AWS setup (Secrets Manager + SSM Parameter Store)
+# Seed Secrets Manager and SSM Parameter Store (never overwrites an existing secret)
 setup-aws:
     @bin/setup/aws.sh
 
-# GitHub Repository setup
+# Set the GitHub variables the workflows use (re-asserts values already set)
 setup-gha:
     @bin/setup/gha.sh
 
@@ -331,14 +331,21 @@ setup-gha:
 setup-bedrock *args:
     @bin/setup/bedrock.sh {{ args }}
 
-# Reconcile the ECR image lifecycle policy from bin/setup/ecr-lifecycle-policy.json
-bootstrap-ecr-lifecycle repo="robosystems" region="us-east-1":
-    @echo "Applying ECR lifecycle policy to {{repo}} ({{region}})..."
-    @aws ecr put-lifecycle-policy \
-        --repository-name "{{repo}}" \
-        --region "{{region}}" \
-        --lifecycle-policy-text "file://bin/setup/ecr-lifecycle-policy.json" \
-        --query 'repositoryName' --output text
+# Apply the bundled ECR lifecycle policy, replacing a live policy that differs
+bootstrap-ecr-lifecycle profile="" region="us-east-1":
+    @bin/setup/bootstrap.sh --ecr "{{profile}}" "{{region}}"
+
+# Report what a deployment still needs: GitHub variables and secrets, placeholder secrets
+setup-check:
+    @bin/setup/check.sh setup
+
+# Check a domain's SES verification, DKIM records and production access
+ses-check domain region="us-east-1":
+    @bin/setup/check.sh ses "{{domain}}" "{{region}}"
+
+# Send an SES verification email so a sandboxed account can deliver to that address
+ses-verify-email email region="us-east-1":
+    @aws sesv2 create-email-identity --email-identity "{{email}}" --region "{{region}}" --query IdentityType --output text
 
 # Generate a secure random key for a single secret
 generate-key:
@@ -375,6 +382,33 @@ bastion-stop environment="prod" *args="":
     @bin/tools/bastion.sh {{environment}} stop {{args}}
 
 
+## AWS Secrets Manager ##
+
+# List the keys in an environment's application secret (names only)
+secret-keys env:
+    @bin/tools/secrets.sh keys "{{env}}"
+
+# Print one key's value from an environment's application secret
+secret-get env key:
+    @bin/tools/secrets.sh get "{{env}}" "{{key}}"
+
+# Set one key in an environment's application secret (prompts for the value, hidden)
+secret-set env key:
+    @bin/tools/secrets.sh set "{{env}}" "{{key}}"
+
+# Remove one key from an environment's application secret
+secret-unset env key:
+    @bin/tools/secrets.sh unset "{{env}}" "{{key}}"
+
+# List the keys still holding a placeholder from setup-aws
+secret-check env:
+    @bin/tools/secrets.sh check "{{env}}"
+
+# Restore an environment's application secret to its previous version
+secret-rollback env:
+    @bin/tools/secrets.sh rollback "{{env}}"
+
+
 ## AWS SSM Parameter Store ##
 
 # List SSM parameters by category (features, tuning)
@@ -408,7 +442,7 @@ ssm-delete env path:
     @echo "Deleted /robosystems/{{env}}/{{path}}"
 
 
-## GitHub Actions Variables ##
+## GitHub Actions Variables & Secrets ##
 
 # List all GitHub repository variables (optionally filter by pattern)
 gha-list filter="":
@@ -431,6 +465,15 @@ gha-delete name:
 # List GitHub organization variables (optionally filter by pattern)
 gha-list-org filter="":
     @gh variable list --org $(gh repo view --json owner -q .owner.login) {{ if filter != "" { "| grep -i " + filter } else { "" } }}
+
+# List GitHub Actions secrets at repository and organization level
+gha-secret-list:
+    @echo "Repository:" && gh secret list
+    @echo "Organization:" && (gh secret list --org $(gh repo view --json owner -q .owner.login) 2>/dev/null || echo "  none readable")
+
+# Set a GitHub Actions repository secret (prompts for the value)
+gha-secret-set name:
+    @gh secret set {{name}}
 
 
 ## Admin CLI ##
@@ -628,8 +671,7 @@ sec-health verbose="" json="" api_url="http://localhost:8001":
 docs-build out=".local/docs":
     uv run --no-project python robosystems/scripts/publish_docs.py --technical docs/technical --product docs/product --out {{out}}
 
-# Needs a case-sensitive disk (rs:Element and rs:element are two files); on macOS's default volume it stops with an error
-# Build the public vocabulary catalog (the rs: terms and framework concepts) the way the Publish Docs workflow's vocabulary job does
+# Build the public vocabulary catalog as the Publish Docs workflow does (needs a case-sensitive disk)
 vocabulary-build out=".local/vocabulary":
     uv run --no-project --with "rdflib>=7.0.0,<8.0" python robosystems/scripts/publish_vocabulary.py --frameworks frameworks --out {{out}}
 

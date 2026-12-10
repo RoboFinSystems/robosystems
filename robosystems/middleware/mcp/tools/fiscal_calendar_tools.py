@@ -609,6 +609,9 @@ class ClosePeriodTool:
   closing although a reconciliation the close waits on is not reconciled
   for the period, or an account differs from its schedules.
   refresh-reconciliations reports what does not tie.
+- allow_schedule_mismatches (optional): lifts the schedule gate only,
+  closing although an account differs from its schedules (a balance that
+  predates them, say). Every reconciliation is still required.
 - allow_unexplained_residuals (optional): on the consolidation entity, lifts
   the group close's residual gate; each difference stays in the
   consolidated statements and is named in the audit note.
@@ -658,7 +661,8 @@ The receipt:
 - a reconciliation the close waits on is not reconciled for the period, or
   was never compared for it (lifted by allow_unreconciled_accounts)
 - an account a schedule carries a balance on differs at the period end
-  from what its schedules say (lifted by allow_unreconciled_accounts)
+  from what its schedules say (lifted by allow_schedule_mismatches alone,
+  or by allow_unreconciled_accounts with the reconciliation gates)
 - bank lines a sync held out of an earlier closed month, undecided (lifted
   by allow_held_bank_lines)
 - on the consolidation entity, the group close: every entity the month
@@ -732,6 +736,16 @@ The receipt:
               "override is recorded in the close audit note."
             ),
           },
+          "allow_schedule_mismatches": {
+            "type": "boolean",
+            "description": (
+              "Override the schedule gate only (default false). Closes "
+              "although an account's ledger balance differs from what its "
+              "schedules say; every reconciliation the close waits on is "
+              "still required. Each difference is recorded in the close "
+              "audit note."
+            ),
+          },
           "allow_held_bank_lines": {
             "type": "boolean",
             "description": (
@@ -800,6 +814,9 @@ The receipt:
           ),
           "allow_unreconciled_accounts": bool(
             arguments.get("allow_unreconciled_accounts", False)
+          ),
+          "allow_schedule_mismatches": bool(
+            arguments.get("allow_schedule_mismatches", False)
           ),
           "allow_unexplained_residuals": bool(
             arguments.get("allow_unexplained_residuals", False)
@@ -906,6 +923,9 @@ The receipt:
           ),
           allow_unreconciled_accounts=bool(
             arguments.get("allow_unreconciled_accounts", False)
+          ),
+          allow_schedule_mismatches=bool(
+            arguments.get("allow_schedule_mismatches", False)
           ),
           allow_unexplained_residuals=bool(
             arguments.get("allow_unexplained_residuals", False)

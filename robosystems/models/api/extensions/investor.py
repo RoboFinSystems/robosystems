@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 from pydantic import (
   BaseModel,
@@ -1173,6 +1173,9 @@ MAX_REPORT_CONCEPTS = 750
 MAX_REPORT_SECTIONS = 50
 MAX_REPORT_SECTION_LINES = 500
 MAX_REPORT_NAMESPACES = 50
+# Every line and every sum row is a relationship of the assembled report, and
+# the cost of assembling grows with their total, not with any one list.
+MAX_REPORT_RELATIONSHIPS = 5000
 MAX_REPORT_FACT_DIMENSIONS = 8
 
 
@@ -1389,6 +1392,16 @@ class ReportRowsInput(BaseModel):
   facts: list[ReportFactRow] = Field(
     ..., min_length=1, max_length=MAX_REPORT_FACTS, description="The values."
   )
+
+  @model_validator(mode="after")
+  def _bounded_in_total(self) -> Self:
+    total = sum(len(s.lines) + len(s.sums) for s in self.sections)
+    if total > MAX_REPORT_RELATIONSHIPS:
+      raise ValueError(
+        f"The report's sections hold {total} lines and sum rows; a report "
+        f"takes at most {MAX_REPORT_RELATIONSHIPS} in all."
+      )
+    return self
 
 
 class FilingSelector(BaseModel):
@@ -1633,6 +1646,13 @@ class IngestReportResponse(BaseModel):
   replaced_report_ids: list[str] = Field(
     default_factory=list,
     description="Earlier ingests for the same entity, period end and kind, now replaced.",
+  )
+  stale_standardized_report_ids: list[str] = Field(
+    default_factory=list,
+    description=(
+      "Standardized reports made from a report this ingest replaced. They "
+      "keep the values of the replaced report until it is standardized again."
+    ),
   )
   unplaced_concepts: list[str] = Field(
     default_factory=list,
@@ -2431,6 +2451,21 @@ class FrameworkListResponse(BaseModel):
   )
 
 
+class StandardizedReportRef(BaseModel):
+  """A standardized report made with a mapping."""
+
+  report_id: str = Field(..., description="The standardized report.")
+  source_report_id: str | None = Field(
+    default=None, description="The received report it was made from."
+  )
+  period_end: date | None = Field(
+    default=None, description="The newest period it states."
+  )
+  mapping_version: int | None = Field(
+    default=None, description="The mapping version it was made with."
+  )
+
+
 class ReportMappingSummary(BaseModel):
   """One company's mapping into a framework, without its rules."""
 
@@ -2445,6 +2480,13 @@ class ReportMappingSummary(BaseModel):
   )
   reviewed_at: str | None = Field(default=None, description="When it was reviewed.")
   rule_count: int = Field(..., description="Framework lines it has a rule for.")
+  standardized_reports: list[StandardizedReportRef] = Field(
+    default_factory=list,
+    description=(
+      "The standardized reports made with this mapping, newest period first. "
+      "Empty until a report is standardized and stored."
+    ),
+  )
 
 
 class ReportMappingListResponse(BaseModel):
@@ -2482,6 +2524,13 @@ class StandardizationRecord(BaseModel):
   period_end: date | None = Field(default=None, description="The report's own period.")
   source_report_id: str | None = Field(
     default=None, description="The received report it was made from."
+  )
+  source_missing: bool = Field(
+    default=False,
+    description=(
+      "True when that report is no longer in the graph: it was replaced by a "
+      "later ingest or deleted, and this report still holds its values."
+    ),
   )
   mapping_id: str | None = Field(default=None, description="The mapping used.")
   mapping_version: int | None = Field(

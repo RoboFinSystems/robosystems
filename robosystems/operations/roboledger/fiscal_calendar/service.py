@@ -1127,6 +1127,7 @@ class FiscalCalendarService:
     allow_unexplained_residuals: bool = False,
     allow_held_bank_lines: bool = False,
     entity_id: str | None = None,
+    allow_schedule_mismatches: bool = False,
   ) -> CloseableGateResult:
     """Check whether `period` can be closed now in one entity's books.
     Read-only; every blocker is returned, not just the first, and each counts
@@ -1139,7 +1140,8 @@ class FiscalCalendarService:
     `allow_unposted_source_events`); every reconciliation the close waits on
     is reconciled for the period (bypass: `allow_unreconciled_accounts`);
     every account a schedule carries a balance on holds, to the cent, what
-    its schedules say at the period end (bypass: `allow_unreconciled_accounts`);
+    its schedules say at the period end (bypass: `allow_schedule_mismatches`,
+    or `allow_unreconciled_accounts` with the other reconciliation gates);
     every account posted to through the period mapped to a concept (no
     bypass: an unmapped account's balances are in no statement, so the
     month cannot be stated until it is mapped); on a forward close, no bank
@@ -1335,8 +1337,11 @@ class FiscalCalendarService:
     # Every account a schedule carries a balance on must hold what its
     # schedules say at the period end, whether or not anyone has set up a
     # reconciliation for it: a prepaid bought outside its schedule, or
-    # depreciation booked twice, otherwise closes clean. Lifted with the
-    # other reconciliation findings by `allow_unreconciled_accounts`.
+    # depreciation booked twice, otherwise closes clean. Lifted by itself
+    # with `allow_schedule_mismatches` (a balance that predates its
+    # schedules is not a reason to close over the bank reconciliations),
+    # and with the other reconciliation findings by
+    # `allow_unreconciled_accounts`.
     from robosystems.operations.roboledger.reads.reconciliations import (
       schedule_mismatches_for_close,
     )
@@ -1344,7 +1349,9 @@ class FiscalCalendarService:
     schedule_mismatches = schedule_mismatches_for_close(
       session, period, entity_id=entity_id
     )
-    if schedule_mismatches and not allow_unreconciled_accounts:
+    if schedule_mismatches and not (
+      allow_unreconciled_accounts or allow_schedule_mismatches
+    ):
       blockers.append(CloseableGateResult.SCHEDULE_MISMATCHES)
     schedule_mismatch_sample = [
       _schedule_mismatch_label(row) for row in schedule_mismatches[:5]

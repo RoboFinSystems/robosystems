@@ -613,7 +613,7 @@ function main() {
     echo ""
     echo "Next steps:"
     if $run_secrets; then
-        echo "  - Update credentials: aws secretsmanager get-secret-value --secret-id robosystems/prod"
+        echo "  - Update credentials: just secret-check prod, then just secret-set prod KEY"
     fi
     if $run_ssm; then
         echo "  - List feature flags: just ssm-list prod features"

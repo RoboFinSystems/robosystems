@@ -34,6 +34,7 @@ from xbrlkit.serialize import to_holon
 from robosystems.models.api.extensions.investor import (
   MAX_REPORT_CONCEPTS,
   MAX_REPORT_FACTS,
+  MAX_REPORT_RELATIONSHIPS,
   CreateIssuerRequest,
   IngestReportRequest,
   IngestReportResponse,
@@ -249,6 +250,9 @@ def ingest_report(
     breakdown_fact_count=result.breakdown_fact_count,
     dimensional_facts_not_loaded=result.dimensional_facts_not_loaded,
     replaced_report_ids=result.replaced_report_ids,
+    stale_standardized_report_ids=standardized_from(
+      session, result.replaced_report_ids
+    ),
     unplaced_concepts=unplaced,
     conforms_to_library=None if departures is None else not departures,
     departures=departures or [],
@@ -317,15 +321,24 @@ def _holon_from_tavi(tavi_text: str) -> tuple[str, int]:
         }
       ]
     )
-  if len(model.facts) > MAX_REPORT_FACTS or len(model.concepts) > MAX_REPORT_CONCEPTS:
+  # Counted before the holon is written: writing it costs memory in proportion
+  # to all three, and the size check on the result comes too late to save it.
+  relationships = sum(len(network.arcs) for network in model.networks)
+  if (
+    len(model.facts) > MAX_REPORT_FACTS
+    or len(model.concepts) > MAX_REPORT_CONCEPTS
+    or relationships > MAX_REPORT_RELATIONSHIPS
+  ):
     raise ReportImportRefusedError(
       [
         {
           "code": "too_large",
           "message": (
-            f"The Tavi model holds {len(model.facts)} values and "
-            f"{len(model.concepts)} concepts; a report takes at most "
-            f"{MAX_REPORT_FACTS} values and {MAX_REPORT_CONCEPTS} concepts."
+            f"The Tavi model holds {len(model.facts)} values, "
+            f"{len(model.concepts)} concepts and {relationships} "
+            f"relationships; a report takes at most {MAX_REPORT_FACTS} "
+            f"values, {MAX_REPORT_CONCEPTS} concepts and "
+            f"{MAX_REPORT_RELATIONSHIPS} relationships."
           ),
         }
       ]
@@ -629,3 +642,17 @@ def _holon_from_rows(
       ]
     )
   return to_holon(model), model, unplaced, departures
+
+
+def standardized_from(session: Session, source_report_ids: list[str]) -> list[str]:
+  """The standardized reports made from any of these reports. A standardized
+  report is not rebuilt when its source is replaced: it says so instead."""
+  if not source_report_ids:
+    return []
+  sources = set(source_report_ids)
+  return sorted(
+    str(report.id)
+    for report in session.execute(select(Report)).scalars()
+    if ((report.metadata_ or {}).get("standardization") or {}).get("source_report_id")
+    in sources
+  )

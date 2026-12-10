@@ -118,6 +118,62 @@ def _clear_unstated_metrics(
   session.flush()
 
 
+def _recompute_other_periods(
+  session: Session,
+  entity_id: str,
+  blocks: list[str],
+  stored: set[date],
+  created_by: str,
+) -> None:
+  """Compute again the framework's metrics for each period this call did not
+  store whose metrics name a value that is gone.
+
+  A period two reports state has its metrics computed over the newest. When
+  that report is standardized again without the period, the other report's
+  values are what stand, and the metrics follow them: they are not left
+  naming values that are gone.
+  """
+  if not blocks:
+    return
+  held = session.execute(
+    select(FactSet.id, FactSet.structure_id, FactSet.period_start, FactSet.period_end)
+    .where(
+      FactSet.structure_id.in_(blocks),
+      FactSet.factset_type == "metric",
+      FactSet.scenario_id.is_(None),
+      FactSet.entity_id == entity_id,
+      FactSet.period_end.not_in(stored),
+    )
+    .order_by(FactSet.period_end, FactSet.id)
+  ).all()
+  for fact_set_id, structure_id, start, end in held:
+    named = {
+      str(source)
+      for provenance in session.execute(
+        select(Fact.provenance).where(Fact.fact_set_id == fact_set_id)
+      ).scalars()
+      for source in (provenance or {}).get("source_fact_ids") or []
+    }
+    if not named:
+      continue
+    live = set(
+      session.execute(select(Fact.id).where(Fact.id.in_(sorted(named)))).scalars()
+    )
+    if named <= {str(i) for i in live}:
+      # Computed over values that still stand: left as it is.
+      continue
+    cmd_compute_metrics(
+      session,
+      ComputeMetricsRequest(
+        structure_id=str(structure_id),
+        entity_id=entity_id,
+        period_start=start,
+        period_end=end,
+      ),
+      created_by,
+    )
+
+
 def set_report_mapping(
   session: Session, body: SetReportMappingRequest, created_by: str
 ) -> ReportMappingResponse:
@@ -649,9 +705,10 @@ def standardize_report(
           problems.append(f"{line}: '{q}' is stated in {other_unit[q]}, not {unit}")
         elif q not in facts and q not in ever_stated:
           problems.append(f"{line}: '{q}' has no value in the report")
-      if not present and line not in in_stated:
-        # In a statement the period does not state, a line with no source
-        # value is not available, never zero.
+      if len(present) < len(terms) and line not in in_stated:
+        # In a statement the period does not state, a line is not available
+        # unless every one of its terms has a value: never zero, and never
+        # the sum of the part that happens to be stated elsewhere.
         values[line], status[line], counted[line] = None, "not stated", 0
         continue
       values[line] = sum(w * _num(facts[q]) for q, w in present)
@@ -947,10 +1004,16 @@ def standardize_report(
     if any(s.block_type == structure.block_type for s, _ in target.statements[:index]):
       head = f"{head}_{index + 1}"
     concepts.append(ConceptRow(qname=head, label=structure.name, abstract=True))
+    # A total is stated with its terms only where every term is a line of the
+    # statement: the importer foots what a section gives it, and a total with
+    # a term listed elsewhere would be footed against part of itself. Its
+    # terms are in the fact's provenance either way.
+    here = set(listed)
     parent = {
       term: (total, weight)
       for total in listed
       if total in target.totals
+      and all(term in here for term, _ in target.totals[total])
       for term, weight in target.totals[total]
     }
     sections.append(
@@ -1124,6 +1187,13 @@ def standardize_report(
         if period.period_end == shot.end:
           period.metrics, period.metrics_skipped = values, skipped
   _clear_unstated_metrics(session, taxonomy, str(entity.id), blocks)
+  _recompute_other_periods(
+    session,
+    str(entity.id),
+    blocks,
+    {shot.end for shot in (main, *earlier)},
+    created_by,
+  )
   # Adjustments recorded for the period stand over the new values. Imported
   # here because that module builds on this one.
   from robosystems.operations.roboinvestor.commands.adjust import (

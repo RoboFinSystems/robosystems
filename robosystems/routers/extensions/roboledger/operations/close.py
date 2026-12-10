@@ -308,6 +308,7 @@ async def close_period_op(
           allow_reconciling_items=body.allow_reconciling_items,
           allow_unposted_source_events=body.allow_unposted_source_events,
           allow_unreconciled_accounts=body.allow_unreconciled_accounts,
+          allow_schedule_mismatches=body.allow_schedule_mismatches,
           allow_unexplained_residuals=body.allow_unexplained_residuals,
           allow_held_bank_lines=body.allow_held_bank_lines,
           entity_id=body.entity_id,

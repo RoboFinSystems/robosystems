@@ -208,6 +208,11 @@ class FrameworkList:
   pass
 
 
+@pydantic_type(model=inv.StandardizedReportRef, all_fields=True)
+class StandardizedReportRef:
+  pass
+
+
 @pydantic_type(model=inv.ReportMappingSummary, all_fields=True)
 class ReportMappingSummary:
   pass
