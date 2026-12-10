@@ -106,6 +106,9 @@ class PeriodCloseTask(BaseTask):
           allow_unreconciled_accounts=bool(
             self.params.get("allow_unreconciled_accounts", False)
           ),
+          allow_schedule_mismatches=bool(
+            self.params.get("allow_schedule_mismatches", False)
+          ),
           allow_unexplained_residuals=bool(
             self.params.get("allow_unexplained_residuals", False)
           ),
