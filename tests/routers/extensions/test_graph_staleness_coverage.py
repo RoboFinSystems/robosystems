@@ -79,6 +79,10 @@ _EXEMPT: dict[str, str] = {
     "Reads the source's trial balance and the ledger's and returns the "
     "comparison. Writes nothing at all."
   ),
+  "create-report-upload": (
+    "Presigns a PUT for a report file. Records nothing; `ingest-report` "
+    "marks the graph when it loads what was uploaded."
+  ),
   "preview-report-mapping": (
     "Reads a mapping and runs the standardization as a dry run; writes nothing."
   ),

@@ -1,8 +1,8 @@
 # RoboInvestor Operations
 
-RoboInvestor's API is fourteen command operations for securities, portfolio blocks, issuers, received reports, their standardization into a framework of the fund's own and an analyst's adjustments to it, plus GraphQL reads of portfolios, positions and holdings. This page walks through creating securities, building portfolio blocks with positions, updating and disposing positions, and reading the data back. It also explains the two ways a company's report reaches the fund's graph: shared in from the company's own graph, or ingested from a file or from rows.
+RoboInvestor's API is fifteen command operations for securities, portfolio blocks, issuers, received reports, their standardization into a framework of the fund's own and an analyst's adjustments to it, plus GraphQL reads of portfolios, positions and holdings. This page walks through creating securities, building portfolio blocks with positions, updating and disposing positions, and reading the data back. It also explains the two ways a company's report reaches the fund's graph: shared in from the company's own graph, or ingested from a file or from rows.
 
-RoboInvestor is focused on private-company portfolio management. This page documents what the command surface exposes: fourteen operations plus a GraphQL read surface. It is an API-first walkthrough — every step is a `curl` against a graph you provision yourself.
+RoboInvestor is focused on private-company portfolio management. This page documents what the command surface exposes: fifteen operations plus a GraphQL read surface. It is an API-first walkthrough — every step is a `curl` against a graph you provision yourself.
 
 > **Running your own stack?** Every example here works against a local deployment: use `http://localhost:8000` and the key from `just demo-user`. See [Local Development](Local-Development.md).
 
@@ -37,7 +37,7 @@ The RoboInvestor command surface lives under the extensions mount and is graph-s
 POST /extensions/roboinvestor/{graph_id}/operations/{op_name}
 ```
 
-The RoboInvestor surface follows CQRS strictly: **the operations are writes, and reads go through GraphQL.** Three also read: `preview-report-mapping` stores nothing, and `adjust-report` and `dispose-check` return what stands when given nothing to record. There are no REST read routes here. Each write returns an `OperationEnvelope` and accepts an `Idempotency-Key` header. (RoboLedger additionally exposes a few read-shaped analytical operations on its own mount — see [Extensions Surface Overview](Extensions-Surface-Overview.md) — so the "operations are always writes" rule is a RoboInvestor property, not a corpus-wide one.)
+The RoboInvestor surface follows CQRS strictly: **the operations are writes, and reads go through GraphQL.** `create-report-upload` records nothing, and three also read: `preview-report-mapping` stores nothing, and `adjust-report` and `dispose-check` return what stands when given nothing to record. There are no REST read routes here. Each write returns an `OperationEnvelope` and accepts an `Idempotency-Key` header. (RoboLedger additionally exposes a few read-shaped analytical operations on its own mount — see [Extensions Surface Overview](Extensions-Surface-Overview.md) — so the "operations are always writes" rule is a RoboInvestor property, not a corpus-wide one.)
 
 The surface is intentionally small. Portfolios and positions are written through a single molecule — the **Portfolio Block** — rather than through atom-level CRUD. Securities are the one standalone entity with their own create / update / delete operations.
 
@@ -55,7 +55,7 @@ RoboInvestor exposes five write surfaces plus a read surface:
 | --- | --- | --- |
 | **Portfolio Block** | REST command operations | `create-portfolio-block`, `update-portfolio-block`, `delete-portfolio-block` |
 | **Security Master Data** | REST command operations | `create-security`, `update-security`, `delete-security` |
-| **Issuers and received reports** | REST command operations | `create-issuer`, `ingest-report` |
+| **Issuers and received reports** | REST command operations | `create-issuer`, `create-report-upload`, `ingest-report` |
 | **Standardization** | REST command operations | `set-report-mapping`, `preview-report-mapping`, `review-report-mapping`, `standardize-report` |
 | **Adjustments and dispositions** | REST command operations | `adjust-report`, `dispose-check` |
 | **Reads** | GraphQL only | `portfolios`, `securities`, `security`, `positions`, `position`, `holdings`, `portfolioBlock` |
@@ -219,7 +219,7 @@ curl -X POST "https://api.robosystems.ai/extensions/roboinvestor/$GRAPH_ID/opera
 
 Pass the returned `id` as `entity_id` to `create-security` and to `ingest-report`. An identifier (`lei`, `cik` or `tax_id`) that another entity already carries is refused with HTTP 409.
 
-**`ingest-report`** loads one report onto that entity. The entity must be an issuer: one of the graph's own entities reports from its ledger, and a report sent for it is refused with HTTP 422, in a message that names the entity and points at `create-issuer`. The fund does not need a position in the issuer. Give it one of:
+**`ingest-report`** loads one report onto that entity (a file too large to send as text goes by reference: see [a report by reference](#a-report-by-reference) below). The entity must be an issuer: one of the graph's own entities reports from its ledger, and a report sent for it is refused with HTTP 422, in a message that names the entity and points at `create-issuer`. The fund does not need a position in the issuer. Give it one of:
 
 - `holon`: the text of a `.holon.jsonld` report file.
 - `tavi`: the text of a `.tavi.json` file.
@@ -331,6 +331,34 @@ RETURN r.report_date, d.axis, d.member, f.numeric_value
 A breakdown fact is on no section of its own: a section's rows are its totals, one per line and period, which is what a statement rendered from rows reads. `disclosures` and `information-block` read the stored report, and show each value in the section and the column the report states it in. `dimensional_facts_not_loaded` counts the few left in the file: a value reported nil, or a second statement of one already loaded.
 
 Two checks are for these reports and are off unless asked for. `check_breakdowns: true` foots every total against its terms within each column, where the default check compares totals only. `sum_member_axes` lists axes whose members add up: a member is compared with the members beneath it, and a value with no name on a typed axis with the values that have one; `members_checked` counts them. A section's `sums` give totals the lines do not nest, one row per term (`total`, `term`, `weight`), with a `group` for a second way of reaching the same total. A filing's own breakdowns often carry a total whose terms sit in another section, so neither check suits one.
+
+### A report by reference
+
+A filing's holon runs to megabytes, more than a call can carry as text and more than a chat can pass. Two references load one without sending it:
+
+**A listed company's filing.** `filing` names it, and the server reads the published holon:
+
+```json
+{ "entity_id": "ent_...", "filing": { "ticker": "KHC", "fiscal_year": 2024 }, "record_footing_differences": true }
+```
+
+`ticker` alone takes the latest annual report (10-K, 20-F or 40-F); `fiscal_year` narrows it, `period_type: "quarterly"` also takes a 10-Q, and `accession` names one filing. The result's `source_filing` says which filing was loaded. Only filings the platform has published are reachable; the server never fetches an address a caller gives.
+
+**A file on disk.** `create-report-upload` presigns a PUT for one report file: a holon (`.holon.jsonld`) or a Tavi model (`.tavi.json`), gzipped (`.gz`) or not, at most 25 MB unpacked.
+
+```bash
+# 1. Ask for an upload
+curl -X POST "$API/extensions/roboinvestor/$GRAPH_ID/operations/create-report-upload" \
+  -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"file_name": "acme.holon.jsonld.gz", "local_path": "./acme.holon.jsonld.gz"}'
+# 2. Run the returned upload_command (a curl PUT with the signed Content-Type)
+# 3. Load it
+curl -X POST "$API/extensions/roboinvestor/$GRAPH_ID/operations/ingest-report" \
+  -H "X-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"entity_id": "ent_...", "upload_id": "upl_..."}'
+```
+
+The upload records nothing by itself. `ingest-report` reads it, checks it like any other report, and removes it once the report loads; a `dry_run` leaves it in place for the load that follows, and an upload never loaded expires. Over MCP the same two tools work wherever the client can run a shell command (Claude Code, an agent); a chat with no shell uses `filing`, or sends rows.
 
 ## Standardizing a Received Report Into a Framework of Your Own
 
@@ -454,7 +482,7 @@ For agent-driven reads, the same GraphQL surface is reachable through the MCP `q
 
 ## Operations Reference
 
-The full request and response schemas are published in the live OpenAPI spec — see the [RoboInvestor API reference](https://robosystems.ai/docs/extensions/roboinvestor) rather than re-tabulating every field here. The fourteen operations are:
+The full request and response schemas are published in the live OpenAPI spec — see the [RoboInvestor API reference](https://robosystems.ai/docs/extensions/roboinvestor) rather than re-tabulating every field here. The fifteen operations are:
 
 | Operation | Request model | Result in envelope |
 | --- | --- | --- |
@@ -465,6 +493,7 @@ The full request and response schemas are published in the live OpenAPI spec —
 | `update-security` | `UpdateSecurityOperation` | `SecurityResponse` |
 | `delete-security` | `DeleteSecurityOperation` | `DeleteResult` |
 | `create-issuer` | `CreateIssuerRequest` | `IssuerResponse` |
+| `create-report-upload` | `CreateReportUploadRequest` | `CreateReportUploadResponse` |
 | `ingest-report` | `IngestReportRequest` | `IngestReportResponse` |
 | `set-report-mapping` | `SetReportMappingRequest` | `ReportMappingResponse` |
 | `preview-report-mapping` | `PreviewReportMappingRequest` | `PreviewReportMappingResponse` |
@@ -473,7 +502,7 @@ The full request and response schemas are published in the live OpenAPI spec —
 | `adjust-report` | `AdjustReportRequest` | `AdjustReportResponse` |
 | `dispose-check` | `DisposeCheckRequest` | `DisposeCheckResponse` |
 
-Every response is wrapped in an `OperationEnvelope` with these wire fields: `operation` (the kebab-case op name), `operationId` (an `op_`-prefixed ULID), `status` (`completed` for these synchronous operations, HTTP 200), `result` (the domain payload), `at` (ISO-8601 UTC), `createdBy`, and `idempotentReplay`. All fourteen accept an `Idempotency-Key` header.
+Every response is wrapped in an `OperationEnvelope` with these wire fields: `operation` (the kebab-case op name), `operationId` (an `op_`-prefixed ULID), `status` (`completed` for these synchronous operations, HTTP 200), `result` (the domain payload), `at` (ISO-8601 UTC), `createdBy`, and `idempotentReplay`. All fifteen accept an `Idempotency-Key` header.
 
 Common error responses:
 
@@ -488,7 +517,9 @@ Common error responses:
 | Portfolio id matches no portfolio | 404 | `PortfolioNotFoundError` |
 | `create-issuer` with an `lei`, `cik` or `tax_id` another entity carries | 409 | `IssuerAlreadyExistsError` (the message names the existing entity and its id) |
 | `ingest-report` for an `entity_id` not in this graph | 404 | `ReportImportEntityNotFoundError` |
-| `ingest-report` with none, or more than one, of `holon`, `tavi` and `report` | 422 | `IngestRequestError` |
+| `ingest-report` with none, or more than one, of `holon`, `tavi`, `report`, `upload_id` and `filing` | 422 | `IngestRequestError` |
+| `ingest-report` for an `upload_id` nothing was uploaded to, or a `filing` that is not published | 404 | `ReportSourceNotFoundError` |
+| An upload that is too large, is not what its name says, or is not a report file | 422 | `ReportSourceError` |
 | `ingest-report` for a report that cannot be read or does not check | 422 | `ReportImportRefusedError` (`detail` begins "The report was not loaded." and gives each reason as a sentence) |
 | A mapping or a standardization that names something not in the graph, or a framework it cannot use | 422 | `StandardizeError` (`detail` names each problem) |
 | `adjust-report` on a total, a line with no value, or an adjustment that is not standing | 422 | `StandardizeError` |
