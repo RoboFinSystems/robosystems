@@ -42,14 +42,44 @@ def test_an_upload_is_signed_for_one_key_and_one_type():
   assert out.content_type == "application/gzip"
   assert out.upload_command == (
     "curl -fsS -X PUT -H 'Content-Type: application/gzip' "
-    "--upload-file '/tmp/k.gz' 'https://put'"
+    "--upload-file /tmp/k.gz https://put"
   )
   plain, presign = _begin(file_name="report.tavi.json")
   assert presign.call_args.kwargs["content_type"] == "application/json"
 
 
+def test_the_upload_command_is_one_command_whatever_the_names_hold():
+  import shlex
+
+  name = "a'; touch pwned; '.holon.jsonld"
+  path = "/tmp/it's $(here) `x`/a b.holon.jsonld"
+  out, _ = _begin(file_name=name, local_path=path)
+  # The shell reads back exactly the arguments given: nothing breaks out.
+  assert shlex.split(out.upload_command) == [
+    "curl",
+    "-fsS",
+    "-X",
+    "PUT",
+    "-H",
+    "Content-Type: application/json",
+    "--upload-file",
+    path,
+    "https://put",
+  ]
+  named, _ = _begin(file_name=name)
+  assert shlex.split(named.upload_command)[-2] == name
+
+
 @pytest.mark.parametrize(
-  "name", ["statement.pdf", "report.xlsx", "../x.holon.jsonld", ".holon.jsonld", "a"]
+  "name",
+  [
+    "statement.pdf",
+    "report.xlsx",
+    "model.json",
+    "../x.holon.jsonld",
+    ".holon.jsonld",
+    "a",
+  ],
 )
 def test_a_name_that_is_not_a_report_files_is_refused(name):
   with pytest.raises(ReportSourceError):
@@ -100,6 +130,13 @@ def test_an_upload_that_is_missing_doubled_or_not_text_is_refused():
       read_report_upload(GRAPH, "upl_1")
   with patch(_S3, return_value=_stored("r.holon.jsonld.gz", b"not gzip at all")):
     with pytest.raises(ReportSourceError, match="not a gzip file"):
+      read_report_upload(GRAPH, "upl_1")
+  whole = gzip.compress(b'{"@graph": []}' * 200)
+  with patch(_S3, return_value=_stored("r.holon.jsonld.gz", whole[: len(whole) // 2])):
+    with pytest.raises(ReportSourceError, match="not one complete gzip file"):
+      read_report_upload(GRAPH, "upl_1")
+  with patch(_S3, return_value=_stored("r.holon.jsonld.gz", whole + b"trailing")):
+    with pytest.raises(ReportSourceError, match="not one complete gzip file"):
       read_report_upload(GRAPH, "upl_1")
 
 
@@ -183,3 +220,19 @@ def test_a_filer_or_filing_that_is_not_published_is_refused():
   with patch(_S3, return_value=_public(_catalog(), holon=None)):
     with pytest.raises(ReportSourceNotFoundError, match="no published holon"):
       published_filing_holon(FilingSelector(ticker="BOLT"))
+
+
+def test_a_filing_is_held_to_the_size_cap_on_what_was_read(monkeypatch):
+  # The manifest says 10 bytes; what comes back is larger than a report may be.
+  monkeypatch.setattr(report_sources, "MAX_HOLON_BYTES", 100)
+  with patch(_S3, return_value=_public(_catalog(), holon="x" * 500)):
+    with pytest.raises(ReportSourceError, match="larger than"):
+      published_filing_holon(FilingSelector(ticker="BOLT"))
+
+
+def test_the_latest_filing_is_by_date_whatever_order_the_catalog_lists():
+  catalog = _catalog()
+  catalog["filings"].reverse()
+  with patch(_S3, return_value=_public(catalog)):
+    which = published_filing_holon(FilingSelector(ticker="BOLT"))[1]
+  assert which["accession"] == "0000000042-25-000007"

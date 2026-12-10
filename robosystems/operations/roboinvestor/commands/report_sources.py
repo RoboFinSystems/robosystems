@@ -16,6 +16,7 @@ from an address the caller gives.
 from __future__ import annotations
 
 import json
+import shlex
 import zlib
 from typing import Any
 
@@ -57,7 +58,6 @@ _KINDS: tuple[tuple[str, str], ...] = (
   (".tavi.json", "tavi"),
   (".holon.jsonld", "holon"),
   (".jsonld", "holon"),
-  (".json", "holon"),
 )
 _READ_CHUNK = 1024 * 1024
 
@@ -93,9 +93,10 @@ def begin_report_upload(
 ) -> CreateReportUploadResponse:
   """An upload id and the presigned URL to PUT one report file to.
 
-  Nothing is recorded (``session`` is the operation runner's, unused). The file is read by ``ingest-report`` when it names
-  the upload, and an upload never used expires. Raises ``ReportSourceError``
-  for a name that is not a report file's.
+  Nothing is recorded (``session`` is the operation runner's, unused). The
+  file is read by ``ingest-report`` when it names the upload, and an upload
+  never used expires. Raises ``ReportSourceError`` for a name that is not a
+  report file's.
   """
   try:
     check_upload_file_name(body.file_name)
@@ -117,9 +118,20 @@ def begin_report_upload(
     upload_url=url,
     content_type=content_type,
     expires_in=PRESIGNED_URL_EXPIRY_SECONDS,
-    upload_command=(
-      f"curl -fsS -X PUT -H 'Content-Type: {content_type}' "
-      f"--upload-file '{body.local_path or body.file_name}' '{url}'"
+    # Run as given by whoever asked, so every part is quoted for the shell: a
+    # file name or a path is the caller's text.
+    upload_command=shlex.join(
+      [
+        "curl",
+        "-fsS",
+        "-X",
+        "PUT",
+        "-H",
+        f"Content-Type: {content_type}",
+        "--upload-file",
+        body.local_path or body.file_name,
+        url,
+      ]
     ),
   )
 
@@ -138,6 +150,9 @@ def _inflate(data: bytes) -> bytes:
     raise ReportSourceError("The upload is not a gzip file.") from exc
   if len(out) > MAX_HOLON_BYTES or unpacker.unconsumed_tail:
     raise ReportSourceError(_too_large("The file, unpacked,"))
+  if not unpacker.eof or unpacker.unused_data:
+    # Cut short by an interrupted upload, or more than one file's worth.
+    raise ReportSourceError("The upload is not one complete gzip file.")
   return out
 
 
@@ -205,7 +220,13 @@ def _catalog_entry(s3: S3Client, filing: FilingSelector) -> tuple[str, dict[str,
   if not catalog or not catalog.get("cik"):
     raise ReportSourceNotFoundError(f"No filer {symbol} in the SEC catalog.")
   forms = QUARTERLY_FORMS if filing.period_type == "quarterly" else ANNUAL_FORMS
-  for entry in catalog.get("filings") or []:
+  # Latest first, whatever order the catalog lists them in.
+  listed = sorted(
+    catalog.get("filings") or [],
+    key=lambda entry: str(entry.get("filing_date") or ""),
+    reverse=True,
+  )
+  for entry in listed:
     if filing.accession is not None:
       if entry.get("accession") != filing.accession:
         continue
@@ -261,6 +282,9 @@ def published_filing_holon(filing: FilingSelector) -> tuple[str, dict[str, Any]]
   )
   if text is None:
     raise ReportSourceNotFoundError(f"{accession} has no published holon.")
+  # The manifest's size is what was stored; the cap is on what was read.
+  if len(text.encode("utf-8")) > MAX_HOLON_BYTES:
+    raise ReportSourceError(_too_large(f"{accession}'s holon"))
   return text, {
     "ticker": filing.ticker.strip().upper(),
     "accession": accession,

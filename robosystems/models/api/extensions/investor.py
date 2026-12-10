@@ -1403,8 +1403,9 @@ class FilingSelector(BaseModel):
     default=None,
     pattern=r"^\d{10}-\d{2}-\d{6}$",
     description=(
-      "One filing by its accession number (`0001637459-25-000015`). "
-      "Without it, the latest annual report."
+      "One filing by its accession number (`0001637459-25-000015`); "
+      "`fiscal_year` and `period_type` are then not used. Without it, the "
+      "latest annual report."
     ),
   )
   fiscal_year: int | None = Field(
@@ -1427,8 +1428,9 @@ class CreateReportUploadRequest(BaseModel):
     min_length=1,
     max_length=255,
     description=(
-      "The report file's name: a holon (`.holon.jsonld`) or a Tavi model "
-      "(`.tavi.json`), gzipped (`.gz`) or not."
+      "The report file's name, which says what it is: a holon "
+      "(`.holon.jsonld`) or a Tavi model (`.tavi.json`), gzipped (`.gz`) or "
+      "not."
     ),
   )
   file_size_bytes: int | None = Field(
