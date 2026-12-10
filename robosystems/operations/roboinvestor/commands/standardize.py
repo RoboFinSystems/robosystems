@@ -85,7 +85,8 @@ def _clear_unstated_metrics(
 
   A report standardized again for fewer periods leaves the metrics of the
   period it dropped; they would be read as current over values that are gone.
-  A period another standardized report of the company still states is kept.
+  A period any report of the company still states in the framework's lines
+  is kept. The sets stay, empty, as an adjusted view's do.
   """
   if not blocks:
     return

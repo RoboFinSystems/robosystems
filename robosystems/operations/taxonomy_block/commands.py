@@ -41,7 +41,8 @@ class TaxonomyAuthoringDisabledError(PermissionError):
 
 
 def _graph_extensions(graph_id: str) -> tuple[str, ...]:
-  """The extensions provisioned on a graph; empty when it cannot be read."""
+  """The extensions provisioned on a graph; empty for a graph that does not
+  exist. A database failure is raised, never read as a refusal."""
   from robosystems.database import SessionFactory
   from robosystems.models.core import Graph
 
