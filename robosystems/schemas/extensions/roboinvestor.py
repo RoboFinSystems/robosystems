@@ -17,7 +17,12 @@ source.
 """
 
 from ..models import Node, Property, Relationship
-from .roboledger import REPORTING_NODES, REPORTING_RELATIONSHIPS
+from .roboledger import (
+  LINEAGE_NODES,
+  LINEAGE_RELATIONSHIPS,
+  REPORTING_NODES,
+  REPORTING_RELATIONSHIPS,
+)
 
 # Review the invariants in schemas/base.py before adding nodes or edges here.
 
@@ -186,5 +191,7 @@ PORTFOLIO_RELATIONSHIPS = [
 
 # An investor graph receives reports, so it carries RoboLedger's reporting
 # section the way the SEC repository does, and none of its general ledger.
-EXTENSION_NODES = PORTFOLIO_NODES + REPORTING_NODES
-EXTENSION_RELATIONSHIPS = PORTFOLIO_RELATIONSHIPS + REPORTING_RELATIONSHIPS
+EXTENSION_NODES = PORTFOLIO_NODES + REPORTING_NODES + LINEAGE_NODES
+EXTENSION_RELATIONSHIPS = (
+  PORTFOLIO_RELATIONSHIPS + REPORTING_RELATIONSHIPS + LINEAGE_RELATIONSHIPS
+)
