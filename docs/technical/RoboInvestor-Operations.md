@@ -225,7 +225,7 @@ Pass the returned `id` as `entity_id` to `create-security` and to `ingest-report
 - `tavi`: the text of a `.tavi.json` file.
 - `report`: the report as rows, read from the PDF or the workbook. Each value carries its concept, its period, its unit and the page or cell it was read from.
 
-Give exactly one of the three; none, or more than one, is HTTP 422. A report sent as rows takes at most 3,000 values, 750 declared concepts, 50 sections and 500 lines in a section, and a Tavi model is held to the same 3,000 values and 750 concepts; a `holon` or `tavi` text may be up to 25 MB. A monthly package is a few hundred values, so the limits leave room for a full annual report. A report past a limit is refused with HTTP 422 and nothing is loaded.
+Give exactly one of the three; none, or more than one, is HTTP 422. A report sent as rows takes at most 3,000 values, 750 declared concepts, 50 sections and 500 lines in a section, with 5,000 lines and sum rows in all, and a Tavi model is held to the same 3,000 values and 750 concepts and to 5,000 relationships; a `holon` or `tavi` text may be up to 25 MB. A monthly package is a few hundred values, so the limits leave room for a full annual report. A report past a limit is refused with HTTP 422 and nothing is loaded.
 
 For a balance sheet or an income statement, rows are values only. Name the section with its `block_type` and leave out `lines`:
 

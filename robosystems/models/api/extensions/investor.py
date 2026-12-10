@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 from pydantic import (
   BaseModel,
@@ -1173,6 +1173,9 @@ MAX_REPORT_CONCEPTS = 750
 MAX_REPORT_SECTIONS = 50
 MAX_REPORT_SECTION_LINES = 500
 MAX_REPORT_NAMESPACES = 50
+# Every line and every sum row is a relationship of the assembled report, and
+# the cost of assembling grows with their total, not with any one list.
+MAX_REPORT_RELATIONSHIPS = 5000
 MAX_REPORT_FACT_DIMENSIONS = 8
 
 
@@ -1389,6 +1392,16 @@ class ReportRowsInput(BaseModel):
   facts: list[ReportFactRow] = Field(
     ..., min_length=1, max_length=MAX_REPORT_FACTS, description="The values."
   )
+
+  @model_validator(mode="after")
+  def _bounded_in_total(self) -> Self:
+    total = sum(len(s.lines) + len(s.sums) for s in self.sections)
+    if total > MAX_REPORT_RELATIONSHIPS:
+      raise ValueError(
+        f"The report's sections hold {total} lines and sum rows; a report "
+        f"takes at most {MAX_REPORT_RELATIONSHIPS} in all."
+      )
+    return self
 
 
 class FilingSelector(BaseModel):

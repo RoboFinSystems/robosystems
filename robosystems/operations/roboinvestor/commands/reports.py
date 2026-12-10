@@ -34,6 +34,7 @@ from xbrlkit.serialize import to_holon
 from robosystems.models.api.extensions.investor import (
   MAX_REPORT_CONCEPTS,
   MAX_REPORT_FACTS,
+  MAX_REPORT_RELATIONSHIPS,
   CreateIssuerRequest,
   IngestReportRequest,
   IngestReportResponse,
@@ -317,15 +318,24 @@ def _holon_from_tavi(tavi_text: str) -> tuple[str, int]:
         }
       ]
     )
-  if len(model.facts) > MAX_REPORT_FACTS or len(model.concepts) > MAX_REPORT_CONCEPTS:
+  # Counted before the holon is written: writing it costs memory in proportion
+  # to all three, and the size check on the result comes too late to save it.
+  relationships = sum(len(network.arcs) for network in model.networks)
+  if (
+    len(model.facts) > MAX_REPORT_FACTS
+    or len(model.concepts) > MAX_REPORT_CONCEPTS
+    or relationships > MAX_REPORT_RELATIONSHIPS
+  ):
     raise ReportImportRefusedError(
       [
         {
           "code": "too_large",
           "message": (
-            f"The Tavi model holds {len(model.facts)} values and "
-            f"{len(model.concepts)} concepts; a report takes at most "
-            f"{MAX_REPORT_FACTS} values and {MAX_REPORT_CONCEPTS} concepts."
+            f"The Tavi model holds {len(model.facts)} values, "
+            f"{len(model.concepts)} concepts and {relationships} "
+            f"relationships; a report takes at most {MAX_REPORT_FACTS} "
+            f"values, {MAX_REPORT_CONCEPTS} concepts and "
+            f"{MAX_REPORT_RELATIONSHIPS} relationships."
           ),
         }
       ]

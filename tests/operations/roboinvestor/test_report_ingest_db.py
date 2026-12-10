@@ -531,6 +531,50 @@ def test_a_tavi_model_past_the_size_limit_is_refused_before_it_is_built(fund):
   to_holon.assert_not_called()
 
 
+def test_a_tavi_model_is_bounded_in_its_relationships_too(fund):
+  """What writing the holon costs grows with the relationships as well as
+  the values and concepts, so all three are counted before it is written."""
+  _ingest(fund, report=_rows())
+  built, _ = from_holon_report(fund["s3"].upload_string.call_args.kwargs["content"])
+  assert sum(len(n.arcs) for n in built.networks) > 2
+  commands = "robosystems.operations.roboinvestor.commands.reports"
+
+  with (
+    patch(f"{commands}.MAX_REPORT_RELATIONSHIPS", 2),
+    patch(f"{commands}.to_holon") as to_holon,
+    pytest.raises(ReportImportRefusedError) as refused,
+  ):
+    _ingest(fund, tavi=to_tavi(built), dry_run=True)
+
+  assert refused.value.problems[0]["code"] == "too_large"
+  assert "relationships" in refused.value.problems[0]["message"]
+  to_holon.assert_not_called()
+
+
+def test_rows_are_bounded_across_their_sections_not_only_within_each():
+  from robosystems.models.api.extensions.investor import (
+    MAX_REPORT_RELATIONSHIPS,
+    MAX_REPORT_SECTION_LINES,
+    ReportRowsInput,
+  )
+
+  rows = _rows()
+  line = {"concept": "kpi:Headcount"}
+  full = [dict(line) for _ in range(MAX_REPORT_SECTION_LINES)]
+  needed = MAX_REPORT_RELATIONSHIPS // MAX_REPORT_SECTION_LINES + 1
+  rows["sections"] = [
+    {"name": f"Table {i}", "head": "kpi:Head", "lines": full} for i in range(needed)
+  ]
+
+  with pytest.raises(ValidationError) as refused:
+    ReportRowsInput.model_validate(rows)
+
+  assert "in all" in str(refused.value)
+  # One section fewer is inside the bound.
+  rows["sections"] = rows["sections"][:-1]
+  ReportRowsInput.model_validate(rows)
+
+
 def test_rows_past_the_size_limit_are_refused_by_the_request():
   rows = _rows()
   rows["facts"] = [rows["facts"][0]] * (MAX_REPORT_FACTS + 1)
