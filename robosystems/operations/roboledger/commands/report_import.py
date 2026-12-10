@@ -254,6 +254,9 @@ def import_report(
       **checks,
     )
 
+  # Taken before the report this one replaces is removed: removing it also
+  # writes the vocabulary.
+  _lock_vocabulary(session)
   replaced = _delete_previous(session, entity_id, period_end, kind)
   vocabulary = _write_vocabulary(
     session,
@@ -648,6 +651,8 @@ def delete_received_reports(
 
   if not report_ids:
     return
+  # A delete drops sections and concepts from the vocabulary a load adds to.
+  _lock_vocabulary(session)
   reports = (
     session.execute(select(Report).where(Report.id.in_(report_ids))).scalars().all()
   )

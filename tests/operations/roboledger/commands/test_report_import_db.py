@@ -1562,3 +1562,29 @@ def test_one_load_at_a_time_writes_the_received_vocabulary(tenant):
   session.commit()
   with extensions_session(GRAPH) as other:
     assert other.execute(free, {"what": _VOCABULARY_LOCK}).scalar() is True
+
+
+def test_deleting_a_received_report_takes_its_turn_on_the_vocabulary(tenant):
+  """A delete drops what a report brought from the vocabulary a load adds
+  to, so it waits for a load and a load waits for it."""
+  from robosystems.operations.roboledger.commands.report_import import (
+    _VOCABULARY_LOCK,
+    delete_received_reports,
+  )
+
+  session = tenant["session"]
+  free = text("SELECT pg_try_advisory_xact_lock(hashtext(current_schema() || :what))")
+  loaded = import_report(
+    session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+  session.commit()
+
+  # The step every delete of a received report goes through; it does not
+  # commit, so the lock is still held when it returns.
+  delete_received_reports(session, [loaded.report_id], "usr_1")
+
+  with extensions_session(GRAPH) as other:
+    assert other.execute(free, {"what": _VOCABULARY_LOCK}).scalar() is False
+  session.commit()
+  with extensions_session(GRAPH) as other:
+    assert other.execute(free, {"what": _VOCABULARY_LOCK}).scalar() is True
