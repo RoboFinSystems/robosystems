@@ -323,6 +323,63 @@ TRANSACTION_RELATIONSHIPS = [
 ]
 
 # ============================================================================
+# LINEAGE SECTION (where a fact came from)
+# Used by: Entity graphs. A fact a tenant holds was read from a document, or
+# made from other facts; both are edges, so a ratio walks back to the place on
+# the page each of its inputs was read. The SEC repository's facts come from
+# the filing itself and carry neither.
+# ============================================================================
+
+LINEAGE_NODES = [
+  Node(
+    name="SourceDocument",
+    description="A document facts were read from (a PDF report, a workbook): "
+    "its address, once, for every fact read from it.",
+    properties=[
+      Property(name="identifier", type="STRING", is_primary_key=True),
+      Property(name="uri", type="STRING"),
+    ],
+  ),
+]
+
+LINEAGE_RELATIONSHIPS = [
+  Relationship(
+    name="FACT_READ_FROM_DOCUMENT",
+    from_node="Fact",
+    to_node="SourceDocument",
+    description="Where in a document the fact was read: the page (from 1, the "
+    "document's own count) and the box around the printed value, as fractions "
+    "of the page from its top-left corner as displayed (x0, y0 the top-left of "
+    "the box, x1, y1 its bottom-right). locator is the whole source link. page "
+    "and the box are null where the source names no place.",
+    properties=[
+      Property(name="page", type="INT64"),
+      Property(name="x0", type="DOUBLE"),
+      Property(name="y0", type="DOUBLE"),
+      Property(name="x1", type="DOUBLE"),
+      Property(name="y1", type="DOUBLE"),
+      Property(name="locator", type="STRING"),
+    ],
+  ),
+  Relationship(
+    name="FACT_DERIVED_FROM_FACT",
+    from_node="Fact",
+    to_node="Fact",
+    description="The fact was made from this other fact: a standardized line "
+    "from the received facts summed into it, a total from its terms, a metric "
+    "from its inputs. weight is the sign or factor it entered a sum at (null "
+    "for a formula's input); computation names what made it; formula is the "
+    "expression, repeated on each of the fact's edges. Follow it repeatedly "
+    "to reach the facts that were read from a document.",
+    properties=[
+      Property(name="weight", type="DOUBLE"),
+      Property(name="computation", type="STRING"),
+      Property(name="formula", type="STRING"),
+    ],
+  ),
+]
+
+# ============================================================================
 # CONTEXT-AWARE LOADING
 # ============================================================================
 
@@ -341,12 +398,12 @@ class RoboLedgerContext:
     if context == cls.SEC_REPOSITORY or context == cls.REPORTING_ONLY:
       return REPORTING_NODES
     elif context == cls.FULL_ACCOUNTING:
-      return REPORTING_NODES + TRANSACTION_NODES
+      return REPORTING_NODES + LINEAGE_NODES + TRANSACTION_NODES
     elif context == cls.TRANSACTION_ONLY:
       # Some use cases might only need GL
       return TRANSACTION_NODES
     else:
-      return REPORTING_NODES + TRANSACTION_NODES
+      return REPORTING_NODES + LINEAGE_NODES + TRANSACTION_NODES
 
   @classmethod
   def get_relationships_for_context(cls, context: str) -> list[Relationship]:
@@ -354,11 +411,11 @@ class RoboLedgerContext:
     if context == cls.SEC_REPOSITORY or context == cls.REPORTING_ONLY:
       return REPORTING_RELATIONSHIPS
     elif context == cls.FULL_ACCOUNTING:
-      return REPORTING_RELATIONSHIPS + TRANSACTION_RELATIONSHIPS
+      return REPORTING_RELATIONSHIPS + LINEAGE_RELATIONSHIPS + TRANSACTION_RELATIONSHIPS
     elif context == cls.TRANSACTION_ONLY:
       return TRANSACTION_RELATIONSHIPS
     else:
-      return REPORTING_RELATIONSHIPS + TRANSACTION_RELATIONSHIPS
+      return REPORTING_RELATIONSHIPS + LINEAGE_RELATIONSHIPS + TRANSACTION_RELATIONSHIPS
 
   @classmethod
   def get_table_names_for_context(cls, context: str) -> set[str]:
@@ -434,8 +491,10 @@ class RoboLedgerContext:
 # ============================================================================
 
 # Default to full accounting system for entity graphs
-EXTENSION_NODES = REPORTING_NODES + TRANSACTION_NODES
-EXTENSION_RELATIONSHIPS = REPORTING_RELATIONSHIPS + TRANSACTION_RELATIONSHIPS
+EXTENSION_NODES = REPORTING_NODES + LINEAGE_NODES + TRANSACTION_NODES
+EXTENSION_RELATIONSHIPS = (
+  REPORTING_RELATIONSHIPS + LINEAGE_RELATIONSHIPS + TRANSACTION_RELATIONSHIPS
+)
 
 __all__ = [
   # Full schema (default)

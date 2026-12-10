@@ -153,6 +153,13 @@ class RollupProvenance(BaseModel):
   children: list[RollupChild] = Field(
     default_factory=list, description="The concepts summed, with their weights."
   )
+  source_fact_ids: list[str] | None = Field(
+    default=None,
+    description="The facts summed, when their ids are known, in order.",
+  )
+  source_weights: list[float] | None = Field(
+    default=None, description="The weight each of `source_fact_ids` entered at."
+  )
 
 
 class ScheduleProvenance(BaseModel):
@@ -200,6 +207,13 @@ class DerivedProvenance(BaseModel):
   source_concepts: list[str] = Field(
     default_factory=list,
     description="Concepts the computation read, by qname, when it read facts.",
+  )
+  source_weights: list[float] | None = Field(
+    default=None,
+    description=(
+      "For a fact that is a signed sum of `source_fact_ids`: the weight each "
+      "entered at, in the same order."
+    ),
   )
   sources: list[FactSource] | None = Field(
     default=None,

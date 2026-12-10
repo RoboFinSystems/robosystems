@@ -276,6 +276,71 @@ class TestNonnumericFactStaging:
     rows = db.execute("SELECT identifier, uri FROM Unit ORDER BY identifier").fetchall()
     assert rows == [("unit_brand", "Brand"), ("unit_usd", "iso4217:USD")]
 
+  def test_lineage_tables_read_a_facts_provenance(self):
+    import json
+    import re
+
+    import duckdb
+
+    tables = _staging_sql(GRAPH_ID, ENTITY_ID, CONNSTR)
+    db = duckdb.connect()
+    db.execute(
+      "CREATE TABLE fact_sets AS SELECT * FROM (VALUES "
+      "('fs', NULL, NULL), ('scenario', 'sc', NULL)) "
+      "t(id, scenario_id, retracted_at)"
+    )
+    read = {"basis_note": "https://example.com/r.pdf#page=9&box=0.1,0.2,0.3,0.4"}
+    unplaced = {"basis_note": "https://example.com/r.pdf"}
+    filed = {"basis_note": "report=r1 sha256=0a1b"}
+    summed = {
+      "computation": "report-mapping",
+      "source_fact_ids": ["read", "unplaced", "gone"],
+      "source_weights": [1.0, -1.0, 1.0],
+    }
+    ratio = {"formula": "a / b", "source_fact_ids": ["summed", "read"]}
+    db.execute("CREATE TABLE facts (id VARCHAR, fact_set_id VARCHAR, provenance JSON)")
+    db.executemany(
+      "INSERT INTO facts VALUES (?, ?, ?)",
+      [
+        ("read", "fs", json.dumps(read)),
+        ("unplaced", "fs", json.dumps(unplaced)),
+        ("filed", "fs", json.dumps(filed)),
+        ("plain", "fs", None),
+        ("summed", "fs", json.dumps(summed)),
+        ("ratio", "fs", json.dumps(ratio)),
+        # A scenario's facts are not in the graph, so neither are their edges.
+        ("adjusted", "scenario", json.dumps(summed)),
+      ],
+    )
+    for name in ("SourceDocument", "FACT_READ_FROM_DOCUMENT", "FACT_DERIVED_FROM_FACT"):
+      db.execute(
+        re.sub(r"postgres_scan\('[^']*', '[^']*', '(\w+)'\)", r"\1", tables[name])
+      )
+
+    # One node for the document, however many facts were read from it.
+    documents = db.execute("SELECT identifier, uri FROM SourceDocument").fetchall()
+    assert [uri for _, uri in documents] == ["https://example.com/r.pdf"]
+
+    placed = db.execute(
+      "SELECT src, dst, page, x0, y0, x1, y1 FROM FACT_READ_FROM_DOCUMENT ORDER BY src"
+    ).fetchall()
+    assert placed == [
+      ("read", documents[0][0], 9, 0.1, 0.2, 0.3, 0.4),
+      ("unplaced", documents[0][0], None, None, None, None, None),
+    ]
+
+    # An edge per input that is in the graph; a formula's inputs have no weight.
+    derived = db.execute(
+      "SELECT src, dst, weight, computation, formula "
+      "FROM FACT_DERIVED_FROM_FACT ORDER BY src, dst"
+    ).fetchall()
+    assert derived == [
+      ("ratio", "read", None, None, "a / b"),
+      ("ratio", "summed", None, None, "a / b"),
+      ("summed", "read", 1.0, "report-mapping", None),
+      ("summed", "unplaced", -1.0, "report-mapping", None),
+    ]
+
   def test_unit_measures_prefix_only_currencies_with_iso4217(self):
     import duckdb
 
@@ -520,7 +585,12 @@ class TestTableOrdering:
     # RoboLedger-specific: the three-level ledger
     assert set(by_extension["roboledger"]) == {"Transaction", "Entry", "LineItem"}
     # The reporting section, on every graph that can receive a report
-    assert set(by_extension["reporting"]) == {"Report", "Fact", "FactSet"}
+    assert set(by_extension["reporting"]) == {
+      "Report",
+      "Fact",
+      "FactSet",
+      "SourceDocument",
+    }
     # RoboInvestor-specific nodes
     assert set(by_extension["roboinvestor"]) == {
       "Portfolio",
@@ -578,6 +648,9 @@ class TestTableOrdering:
     # The reporting section's edges
     assert set(by_extension["reporting"]) == {
       "ENTITY_HAS_REPORT",
+      # Where a fact came from
+      "FACT_READ_FROM_DOCUMENT",
+      "FACT_DERIVED_FROM_FACT",
       "REPORT_USES_TAXONOMY",
       "REPORT_HAS_FACT",
       "FACT_HAS_ELEMENT",

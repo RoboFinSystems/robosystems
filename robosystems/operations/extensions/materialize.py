@@ -104,6 +104,7 @@ NODE_TABLES = [
   "Unit",
   "Fact",
   "FactSet",
+  "SourceDocument",
   # Investor layer
   "Portfolio",
   "Security",
@@ -153,6 +154,9 @@ RELATIONSHIP_TABLES = [
   "STRUCTURE_HAS_FACT_SET",
   "REPORT_HAS_FACT_SET",
   "FACT_SET_CONTAINS_FACT",
+  # Where a fact came from
+  "FACT_READ_FROM_DOCUMENT",
+  "FACT_DERIVED_FROM_FACT",
   # Investor layer
   "ENTITY_HAS_PORTFOLIO",
   "PORTFOLIO_HAS_POSITION",
@@ -190,6 +194,7 @@ TABLE_EXTENSIONS: dict[str, str] = {
   "Report": REPORTING_SECTION,
   "Fact": REPORTING_SECTION,
   "FactSet": REPORTING_SECTION,
+  "SourceDocument": REPORTING_SECTION,
   # roboinvestor nodes
   "Portfolio": "roboinvestor",
   "Security": "roboinvestor",
@@ -235,6 +240,8 @@ TABLE_EXTENSIONS: dict[str, str] = {
   "STRUCTURE_HAS_FACT_SET": REPORTING_SECTION,
   "REPORT_HAS_FACT_SET": REPORTING_SECTION,
   "FACT_SET_CONTAINS_FACT": REPORTING_SECTION,
+  "FACT_READ_FROM_DOCUMENT": REPORTING_SECTION,
+  "FACT_DERIVED_FROM_FACT": REPORTING_SECTION,
   # roboinvestor edges
   "ENTITY_HAS_PORTFOLIO": "roboinvestor",
   "PORTFOLIO_HAS_POSITION": "roboinvestor",
@@ -1175,6 +1182,68 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
       FROM postgres_scan('{c}', '{s}', 'fact_dimensions')
       GROUP BY fact_id
     ) fd ON fd.fact_id = f.id
+  """
+
+  # Where a fact was read. A fact someone read from a document carries a
+  # source link in its provenance: the document's address, then a fragment
+  # naming the page and the box around the printed value
+  # (`report.pdf#page=9&box=0.79,0.57,0.83,0.58`). A filed report's facts name
+  # the filing by its hash, which is not a place, and get no edge.
+  read_facts = f"""(
+    SELECT f.id, json_extract_string(CAST(f.provenance AS VARCHAR), '$.basis_note') AS locator
+    FROM {actual_facts} f
+    WHERE f.provenance IS NOT NULL
+      AND regexp_matches(
+        json_extract_string(CAST(f.provenance AS VARCHAR), '$.basis_note'),
+        '^[A-Za-z][A-Za-z0-9+.-]*:[^ ]+$|^[^ #]+#(.*&)?page=[0-9]+'
+      )
+  )"""
+  document_id = "'doc_' || md5(regexp_extract(locator, '^[^#]+'))"
+  box = "string_split(regexp_extract(locator, '[#&]box=([0-9.,eE+-]+)', 1), ',')"
+
+  tables["SourceDocument"] = f"""
+    CREATE OR REPLACE TABLE SourceDocument AS
+    SELECT DISTINCT
+      {document_id}                   AS identifier,
+      regexp_extract(locator, '^[^#]+') AS uri
+    FROM {read_facts}
+  """
+
+  tables["FACT_READ_FROM_DOCUMENT"] = f"""
+    CREATE OR REPLACE TABLE FACT_READ_FROM_DOCUMENT AS
+    SELECT
+      id                              AS src,
+      {document_id}                   AS dst,
+      TRY_CAST(NULLIF(regexp_extract(locator, '[#&]page=([0-9]+)', 1), '') AS BIGINT) AS page,
+      TRY_CAST({box}[1] AS DOUBLE)    AS x0,
+      TRY_CAST({box}[2] AS DOUBLE)    AS y0,
+      TRY_CAST({box}[3] AS DOUBLE)    AS x1,
+      TRY_CAST({box}[4] AS DOUBLE)    AS y1,
+      locator
+    FROM {read_facts}
+  """
+
+  # What a fact was made from: the ids its provenance names, each with the
+  # weight it entered at where the fact is a sum.
+  tables["FACT_DERIVED_FROM_FACT"] = f"""
+    CREATE OR REPLACE TABLE FACT_DERIVED_FROM_FACT AS
+    SELECT src, dst, weight, computation, formula
+    FROM (
+      SELECT
+        f.id                          AS src,
+        unnest(from_json(json_extract(CAST(f.provenance AS VARCHAR), '$.source_fact_ids'), '["VARCHAR"]')) AS dst,
+        unnest(from_json(json_extract(CAST(f.provenance AS VARCHAR), '$.source_weights'), '["DOUBLE"]'))  AS weight,
+        COALESCE(
+          json_extract_string(CAST(f.provenance AS VARCHAR), '$.computation'),
+          json_extract_string(CAST(f.provenance AS VARCHAR), '$.rule')
+        )                             AS computation,
+        json_extract_string(CAST(f.provenance AS VARCHAR), '$.formula') AS formula
+      FROM {actual_facts} f
+      WHERE f.provenance IS NOT NULL
+        AND json_array_length(json_extract(CAST(f.provenance AS VARCHAR), '$.source_fact_ids')) > 0
+    )
+    WHERE dst IS NOT NULL
+      AND dst IN (SELECT af.id FROM {actual_facts} af)
   """
 
   tables["FactSet"] = f"""
