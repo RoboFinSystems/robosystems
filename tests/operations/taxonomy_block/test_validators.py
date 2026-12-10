@@ -608,3 +608,50 @@ class TestLibraryNamespaceProtection:
     )
     issues = validate_create_envelope(payload, _session_empty())
     assert not any(i.phase == "namespace_protection" for i in issues)
+
+
+class TestLibraryStandardProtection:
+  """A library taxonomy's ``standard`` is platform-owned, like its prefix."""
+
+  def _session(self, standards: list[str]) -> MagicMock:
+    # Only the standards load asks for `Taxonomy.standard`; every other
+    # lookup in the envelope finds nothing.
+    session = MagicMock()
+
+    def _execute(statement, *args, **kwargs):
+      result = MagicMock()
+      wanted = "taxonomies.standard" in str(statement)
+      result.all.return_value = [(s,) for s in standards] if wanted else []
+      return result
+
+    session.execute.side_effect = _execute
+    return session
+
+  def _payload(self, standard: str | None) -> CreateTaxonomyBlockRequest:
+    return CreateTaxonomyBlockRequest(
+      name="Own Framework",
+      taxonomy_type="custom_ontology",
+      standard=standard,
+      elements=[TaxonomyBlockElementRequest(qname="own:Sales", name="Sales")],
+      structures=[],
+      associations=[],
+      rules=[],
+    )
+
+  def test_a_library_standard_is_refused(self) -> None:
+    session = self._session(["rs-gaap", "rs-gaap-calculations"])
+    issues = validate_create_envelope(self._payload("rs-gaap-calculations"), session)
+    assert [i.code for i in issues] == ["library_standard_reserved"]
+    assert issues[0].context == {"standard": "rs-gaap-calculations"}
+
+  def test_an_own_standard_is_accepted(self) -> None:
+    session = self._session(["rs-gaap", "rs-gaap-calculations"])
+    assert validate_create_envelope(self._payload("own"), session) == []
+
+  def test_no_standard_asks_nothing(self) -> None:
+    session = self._session(["rs-gaap"])
+    assert validate_create_envelope(self._payload(None), session) == []
+    assert not any(
+      "taxonomies.standard" in str(call.args[0])
+      for call in session.execute.call_args_list
+    )

@@ -1,7 +1,9 @@
 """Create/update/delete Taxonomy Block commands, routed by ``taxonomy_type``.
 
-The ``TAXONOMY_AUTHORING_ENABLED`` gate lives here, at the dispatch
-chokepoint, so it covers both the REST operations and the MCP tools.
+The authoring gate lives here, at the dispatch chokepoint, so it covers both
+the REST operations and the MCP tools. ``TAXONOMY_AUTHORING_ENABLED`` opens
+both gated types everywhere; with it off, a graph that holds an investor's
+books and no ledger may still author a ``custom_ontology``.
 """
 
 from __future__ import annotations
@@ -24,6 +26,10 @@ from robosystems.operations.taxonomy_block import registry as registry_module
 # schedule is closing-book machinery; reporting_standard is read-only.
 GATED_TAXONOMY_TYPES = frozenset({"reporting_extension", "custom_ontology"})
 
+# An investor's own framework is a custom_ontology. On a graph with no ledger
+# it has nothing to anchor into, so it is allowed there whatever the flag says.
+_INVESTOR_FRAMEWORK_TYPE = "custom_ontology"
+
 
 class TaxonomyAuthoringDisabledError(PermissionError):
   """Framework authoring is disabled in this environment.
@@ -34,12 +40,36 @@ class TaxonomyAuthoringDisabledError(PermissionError):
   """
 
 
-def _check_authoring_enabled(taxonomy_type: str) -> None:
-  if taxonomy_type in GATED_TAXONOMY_TYPES and not env.TAXONOMY_AUTHORING_ENABLED:
-    raise TaxonomyAuthoringDisabledError(
-      f"authoring {taxonomy_type!r} taxonomy blocks is disabled in this "
-      f"environment (TAXONOMY_AUTHORING_ENABLED is off)"
-    )
+def _graph_extensions(graph_id: str) -> tuple[str, ...]:
+  """The extensions provisioned on a graph; empty for a graph that does not
+  exist. A database failure is raised, never read as a refusal."""
+  from robosystems.database import SessionFactory
+  from robosystems.models.core import Graph
+
+  session = SessionFactory()
+  try:
+    graph = Graph.get_by_id(graph_id, session)
+    return tuple(graph.schema_extensions or []) if graph is not None else ()
+  finally:
+    session.close()
+
+
+def _is_investor_only_graph(graph_id: str | None) -> bool:
+  if not graph_id:
+    return False
+  extensions = _graph_extensions(graph_id)
+  return "roboinvestor" in extensions and "roboledger" not in extensions
+
+
+def _check_authoring_enabled(taxonomy_type: str, graph_id: str | None = None) -> None:
+  if taxonomy_type not in GATED_TAXONOMY_TYPES or env.TAXONOMY_AUTHORING_ENABLED:
+    return
+  if taxonomy_type == _INVESTOR_FRAMEWORK_TYPE and _is_investor_only_graph(graph_id):
+    return
+  raise TaxonomyAuthoringDisabledError(
+    f"authoring {taxonomy_type!r} taxonomy blocks is disabled in this "
+    f"environment (TAXONOMY_AUTHORING_ENABLED is off)"
+  )
 
 
 def _get_entry_or_422(taxonomy_type: str):
@@ -54,13 +84,15 @@ def create_taxonomy_block(
   session: Session,
   body: CreateTaxonomyBlockRequest,
   created_by: str,
+  graph_id: str | None = None,
 ) -> TaxonomyBlockEnvelope:
   """Create a taxonomy block and return its full envelope.
 
-  Unknown types raise :class:`ValueError`.
+  Unknown types raise :class:`ValueError`. ``graph_id`` lets the authoring
+  gate see which graph it is deciding for; without it only the flag counts.
   """
   entry = _get_entry_or_422(body.taxonomy_type)
-  _check_authoring_enabled(body.taxonomy_type)
+  _check_authoring_enabled(body.taxonomy_type, graph_id)
   taxonomy_id = entry.dispatch_create(session, body, created_by)
 
   envelope = entry.dispatch_build_envelope(session, taxonomy_id)
@@ -76,6 +108,7 @@ def update_taxonomy_block(
   session: Session,
   body: UpdateTaxonomyBlockRequest,
   created_by: str,
+  graph_id: str | None = None,
 ) -> TaxonomyBlockEnvelope:
   """Mutate a taxonomy block and return the refreshed envelope.
 
@@ -99,7 +132,7 @@ def update_taxonomy_block(
     raise ValueError(f"taxonomy {body.taxonomy_id!r} is locked and cannot be updated.")
 
   entry = _get_entry_or_422(taxonomy.taxonomy_type)
-  _check_authoring_enabled(taxonomy.taxonomy_type)
+  _check_authoring_enabled(taxonomy.taxonomy_type, graph_id)
   taxonomy_id = entry.dispatch_update(session, body, created_by)
 
   envelope = entry.dispatch_build_envelope(session, taxonomy_id)

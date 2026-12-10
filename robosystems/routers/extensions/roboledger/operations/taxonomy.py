@@ -110,7 +110,9 @@ create_taxonomy_block_op = _registrar.register(
       "`custom_ontology` are supported; `reporting_standard` is "
       "library-origin (501). `reporting_extension` / `custom_ontology` "
       "authoring may be disabled per environment "
-      "(TAXONOMY_AUTHORING_ENABLED) — disabled surfaces 403. "
+      "(TAXONOMY_AUTHORING_ENABLED) — disabled surfaces 403. A graph that "
+      "holds an investor's books and no ledger may always author a "
+      "`custom_ontology`: that is the investor's own framework. "
       "A `reporting_extension` structure with `extends_network` adds rows to "
       "the entity's balance sheet, income statement, cash flow or equity "
       "statement: its arcs layer onto that Reporting Style network, anchored "
@@ -133,6 +135,8 @@ create_taxonomy_block_op = _registrar.register(
       NotImplementedError: 501,
     },
     mark_stale_reason="taxonomy_block_created",
+    # The authoring gate decides per graph.
+    requires_graph_id=True,
   )
 )
 
@@ -155,7 +159,8 @@ update_taxonomy_block_op = _registrar.register(
       "Library-origin block types (`reporting_standard`) surface 501. "
       "`reporting_extension` / `custom_ontology` authoring may be "
       "disabled per environment (TAXONOMY_AUTHORING_ENABLED) — "
-      "disabled surfaces 403. Closed months are immutable against "
+      "disabled surfaces 403, except a `custom_ontology` on a graph that "
+      "holds an investor's books and no ledger. Closed months are immutable against "
       "curation: a mapping arc added or removed for an account with "
       "landed history in a closed month, or a `balance_type` / "
       "`period_type` / `trait` change on such an account, is refused "
@@ -176,6 +181,8 @@ update_taxonomy_block_op = _registrar.register(
       NotImplementedError: 501,
     },
     mark_stale_reason="taxonomy_block_updated",
+    # The authoring gate decides per graph.
+    requires_graph_id=True,
   )
 )
 

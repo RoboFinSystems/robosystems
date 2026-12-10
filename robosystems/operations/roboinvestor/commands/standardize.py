@@ -78,6 +78,46 @@ class StandardizeError(ValueError):
 # ── the mapping ──────────────────────────────────────────────────────────
 
 
+def _clear_unstated_metrics(
+  session: Session, taxonomy: Taxonomy, entity_id: str, blocks: list[str]
+) -> None:
+  """Empty the framework's metric sets for a period no report states.
+
+  A report standardized again for fewer periods leaves the metrics of the
+  period it dropped; they would be read as current over values that are gone.
+  A period any report of the company still states in the framework's lines
+  is kept. The sets stay, empty, as an adjusted view's do.
+  """
+  if not blocks:
+    return
+  stated = set(
+    session.execute(
+      select(Fact.period_end)
+      .join(FactSet, FactSet.id == Fact.fact_set_id)
+      .join(Report, Report.id == FactSet.report_id)
+      .join(Element, Element.id == Fact.element_id)
+      .where(
+        Report.entity_id == entity_id,
+        Element.taxonomy_id == taxonomy.id,
+        Fact.value.is_not(None),
+      )
+      .distinct()
+    ).scalars()
+  )
+  left = session.execute(
+    select(FactSet.id).where(
+      FactSet.structure_id.in_(blocks),
+      FactSet.factset_type == "metric",
+      FactSet.scenario_id.is_(None),
+      FactSet.entity_id == entity_id,
+      FactSet.period_end.not_in(stated),
+    )
+  ).scalars()
+  for fact_set_id in list(left):
+    session.execute(delete(Fact).where(Fact.fact_set_id == fact_set_id))
+  session.flush()
+
+
 def set_report_mapping(
   session: Session, body: SetReportMappingRequest, created_by: str
 ) -> ReportMappingResponse:
@@ -1083,6 +1123,7 @@ def standardize_report(
       for period in response.periods:
         if period.period_end == shot.end:
           period.metrics, period.metrics_skipped = values, skipped
+  _clear_unstated_metrics(session, taxonomy, str(entity.id), blocks)
   # Adjustments recorded for the period stand over the new values. Imported
   # here because that module builds on this one.
   from robosystems.operations.roboinvestor.commands.adjust import (

@@ -33,7 +33,10 @@ from robosystems.models.api.extensions.investor import (
   StandardizeReportRequest,
 )
 from robosystems.models.api.information_block import ComputeMetricsRequest
-from robosystems.models.api.taxonomy_block import CreateTaxonomyBlockRequest
+from robosystems.models.api.taxonomy_block import (
+  CreateTaxonomyBlockRequest,
+  DeleteTaxonomyBlockRequest,
+)
 from robosystems.models.extensions import Element, Fact, FactSet, Report, Structure
 from robosystems.models.extensions.entity import Entity
 from robosystems.operations.information_block.metrics import cmd_compute_metrics
@@ -52,7 +55,10 @@ from robosystems.operations.roboinvestor.commands.standardize import (
   standardize_report,
 )
 from robosystems.operations.roboledger.commands.report_import import import_report
-from robosystems.operations.taxonomy_block.commands import create_taxonomy_block
+from robosystems.operations.taxonomy_block.commands import (
+  create_taxonomy_block,
+  delete_taxonomy_block,
+)
 from tests.tenant_schema import claim_provisioned_schema, release_tenant_schema
 
 pytestmark = pytest.mark.integration
@@ -1387,6 +1393,28 @@ def test_an_adjustment_on_a_period_no_longer_stated_is_named_and_cleared(tenant)
   assert list(left) == []
 
 
+def test_metrics_for_a_period_no_longer_stated_go_with_it(tenant):
+  received = _received(tenant, prior=True)
+  taxonomy_id, metric_block = _framework(tenant)
+  mapping_id = _map(tenant, taxonomy_id).mapping_id
+
+  def metric_ends() -> set[date]:
+    return set(
+      tenant.execute(
+        select(FactSet.period_end)
+        .join(Fact, Fact.fact_set_id == FactSet.id)
+        .where(FactSet.structure_id == metric_block, FactSet.scenario_id.is_(None))
+      ).scalars()
+    )
+
+  _standardize(tenant, received, mapping_id, all_periods=True)
+  assert metric_ends() == {PRIOR_END, END}
+
+  # The same report again, the latest period only.
+  _standardize(tenant, received, mapping_id)
+  assert metric_ends() == {END}
+
+
 # ── reads ────────────────────────────────────────────────────────────────
 
 
@@ -1491,3 +1519,43 @@ def test_the_reads_write_nothing(tenant):
   (earlier,) = record.earlier_periods
   assert earlier.period_end == PRIOR_END
   assert [c.check for c in earlier.checks] == ["no double count", "tie-back"]
+
+
+# ── a framework in use ───────────────────────────────────────────────────────
+
+
+def _delete_framework(session, taxonomy_id: str, cascade_facts: bool = False):
+  return delete_taxonomy_block(
+    session,
+    DeleteTaxonomyBlockRequest(
+      taxonomy_id=taxonomy_id, cascade_facts=cascade_facts, reason="No longer used"
+    ),
+    "usr_1",
+  )
+
+
+def test_a_framework_nothing_was_standardized_into_goes_with_its_mappings(tenant):
+  _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  mapping_id = _map(tenant, taxonomy_id).mapping_id
+  _delete_framework(tenant, taxonomy_id)
+  tenant.flush()
+  assert tenant.get(Structure, mapping_id) is None
+
+
+def test_a_framework_a_report_was_standardized_into_is_not_deleted(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
+  _adjust(
+    tenant,
+    result.report_id,
+    period_end=END,
+    element="fw:Costs",
+    amount=-40,
+    reason="A one-off cost",
+  )
+  for cascade_facts in (False, True):
+    with pytest.raises(ValueError, match="clear"):
+      _delete_framework(tenant, taxonomy_id, cascade_facts=cascade_facts)
+  assert tenant.get(Report, result.report_id) is not None

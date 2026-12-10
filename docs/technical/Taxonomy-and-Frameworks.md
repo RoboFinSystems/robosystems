@@ -147,7 +147,9 @@ The `taxonomy_type` field selects the block type. Four are writable from the pub
 
 A `schedule` taxonomy is a grouping container, not a working schedule: the schedule itself, with its monthly facts and closing entries, is created with `create-information-block` (see [Information Blocks](Information-Blocks.md#authoring-an-information-block)) and can name the container as its `taxonomy_id`. The remaining type, `reporting_standard`, is seeded by an admin-only library creator; create, update, and delete on one return `501`.
 
-Authoring `reporting_extension` and `custom_ontology` blocks can be switched off per deployment with `TAXONOMY_AUTHORING_ENABLED`; where it is off, create and update of those two types return `403` (delete stays open). `chart_of_accounts` and `schedule` are never gated.
+Authoring `reporting_extension` and `custom_ontology` blocks can be switched off per deployment with `TAXONOMY_AUTHORING_ENABLED`; where it is off, create and update of those two types return `403` (delete stays open). `chart_of_accounts` and `schedule` are never gated. One case is open whatever the flag says: a graph that carries the RoboInvestor extension and no ledger can always create and update a `custom_ontology`, since that is the investor's own framework (see [RoboInvestor Operations](RoboInvestor-Operations.md#standardizing-a-received-report-into-a-framework-of-your-own)).
+
+A block's `standard` is its own short name, and the prefix its elements take by default. It cannot be the `standard` of a library taxonomy, such as `rs-gaap`: a create that names one is refused with `library_standard_reserved` (`422`).
 
 ### The Operations
 
@@ -386,7 +388,7 @@ A `reporting_extension` requires `parent_taxonomy_id`, and the parent must be a 
 
 ### Extension and Ontology Authoring Can Be Off
 
-A `403` from `create-taxonomy-block` or `update-taxonomy-block` on a `reporting_extension` or `custom_ontology`, naming `TAXONOMY_AUTHORING_ENABLED`, means that deployment has switched those two types off. Charts of accounts and schedule containers still work, and delete is never gated.
+A `403` from `create-taxonomy-block` or `update-taxonomy-block` on a `reporting_extension` or `custom_ontology`, naming `TAXONOMY_AUTHORING_ENABLED`, means that deployment has switched those two types off. Charts of accounts and schedule containers still work, and delete is never gated. A `custom_ontology` on an investor graph with no ledger is not refused this way.
 
 ### A `schedule` Taxonomy Is Not a Schedule
 
@@ -422,7 +424,7 @@ Validate the edit before you pay for a reseed. `just framework-validate` checks 
 
 ### Taxonomy Authoring Flag
 
-`TAXONOMY_AUTHORING_ENABLED` gates create and update of `reporting_extension` and `custom_ontology` blocks. It defaults on in development and off when `ENVIRONMENT` is `prod` or `staging`, so a production-style deployment that wants these types sets it to `true` explicitly. Flags are read at import, so restart the API after changing it.
+`TAXONOMY_AUTHORING_ENABLED` gates create and update of `reporting_extension` and `custom_ontology` blocks. It defaults on in development and off when `ENVIRONMENT` is `prod` or `staging`, so a production-style deployment that wants these types sets it to `true` explicitly. An investor graph with no ledger authors a `custom_ontology` either way. Flags are read at import, so restart the API after changing it.
 
 ## Related Documentation
 
