@@ -468,7 +468,7 @@ The investor query fields are:
 | `portfolioBlock` | `portfolioId` (required) | the assembled Portfolio Block molecule |
 | `frameworks` | none | the graph's own frameworks: statements, metric blocks, line and total counts, companies mapped |
 | `reportMappings` | `entityId`, `taxonomyId` | each company's mapping, with version and review state, without its rules |
-| `reportMapping` | `id` (required), `reportId`, `faceSections` | one mapping as a reviewer reads it; with a report, values by period and `byPeriod` checks of a dry run |
+| `reportMapping` | `mappingId` (required), `reportId`, `faceSections` | one mapping as a reviewer reads it; with a report, values by period and `byPeriod` checks of a dry run |
 | `standardization` | `reportId` (required) | how a standardized report was made: source, mapping and version, framework, checks, coverage; null for any other report |
 | `adjustedReport` | `reportId` (required), `periodEnd` | a period's adjustments, the lines and totals they move, each metric reported and adjusted |
 | `checkDispositions` | `reportId` (required) | a received report's failing totals with the disposition standing on each |

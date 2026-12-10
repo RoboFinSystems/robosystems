@@ -461,7 +461,7 @@ class TestStandardizationReads:
     result, called = self._run(
       """
       query {
-        reportMapping(id: "str_1", reportId: "rpt_1") {
+        reportMapping(mappingId: "str_1", reportId: "rpt_1") {
           version status reviewedBy periods
           rules { target kind values terms { element weight values } computedFrom { element weight } }
           ties { target reported { element weight } }

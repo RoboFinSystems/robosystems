@@ -268,7 +268,7 @@ class InvestorQuery:
 
   @strawberry.field
   def frameworks(self, info: Info[GraphQLContext, None]) -> FrameworkList | None:
-    """The graph's own frameworks that received reports are standardized into.
+    """The graph's own frameworks, which received reports are standardized into.
 
     Each with its statements, its metric blocks, how many lines a mapping
     fills and totals it computes, and how many companies are mapped into it.
@@ -308,27 +308,30 @@ class InvestorQuery:
   def report_mapping(
     self,
     info: Info[GraphQLContext, None],
-    id: strawberry.ID,
+    mapping_id: str,
     report_id: str | None = None,
     face_sections: list[str] | None = None,
   ) -> ReportMapping | None:
-    """One mapping as a reviewer reads it: each framework line with the reported lines that fill it.
+    """One mapping as a reviewer reads it.
 
-    With a received report of the same company, each line and each reported
-    term carries its value in every period the report states, and `byPeriod`
-    gives the checks of a dry run. Nothing is stored.
+    Each framework line in statement order with the reported lines that fill
+    it. With a received report of the same company, each line and each
+    reported term carries its value in every period the report states, and
+    `byPeriod` gives the checks of a dry run. Nothing is stored.
 
     Args:
-      id: The mapping to read.
+      mapping_id: The mapping to read.
       report_id: A received report of the mapping's company to read it against.
-      face_sections: Names of that report's primary statements, for a report whose sections do not say which they are; without them such a report shows no unaccounted values.
+      face_sections: Names of that report's primary statements, when its
+        sections do not say which they are. Without them such a report shows
+        no unaccounted values.
     """
     user = require_user(info)
     try:
       with _open_session(info, "roboinvestor") as session:
         response = reads_standardization.get_report_mapping(
           session,
-          str(id),
+          mapping_id,
           report_id,
           str(user.id),
           require_graph_id(info),
@@ -344,9 +347,10 @@ class InvestorQuery:
   def standardization(
     self, info: Info[GraphQLContext, None], report_id: str
   ) -> StandardizationRecord | None:
-    """How a standardized report was made: its source, mapping, framework and checks.
+    """How a standardized report was made.
 
-    Null for a report that was not made by standardization.
+    Its source report, the mapping and its version, the framework and the
+    checks. Null for a report that was not made by standardization.
 
     Args:
       report_id: The standardized report.
@@ -373,7 +377,8 @@ class InvestorQuery:
 
     Args:
       report_id: The standardized report.
-      period_end: The period, for a report that states several; omitted, the report's own.
+      period_end: The period, for a report that states several. Omitted, the
+        report's own.
     """
     user = require_user(info)
     try:
@@ -391,7 +396,10 @@ class InvestorQuery:
   def check_dispositions(
     self, info: Info[GraphQLContext, None], report_id: str
   ) -> CheckDispositions | None:
-    """A received report's totals that do not foot, with the disposition standing on each.
+    """A received report's totals that do not foot.
+
+    Each with its differences by period, the disposition standing on it and
+    whether that still holds.
 
     Args:
       report_id: The received report.

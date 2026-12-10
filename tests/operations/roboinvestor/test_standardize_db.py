@@ -1454,3 +1454,40 @@ def test_the_reads_return_what_the_operations_left(tenant):
   failing = reads.get_check_dispositions(tenant, received, "usr_1")
   assert (failing.failing, failing.disposed) == (1, 1)
   assert failing.checks[0].disposition is not None
+
+
+def test_the_reads_write_nothing(tenant):
+  from robosystems.operations.roboinvestor.reads import standardization as reads
+
+  received = _received(tenant, operating_profit=210, prior=True)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  result = _standardize(
+    tenant, received, mapping.mapping_id, all_periods=True, store_with_failures=True
+  )
+  _adjust(tenant, result.report_id, element="fw:Costs", amount=-100, reason="One-off")
+  tenant.flush()
+
+  def rows() -> tuple[int, int, int]:
+    count = "SELECT count(*) FROM {}"
+    return tuple(
+      tenant.execute(text(count.format(table))).scalar_one()
+      for table in ("facts", "fact_sets", "structures")
+    )
+
+  before = rows()
+  reads.list_frameworks(tenant)
+  reads.list_report_mappings(tenant)
+  reads.get_report_mapping(tenant, mapping.mapping_id, received, "usr_1", GRAPH)
+  record = reads.get_standardization(tenant, result.report_id)
+  reads.get_adjusted_report(tenant, result.report_id, None, "usr_1")
+  reads.get_adjusted_report(tenant, result.report_id, PRIOR_END, "usr_1")
+  reads.get_check_dispositions(tenant, received, "usr_1")
+  assert not tenant.new and not tenant.dirty and not tenant.deleted
+  tenant.flush()
+  assert rows() == before
+  # An earlier period's checks come back from the stored record.
+  assert record is not None
+  (earlier,) = record.earlier_periods
+  assert earlier.period_end == PRIOR_END
+  assert [c.check for c in earlier.checks] == ["no double count", "tie-back"]
