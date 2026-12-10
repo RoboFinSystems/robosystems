@@ -77,11 +77,6 @@ restart profile="robosystems":
 restart-container container="worker":
     docker compose -f compose.yaml restart {{container}}
 
-# Restart graph-api if running and wait until it is healthy
-graph-api-restart:
-    @[ -z "$(docker ps --filter name=^robosystems-graph-api$ -q)" ] || docker compose -f compose.yaml restart graph-api
-    @[ -z "$(docker ps --filter name=^robosystems-graph-api$ -q)" ] || (curl -fs --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8001/health && echo "graph-api healthy")
-
 # Show running containers
 ps:
     docker compose -f compose.yaml ps
@@ -260,14 +255,6 @@ demo-sec-query *args:
 demo-roboledger *args="":
     UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.roboledger_demo.main {{args}}
 
-# Run the ledger operations benchmark (see benchmarks/ledger/README.md)
-bench-ledger *args="":
-    uv run python -m benchmarks.ledger {{args}}
-
-# Check a graph's statements against its ledger (see benchmarks/reporting/README.md)
-bench-reporting *args="":
-    uv run python -m benchmarks.reporting {{args}}
-
 # Run the Coffee Roaster showcase — Driftline, profitable but cash-poor
 demo-coffee-roaster *args="":
     UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.coffee_roaster_demo.main {{args}}
@@ -283,6 +270,17 @@ demo-roboinvestor *args="":
 # Run the custom graph demo end-to-end — your own schema
 demo-custom-graph *args="":
     UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.custom_graph_demo.main {{args}}
+
+
+## Agentic Evaluations ##
+
+# Run the ledger operations benchmark (see benchmarks/ledger/README.md)
+bench-ledger *args="":
+    uv run python -m benchmarks.ledger {{args}}
+
+# Check a graph's statements against its ledger (see benchmarks/reporting/README.md)
+bench-reporting *args="":
+    uv run python -m benchmarks.reporting {{args}}
 
 
 ## CI/CD ##
@@ -319,6 +317,10 @@ bootstrap-oidc profile="" region="us-east-1":
 bootstrap-sso profile="" region="us-east-1":
     @bin/setup/bootstrap-sso.sh "{{profile}}" "{{region}}"
 
+# Apply the bundled ECR lifecycle policy, replacing a live policy that differs
+bootstrap-ecr-lifecycle profile="" region="us-east-1":
+    @bin/setup/bootstrap.sh --ecr "{{profile}}" "{{region}}"
+
 # Seed Secrets Manager and SSM Parameter Store (never overwrites an existing secret)
 setup-aws:
     @bin/setup/aws.sh
@@ -331,20 +333,16 @@ setup-gha:
 setup-bedrock *args:
     @bin/setup/bedrock.sh {{ args }}
 
-# Apply the bundled ECR lifecycle policy, replacing a live policy that differs
-bootstrap-ecr-lifecycle profile="" region="us-east-1":
-    @bin/setup/bootstrap.sh --ecr "{{profile}}" "{{region}}"
-
 # Report what a deployment still needs: GitHub variables and secrets, placeholder secrets
 setup-check:
     @bin/setup/check.sh setup
 
 # Check a domain's SES verification, DKIM records and production access
-ses-check domain region="us-east-1":
+setup-check-ses domain region="us-east-1":
     @bin/setup/check.sh ses "{{domain}}" "{{region}}"
 
 # Send an SES verification email so a sandboxed account can deliver to that address
-ses-verify-email email region="us-east-1":
+setup-ses-verify email region="us-east-1":
     @aws sesv2 create-email-identity --email-identity "{{email}}" --region "{{region}}" --query IdentityType --output text
 
 # Generate a secure random key for a single secret
@@ -560,6 +558,19 @@ duckdb-query graph_id query format="table":
         --query "{{query}}" \
         --format {{format}}
 
+# Search OpenSearch for filing text content (semantic search on by default)
+search graph_id query *flags:
+    UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.search_query \
+        --graph-id {{graph_id}} \
+        --semantic \
+        {{flags}} \
+        "{{query}}"
+
+# Show OpenSearch document count and breakdown
+search-count graph_id="sec":
+    UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.search_query \
+        --graph-id {{graph_id}} --count
+
 
 ## SEC Pipeline ##
 # Examples:
@@ -575,7 +586,9 @@ duckdb-query graph_id query format="table":
 # Download the public SEC .lbdb dump from Hugging Face (tens of GiB down, >100 GiB on disk), restart graph-api
 sec-dump *flags="":
     @just sec-dump-no-restart {{flags}}
-    @just graph-api-restart
+    @# The running graph-api holds the old file open: restart it, if it is up, and wait until it is healthy.
+    @[ -z "$(docker ps --filter name=^robosystems-graph-api$ -q)" ] || docker compose -f compose.yaml restart graph-api
+    @[ -z "$(docker ps --filter name=^robosystems-graph-api$ -q)" ] || (curl -fs --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8001/health && echo "graph-api healthy")
 
 # Same download, without the graph-api restart
 sec-dump-no-restart *flags="":
@@ -634,21 +647,6 @@ sec-materialize-graph:
 sec-index quarter:
     UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.sec_pipeline index {{quarter}} \
         --graph-id sec
-
-# --- Phase 5: Text Search Query ---
-
-# Search OpenSearch for filing text content (semantic search on by default)
-search graph_id query *flags:
-    UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.search_query \
-        --graph-id {{graph_id}} \
-        --semantic \
-        {{flags}} \
-        "{{query}}"
-
-# Show OpenSearch document count and breakdown
-search-count graph_id="sec":
-    UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.search_query \
-        --graph-id {{graph_id}} --count
 
 # --- Utilities ---
 

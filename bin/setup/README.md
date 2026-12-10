@@ -584,7 +584,7 @@ just generate-keys      # All required keys with descriptions
 
 # Verify setup
 just setup-check        # AWS identity, GitHub variables and secrets, placeholder secrets
-just ses-check yourdomain.com   # SES verification, DKIM, production access
+just setup-check-ses yourdomain.com   # SES verification, DKIM, production access
 ```
 
 ---
