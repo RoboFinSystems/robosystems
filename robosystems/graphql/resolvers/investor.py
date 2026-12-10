@@ -399,7 +399,8 @@ class InvestorQuery:
     """A received report's totals that do not foot.
 
     Each with its differences by period, the disposition standing on it and
-    whether that still holds.
+    whether that still holds. Null for a report that is on no company in this
+    graph, such as one shared in from another graph.
 
     Args:
       report_id: The received report.
@@ -414,4 +415,4 @@ class InvestorQuery:
       _raise_not_usable(exc)
     except ValueError, ProgrammingError:
       _raise_investor_not_initialized()
-    return CheckDispositions.from_pydantic(response)
+    return CheckDispositions.from_pydantic(response) if response else None

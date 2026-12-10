@@ -1440,7 +1440,9 @@ def test_the_reads_return_what_the_operations_left(tenant):
     ("Income", "income_statement", 3),
     ("Balance", "balance_sheet", 5),
   ]
-  assert [b.name for b in framework.metric_blocks] == ["Measures"]
+  assert [(b.name, b.element_count) for b in framework.metric_blocks] == [
+    ("Measures", 2)
+  ]
   assert (framework.line_count, framework.total_count, framework.mapping_count) == (
     6,
     2,
@@ -1455,6 +1457,11 @@ def test_the_reads_return_what_the_operations_left(tenant):
     6,
   )
   assert reads.list_report_mappings(tenant, entity_id="ent_other").mappings == []
+  # The mapping names the report standardized with it.
+  assert [
+    (r.report_id, r.source_report_id, r.period_end, r.mapping_version)
+    for r in listed.standardized_reports
+  ] == [(result.report_id, received, END, 1)]
 
   sheet = reads.get_report_mapping(tenant, mapping.mapping_id, received, "usr_1", GRAPH)
   assert sheet.periods == [END.isoformat()]
@@ -1482,6 +1489,39 @@ def test_the_reads_return_what_the_operations_left(tenant):
   failing = reads.get_check_dispositions(tenant, received, "usr_1")
   assert (failing.failing, failing.disposed) == (1, 1)
   assert failing.checks[0].disposition is not None
+
+
+def test_a_mapping_nothing_was_standardized_with_lists_no_report(tenant):
+  from robosystems.operations.roboinvestor.reads import standardization as reads
+
+  _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  _map(tenant, taxonomy_id)
+
+  (listed,) = reads.list_report_mappings(tenant).mappings
+  assert listed.standardized_reports == []
+
+
+def test_a_report_on_no_company_here_has_no_dispositions_to_read(tenant):
+  """A report shared in from another graph is on no entity of this one: the
+  read answers with nothing, where recording a disposition is refused."""
+  from robosystems.operations.roboinvestor.commands.dispositions import (
+    DispositionError,
+  )
+  from robosystems.operations.roboinvestor.reads import standardization as reads
+
+  received = _received(tenant, operating_profit=210)
+  report = tenant.get(Report, received)
+  report.entity_id = None
+  tenant.flush()
+
+  assert reads.get_check_dispositions(tenant, received, "usr_1") is None
+  with pytest.raises(DispositionError):
+    _dispose(
+      tenant, received, total="co:OperatingProfit", category="rounding", reason="x"
+    )
+  with pytest.raises(DispositionError):
+    reads.get_check_dispositions(tenant, "rpt_missing", "usr_1")
 
 
 def test_the_reads_write_nothing(tenant):

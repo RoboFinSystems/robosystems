@@ -2431,6 +2431,21 @@ class FrameworkListResponse(BaseModel):
   )
 
 
+class StandardizedReportRef(BaseModel):
+  """A standardized report made with a mapping."""
+
+  report_id: str = Field(..., description="The standardized report.")
+  source_report_id: str | None = Field(
+    default=None, description="The received report it was made from."
+  )
+  period_end: date | None = Field(
+    default=None, description="The newest period it states."
+  )
+  mapping_version: int | None = Field(
+    default=None, description="The mapping version it was made with."
+  )
+
+
 class ReportMappingSummary(BaseModel):
   """One company's mapping into a framework, without its rules."""
 
@@ -2445,6 +2460,13 @@ class ReportMappingSummary(BaseModel):
   )
   reviewed_at: str | None = Field(default=None, description="When it was reviewed.")
   rule_count: int = Field(..., description="Framework lines it has a rule for.")
+  standardized_reports: list[StandardizedReportRef] = Field(
+    default_factory=list,
+    description=(
+      "The standardized reports made with this mapping, newest period first. "
+      "Empty until a report is standardized and stored."
+    ),
+  )
 
 
 class ReportMappingListResponse(BaseModel):

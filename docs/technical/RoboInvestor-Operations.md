@@ -467,13 +467,13 @@ The investor query fields are:
 | `holdings` | `portfolioId` (required) | holdings list |
 | `portfolioBlock` | `portfolioId` (required) | the assembled Portfolio Block molecule |
 | `frameworks` | none | the graph's own frameworks: statements, metric blocks, line and total counts, companies mapped |
-| `reportMappings` | `entityId`, `taxonomyId` | each company's mapping, with version and review state, without its rules |
+| `reportMappings` | `entityId`, `taxonomyId` | each company's mapping, with version and review state, without its rules; `standardizedReports` names the stored reports made with it, newest period first |
 | `reportMapping` | `mappingId` (required), `reportId`, `faceSections` | one mapping as a reviewer reads it; with a report, values by period and `byPeriod` checks of a dry run |
 | `standardization` | `reportId` (required) | how a standardized report was made: source, mapping and version, framework, checks, coverage; null for any other report |
 | `adjustedReport` | `reportId` (required), `periodEnd` | a period's adjustments, the lines and totals they move, each metric reported and adjusted |
-| `checkDispositions` | `reportId` (required) | a received report's failing totals with the disposition standing on each |
+| `checkDispositions` | `reportId` (required) | a received report's failing totals with the disposition standing on each; null for a report on no company in this graph, such as one shared in |
 
-The last three return exactly what `preview-report-mapping`, `adjust-report` and `dispose-check` return when given nothing to record: each read calls the same function, so a read and its operation cannot disagree, and none of them writes. A value that is a map by period end (`values`, `differences`) or a count by state (`coverage`) comes back as a JSON object. A standardized report's own lines and metrics read through `reportPackage` and `informationBlock`, like any report's.
+The last three return exactly what `preview-report-mapping`, `adjust-report` and `dispose-check` return when given nothing to record: each read calls the same function, so a read and its operation cannot disagree, and none of them writes. A value that is a map by period end (`values`, `differences`) or a count by state (`coverage`) comes back as a JSON object. A standardized report's own lines and metrics read through `reportPackage` and `informationBlock`, like any report's. To list a framework's standardized reports, read `reportMappings(taxonomyId: ...)` and take each mapping's `standardizedReports`: a standardized report is otherwise listed among the company's reports like one loaded from a file.
 
 ```bash
 curl -X POST "https://api.robosystems.ai/extensions/$GRAPH_ID/graphql" \
