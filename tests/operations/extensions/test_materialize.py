@@ -356,7 +356,7 @@ class TestNonnumericFactStaging:
       duckdb.connect()
       .execute(
         f"SELECT {_unit_measure_sql('unit')} FROM (VALUES "
-        "('USD'), ('EUR'), ('pure'), ('shares'), ('days')) t(unit)"
+        "('USD'), ('EUR'), ('pure'), ('shares'), ('days'), ('USD/shares')) t(unit)"
       )
       .fetchall()
     )
@@ -366,6 +366,7 @@ class TestNonnumericFactStaging:
       "xbrli:pure",
       "xbrli:shares",
       "days",
+      "iso4217:USD/xbrli:shares",
     ]
 
   def test_fact_has_unit_excludes_nonnumeric(self):

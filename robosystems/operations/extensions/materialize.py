@@ -396,11 +396,21 @@ def _is_currency_sql(unit: str) -> str:
 
 def _unit_measure_sql(unit: str) -> str:
   """The XBRL measure for a stored unit: currencies under ``iso4217``,
-  ``shares`` and ``pure`` under ``xbrli``, anything else (``days``) as stored."""
+  ``shares`` and ``pure`` under ``xbrli``, anything else (``days``) as stored.
+  A divided unit (``USD/shares``) is each side's measure, divided."""
+
+  def one(part: str) -> str:
+    return (
+      f"CASE WHEN {_is_currency_sql(part)} THEN 'iso4217:' || {part} "
+      f"WHEN {part} IN ('shares', 'pure') THEN 'xbrli:' || {part} "
+      f"ELSE {part} END"
+    )
+
+  over, under = f"split_part({unit}, '/', 1)", f"split_part({unit}, '/', 2)"
   return (
-    f"CASE WHEN {_is_currency_sql(unit)} THEN 'iso4217:' || {unit} "
-    f"WHEN {unit} IN ('shares', 'pure') THEN 'xbrli:' || {unit} "
-    f"ELSE {unit} END"
+    f"CASE WHEN position('/' IN {unit}) > 0 "
+    f"THEN ({one(over)}) || '/' || ({one(under)}) "
+    f"ELSE ({one(unit)}) END"
   )
 
 
