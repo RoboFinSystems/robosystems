@@ -176,6 +176,8 @@ WRITE_TOOL_HINTS: dict[str, ToolHints] = {
   "delete-portfolio-block": _REPLACES,
   "create-issuer": _ADDS,
   "ingest-report": _REPLACES,
+  # Presigns a PUT for one report file; records nothing.
+  "create-report-upload": _ADDS,
   # Each replaces what the same call wrote before: the company's mapping into
   # a framework, and the standardized report for a period.
   "set-report-mapping": _REPLACES,

@@ -275,7 +275,8 @@ None of the four is served on a subgraph: a subgraph gets no memory store of its
 | `create-portfolio-block` / `update-portfolio-block` / `delete-portfolio-block` | A portfolio and its positions, as one envelope |
 | `create-security` / `update-security` / `delete-security` | A security held by the graph's entity (delete is a soft delete) |
 | `create-issuer` | A company the fund holds or follows that keeps its books elsewhere, as an entity securities and reports attach to |
-| `ingest-report` | Load a report that company sent, from a holon, a Tavi model or rows read out of a PDF or a workbook; checked before anything is written, with a dry run |
+| `create-report-upload` | Start uploading a report file too large to pass as text (a holon or a Tavi model, gzipped or not); returns the command that uploads it |
+| `ingest-report` | Load a report that company sent, from a holon, a Tavi model or rows read out of a PDF or a workbook, or by reference from an upload or a listed company's published filing; checked before anything is written, with a dry run |
 | `set-report-mapping` / `preview-report-mapping` / `review-report-mapping` | How one company's reported lines fill a framework of the fund's own; the mapping read whole for a reviewer; a person's review recorded |
 | `adjust-report` | An analyst's adjustment on one line of a standardized report, kept as its own record; the adjusted values and metrics are returned beside the reported ones |
 | `dispose-check` | A judgement recorded on a total a received report states that does not foot; changes no number |

@@ -48,6 +48,11 @@ from robosystems.operations.library.reads.statement_layout import (
   lay_out_statement,
   library_concepts,
 )
+from robosystems.operations.roboinvestor.commands.report_sources import (
+  discard_report_upload,
+  published_filing_holon,
+  read_report_upload,
+)
 from robosystems.operations.roboledger.commands.report_import import (
   ReportImportEntityNotFoundError,
   ReportImportRefusedError,
@@ -138,31 +143,50 @@ def ingest_report(
   created_by: str,
   graph_id: str,
 ) -> IngestReportResponse:
-  """Load one report onto an entity, from a holon, a Tavi model or rows.
+  """Load one report onto an entity: from a holon, a Tavi model or rows in
+  the call, or from an uploaded file or a published filing by reference.
 
-  Raises ``IngestRequestError`` unless exactly one of the three is given,
+  Raises ``IngestRequestError`` unless exactly one source is given,
+  ``ReportSourceNotFoundError`` and ``ReportSourceError`` for an upload or a
+  filing that is not there or cannot be used,
   ``ReportImportEntityNotFoundError`` for an entity outside the graph, and
   ``ReportImportRefusedError`` with the reasons when the report cannot be
   read, built or checked.
   """
-  given = [v for v in (body.holon, body.report, body.tavi) if v is not None]
+  given = [
+    v
+    for v in (body.holon, body.report, body.tavi, body.upload_id, body.filing)
+    if v is not None
+  ]
   if len(given) != 1:
-    raise IngestRequestError("Give exactly one of `holon`, `tavi` or `report`.")
+    raise IngestRequestError(
+      "Give exactly one of `holon`, `tavi`, `report`, `upload_id` or `filing`."
+    )
 
   expected: int | None = None
   unplaced: list[str] = []
   departures: list[ReportDeparture] | None = None
   built: XbrlModel | None = None
+  upload_key: str | None = None
+  source_filing: dict[str, Any] | None = None
+  tavi_text = body.tavi
+  holon_text = body.holon or ""
+  if body.upload_id is not None:
+    kind, text, upload_key = read_report_upload(graph_id, body.upload_id)
+    if kind == "tavi":
+      tavi_text = text
+    else:
+      holon_text = text
+  elif body.filing is not None:
+    holon_text, source_filing = published_filing_holon(body.filing)
   if body.report is not None:
     holon_text, built, unplaced, departures = _holon_from_rows(
       session, body.entity_id, body.report
     )
     # Identical rows collapse to one fact, so the count is the model's own.
     expected = len(built.facts)
-  elif body.tavi is not None:
-    holon_text, expected = _holon_from_tavi(body.tavi)
-  else:
-    holon_text = body.holon or ""
+  elif tavi_text is not None:
+    holon_text, expected = _holon_from_tavi(tavi_text)
 
   try:
     result = import_report(
@@ -206,8 +230,12 @@ def ingest_report(
           "departures": [d.model_dump(exclude_none=True) for d in departures],
         },
       }
+  if upload_key is not None and result.report_id and not result.dry_run:
+    # Loaded: the upload has done its work. A dry run keeps it for the load.
+    discard_report_upload(upload_key)
   return IngestReportResponse(
     dry_run=result.dry_run,
+    source_filing=source_filing,
     report_id=result.report_id or None,
     entity_id=result.entity_id,
     period_end=result.period_end,

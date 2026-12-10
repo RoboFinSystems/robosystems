@@ -1391,12 +1391,85 @@ class ReportRowsInput(BaseModel):
   )
 
 
+class FilingSelector(BaseModel):
+  """A listed company's filing, as the platform published it."""
+
+  ticker: str = Field(
+    ...,
+    pattern=r"^[A-Za-z0-9.\-]{1,10}$",
+    description="The filer's ticker symbol, e.g. `KHC`.",
+  )
+  accession: str | None = Field(
+    default=None,
+    pattern=r"^\d{10}-\d{2}-\d{6}$",
+    description=(
+      "One filing by its accession number (`0001637459-25-000015`). "
+      "Without it, the latest annual report."
+    ),
+  )
+  fiscal_year: int | None = Field(
+    default=None, ge=1990, le=2100, description="The fiscal year wanted."
+  )
+  period_type: Literal["annual", "quarterly"] = Field(
+    default="annual",
+    description=(
+      "`annual` takes the latest 10-K, 20-F or 40-F; `quarterly` the latest "
+      "of those or a 10-Q, whichever was filed last."
+    ),
+  )
+
+
+class CreateReportUploadRequest(BaseModel):
+  """CQRS body for `POST /operations/create-report-upload`."""
+
+  file_name: str = Field(
+    ...,
+    min_length=1,
+    max_length=255,
+    description=(
+      "The report file's name: a holon (`.holon.jsonld`) or a Tavi model "
+      "(`.tavi.json`), gzipped (`.gz`) or not."
+    ),
+  )
+  file_size_bytes: int | None = Field(
+    default=None,
+    ge=1,
+    description="The file's size. When given, an upload of another size is refused.",
+  )
+  local_path: str | None = Field(
+    default=None,
+    max_length=1024,
+    description=(
+      "Where the file is on the caller's disk. Used only to write "
+      "`upload_command`; nothing is read from it."
+    ),
+  )
+
+
+class CreateReportUploadResponse(BaseModel):
+  upload_id: str = Field(..., description="Pass it to `ingest-report` as `upload_id`.")
+  upload_url: str = Field(
+    ..., description="PUT the file's bytes here, with `content_type` as the type."
+  )
+  content_type: str = Field(
+    ..., description="The `Content-Type` the URL is signed for."
+  )
+  expires_in: int = Field(..., description="Seconds the URL stays valid.")
+  upload_command: str = Field(
+    ...,
+    description="A shell command that uploads the file. Nothing passes through you.",
+  )
+
+
 class IngestReportRequest(BaseModel):
   """CQRS body for `POST /operations/ingest-report`.
 
-  Give exactly one of `holon` (a report file already in the holon format),
-  `tavi` (a Tavi JSON file) or `report` (rows read from a PDF or a
-  workbook, which the server assembles into a holon). Every route ends in a
+  Give exactly one source. In the call: `holon` (a report file already in
+  the holon format), `tavi` (a Tavi JSON file) or `report` (rows read from a
+  PDF or a workbook, which the server assembles into a holon). By reference,
+  for a file too large to pass as text: `upload_id` (a holon or Tavi file
+  uploaded with `create-report-upload`) or `filing` (a listed company's
+  filing, read from the platform's published copy). Every route ends in a
   holon that is checked, stored as the record of what was received, and
   loaded onto the entity.
   """
@@ -1419,6 +1492,23 @@ class IngestReportRequest(BaseModel):
   )
   report: ReportRowsInput | None = Field(
     default=None, description="The report as rows."
+  )
+  upload_id: str | None = Field(
+    default=None,
+    max_length=64,
+    pattern=r"^upl_[0-9A-Za-z]+$",
+    description=(
+      "A report file uploaded with `create-report-upload`: a holon or a Tavi "
+      "model, gzipped or not. The upload is removed once the report loads."
+    ),
+  )
+  filing: FilingSelector | None = Field(
+    default=None,
+    description=(
+      "A listed company's annual or quarterly filing by ticker, loaded from "
+      "its published holon. Usually with `record_footing_differences`, since "
+      "a filing's own arithmetic is the filer's."
+    ),
   )
   name: str | None = Field(default=None, description="A display name for the report.")
   require_source: bool = Field(
@@ -1490,6 +1580,13 @@ class IngestReportResponse(BaseModel):
   """What an ingest loaded, or on a dry run what it would load."""
 
   dry_run: bool = Field(..., description="True when nothing was written.")
+  source_filing: dict[str, Any] | None = Field(
+    default=None,
+    description=(
+      "For a report loaded with `filing`: which filing it was (`ticker`, "
+      "`accession`, `form`, `filing_date`, `fiscal_year`)."
+    ),
+  )
   report_id: str | None = Field(
     default=None, description="The report's ID in this graph; null on a dry run."
   )

@@ -822,3 +822,73 @@ def test_a_holon_is_not_compared_with_the_library(fund):
   )
   result = _ingest({**fund, "issuer": other}, holon=holon)
   assert result.conforms_to_library is None
+
+
+# ── a report by reference ───────────────────────────────────────────────────
+
+_SOURCES = "robosystems.operations.roboinvestor.commands.reports"
+
+
+def test_an_uploaded_file_loads_and_the_upload_is_removed(fund):
+  # What the rows build, as the holon file a company would send.
+  _ingest(fund, report=_rows())
+  holon = fund["s3"].upload_string.call_args.kwargs["content"]
+  other = create_issuer(
+    fund["session"], CreateIssuerRequest(name="Bolt Co"), created_by="u"
+  )
+  key = f"documents-incoming/{GRAPH}/upl_1/report.holon.jsonld"
+  with (
+    patch(f"{_SOURCES}.read_report_upload", return_value=("holon", holon, key)) as read,
+    patch(f"{_SOURCES}.discard_report_upload") as discard,
+  ):
+    tried = _ingest({**fund, "issuer": other}, upload_id="upl_1", dry_run=True)
+    # A dry run leaves the upload for the load that follows.
+    assert (tried.dry_run, discard.called) == (True, False)
+    result = _ingest({**fund, "issuer": other}, upload_id="upl_1")
+  read.assert_called_with(GRAPH, "upl_1")
+  discard.assert_called_once_with(key)
+  assert (result.fact_count, result.section_count) == (5, 2)
+
+
+def test_an_uploaded_tavi_file_is_converted_like_one_sent_as_text(fund):
+  _ingest(fund, report=_rows())
+  built, _ = from_holon_report(fund["s3"].upload_string.call_args.kwargs["content"])
+  other = create_issuer(
+    fund["session"], CreateIssuerRequest(name="Bolt Co"), created_by="u"
+  )
+  with (
+    patch(
+      f"{_SOURCES}.read_report_upload",
+      return_value=("tavi", to_tavi(built), "k"),
+    ),
+    patch(f"{_SOURCES}.discard_report_upload"),
+  ):
+    result = _ingest({**fund, "issuer": other}, upload_id="upl_2")
+  assert result.fact_count == 5
+
+
+def test_a_published_filing_loads_and_says_which_it_was(fund):
+  _ingest(fund, report=_rows())
+  holon = fund["s3"].upload_string.call_args.kwargs["content"]
+  other = create_issuer(
+    fund["session"], CreateIssuerRequest(name="Bolt Co"), created_by="u"
+  )
+  which = {"ticker": "BOLT", "accession": "0000000001-26-000001", "form": "10-K"}
+  with patch(
+    f"{_SOURCES}.published_filing_holon", return_value=(holon, which)
+  ) as found:
+    result = _ingest({**fund, "issuer": other}, filing={"ticker": "bolt"})
+  assert found.call_args.args[0].ticker == "bolt"
+  assert result.source_filing == which
+  assert result.fact_count == 5
+
+
+def test_a_reference_is_one_source_like_any_other(fund):
+  with pytest.raises(IngestRequestError, match="exactly one"):
+    _ingest(fund, upload_id="upl_1", filing={"ticker": "BOLT"})
+  with pytest.raises(IngestRequestError, match="exactly one"):
+    _ingest(fund, report=_rows(), upload_id="upl_1")
+  with pytest.raises(ValidationError):
+    _ingest(fund, upload_id="../other-graph/upl_1")
+  with pytest.raises(ValidationError):
+    _ingest(fund, filing={"ticker": "https://example.com/x"})

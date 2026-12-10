@@ -32,6 +32,8 @@ from robosystems.models.api.extensions.investor import (
   AdjustReportResponse,
   CreateIssuerRequest,
   CreatePortfolioBlockRequest,
+  CreateReportUploadRequest,
+  CreateReportUploadResponse,
   CreateSecurityRequest,
   DeletePortfolioBlockOperation,
   DeletePortfolioBlockResponse,
@@ -80,6 +82,13 @@ from robosystems.operations.roboinvestor.commands.portfolio_block import (
 )
 from robosystems.operations.roboinvestor.commands.portfolio_block import (
   update_portfolio_block as cmd_update_portfolio_block,
+)
+from robosystems.operations.roboinvestor.commands.report_sources import (
+  ReportSourceError,
+  ReportSourceNotFoundError,
+)
+from robosystems.operations.roboinvestor.commands.report_sources import (
+  begin_report_upload as cmd_create_report_upload,
 )
 from robosystems.operations.roboinvestor.commands.reports import (
   IngestRequestError,
@@ -396,6 +405,28 @@ create_issuer_op = _registrar.register(
   )
 )
 
+create_report_upload_op = _registrar.register(
+  OperationSpec(
+    name="create-report-upload",
+    summary="Create Report Upload",
+    description=(
+      "Start uploading a report file that is too large to pass as text: a "
+      "holon (`.holon.jsonld`) or a Tavi model (`.tavi.json`), gzipped "
+      "(`.gz`) or not, at most 25 MB unpacked. Returns an `upload_id` and an "
+      "`upload_command` that PUTs the file straight to storage, so nothing "
+      "passes through the caller. Run the command, then call `ingest-report` "
+      "with the `upload_id`. Nothing is recorded by this call; an upload "
+      "never loaded expires. Needs a shell and the file on disk. A listed "
+      "company's filing needs no upload: give `ingest-report` a `filing`."
+    ),
+    command=cmd_create_report_upload,
+    request_model=CreateReportUploadRequest,
+    result_type=CreateReportUploadResponse,
+    requires_graph_id=True,
+    error_map={ReportSourceError: (422, str)},
+  )
+)
+
 ingest_report_op = _registrar.register(
   OperationSpec(
     name="ingest-report",
@@ -404,7 +435,11 @@ ingest_report_op = _registrar.register(
       "Load a report a company sent onto its entity. Give the report as "
       "`holon` (the text of a `.holon.jsonld` file), as `tavi` (the text of a "
       "`.tavi.json` file) or as `report` (rows read from a PDF or a "
-      "workbook: each value with the page or cell it came from). Rows and "
+      "workbook: each value with the page or cell it came from). A file too "
+      "large to pass as text goes by reference: `upload_id`, for a holon or "
+      "Tavi file uploaded with `create-report-upload`, or `filing`, for a "
+      "listed company's annual or quarterly filing by ticker, read from its "
+      "published holon. Rows and "
       "Tavi JSON are turned into a holon here. For rows, a balance sheet or "
       "an income statement named without its lines is laid out from the "
       "library, so only the values need sending. The "
@@ -428,6 +463,8 @@ ingest_report_op = _registrar.register(
     requires_graph_id=True,
     error_map={
       IngestRequestError: (422, str),
+      ReportSourceError: (422, str),
+      ReportSourceNotFoundError: (404, str),
       ReportImportEntityNotFoundError: (404, str),
       ReportImportRefusedError: (422, _refusal),
       TaxonomyBlockValidationError: (422, str),
