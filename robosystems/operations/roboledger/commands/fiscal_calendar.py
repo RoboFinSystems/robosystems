@@ -329,6 +329,7 @@ def close_period(
   allow_held_bank_lines: bool = False,
   fence_wait_ms: int | None = None,
   entity_id: str | None = None,
+  allow_schedule_mismatches: bool = False,
 ) -> ClosePeriodResponse:
   """Close one entity's fiscal period and commit.
 
@@ -377,6 +378,7 @@ def close_period(
       note=note,
       entity_id=entity_id,
       shadow=shadow,
+      allow_schedule_mismatches=allow_schedule_mismatches,
     )
     session.commit()
 

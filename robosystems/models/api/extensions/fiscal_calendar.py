@@ -244,6 +244,17 @@ class ClosePeriodRequest(BaseModel):
       "recorded in the close audit note."
     ),
   )
+  allow_schedule_mismatches: bool = Field(
+    default=False,
+    description=(
+      "Override the schedule gate only: close even though an account's "
+      "ledger balance differs from what its schedules say "
+      "(schedule_mismatches), as when a balance predates its schedules. "
+      "Every reconciliation the close waits on is still required, which "
+      "allow_unreconciled_accounts would lift as well. Each difference is "
+      "recorded in the close audit note."
+    ),
+  )
   allow_held_bank_lines: bool = Field(
     default=False,
     description=(
@@ -628,7 +639,8 @@ class FiscalCalendarResponse(BaseModel):
       "period end, as the close will leave it, differs to the cent from what "
       "the schedules say. Correct the books or the schedule "
       "(preview-reconciliations with method 'schedule_register' shows each "
-      "side), or close over them knowingly with allow_unreconciled_accounts. "
+      "side), give the account a schedule reconciliation the close waits on, "
+      "or close over them knowingly with allow_schedule_mismatches. "
       "An account with a schedule reconciliation the close already waits on, "
       "or one released with set-reconciliation-policy, is left to that "
       "reconciliation."

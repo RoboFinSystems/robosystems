@@ -327,6 +327,7 @@ class PeriodCloseService:
     note: str | None = None,
     entity_id: str | None = None,
     shadow: bool = False,
+    allow_schedule_mismatches: bool = False,
   ) -> PeriodCloseResult:
     """``shadow`` runs the close as an observation: the structural gates
     still refuse, the rest are recorded as findings; nothing publishes and
@@ -346,6 +347,7 @@ class PeriodCloseService:
       allow_unexplained_residuals=allow_unexplained_residuals,
       allow_held_bank_lines=allow_held_bank_lines,
       entity_id=entity_id,
+      allow_schedule_mismatches=allow_schedule_mismatches,
     )
     refusal = gate_refusal(gate, shadow=shadow)
     if refusal is not None:
@@ -464,7 +466,9 @@ class PeriodCloseService:
         gate.unreconciled_account_count if allow_unreconciled_accounts else 0
       ),
       schedule_mismatch_overridden=(
-        gate.schedule_mismatch_sample if allow_unreconciled_accounts else []
+        gate.schedule_mismatch_sample
+        if allow_unreconciled_accounts or allow_schedule_mismatches
+        else []
       ),
       unexplained_overridden=(
         gate.group_unexplained if allow_unexplained_residuals else []
