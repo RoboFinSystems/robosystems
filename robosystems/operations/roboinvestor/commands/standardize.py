@@ -1076,6 +1076,15 @@ def standardize_report(
       for period in response.periods:
         if period["period_end"] == shot.end:
           period["metrics"], period["metrics_skipped"] = computed, skipped
+  # Adjustments recorded for the period stand over the new values.
+  from robosystems.operations.roboinvestor.commands.adjust import (
+    reapply_adjustments,
+  )
+
+  response.warnings = [
+    *response.warnings,
+    *reapply_adjustments(session, imported.report_id),
+  ]
   response.report_id = imported.report_id
   response.replaced_report_ids = imported.replaced_report_ids
   return response

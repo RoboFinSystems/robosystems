@@ -180,6 +180,9 @@ WRITE_TOOL_HINTS: dict[str, ToolHints] = {
   # a framework, and the standardized report for a period.
   "set-report-mapping": _REPLACES,
   "standardize-report": _REPLACES,
+  # An adjustment is added to the register of its period; nothing is removed.
+  "adjust-report": _ADDS,
+  "dispose-check": _ADDS,
   "preview-report-mapping": _READ,
   # Sets the review state of the version; repeating it changes nothing more.
   "review-report-mapping": _REPLACES,

@@ -28,6 +28,8 @@ from robosystems.middleware.operations import (
 )
 from robosystems.middleware.rate_limits import subscription_aware_rate_limit_dependency
 from robosystems.models.api.extensions.investor import (
+  AdjustReportRequest,
+  AdjustReportResponse,
   CreateIssuerRequest,
   CreatePortfolioBlockRequest,
   CreateSecurityRequest,
@@ -35,6 +37,8 @@ from robosystems.models.api.extensions.investor import (
   DeletePortfolioBlockResponse,
   DeleteResult,
   DeleteSecurityOperation,
+  DisposeCheckRequest,
+  DisposeCheckResponse,
   IngestReportRequest,
   IngestReportResponse,
   IssuerResponse,
@@ -50,6 +54,15 @@ from robosystems.models.api.extensions.investor import (
   StandardizeReportResponse,
   UpdatePortfolioBlockOperation,
   UpdateSecurityOperation,
+)
+from robosystems.operations.roboinvestor.commands.adjust import (
+  adjust_report as cmd_adjust_report,
+)
+from robosystems.operations.roboinvestor.commands.dispositions import (
+  DispositionError,
+)
+from robosystems.operations.roboinvestor.commands.dispositions import (
+  dispose_check as cmd_dispose_check,
 )
 from robosystems.operations.roboinvestor.commands.portfolio_block import (
   ActivePositionsRequireConfirmationError,
@@ -476,6 +489,63 @@ standardize_report_op = _registrar.register(
       ReportImportRefusedError: (422, _refusal),
     },
     mark_stale_reason="report_standardized",
+  )
+)
+
+adjust_report_op = _registrar.register(
+  OperationSpec(
+    name="adjust-report",
+    summary="Adjust Report",
+    description=(
+      "Record an analyst's adjustment on one line of a standardized report: "
+      "an amount, a reason and a category, for that company and period. "
+      "Nothing reported or standardized is changed. The adjusted values (the "
+      "line, and each total above it in its own statement) are kept in the "
+      "framework's adjusted view, and the framework's metrics are computed "
+      "over that view in the same call, so each metric is returned twice: "
+      "reported and adjusted. An adjustment carries no tax effect and "
+      "nothing to another statement. `supersedes` replaces an earlier "
+      "adjustment, or withdraws it when no new one is given; the earlier one "
+      "stays in the period's register. `accept` records that the caller has "
+      "read a standing adjustment and accepts it, for one an AI operator "
+      "proposed (`suggested_by`); an adjustment moves the adjusted values "
+      "from the moment it is recorded, and acceptance says who stands behind "
+      "it. An adjustment belongs to the company and the period: "
+      "standardizing the report again applies it to the new values, and one "
+      "that no longer moves anything is named. With none of these, the call "
+      "returns what stands and writes nothing."
+    ),
+    command=cmd_adjust_report,
+    request_model=AdjustReportRequest,
+    result_type=AdjustReportResponse,
+    error_map={StandardizeError: (422, str)},
+    mark_stale_reason="report_adjusted",
+  )
+)
+
+dispose_check_op = _registrar.register(
+  OperationSpec(
+    name="dispose-check",
+    summary="Dispose Check",
+    description=(
+      "Record a judgement on a total a received report states that does not "
+      "foot: a category and a reason, with who and when. It changes no "
+      "number and no result; the check still fails, and reads as looked at. "
+      "A disposition is kept by company, total and calculation group, so "
+      "loading the report again keeps it; when the difference is no longer "
+      "the one it was judged on, it is returned as not holding. `supersedes` "
+      "replaces an earlier disposition, or withdraws it when no new one is "
+      "given; the earlier one stays in the company's register. `accept` "
+      "records that the caller has read a standing disposition and accepts "
+      "it, for one an AI operator drafted (`suggested_by`). With none of "
+      "these, the call returns the report's failing checks and what stands "
+      "on each."
+    ),
+    command=cmd_dispose_check,
+    request_model=DisposeCheckRequest,
+    result_type=DisposeCheckResponse,
+    error_map={DispositionError: (422, str)},
+    mark_stale_reason="check_disposed",
   )
 )
 

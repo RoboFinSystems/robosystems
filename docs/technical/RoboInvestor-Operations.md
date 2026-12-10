@@ -1,8 +1,8 @@
 # RoboInvestor Operations
 
-RoboInvestor's API is twelve command operations for securities, portfolio blocks, issuers, received reports and their standardization into a framework of the fund's own, plus GraphQL reads of portfolios, positions and holdings. This page walks through creating securities, building portfolio blocks with positions, updating and disposing positions, and reading the data back. It also explains the two ways a company's report reaches the fund's graph: shared in from the company's own graph, or ingested from a file or from rows.
+RoboInvestor's API is fourteen command operations for securities, portfolio blocks, issuers, received reports, their standardization into a framework of the fund's own and an analyst's adjustments to it, plus GraphQL reads of portfolios, positions and holdings. This page walks through creating securities, building portfolio blocks with positions, updating and disposing positions, and reading the data back. It also explains the two ways a company's report reaches the fund's graph: shared in from the company's own graph, or ingested from a file or from rows.
 
-RoboInvestor is focused on private-company portfolio management. This page documents what the command surface exposes: twelve operations plus a GraphQL read surface. It is an API-first walkthrough — every step is a `curl` against a graph you provision yourself.
+RoboInvestor is focused on private-company portfolio management. This page documents what the command surface exposes: fourteen operations plus a GraphQL read surface. It is an API-first walkthrough — every step is a `curl` against a graph you provision yourself.
 
 > **Running your own stack?** Every example here works against a local deployment: use `http://localhost:8000` and the key from `just demo-user`. See [Local Development](Local-Development.md).
 
@@ -17,6 +17,8 @@ RoboInvestor is focused on private-company portfolio management. This page docum
 - [Cross-Graph Issuer Linking](#cross-graph-issuer-linking)
 - [Receiving a Report From a Company That Is Not on the Platform](#receiving-a-report-from-a-company-that-is-not-on-the-platform)
 - [Standardizing a Received Report Into a Framework of Your Own](#standardizing-a-received-report-into-a-framework-of-your-own)
+- [Adjusting a Standardized Report](#adjusting-a-standardized-report)
+- [Dispositions on a Total That Does Not Foot](#dispositions-on-a-total-that-does-not-foot)
 - [Reading Data Back With GraphQL](#reading-data-back-with-graphql)
 - [Operations Reference](#operations-reference)
 - [Gotchas](#gotchas)
@@ -35,7 +37,7 @@ The RoboInvestor command surface lives under the extensions mount and is graph-s
 POST /extensions/roboinvestor/{graph_id}/operations/{op_name}
 ```
 
-The RoboInvestor surface follows CQRS strictly: **eleven of the twelve operations are writes, and reads go through GraphQL.** The exception is `preview-report-mapping`, which stores nothing. There are no REST read routes here. Each write returns an `OperationEnvelope` and accepts an `Idempotency-Key` header. (RoboLedger additionally exposes a few read-shaped analytical operations on its own mount — see [Extensions Surface Overview](Extensions-Surface-Overview.md) — so the "operations are always writes" rule is a RoboInvestor property, not a corpus-wide one.)
+The RoboInvestor surface follows CQRS strictly: **the operations are writes, and reads go through GraphQL.** Three also read: `preview-report-mapping` stores nothing, and `adjust-report` and `dispose-check` return what stands when given nothing to record. There are no REST read routes here. Each write returns an `OperationEnvelope` and accepts an `Idempotency-Key` header. (RoboLedger additionally exposes a few read-shaped analytical operations on its own mount — see [Extensions Surface Overview](Extensions-Surface-Overview.md) — so the "operations are always writes" rule is a RoboInvestor property, not a corpus-wide one.)
 
 The surface is intentionally small. Portfolios and positions are written through a single molecule — the **Portfolio Block** — rather than through atom-level CRUD. Securities are the one standalone entity with their own create / update / delete operations.
 
@@ -47,7 +49,7 @@ The surface is intentionally small. Portfolios and positions are written through
 
 ## The Write Surfaces
 
-RoboInvestor exposes four write surfaces plus a read surface:
+RoboInvestor exposes five write surfaces plus a read surface:
 
 | Surface | Mechanism | Operations |
 | --- | --- | --- |
@@ -55,6 +57,7 @@ RoboInvestor exposes four write surfaces plus a read surface:
 | **Security Master Data** | REST command operations | `create-security`, `update-security`, `delete-security` |
 | **Issuers and received reports** | REST command operations | `create-issuer`, `ingest-report` |
 | **Standardization** | REST command operations | `set-report-mapping`, `preview-report-mapping`, `review-report-mapping`, `standardize-report` |
+| **Adjustments and dispositions** | REST command operations | `adjust-report`, `dispose-check` |
 | **Reads** | GraphQL only | `portfolios`, `securities`, `security`, `positions`, `position`, `holdings`, `portfolioBlock` |
 
 All portfolio and position writes flow through the three Portfolio Block operations. There are no separate `create-portfolio`, `create-position`, or `update-position` endpoints — atom-level portfolio and position CRUD was retired in favor of the molecule.
@@ -383,6 +386,37 @@ RETURN DISTINCT d.uri, r.page, r.x0, r.y0, r.x1, r.y1, f.numeric_value
 
 **Limits today.** A mapping is per company and framework, not per report. Only monetary values in the report's main currency are projected; a mapped line stated in another unit is a `problem`. One standardized report is kept per company, framework and period end: standardizing a second report that ends the same day replaces the first. There is no GraphQL read for a mapping or for the checks; `preview-report-mapping` and the `standardize-report` result are the reads.
 
+## Adjusting a Standardized Report
+
+An analyst's view of a company differs from what it reported: an impairment taken out of operating income, a one-off gain, a cost that will not recur. `adjust-report` records each such adjustment as a record of its own and never edits a received or a standardized value.
+
+```json
+{
+  "report_id": "<the standardized report>",
+  "element": "fw:OtherOperatingItems",
+  "amount": 3669000000,
+  "reason": "Goodwill impairment, non-cash and not recurring",
+  "category": "impairment"
+}
+```
+
+- **The amount** is added to the line, signed, in the unit and scale the standardized report states it in (whole currency units where the report does, not millions). `period_end` names the period for a report that states several.
+- **What moves.** The line, and each total above it in its own statement, through the framework's calculation. An adjustment carries no tax effect and nothing to another statement.
+- **Where it is kept.** The adjusted values are written to the framework's adjusted view, a slice identified by `scenario_id` in the response. The framework's metrics are computed over that view in the same call, taking an adjusted value where there is one and the reported one elsewhere, so `metrics` returns each metric twice: `reported` and `adjusted`. `lines` returns each line and total moved, with the adjustments that move it and their weights.
+- **Never deleted.** `supersedes` replaces an earlier adjustment on the same line, or withdraws it when no new one is given. The earlier one stays in the period's register, marked.
+- **Proposed and accepted.** `suggested_by` says what proposed an adjustment when it was not the caller (an AI operator, say). `accept` records that the caller has read a standing adjustment and stands behind it, with who and when; the first acceptance is kept. An adjustment moves the adjusted values from the moment it is recorded.
+- **Reading.** With no `element`, `supersedes` or `accept`, the call returns what stands and writes nothing.
+
+An adjustment belongs to the company and the period, not to one stored report. Standardizing the report again applies it to the new values; one that no longer moves anything (the period is no longer stated, or the line has no value) is named in the `warnings` of `standardize-report` and in `not_applied` here. Where two reports state one period, the adjusted values are built on the one named in the call.
+
+Adjusted values are not in the graph: materialization leaves out every scenario slice, so the graph holds what was reported and its standardization, and the adjusted view is read through this operation.
+
+## Dispositions on a Total That Does Not Foot
+
+A received report whose total does not foot is loaded and shown as failing (see `totals_failed` above). Often nothing is wrong with the number: the filer's own calculation leaves out a line it prints, or mixes two bases. `dispose-check` records that judgement against the failing total: a `category` (`source_calculation`, `source_bases_mixed`, `rounding`, `reading_error`, `source_error` or `other`) and a `reason`, with who and when.
+
+It changes no number and no result. The check still fails, and reads as looked at. A disposition is kept by company, total and calculation group, so loading the report again keeps it; it remembers the difference it was judged on, and `holds` is false once the report shows another. `supersedes` replaces or withdraws one, `suggested_by` and `accept` work as on an adjustment, and one that no longer holds is replaced, not accepted. With only a `report_id`, the call returns every failing total with what stands on it, and the counts `failing`, `disposed` and `accepted`.
+
 ## Reading Data Back With GraphQL
 
 The read side is GraphQL only. The endpoint is graph-scoped by URL and is **not** roboinvestor-prefixed:
@@ -420,7 +454,7 @@ For agent-driven reads, the same GraphQL surface is reachable through the MCP `q
 
 ## Operations Reference
 
-The full request and response schemas are published in the live OpenAPI spec — see the [RoboInvestor API reference](https://robosystems.ai/docs/extensions/roboinvestor) rather than re-tabulating every field here. The twelve operations are:
+The full request and response schemas are published in the live OpenAPI spec — see the [RoboInvestor API reference](https://robosystems.ai/docs/extensions/roboinvestor) rather than re-tabulating every field here. The fourteen operations are:
 
 | Operation | Request model | Result in envelope |
 | --- | --- | --- |
@@ -436,8 +470,10 @@ The full request and response schemas are published in the live OpenAPI spec —
 | `preview-report-mapping` | `PreviewReportMappingRequest` | `PreviewReportMappingResponse` |
 | `review-report-mapping` | `ReviewReportMappingRequest` | `ReviewReportMappingResponse` |
 | `standardize-report` | `StandardizeReportRequest` | `StandardizeReportResponse` |
+| `adjust-report` | `AdjustReportRequest` | `AdjustReportResponse` |
+| `dispose-check` | `DisposeCheckRequest` | `DisposeCheckResponse` |
 
-Every response is wrapped in an `OperationEnvelope` with these wire fields: `operation` (the kebab-case op name), `operationId` (an `op_`-prefixed ULID), `status` (`completed` for these synchronous operations, HTTP 200), `result` (the domain payload), `at` (ISO-8601 UTC), `createdBy`, and `idempotentReplay`. All twelve accept an `Idempotency-Key` header.
+Every response is wrapped in an `OperationEnvelope` with these wire fields: `operation` (the kebab-case op name), `operationId` (an `op_`-prefixed ULID), `status` (`completed` for these synchronous operations, HTTP 200), `result` (the domain payload), `at` (ISO-8601 UTC), `createdBy`, and `idempotentReplay`. All fourteen accept an `Idempotency-Key` header.
 
 Common error responses:
 
@@ -455,6 +491,8 @@ Common error responses:
 | `ingest-report` with none, or more than one, of `holon`, `tavi` and `report` | 422 | `IngestRequestError` |
 | `ingest-report` for a report that cannot be read or does not check | 422 | `ReportImportRefusedError` (`detail` begins "The report was not loaded." and gives each reason as a sentence) |
 | A mapping or a standardization that names something not in the graph, or a framework it cannot use | 422 | `StandardizeError` (`detail` names each problem) |
+| `adjust-report` on a total, a line with no value, or an adjustment that is not standing | 422 | `StandardizeError` |
+| `dispose-check` on a total that is not failing, or a disposition that is not standing or no longer holds | 422 | `DispositionError` |
 | The same `Idempotency-Key` sent with a different body | 409 | — |
 
 ### Errors by layer

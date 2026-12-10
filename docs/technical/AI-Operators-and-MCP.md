@@ -277,6 +277,8 @@ None of the four is served on a subgraph: a subgraph gets no memory store of its
 | `create-issuer` | A company the fund holds or follows that keeps its books elsewhere, as an entity securities and reports attach to |
 | `ingest-report` | Load a report that company sent, from a holon, a Tavi model or rows read out of a PDF or a workbook; checked before anything is written, with a dry run |
 | `set-report-mapping` / `preview-report-mapping` / `review-report-mapping` | How one company's reported lines fill a framework of the fund's own; the mapping read whole for a reviewer; a person's review recorded |
+| `adjust-report` | An analyst's adjustment on one line of a standardized report, kept as its own record; the adjusted values and metrics are returned beside the reported ones |
+| `dispose-check` | A judgement recorded on a total a received report states that does not foot; changes no number |
 | `standardize-report` | Project a received report through its mapping into the framework, checked, stored as a second report with each fact naming what it was made from, and the framework's metrics computed |
 
 A RoboInvestor graph that does not also run RoboLedger still gets the tools for reading what it received: `list-reports`, `disclosures`, `information-block`, `get-report-bundle`, `search-library-elements` (to name a report's lines from the whole library) and `delete-report`. It also gets the taxonomy block tools a framework of its own is made with: `create-taxonomy-block`, `update-taxonomy-block`, `delete-taxonomy-block`, `list-taxonomy-blocks` and `get-taxonomy-block`. [RoboInvestor Operations](RoboInvestor-Operations.md) covers receiving a report end to end.

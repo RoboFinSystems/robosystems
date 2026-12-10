@@ -24,6 +24,8 @@ from xbrlkit.serialize import to_holon
 from robosystems.config import env
 from robosystems.db.extensions import extensions_session
 from robosystems.models.api.extensions.investor import (
+  AdjustReportRequest,
+  DisposeCheckRequest,
   PreviewReportMappingRequest,
   ReviewReportMappingRequest,
   SetReportMappingRequest,
@@ -34,6 +36,11 @@ from robosystems.models.api.taxonomy_block import CreateTaxonomyBlockRequest
 from robosystems.models.extensions import Element, Fact, FactSet, Report, Structure
 from robosystems.models.extensions.entity import Entity
 from robosystems.operations.information_block.metrics import cmd_compute_metrics
+from robosystems.operations.roboinvestor.commands.adjust import adjust_report
+from robosystems.operations.roboinvestor.commands.dispositions import (
+  DispositionError,
+  dispose_check,
+)
 from robosystems.operations.roboinvestor.commands.review import (
   preview_report_mapping,
   review_report_mapping,
@@ -726,6 +733,298 @@ def test_a_framework_whose_identities_are_malformed_is_refused(tenant):
     _standardize(tenant, received, mapping_id)
 
 
+# ── adjustments ──────────────────────────────────────────────────────────
+
+
+def _adjust(session, report_id: str, **more):
+  return adjust_report(
+    session, AdjustReportRequest(report_id=report_id, **more), "usr_analyst"
+  )
+
+
+def _metrics(session, metric_block: str, scenario_id: str | None = None) -> dict:
+  result = cmd_compute_metrics(
+    session,
+    ComputeMetricsRequest(
+      structure_id=metric_block,
+      entity_id=ISSUER,
+      period_start=START,
+      period_end=END,
+      scenario_id=scenario_id,
+    ),
+    "usr_1",
+  )
+  assert result.skipped == []
+  return {m.element_qname: m.value for m in result.computed}
+
+
+def test_an_adjustment_moves_its_line_and_totals_and_leaves_what_was_reported(tenant):
+  received = _received(tenant)
+  taxonomy_id, metric_block = _framework(tenant)
+  result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
+  before = {q: float(f.value) for q, f in _facts(tenant, result.report_id).items()}
+  assert _metrics(tenant, metric_block) == {"fw:Margin": 0.2, "fw:Leverage": 0.5}
+
+  adjusted = _adjust(
+    tenant,
+    result.report_id,
+    element="fw:Costs",
+    amount=-100,
+    reason="Impairment of a brand, taken out of costs",
+    category="impairment",
+  )
+  # The line, and the total above it in its own statement; nothing else.
+  assert [
+    (r["element"], r["kind"], r["reported"], r["adjustment"], r["adjusted"])
+    for r in adjusted.lines
+  ] == [
+    ("fw:Costs", "line", 800.0, -100.0, 700.0),
+    ("fw:OperatingIncome", "total", 200.0, 100.0, 300.0),
+  ]
+  assert [(r["adjustment_ids"], r["weights"]) for r in adjusted.lines] == [
+    ([adjusted.adjustment_id], [1.0]),
+    ([adjusted.adjustment_id], [-1.0]),
+  ]
+  (entry,) = adjusted.adjustments
+  assert entry["id"] == adjusted.adjustment_id
+  assert (entry["element"], entry["amount"], entry["category"]) == (
+    "fw:Costs",
+    -100.0,
+    "impairment",
+  )
+  assert entry["created_by"] == "usr_analyst"
+  # What was standardized is as it was.
+  assert {
+    q: float(f.value) for q, f in _facts(tenant, result.report_id).items()
+  } == before
+
+  # An adjusted value names the reported fact and the adjustment it is made of.
+  standardized = _facts(tenant, result.report_id)
+  kept = {
+    qname: fact
+    for fact, qname in tenant.execute(
+      select(Fact, Element.qname)
+      .join(Element, Element.id == Fact.element_id)
+      .join(FactSet, FactSet.id == Fact.fact_set_id)
+      .where(
+        FactSet.scenario_id == adjusted.scenario_id, FactSet.factset_type == "report"
+      )
+    ).all()
+  }
+  assert {q: float(f.value) for q, f in kept.items()} == {
+    "fw:Costs": 700.0,
+    "fw:OperatingIncome": 300.0,
+  }
+  assert {r["element"]: r["fact_id"] for r in adjusted.lines} == {
+    q: f.id for q, f in kept.items()
+  }
+  # Asking what stands writes nothing new: the facts keep their ids.
+  assert [r["fact_id"] for r in _adjust(tenant, result.report_id).lines] == [
+    r["fact_id"] for r in adjusted.lines
+  ]
+  total = kept["fw:OperatingIncome"].provenance
+  assert total["origin"] == "derived"
+  assert total["source_fact_ids"] == [
+    standardized["fw:OperatingIncome"].id,
+    adjusted.adjustment_id,
+  ]
+  assert total["source_weights"] == [1.0, -1.0]
+  note = tenant.get(Fact, adjusted.adjustment_id)
+  assert float(note.value) == -100.0
+  assert note.provenance["basis_note"] == "Impairment of a brand, taken out of costs"
+
+  # The metrics, twice: reported, and over the adjusted view.
+  assert {
+    m["element"]: (m["reported"], pytest.approx(m["adjusted"]))
+    for m in adjusted.metrics
+  } == {"fw:Margin": (0.2, 0.3), "fw:Leverage": (0.5, 100 / 300)}
+  margin = next(m for m in adjusted.metrics if m["element"] == "fw:Margin")
+  assert kept["fw:OperatingIncome"].id in margin["source_fact_ids"]
+  assert standardized["fw:Revenue"].id in margin["source_fact_ids"]
+  # The reported ones still stand beside them.
+  reported_margin = tenant.execute(
+    select(Fact.value)
+    .join(Element, Element.id == Fact.element_id)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(Element.qname == "fw:Margin", FactSet.scenario_id.is_(None))
+  ).scalar_one()
+  assert float(reported_margin) == 0.2
+
+
+def test_an_adjustment_is_replaced_or_withdrawn_and_never_deleted(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
+  first = _adjust(
+    tenant, result.report_id, element="fw:Costs", amount=-100, reason="Impairment"
+  )
+  second = _adjust(
+    tenant,
+    result.report_id,
+    element="fw:Costs",
+    amount=-80,
+    reason="Impairment, as the note gives it",
+    supersedes=first.adjustment_id,
+  )
+  assert [r["adjusted"] for r in second.lines] == [720.0, 280.0]
+  old, new = second.adjustments
+  assert old["superseded_by"] == new["id"] == second.adjustment_id
+  assert new["supersedes"] == first.adjustment_id
+
+  # One that was replaced cannot be replaced again.
+  with pytest.raises(StandardizeError, match="not an adjustment standing"):
+    _adjust(tenant, result.report_id, supersedes=first.adjustment_id)
+
+  assert [m["element"] for m in second.metrics] == ["fw:Margin", "fw:Leverage"]
+  withdrawn = _adjust(tenant, result.report_id, supersedes=second.adjustment_id)
+  assert withdrawn.lines == []
+  assert withdrawn.metrics == []
+  assert len(withdrawn.adjustments) == 2
+  assert withdrawn.adjustments[1]["withdrawn_by"] == "usr_analyst"
+  # Both amounts are still there to read.
+  assert float(tenant.get(Fact, first.adjustment_id).value) == -100.0
+  left = tenant.execute(
+    select(Fact)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(
+      FactSet.scenario_id == withdrawn.scenario_id, FactSet.factset_type == "report"
+    )
+  ).all()
+  assert left == []
+
+
+def test_an_adjustment_is_on_a_line_with_a_value_and_needs_a_reason(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
+  with pytest.raises(StandardizeError, match="is a total"):
+    _adjust(
+      tenant, result.report_id, element="fw:OperatingIncome", amount=1, reason="x"
+    )
+  with pytest.raises(StandardizeError, match="not a standardized report"):
+    _adjust(tenant, received, element="fw:Costs", amount=1, reason="x")
+  with pytest.raises(ValueError, match="needs an `amount` and a `reason`"):
+    AdjustReportRequest(report_id=result.report_id, element="fw:Costs", amount=1)
+
+
+def test_adjustments_stand_over_a_report_standardized_again(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  first = _standardize(tenant, received, mapping.mapping_id)
+  adjusted = _adjust(
+    tenant, first.report_id, element="fw:Costs", amount=-100, reason="Impairment"
+  )
+  again = _standardize(tenant, received, mapping.mapping_id)
+  standing = _adjust(tenant, again.report_id)
+  assert [e["id"] for e in standing.adjustments] == [adjusted.adjustment_id]
+  assert [(r["element"], r["adjusted"]) for r in standing.lines] == [
+    ("fw:Costs", 700.0),
+    ("fw:OperatingIncome", 300.0),
+  ]
+  # The adjusted values name the new report's facts.
+  new = _facts(tenant, again.report_id)
+  kept = tenant.execute(
+    select(Fact)
+    .join(Element, Element.id == Fact.element_id)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(
+      FactSet.scenario_id == standing.scenario_id,
+      FactSet.factset_type == "report",
+      Element.qname == "fw:Costs",
+    )
+  ).scalar_one()
+  assert kept.provenance["source_fact_ids"][0] == new["fw:Costs"].id
+
+
+# ── dispositions ─────────────────────────────────────────────────────────
+
+
+def _dispose(session, report_id: str, **more):
+  return dispose_check(
+    session, DisposeCheckRequest(report_id=report_id, **more), "usr_reviewer"
+  )
+
+
+def test_a_failing_check_takes_a_disposition_and_still_fails(tenant):
+  received = _received(tenant, operating_profit=210)
+  listed = _dispose(tenant, received)
+  (check,) = listed.checks
+  assert check["total"] == "co:OperatingProfit"
+  assert check["differences"] == {END.isoformat(): 10.0}
+  assert (check["disposition"], check["holds"]) == (None, None)
+  assert (listed.failing, listed.disposed) == (1, 0)
+
+  done = _dispose(
+    tenant,
+    received,
+    total="co:OperatingProfit",
+    category="source_calculation",
+    reason="The printed table has a line of 10 the calculation leaves out.",
+  )
+  (check,) = done.checks
+  assert check["disposition"]["id"] == done.disposition_id
+  assert check["disposition"]["created_by"] == "usr_reviewer"
+  assert check["holds"] is True
+  assert (done.failing, done.disposed) == (1, 1)
+  # A second one on the same check has to replace the first.
+  with pytest.raises(DispositionError, match="already has a disposition"):
+    _dispose(
+      tenant, received, total="co:OperatingProfit", category="rounding", reason="x"
+    )
+  replaced = _dispose(
+    tenant,
+    received,
+    total="co:OperatingProfit",
+    category="source_error",
+    reason="The total is misprinted.",
+    supersedes=done.disposition_id,
+  )
+  old, new = replaced.dispositions
+  assert old["superseded_by"] == new["id"] == replaced.checks[0]["disposition"]["id"]
+  withdrawn = _dispose(tenant, received, supersedes=replaced.disposition_id)
+  assert (withdrawn.failing, withdrawn.disposed) == (1, 0)
+  assert len(withdrawn.dispositions) == 2
+
+
+def test_a_disposition_is_kept_when_the_report_is_loaded_again(tenant):
+  received = _received(tenant, operating_profit=210)
+  done = _dispose(
+    tenant,
+    received,
+    total="co:OperatingProfit",
+    category="other",
+    reason="Looked at; the difference is 10.",
+  )
+  # The same report again: the disposition stands, on the same difference.
+  again = _received(tenant, operating_profit=210)
+  (check,) = _dispose(tenant, again).checks
+  assert check["disposition"]["id"] == done.disposition_id
+  assert check["holds"] is True
+  # A different difference: it is still shown, and no longer holds.
+  changed = _received(tenant, operating_profit=230)
+  listed = _dispose(tenant, changed)
+  (check,) = listed.checks
+  assert check["differences"] == {END.isoformat(): 30.0}
+  assert check["disposition"]["id"] == done.disposition_id
+  assert check["holds"] is False
+  assert (listed.failing, listed.disposed) == (1, 0)
+  # What was judged on another difference is replaced, not accepted.
+  with pytest.raises(DispositionError, match="judged on a difference"):
+    _dispose(tenant, changed, accept=done.disposition_id)
+
+
+def test_a_disposition_is_on_a_check_that_fails(tenant):
+  received = _received(tenant)
+  assert _dispose(tenant, received).checks == []
+  with pytest.raises(DispositionError, match="not a failing check"):
+    _dispose(
+      tenant, received, total="co:OperatingProfit", category="rounding", reason="x"
+    )
+  with pytest.raises(ValueError, match="needs a `category` and a `reason`"):
+    DisposeCheckRequest(report_id=received, total="co:OperatingProfit")
+
+
 # ── several periods ──────────────────────────────────────────────────────
 
 
@@ -789,6 +1088,27 @@ def test_every_period_the_report_states_is_standardized_into_one_report(tenant):
     by_period[("fw:Revenue", PRIOR_END)].id,
     by_period[("fw:Costs", PRIOR_END)].id,
   ]
+
+  # An adjustment is on one period, and moves that period only.
+  adjusted = _adjust(
+    tenant,
+    result.report_id,
+    period_end=PRIOR_END,
+    element="fw:Costs",
+    amount=-40,
+    reason="A one-off cost in the earlier year",
+  )
+  assert adjusted.period_end == PRIOR_END
+  assert [(r["element"], r["reported"], r["adjusted"]) for r in adjusted.lines] == [
+    ("fw:Costs", 400.0, 360.0),
+    ("fw:OperatingIncome", 100.0, 140.0),
+  ]
+  assert {m["element"]: pytest.approx(m["adjusted"]) for m in adjusted.metrics} == {
+    "fw:Margin": 0.28
+  }
+  assert _adjust(tenant, result.report_id).lines == []
+  with pytest.raises(StandardizeError, match="states no period to 2024-12-31"):
+    _adjust(tenant, result.report_id, period_end=date(2024, 12, 31))
 
 
 # ── review ───────────────────────────────────────────────────────────────
@@ -859,3 +1179,160 @@ def test_a_mapping_is_read_whole_then_marked_reviewed_by_a_person(tenant):
     tenant, PreviewReportMappingRequest(mapping_id=second.mapping_id), "usr_1", GRAPH
   )
   assert (fresh.version, fresh.status, fresh.reviewed_by) == (2, "draft", None)
+
+
+def test_a_disposition_an_operator_drafted_is_accepted_by_a_person(tenant):
+  received = _received(tenant, operating_profit=210)
+  drafted = dispose_check(
+    tenant,
+    DisposeCheckRequest(
+      report_id=received,
+      total="co:OperatingProfit",
+      category="source_calculation",
+      reason="The printed table has a line of 10 the calculation leaves out.",
+      suggested_by="ai",
+    ),
+    "usr_operator",
+  )
+  assert (drafted.disposed, drafted.accepted) == (1, 0)
+  accepted = _dispose(tenant, received, accept=drafted.disposition_id)
+  entry = accepted.checks[0]["disposition"]
+  assert (entry["suggested_by"], entry["created_by"]) == ("ai", "usr_operator")
+  assert entry["accepted_by"] == "usr_reviewer"
+  assert (accepted.disposed, accepted.accepted) == (1, 1)
+  with pytest.raises(DispositionError, match="not a disposition standing"):
+    _dispose(tenant, received, accept="disp_nothing")
+
+
+def test_an_adjustment_an_operator_proposed_is_accepted_by_a_person(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
+  proposed = adjust_report(
+    tenant,
+    AdjustReportRequest(
+      report_id=result.report_id,
+      element="fw:Costs",
+      amount=-100,
+      reason="Impairment of a brand",
+      suggested_by="ai",
+    ),
+    "usr_operator",
+  )
+  (entry,) = proposed.adjustments
+  assert (entry["suggested_by"], entry.get("accepted_by")) == ("ai", None)
+  accepted = _adjust(tenant, result.report_id, accept=proposed.adjustment_id)
+  (entry,) = accepted.adjustments
+  assert (entry["created_by"], entry["accepted_by"]) == ("usr_operator", "usr_analyst")
+  assert entry["accepted_at"] is not None
+  # Accepting changes no amount, and no fact's id.
+  assert [(r["fact_id"], r["adjusted"]) for r in accepted.lines] == [
+    (r["fact_id"], r["adjusted"]) for r in proposed.lines
+  ]
+  with pytest.raises(StandardizeError, match="not an adjustment standing"):
+    _adjust(tenant, result.report_id, accept="fact_nothing")
+  # The first acceptance is kept.
+  again = adjust_report(
+    tenant,
+    AdjustReportRequest(report_id=result.report_id, accept=proposed.adjustment_id),
+    "usr_other",
+  )
+  assert again.adjustments[0]["accepted_by"] == "usr_analyst"
+
+
+def test_reading_what_stands_writes_nothing(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
+
+  def views() -> int:
+    return sum(
+      1
+      for s in tenant.execute(
+        select(Structure).where(Structure.taxonomy_id == taxonomy_id)
+      ).scalars()
+      if (s.metadata_ or {}).get("kind") == "adjusted_view"
+    )
+
+  nothing = _adjust(tenant, result.report_id)
+  assert (nothing.scenario_id, nothing.lines, nothing.adjustments) == (None, [], [])
+  assert views() == 0
+
+  made = _adjust(
+    tenant, result.report_id, element="fw:Costs", amount=-100, reason="One-off"
+  )
+  read = _adjust(tenant, result.report_id)
+  assert views() == 1
+  assert [(r["fact_id"], r["adjusted"]) for r in read.lines] == [
+    (r["fact_id"], r["adjusted"]) for r in made.lines
+  ]
+  assert read.not_applied == []
+
+
+def test_an_adjustment_replaces_one_on_its_own_line_only(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
+  first = _adjust(
+    tenant, result.report_id, element="fw:Costs", amount=-100, reason="One-off"
+  )
+  with pytest.raises(StandardizeError, match="replaces one on its own line"):
+    _adjust(
+      tenant,
+      result.report_id,
+      element="fw:Revenue",
+      amount=5,
+      reason="Another line",
+      supersedes=first.adjustment_id,
+    )
+
+
+def test_a_line_on_two_statements_is_adjusted_once(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant, twice=True)
+  result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
+  for _ in range(2):
+    moved = _adjust(
+      tenant, result.report_id, element="fw:Costs", amount=-100, reason="One-off"
+    )
+  # Two adjustments stand, and each line and total moves once.
+  assert [(r["element"], r["adjusted"]) for r in moved.lines] == [
+    ("fw:Costs", 600.0),
+    ("fw:OperatingIncome", 400.0),
+  ]
+  written = tenant.execute(
+    select(Fact)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(FactSet.scenario_id == moved.scenario_id, FactSet.factset_type == "report")
+  ).scalars()
+  assert len(list(written)) == 2
+
+
+def test_an_adjustment_on_a_period_no_longer_stated_is_named_and_cleared(tenant):
+  received = _received(tenant, prior=True)
+  taxonomy_id, _ = _framework(tenant)
+  mapping_id = _map(tenant, taxonomy_id).mapping_id
+  result = _standardize(tenant, received, mapping_id, all_periods=True)
+  moved = _adjust(
+    tenant,
+    result.report_id,
+    period_end=PRIOR_END,
+    element="fw:Costs",
+    amount=-40,
+    reason="A one-off cost in the earlier year",
+  )
+  assert moved.lines
+
+  # The same report again, the latest period only.
+  again = _standardize(tenant, received, mapping_id)
+  assert any("the report no longer states it" in w for w in again.warnings)
+  left = tenant.execute(
+    select(Fact)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(
+      FactSet.scenario_id == moved.scenario_id,
+      FactSet.factset_type.in_(("report", "metric")),
+      FactSet.period_end == PRIOR_END,
+    )
+  ).scalars()
+  assert list(left) == []
