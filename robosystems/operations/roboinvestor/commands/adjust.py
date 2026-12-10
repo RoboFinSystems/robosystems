@@ -705,21 +705,30 @@ def reapply_adjustments(session: Session, report_id: str) -> list[str]:
         # again on the one that still states it.
         held = _standing(session, view, entity_id, end, "report")
         built_on = (held.metadata_ or {}).get("report_id") if held else None
-        if not (built_on and _reported(session, str(built_on), end)):
-          by = str(register.created_by or "system")
+        stands_on = (
+          session.get(Report, str(built_on))
+          if built_on and _reported(session, str(built_on), end)
+          else None
+        )
+        by = str(register.created_by or "system")
+        if stands_on is None:
+          stands_on = other
           rows, _ = _rows(
             session, report=other, target=target, register=register, end=end
           )
           _write(session, report=other, view=view, rows=rows, end=end, created_by=by)
-          _recompute_metrics(
-            session,
-            report=other,
-            taxonomy=taxonomy,
-            view=view,
-            register=register,
-            end=end,
-            created_by=by,
-          )
+        # The adjusted metrics are computed again either way: one can read a
+        # value of another period (an average, an opening balance) that this
+        # call replaced, whether or not its own lines moved.
+        _recompute_metrics(
+          session,
+          report=stands_on,
+          taxonomy=taxonomy,
+          view=view,
+          register=register,
+          end=end,
+          created_by=by,
+        )
         continue
       # No report states the period any more: nothing adjusted is left
       # standing on values that are gone.
