@@ -583,10 +583,9 @@ search-count graph_id="sec":
 
 # --- Dump (the prebuilt corpus, no pipeline) ---
 
-# Download the public SEC .lbdb dump from Hugging Face (tens of GiB down, >100 GiB on disk), restart graph-api
+# Download the public SEC .lbdb dump from Hugging Face (tens of GiB down, >100 GiB on disk), then restart a running graph-api and wait for health
 sec-dump *flags="":
     @just sec-dump-no-restart {{flags}}
-    @# The running graph-api holds the old file open: restart it, if it is up, and wait until it is healthy.
     @[ -z "$(docker ps --filter name=^robosystems-graph-api$ -q)" ] || docker compose -f compose.yaml restart graph-api
     @[ -z "$(docker ps --filter name=^robosystems-graph-api$ -q)" ] || (curl -fs --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8001/health && echo "graph-api healthy")
 
