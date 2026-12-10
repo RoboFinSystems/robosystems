@@ -1367,6 +1367,104 @@ def test_a_sections_rules_are_brought_up_to_date_not_added_again(tenant):
   assert all("tolerance" not in r.metadata_ for r in again)
 
 
+def _tables(count: int, *, report_id: str = "tables", total: float = 100) -> str:
+  """A report of ``count`` small tables, each a total of two lines."""
+  values = {"co:Total": total, "co:A": 60, "co:B": total - 60}
+  return to_holon(
+    build_report(
+      ReportRows(
+        report_id=report_id,
+        entity=EntityRow(identifier="acme", name="Acme Co"),
+        reporting_style="authored-package",
+        period_end=OCT,
+        form=report_id,
+        namespaces={"co": "https://example.com/co"},
+        concepts=[
+          ConceptRow(qname=q, label=q.split(":")[1], period_type="instant")
+          for q in values
+        ]
+        + [ConceptRow(qname="co:Head", label="Head", abstract=True)],
+        sections=[
+          SectionRow(
+            name=f"{report_id} table {i}",
+            head="co:Head",
+            lines=[
+              LineRow(concept="co:A", parent="co:Total", weight=1),
+              LineRow(concept="co:B", parent="co:Total", weight=1),
+              LineRow(concept="co:Total"),
+            ],
+          )
+          for i in range(count)
+        ],
+        facts=[
+          FactRow(concept=q, value=v, end=OCT, unit="USD", decimals=0)
+          for q, v in values.items()
+        ],
+      )
+    )
+  )
+
+
+def test_a_filing_can_be_the_first_report_a_graph_receives(tenant):
+  """A report brings more sections than a taxonomy authored whole may hold.
+  The first one a graph receives loads the way every later one does, and a
+  dry run says what the load will do."""
+  holon = _tables(103)
+
+  dry = import_report(
+    tenant["session"],
+    GRAPH,
+    holon_text=holon,
+    entity_id=ISSUER,
+    created_by="usr_1",
+    dry_run=True,
+  )
+  loaded = import_report(
+    tenant["session"], GRAPH, holon_text=holon, entity_id=ISSUER, created_by="usr_1"
+  )
+
+  assert dry.structure_count == loaded.structure_count == 103
+  assert loaded.report_id
+
+
+def test_a_report_lands_only_on_sections_it_brought_or_the_library_arranges(tenant):
+  """A file that names a section another report brought gets its own: the
+  first report's totals, and its values, are not the second's to change."""
+  session = tenant["session"]
+  first = import_report(
+    session, GRAPH, holon_text=_tables(1), entity_id=ISSUER, created_by="usr_1"
+  )
+  theirs = set(
+    session.get(Report, first.report_id).metadata_["import"]["structure_ids"]
+  )
+  document = json.loads(_tables(1, report_id="second", total=1000))
+
+  def name_it(node) -> None:
+    if isinstance(node, dict):
+      if "roleUri" in node:
+        node["internalId"] = next(iter(theirs))
+      for value in node.values():
+        name_it(value)
+    elif isinstance(node, list):
+      for value in node:
+        name_it(value)
+
+  name_it(document)
+  second = import_report(
+    session,
+    GRAPH,
+    holon_text=json.dumps(document),
+    entity_id=ISSUER,
+    created_by="usr_1",
+  )
+
+  own = set(session.get(Report, second.report_id).metadata_["import"]["structure_ids"])
+  assert own and not own & theirs
+  delete_report(session, first.report_id, "usr_1")
+  session.flush()
+  assert _values(session, second.report_id)["co:Total"] == 1000
+
+
 def test_an_amount_per_share_keeps_its_divided_unit(tenant):
   """A filing states earnings per share in dollars per share. Stored as
   ``shares`` it reads as a count of shares, on the same unit as one."""

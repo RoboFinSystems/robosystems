@@ -2373,6 +2373,7 @@ class TestClosePeriodOp:
       allow_reconciling_items=True,
       allow_unposted_source_events=True,
       allow_unreconciled_accounts=True,
+      allow_schedule_mismatches=True,
       allow_unexplained_residuals=True,
       allow_held_bank_lines=True,
     )
@@ -2410,6 +2411,7 @@ class TestClosePeriodOp:
       "allow_reconciling_items",
       "allow_unposted_source_events",
       "allow_unreconciled_accounts",
+      "allow_schedule_mismatches",
       "allow_unexplained_residuals",
       "allow_held_bank_lines",
     }
