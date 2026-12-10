@@ -79,6 +79,9 @@ _EXEMPT: dict[str, str] = {
     "Reads the source's trial balance and the ledger's and returns the "
     "comparison. Writes nothing at all."
   ),
+  "preview-report-mapping": (
+    "Reads a mapping and runs the standardization as a dry run; writes nothing."
+  ),
   "preview-schedule": (
     "Runs the schedule generator in a savepoint it rolls back and returns "
     "what it made. Nothing it writes outlives the call."

@@ -329,7 +329,9 @@ class _RegistrarMCPTool(BaseTool):
     # ── 1. Feature gate ─────────────────────────────────────────────────
     try:
       pre_loaded = self._meta_getter() if self._meta_getter else None
-      require_graph_extension_mcp(self.extension, graph_id, meta=pre_loaded)
+      require_graph_extension_mcp(
+        self.extension, graph_id, meta=pre_loaded, also=self.spec.also_extensions
+      )
     except MCPExtensionGateError as exc:
       return {"error": exc.code, "message": exc.message}
 
@@ -527,9 +529,11 @@ _OPERATION_MODULES = {
 def _ensure_specs_registered(extension: str) -> None:
   # Specs register when their router module is imported. The API imports them
   # at startup; the worker and Dagster never do, so import them here.
-  module = _OPERATION_MODULES.get(extension)
-  if module:
-    importlib.import_module(module)
+  # Every extension's module: one extension's operation can admit another's
+  # graphs (`OperationSpec.also_extensions`).
+  if extension in _OPERATION_MODULES:
+    for module in _OPERATION_MODULES.values():
+      importlib.import_module(module)
 
 
 def build_tools_for_extension(

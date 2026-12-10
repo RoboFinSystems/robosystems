@@ -1,8 +1,8 @@
 # RoboInvestor Operations
 
-RoboInvestor's API is eight command operations for securities, portfolio blocks, issuers and received reports, plus GraphQL reads of portfolios, positions and holdings. This page walks through creating securities, building portfolio blocks with positions, updating and disposing positions, and reading the data back. It also explains the two ways a company's report reaches the fund's graph: shared in from the company's own graph, or ingested from a file or from rows.
+RoboInvestor's API is twelve command operations for securities, portfolio blocks, issuers, received reports and their standardization into a framework of the fund's own, plus GraphQL reads of portfolios, positions and holdings. This page walks through creating securities, building portfolio blocks with positions, updating and disposing positions, and reading the data back. It also explains the two ways a company's report reaches the fund's graph: shared in from the company's own graph, or ingested from a file or from rows.
 
-RoboInvestor is focused on private-company portfolio management. This page documents what the command surface exposes: eight write operations plus a GraphQL read surface. It is an API-first walkthrough — every step is a `curl` against a graph you provision yourself.
+RoboInvestor is focused on private-company portfolio management. This page documents what the command surface exposes: twelve operations plus a GraphQL read surface. It is an API-first walkthrough — every step is a `curl` against a graph you provision yourself.
 
 > **Running your own stack?** Every example here works against a local deployment: use `http://localhost:8000` and the key from `just demo-user`. See [Local Development](Local-Development.md).
 
@@ -16,6 +16,7 @@ RoboInvestor is focused on private-company portfolio management. This page docum
 - [Walkthrough](#walkthrough)
 - [Cross-Graph Issuer Linking](#cross-graph-issuer-linking)
 - [Receiving a Report From a Company That Is Not on the Platform](#receiving-a-report-from-a-company-that-is-not-on-the-platform)
+- [Standardizing a Received Report Into a Framework of Your Own](#standardizing-a-received-report-into-a-framework-of-your-own)
 - [Reading Data Back With GraphQL](#reading-data-back-with-graphql)
 - [Operations Reference](#operations-reference)
 - [Gotchas](#gotchas)
@@ -34,7 +35,7 @@ The RoboInvestor command surface lives under the extensions mount and is graph-s
 POST /extensions/roboinvestor/{graph_id}/operations/{op_name}
 ```
 
-The RoboInvestor surface follows CQRS strictly: **all eight operations are writes, and reads go through GraphQL only.** There are no REST read routes here. Each write returns an `OperationEnvelope` and accepts an `Idempotency-Key` header. (RoboLedger additionally exposes a few read-shaped analytical operations on its own mount — see [Extensions Surface Overview](Extensions-Surface-Overview.md) — so the "operations are always writes" rule is a RoboInvestor property, not a corpus-wide one.)
+The RoboInvestor surface follows CQRS strictly: **eleven of the twelve operations are writes, and reads go through GraphQL.** The exception is `preview-report-mapping`, which stores nothing. There are no REST read routes here. Each write returns an `OperationEnvelope` and accepts an `Idempotency-Key` header. (RoboLedger additionally exposes a few read-shaped analytical operations on its own mount — see [Extensions Surface Overview](Extensions-Surface-Overview.md) — so the "operations are always writes" rule is a RoboInvestor property, not a corpus-wide one.)
 
 The surface is intentionally small. Portfolios and positions are written through a single molecule — the **Portfolio Block** — rather than through atom-level CRUD. Securities are the one standalone entity with their own create / update / delete operations.
 
@@ -46,13 +47,14 @@ The surface is intentionally small. Portfolios and positions are written through
 
 ## The Write Surfaces
 
-RoboInvestor exposes three write surfaces plus a read surface:
+RoboInvestor exposes four write surfaces plus a read surface:
 
 | Surface | Mechanism | Operations |
 | --- | --- | --- |
 | **Portfolio Block** | REST command operations | `create-portfolio-block`, `update-portfolio-block`, `delete-portfolio-block` |
 | **Security Master Data** | REST command operations | `create-security`, `update-security`, `delete-security` |
 | **Issuers and received reports** | REST command operations | `create-issuer`, `ingest-report` |
+| **Standardization** | REST command operations | `set-report-mapping`, `preview-report-mapping`, `review-report-mapping`, `standardize-report` |
 | **Reads** | GraphQL only | `portfolios`, `securities`, `security`, `positions`, `position`, `holdings`, `portfolioBlock` |
 
 All portfolio and position writes flow through the three Portfolio Block operations. There are no separate `create-portfolio`, `create-position`, or `update-position` endpoints — atom-level portfolio and position CRUD was retired in favor of the molecule.
@@ -327,6 +329,60 @@ A breakdown fact is on no section of its own: a section's rows are its totals, o
 
 Two checks are for these reports and are off unless asked for. `check_breakdowns: true` foots every total against its terms within each column, where the default check compares totals only. `sum_member_axes` lists axes whose members add up: a member is compared with the members beneath it, and a value with no name on a typed axis with the values that have one; `members_checked` counts them. A section's `sums` give totals the lines do not nest, one row per term (`total`, `term`, `weight`), with a `group` for a second way of reaching the same total. A filing's own breakdowns often carry a total whose terms sit in another section, so neither check suits one.
 
+## Standardizing a Received Report Into a Framework of Your Own
+
+A received report keeps the company's own lines, so two companies' reports do not line up. A fund compares them in a framework of its own: its statement lines, its totals and its ratios. Four operations carry a report across, and the framework itself is a taxonomy block.
+
+**1. The framework.** `create-taxonomy-block` with `taxonomy_type: "custom_ontology"`, on the investor graph's own id (the operation lives at the RoboLedger URL and admits an investor graph). It needs:
+
+- A structure per statement, with `block_type` `income_statement`, `balance_sheet` or `cash_flow_statement`, and `presentation` associations that list its lines in order.
+- `calculation` associations for each total, from the total to its terms with a `weight`. A total is always computed from these, never mapped.
+- Optionally a `metric` structure with `Derive` rules for ratios, and `metadata.identities` for sums that must come to zero: `[{"name": "Balance sheet balances", "terms": [["fw:Assets", 1], ["fw:Liabilities", -1], ["fw:Equity", -1]]}]`.
+
+**2. The mapping.** `set-report-mapping` stores, for one company and one framework, how each framework line is filled:
+
+```json
+{
+  "entity_id": "ent_...",
+  "target_taxonomy_id": "tax_...",
+  "rules": [
+    { "target": "fw:Revenue", "terms": [{ "element": "co:Sales" }] },
+    { "target": "fw:Costs", "terms": [
+        { "element": "co:CostOfSales", "weight": -1 },
+        { "element": "co:Selling", "weight": -1 } ] },
+    { "target": "fw:Goodwill", "absent": "none", "note": "Not on the balance sheet" }
+  ],
+  "ties": [
+    { "target": "fw:OperatingIncome", "reported": [{ "element": "co:OperatingProfit" }] }
+  ]
+}
+```
+
+A reported line feeds one framework line only, and a framework line takes one rule. A line with no terms says why: `absent: "none"` (the company has none, so it counts as zero) or `"elsewhere"` (stated somewhere not read yet, so everything that depends on it is not available). A `remainder` fills a line as what a reported total leaves once the other terms of a framework total are taken out, and is marked as a plug. `ties` name totals the company reported that the framework also computes; the two must agree. Setting a mapping again replaces the earlier one and counts `version` up.
+
+**3. The review.** A mapping is a draft until a person has read it. `preview-report-mapping` returns it as a reviewer needs it and stores nothing: every framework line in statement order with the reported lines that fill it, their signs and notes, and, given a `report_id`, each value in every period the report states with the checks of a dry run. `review-report-mapping` records `reviewed` with who and when, or takes it back to `draft`. A new version starts as a draft. `standardize-report` runs on a draft too, and the stored report records the mapping's status.
+
+**4. The standardized report.** `standardize-report` takes a `report_id` and a `mapping_id` and projects the report through the mapping:
+
+- A framework line is the signed sum of the reported values mapped to it. A total is computed from the framework's own calculation.
+- Checks run before anything is stored: no reported line is counted inside another the framework adds to it (read from the report's own calculation tree), the identities hold, each tie agrees, and every value on the face of the report is mapped, tied, part of a mapped line, or listed in `left`.
+- A check allows the rounding the report states: half a unit, at the precision most of the period's values carry, for each value summed. `stated_in` overrides it (1000000 for millions).
+- A framework statement counts as stated for a period when at least half of its mapped lines have a reported value. In a statement the period does not state, a line with no value is not available, never zero.
+
+A result that fails a check or has `problems` is returned and not stored, unless `store_with_failures` is set; `dry_run` never stores. What is stored is a second report on the company, in the framework's names, replacing an earlier one for the same period. With `all_periods`, each earlier period the report states is standardized into the same stored report, one column per period, when the mapping fills at least one statement whole; its checks are returned in `periods` and do not stop the report being stored.
+
+The framework's metric blocks are computed over the stored values in the same call, for each period stored, and returned in `metrics` and `metrics_skipped`.
+
+**Where each number came from.** Every stored fact carries provenance: a line names the received facts summed into it with their weights, a total names its terms, a remainder names the reported total and what was taken out, and a metric names the facts it bound. After materialization these are `FACT_DERIVED_FROM_FACT` edges, and a received fact whose source was a document link has a `FACT_READ_FROM_DOCUMENT` edge with its page and box (see [Information Block Reference](Information-Block-Reference.md#lineage-in-the-graph)). A ratio therefore walks back to the printed numbers:
+
+```cypher
+MATCH (m:Fact)-[:FACT_HAS_ELEMENT]->(:Element {qname: 'fw:NetDebtToEBITDA'}),
+      (m)-[:FACT_DERIVED_FROM_FACT*1..6]->(f:Fact)-[r:FACT_READ_FROM_DOCUMENT]->(d:SourceDocument)
+RETURN DISTINCT d.uri, r.page, r.x0, r.y0, r.x1, r.y1, f.numeric_value
+```
+
+**Limits today.** A mapping is per company and framework, not per report. Only monetary values in the report's main currency are projected; a mapped line stated in another unit is a `problem`. One standardized report is kept per company, framework and period end: standardizing a second report that ends the same day replaces the first. There is no GraphQL read for a mapping or for the checks; `preview-report-mapping` and the `standardize-report` result are the reads.
+
 ## Reading Data Back With GraphQL
 
 The read side is GraphQL only. The endpoint is graph-scoped by URL and is **not** roboinvestor-prefixed:
@@ -364,7 +420,7 @@ For agent-driven reads, the same GraphQL surface is reachable through the MCP `q
 
 ## Operations Reference
 
-The full request and response schemas are published in the live OpenAPI spec — see the [RoboInvestor API reference](https://robosystems.ai/docs/extensions/roboinvestor) rather than re-tabulating every field here. The eight operations are:
+The full request and response schemas are published in the live OpenAPI spec — see the [RoboInvestor API reference](https://robosystems.ai/docs/extensions/roboinvestor) rather than re-tabulating every field here. The twelve operations are:
 
 | Operation | Request model | Result in envelope |
 | --- | --- | --- |
@@ -376,8 +432,12 @@ The full request and response schemas are published in the live OpenAPI spec —
 | `delete-security` | `DeleteSecurityOperation` | `DeleteResult` |
 | `create-issuer` | `CreateIssuerRequest` | `IssuerResponse` |
 | `ingest-report` | `IngestReportRequest` | `IngestReportResponse` |
+| `set-report-mapping` | `SetReportMappingRequest` | `ReportMappingResponse` |
+| `preview-report-mapping` | `PreviewReportMappingRequest` | `PreviewReportMappingResponse` |
+| `review-report-mapping` | `ReviewReportMappingRequest` | `ReviewReportMappingResponse` |
+| `standardize-report` | `StandardizeReportRequest` | `StandardizeReportResponse` |
 
-Every response is wrapped in an `OperationEnvelope` with these wire fields: `operation` (the kebab-case op name), `operationId` (an `op_`-prefixed ULID), `status` (`completed` for these synchronous operations, HTTP 200), `result` (the domain payload), `at` (ISO-8601 UTC), `createdBy`, and `idempotentReplay`. All eight accept an `Idempotency-Key` header.
+Every response is wrapped in an `OperationEnvelope` with these wire fields: `operation` (the kebab-case op name), `operationId` (an `op_`-prefixed ULID), `status` (`completed` for these synchronous operations, HTTP 200), `result` (the domain payload), `at` (ISO-8601 UTC), `createdBy`, and `idempotentReplay`. All twelve accept an `Idempotency-Key` header.
 
 Common error responses:
 
@@ -394,6 +454,7 @@ Common error responses:
 | `ingest-report` for an `entity_id` not in this graph | 404 | `ReportImportEntityNotFoundError` |
 | `ingest-report` with none, or more than one, of `holon`, `tavi` and `report` | 422 | `IngestRequestError` |
 | `ingest-report` for a report that cannot be read or does not check | 422 | `ReportImportRefusedError` (`detail` begins "The report was not loaded." and gives each reason as a sentence) |
+| A mapping or a standardization that names something not in the graph, or a framework it cannot use | 422 | `StandardizeError` (`detail` names each problem) |
 | The same `Idempotency-Key` sent with a different body | 409 | — |
 
 ### Errors by layer

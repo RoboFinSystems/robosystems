@@ -176,6 +176,14 @@ WRITE_TOOL_HINTS: dict[str, ToolHints] = {
   "delete-portfolio-block": _REPLACES,
   "create-issuer": _ADDS,
   "ingest-report": _REPLACES,
+  # Each replaces what the same call wrote before: the company's mapping into
+  # a framework, and the standardized report for a period.
+  "set-report-mapping": _REPLACES,
+  "standardize-report": _REPLACES,
+  "preview-report-mapping": _READ,
+  # Sets the review state of the version; repeating it sets the same state,
+  # with the time of the later call.
+  "review-report-mapping": _REPLACES,
 }
 
 

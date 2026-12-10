@@ -1,0 +1,1090 @@
+"""Standardize a received report into a framework of the fund's own.
+
+A received report keeps the company's own lines. A fund compares companies in
+a framework of its own (a taxonomy it loaded with ``create-taxonomy-block``).
+Two commands carry a report across:
+
+``set_report_mapping`` stores how one company's lines map into the framework:
+one arc per as-reported line, to one framework line, with a sign.
+
+``standardize_report`` projects a received report through that mapping. Four
+layers of calculation, each in one place: the report's own tree (as loaded);
+the mapping (a framework line's fact is the signed sum of what maps to it);
+the framework's totals (its own calculation arcs, never mapped); and the
+framework's metrics (its metric blocks, computed here over the result by the
+platform's metrics engine). The result is a
+second report on the same entity, in the framework's names, whose facts say
+which received facts they were made from.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Any
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+from xbrlkit.author import (
+  ConceptRow,
+  EntityRow,
+  FactRow,
+  LineRow,
+  ReportRows,
+  SectionRow,
+  build_report,
+)
+from xbrlkit.serialize import to_holon
+
+from robosystems.models.api.extensions.investor import (
+  ReportMappingResponse,
+  SetReportMappingRequest,
+  StandardizeReportRequest,
+  StandardizeReportResponse,
+)
+from robosystems.models.api.fact_provenance import (
+  DerivedProvenance,
+  RollupChild,
+  RollupProvenance,
+)
+from robosystems.models.api.information_block import ComputeMetricsRequest
+from robosystems.models.extensions import (
+  Association,
+  Element,
+  Fact,
+  FactSet,
+  Report,
+  Structure,
+  Taxonomy,
+  VerificationResult,
+)
+from robosystems.models.extensions.entity import Entity
+from robosystems.operations.information_block.metrics import cmd_compute_metrics
+from robosystems.operations.roboledger.commands.report_import import import_report
+
+MAPPING_KIND = "report_mapping"
+STATEMENT_BLOCK_TYPES = ("income_statement", "balance_sheet", "cash_flow_statement")
+COMPUTATION = "report-standardization"
+
+
+class StandardizeError(ValueError):
+  """The request names something that is not there, or cannot be used."""
+
+
+# ── the mapping ──────────────────────────────────────────────────────────
+
+
+def set_report_mapping(
+  session: Session, body: SetReportMappingRequest, created_by: str
+) -> ReportMappingResponse:
+  """Store one company's mapping into a framework, replacing its earlier one.
+
+  Raises ``StandardizeError`` when the entity, the framework, a framework
+  line or an as-reported line is not in the graph.
+  """
+  # Locked, so two calls for one company make versions 1 and 2, never 1 twice.
+  entity = session.get(Entity, body.entity_id, with_for_update=True)
+  if entity is None:
+    raise StandardizeError(f"Entity '{body.entity_id}' is not in this graph.")
+  taxonomy = session.get(Taxonomy, body.target_taxonomy_id)
+  if taxonomy is None:
+    raise StandardizeError(
+      f"Taxonomy '{body.target_taxonomy_id}' is not in this graph."
+    )
+  target = _target(session, taxonomy)
+
+  problems: list[str] = []
+  wanted = {term.element for rule in body.rules for term in rule.terms}
+  wanted |= {term.element for tie in body.ties for term in tie.reported}
+  wanted |= {rule.remainder.reported for rule in body.rules if rule.remainder}
+  sources = {
+    e.qname: e
+    for e in session.execute(select(Element).where(Element.qname.in_(wanted))).scalars()
+  }
+  for qname in sorted(wanted - set(sources)):
+    problems.append(f"no element '{qname}' in this graph")
+  seen: dict[str, str] = {}
+  for target_qname, times in Counter(rule.target for rule in body.rules).items():
+    if times > 1:
+      problems.append(f"'{target_qname}' has {times} rules; a line takes one")
+  for rule in body.rules:
+    line = target.elements.get(rule.target)
+    if line is None or rule.target not in target.lines:
+      problems.append(f"'{rule.target}' is not a line of {taxonomy.name}")
+    if not rule.terms and rule.remainder is None and rule.absent is None:
+      problems.append(f"'{rule.target}' has no terms: say why with `absent`")
+    if rule.remainder and rule.terms:
+      problems.append(f"'{rule.target}' is a remainder and takes no terms")
+    if rule.remainder and rule.remainder.of not in target.totals:
+      problems.append(f"'{rule.remainder.of}' is not a total of {taxonomy.name}")
+    elif rule.remainder and rule.target not in {
+      term for term, _ in target.totals[rule.remainder.of]
+    }:
+      problems.append(f"'{rule.target}' is not a term of {rule.remainder.of}")
+    for term in rule.terms:
+      if term.element in seen:
+        problems.append(
+          f"'{term.element}' feeds both {seen[term.element]} and {rule.target}"
+        )
+      seen[term.element] = rule.target
+  for tie in body.ties:
+    if tie.target not in target.elements:
+      problems.append(f"'{tie.target}' is not in {taxonomy.name}")
+  if problems:
+    raise StandardizeError("; ".join(problems))
+
+  earlier = _mapping_structures(session, body.entity_id, taxonomy.id)
+  version = 1 + max((int(s.metadata_.get("version", 0)) for s in earlier), default=0)
+  for old in earlier:
+    session.execute(delete(Association).where(Association.structure_id == old.id))
+    session.delete(old)
+  session.flush()
+
+  structure = Structure(
+    name=f"Mapping: {entity.name} to {taxonomy.name}",
+    block_type="custom",
+    taxonomy_id=taxonomy.id,
+    entity_id=body.entity_id,
+    metadata_={
+      "kind": MAPPING_KIND,
+      "version": version,
+      "status": "draft",
+      "rules": {
+        rule.target: {
+          k: v
+          for k, v in (
+            ("absent", rule.absent),
+            ("note", rule.note),
+            ("remainder", rule.remainder.model_dump() if rule.remainder else None),
+          )
+          if v is not None
+        }
+        for rule in body.rules
+      },
+      "ties": [tie.model_dump() for tie in body.ties],
+    },
+    created_by=created_by,
+  )
+  session.add(structure)
+  session.flush()
+  arcs = 0
+  for rule in body.rules:
+    for order, term in enumerate(rule.terms):
+      session.add(
+        Association(
+          structure_id=structure.id,
+          from_element_id=sources[term.element].id,
+          to_element_id=target.elements[rule.target].id,
+          association_type="mapping",
+          order_value=float(order),
+          weight=term.weight,
+          suggested_by=body.suggested_by,
+          created_by=created_by,
+        )
+      )
+      arcs += 1
+  session.flush()
+  return ReportMappingResponse(
+    mapping_id=str(structure.id),
+    entity_id=body.entity_id,
+    target_taxonomy_id=str(taxonomy.id),
+    version=version,
+    status="draft",
+    rule_count=len(body.rules),
+    arc_count=arcs,
+  )
+
+
+def _mapping_structures(
+  session: Session, entity_id: str, taxonomy_id: str
+) -> list[Structure]:
+  rows = session.execute(
+    select(Structure).where(
+      Structure.taxonomy_id == taxonomy_id,
+      Structure.entity_id == entity_id,
+      Structure.block_type == "custom",
+    )
+  ).scalars()
+  return [s for s in rows if (s.metadata_ or {}).get("kind") == MAPPING_KIND]
+
+
+# ── the framework ────────────────────────────────────────────────────────
+
+
+@dataclass
+class _Projection:
+  """One period of a report standardized: the framework's values, what each
+  was made from, and the checks on them."""
+
+  end: date
+  start: date | None
+  unit: str
+  values: dict[str, float | None]
+  status: dict[str, str]
+  made_from: dict[str, list[tuple[str, float]]]
+  facts: dict[str, Fact]
+  checks: list[dict[str, Any]]
+  coverage: dict[str, int]
+  left: list[dict[str, Any]]
+  problems: list[str]
+  warnings: list[str]
+  lines: list[dict[str, Any]]
+  # The unit the period's values are rounded to.
+  rounding: float = 1.0
+  # A remainder line -> (the reported total, the framework terms taken out).
+  remainder_of: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
+
+
+@dataclass
+class _Target:
+  """A framework as the projection needs it: its lines (filled by a
+  mapping), its totals (computed from its own calculation arcs) and the
+  statements that list them."""
+
+  taxonomy: Taxonomy
+  elements: dict[str, Element] = field(default_factory=dict)  # qname -> row
+  # total qname -> [(term qname, weight)], in arc order
+  totals: dict[str, list[tuple[str, float]]] = field(default_factory=dict)
+  lines: set[str] = field(default_factory=set)
+  # statement structure -> its elements in presentation order
+  statements: list[tuple[Structure, list[str]]] = field(default_factory=list)
+  order: list[str] = field(default_factory=list)  # totals, terms before totals
+  # statement structure id -> its own totals, for what stays inside a statement
+  calc: dict[str, dict[str, list[tuple[str, float]]]] = field(default_factory=dict)
+
+
+def _target(session: Session, taxonomy: Taxonomy) -> _Target:
+  out = _Target(taxonomy=taxonomy)
+  by_id: dict[str, Element] = {}
+  defined_in: dict[str, str] = {}
+  for element in session.execute(
+    select(Element).where(Element.taxonomy_id == taxonomy.id)
+  ).scalars():
+    by_id[str(element.id)] = element
+    if element.qname:
+      out.elements[element.qname] = element
+  structures = session.execute(
+    select(Structure).where(
+      Structure.taxonomy_id == taxonomy.id,
+      Structure.block_type.in_(STATEMENT_BLOCK_TYPES),
+    )
+  ).scalars()
+  for structure in sorted(
+    structures, key=lambda s: STATEMENT_BLOCK_TYPES.index(s.block_type)
+  ):
+    arcs = (
+      session.execute(
+        select(Association)
+        .where(Association.structure_id == structure.id)
+        .order_by(Association.order_value)
+      )
+      .scalars()
+      .all()
+    )
+    listed: list[str] = []
+    for arc in arcs:
+      up, down = by_id.get(str(arc.from_element_id)), by_id.get(str(arc.to_element_id))
+      if up is None or down is None or not up.qname or not down.qname:
+        continue
+      if arc.association_type == "calculation":
+        term = (down.qname, _weight(arc))
+        # A total listed on two statements is computed once, from the terms
+        # of the first that gives them.
+        if defined_in.setdefault(up.qname, str(structure.id)) == str(structure.id):
+          out.totals.setdefault(up.qname, []).append(term)
+        out.calc.setdefault(str(structure.id), {}).setdefault(up.qname, []).append(term)
+      elif arc.association_type == "presentation" and not down.is_abstract:
+        listed.append(down.qname)
+    out.statements.append((structure, listed))
+  for _, listed in out.statements:
+    out.lines |= {q for q in listed if q not in out.totals}
+  # Terms before the totals that use them.
+  done: set[str] = set()
+
+  def visit(qname: str, path: frozenset[str]) -> None:
+    if qname in done or qname not in out.totals:
+      return
+    if qname in path:
+      raise StandardizeError(f"'{qname}' is a term of its own total")
+    for term, _ in out.totals[qname]:
+      visit(term, path | {qname})
+    done.add(qname)
+    out.order.append(qname)
+
+  for qname in out.totals:
+    visit(qname, frozenset())
+  return out
+
+
+# ── the projection ───────────────────────────────────────────────────────
+
+
+def _weight(arc: Association) -> float:
+  return 1.0 if arc.weight is None else float(arc.weight)
+
+
+def _rounding(facts: Any) -> float:
+  """The unit a report's values are rounded to (1000000 for millions), from
+  the precision most of them state (the coarser, where two are as common);
+  1 where none says."""
+  stated: Counter[int] = Counter()
+  for fact in facts:
+    try:
+      stated[int(str(fact.decimals))] += 1
+    except TypeError, ValueError:
+      continue
+  if not stated:
+    return 1.0
+  most = max(stated.values())
+  return float(10 ** -min(d for d, n in stated.items() if n == most))
+
+
+def _identities(taxonomy: Taxonomy) -> list[tuple[str, list[tuple[str, float]]]]:
+  """The framework's identities (sums that must come to zero), kept in its
+  metadata as ``identities: [{name, terms: [[qname, weight], …]}]``."""
+  out = []
+  try:
+    for identity in (taxonomy.metadata_ or {}).get("identities") or []:
+      out.append(
+        (str(identity["name"]), [(str(t), float(w)) for t, w in identity["terms"]])
+      )
+  except (KeyError, TypeError, ValueError) as exc:
+    raise StandardizeError(
+      f"{taxonomy.name}: `identities` must be a list of "
+      "{name, terms: [[qname, weight], …]}."
+    ) from exc
+  return out
+
+
+def _num(fact: Fact) -> float:
+  return float(fact.value) if fact.value is not None else 0.0
+
+
+def _weighted(parts: list[tuple[str, float]], values: dict[str, float | None]) -> float:
+  """Σ weight·value over ``parts``, each known to have a value."""
+  return sum(w * (values[t] or 0.0) for t, w in parts)
+
+
+def _names(session: Session, stmt: Any) -> dict[str, str]:
+  """An ``(element id, qname)`` query as a mapping, without the unnamed."""
+  return {str(i): str(q) for i, q in session.execute(stmt).all() if q}
+
+
+def _reach(start: str, edges: dict[str, set[str]]) -> set[str]:
+  seen: set[str] = set()
+  stack = list(edges.get(start, ()))
+  while stack:
+    node = stack.pop()
+    if node not in seen:
+      seen.add(node)
+      stack.extend(edges.get(node, ()))
+  return seen
+
+
+def standardize_report(
+  session: Session,
+  body: StandardizeReportRequest,
+  created_by: str,
+  graph_id: str,
+) -> StandardizeReportResponse:
+  """Project a received report through its entity's mapping and store the
+  result as a report in the framework's names.
+
+  Nothing is stored when a check fails, unless ``store_with_failures`` is
+  set; ``dry_run`` never stores. Raises ``StandardizeError`` for a report or
+  mapping that is not there.
+  """
+  report = session.get(Report, body.report_id)
+  if report is None or not report.entity_id:
+    raise StandardizeError(
+      f"Report '{body.report_id}' is not a report on an entity here."
+    )
+  mapping = session.get(Structure, body.mapping_id)
+  if mapping is None or (mapping.metadata_ or {}).get("kind") != MAPPING_KIND:
+    raise StandardizeError(f"'{body.mapping_id}' is not a report mapping.")
+  if mapping.entity_id != report.entity_id:
+    raise StandardizeError("The mapping belongs to another entity than the report.")
+  taxonomy = session.get(Taxonomy, mapping.taxonomy_id)
+  entity = session.get(Entity, report.entity_id)
+  if taxonomy is None or entity is None:
+    raise StandardizeError("The mapping's framework or the report's entity is gone.")
+  target = _target(session, taxonomy)
+  meta = mapping.metadata_ or {}
+
+  # Layer 1: the report's own facts for the year, and its own tree.
+  sets = (
+    session.execute(
+      select(FactSet).where(
+        FactSet.report_id == report.id, FactSet.structure_id.is_not(None)
+      )
+    )
+    .scalars()
+    .all()
+  )
+  rows = (
+    session.execute(
+      select(Fact, Element.qname, Element.name)
+      .join(Element, Element.id == Fact.element_id)
+      .where(Fact.fact_set_id.in_([s.id for s in sets]), Fact.value.is_not(None))
+    ).all()
+    if sets
+    else []
+  )
+
+  ever_stated = {qname for _, qname, _ in rows if qname}
+  rules = meta.get("rules")
+  ties = meta.get("ties") or []
+  if not isinstance(rules, dict) or not isinstance(ties, list):
+    raise StandardizeError(f"'{body.mapping_id}' is not a report mapping.")
+  identities = _identities(taxonomy)
+
+  # What every period shares: the report's own tree, and the mapping's arcs.
+  children: dict[str, set[str]] = {}
+  parents: dict[str, set[str]] = {}
+  structure_ids = [s.structure_id for s in sets]
+  face_ids = {
+    str(s.id)
+    for s in session.execute(
+      select(Structure).where(Structure.id.in_(structure_ids))
+    ).scalars()
+    if s.block_type in STATEMENT_BLOCK_TYPES
+    or any(s.name.endswith(name) for name in body.face_sections)
+  }
+  qname_of = _names(
+    session,
+    select(Element.id, Element.qname)
+    .join(Association, Association.from_element_id == Element.id)
+    .where(Association.structure_id.in_(face_ids)),
+  ) | _names(
+    session,
+    select(Element.id, Element.qname)
+    .join(Association, Association.to_element_id == Element.id)
+    .where(Association.structure_id.in_(face_ids)),
+  )
+  for arc in session.execute(
+    select(Association).where(
+      Association.structure_id.in_(face_ids),
+      Association.association_type == "calculation",
+    )
+  ).scalars():
+    up, down = (
+      qname_of.get(str(arc.from_element_id)),
+      qname_of.get(str(arc.to_element_id)),
+    )
+    if up and down:
+      children.setdefault(up, set()).add(down)
+      parents.setdefault(down, set()).add(up)
+  # Layer 2: the lines the mapping fills.
+  arcs = (
+    session.execute(
+      select(Association)
+      .where(
+        Association.structure_id == mapping.id,
+        Association.association_type == "mapping",
+      )
+      .order_by(Association.order_value)
+    )
+    .scalars()
+    .all()
+  )
+  source_qname = _names(
+    session,
+    select(Element.id, Element.qname).where(
+      Element.id.in_([a.from_element_id for a in arcs])
+    ),
+  )
+  target_qname = {str(e.id): q for q, e in target.elements.items()}
+  terms_of: dict[str, list[tuple[str, float]]] = {}
+  used: dict[str, str] = {}
+  arc_problems: list[str] = []
+  for arc in arcs:
+    line = target_qname.get(str(arc.to_element_id))
+    source = source_qname.get(str(arc.from_element_id))
+    if line is None or source is None:
+      continue
+    terms_of.setdefault(line, []).append((source, _weight(arc)))
+    if source in used and used[source] != line:
+      arc_problems.append(f"'{source}' feeds both {used[source]} and {line}")
+    used[source] = line
+
+  # A total the report itself does not foot is a weaker thing to map or to
+  # tie to: say so, without stopping.
+  broken = {
+    str((r.detail or {}).get("parent"))
+    for r in session.execute(
+      select(VerificationResult).where(
+        VerificationResult.structure_id.in_(structure_ids),
+        VerificationResult.status == "fail",
+      )
+    ).scalars()
+    if isinstance(r.detail, dict)
+  }
+
+  def project(end: date, start: date | None, unit: str | None) -> _Projection:
+    """One period of the report, through the mapping, with its checks."""
+    if start is None:
+      spans = Counter(
+        f.period_start
+        for f, _, _ in rows
+        if f.period_end == end and f.period_start and (end - f.period_start).days > 300
+      )
+      start = spans.most_common(1)[0][0] if spans else None
+    given = unit
+    unit = (
+      unit
+      or body.unit
+      or (
+        Counter(
+          f.unit for f, _, _ in rows if f.period_end == end and len(f.unit or "") == 3
+        ).most_common(1)
+        or [(None, 0)]
+      )[0][0]
+    )
+    if unit is None:
+      raise StandardizeError(
+        f"The report states no monetary value for the period to {end.isoformat()}."
+      )
+    facts: dict[str, Fact] = {}
+    names: dict[str, str] = {}
+    other_unit: dict[str, str] = {}
+    for fact, qname, name in rows:
+      if fact.period_end != end or not qname:
+        continue
+      if fact.period_start not in (None, start):
+        continue
+      if fact.unit != unit:
+        other_unit[qname] = str(fact.unit)
+        continue
+      facts.setdefault(qname, fact)
+      names[qname] = name
+    if not facts and given is None:
+      raise StandardizeError(
+        f"The report states no value in {unit} for the period to {end.isoformat()}."
+      )
+    face = {q for q in qname_of.values() if q in facts}
+    problems = list(arc_problems)
+
+    unit_size = body.stated_in or _rounding(facts.values())
+    values: dict[str, float | None] = {}
+    status: dict[str, str] = {}
+    made_from: dict[str, list[tuple[str, float]]] = {}
+    counted: dict[str, int] = {}
+    plugged: set[str] = set()
+    remainder_of: dict[str, tuple[str, list[str]]] = {}
+    # A framework statement is stated for the period when at least half of
+    # its mapped lines have a source value there.
+    in_stated: set[str] = set()
+    for _, listed in target.statements:
+      fed = [q for q in listed if q in target.lines and terms_of.get(q)]
+      have = sum(1 for q in fed if any(t in facts for t, _ in terms_of[q]))
+      if fed and have * 2 >= len(fed):
+        in_stated.update(listed)
+    for line in sorted(target.lines):
+      rule = rules.get(line)
+      terms = terms_of.get(line, [])
+      if rule is None and not terms:
+        values[line], status[line], counted[line] = None, "no rule", 0
+        problems.append(f"the mapping has no rule for {line}")
+        continue
+      rule = rule or {}
+      if rule.get("remainder"):
+        continue
+      if not terms:
+        # "The company has none" holds only where the statement is stated.
+        none = rule.get("absent") == "none" and line in in_stated
+        values[line] = 0.0 if none else None
+        status[line] = "none reported" if none else "not read yet"
+        counted[line] = 0
+        made_from[line] = []
+        continue
+      present = [(q, w) for q, w in terms if q in facts]
+      for q, _ in terms:
+        # A line the company states in one year and not another is not a
+        # fault; one the report never states is.
+        if q not in facts and q in other_unit:
+          problems.append(f"{line}: '{q}' is stated in {other_unit[q]}, not {unit}")
+        elif q not in facts and q not in ever_stated:
+          problems.append(f"{line}: '{q}' has no value in the report")
+      if not present and line not in in_stated:
+        # In a statement the period does not state, a line with no source
+        # value is not available, never zero.
+        values[line], status[line], counted[line] = None, "not stated", 0
+        continue
+      values[line] = sum(w * _num(facts[q]) for q, w in present)
+      status[line], made_from[line], counted[line] = "mapped", present, len(present)
+
+    def total_of(qname: str) -> None:
+      parts = target.totals[qname]
+      for term, _ in parts:
+        if term in target.totals and term not in values:
+          total_of(term)
+      missing = [t for t, _ in parts if values.get(t) is None]
+      values[qname] = None if missing else _weighted(parts, values)
+      status[qname] = (
+        f"not available: needs {', '.join(missing)}" if missing else "computed"
+      )
+      counted[qname] = sum(counted.get(t, 0) for t, _ in parts)
+
+    # A remainder: what a reported total leaves once the other lines under the
+    # same framework total are taken out. A plug, and marked as one.
+    for line, rule in rules.items():
+      spec = rule.get("remainder")
+      if not spec or line not in target.lines:
+        continue
+      whole = target.totals.get(spec.get("of"), [])
+      weight = next((w for t, w in whole if t == line), 0.0)
+      if not weight:
+        problems.append(f"{line}: no longer a term of {spec.get('of')}")
+        values[line], status[line], counted[line] = None, "remainder not available", 0
+        continue
+      others = [(t, w) for t, w in whole if t != line]
+      for t, _ in others:
+        if t in target.totals and t not in values:
+          total_of(t)
+      fact = facts.get(spec.get("reported"))
+      if fact is None or any(values.get(t) is None for t, _ in others):
+        values[line], status[line], counted[line] = None, "remainder not available", 0
+        continue
+      values[line] = (_num(fact) - _weighted(others, values)) / weight
+      status[line] = "remainder"
+      remainder_of[line] = (spec["reported"], [t for t, _ in others])
+      counted[line] = 1 + sum(counted.get(t, 0) for t, _ in others)
+      plugged.add(spec["reported"])
+
+    # Layer 3: the framework's totals.
+    for qname in target.order:
+      total_of(qname)
+
+    # The checks.
+    checks: list[dict[str, Any]] = []
+
+    def leaves(qname: str) -> set[str]:
+      if qname not in target.totals:
+        return {qname}
+      return set().union(*(leaves(t) for t, _ in target.totals[qname]))
+
+    together = [leaves(q) for q in target.totals]
+    clashes = 0
+    for source, line in used.items():
+      for other in sorted(_reach(source, children) & set(used)):
+        beside = used[other]
+        if beside == line or any(line in g and beside in g for g in together):
+          clashes += 1
+          checks.append(
+            {
+              "check": "no double count",
+              "ok": False,
+              "detail": (
+                f"{other} (to {beside}) is inside {source} (to {line}) in the "
+                "report's own tree, and the framework adds the two"
+              ),
+            }
+          )
+    if not clashes:
+      checks.append(
+        {
+          "check": "no double count",
+          "ok": True,
+          "detail": f"{len(used)} mapped lines, none counted inside another",
+        }
+      )
+    for identity_name, parts in identities:
+      if any(values.get(t) is None for t, _ in parts):
+        if given is not None:
+          continue  # an earlier period that does not state the statement
+        checks.append(
+          {
+            "check": "footing",
+            "ok": False,
+            "detail": f"{identity_name}: an input is not available",
+          }
+        )
+        continue
+      off = _weighted(parts, values)
+      # Each value is rounded to the unit on its own.
+      allowed = unit_size / 2 * max(1, sum(counted.get(t, 0) for t, _ in parts))
+      checks.append(
+        {
+          "check": "footing",
+          "ok": abs(off) <= allowed,
+          "exact": abs(off) < 1,
+          "difference": off,
+          "detail": identity_name,
+        }
+      )
+    tied: set[str] = set(plugged)
+    for tie in ties:
+      try:
+        parts = [(t["element"], float(t["weight"])) for t in tie["reported"]]
+        if not parts or "target" not in tie:
+          raise KeyError("target")
+      except (KeyError, TypeError, ValueError) as exc:
+        raise StandardizeError(f"'{body.mapping_id}' is not a report mapping.") from exc
+      label = " + ".join(q for q, _ in parts)
+      tied.add(parts[0][0])
+      value = values.get(tie["target"])
+      if value is None or any(q not in facts for q, _ in parts):
+        if given is not None:
+          continue  # an earlier period that does not state the total
+        checks.append(
+          {
+            "check": "tie-back",
+            "ok": False,
+            "detail": f"{tie['target']} vs {label}: nothing to compare",
+          }
+        )
+        continue
+      reported = sum(w * _num(facts[q]) for q, w in parts)
+      allowed = unit_size / 2 * (counted.get(tie["target"], 0) + len(parts))
+      checks.append(
+        {
+          "check": "tie-back",
+          "ok": abs(value - reported) <= allowed,
+          "exact": abs(value - reported) < 1,
+          "difference": value - reported,
+          "detail": f"{tie['target']} vs {label}",
+        }
+      )
+
+    mapped = set(used)
+
+    def made_of_mapped(qname: str, path: frozenset[str] = frozenset()) -> bool:
+      if qname in mapped:
+        return True
+      kids = children.get(qname)
+      if not kids or qname in path:
+        return False
+      return all(made_of_mapped(k, path | {qname}) for k in kids)
+
+    coverage: Counter[str] = Counter()
+    left: list[dict[str, Any]] = []
+    for qname in sorted(face):
+      if qname in mapped:
+        state = "mapped"
+      elif qname in tied:
+        state = "tied"
+      elif _reach(qname, parents) & mapped:
+        state = "under a mapped line"
+      elif made_of_mapped(qname):
+        state = "made of mapped lines"
+      else:
+        state = "left"
+        left.append(
+          {
+            "element": qname,
+            "name": names.get(qname),
+            "value": _num(facts[qname]),
+            "is_total": qname in children,
+          }
+        )
+      coverage[state] += 1
+
+    warnings = [
+      f"{qname} does not foot in the report as received; it "
+      + (f"feeds {used[qname]}" if qname in used else "is what a total here ties to")
+      for qname in sorted(broken & (set(used) | tied))
+    ]
+
+    lines_out = [
+      {
+        "element": q,
+        "name": target.elements[q].name,
+        "kind": "total" if q in target.totals else "line",
+        "value": values.get(q),
+        "status": status.get(q, "not in a statement"),
+      }
+      for _, listed in target.statements
+      for q in listed
+    ]
+    return _Projection(
+      end=end,
+      start=start,
+      unit=unit,
+      values=values,
+      status=status,
+      made_from=made_from,
+      facts=facts,
+      checks=checks,
+      coverage=dict(coverage),
+      left=left,
+      problems=problems,
+      warnings=warnings,
+      lines=lines_out,
+      rounding=unit_size,
+      remainder_of=remainder_of,
+    )
+
+  first_end = body.period_end or report.period_end
+  if first_end is None:
+    raise StandardizeError("The report states no period end; give `period_end`.")
+  main = project(first_end, body.period_start, None)
+  # Earlier periods the report also states, each kept when the mapping fills
+  # at least one of the framework's statements whole.
+  earlier: list[_Projection] = []
+  if body.all_periods:
+    ends = sorted(
+      {
+        f.period_end
+        for f, _, _ in rows
+        if f.unit == main.unit and f.period_end < main.end
+      },
+      reverse=True,
+    )
+    for other in ends:
+      shot = project(other, None, main.unit)
+      if any(
+        listed and all(shot.values.get(q) is not None for q in listed)
+        for _, listed in target.statements
+      ):
+        earlier.append(shot)
+  start, end, unit = main.start, main.end, main.unit
+  checks, coverage, left = main.checks, main.coverage, main.left
+  problems, warnings, lines_out = main.problems, main.warnings, main.lines
+  failed = [c for c in checks if not c["ok"]]
+  response = StandardizeReportResponse(
+    dry_run=body.dry_run,
+    report_id=None,
+    source_report_id=str(report.id),
+    entity_id=str(entity.id),
+    mapping_id=str(mapping.id),
+    mapping_version=int(meta.get("version", 0)),
+    period_start=start,
+    period_end=end,
+    unit=unit,
+    lines=lines_out,
+    checks=checks,
+    checks_held=len(checks) - len(failed),
+    coverage=dict(coverage),
+    left=left,
+    problems=problems,
+    warnings=warnings,
+    periods=[
+      {
+        "period_start": shot.start,
+        "period_end": shot.end,
+        "lines": shot.lines,
+        "checks": shot.checks,
+        "checks_held": sum(1 for c in shot.checks if c["ok"]),
+        "coverage": shot.coverage,
+        "left": shot.left,
+        "problems": shot.problems,
+        "warnings": shot.warnings,
+      }
+      for shot in earlier
+    ],
+  )
+  if body.dry_run or ((failed or problems) and not body.store_with_failures):
+    return response
+
+  # Store it: a report in the framework's names, through the importer.
+  listed_once = list(
+    dict.fromkeys(q for _, listed in target.statements for q in listed)
+  )
+  if not listed_once:
+    raise StandardizeError(f"{taxonomy.name} lists no line on a statement.")
+  prefix = listed_once[0].split(":")[0]
+  kind = f"Standardized: {taxonomy.name}"
+  # A concept listed on two statements is declared, and stated, once.
+  concepts = [
+    ConceptRow(
+      qname=q,
+      label=target.elements[q].name,
+      period_type="instant"
+      if target.elements[q].period_type == "instant"
+      else "duration",
+    )
+    for q in listed_once
+  ]
+  sections = []
+  for index, (structure, listed) in enumerate(target.statements):
+    head = f"{prefix}:{structure.block_type}_heading"
+    if any(s.block_type == structure.block_type for s, _ in target.statements[:index]):
+      head = f"{head}_{index + 1}"
+    concepts.append(ConceptRow(qname=head, label=structure.name, abstract=True))
+    parent = {
+      term: (total, weight)
+      for total in listed
+      if total in target.totals
+      for term, weight in target.totals[total]
+    }
+    sections.append(
+      SectionRow(
+        name=structure.name,
+        block_type=structure.block_type,
+        head=head,
+        lines=[
+          LineRow(
+            concept=q,
+            parent=parent[q][0] if q in parent else None,
+            weight=parent[q][1] if q in parent else None,
+          )
+          for q in listed
+        ],
+      )
+    )
+  fact_rows = []
+  for shot in (main, *earlier):
+    # Stated as the source states it: to the unit its values are rounded to.
+    decimals = -round(math.log10(shot.rounding))
+    for q in listed_once:
+      if shot.values.get(q) is None:
+        continue
+      instant = (target.elements[q].period_type or "duration") == "instant"
+      fact_rows.append(
+        FactRow(
+          concept=q,
+          value=shot.values[q],
+          end=shot.end,
+          start=None if instant else shot.start,
+          unit=unit,
+          decimals=decimals,
+          source=f"urn:robosystems:report:{report.id}",
+          source_kind="derivation",
+        )
+      )
+  model = build_report(
+    ReportRows(
+      report_id=f"{report.id}-standardized",
+      entity=EntityRow(identifier=str(entity.id), name=str(entity.name)),
+      reporting_style="authored-package",
+      period_end=end,
+      form=kind,
+      attributed_to=f"Standardized from report {report.id} through mapping {mapping.id} v{meta.get('version')}",
+      namespaces={prefix: taxonomy.namespace_uri or f"urn:taxonomy:{taxonomy.id}"},
+      concepts=concepts,
+      sections=sections,
+      facts=fact_rows,
+    )
+  )
+  imported = import_report(
+    session,
+    graph_id,
+    holon_text=to_holon(model),
+    entity_id=str(entity.id),
+    created_by=created_by,
+    name=f"{entity.name}: {kind}, period to {end.isoformat()}",
+    require_source=True,
+  )
+  stored = session.get(Report, imported.report_id)
+  if stored is not None:
+    stored.metadata_ = {
+      **(stored.metadata_ or {}),
+      "standardization": {
+        "source_report_id": str(report.id),
+        "mapping_id": str(mapping.id),
+        "mapping_version": meta.get("version"),
+        "mapping_status": meta.get("status"),
+        "target_taxonomy_id": str(taxonomy.id),
+        "target_version": taxonomy.version,
+        "checks": checks,
+        "coverage": dict(coverage),
+        "left": left,
+        "problems": problems,
+        "warnings": warnings,
+        "earlier_periods": [
+          {
+            "period_start": shot.start.isoformat() if shot.start else None,
+            "period_end": shot.end.isoformat(),
+            "checks": shot.checks,
+            "problems": shot.problems,
+            "warnings": shot.warnings,
+          }
+          for shot in earlier
+        ],
+      },
+    }
+  # Each fact says what it was made from: a line, the received facts summed
+  # into it; a total, its terms beside it.
+  new_sets = [
+    s.id
+    for s in session.execute(
+      select(FactSet).where(FactSet.report_id == imported.report_id)
+    ).scalars()
+  ]
+  written = session.execute(
+    select(Fact, Element.qname)
+    .join(Element, Element.id == Fact.element_id)
+    .where(Fact.fact_set_id.in_(new_sets))
+  ).all()
+  new_id = {(qname, fact.period_end): str(fact.id) for fact, qname in written}
+  shots = {shot.end: shot for shot in (main, *earlier)}
+  for fact, qname in written:
+    shot = shots.get(fact.period_end)
+    if shot is None:
+      continue
+    at = fact.period_end
+    if qname in target.totals:
+      stated = [(t, w) for t, w in target.totals[qname] if (t, at) in new_id]
+      fact.provenance = RollupProvenance(
+        rule="calculation",
+        children=[RollupChild(qname=t, weight=w) for t, w in target.totals[qname]],
+        source_fact_ids=[new_id[(t, at)] for t, _ in stated],
+        source_weights=[w for _, w in stated],
+      ).model_dump(mode="json", exclude_none=True)
+    elif qname in shot.remainder_of:
+      # A plug: what the reported total leaves once the other terms are out.
+      reported, others = shot.remainder_of[qname]
+      fact.provenance = DerivedProvenance(
+        computation=f"{COMPUTATION}-remainder",
+        formula=f"{reported} less {', '.join(others) or 'nothing'}",
+        source_fact_ids=[str(shot.facts[reported].id)]
+        + [new_id[(t, at)] for t in others if (t, at) in new_id],
+        source_concepts=[reported, *others],
+      ).model_dump(mode="json", exclude_none=True)
+    elif qname in shot.made_from:
+      terms = shot.made_from[qname]
+      fact.provenance = DerivedProvenance(
+        computation=COMPUTATION,
+        formula=" ".join(f"{w:+g}*{q}" for q, w in terms) or shot.status.get(qname),
+        source_fact_ids=[str(shot.facts[q].id) for q, _ in terms],
+        source_concepts=[q for q, _ in terms],
+        source_weights=[w for _, w in terms] or None,
+      ).model_dump(mode="json", exclude_none=True)
+  session.flush()
+  # The framework's metrics, for every period stored: values and the metrics
+  # over them are written by the one call, so neither can be stale.
+  blocks = [
+    str(b.id)
+    for b in session.execute(
+      select(Structure).where(
+        Structure.taxonomy_id == taxonomy.id, Structure.block_type == "metric"
+      )
+    ).scalars()
+  ]
+  for shot in (main, *earlier):
+    computed: list[dict[str, Any]] = []
+    skipped: list[dict[str, Any]] = []
+    for block in blocks:
+      run = cmd_compute_metrics(
+        session,
+        ComputeMetricsRequest(
+          structure_id=block,
+          entity_id=str(entity.id),
+          period_start=shot.start,
+          period_end=shot.end,
+        ),
+        created_by,
+      )
+      computed += [
+        {"element": m.element_qname, "name": m.name, "value": m.value, "unit": m.unit}
+        for m in run.computed
+      ]
+      skipped += [m.model_dump(mode="json") for m in run.skipped]
+    if shot is main:
+      response.metrics, response.metrics_skipped = computed, skipped
+    else:
+      for period in response.periods:
+        if period["period_end"] == shot.end:
+          period["metrics"], period["metrics_skipped"] = computed, skipped
+  response.report_id = imported.report_id
+  response.replaced_report_ids = imported.replaced_report_ids
+  return response
+
+
+__all__ = [
+  "StandardizeError",
+  "set_report_mapping",
+  "standardize_report",
+]

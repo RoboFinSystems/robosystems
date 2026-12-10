@@ -44,10 +44,12 @@ def require_graph_extension_mcp(
   extension: str,
   graph_id: str,
   meta: GraphExtensionContext | None = None,
+  also: tuple[str, ...] = (),
 ) -> GraphExtensionContext:
   """Return the graph's metadata, or raise MCPExtensionGateError.
 
-  `meta` is the manager's cached lookup; when None it is loaded here.
+  `meta` is the manager's cached lookup; when None it is loaded here. `also`
+  names other extensions whose graphs may call the operation.
   """
   # A subgraph has no tenant schema; refuse it as REST and GraphQL do.
   if is_subgraph(graph_id):
@@ -74,7 +76,7 @@ def require_graph_extension_mcp(
       code="repository_write_forbidden",
       message=f"{extension} commands are not available on repository graphs",
     )
-  if extension not in meta.schema_extensions:
+  if not {extension, *also} & set(meta.schema_extensions):
     raise MCPExtensionGateError(
       code="extension_not_provisioned",
       message=f"{extension} is not provisioned for this graph",

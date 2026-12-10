@@ -128,6 +128,8 @@ class OperationSpec:
   on_fresh_success / mark_stale_reason: effect on a non-replayed success;
     `on_fresh_success` wins if both are set.
   result_type: types the envelope's `result` in OpenAPI.
+  also_extensions: other extensions whose graphs may call the operation,
+    for one that is not about the registrar's own domain alone.
   """
 
   name: str
@@ -145,6 +147,8 @@ class OperationSpec:
   on_fresh_success: Callable | None = None
   mark_stale_reason: str | None = None
   result_type: type[BaseModel] | None = None
+  # Extensions, beside the registrar's own, whose graphs may also call this.
+  also_extensions: tuple[str, ...] = ()
 
   @property
   def resolved_path(self) -> str:
@@ -283,12 +287,13 @@ class OperationRegistrar:
   def specs_for_extension(
     cls, extension: str
   ) -> list[tuple[OperationRegistrar, OperationSpec]]:
-    """Every `(registrar, spec)` pair for the extension, for tool adapters."""
+    """Every `(registrar, spec)` pair a graph with the extension may call, for
+    tool adapters: the extension's own, and another's that admits it."""
     return [
       (reg, spec)
       for reg in cls._all_instances
-      if reg.extension == extension
       for spec in reg._registered
+      if reg.extension == extension or extension in spec.also_extensions
     ]
 
   def register(self, spec: OperationSpec) -> Callable:
@@ -337,7 +342,11 @@ class OperationRegistrar:
     schema_missing_404 = self.schema_missing_404
     graph_id_pattern = self.graph_id_pattern
     user_dep = self.user_dep
-    extension_dep = self._extension_dep
+    extension_dep = (
+      require_graph_extension(self.extension, *spec.also_extensions)
+      if spec.also_extensions
+      else self._extension_dep
+    )
     # Late-bound through sys.modules so `mock.patch` at the source applies.
     cmd_module_name = spec.command.__module__
     cmd_func_name = spec.command.__name__

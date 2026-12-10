@@ -782,7 +782,11 @@ class GraphMCPTools:
     if self._receives_reports_only():
       from .disclosure_tools import DisclosuresTool, InformationBlockTool
       from .report_tools import DeleteReportTool, GetReportBundleTool, ListReportsTool
-      from .taxonomy_tools import SearchLibraryElementsTool
+      from .taxonomy_tools import (
+        GetTaxonomyBlockTool,
+        ListTaxonomyBlocksTool,
+        SearchLibraryElementsTool,
+      )
 
       self.disclosures_tool = DisclosuresTool(graph_client)
       self.information_block_tool = InformationBlockTool(graph_client)
@@ -794,6 +798,9 @@ class GraphMCPTools:
             graph_client, ledger=False, receives_reports=receives_reports
           ),
           ListReportsTool(graph_client, ledger=False),
+          # A framework of the fund's own is a taxonomy block.
+          ListTaxonomyBlocksTool(graph_client),
+          GetTaxonomyBlockTool(graph_client),
         )
       }
       if not read_only:

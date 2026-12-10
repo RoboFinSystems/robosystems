@@ -39,7 +39,15 @@ from robosystems.models.api.extensions.investor import (
   IngestReportResponse,
   IssuerResponse,
   PortfolioBlockEnvelope,
+  PreviewReportMappingRequest,
+  PreviewReportMappingResponse,
+  ReportMappingResponse,
+  ReviewReportMappingRequest,
+  ReviewReportMappingResponse,
   SecurityResponse,
+  SetReportMappingRequest,
+  StandardizeReportRequest,
+  StandardizeReportResponse,
   UpdatePortfolioBlockOperation,
   UpdateSecurityOperation,
 )
@@ -70,6 +78,12 @@ from robosystems.operations.roboinvestor.commands.reports import (
 from robosystems.operations.roboinvestor.commands.reports import (
   ingest_report as cmd_ingest_report,
 )
+from robosystems.operations.roboinvestor.commands.review import (
+  preview_report_mapping as cmd_preview_report_mapping,
+)
+from robosystems.operations.roboinvestor.commands.review import (
+  review_report_mapping as cmd_review_report_mapping,
+)
 from robosystems.operations.roboinvestor.commands.securities import (
   EntityNotFoundError,
 )
@@ -84,6 +98,15 @@ from robosystems.operations.roboinvestor.commands.securities import (
 )
 from robosystems.operations.roboinvestor.commands.securities import (
   update_security as cmd_update_security,
+)
+from robosystems.operations.roboinvestor.commands.standardize import (
+  StandardizeError,
+)
+from robosystems.operations.roboinvestor.commands.standardize import (
+  set_report_mapping as cmd_set_report_mapping,
+)
+from robosystems.operations.roboinvestor.commands.standardize import (
+  standardize_report as cmd_standardize_report,
 )
 from robosystems.operations.roboledger.commands.report_import import (
   ReportImportEntityNotFoundError,
@@ -397,5 +420,105 @@ ingest_report_op = _registrar.register(
       TaxonomyBlockValidationError: (422, str),
     },
     mark_stale_reason="report_ingested",
+  )
+)
+
+set_report_mapping_op = _registrar.register(
+  OperationSpec(
+    name="set-report-mapping",
+    summary="Set Report Mapping",
+    description=(
+      "Store how one company's reported lines map into a framework the fund "
+      "loaded as a taxonomy block of its own (`create-taxonomy-block`). Each rule fills one framework "
+      "line from the as-reported lines named, each with a sign; their sum "
+      "becomes one fact. A reported line feeds one framework line only. A "
+      "framework line with no terms says why: the company has none, or "
+      "states it somewhere not read yet. `ties` name the totals the company "
+      "reported that the framework also computes, which must agree. Setting "
+      "a mapping again replaces the company's earlier one for the framework "
+      "and counts its version up. A version is a draft until a person "
+      "reviews it (`review-report-mapping`)."
+    ),
+    command=cmd_set_report_mapping,
+    request_model=SetReportMappingRequest,
+    result_type=ReportMappingResponse,
+    error_map={StandardizeError: (422, str)},
+    mark_stale_reason="report_mapping_set",
+  )
+)
+
+standardize_report_op = _registrar.register(
+  OperationSpec(
+    name="standardize-report",
+    summary="Standardize Report",
+    description=(
+      "Project a received report through its company's mapping into the "
+      "framework. A framework line is the signed sum of the reported lines "
+      "mapped to it; a framework total is computed from the framework's own "
+      "calculation arcs. Checked before anything is stored: no reported line "
+      "is counted inside another the framework adds to it, the framework's "
+      "identities hold, each total the company reported ties to the one "
+      "computed, and every value on the face of the report is accounted "
+      "for or listed. A check allows the rounding the report's own values "
+      "state. In a statement the period does not state, a line with no "
+      "reported value is not available, never zero. A result that passes is stored as a second report on "
+      "the company, in the framework's names, each fact naming the received "
+      "facts it was made from. The framework's metrics are computed over "
+      "the stored values in the same call, for each period stored, and "
+      "returned."
+    ),
+    command=cmd_standardize_report,
+    request_model=StandardizeReportRequest,
+    result_type=StandardizeReportResponse,
+    requires_graph_id=True,
+    error_map={
+      StandardizeError: (422, str),
+      ReportImportRefusedError: (422, _refusal),
+    },
+    mark_stale_reason="report_standardized",
+  )
+)
+
+preview_report_mapping_op = _registrar.register(
+  OperationSpec(
+    name="preview-report-mapping",
+    summary="Preview Report Mapping",
+    description=(
+      "Read a company's mapping as a reviewer needs it, storing nothing: "
+      "each framework line in statement order, the reported lines that fill "
+      "it with their signs, any note, and whether the mapping is a draft or "
+      "reviewed, by whom and when. With a received report of the company, "
+      "each line and each reported term also carries its value in every "
+      "period the report states, with the checks of a dry run and the face "
+      "values the mapping leaves, by period. Show it to the person before "
+      "asking them to review the mapping."
+    ),
+    command=cmd_preview_report_mapping,
+    request_model=PreviewReportMappingRequest,
+    result_type=PreviewReportMappingResponse,
+    requires_graph_id=True,
+    error_map={
+      StandardizeError: (422, str),
+      ReportImportRefusedError: (422, _refusal),
+    },
+  )
+)
+
+review_report_mapping_op = _registrar.register(
+  OperationSpec(
+    name="review-report-mapping",
+    summary="Review Report Mapping",
+    description=(
+      "Record a person's review of a company's mapping: `reviewed`, with who "
+      "and when and an optional note, or back to `draft`. The review is of "
+      "this version; setting the mapping again makes a new version, which "
+      "starts unreviewed. Only a person who has read the mapping should "
+      "call this: an AI operator proposes, and asks."
+    ),
+    command=cmd_review_report_mapping,
+    request_model=ReviewReportMappingRequest,
+    result_type=ReviewReportMappingResponse,
+    error_map={StandardizeError: (422, str)},
+    mark_stale_reason="report_mapping_reviewed",
   )
 )
