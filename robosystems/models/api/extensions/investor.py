@@ -1634,6 +1634,13 @@ class IngestReportResponse(BaseModel):
     default_factory=list,
     description="Earlier ingests for the same entity, period end and kind, now replaced.",
   )
+  stale_standardized_report_ids: list[str] = Field(
+    default_factory=list,
+    description=(
+      "Standardized reports made from a report this ingest replaced. They "
+      "keep the values of the replaced report until it is standardized again."
+    ),
+  )
   unplaced_concepts: list[str] = Field(
     default_factory=list,
     description=(
@@ -2482,6 +2489,13 @@ class StandardizationRecord(BaseModel):
   period_end: date | None = Field(default=None, description="The report's own period.")
   source_report_id: str | None = Field(
     default=None, description="The received report it was made from."
+  )
+  source_missing: bool = Field(
+    default=False,
+    description=(
+      "True when that report is no longer in the graph: it was replaced by a "
+      "later ingest or deleted, and this report still holds its values."
+    ),
   )
   mapping_id: str | None = Field(default=None, description="The mapping used.")
   mapping_version: int | None = Field(

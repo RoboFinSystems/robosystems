@@ -649,9 +649,10 @@ def standardize_report(
           problems.append(f"{line}: '{q}' is stated in {other_unit[q]}, not {unit}")
         elif q not in facts and q not in ever_stated:
           problems.append(f"{line}: '{q}' has no value in the report")
-      if not present and line not in in_stated:
-        # In a statement the period does not state, a line with no source
-        # value is not available, never zero.
+      if len(present) < len(terms) and line not in in_stated:
+        # In a statement the period does not state, a line is not available
+        # unless every one of its terms has a value: never zero, and never
+        # the sum of the part that happens to be stated elsewhere.
         values[line], status[line], counted[line] = None, "not stated", 0
         continue
       values[line] = sum(w * _num(facts[q]) for q, w in present)
@@ -947,10 +948,16 @@ def standardize_report(
     if any(s.block_type == structure.block_type for s, _ in target.statements[:index]):
       head = f"{head}_{index + 1}"
     concepts.append(ConceptRow(qname=head, label=structure.name, abstract=True))
+    # A total is stated with its terms only where every term is a line of the
+    # statement: the importer foots what a section gives it, and a total with
+    # a term listed elsewhere would be footed against part of itself. Its
+    # terms are in the fact's provenance either way.
+    here = set(listed)
     parent = {
       term: (total, weight)
       for total in listed
       if total in target.totals
+      and all(term in here for term, _ in target.totals[total])
       for term, weight in target.totals[total]
     }
     sections.append(

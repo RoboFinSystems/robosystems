@@ -226,8 +226,103 @@ def _received(session, operating_profit: float = 200, prior: bool = False) -> st
   ).report_id
 
 
+def _year(session, year: int, operating_profit: float = 200, scale: float = 1.0) -> str:
+  """One annual report of the company for ``year`` only."""
+  start, end = date(year, 1, 1), date(year, 12, 31)
+  flows = {
+    "co:Sales": 1000 * scale,
+    "co:CostOfSales": -600 * scale,
+    "co:Selling": -150 * scale,
+    "co:Admin": -50 * scale,
+    "co:OperatingProfit": operating_profit * scale,
+  }
+  stocks = {
+    "co:Cash": 300 * scale,
+    "co:Stock": 200 * scale,
+    "co:TotalAssets": 500 * scale,
+    "co:Loans": 100 * scale,
+    "co:Equity": 400 * scale,
+    "co:TotalLiabilitiesAndEquity": 500 * scale,
+  }
+  concepts = (
+    [ConceptRow(qname=q, label=q.split(":")[1], period_type="duration") for q in flows]
+    + [
+      ConceptRow(qname=q, label=q.split(":")[1], period_type="instant") for q in stocks
+    ]
+    + [
+      ConceptRow(qname="co:IncomeHead", label="Income statement", abstract=True),
+      ConceptRow(qname="co:BalanceHead", label="Balance sheet", abstract=True),
+    ]
+  )
+
+  def under(total: str, *terms: str) -> list[LineRow]:
+    return [LineRow(concept=t, parent=total, weight=1) for t in terms] + [
+      LineRow(concept=total)
+    ]
+
+  model = build_report(
+    ReportRows(
+      report_id=f"northgate-{year}",
+      entity=EntityRow(identifier="northgate", name="Northgate Provisions Example"),
+      reporting_style="authored-package",
+      period_end=end,
+      form="Annual report",
+      namespaces={"co": "https://example.com/northgate"},
+      concepts=concepts,
+      sections=[
+        SectionRow(
+          name="Income statement",
+          block_type="income_statement",
+          head="co:IncomeHead",
+          lines=under(
+            "co:OperatingProfit", "co:Sales", "co:CostOfSales", "co:Selling", "co:Admin"
+          ),
+        ),
+        SectionRow(
+          name="Balance sheet",
+          block_type="balance_sheet",
+          head="co:BalanceHead",
+          lines=under("co:TotalAssets", "co:Cash", "co:Stock")
+          + under("co:TotalLiabilitiesAndEquity", "co:Loans", "co:Equity"),
+        ),
+      ],
+      facts=[
+        FactRow(
+          concept=q,
+          value=v,
+          start=start,
+          end=end,
+          unit="EUR",
+          decimals=0,
+          source="report.pdf#page=4",
+        )
+        for q, v in flows.items()
+      ]
+      + [
+        FactRow(
+          concept=q,
+          value=v,
+          end=end,
+          unit="EUR",
+          decimals=0,
+          source="report.pdf#page=5",
+        )
+        for q, v in stocks.items()
+      ],
+    )
+  )
+  return import_report(
+    session,
+    GRAPH,
+    holon_text=to_holon(model),
+    entity_id=ISSUER,
+    created_by="usr_1",
+    record_footing_differences=operating_profit != 200,
+  ).report_id
+
+
 def _framework(
-  session, identities: list | None = None, twice: bool = False
+  session, identities: list | None = None, twice: bool = False, ebitda: bool = False
 ) -> tuple[str, str]:
   """A framework of two statements and two metrics. Returns its taxonomy id
   and its metric block's id. ``twice`` adds a third statement that lists the
@@ -292,12 +387,25 @@ def _framework(
           element("Equity", "instant"),
           element("Margin", is_monetary=False, item_type="percent"),
           element("Leverage", is_monetary=False, item_type="multiple"),
+          *(
+            [
+              element("FlowHead", element_type="abstract", is_monetary=False),
+              element("Depreciation"),
+              element("EBITDA"),
+            ]
+            if ebitda
+            else []
+          ),
         ],
         "structures": [
           {"name": "Income", "block_type": "income_statement"},
           {"name": "Balance", "block_type": "balance_sheet"},
           {"name": "Measures", "block_type": "metric"},
-          *([{"name": "Flows", "block_type": "cash_flow_statement"}] if twice else []),
+          *(
+            [{"name": "Flows", "block_type": "cash_flow_statement"}]
+            if twice or ebitda
+            else []
+          ),
         ],
         "associations": [
           *listed("Income", "IncomeHead", "Revenue", "Costs", "OperatingIncome"),
@@ -316,6 +424,24 @@ def _framework(
               term("Flows", "OperatingIncome", "Costs", -1),
             ]
             if twice
+            else []
+          ),
+          *(
+            # A total on the income statement with a term listed only on the
+            # cash flow statement.
+            [
+              *listed("Flows", "FlowHead", "Depreciation"),
+              {
+                "structure_ref": "Income",
+                "from_ref": "fw:IncomeHead",
+                "to_ref": "fw:EBITDA",
+                "association_type": "presentation",
+                "order_value": 9.0,
+              },
+              term("Income", "EBITDA", "OperatingIncome", 1),
+              term("Income", "EBITDA", "Depreciation", 1),
+            ]
+            if ebitda
             else []
           ),
         ],
@@ -1391,6 +1517,142 @@ def test_an_adjustment_on_a_period_no_longer_stated_is_named_and_cleared(tenant)
     )
   ).scalars()
   assert list(left) == []
+
+
+def test_standardizing_another_year_leaves_an_adjusted_year_as_it_was(tenant):
+  """Adjustments belong to the company and the period. A report for another
+  year does not state that period, and another report still does."""
+  earlier = _year(tenant, 2025)
+  taxonomy_id, _ = _framework(tenant)
+  mapping_id = _map(tenant, taxonomy_id).mapping_id
+  first = _standardize(tenant, earlier, mapping_id)
+  moved = _adjust(
+    tenant, first.report_id, element="fw:Costs", amount=-40, reason="One-off"
+  )
+  assert moved.metrics
+
+  later = _standardize(tenant, _year(tenant, 2026, scale=2.0), mapping_id)
+
+  assert later.warnings == []
+  read = _adjust(tenant, first.report_id)
+  assert read.metrics == moved.metrics
+  assert [(r["element"], r["adjusted"]) for r in read.lines] == [
+    (r["element"], r["adjusted"]) for r in moved.lines
+  ]
+  assert all(r["fact_id"] for r in read.lines)
+
+  # And the other way round: the earlier year standardized again leaves the
+  # later year's adjusted view.
+  second = _adjust(
+    tenant, later.report_id, element="fw:Costs", amount=-10, reason="One-off"
+  )
+  again = _standardize(tenant, earlier, mapping_id)
+  assert again.warnings == []
+  assert _adjust(tenant, later.report_id).metrics == second.metrics
+
+
+def test_a_line_part_stated_in_a_statement_the_period_lacks_is_not_available(
+  tenant, monkeypatch
+):
+  """The prior year states its income statement and no balance sheet, but one
+  term of a two-term balance line is there (opening cash). The line is not
+  the sum of the part that happens to be stated."""
+  import sys
+
+  build = build_report
+
+  def with_opening_cash(rows):
+    rows.facts.append(
+      FactRow(
+        concept="co:Cash",
+        value=120,
+        end=PRIOR_END,
+        unit="EUR",
+        decimals=0,
+        source="report.pdf#page=6",
+      )
+    )
+    return build(rows)
+
+  monkeypatch.setattr(sys.modules[__name__], "build_report", with_opening_cash)
+  received = _received(tenant, prior=True)
+  taxonomy_id, _ = _framework(tenant)
+  rules = _rules(
+    **{
+      "fw:Cash": {"terms": [{"element": "co:Cash"}, {"element": "co:Stock"}]},
+      "fw:OtherAssets": {"absent": "none"},
+    }
+  )
+  mapping_id = _map(tenant, taxonomy_id, rules).mapping_id
+
+  out = _standardize(
+    tenant, received, mapping_id, all_periods=True, store_with_failures=True
+  )
+
+  # The year the balance sheet is stated for has the whole line.
+  assert next(r["value"] for r in out.lines if r["element"] == "fw:Cash") == 500
+  (prior,) = out.periods
+  line = next(r for r in prior["lines"] if r["element"] == "fw:Cash")
+  assert (line["value"], line["status"]) == (None, "not stated")
+  stored = tenant.execute(
+    select(Element.qname)
+    .join(Fact, Fact.element_id == Element.id)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(FactSet.report_id == out.report_id, Fact.period_end == PRIOR_END)
+  ).scalars()
+  assert "fw:Cash" not in set(stored)
+
+
+def test_a_total_with_a_term_on_another_statement_is_stored(tenant):
+  """EBITDA sits on the income statement and adds depreciation, which is
+  listed on the cash flow statement only. What a dry run shows is stored."""
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant, ebitda=True)
+  rules = _rules(
+    **{
+      "fw:Depreciation": {"terms": [{"element": "co:Admin", "weight": -1}]},
+      "fw:Costs": {
+        "terms": [
+          {"element": "co:CostOfSales", "weight": -1},
+          {"element": "co:Selling", "weight": -1},
+        ]
+      },
+    }
+  )
+  mapping_id = _map(tenant, taxonomy_id, rules).mapping_id
+
+  dry = _standardize(tenant, received, mapping_id, dry_run=True)
+  shown = next(r["value"] for r in dry.lines if r["element"] == "fw:EBITDA")
+  out = _standardize(tenant, received, mapping_id, store_with_failures=True)
+
+  assert out.report_id
+  facts = _facts(tenant, out.report_id)
+  assert float(facts["fw:EBITDA"].value) == shown == 300
+  # The trail still names both terms.
+  assert len(facts["fw:EBITDA"].provenance["source_fact_ids"]) == 2
+
+
+def test_a_standardized_report_says_when_its_source_is_gone(tenant):
+  from robosystems.operations.roboinvestor.commands.reports import standardized_from
+  from robosystems.operations.roboinvestor.reads import standardization as reads
+
+  source = _year(tenant, 2026)
+  taxonomy_id, _ = _framework(tenant)
+  mapping_id = _map(tenant, taxonomy_id).mapping_id
+  made = _standardize(tenant, source, mapping_id)
+  assert reads.get_standardization(tenant, made.report_id).source_missing is False
+
+  # The company restates: the same period and kind, loaded again.
+  again = _year(tenant, 2026, scale=3.0)
+
+  assert again != source and tenant.get(Report, source) is None
+  assert standardized_from(tenant, [source]) == [made.report_id]
+  assert standardized_from(tenant, []) == []
+  record = reads.get_standardization(tenant, made.report_id)
+  assert (record.source_report_id, record.source_missing) == (source, True)
+  # Standardized again from the new report, it is current.
+  fresh = _standardize(tenant, again, mapping_id)
+  assert reads.get_standardization(tenant, fresh.report_id).source_missing is False
 
 
 def test_metrics_for_a_period_no_longer_stated_go_with_it(tenant):

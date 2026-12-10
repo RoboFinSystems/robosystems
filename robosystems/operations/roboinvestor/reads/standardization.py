@@ -181,9 +181,11 @@ def get_standardization(
   made = (report.metadata_ or {}).get("standardization") if report else None
   if report is None or not isinstance(made, dict):
     return None
+  source_id = made.get("source_report_id")
   return StandardizationRecord.model_validate(
     {
       "report_id": str(report.id),
+      "source_missing": bool(source_id) and session.get(Report, source_id) is None,
       "entity_id": str(report.entity_id) if report.entity_id else None,
       "period_end": report.period_end,
       **{

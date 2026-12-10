@@ -249,6 +249,9 @@ def ingest_report(
     breakdown_fact_count=result.breakdown_fact_count,
     dimensional_facts_not_loaded=result.dimensional_facts_not_loaded,
     replaced_report_ids=result.replaced_report_ids,
+    stale_standardized_report_ids=standardized_from(
+      session, result.replaced_report_ids
+    ),
     unplaced_concepts=unplaced,
     conforms_to_library=None if departures is None else not departures,
     departures=departures or [],
@@ -629,3 +632,17 @@ def _holon_from_rows(
       ]
     )
   return to_holon(model), model, unplaced, departures
+
+
+def standardized_from(session: Session, source_report_ids: list[str]) -> list[str]:
+  """The standardized reports made from any of these reports. A standardized
+  report is not rebuilt when its source is replaced: it says so instead."""
+  if not source_report_ids:
+    return []
+  sources = set(source_report_ids)
+  return sorted(
+    str(report.id)
+    for report in session.execute(select(Report)).scalars()
+    if ((report.metadata_ or {}).get("standardization") or {}).get("source_report_id")
+    in sources
+  )

@@ -138,6 +138,32 @@ def _reported(session: Session, report_id: str, end: date) -> dict[str, Fact]:
   return {qname: fact for fact, qname in rows if qname}
 
 
+def _stated_elsewhere(
+  session: Session, report: Report, taxonomy: Taxonomy, end: date
+) -> bool:
+  """Whether another stored report of the company states the period in the
+  framework's lines."""
+  return (
+    session.execute(
+      select(Fact.id)
+      .join(FactSet, FactSet.id == Fact.fact_set_id)
+      .join(Report, Report.id == FactSet.report_id)
+      .join(Element, Element.id == Fact.element_id)
+      .where(
+        Report.entity_id == report.entity_id,
+        Report.id != report.id,
+        FactSet.structure_id.is_not(None),
+        FactSet.scenario_id.is_(None),
+        Element.taxonomy_id == taxonomy.id,
+        Fact.period_end == end,
+        Fact.value.is_not(None),
+      )
+      .limit(1)
+    ).first()
+    is not None
+  )
+
+
 def _period(session: Session, report: Report, wanted: date | None) -> date:
   """The period an adjustment is on: the one asked for, which the report
   must state, or the report's own."""
@@ -665,7 +691,11 @@ def reapply_adjustments(session: Session, report_id: str) -> list[str]:
   for register in registers:
     end = register.period_end
     if not _reported(session, str(report.id), end):
-      # The new report does not state the period: nothing adjusted is left
+      if _stated_elsewhere(session, report, taxonomy, end):
+        # Another report of the company states the period: its adjusted
+        # values stand on that report's, which this one did not touch.
+        continue
+      # No report states the period any more: nothing adjusted is left
       # standing on values that are gone.
       _clear(session, view, entity_id, end)
       if _active(register):
