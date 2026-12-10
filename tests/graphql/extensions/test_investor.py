@@ -397,3 +397,226 @@ class TestHoldingsResolver:
     assert data["holdings"][0]["sourceGraphId"] == "kg_source_1"
     assert len(data["holdings"][0]["securities"]) == 1
     assert data["holdings"][0]["securities"][0]["costBasisDollars"] == 500.0
+
+
+class TestStandardizationReads:
+  """The reads over frameworks, mappings, adjusted values and dispositions."""
+
+  _READS = "robosystems.operations.roboinvestor.reads.standardization"
+
+  def _run(self, query: str, read: str, value=None, raises=None):
+    with (
+      _patch_session(),
+      patch(f"{self._READS}.{read}", return_value=value, side_effect=raises) as called,
+    ):
+      result = schema.execute_sync(query, context_value=_ctx())
+    return result, called
+
+  def test_a_mapping_reads_with_its_values_by_period_as_json(self) -> None:
+    from robosystems.models.api.extensions.investor import PreviewReportMappingResponse
+
+    sheet = PreviewReportMappingResponse.model_validate(
+      {
+        "mapping_id": "str_1",
+        "entity_id": "ent_1",
+        "target_taxonomy_id": "tax_1",
+        "version": 2,
+        "status": "reviewed",
+        "reviewed_by": "usr_a",
+        "periods": ["2026-12-31"],
+        "rules": [
+          {
+            "target": "fw:Costs",
+            "name": "Costs",
+            "kind": "line",
+            "values": {"2026-12-31": 800.0},
+            "terms": [
+              {
+                "element": "co:CostOfSales",
+                "name": "Cost of sales",
+                "weight": -1.0,
+                "values": {"2026-12-31": -600.0},
+              }
+            ],
+          },
+          {
+            "target": "fw:OperatingIncome",
+            "kind": "total",
+            "values": {"2026-12-31": 200.0},
+            "computed_from": [{"element": "fw:Costs", "weight": -1.0}],
+          },
+        ],
+        "ties": [{"target": "fw:Assets", "reported": [{"element": "co:TotalAssets"}]}],
+        "by_period": [
+          {
+            "period_end": "2026-12-31",
+            "checks": [{"check": "footing", "ok": True, "detail": "balances"}],
+            "left": [
+              {"element": "co:Admin", "name": "Admin", "value": 1.0, "is_total": False}
+            ],
+          }
+        ],
+      }
+    )
+    result, called = self._run(
+      """
+      query {
+        reportMapping(mappingId: "str_1", reportId: "rpt_1") {
+          version status reviewedBy periods
+          rules { target kind values terms { element weight values } computedFrom { element weight } }
+          ties { target reported { element weight } }
+          byPeriod { periodEnd checks { check ok exact } left { element isTotal } }
+        }
+      }
+      """,
+      "get_report_mapping",
+      sheet,
+    )
+    assert result.errors is None, result.errors
+    data = result.data["reportMapping"]
+    assert (data["version"], data["status"], data["reviewedBy"]) == (
+      2,
+      "reviewed",
+      "usr_a",
+    )
+    costs, total = data["rules"]
+    assert costs["values"] == {"2026-12-31": 800.0}
+    assert costs["terms"][0]["values"] == {"2026-12-31": -600.0}
+    assert total["computedFrom"] == [{"element": "fw:Costs", "weight": -1.0}]
+    assert data["ties"][0]["reported"] == [{"element": "co:TotalAssets", "weight": 1.0}]
+    assert data["byPeriod"][0]["checks"] == [
+      {"check": "footing", "ok": True, "exact": None}
+    ]
+    # The read is the caller's own, on the graph in the URL.
+    assert called.call_args.args[1:] == ("str_1", "rpt_1", "usr_test", GRAPH_ID, None)
+
+  def test_adjusted_values_and_dispositions_read_typed(self) -> None:
+    from datetime import date
+
+    from robosystems.models.api.extensions.investor import (
+      AdjustReportResponse,
+      DisposeCheckResponse,
+    )
+
+    adjusted = AdjustReportResponse.model_validate(
+      {
+        "report_id": "rpt_s",
+        "entity_id": "ent_1",
+        "period_end": date(2026, 12, 31),
+        "scenario_id": "str_view",
+        "adjustments": [
+          {
+            "id": "fact_a",
+            "element": "fw:Costs",
+            "amount": -100.0,
+            "suggested_by": "ai",
+          }
+        ],
+        "lines": [
+          {
+            "element": "fw:Costs",
+            "kind": "line",
+            "reported": 800.0,
+            "adjustment": -100.0,
+            "adjusted": 700.0,
+            "fact_id": "fact_v",
+            "reported_fact_id": "fact_r",
+            "adjustment_ids": ["fact_a"],
+            "weights": [1.0],
+          }
+        ],
+        "metrics": [
+          {
+            "element": "fw:Margin",
+            "reported": 0.2,
+            "adjusted": 0.3,
+            "fact_id": "fact_m",
+          }
+        ],
+      }
+    )
+    result, called = self._run(
+      """
+      query {
+        adjustedReport(reportId: "rpt_s", periodEnd: "2026-12-31") {
+          periodEnd scenarioId notApplied
+          adjustments { id amount suggestedBy acceptedBy }
+          lines { element reported adjusted adjustmentIds weights }
+          metrics { element reported adjusted }
+        }
+      }
+      """,
+      "get_adjusted_report",
+      adjusted,
+    )
+    assert result.errors is None, result.errors
+    data = result.data["adjustedReport"]
+    assert data["lines"][0]["adjusted"] == 700.0
+    assert data["metrics"] == [
+      {"element": "fw:Margin", "reported": 0.2, "adjusted": 0.3}
+    ]
+    assert called.call_args.args[1:3] == ("rpt_s", date(2026, 12, 31))
+
+    failing = DisposeCheckResponse.model_validate(
+      {
+        "report_id": "rpt_r",
+        "entity_id": "ent_1",
+        "failing": 1,
+        "disposed": 1,
+        "checks": [
+          {
+            "total": "co:OperatingProfit",
+            "section": "Income statement",
+            "differences": {"2026-12-31": 10.0},
+            "holds": True,
+            "disposition": {
+              "id": "disp_1",
+              "total": "co:OperatingProfit",
+              "differences": {"2026-12-31": 10.0},
+              "category": "rounding",
+            },
+          }
+        ],
+      }
+    )
+    result, _ = self._run(
+      """
+      query {
+        checkDispositions(reportId: "rpt_r") {
+          failing disposed accepted
+          checks { total differences holds disposition { id category differences } }
+        }
+      }
+      """,
+      "get_check_dispositions",
+      failing,
+    )
+    assert result.errors is None, result.errors
+    check = result.data["checkDispositions"]["checks"][0]
+    assert check["differences"] == {"2026-12-31": 10.0}
+    assert check["disposition"]["category"] == "rounding"
+
+  def test_a_report_that_cannot_be_read_is_the_callers_error_not_a_missing_module(
+    self,
+  ) -> None:
+    from robosystems.operations.roboinvestor.commands.standardize import (
+      StandardizeError,
+    )
+
+    result, _ = self._run(
+      'query { adjustedReport(reportId: "rpt_x") { reportId } }',
+      "get_adjusted_report",
+      raises=StandardizeError("Report 'rpt_x' is not a standardized report here."),
+    )
+    assert result.errors is not None
+    assert result.errors[0].extensions["code"] == "BAD_USER_INPUT"
+    assert "not a standardized report" in result.errors[0].message
+
+  def test_a_report_that_was_not_standardized_has_no_record(self) -> None:
+    result, _ = self._run(
+      'query { standardization(reportId: "rpt_x") { reportId } }',
+      "get_standardization",
+      None,
+    )
+    assert result.errors is None
+    assert result.data["standardization"] is None

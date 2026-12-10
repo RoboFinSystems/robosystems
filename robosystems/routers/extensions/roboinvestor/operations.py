@@ -596,8 +596,8 @@ preview_report_mapping_op = _registrar.register(
       "it with their signs, any note, and whether the mapping is a draft or "
       "reviewed, by whom and when. With a received report of the company, "
       "each line and each reported term also carries its value in every "
-      "period the report states, with the checks of a dry run and the face "
-      "values the mapping leaves, by period. Show it to the person before "
+      "period the report states, and `by_period` gives the checks of a dry "
+      "run and the face values the mapping leaves for each. Show it to the person before "
       "asking them to review the mapping."
     ),
     command=cmd_preview_report_mapping,

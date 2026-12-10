@@ -5,6 +5,7 @@ and the framework's metrics over it."""
 from __future__ import annotations
 
 from datetime import date
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -384,7 +385,20 @@ def _map(session, taxonomy_id: str, rules: list[dict] | None = None):
   )
 
 
+def _period(sheet, end: date) -> dict:
+  return next(p for p in sheet.by_period if p["period_end"] == end.isoformat())
+
+
+def _plain(response):
+  """A response as the wire carries it: rows as plain dicts, dates kept."""
+  return SimpleNamespace(**response.model_dump())
+
+
 def _standardize(session, report_id: str, mapping_id: str, **more):
+  return _plain(_standardize_typed(session, report_id, mapping_id, **more))
+
+
+def _standardize_typed(session, report_id: str, mapping_id: str, **more):
   return standardize_report(
     session,
     StandardizeReportRequest(
@@ -696,11 +710,13 @@ def test_a_check_allows_the_rounding_the_report_states_and_no_more(tenant):
   mapping_id = _map(tenant, taxonomy_id).mapping_id
 
   def tie(**more) -> dict:
-    result = standardize_report(
-      tenant,
-      StandardizeReportRequest(report_id=received, mapping_id=mapping_id, **more),
-      "usr_1",
-      GRAPH,
+    result = _plain(
+      standardize_report(
+        tenant,
+        StandardizeReportRequest(report_id=received, mapping_id=mapping_id, **more),
+        "usr_1",
+        GRAPH,
+      )
     )
     return next(
       c for c in result.checks if c["detail"].startswith("fw:OperatingIncome")
@@ -754,8 +770,10 @@ def test_a_framework_whose_identities_are_malformed_is_refused(tenant):
 
 
 def _adjust(session, report_id: str, **more):
-  return adjust_report(
-    session, AdjustReportRequest(report_id=report_id, **more), "usr_analyst"
+  return _plain(
+    adjust_report(
+      session, AdjustReportRequest(report_id=report_id, **more), "usr_analyst"
+    )
   )
 
 
@@ -958,8 +976,10 @@ def test_adjustments_stand_over_a_report_standardized_again(tenant):
 
 
 def _dispose(session, report_id: str, **more):
-  return dispose_check(
-    session, DisposeCheckRequest(report_id=report_id, **more), "usr_reviewer"
+  return _plain(
+    dispose_check(
+      session, DisposeCheckRequest(report_id=report_id, **more), "usr_reviewer"
+    )
   )
 
 
@@ -1136,13 +1156,15 @@ def test_a_mapping_is_read_whole_then_marked_reviewed_by_a_person(tenant):
   taxonomy_id, _ = _framework(tenant)
   mapping = _map(tenant, taxonomy_id)
 
-  sheet = preview_report_mapping(
-    tenant,
-    PreviewReportMappingRequest(
-      mapping_id=mapping.mapping_id, report_id=received, stated_in=1
-    ),
-    "usr_reviewer",
-    GRAPH,
+  sheet = _plain(
+    preview_report_mapping(
+      tenant,
+      PreviewReportMappingRequest(
+        mapping_id=mapping.mapping_id, report_id=received, stated_in=1
+      ),
+      "usr_reviewer",
+      GRAPH,
+    )
   )
   assert (sheet.version, sheet.status, sheet.reviewed_by) == (1, "draft", None)
   assert sheet.periods == [END.isoformat(), PRIOR_END.isoformat()]
@@ -1166,7 +1188,7 @@ def test_a_mapping_is_read_whole_then_marked_reviewed_by_a_person(tenant):
     {"element": "fw:Revenue", "weight": 1.0},
     {"element": "fw:Costs", "weight": -1.0},
   ]
-  assert [c["check"] for c in sheet.checks[END.isoformat()] if not c["ok"]] == []
+  assert [c["check"] for c in _period(sheet, END)["checks"] if not c["ok"]] == []
   # Reading it stores nothing.
   assert tenant.execute(select(Report)).scalars().all() == [
     tenant.get(Report, received)
@@ -1181,8 +1203,10 @@ def test_a_mapping_is_read_whole_then_marked_reviewed_by_a_person(tenant):
   )
   assert (done.status, done.reviewed_by) == ("reviewed", "usr_reviewer")
   assert done.reviewed_at is not None
-  again = preview_report_mapping(
-    tenant, PreviewReportMappingRequest(mapping_id=mapping.mapping_id), "usr_1", GRAPH
+  again = _plain(
+    preview_report_mapping(
+      tenant, PreviewReportMappingRequest(mapping_id=mapping.mapping_id), "usr_1", GRAPH
+    )
   )
   assert (again.status, again.reviewed_by, again.review_note) == (
     "reviewed",
@@ -1192,24 +1216,28 @@ def test_a_mapping_is_read_whole_then_marked_reviewed_by_a_person(tenant):
   assert again.periods == []
   # A new version of the mapping starts unreviewed.
   second = _map(tenant, taxonomy_id)
-  fresh = preview_report_mapping(
-    tenant, PreviewReportMappingRequest(mapping_id=second.mapping_id), "usr_1", GRAPH
+  fresh = _plain(
+    preview_report_mapping(
+      tenant, PreviewReportMappingRequest(mapping_id=second.mapping_id), "usr_1", GRAPH
+    )
   )
   assert (fresh.version, fresh.status, fresh.reviewed_by) == (2, "draft", None)
 
 
 def test_a_disposition_an_operator_drafted_is_accepted_by_a_person(tenant):
   received = _received(tenant, operating_profit=210)
-  drafted = dispose_check(
-    tenant,
-    DisposeCheckRequest(
-      report_id=received,
-      total="co:OperatingProfit",
-      category="source_calculation",
-      reason="The printed table has a line of 10 the calculation leaves out.",
-      suggested_by="ai",
-    ),
-    "usr_operator",
+  drafted = _plain(
+    dispose_check(
+      tenant,
+      DisposeCheckRequest(
+        report_id=received,
+        total="co:OperatingProfit",
+        category="source_calculation",
+        reason="The printed table has a line of 10 the calculation leaves out.",
+        suggested_by="ai",
+      ),
+      "usr_operator",
+    )
   )
   assert (drafted.disposed, drafted.accepted) == (1, 0)
   accepted = _dispose(tenant, received, accept=drafted.disposition_id)
@@ -1225,16 +1253,18 @@ def test_an_adjustment_an_operator_proposed_is_accepted_by_a_person(tenant):
   received = _received(tenant)
   taxonomy_id, _ = _framework(tenant)
   result = _standardize(tenant, received, _map(tenant, taxonomy_id).mapping_id)
-  proposed = adjust_report(
-    tenant,
-    AdjustReportRequest(
-      report_id=result.report_id,
-      element="fw:Costs",
-      amount=-100,
-      reason="Impairment of a brand",
-      suggested_by="ai",
-    ),
-    "usr_operator",
+  proposed = _plain(
+    adjust_report(
+      tenant,
+      AdjustReportRequest(
+        report_id=result.report_id,
+        element="fw:Costs",
+        amount=-100,
+        reason="Impairment of a brand",
+        suggested_by="ai",
+      ),
+      "usr_operator",
+    )
   )
   (entry,) = proposed.adjustments
   assert (entry["suggested_by"], entry.get("accepted_by")) == ("ai", None)
@@ -1249,10 +1279,12 @@ def test_an_adjustment_an_operator_proposed_is_accepted_by_a_person(tenant):
   with pytest.raises(StandardizeError, match="not an adjustment standing"):
     _adjust(tenant, result.report_id, accept="fact_nothing")
   # The first acceptance is kept.
-  again = adjust_report(
-    tenant,
-    AdjustReportRequest(report_id=result.report_id, accept=proposed.adjustment_id),
-    "usr_other",
+  again = _plain(
+    adjust_report(
+      tenant,
+      AdjustReportRequest(report_id=result.report_id, accept=proposed.adjustment_id),
+      "usr_other",
+    )
   )
   assert again.adjustments[0]["accepted_by"] == "usr_analyst"
 
@@ -1353,3 +1385,109 @@ def test_an_adjustment_on_a_period_no_longer_stated_is_named_and_cleared(tenant)
     )
   ).scalars()
   assert list(left) == []
+
+
+# ── reads ────────────────────────────────────────────────────────────────
+
+
+def test_the_reads_return_what_the_operations_left(tenant):
+  from robosystems.operations.roboinvestor.reads import standardization as reads
+
+  received = _received(tenant, operating_profit=210)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  result = _standardize(tenant, received, mapping.mapping_id, store_with_failures=True)
+  _adjust(tenant, result.report_id, element="fw:Costs", amount=-100, reason="One-off")
+  _dispose(
+    tenant,
+    received,
+    total="co:OperatingProfit",
+    category="rounding",
+    reason="Looked at.",
+  )
+
+  (framework,) = reads.list_frameworks(tenant).frameworks
+  assert (framework.id, framework.name) == (taxonomy_id, "House framework 1")
+  assert [(s.name, s.block_type, s.element_count) for s in framework.statements] == [
+    ("Income", "income_statement", 3),
+    ("Balance", "balance_sheet", 5),
+  ]
+  assert [b.name for b in framework.metric_blocks] == ["Measures"]
+  assert (framework.line_count, framework.total_count, framework.mapping_count) == (
+    6,
+    2,
+    1,
+  )
+
+  (listed,) = reads.list_report_mappings(tenant).mappings
+  assert (listed.mapping_id, listed.entity_name, listed.status, listed.rule_count) == (
+    mapping.mapping_id,
+    "Northgate Provisions Example",
+    "draft",
+    6,
+  )
+  assert reads.list_report_mappings(tenant, entity_id="ent_other").mappings == []
+
+  sheet = reads.get_report_mapping(tenant, mapping.mapping_id, received, "usr_1", GRAPH)
+  assert sheet.periods == [END.isoformat()]
+  assert [p.period_end for p in sheet.by_period] == [END.isoformat()]
+
+  record = reads.get_standardization(tenant, result.report_id)
+  assert record is not None
+  assert (record.source_report_id, record.mapping_id, record.mapping_status) == (
+    received,
+    mapping.mapping_id,
+    "draft",
+  )
+  assert [c.check for c in record.checks if not c.ok] == ["tie-back"]
+  assert record.coverage
+  # A received report is not a standardized one.
+  assert reads.get_standardization(tenant, received) is None
+
+  adjusted = reads.get_adjusted_report(tenant, result.report_id, None, "usr_1")
+  assert [(r.element, r.adjusted) for r in adjusted.lines] == [
+    ("fw:Costs", 700.0),
+    ("fw:OperatingIncome", 300.0),
+  ]
+  assert {m.element for m in adjusted.metrics} == {"fw:Margin", "fw:Leverage"}
+
+  failing = reads.get_check_dispositions(tenant, received, "usr_1")
+  assert (failing.failing, failing.disposed) == (1, 1)
+  assert failing.checks[0].disposition is not None
+
+
+def test_the_reads_write_nothing(tenant):
+  from robosystems.operations.roboinvestor.reads import standardization as reads
+
+  received = _received(tenant, operating_profit=210, prior=True)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  result = _standardize(
+    tenant, received, mapping.mapping_id, all_periods=True, store_with_failures=True
+  )
+  _adjust(tenant, result.report_id, element="fw:Costs", amount=-100, reason="One-off")
+  tenant.flush()
+
+  def rows() -> tuple[int, int, int]:
+    count = "SELECT count(*) FROM {}"
+    return tuple(
+      tenant.execute(text(count.format(table))).scalar_one()
+      for table in ("facts", "fact_sets", "structures")
+    )
+
+  before = rows()
+  reads.list_frameworks(tenant)
+  reads.list_report_mappings(tenant)
+  reads.get_report_mapping(tenant, mapping.mapping_id, received, "usr_1", GRAPH)
+  record = reads.get_standardization(tenant, result.report_id)
+  reads.get_adjusted_report(tenant, result.report_id, None, "usr_1")
+  reads.get_adjusted_report(tenant, result.report_id, PRIOR_END, "usr_1")
+  reads.get_check_dispositions(tenant, received, "usr_1")
+  assert not tenant.new and not tenant.dirty and not tenant.deleted
+  tenant.flush()
+  assert rows() == before
+  # An earlier period's checks come back from the stored record.
+  assert record is not None
+  (earlier,) = record.earlier_periods
+  assert earlier.period_end == PRIOR_END
+  assert [c.check for c in earlier.checks] == ["no double count", "tie-back"]

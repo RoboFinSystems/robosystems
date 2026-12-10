@@ -82,6 +82,12 @@ class TestSchemaComposition:
       "positions",
       "position",
       "holdings",
+      "frameworks",
+      "reportMappings",
+      "reportMapping",
+      "standardization",
+      "adjustedReport",
+      "checkDispositions",
     ]:
       present = f"{field_name}:" in query_block or f"{field_name}(" in query_block
       assert present, f"Missing investor query field: {field_name}"

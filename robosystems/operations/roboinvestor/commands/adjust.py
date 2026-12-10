@@ -622,16 +622,20 @@ def adjust_report(
     )
   else:
     lines = _read(session, view, entity_id, end, rows)
-  return AdjustReportResponse(
-    report_id=str(report.id),
-    entity_id=entity_id,
-    period_end=end,
-    scenario_id=str(view.id) if view else None,
-    adjustment_id=recorded,
-    adjustments=(register.metadata_ or {}).get("adjustments", []) if register else [],
-    lines=lines,
-    not_applied=[e["id"] for e in idle],
-    metrics=_metrics(session, view, entity_id, end) if view else [],
+  return AdjustReportResponse.model_validate(
+    {
+      "report_id": str(report.id),
+      "entity_id": entity_id,
+      "period_end": end,
+      "scenario_id": str(view.id) if view else None,
+      "adjustment_id": recorded,
+      "adjustments": (register.metadata_ or {}).get("adjustments", [])
+      if register
+      else [],
+      "lines": lines,
+      "not_applied": [e["id"] for e in idle],
+      "metrics": _metrics(session, view, entity_id, end) if view else [],
+    }
   )
 
 

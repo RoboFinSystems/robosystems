@@ -268,19 +268,21 @@ def dispose_check(
         "holds": _same(held["differences"], check["differences"]) if held else None,
       }
     )
-  return DisposeCheckResponse(
-    report_id=str(report.id),
-    entity_id=str(report.entity_id),
-    disposition_id=recorded,
-    checks=checks_out,
-    failing=len(checks_out),
-    disposed=sum(1 for c in checks_out if c["holds"]),
-    accepted=sum(
-      1
-      for c in checks_out
-      if c["holds"] and (c["disposition"] or {}).get("accepted_by")
-    ),
-    dispositions=entries,
+  return DisposeCheckResponse.model_validate(
+    {
+      "report_id": str(report.id),
+      "entity_id": str(report.entity_id),
+      "disposition_id": recorded,
+      "checks": checks_out,
+      "failing": len(checks_out),
+      "disposed": sum(1 for c in checks_out if c["holds"]),
+      "accepted": sum(
+        1
+        for c in checks_out
+        if c["holds"] and (c["disposition"] or {}).get("accepted_by")
+      ),
+      "dispositions": entries,
+    }
   )
 
 
