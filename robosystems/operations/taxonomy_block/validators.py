@@ -34,7 +34,7 @@ from robosystems.models.api.taxonomy_block import (
   CreateTaxonomyBlockRequest,
   TaxonomyBlockElementRequest,
 )
-from robosystems.models.extensions import Element
+from robosystems.models.extensions import Element, Taxonomy
 from robosystems.operations.information_block.rules.expressions import (
   InvalidRuleExpression,
   desugar_aggregates,
@@ -76,6 +76,7 @@ def validate_create_envelope(
   issues.extend(_phase_type_specific(payload))
   issues.extend(_phase_library_origin_respect(payload))
   issues.extend(_phase_library_namespace_protection(payload, session))
+  issues.extend(_phase_library_standard_protection(payload, session))
   issues.extend(_phase_rule_expression_parse(payload))
   return issues
 
@@ -567,6 +568,44 @@ def _phase_library_namespace_protection(
         )
       )
   return issues
+
+
+def _phase_library_standard_protection(
+  payload: CreateTaxonomyBlockRequest, session: Session
+) -> list[ValidationIssue]:
+  """A library taxonomy's ``standard`` is platform-owned, like its prefix.
+
+  Reads find a library taxonomy by its standard, so a tenant block may not
+  carry one. Standards come from the seeded rows, as the prefixes do.
+  """
+  if not payload.standard:
+    return []
+  if payload.standard not in _load_library_standards(session):
+    return []
+  return [
+    ValidationIssue(
+      phase="namespace_protection",
+      code="library_standard_reserved",
+      message=(
+        f"standard {payload.standard!r} belongs to a library taxonomy; "
+        f"give the block a standard of your own."
+      ),
+      context={"standard": payload.standard},
+    )
+  ]
+
+
+def _load_library_standards(session: Session) -> set[str]:
+  """Distinct ``standard`` values of library-seeded taxonomies in this schema."""
+  rows = session.execute(
+    select(Taxonomy.standard)
+    .where(
+      Taxonomy.created_by == _LIBRARY_SEEDER,
+      Taxonomy.standard.is_not(None),
+    )
+    .distinct()
+  ).all()
+  return {row[0] for row in rows if row[0]}
 
 
 def _load_library_prefixes(session: Session) -> set[str]:

@@ -364,7 +364,7 @@ The upload records nothing by itself. `ingest-report` reads it, checks it like a
 
 A received report keeps the company's own lines, so two companies' reports do not line up. A fund compares them in a framework of its own: its statement lines, its totals and its ratios. Four operations carry a report across, and the framework itself is a taxonomy block.
 
-**1. The framework.** `create-taxonomy-block` with `taxonomy_type: "custom_ontology"`, on the investor graph's own id (the operation lives at the RoboLedger URL and admits an investor graph). It needs:
+**1. The framework.** `create-taxonomy-block` with `taxonomy_type: "custom_ontology"`, on the investor graph's own id (the operation lives at the RoboLedger URL and admits an investor graph). An investor graph with no ledger can always author one; on a graph that also keeps a ledger it follows the deployment's `TAXONOMY_AUTHORING_ENABLED` setting (see [Taxonomy and Frameworks](Taxonomy-and-Frameworks.md)). Give it a `standard` and an element prefix of its own, such as `fw`; a library taxonomy's `standard` is refused. It needs:
 
 - A structure per statement, with `block_type` `income_statement`, `balance_sheet` or `cash_flow_statement`, and `presentation` associations that list its lines in order.
 - `calculation` associations for each total, from the total to its terms with a `weight`. A total is always computed from these, never mapped.
@@ -412,7 +412,7 @@ MATCH (m:Fact)-[:FACT_HAS_ELEMENT]->(:Element {qname: 'fw:NetDebtToEBITDA'}),
 RETURN DISTINCT d.uri, r.page, r.x0, r.y0, r.x1, r.y1, f.numeric_value
 ```
 
-**Limits today.** A mapping is per company and framework, not per report. Only monetary values in the report's main currency are projected; a mapped line stated in another unit is a `problem`. One standardized report is kept per company, framework and period end: standardizing a second report that ends the same day replaces the first. The reads are `frameworks`, `reportMappings`, `reportMapping` and `standardization` (see [Reading Data Back With GraphQL](#reading-data-back-with-graphql)).
+**Limits today.** A mapping is per company and framework, not per report. Only monetary values in the report's main currency are projected; a mapped line stated in another unit is a `problem`. One standardized report is kept per company, framework and period end: standardizing a second report that ends the same day replaces the first. A report standardized again for fewer periods takes the dropped period's metrics with it. A framework a report has been standardized into cannot be deleted until that report is; one with mappings only is deleted with them. The reads are `frameworks`, `reportMappings`, `reportMapping` and `standardization` (see [Reading Data Back With GraphQL](#reading-data-back-with-graphql)).
 
 ## Adjusting a Standardized Report
 
