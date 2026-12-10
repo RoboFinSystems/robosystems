@@ -58,7 +58,7 @@ RoboInvestor exposes five write surfaces plus a read surface:
 | **Issuers and received reports** | REST command operations | `create-issuer`, `create-report-upload`, `ingest-report` |
 | **Standardization** | REST command operations | `set-report-mapping`, `preview-report-mapping`, `review-report-mapping`, `standardize-report` |
 | **Adjustments and dispositions** | REST command operations | `adjust-report`, `dispose-check` |
-| **Reads** | GraphQL only | `portfolios`, `securities`, `security`, `positions`, `position`, `holdings`, `portfolioBlock` |
+| **Reads** | GraphQL only | `portfolios`, `securities`, `security`, `positions`, `position`, `holdings`, `portfolioBlock`, and for standardization `frameworks`, `reportMappings`, `reportMapping`, `standardization`, `adjustedReport`, `checkDispositions` |
 
 All portfolio and position writes flow through the three Portfolio Block operations. There are no separate `create-portfolio`, `create-position`, or `update-position` endpoints — atom-level portfolio and position CRUD was retired in favor of the molecule.
 
@@ -412,7 +412,7 @@ MATCH (m:Fact)-[:FACT_HAS_ELEMENT]->(:Element {qname: 'fw:NetDebtToEBITDA'}),
 RETURN DISTINCT d.uri, r.page, r.x0, r.y0, r.x1, r.y1, f.numeric_value
 ```
 
-**Limits today.** A mapping is per company and framework, not per report. Only monetary values in the report's main currency are projected; a mapped line stated in another unit is a `problem`. One standardized report is kept per company, framework and period end: standardizing a second report that ends the same day replaces the first. There is no GraphQL read for a mapping or for the checks; `preview-report-mapping` and the `standardize-report` result are the reads.
+**Limits today.** A mapping is per company and framework, not per report. Only monetary values in the report's main currency are projected; a mapped line stated in another unit is a `problem`. One standardized report is kept per company, framework and period end: standardizing a second report that ends the same day replaces the first. The reads are `frameworks`, `reportMappings`, `reportMapping` and `standardization` (see [Reading Data Back With GraphQL](#reading-data-back-with-graphql)).
 
 ## Adjusting a Standardized Report
 
@@ -437,7 +437,7 @@ An analyst's view of a company differs from what it reported: an impairment take
 
 An adjustment belongs to the company and the period, not to one stored report. Standardizing the report again applies it to the new values; one that no longer moves anything (the period is no longer stated, or the line has no value) is named in the `warnings` of `standardize-report` and in `not_applied` here. Where two reports state one period, the adjusted values are built on the one named in the call.
 
-Adjusted values are not in the graph: materialization leaves out every scenario slice, so the graph holds what was reported and its standardization, and the adjusted view is read through this operation.
+Adjusted values are not in the graph: materialization leaves out every scenario slice, so the graph holds what was reported and its standardization, and the adjusted view is read through this operation or the `adjustedReport` field.
 
 ## Dispositions on a Total That Does Not Foot
 
@@ -466,6 +466,21 @@ The investor query fields are:
 | `position` | `positionId` (required) | a single position |
 | `holdings` | `portfolioId` (required) | holdings list |
 | `portfolioBlock` | `portfolioId` (required) | the assembled Portfolio Block molecule |
+| `frameworks` | none | the graph's own frameworks: statements, metric blocks, line and total counts, companies mapped |
+| `reportMappings` | `entityId`, `taxonomyId` | each company's mapping, with version and review state, without its rules |
+| `reportMapping` | `id` (required), `reportId`, `faceSections` | one mapping as a reviewer reads it; with a report, values by period and `byPeriod` checks of a dry run |
+| `standardization` | `reportId` (required) | how a standardized report was made: source, mapping and version, framework, checks, coverage; null for any other report |
+| `adjustedReport` | `reportId` (required), `periodEnd` | a period's adjustments, the lines and totals they move, each metric reported and adjusted |
+| `checkDispositions` | `reportId` (required) | a received report's failing totals with the disposition standing on each |
+
+The last three return exactly what `preview-report-mapping`, `adjust-report` and `dispose-check` return when given nothing to record: each read calls the same function, so a read and its operation cannot disagree, and none of them writes. A value that is a map by period end (`values`, `differences`) or a count by state (`coverage`) comes back as a JSON object. A standardized report's own lines and metrics read through `reportPackage` and `informationBlock`, like any report's.
+
+```bash
+curl -X POST "https://api.robosystems.ai/extensions/$GRAPH_ID/graphql" \
+  -H "X-API-Key: $ROBOSYSTEMS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"query": "{ adjustedReport(reportId: \"rpt_...\") { periodEnd adjustments { id element amount reason acceptedBy } lines { element reported adjusted } metrics { element reported adjusted } } }"}'
+```
 
 Argument names are camelCased (the Python `entity_id` becomes `entityId`, `portfolio_id` becomes `portfolioId`, and so on). The example below reads a Portfolio Block back; verify the exact selection-set field names through introspection, since the schema is generated from the response models:
 

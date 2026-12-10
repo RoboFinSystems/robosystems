@@ -17,11 +17,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from robosystems.models.api.extensions.investor import (
+  FrameworkLine,
   PreviewReportMappingRequest,
   PreviewReportMappingResponse,
   ReviewReportMappingRequest,
   ReviewReportMappingResponse,
+  StandardizationCheck,
   StandardizeReportRequest,
+  UnaccountedValue,
 )
 from robosystems.models.extensions import (
   Association,
@@ -111,9 +114,9 @@ def preview_report_mapping(
     )
 
   periods: list[str] = []
-  by_period: dict[str, dict[str, dict[str, Any]]] = {}
-  checks: dict[str, list[dict[str, Any]]] = {}
-  left: dict[str, list[dict[str, Any]]] = {}
+  by_period: dict[str, dict[str, FrameworkLine]] = {}
+  checks: dict[str, list[StandardizationCheck]] = {}
+  left: dict[str, list[UnaccountedValue]] = {}
   problems: list[str] = []
   if body.report_id is not None:
     report = session.get(Report, body.report_id)
@@ -140,17 +143,14 @@ def preview_report_mapping(
     problems = run.problems
     shots = [
       (run.period_end, run.period_start, run.lines, run.checks, run.left),
-      *[
-        (p["period_end"], p["period_start"], p["lines"], p["checks"], p["left"])
-        for p in run.periods
-      ],
+      *[(p.period_end, p.period_start, p.lines, p.checks, p.left) for p in run.periods],
     ]
     starts: dict[str, Any] = {}
     for end, start, lines, period_checks, period_left in shots:
       key = end.isoformat()
       starts[key] = start
       periods.append(key)
-      by_period[key] = {line["element"]: line for line in lines}
+      by_period[key] = {line.element: line for line in lines}
       checks[key] = period_checks
       left[key] = period_left
     # Each reported term's own value in each of those periods.
@@ -183,7 +183,10 @@ def preview_report_mapping(
         }
 
   def values(qname: str) -> dict[str, Any]:
-    return {key: by_period[key].get(qname, {}).get("value") for key in periods}
+    return {
+      key: line.value if (line := by_period[key].get(qname)) else None
+      for key in periods
+    }
 
   rules = meta.get("rules", {})
   out_rules = []
@@ -210,19 +213,22 @@ def preview_report_mapping(
         }
       )
   suggested = next((a.suggested_by for a in arcs if a.suggested_by), None)
-  return PreviewReportMappingResponse(
-    mapping_id=str(mapping.id),
-    entity_id=str(mapping.entity_id),
-    target_taxonomy_id=str(taxonomy.id),
-    version=int(meta.get("version", 0)),
-    suggested_by=suggested,
-    periods=periods,
-    rules=out_rules,
-    ties=meta.get("ties", []),
-    checks=checks,
-    left=left,
-    problems=problems,
-    **_review_state(meta),
+  return PreviewReportMappingResponse.model_validate(
+    dict(
+      mapping_id=str(mapping.id),
+      entity_id=str(mapping.entity_id),
+      target_taxonomy_id=str(taxonomy.id),
+      version=int(meta.get("version", 0)),
+      suggested_by=suggested,
+      periods=periods,
+      rules=out_rules,
+      ties=meta.get("ties", []),
+      by_period=[
+        {"period_end": key, "checks": checks[key], "left": left[key]} for key in periods
+      ],
+      problems=problems,
+      **_review_state(meta),
+    )
   )
 
 

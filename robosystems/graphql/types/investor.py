@@ -14,6 +14,7 @@ from strawberry.scalars import JSON
 from robosystems.graphql.scalars import BigInt
 from robosystems.graphql.types._pydantic import pydantic_type
 from robosystems.graphql.types.common import PaginationInfo
+from robosystems.models.api.extensions import investor as inv
 from robosystems.models.api.extensions.investor import (
   EntityLite as PydanticEntityLite,
 )
@@ -186,3 +187,127 @@ class PortfolioBlock:
   """Portfolio-centric molecule envelope — portfolio + positions + securities + entities."""
 
   id: strawberry.ID
+
+
+# ── Standardization (frameworks, mappings, adjustments, dispositions) ─────
+# A field that is a map by period end, or a count by state, is JSON.
+
+
+@pydantic_type(model=inv.FrameworkStatement, all_fields=True)
+class FrameworkStatement:
+  pass
+
+
+@pydantic_type(model=inv.FrameworkSummary, all_fields=True)
+class FrameworkSummary:
+  pass
+
+
+@pydantic_type(model=inv.FrameworkListResponse, all_fields=True)
+class FrameworkList:
+  pass
+
+
+@pydantic_type(model=inv.ReportMappingSummary, all_fields=True)
+class ReportMappingSummary:
+  pass
+
+
+@pydantic_type(model=inv.ReportMappingListResponse, all_fields=True)
+class ReportMappingList:
+  pass
+
+
+@pydantic_type(model=inv.MappingTerm, all_fields=True)
+class MappingTerm:
+  pass
+
+
+@pydantic_type(model=inv.MappingRemainder, all_fields=True)
+class MappingRemainder:
+  pass
+
+
+@pydantic_type(model=inv.MappingTie, all_fields=True)
+class MappingTie:
+  pass
+
+
+@pydantic_type(model=inv.MappingTermValues, all_fields=True)
+class MappingTermValues:
+  values: JSON
+
+
+@pydantic_type(model=inv.FrameworkTerm, all_fields=True)
+class FrameworkTerm:
+  pass
+
+
+@pydantic_type(model=inv.MappingRuleView, all_fields=True)
+class MappingRuleView:
+  values: JSON
+
+
+@pydantic_type(model=inv.StandardizationCheck, all_fields=True)
+class StandardizationCheck:
+  pass
+
+
+@pydantic_type(model=inv.UnaccountedValue, all_fields=True)
+class UnaccountedValue:
+  pass
+
+
+@pydantic_type(model=inv.MappingPeriod, all_fields=True)
+class MappingPeriod:
+  pass
+
+
+@pydantic_type(model=inv.PreviewReportMappingResponse, all_fields=True)
+class ReportMapping:
+  pass
+
+
+@pydantic_type(model=inv.StandardizationRecordPeriod, all_fields=True)
+class StandardizationRecordPeriod:
+  pass
+
+
+@pydantic_type(model=inv.StandardizationRecord, all_fields=True)
+class StandardizationRecord:
+  coverage: JSON
+
+
+@pydantic_type(model=inv.AdjustmentEntry, all_fields=True)
+class AdjustmentEntry:
+  pass
+
+
+@pydantic_type(model=inv.AdjustedLine, all_fields=True)
+class AdjustedLine:
+  pass
+
+
+@pydantic_type(model=inv.AdjustedMetric, all_fields=True)
+class AdjustedMetric:
+  pass
+
+
+@pydantic_type(model=inv.AdjustReportResponse, all_fields=True)
+class AdjustedReport:
+  pass
+
+
+@pydantic_type(model=inv.DispositionEntry, all_fields=True)
+class DispositionEntry:
+  differences: JSON
+
+
+@pydantic_type(model=inv.FailingCheck, all_fields=True)
+class FailingCheck:
+  differences: JSON
+
+
+@pydantic_type(model=inv.DisposeCheckResponse, all_fields=True)
+class CheckDispositions:
+  pass

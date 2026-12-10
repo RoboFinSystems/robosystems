@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import NoReturn
 
 import strawberry
@@ -9,7 +10,7 @@ import strawberry.exceptions
 from sqlalchemy.exc import ProgrammingError
 from strawberry.types import Info
 
-from robosystems.graphql.context import GraphQLContext
+from robosystems.graphql.context import GraphQLContext, require_graph_id, require_user
 from robosystems.graphql.execution import log_masked_fault
 from robosystems.graphql.resolvers._common import (
   open_extensions_session as _open_session,
@@ -18,13 +19,25 @@ from robosystems.graphql.resolvers._common import (
   resolve_pagination as _resolve_pagination,
 )
 from robosystems.graphql.types.investor import (
+  AdjustedReport,
+  CheckDispositions,
+  FrameworkList,
   HoldingsList,
   PortfolioBlock,
   PortfolioList,
   Position,
   PositionList,
+  ReportMapping,
+  ReportMappingList,
   Security,
   SecurityList,
+  StandardizationRecord,
+)
+from robosystems.operations.roboinvestor.commands.dispositions import (
+  DispositionError,
+)
+from robosystems.operations.roboinvestor.commands.standardize import (
+  StandardizeError,
 )
 from robosystems.operations.roboinvestor.reads import (
   holdings as reads_holdings,
@@ -40,6 +53,9 @@ from robosystems.operations.roboinvestor.reads import (
 )
 from robosystems.operations.roboinvestor.reads import (
   securities as reads_securities,
+)
+from robosystems.operations.roboinvestor.reads import (
+  standardization as reads_standardization,
 )
 
 
@@ -60,6 +76,14 @@ def _raise_investor_not_initialized() -> NoReturn:
   raise strawberry.exceptions.StrawberryGraphQLError(
     message="Investor module not initialized.",
     extensions={"code": "INVESTOR_NOT_INITIALIZED"},
+  ) from None
+
+
+def _raise_not_usable(exc: Exception) -> NoReturn:
+  """A request that names a report, mapping or period that cannot be read.
+  The message is the domain's own sentence, written for the caller."""
+  raise strawberry.exceptions.StrawberryGraphQLError(
+    message=str(exc), extensions={"code": "BAD_USER_INPUT"}
   ) from None
 
 
@@ -239,3 +263,147 @@ class InvestorQuery:
     except ValueError, ProgrammingError:
       _raise_investor_not_initialized()
     return PortfolioBlock.from_pydantic(response)
+
+  # ── Standardization ─────────────────────────────────────────────────────
+
+  @strawberry.field
+  def frameworks(self, info: Info[GraphQLContext, None]) -> FrameworkList | None:
+    """The graph's own frameworks that received reports are standardized into.
+
+    Each with its statements, its metric blocks, how many lines a mapping
+    fills and totals it computes, and how many companies are mapped into it.
+    """
+    try:
+      with _open_session(info, "roboinvestor") as session:
+        response = reads_standardization.list_frameworks(session)
+    except StandardizeError as exc:
+      _raise_not_usable(exc)
+    except ValueError, ProgrammingError:
+      _raise_investor_not_initialized()
+    return FrameworkList.from_pydantic(response)
+
+  @strawberry.field
+  def report_mappings(
+    self,
+    info: Info[GraphQLContext, None],
+    entity_id: str | None = None,
+    taxonomy_id: str | None = None,
+  ) -> ReportMappingList | None:
+    """Each company's mapping into a framework, without its rules.
+
+    Args:
+      entity_id: Only this company's mappings.
+      taxonomy_id: Only mappings into this framework.
+    """
+    try:
+      with _open_session(info, "roboinvestor") as session:
+        response = reads_standardization.list_report_mappings(
+          session, entity_id=entity_id, taxonomy_id=taxonomy_id
+        )
+    except ValueError, ProgrammingError:
+      _raise_investor_not_initialized()
+    return ReportMappingList.from_pydantic(response)
+
+  @strawberry.field
+  def report_mapping(
+    self,
+    info: Info[GraphQLContext, None],
+    id: strawberry.ID,
+    report_id: str | None = None,
+    face_sections: list[str] | None = None,
+  ) -> ReportMapping | None:
+    """One mapping as a reviewer reads it: each framework line with the reported lines that fill it.
+
+    With a received report of the same company, each line and each reported
+    term carries its value in every period the report states, and `byPeriod`
+    gives the checks of a dry run. Nothing is stored.
+
+    Args:
+      id: The mapping to read.
+      report_id: A received report of the mapping's company to read it against.
+      face_sections: Names of that report's primary statements, for a report whose sections do not say which they are; without them such a report shows no unaccounted values.
+    """
+    user = require_user(info)
+    try:
+      with _open_session(info, "roboinvestor") as session:
+        response = reads_standardization.get_report_mapping(
+          session,
+          str(id),
+          report_id,
+          str(user.id),
+          require_graph_id(info),
+          face_sections,
+        )
+    except StandardizeError as exc:
+      _raise_not_usable(exc)
+    except ValueError, ProgrammingError:
+      _raise_investor_not_initialized()
+    return ReportMapping.from_pydantic(response)
+
+  @strawberry.field
+  def standardization(
+    self, info: Info[GraphQLContext, None], report_id: str
+  ) -> StandardizationRecord | None:
+    """How a standardized report was made: its source, mapping, framework and checks.
+
+    Null for a report that was not made by standardization.
+
+    Args:
+      report_id: The standardized report.
+    """
+    try:
+      with _open_session(info, "roboinvestor") as session:
+        response = reads_standardization.get_standardization(session, report_id)
+    except ValueError, ProgrammingError:
+      _raise_investor_not_initialized()
+    return StandardizationRecord.from_pydantic(response) if response else None
+
+  @strawberry.field
+  def adjusted_report(
+    self,
+    info: Info[GraphQLContext, None],
+    report_id: str,
+    period_end: date | None = None,
+  ) -> AdjustedReport | None:
+    """A standardized report's adjustments for a period, and what they move.
+
+    Every adjustment in the period's register, the lines and totals the
+    standing ones move, and each metric reported and adjusted. Nothing is
+    written.
+
+    Args:
+      report_id: The standardized report.
+      period_end: The period, for a report that states several; omitted, the report's own.
+    """
+    user = require_user(info)
+    try:
+      with _open_session(info, "roboinvestor") as session:
+        response = reads_standardization.get_adjusted_report(
+          session, report_id, period_end, str(user.id)
+        )
+    except StandardizeError as exc:
+      _raise_not_usable(exc)
+    except ValueError, ProgrammingError:
+      _raise_investor_not_initialized()
+    return AdjustedReport.from_pydantic(response)
+
+  @strawberry.field
+  def check_dispositions(
+    self, info: Info[GraphQLContext, None], report_id: str
+  ) -> CheckDispositions | None:
+    """A received report's totals that do not foot, with the disposition standing on each.
+
+    Args:
+      report_id: The received report.
+    """
+    user = require_user(info)
+    try:
+      with _open_session(info, "roboinvestor") as session:
+        response = reads_standardization.get_check_dispositions(
+          session, report_id, str(user.id)
+        )
+    except DispositionError as exc:
+      _raise_not_usable(exc)
+    except ValueError, ProgrammingError:
+      _raise_investor_not_initialized()
+    return CheckDispositions.from_pydantic(response)

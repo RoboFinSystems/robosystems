@@ -39,6 +39,8 @@ from xbrlkit.author import (
 from xbrlkit.serialize import to_holon
 
 from robosystems.models.api.extensions.investor import (
+  MetricSkipped,
+  MetricValue,
   ReportMappingResponse,
   SetReportMappingRequest,
   StandardizeReportRequest,
@@ -843,37 +845,39 @@ def standardize_report(
   checks, coverage, left = main.checks, main.coverage, main.left
   problems, warnings, lines_out = main.problems, main.warnings, main.lines
   failed = [c for c in checks if not c["ok"]]
-  response = StandardizeReportResponse(
-    dry_run=body.dry_run,
-    report_id=None,
-    source_report_id=str(report.id),
-    entity_id=str(entity.id),
-    mapping_id=str(mapping.id),
-    mapping_version=int(meta.get("version", 0)),
-    period_start=start,
-    period_end=end,
-    unit=unit,
-    lines=lines_out,
-    checks=checks,
-    checks_held=len(checks) - len(failed),
-    coverage=dict(coverage),
-    left=left,
-    problems=problems,
-    warnings=warnings,
-    periods=[
-      {
-        "period_start": shot.start,
-        "period_end": shot.end,
-        "lines": shot.lines,
-        "checks": shot.checks,
-        "checks_held": sum(1 for c in shot.checks if c["ok"]),
-        "coverage": shot.coverage,
-        "left": shot.left,
-        "problems": shot.problems,
-        "warnings": shot.warnings,
-      }
-      for shot in earlier
-    ],
+  response = StandardizeReportResponse.model_validate(
+    {
+      "dry_run": body.dry_run,
+      "report_id": None,
+      "source_report_id": str(report.id),
+      "entity_id": str(entity.id),
+      "mapping_id": str(mapping.id),
+      "mapping_version": int(meta.get("version", 0)),
+      "period_start": start,
+      "period_end": end,
+      "unit": unit,
+      "lines": lines_out,
+      "checks": checks,
+      "checks_held": len(checks) - len(failed),
+      "coverage": dict(coverage),
+      "left": left,
+      "problems": problems,
+      "warnings": warnings,
+      "periods": [
+        {
+          "period_start": shot.start,
+          "period_end": shot.end,
+          "lines": shot.lines,
+          "checks": shot.checks,
+          "checks_held": sum(1 for c in shot.checks if c["ok"]),
+          "coverage": shot.coverage,
+          "left": shot.left,
+          "problems": shot.problems,
+          "warnings": shot.warnings,
+        }
+        for shot in earlier
+      ],
+    }
   )
   if body.dry_run or ((failed or problems) and not body.store_with_failures):
     return response
@@ -1055,7 +1059,7 @@ def standardize_report(
   ]
   for shot in (main, *earlier):
     computed: list[dict[str, Any]] = []
-    skipped: list[dict[str, Any]] = []
+    skipped: list[MetricSkipped] = []
     for block in blocks:
       run = cmd_compute_metrics(
         session,
@@ -1071,13 +1075,14 @@ def standardize_report(
         {"element": m.element_qname, "name": m.name, "value": m.value, "unit": m.unit}
         for m in run.computed
       ]
-      skipped += [m.model_dump(mode="json") for m in run.skipped]
+      skipped += [MetricSkipped(**m.model_dump()) for m in run.skipped]
+    values = [MetricValue(**metric) for metric in computed]
     if shot is main:
-      response.metrics, response.metrics_skipped = computed, skipped
+      response.metrics, response.metrics_skipped = values, skipped
     else:
       for period in response.periods:
-        if period["period_end"] == shot.end:
-          period["metrics"], period["metrics_skipped"] = computed, skipped
+        if period.period_end == shot.end:
+          period.metrics, period.metrics_skipped = values, skipped
   # Adjustments recorded for the period stand over the new values. Imported
   # here because that module builds on this one.
   from robosystems.operations.roboinvestor.commands.adjust import (

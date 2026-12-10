@@ -1711,6 +1711,303 @@ class MappingRemainder(BaseModel):
   of: str = Field(..., description="The framework total it is the remainder of.")
 
 
+class _Row(BaseModel):
+  """A row of a standardization result. A field the code builds that the
+  model does not name is an error, never dropped."""
+
+  model_config = ConfigDict(extra="forbid")
+
+
+class FrameworkLine(_Row):
+  """One framework line or total, with its value for a period."""
+
+  element: str = Field(..., description="The framework element's qname.")
+  name: str | None = Field(default=None, description="Its label.")
+  kind: str = Field(..., description="`line` (filled by the mapping) or `total`.")
+  value: float | None = Field(
+    default=None, description="Null when the value is not available."
+  )
+  status: str = Field(
+    ...,
+    description=(
+      "How the value was reached, or why there is none: `mapped`, "
+      "`computed`, `remainder`, `none reported`, `not read yet`, `not "
+      "stated`, `no rule`, or `not available: needs …`."
+    ),
+  )
+
+
+class StandardizationCheck(_Row):
+  """One check on a standardized period."""
+
+  check: str = Field(..., description="`no double count`, `footing` or `tie-back`.")
+  ok: bool = Field(..., description="Whether it holds, rounding allowed.")
+  detail: str = Field(..., description="What was compared.")
+  exact: bool | None = Field(
+    default=None, description="False when it holds only within rounding."
+  )
+  difference: float | None = Field(
+    default=None, description="Computed less reported, where two values were compared."
+  )
+
+
+class UnaccountedValue(_Row):
+  """A value on the face of the received report the mapping does not
+  account for."""
+
+  element: str = Field(..., description="The reported element's qname.")
+  name: str | None = Field(default=None, description="Its label in the report.")
+  value: float = Field(..., description="Its value for the period.")
+  is_total: bool = Field(
+    ..., description="Whether the report sums other lines into it."
+  )
+
+
+class MetricValue(_Row):
+  """One of the framework's metrics computed for a period."""
+
+  element: str | None = Field(default=None, description="The metric's qname.")
+  name: str | None = Field(default=None, description="Its label.")
+  value: float | None = Field(default=None, description="The computed value.")
+  unit: str | None = Field(
+    default=None, description="A currency code for an amount, else `pure` or `days`."
+  )
+
+
+class MetricSkipped(_Row):
+  """A metric that could not be computed for a period."""
+
+  rule_id: str = Field(..., description="The rule that was skipped.")
+  element_qname: str | None = Field(default=None, description="The metric's qname.")
+  reason: str = Field(..., description="Why it was skipped.")
+  missing: list[str] = Field(
+    default_factory=list, description="The inputs with no value for the period."
+  )
+
+
+class StandardizedPeriod(_Row):
+  """An earlier period standardized with the report's own."""
+
+  period_start: date | None = Field(
+    default=None, description="Start of the period for flows."
+  )
+  period_end: date = Field(..., description="The period's last day.")
+  lines: list[FrameworkLine] = Field(
+    default_factory=list, description="Each framework line and total for the period."
+  )
+  checks: list[StandardizationCheck] = Field(
+    default_factory=list,
+    description="The period's checks; one on a statement it does not state is left out.",
+  )
+  checks_held: int = Field(default=0, description="How many of the checks hold.")
+  coverage: dict[str, int] = Field(
+    default_factory=dict,
+    description="The report's face values by how the mapping accounts for them.",
+  )
+  left: list[UnaccountedValue] = Field(
+    default_factory=list, description="Face values the mapping does not account for."
+  )
+  problems: list[str] = Field(
+    default_factory=list, description="What stops the period being relied on."
+  )
+  warnings: list[str] = Field(
+    default_factory=list,
+    description="Mapped or tied lines the received report itself does not foot.",
+  )
+  metrics: list[MetricValue] = Field(
+    default_factory=list, description="The framework's metrics, when stored."
+  )
+  metrics_skipped: list[MetricSkipped] = Field(
+    default_factory=list, description="Metrics not computed, with what each lacks."
+  )
+
+
+class MappingTermValues(_Row):
+  """A reported line that fills a framework line, as a reviewer reads it."""
+
+  element: str = Field(..., description="The reported element's qname.")
+  name: str | None = Field(default=None, description="Its label in the report.")
+  weight: float = Field(..., description="1 adds, -1 subtracts.")
+  values: dict[str, float] = Field(
+    default_factory=dict, description="Its own value by period end."
+  )
+
+
+class FrameworkTerm(_Row):
+  """A term of a framework total."""
+
+  element: str = Field(..., description="The term's qname.")
+  weight: float = Field(..., description="1 adds, -1 subtracts.")
+
+
+class MappingRuleView(_Row):
+  """One framework line or total in a mapping read for review."""
+
+  target: str = Field(..., description="The framework element's qname.")
+  name: str | None = Field(default=None, description="Its label.")
+  kind: str = Field(..., description="`line` or `total`.")
+  values: dict[str, float | None] = Field(
+    default_factory=dict, description="Its value by period end."
+  )
+  terms: list[MappingTermValues] = Field(
+    default_factory=list, description="The reported lines summed into it."
+  )
+  absent: str | None = Field(
+    default=None,
+    description="For a line with no terms: `none` or `elsewhere` (see `MappingRule`).",
+  )
+  note: str | None = Field(
+    default=None, description="Why, where the rule is a judgement."
+  )
+  remainder: MappingRemainder | None = Field(
+    default=None, description="Set when the line is a remainder of a reported total."
+  )
+  computed_from: list[FrameworkTerm] | None = Field(
+    default=None, description="For a total: the terms the framework sums."
+  )
+
+
+class AdjustmentEntry(BaseModel):
+  """One adjustment in a period's register, standing or not."""
+
+  # Read back from the register as it was stored, so a key this version does
+  # not name is passed over, not refused.
+
+  id: str = Field(..., description="The adjustment's id, which is its fact's id.")
+  element: str = Field(..., description="The framework line it is on.")
+  amount: float = Field(..., description="What it adds to the line, signed.")
+  reason: str | None = Field(default=None, description="Why, in the analyst's words.")
+  category: str | None = Field(default=None, description="The kind of adjustment.")
+  period_start: str | None = Field(
+    default=None, description="The start of the window it was made on, for a flow."
+  )
+  created_by: str | None = Field(default=None, description="Who recorded it.")
+  created_at: str | None = Field(default=None, description="When it was recorded.")
+  suggested_by: str | None = Field(
+    default=None, description="What proposed it, when not the one who recorded it."
+  )
+  supersedes: str | None = Field(
+    default=None, description="The earlier adjustment it replaced."
+  )
+  superseded_by: str | None = Field(
+    default=None, description="The adjustment that replaced it; it no longer stands."
+  )
+  withdrawn_at: str | None = Field(
+    default=None, description="When it was withdrawn; it no longer stands."
+  )
+  withdrawn_by: str | None = Field(default=None, description="Who withdrew it.")
+  accepted_by: str | None = Field(
+    default=None, description="The person who read it and stands behind it."
+  )
+  accepted_at: str | None = Field(default=None, description="When it was accepted.")
+
+
+class AdjustedLine(_Row):
+  """A line or total an adjustment moves."""
+
+  element: str = Field(..., description="The framework element's qname.")
+  name: str | None = Field(default=None, description="Its label.")
+  kind: str = Field(..., description="`line` or `total`.")
+  reported: float = Field(..., description="The standardized value.")
+  adjustment: float = Field(..., description="What the standing adjustments add.")
+  adjusted: float = Field(..., description="Reported plus adjustment.")
+  fact_id: str | None = Field(
+    default=None, description="The adjusted fact, once it has been written."
+  )
+  reported_fact_id: str = Field(
+    ..., description="The standardized fact it starts from."
+  )
+  adjustment_ids: list[str] = Field(
+    default_factory=list, description="The adjustments that move it."
+  )
+  weights: list[float] = Field(
+    default_factory=list,
+    description="The weight each of those enters at, in the same order.",
+  )
+
+
+class AdjustedMetric(_Row):
+  """A metric over the adjusted view, beside its reported value."""
+
+  element: str | None = Field(default=None, description="The metric's qname.")
+  name: str | None = Field(default=None, description="Its label.")
+  reported: float | None = Field(
+    default=None, description="The metric over the standardized values."
+  )
+  adjusted: float = Field(..., description="The metric over the adjusted view.")
+  fact_id: str = Field(..., description="The adjusted metric's fact.")
+  reported_fact_id: str | None = Field(
+    default=None, description="The reported metric's fact."
+  )
+  formula: str | None = Field(default=None, description="The metric's expression.")
+  source_fact_ids: list[str] = Field(
+    default_factory=list, description="The facts the adjusted metric was computed from."
+  )
+
+
+class DispositionEntry(BaseModel):
+  """One disposition in a company's register, standing or not."""
+
+  # Read back from the register as it was stored (see `AdjustmentEntry`).
+
+  id: str = Field(..., description="The disposition's id.")
+  total: str | None = Field(default=None, description="The total it is on, by qname.")
+  calc_group: str = Field(
+    default="", description="The calculation group, where the total is stated two ways."
+  )
+  section: str | None = Field(default=None, description="The section the total is in.")
+  differences: dict[str, float | None] = Field(
+    default_factory=dict, description="The difference it was judged on, by period end."
+  )
+  category: str | None = Field(default=None, description="What the difference is.")
+  reason: str | None = Field(
+    default=None, description="What was found, in the reviewer's words."
+  )
+  created_by: str | None = Field(default=None, description="Who recorded it.")
+  created_at: str | None = Field(default=None, description="When it was recorded.")
+  suggested_by: str | None = Field(
+    default=None, description="What drafted it, when not the one who recorded it."
+  )
+  supersedes: str | None = Field(
+    default=None, description="The earlier disposition it replaced."
+  )
+  superseded_by: str | None = Field(
+    default=None, description="The disposition that replaced it; it no longer stands."
+  )
+  withdrawn_at: str | None = Field(
+    default=None, description="When it was withdrawn; it no longer stands."
+  )
+  withdrawn_by: str | None = Field(default=None, description="Who withdrew it.")
+  accepted_by: str | None = Field(
+    default=None, description="The person who read it and stands behind it."
+  )
+  accepted_at: str | None = Field(default=None, description="When it was accepted.")
+
+
+class FailingCheck(_Row):
+  """A total of a received report that does not foot."""
+
+  total: str | None = Field(default=None, description="The total, by qname.")
+  calc_group: str = Field(
+    default="", description="The calculation group, where the total is stated two ways."
+  )
+  section: str | None = Field(default=None, description="The section it is in.")
+  message: str | None = Field(default=None, description="The check's own message.")
+  tolerance: float | None = Field(
+    default=None, description="The rounding the check allowed."
+  )
+  differences: dict[str, float | None] = Field(
+    default_factory=dict, description="Reported less computed, by period end."
+  )
+  disposition: DispositionEntry | None = Field(
+    default=None, description="The disposition standing on it, if any."
+  )
+  holds: bool | None = Field(
+    default=None,
+    description="Whether the disposition was judged on the difference shown now.",
+  )
+
+
 class MappingRule(BaseModel):
   """How one framework line is filled for one company."""
 
@@ -1833,16 +2130,16 @@ class StandardizeReportResponse(BaseModel):
   period_start: date | None
   period_end: date
   unit: str
-  lines: list[dict[str, Any]] = Field(
+  lines: list[FrameworkLine] = Field(
     default_factory=list, description="Each framework line and total, with its value."
   )
-  checks: list[dict[str, Any]] = Field(default_factory=list)
+  checks: list[StandardizationCheck] = Field(default_factory=list)
   checks_held: int = 0
   coverage: dict[str, int] = Field(
     default_factory=dict,
     description="The report's face values by how the mapping accounts for them.",
   )
-  left: list[dict[str, Any]] = Field(
+  left: list[UnaccountedValue] = Field(
     default_factory=list, description="Face values the mapping does not account for."
   )
   problems: list[str] = Field(default_factory=list)
@@ -1853,18 +2150,18 @@ class StandardizeReportResponse(BaseModel):
       "foot. The result is still stored; the weak point is named."
     ),
   )
-  metrics: list[dict[str, Any]] = Field(
+  metrics: list[MetricValue] = Field(
     default_factory=list,
     description=(
       "The framework's metrics computed over the stored values for the "
       "period. Empty on a dry run and when nothing was stored."
     ),
   )
-  metrics_skipped: list[dict[str, Any]] = Field(
+  metrics_skipped: list[MetricSkipped] = Field(
     default_factory=list,
     description="Metrics not computed, each with the inputs it lacks.",
   )
-  periods: list[dict[str, Any]] = Field(
+  periods: list[StandardizedPeriod] = Field(
     default_factory=list,
     description=(
       "Each earlier period standardized with it (see `all_periods`): its "
@@ -1941,9 +2238,11 @@ class AdjustReportRequest(BaseModel):
 
 
 class AdjustReportResponse(BaseModel):
-  report_id: str
-  entity_id: str
-  period_end: date
+  """A period's adjustments and what they move."""
+
+  report_id: str = Field(..., description="The standardized report.")
+  entity_id: str = Field(..., description="The company.")
+  period_end: date = Field(..., description="The period the adjustments are on.")
   scenario_id: str | None = Field(
     default=None,
     description=(
@@ -1955,11 +2254,11 @@ class AdjustReportResponse(BaseModel):
   adjustment_id: str | None = Field(
     default=None, description="The adjustment this call recorded, when it did."
   )
-  adjustments: list[dict[str, Any]] = Field(
+  adjustments: list[AdjustmentEntry] = Field(
     default_factory=list,
     description="Every adjustment recorded for the period, those replaced included.",
   )
-  lines: list[dict[str, Any]] = Field(
+  lines: list[AdjustedLine] = Field(
     default_factory=list,
     description=(
       "Each line and total an adjustment moves: reported, adjustment and "
@@ -1974,7 +2273,7 @@ class AdjustReportResponse(BaseModel):
       "the adjustment was made on."
     ),
   )
-  metrics: list[dict[str, Any]] = Field(
+  metrics: list[AdjustedMetric] = Field(
     default_factory=list,
     description=(
       "Each of the framework's metrics computed over the adjusted view, "
@@ -2050,12 +2349,14 @@ class DisposeCheckRequest(BaseModel):
 
 
 class DisposeCheckResponse(BaseModel):
-  report_id: str
-  entity_id: str
+  """A received report's failing totals and what stands on each."""
+
+  report_id: str = Field(..., description="The received report.")
+  entity_id: str = Field(..., description="The company.")
   disposition_id: str | None = Field(
     default=None, description="The disposition this call recorded, when it did."
   )
-  checks: list[dict[str, Any]] = Field(
+  checks: list[FailingCheck] = Field(
     default_factory=list,
     description=(
       "Each failing check of the report: the total, its section, the "
@@ -2063,7 +2364,7 @@ class DisposeCheckResponse(BaseModel):
       "that was judged on the difference the report shows now (`holds`)."
     ),
   )
-  failing: int = 0
+  failing: int = Field(default=0, description="Totals that do not foot.")
   disposed: int = Field(
     default=0, description="Failing checks with a disposition that holds."
   )
@@ -2071,9 +2372,145 @@ class DisposeCheckResponse(BaseModel):
     default=0,
     description="Failing checks whose holding disposition a person has accepted.",
   )
-  dispositions: list[dict[str, Any]] = Field(
+  dispositions: list[DispositionEntry] = Field(
     default_factory=list,
     description="Every disposition recorded for the company, those replaced included.",
+  )
+
+
+class MappingPeriod(_Row):
+  """One period of a mapping read against a report."""
+
+  period_end: str = Field(..., description="The period's last day.")
+  checks: list[StandardizationCheck] = Field(
+    default_factory=list, description="The checks of a dry run for the period."
+  )
+  left: list[UnaccountedValue] = Field(
+    default_factory=list, description="Face values the mapping does not account for."
+  )
+
+
+class FrameworkStatement(BaseModel):
+  """One statement or metric block of a framework."""
+
+  id: str = Field(..., description="The structure's id.")
+  name: str = Field(..., description="Its name.")
+  block_type: str = Field(
+    ...,
+    description=(
+      "`income_statement`, `balance_sheet`, `cash_flow_statement` or `metric`."
+    ),
+  )
+  element_count: int = Field(..., description="Lines, totals or metrics it lists.")
+
+
+class FrameworkSummary(BaseModel):
+  """A framework of the graph's own that reports are standardized into."""
+
+  id: str = Field(..., description="The taxonomy's id, the `target_taxonomy_id`.")
+  name: str = Field(..., description="The framework's name.")
+  version: str | None = Field(default=None, description="Its version.")
+  statements: list[FrameworkStatement] = Field(
+    default_factory=list, description="Its statements, in order."
+  )
+  metric_blocks: list[FrameworkStatement] = Field(
+    default_factory=list, description="Its metric blocks."
+  )
+  line_count: int = Field(..., description="Lines a mapping fills.")
+  total_count: int = Field(..., description="Totals the framework computes.")
+  mapping_count: int = Field(..., description="Companies mapped into it.")
+
+
+class FrameworkListResponse(BaseModel):
+  """The graph's own frameworks."""
+
+  frameworks: list[FrameworkSummary] = Field(
+    default_factory=list, description="Each framework, by name."
+  )
+
+
+class ReportMappingSummary(BaseModel):
+  """One company's mapping into a framework, without its rules."""
+
+  mapping_id: str = Field(..., description="The mapping's id.")
+  entity_id: str = Field(..., description="The company it is for.")
+  entity_name: str | None = Field(default=None, description="The company's name.")
+  target_taxonomy_id: str = Field(..., description="The framework it maps into.")
+  version: int = Field(..., description="Counts up each time the mapping is set.")
+  status: str = Field(..., description="`draft` or `reviewed`.")
+  reviewed_by: str | None = Field(
+    default=None, description="Who reviewed this version."
+  )
+  reviewed_at: str | None = Field(default=None, description="When it was reviewed.")
+  rule_count: int = Field(..., description="Framework lines it has a rule for.")
+
+
+class ReportMappingListResponse(BaseModel):
+  """The graph's report mappings."""
+
+  mappings: list[ReportMappingSummary] = Field(
+    default_factory=list, description="Each mapping, by company."
+  )
+
+
+class StandardizationRecordPeriod(BaseModel):
+  """An earlier period's checks, as kept on a standardized report."""
+
+  period_start: date | None = Field(
+    default=None, description="Start of the period for flows."
+  )
+  period_end: date = Field(..., description="The period's last day.")
+  checks: list[StandardizationCheck] = Field(
+    default_factory=list, description="The period's checks."
+  )
+  problems: list[str] = Field(
+    default_factory=list, description="What stops the period being relied on."
+  )
+  warnings: list[str] = Field(
+    default_factory=list,
+    description="Mapped or tied lines the received report does not foot.",
+  )
+
+
+class StandardizationRecord(BaseModel):
+  """How a standardized report was made, as kept on it."""
+
+  report_id: str = Field(..., description="The standardized report.")
+  entity_id: str | None = Field(default=None, description="The company.")
+  period_end: date | None = Field(default=None, description="The report's own period.")
+  source_report_id: str | None = Field(
+    default=None, description="The received report it was made from."
+  )
+  mapping_id: str | None = Field(default=None, description="The mapping used.")
+  mapping_version: int | None = Field(
+    default=None, description="The mapping's version at the time."
+  )
+  mapping_status: str | None = Field(
+    default=None, description="`draft` or `reviewed`, at the time."
+  )
+  target_taxonomy_id: str | None = Field(default=None, description="The framework.")
+  target_version: str | None = Field(
+    default=None, description="The framework's version at the time."
+  )
+  checks: list[StandardizationCheck] = Field(
+    default_factory=list, description="The checks on the report's own period."
+  )
+  coverage: dict[str, int] = Field(
+    default_factory=dict,
+    description="The report's face values by how the mapping accounts for them.",
+  )
+  left: list[UnaccountedValue] = Field(
+    default_factory=list, description="Face values the mapping does not account for."
+  )
+  problems: list[str] = Field(
+    default_factory=list, description="What was wrong when it was stored anyway."
+  )
+  warnings: list[str] = Field(
+    default_factory=list,
+    description="Mapped or tied lines the received report does not foot.",
+  )
+  earlier_periods: list[StandardizationRecordPeriod] = Field(
+    default_factory=list, description="Each earlier period standardized with it."
   )
 
 
@@ -2099,21 +2536,27 @@ class PreviewReportMappingRequest(BaseModel):
 
 
 class PreviewReportMappingResponse(BaseModel):
-  mapping_id: str
-  entity_id: str
-  target_taxonomy_id: str
-  version: int
+  """A company's mapping as a reviewer reads it."""
+
+  mapping_id: str = Field(..., description="The mapping read.")
+  entity_id: str = Field(..., description="The company it is for.")
+  target_taxonomy_id: str = Field(..., description="The framework it maps into.")
+  version: int = Field(..., description="Counts up each time the mapping is set.")
   status: str = Field(..., description="`draft` or `reviewed`.")
   suggested_by: str | None = Field(
     default=None, description="What drafted the mapping, when it said (e.g. `ai`)."
   )
-  reviewed_by: str | None = None
-  reviewed_at: str | None = None
-  review_note: str | None = None
+  reviewed_by: str | None = Field(
+    default=None, description="Who reviewed this version."
+  )
+  reviewed_at: str | None = Field(default=None, description="When it was reviewed.")
+  review_note: str | None = Field(
+    default=None, description="What the reviewer wanted on record."
+  )
   periods: list[str] = Field(
     default_factory=list, description="The period ends shown, latest first."
   )
-  rules: list[dict[str, Any]] = Field(
+  rules: list[MappingRuleView] = Field(
     default_factory=list,
     description=(
       "Each framework line and total in statement order: its value by "
@@ -2122,15 +2565,20 @@ class PreviewReportMappingResponse(BaseModel):
       "the framework computes it from."
     ),
   )
-  ties: list[dict[str, Any]] = Field(default_factory=list)
-  checks: dict[str, list[dict[str, Any]]] = Field(
-    default_factory=dict, description="The checks of a dry run, by period end."
+  ties: list[MappingTie] = Field(
+    default_factory=list,
+    description="Totals the company reported that the framework also computes.",
   )
-  left: dict[str, list[dict[str, Any]]] = Field(
-    default_factory=dict,
-    description="Face values the mapping does not account for, by period end.",
+  by_period: list[MappingPeriod] = Field(
+    default_factory=list,
+    description=(
+      "With a report: for each period shown, the checks of a dry run and "
+      "the face values the mapping does not account for."
+    ),
   )
-  problems: list[str] = Field(default_factory=list)
+  problems: list[str] = Field(
+    default_factory=list, description="What stops the latest period being relied on."
+  )
 
 
 class ReviewReportMappingRequest(BaseModel):
