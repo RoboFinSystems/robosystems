@@ -521,7 +521,7 @@ This involves three steps:
 
 **Verify SES status:** domain verification, DKIM, production access, and the DKIM records in Route 53:
 ```bash
-just ses-check yourdomain.com
+just setup-check-ses yourdomain.com
 ```
 
 ## Troubleshooting
@@ -548,8 +548,8 @@ echo 'export AWS_REGION=us-east-1' >> .envrc && direnv allow
 3. Ensure workflow has `permissions: id-token: write`
 
 ### SES: Verification emails not sending
-1. Check verification and production access: `just ses-check yourdomain.com`
-2. If in sandbox, either request production access or verify the recipient: `just ses-verify-email user@example.com`
+1. Check verification and production access: `just setup-check-ses yourdomain.com`
+2. If in sandbox, either request production access or verify the recipient: `just setup-ses-verify user@example.com`
 
 ## Quick Reference
 
