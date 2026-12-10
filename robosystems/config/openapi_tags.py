@@ -108,9 +108,19 @@ MAIN_API_TAGS = [
     "name": "RoboLedger: Analytical Views",
     "description": "🔬 Analytical views - Read-shaped operations over the XBRL hypercube and published reports: fact grids, statements, and disclosures",
   },
+  # RoboInvestor has one tag per job: what the fund holds, a company's report
+  # as received, and that report in the fund's own framework.
   {
-    "name": "RoboInvestor",
-    "description": "📈 RoboInvestor operations - Named commands for portfolio and securities writes",
+    "name": "RoboInvestor: Portfolios",
+    "description": "📈 Portfolios and securities - Named commands for portfolio blocks, positions and securities",
+  },
+  {
+    "name": "RoboInvestor: Received Reports",
+    "description": "📥 Received reports - Add a company, load its report as rows, a file, an upload or a published filing, and record a judgement on a total that does not foot",
+  },
+  {
+    "name": "RoboInvestor: Standardization",
+    "description": "📐 Standardization - Map a company's report into a framework of the fund's own, review the mapping, standardize the report and record an analyst's adjustments",
   },
   # ── Monitor & operate ─────────────────────────────────────────────────────
   {
