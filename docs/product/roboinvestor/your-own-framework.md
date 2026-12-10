@@ -51,7 +51,7 @@ Ask about any figure in your framework and your assistant can walk it back: a ra
 - **Checks** lists the totals that do not add up in the reports as received, by company, with how far off each is and what was concluded about it: open, drafted and awaiting acceptance, or accepted.
 - **A column headed "source replaced"** is a standardized report whose source was loaded again or deleted. Its values stand as they were made; ask your assistant to standardize the current report.
 
-The page address holds the framework, the companies and the year, so a link to it is the comparison. On **Portfolio Reports**, a report made by standardization opens the comparison.
+The page address holds the framework and the companies, so a link to it is the comparison. A link opens on the latest year and the reported values. On **Portfolio Reports**, a report made by standardization opens the comparison.
 
 The page reads; it does not write. Setting up a framework, mapping, reviewing, standardizing, adjusting and recording a conclusion on a check all happen with your assistant. It does not convert currencies or line up fiscal years, it has no export, and it links to a document's page without showing the page itself.
 
