@@ -9,7 +9,7 @@ Every company reports in its own words. One shows "Net sales", another "Revenue 
 
 A framework is your side of that comparison: the statement lines, totals and ratios your fund uses for every company. Your AI assistant puts a company's report into it, and you can then adjust the result the way an analyst does. Nothing the company reported is changed along the way, and every number in your framework can be traced back to the figures it was made from.
 
-You do this through your assistant.
+You do this through your assistant. The app shows the result on its Comparison page; nothing is changed from there.
 
 ## The three layers
 
@@ -40,6 +40,20 @@ A filing often has a total in a note that differs from the lines beneath it, usu
 ## Where a number came from
 
 Ask about any figure in your framework and your assistant can walk it back: a ratio to the lines it used, a line to the company's own figures and their signs, and, for a report read from a document, to the page and the place on it.
+
+## In the app
+
+**Comparison** in the sidebar puts the companies side by side: one column per company over your framework's lines, totals and ratios, each in millions and in its own currency. Each column is headed by the company, its currency, the period end, how many checks passed, and whether its mapping is reviewed or still a draft. Choose up to eight companies, and the latest year or either of the two before it.
+
+- **Click a number to see where it came from.** A panel opens beside the table. "Made from" walks the number down through your framework's lines to the company's own, with the formula under a computed line. Click a line there and "Where it was read" names it and, for a line read from a document, links to the document at that page.
+- **Reported or adjusted.** When a company has an adjustment, a switch shows the adjusted values, each one that moved marked with an asterisk. Adjustments show on the latest year.
+- **Mappings** shows one company's mapping as a reviewer reads it: the decisions it makes, what is on the face of the statements and not in your framework, the lines that go across one to one, and what your framework computes, with values by year and whether the mapping has been reviewed.
+- **Checks** lists the totals that do not add up in the reports as received, by company, with how far off each is and what was concluded about it: open, drafted and awaiting acceptance, or accepted.
+- **A column headed "source replaced"** is a standardized report whose source was loaded again or deleted. Its values stand as they were made; ask your assistant to standardize the current report.
+
+The page address holds the framework, the companies and the year, so a link to it is the comparison. On **Portfolio Reports**, a report made by standardization opens the comparison.
+
+The page reads; it does not write. Setting up a framework, mapping, reviewing, standardizing, adjusting and recording a conclusion on a check all happen with your assistant. It does not convert currencies or line up fiscal years, it has no export, and it links to a document's page without showing the page itself.
 
 ## What you should check
 
