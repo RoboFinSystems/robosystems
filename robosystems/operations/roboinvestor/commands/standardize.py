@@ -118,6 +118,62 @@ def _clear_unstated_metrics(
   session.flush()
 
 
+def _recompute_other_periods(
+  session: Session,
+  entity_id: str,
+  blocks: list[str],
+  stored: set[date],
+  created_by: str,
+) -> None:
+  """Compute again the framework's metrics for each period this call did not
+  store whose metrics name a value that is gone.
+
+  A period two reports state has its metrics computed over the newest. When
+  that report is standardized again without the period, the other report's
+  values are what stand, and the metrics follow them: they are not left
+  naming values that are gone.
+  """
+  if not blocks:
+    return
+  held = session.execute(
+    select(FactSet.id, FactSet.structure_id, FactSet.period_start, FactSet.period_end)
+    .where(
+      FactSet.structure_id.in_(blocks),
+      FactSet.factset_type == "metric",
+      FactSet.scenario_id.is_(None),
+      FactSet.entity_id == entity_id,
+      FactSet.period_end.not_in(stored),
+    )
+    .order_by(FactSet.period_end, FactSet.id)
+  ).all()
+  for fact_set_id, structure_id, start, end in held:
+    named = {
+      str(source)
+      for provenance in session.execute(
+        select(Fact.provenance).where(Fact.fact_set_id == fact_set_id)
+      ).scalars()
+      for source in (provenance or {}).get("source_fact_ids") or []
+    }
+    if not named:
+      continue
+    live = set(
+      session.execute(select(Fact.id).where(Fact.id.in_(sorted(named)))).scalars()
+    )
+    if named <= {str(i) for i in live}:
+      # Computed over values that still stand: left as it is.
+      continue
+    cmd_compute_metrics(
+      session,
+      ComputeMetricsRequest(
+        structure_id=str(structure_id),
+        entity_id=entity_id,
+        period_start=start,
+        period_end=end,
+      ),
+      created_by,
+    )
+
+
 def set_report_mapping(
   session: Session, body: SetReportMappingRequest, created_by: str
 ) -> ReportMappingResponse:
@@ -1131,6 +1187,13 @@ def standardize_report(
         if period.period_end == shot.end:
           period.metrics, period.metrics_skipped = values, skipped
   _clear_unstated_metrics(session, taxonomy, str(entity.id), blocks)
+  _recompute_other_periods(
+    session,
+    str(entity.id),
+    blocks,
+    {shot.end for shot in (main, *earlier)},
+    created_by,
+  )
   # Adjustments recorded for the period stand over the new values. Imported
   # here because that module builds on this one.
   from robosystems.operations.roboinvestor.commands.adjust import (

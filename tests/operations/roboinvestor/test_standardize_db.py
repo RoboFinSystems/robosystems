@@ -1655,6 +1655,103 @@ def test_a_standardized_report_says_when_its_source_is_gone(tenant):
   assert reads.get_standardization(tenant, fresh.report_id).source_missing is False
 
 
+def _adjusted_view(session, end: date) -> list[tuple[str, float, list[str], dict]]:
+  """The adjusted values stored for a period: element, value, the facts each
+  names as its source, and its set's metadata."""
+  rows = session.execute(
+    select(Fact, Element.qname, FactSet.metadata_)
+    .join(Element, Element.id == Fact.element_id)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(
+      FactSet.scenario_id.is_not(None),
+      FactSet.factset_type == "report",
+      Fact.period_end == end,
+    )
+  ).all()
+  return [
+    (q, float(f.value), (f.provenance or {}).get("source_fact_ids") or [], m or {})
+    for f, q, m in rows
+  ]
+
+
+def _reported_metrics(session, end: date) -> dict[str, tuple[float, list[bool]]]:
+  """Each reported metric of a period with whether each source it names is
+  still a fact."""
+  rows = session.execute(
+    select(Fact, Element.qname)
+    .join(Element, Element.id == Fact.element_id)
+    .join(FactSet, FactSet.id == Fact.fact_set_id)
+    .where(
+      FactSet.factset_type == "metric",
+      FactSet.scenario_id.is_(None),
+      Fact.period_end == end,
+      Fact.value.is_not(None),
+    )
+  ).all()
+  live = {str(i) for i in session.execute(select(Fact.id)).scalars()}
+  return {
+    q: (
+      float(f.value),
+      [s in live for s in (f.provenance or {}).get("source_fact_ids", [])],
+    )
+    for f, q in rows
+  }
+
+
+def test_an_adjusted_year_is_rebuilt_on_the_report_that_still_states_it(tenant):
+  """2025 is stated by its own report and by the next year's comparative
+  column, and its adjusted view is built on the later report. That report is
+  then standardized again without the column: the view stands on the report
+  that still states 2025, not on values that are gone."""
+  earlier = _year(tenant, 2025)
+  taxonomy_id, _ = _framework(tenant)
+  mapping_id = _map(tenant, taxonomy_id).mapping_id
+  first = _standardize(tenant, earlier, mapping_id)
+  later = _received(tenant, prior=True)
+  both = _standardize(tenant, later, mapping_id, all_periods=True)
+  _adjust(
+    tenant,
+    both.report_id,
+    period_end=PRIOR_END,
+    element="fw:Costs",
+    amount=-40,
+    reason="One-off",
+  )
+
+  again = _standardize(tenant, later, mapping_id)
+
+  assert again.warnings == []
+  tenant.expire_all()
+  held = _adjusted_view(tenant, PRIOR_END)
+  live = {str(i) for i in tenant.execute(select(Fact.id)).scalars()}
+  read = _adjust(tenant, first.report_id, period_end=PRIOR_END)
+  stored = {q: v for q, v, _, _ in held}
+  assert read.lines and all(stored[r["element"]] == r["adjusted"] for r in read.lines)
+  assert stored["fw:Costs"] == 760
+  assert all(sources and sources[0] in live for _, _, sources, _ in held)
+  assert {m["report_id"] for _, _, _, m in held} == {first.report_id}
+
+
+def test_a_years_metrics_follow_the_report_that_still_states_it(tenant):
+  """No adjustment. 2025's metrics are computed over the later report's
+  comparative column; when that column is dropped they are computed again
+  over the report that still states the year."""
+  earlier = _year(tenant, 2025)
+  taxonomy_id, _ = _framework(tenant)
+  mapping_id = _map(tenant, taxonomy_id).mapping_id
+  _standardize(tenant, earlier, mapping_id)
+  assert _reported_metrics(tenant, PRIOR_END)["fw:Leverage"][0] == 0.5
+  later = _received(tenant, prior=True)
+  _standardize(tenant, later, mapping_id, all_periods=True)
+
+  _standardize(tenant, later, mapping_id)
+
+  tenant.expire_all()
+  after = _reported_metrics(tenant, PRIOR_END)
+  assert after["fw:Leverage"] == (0.5, [True, True])
+  assert all(after["fw:Margin"][1])
+
+
 def test_metrics_for_a_period_no_longer_stated_go_with_it(tenant):
   received = _received(tenant, prior=True)
   taxonomy_id, metric_block = _framework(tenant)

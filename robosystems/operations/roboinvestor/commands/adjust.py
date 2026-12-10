@@ -138,30 +138,35 @@ def _reported(session: Session, report_id: str, end: date) -> dict[str, Fact]:
   return {qname: fact for fact, qname in rows if qname}
 
 
-def _stated_elsewhere(
+def _other_report_stating(
   session: Session, report: Report, taxonomy: Taxonomy, end: date
-) -> bool:
-  """Whether another stored report of the company states the period in the
-  framework's lines."""
-  return (
-    session.execute(
-      select(Fact.id)
-      .join(FactSet, FactSet.id == Fact.fact_set_id)
-      .join(Report, Report.id == FactSet.report_id)
-      .join(Element, Element.id == Fact.element_id)
-      .where(
-        Report.entity_id == report.entity_id,
-        Report.id != report.id,
-        FactSet.structure_id.is_not(None),
-        FactSet.scenario_id.is_(None),
-        Element.taxonomy_id == taxonomy.id,
-        Fact.period_end == end,
-        Fact.value.is_not(None),
-      )
-      .limit(1)
-    ).first()
-    is not None
-  )
+) -> Report | None:
+  """Another standardized report of the company in this framework that
+  states the period, the newest first; None when there is none."""
+  ids = session.execute(
+    select(FactSet.report_id)
+    .join(Fact, Fact.fact_set_id == FactSet.id)
+    .join(Report, Report.id == FactSet.report_id)
+    .join(Element, Element.id == Fact.element_id)
+    .where(
+      Report.entity_id == report.entity_id,
+      Report.id != report.id,
+      FactSet.structure_id.is_not(None),
+      FactSet.scenario_id.is_(None),
+      Element.taxonomy_id == taxonomy.id,
+      Fact.period_end == end,
+      Fact.value.is_not(None),
+    )
+    .distinct()
+  ).scalars()
+  others = session.execute(
+    select(Report).where(Report.id.in_(list(ids))).order_by(Report.created_at.desc())
+  ).scalars()
+  for other in others:
+    made = (other.metadata_ or {}).get("standardization") or {}
+    if made.get("target_taxonomy_id") == str(taxonomy.id):
+      return other
+  return None
 
 
 def _period(session: Session, report: Report, wanted: date | None) -> date:
@@ -691,9 +696,30 @@ def reapply_adjustments(session: Session, report_id: str) -> list[str]:
   for register in registers:
     end = register.period_end
     if not _reported(session, str(report.id), end):
-      if _stated_elsewhere(session, report, taxonomy, end):
-        # Another report of the company states the period: its adjusted
-        # values stand on that report's, which this one did not touch.
+      other = _other_report_stating(session, report, taxonomy, end)
+      if other is not None:
+        # Another report of the company states the period, and the adjusted
+        # values stand on a report's. Where they stand on that one they are
+        # left as they are; where they stood on the report this call replaced
+        # (it stated the period before and does not now), they are built
+        # again on the one that still states it.
+        held = _standing(session, view, entity_id, end, "report")
+        built_on = (held.metadata_ or {}).get("report_id") if held else None
+        if not (built_on and _reported(session, str(built_on), end)):
+          by = str(register.created_by or "system")
+          rows, _ = _rows(
+            session, report=other, target=target, register=register, end=end
+          )
+          _write(session, report=other, view=view, rows=rows, end=end, created_by=by)
+          _recompute_metrics(
+            session,
+            report=other,
+            taxonomy=taxonomy,
+            view=view,
+            register=register,
+            end=end,
+            created_by=by,
+          )
         continue
       # No report states the period any more: nothing adjusted is left
       # standing on values that are gone.
