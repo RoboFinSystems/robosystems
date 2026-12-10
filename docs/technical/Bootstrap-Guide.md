@@ -125,7 +125,7 @@ These secrets are **not required** for deployment but enhance workflow functiona
 **ACTIONS_TOKEN details:**
 - Enables pushing to protected `main` branch, creating tags/releases, and PRs that auto-trigger CI workflows
 - Without it, workflows fall back to `github.token` which may fail on protected branches and won't trigger `on:pull_request` workflows
-- To create: [github.com/settings/tokens](https://github.com/settings/tokens) → new token with `repo` scope → `gh secret set ACTIONS_TOKEN`
+- To create: [github.com/settings/tokens](https://github.com/settings/tokens) → new token with `repo` scope → `just gha-secret-set ACTIONS_TOKEN`
 
 ### Docker Hub publishing (optional)
 
@@ -142,7 +142,7 @@ The workflow asks for a 30-minute token (`DOCKERHUB_OIDC_EXPIREIN`), because the
 
 ### GitHub Variables (`just setup-gha`)
 
-While bootstrap sets the core OIDC variables (`AWS_ROLE_ARN`, `AWS_ACCOUNT_ID`, `AWS_REGION`), the `setup-gha` script provides full control over the deployment variable set. Run `gh variable list` to see everything currently configured; the categories are:
+While bootstrap sets the core OIDC variables (`AWS_ROLE_ARN`, `AWS_ACCOUNT_ID`, `AWS_REGION`), the `setup-gha` script provides full control over the deployment variable set. Run `just gha-list` to see everything currently configured; the categories are:
 
 | Category | Examples | Purpose |
 |----------|----------|---------|
@@ -163,7 +163,7 @@ While bootstrap sets the core OIDC variables (`AWS_ROLE_ARN`, `AWS_ACCOUNT_ID`, 
 - During bootstrap (prompted) - the recommended path since you opt-in to each step
 - Standalone via `just setup-gha` if you skipped during bootstrap
 
-**On a live account, review first.** `setup-gha` re-asserts every repository variable it manages to the value in `bin/setup/gha.sh`, so a re-run resets sizing and toggles you have changed since. Edit the script, or set individual variables with `gh variable set`, rather than re-running it blind.
+**On a live account, review first.** `setup-gha` re-asserts every repository variable it manages to the value in `bin/setup/gha.sh`, so a re-run resets sizing and toggles you have changed since. Edit the script, or set individual variables with `just gha-set NAME VALUE`, rather than re-running it blind.
 
 **Note:** Workflows have sensible defaults. You can skip this during bootstrap for basic deployments and run it later when you need custom infrastructure sizing, staging environment, or production features (WAF, Multi-AZ, etc.).
 
@@ -227,14 +227,17 @@ The bank-feed keys are seeded as placeholders and matter only if you turn a feed
 
 The SSO keys are absent rather than placeheld on purpose: boot validation refuses to start with `SSO_OIDC_ENABLED=true` and an unconfigured connection, and a placeholder string would satisfy that check with garbage instead of failing loudly. The full enablement sequence is in [Enterprise SSO & SCIM](Enterprise-SSO-and-SCIM.md).
 
-**Managing secrets:**
+**Managing secrets:** one key at a time, so a value never lands on screen or on disk with the rest of the document. These read and write `robosystems/{env}` only; the per-service secrets under it belong to rotation.
 ```bash
-# View current values
-aws secretsmanager get-secret-value --secret-id robosystems/prod --query SecretString --output text | jq .
-
-# Update values (merge into existing JSON)
-aws secretsmanager put-secret-value --secret-id robosystems/prod --secret-string "$(cat updated.json)"
+just secret-keys prod                     # Key names only
+just secret-check prod                    # Keys still holding a setup-aws placeholder
+just secret-set prod STRIPE_SECRET_KEY    # Prompts for the value, hidden
+just secret-get prod SEC_GOV_USER_AGENT
+just secret-unset prod STRIPE_SECRET_KEY
+just secret-rollback prod                 # Restore the previous version
 ```
+
+Services read the secret through a one-hour cache, so a change takes effect within the hour.
 
 Safe to re-run `just setup-aws` — existing secrets are never overwritten. Two keys (`JWT_SECRET_KEY`, `CONNECTION_CREDENTIALS_KEY`) are auto-generated; the others it seeds are placeholders to configure later. Graph backups carry no application-layer key of their own — they rely on S3 server-side encryption (SSE-AES256).
 
@@ -340,7 +343,7 @@ just tunnel prod all    # Connect to all services
 **Turn the worker on first.** Graph creation, subgraph creation, materialization, tier changes, period close and every operator run are queued for the background worker, and its stack (`worker.yaml`, deployed by the Dagster deploy job) is off until the `WORKER_ENABLED_PROD` / `WORKER_ENABLED_STAGING` GitHub variable is `true`. The workflows default it to `false`, and so does `just setup-gha`. Set it, then deploy:
 
 ```bash
-just gha-set WORKER_ENABLED_PROD true    # or: gh variable set WORKER_ENABLED_PROD --body true
+just gha-set WORKER_ENABLED_PROD true
 just deploy prod
 ```
 
@@ -435,9 +438,9 @@ Full production setup with HTTPS and custom domain:
 1. Domain must be hosted in Route53
 2. Configure variables:
    ```bash
-   gh variable set API_ACCESS_MODE_PROD --body "public"
-   gh variable set API_DOMAIN_NAME_ROOT --body "yourdomain.com"
-   gh variable set API_DOMAIN_NAME_PROD --body "api.yourdomain.com"
+   just gha-set API_ACCESS_MODE_PROD public
+   just gha-set API_DOMAIN_NAME_ROOT yourdomain.com
+   just gha-set API_DOMAIN_NAME_PROD api.yourdomain.com
    ```
 3. Deploy - ACM certificates and DNS records created automatically
 
@@ -447,9 +450,9 @@ You can switch modes at any time:
 
 ```bash
 # Switch from internal to public with domain
-gh variable set API_ACCESS_MODE_PROD --body "public"
-gh variable set API_DOMAIN_NAME_ROOT --body "yourdomain.com"
-gh variable set API_DOMAIN_NAME_PROD --body "api.yourdomain.com"
+just gha-set API_ACCESS_MODE_PROD public
+just gha-set API_DOMAIN_NAME_ROOT yourdomain.com
+just gha-set API_DOMAIN_NAME_PROD api.yourdomain.com
 just deploy prod
 ```
 
@@ -516,24 +519,9 @@ This involves three steps:
 
 **New accounts start in SES sandbox mode**, which only allows sending to verified email addresses. Production access is required for real user registration. AWS typically approves the request within 24 hours (often instantly for transactional-only use cases).
 
-**Verify SES status:**
+**Verify SES status:** domain verification, DKIM, production access, and the DKIM records in Route 53:
 ```bash
-# Check domain verification (replace with your domain)
-aws sesv2 get-email-identity --email-identity yourdomain.com --region us-east-1 \
-  --query '{DkimStatus: DkimAttributes.Status, SendingEnabled: VerifiedForSendingStatus}'
-
-# Check production access
-aws sesv2 get-account --region us-east-1 \
-  --query '{ProductionAccess: ProductionAccessEnabled, SendingEnabled: SendingEnabled}'
-```
-
-**If DKIM is still pending**, verify the DNS records exist:
-```bash
-DOMAIN=yourdomain.com
-aws route53 list-resource-record-sets \
-  --hosted-zone-id $(aws route53 list-hosted-zones --query "HostedZones[?Name=='${DOMAIN}.'].Id" --output text | sed 's|/hostedzone/||') \
-  --query "ResourceRecordSets[?contains(Name, '_domainkey')].[Name,ResourceRecords[0].Value]" \
-  --output table
+just ses-check yourdomain.com
 ```
 
 ## Troubleshooting
@@ -560,9 +548,8 @@ echo 'export AWS_REGION=us-east-1' >> .envrc && direnv allow
 3. Ensure workflow has `permissions: id-token: write`
 
 ### SES: Verification emails not sending
-1. Check domain is verified: `aws sesv2 get-email-identity --email-identity robosystems.ai --region us-east-1`
-2. Check production access: `aws sesv2 get-account --region us-east-1 --query 'ProductionAccessEnabled'`
-3. If in sandbox, either request production access or verify recipient email: `aws ses verify-email-identity --email-address user@example.com --region us-east-1`
+1. Check verification and production access: `just ses-check yourdomain.com`
+2. If in sandbox, either request production access or verify the recipient: `just ses-verify-email user@example.com`
 
 ## Quick Reference
 
@@ -587,7 +574,8 @@ just pg-mcp prod robosystems --check   # Postgres MCP launcher: opens the tunnel
 just bastion-stop prod            # Stop the bastion host; a script-started tunnel leaves it running (just bastion-status prod to check)
 
 # Secrets Manager
-aws secretsmanager get-secret-value --secret-id robosystems/prod --query SecretString --output text | jq .
+just secret-keys prod             # Key names; secret-get / secret-set / secret-unset for one key
+just secret-check prod            # Keys still holding a placeholder
 
 # SSM Parameters
 just ssm-list prod features       # List feature flags
@@ -602,13 +590,11 @@ just setup-bedrock                # Local AI/Bedrock development
 just bootstrap-ecr-lifecycle      # Re-apply the ECR image lifecycle policy
 
 # Optional secrets (enhance workflow functionality)
-gh secret set ACTIONS_TOKEN        # For protected branches, releases, PRs
-gh secret set ANTHROPIC_API_KEY    # For AI-powered release notes
+just gha-secret-set ACTIONS_TOKEN       # For protected branches, releases, PRs
+just gha-secret-set ANTHROPIC_API_KEY   # For AI-powered release notes
 
 # Verify
-gh variable list
-gh secret list
-aws sts get-caller-identity
+just setup-check                  # AWS identity, GitHub variables and secrets, placeholder secrets
 ```
 
 ## CloudFormation Templates

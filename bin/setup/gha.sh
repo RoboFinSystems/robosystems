@@ -105,8 +105,8 @@ function show_optional_secrets() {
     echo "   - Runner checks limited to repo-level"
     echo ""
     echo "To set secrets:"
-    echo "   gh secret set ACTIONS_TOKEN"
-    echo "   gh secret set ANTHROPIC_API_KEY"
+    echo "   just gha-secret-set ACTIONS_TOKEN"
+    echo "   just gha-secret-set ANTHROPIC_API_KEY"
     echo ""
     echo "Note: AWS credentials are handled via OIDC (no secrets needed)."
 }

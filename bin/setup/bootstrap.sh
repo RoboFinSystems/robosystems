@@ -31,11 +31,16 @@
 #                   update is previewed as a change set: you see exactly which
 #                   resources change before anything is applied, and a stack
 #                   that already matches the template is reported, not touched.
+#   --ecr           Only the ECR repository and its lifecycle policy, applying
+#                   the bundled ecr-lifecycle-policy.json over a live policy
+#                   that differs (a full run leaves a differing policy alone).
+#                   ECR_LIFECYCLE_POLICY=basic|skip still overrides.
 #
 # USAGE:
-#   just bootstrap [profile] [region]          # full
-#   just bootstrap-oidc [profile] [region]     # --oidc
-#   bin/setup/bootstrap.sh [--oidc] [--with-app-config] [profile] [region]
+#   just bootstrap [profile] [region]                # full
+#   just bootstrap-oidc [profile] [region]           # --oidc
+#   just bootstrap-ecr-lifecycle [profile] [region]  # --ecr
+#   bin/setup/bootstrap.sh [--oidc|--ecr] [--with-app-config] [profile] [region]
 #
 # ARGUMENTS:
 #   profile: AWS SSO admin profile name (default: robosystems-admin, or
@@ -61,10 +66,11 @@ CYAN='\033[0;36m'
 NC='\033[0m'
 
 usage() {
-    echo "Usage: bin/setup/bootstrap.sh [--oidc] [--with-app-config] [profile] [region]"
+    echo "Usage: bin/setup/bootstrap.sh [--oidc|--ecr] [--with-app-config] [profile] [region]"
     echo ""
     echo "  --oidc             Only deploy/update the GitHub OIDC stack and refresh the"
     echo "                     identity variables (AWS_ROLE_ARN, AWS_ACCOUNT_ID, AWS_REGION)."
+    echo "  --ecr              Only the ECR repository; applies the bundled lifecycle policy."
     echo "  --with-app-config  On a re-run, also offer the Secrets Manager / GitHub"
     echo "                     variables setup (skipped by default after the first run)."
     echo "  profile            AWS SSO admin profile name (default: robosystems-admin;"
@@ -82,6 +88,7 @@ _pos_count=0
 for arg in "$@"; do
     case "$arg" in
         --oidc|--oidc-only) BOOTSTRAP_MODE="oidc" ;;
+        --ecr)              BOOTSTRAP_MODE="ecr" ;;
         --with-app-config)  WITH_APP_CONFIG=true ;;
         -h|--help)          usage; exit 0 ;;
         --*)                echo "Unknown option: $arg" >&2; usage >&2; exit 1 ;;
@@ -1336,7 +1343,7 @@ check_github_secrets() {
         echo "    - Runner checks limited to repo-level"
         echo ""
         echo "  To enable full functionality (create a PAT with repo scope):"
-        echo "    gh secret set ACTIONS_TOKEN"
+        echo "    just gha-secret-set ACTIONS_TOKEN"
         echo ""
     fi
 
@@ -1468,6 +1475,8 @@ main() {
     echo "  AWS Region:  ${AWS_REGION}"
     if [ "$BOOTSTRAP_MODE" = "oidc" ]; then
         echo "  Mode:        oidc — deploy roles + identity variables only"
+    elif [ "$BOOTSTRAP_MODE" = "ecr" ]; then
+        echo "  Mode:        ecr — ECR repository + lifecycle policy only"
     elif [ "$WITH_APP_CONFIG" = true ]; then
         echo "  Mode:        full, including application config (secrets / variables)"
     else
@@ -1508,9 +1517,9 @@ main() {
         exit 0
     fi
 
-    # The OIDC-only path touches no local files: the profile is already
+    # The OIDC and ECR paths touch no local files: the profile is already
     # exported above, and .envrc belongs to the full first-run flow.
-    if [ "$BOOTSTRAP_MODE" != "oidc" ]; then
+    if [ "$BOOTSTRAP_MODE" = "full" ]; then
         setup_direnv
     fi
 
@@ -1526,6 +1535,13 @@ main() {
         --profile "${SSO_PROFILE}" \
         --query 'Account' \
         --output text)
+
+    # The deliberate reconcile: the bundled policy, unless the caller chose one
+    if [ "$BOOTSTRAP_MODE" = "ecr" ]; then
+        ECR_LIFECYCLE_POLICY="${ECR_LIFECYCLE_POLICY:-robust}"
+        setup_ecr_repository
+        return 0
+    fi
 
     # Deploy GitHub OIDC
     deploy_github_oidc
