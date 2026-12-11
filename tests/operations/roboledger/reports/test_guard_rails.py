@@ -397,6 +397,50 @@ class TestIncomeStatementStructuralValidation:
     result = validate_report("income_statement", rows)
     assert result.passed is True, f"Failures: {result.failures}"
 
+  def test_a_line_its_total_subtracts_is_taken_off_at_its_weight(self):
+    """Net revenue beside gross sales and the returns it subtracts: the
+    calculation's -1 on returns is what makes the total add nothing."""
+    revenues = _row(
+      "Revenues", 900.0, classification="revenue", is_subtotal=True, depth=1
+    )
+    revenues.summands = (("elem_gross_sales", 1.0), ("elem_sales_returns", -1.0))
+    rows = [
+      _row("Gross Sales", 1000.0, classification="revenue", depth=1),
+      _row("Sales Returns", 100.0, classification="expense", depth=1),
+      revenues,
+      _row("Cost of Revenue", 660.0, classification="expense", depth=1),
+      self._net_income(240.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_an_unstated_total_beside_its_lines_keeps_their_weights(self):
+    """Costs and expenses sums a net cost of revenue the report does not
+    state, which itself subtracts a rebate: the rebate comes off at -1."""
+    net_cost = _row(
+      "Net Cost of Revenue", 0.0, classification="expense", is_subtotal=True, depth=1
+    )
+    net_cost.values = [None]
+    net_cost.summands = (("elem_cost_of_revenue", 1.0), ("elem_rebates", -1.0))
+    costs = _row(
+      "Costs and Expenses", 700.0, classification="expense", is_subtotal=True, depth=1
+    )
+    costs.summands = (
+      ("elem_net_cost_of_revenue", 1.0),
+      ("elem_operating_expenses", 1.0),
+    )
+    rows = [
+      _row("Revenues", 940.0, classification="revenue", depth=1),
+      _row("Cost of Revenue", 400.0, classification="expense", depth=1),
+      _row("Rebates", 100.0, classification="revenue", depth=1),
+      net_cost,
+      _row("Operating Expenses", 400.0, classification="expense", depth=1),
+      costs,
+      self._net_income(240.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
   def test_a_total_beside_a_total_beside_its_lines(self):
     """Costs and expenses sums cost of revenue and operating expenses, and
     operating expenses sums its own two lines, every row at one depth."""
