@@ -33,9 +33,11 @@ def _sized(tools: list[ToolDef]) -> str:
   return f"{len(tools)} tools, {chars:,} chars (~{chars // 4:,} tokens)"
 
 
-def _git_sha() -> str:
+def _checkout() -> str:
+  """The checkout as a release and what is past it: a local build runs this
+  source, whatever version its image was labelled with."""
   done = subprocess.run(
-    ["git", "rev-parse", "--short", "HEAD"],
+    ["git", "describe", "--tags", "--always", "--dirty"],
     cwd=_ROOT,
     capture_output=True,
     text=True,
@@ -156,7 +158,7 @@ def _trial(
     "graph_id": mcp.graph_id,
     "framework": framework.name,
     "stack_version": status["details"]["version"],
-    "harness_sha": _git_sha(),
+    "checkout": _checkout(),
     "surface": _sized(tools),
     "system": system,
     "prompt": user_text,
