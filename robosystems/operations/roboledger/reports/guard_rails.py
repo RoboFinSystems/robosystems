@@ -211,6 +211,9 @@ def _validate_income_statement(
       rows, index, column, sign_by_balance=True
     )
     if row.is_subtotal:
+      # A filing states a total as the last of its lines, at their depth:
+      # those lines count on their own rows too.
+      value -= _summands_beside(rows, index, column)
       # A total counts what its lines leave unstated, in this column: all of
       # it in a report that states only totals, nothing when they add up. A
       # computed line (gross profit, operating income) does not enter.
@@ -584,6 +587,53 @@ def _direct_children_sum(
       )
       total += _child_weight(child, parent, sign_by_balance) * value
   return total
+
+
+def _summands_beside(
+  rows: list[FactRow],
+  index: int,
+  column: _Column,
+  seen: frozenset[str] = frozenset(),
+) -> float:
+  """What ``rows[index]``'s calculation sums from rows outside the lines
+  under it, at the calculation's weights; the lines under it are
+  ``_direct_children_sum``'s. A summand the report leaves unstated stands for
+  its own lines, under it or beside it."""
+  total_row = rows[index]
+  if not total_row.summands:
+    return 0.0
+  under = {id(row) for row in _rows_under(rows, index)}
+  by_element = {row.element_id: i for i, row in enumerate(rows)}
+  seen = seen | {total_row.element_id}
+  total = 0.0
+  for element_id, weight in total_row.summands:
+    summand_index = by_element.get(element_id)
+    if summand_index is None or element_id in seen:
+      continue
+    summand = rows[summand_index]
+    if id(summand) in under or summand.is_abstract:
+      continue
+    if _unstated_heading(summand, column.index):
+      value = _direct_children_sum(
+        rows, summand_index, column, sign_by_balance=True
+      ) + _summands_beside(rows, summand_index, column, seen)
+    else:
+      value = _value(summand, column.index)
+    total += weight * value
+  return total
+
+
+def _rows_under(rows: list[FactRow], index: int) -> list[FactRow]:
+  """Every row under ``rows[index]``, at any depth: post-order, so the
+  preceding rows back to the first at its own depth or shallower."""
+  parent = rows[index]
+  under: list[FactRow] = []
+  for child_index in range(index - 1, -1, -1):
+    child = rows[child_index]
+    if child.depth <= parent.depth:
+      break
+    under.append(child)
+  return under
 
 
 def _stated_value(rows: list[FactRow], row: FactRow, column: _Column) -> float:
