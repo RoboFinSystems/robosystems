@@ -63,7 +63,7 @@ the same file that drives provisioning — so they cannot fall out of step with 
 
 ## Subgraphs
 
-A subgraph is an isolated database *beside* its parent graph: a workspace for agent scratch data, forks and testing, or team collaboration. Semantic memory stays on the parent graph, not in a subgraph. Subgraphs run on the same instance as their parent (no extra infrastructure cost), share the parent's credit pool and subscription limits, and keep their data fully isolated: queries cannot cross a subgraph boundary.
+A subgraph is a graph of its own *beside* its parent graph: a separate database, with its own tables and rows, that you or your AI client write to directly. It starts one of three ways: with the parent's tables (and, if you ask, a copy of the parent's data), with the knowledge tables, or with no tables at all; tables can be added to any of them. Use one for a copy of the main graph to work on, a model you define yourself, or what an AI client works out and wants to keep as nodes. Semantic memory stays on the parent graph, not in a subgraph. Subgraphs run on the same instance as their parent (no extra infrastructure cost), share the parent's permissions, credit pool and subscription limits, and keep their data fully isolated: queries cannot cross a subgraph boundary.
 
 A subgraph ID is the parent ID plus the subgraph name, joined by an underscore: `{parent_graph_id}_{subgraph_name}` (for example `kg1234567890abcdef_dev`). Subgraph names are alphanumeric, 1–20 characters, with no hyphens or underscores. Subgraphs are created through the graph-lifecycle command surface (`POST /v1/graphs/{graph_id}/operations/create-subgraph`).
 

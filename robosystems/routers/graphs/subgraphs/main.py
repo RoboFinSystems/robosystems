@@ -24,6 +24,7 @@ from robosystems.models.api.graphs.subgraphs import (
 )
 from robosystems.models.core.graph import Graph
 from robosystems.models.core.user import User
+from robosystems.operations.graph.subgraph_service import fork_refusal
 from robosystems.security import SecurityAuditLogger, SecurityEventType
 
 from .utils import (
@@ -263,7 +264,15 @@ async def create_subgraph(
 
   validate_subgraph_name_unique(request.name, existing_subgraphs, graph_id)
 
-  # Fork path: enqueue to the worker.
+  refusal = fork_refusal(
+    request.subgraph_type.value if request.subgraph_type else None,
+    request.fork_parent,
+  )
+  if refusal:
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=refusal)
+
+  # Fork path: enqueue to the worker. Only a static subgraph reaches it, and
+  # static is what the worker creates.
   if request.fork_parent:
     from robosystems.middleware.graph.write_pause import refuse_while_writes_paused
     from robosystems.worker.client import enqueue_task

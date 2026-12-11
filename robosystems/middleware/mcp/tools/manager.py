@@ -56,10 +56,10 @@ if TYPE_CHECKING:
   from .registrar import _RegistrarMCPTool
 
 
-# The tool surface a tenant subgraph advertises. A subgraph inherits its
-# parent's `schema_extensions` but has no extensions OLTP schema, no
-# connections and no materialization, so every other tool would fail or
-# answer about machinery that isn't there. It is schema plus Cypher.
+# The tool surface a tenant subgraph advertises. A static subgraph carries its
+# parent's `schema_extensions`, but no subgraph has an extensions OLTP schema,
+# connections or materialization, so every other tool would fail or answer
+# about machinery that isn't there. It is schema plus Cypher.
 SUBGRAPH_SCHEMA_TOOLS = (
   "create-subgraph-node-table",
   "create-subgraph-relationship-table",

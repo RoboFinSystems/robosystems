@@ -262,7 +262,17 @@ And three that are about the platform rather than one graph: `GET /v1/graphs/tie
 
 ## Subgraphs
 
-A **subgraph** is an isolated child database that lives on the same instance as its parent. Subgraphs are useful for separating environments (dev / staging / prod), for holding agent scratch space and structured working data, or for forking a copy of a parent's data. They do not hold semantic memory — that store lives on the parent graph (see below).
+A **subgraph** is a graph of its own beside its parent: a separate database on the parent's instance, with its own tables and rows, that you or your AI client write to directly. The parent is read-only over Cypher; a subgraph is where Cypher writes and live schema changes go.
+
+A subgraph starts one of three ways, chosen by `subgraph_type` when it is created:
+
+| Type | Starts with | Use it for |
+| --- | --- | --- |
+| `static` (default) | The parent's tables, with no rows, or with a copy of the parent's data when `fork_parent` is set | A copy of the main graph to work on: a what-if, a test, a rework |
+| `knowledge` | The Concept, Observation and Session tables | A knowledge graph an agent builds |
+| `empty` | No tables | A model you define yourself |
+
+Tables can be added to any of the three, and changed or dropped, after creation. Subgraphs do not hold semantic memory — that store lives on the parent graph (see below).
 
 ### What a Subgraph Shares (and Doesn't)
 
@@ -286,10 +296,10 @@ A subgraph is a **modality container** — a live, writable graph database for s
 
 - **`POST /extensions/{parent}_{name}/graphql` returns `403`.** The request is refused outright rather than quietly resolved to the parent, so a query cannot silently read the wrong tenant's books. The check runs after authentication, so the denial stays attributable to a user.
 - **No extensions session can open against it.** The schema-name validator accepts `kg` plus hex only, and a subgraph ID contains an underscore — the exclusion is structural, not a rule someone has to remember to apply.
-- **Its MCP tool list is trimmed to an allowlist.** A subgraph inherits its parent's `schema_extensions` column (the subgraph service copies it), so without a cut it would advertise the parent's entire RoboLedger tool surface. Instead it advertises a short set: schema DDL, Cypher in both directions, and navigation back out. Trimming happens over the assembled list rather than at each registration site, so a newly added OLTP tool is excluded by default.
+- **Its MCP tool list is trimmed to an allowlist.** A `static` subgraph is recorded with its parent's schema extensions, so without a cut it would advertise the parent's entire RoboLedger tool surface. Instead every subgraph advertises a short set: schema DDL, Cypher in both directions, and navigation back out. Trimming happens over the assembled list rather than at each registration site, so a newly added OLTP tool is excluded by default.
 - **It has no semantic memory store of its own.** None of the four memory tools is in a subgraph's MCP tool list, and `remember` and `update-memory` are refused over REST (`403`) — store memories on the parent graph, or keep the data in the subgraph as nodes. `forget` stays open over REST, so anything stored on a subgraph earlier can still be removed.
 
-The inherited `schema_extensions` column is therefore best read as vestigial on a subgraph: it is copied for bookkeeping, and every surface that would act on it declines to.
+A subgraph's recorded schema extensions say which tables it started with, and nothing more: the parent's for `static`, `knowledge` for `knowledge`, none for `empty`. No extensions surface acts on them. (A subgraph created before this was recorded carries its parent's, whatever its type.)
 
 ### Naming and ID Rules
 
@@ -301,7 +311,7 @@ The inherited `schema_extensions` column is therefore best read as vestigial on 
 
 ### Create a Subgraph
 
-Subgraph creation is a graph operation and returns an `OperationEnvelope`. Both `name` and `display_name` are **required**; the rest of the body is optional. By default it creates an empty subgraph; set `fork_parent: true` to clone the parent's data.
+Subgraph creation is a graph operation and returns an `OperationEnvelope`. Both `name` and `display_name` are **required**; the rest of the body is optional. By default it creates a subgraph with the parent's tables and no rows; set `fork_parent: true` to clone the parent's data.
 
 ```bash
 curl -X POST "https://api.robosystems.ai/v1/graphs/kg1234567890abcdef/operations/create-subgraph" \
@@ -319,6 +329,8 @@ The resulting subgraph ID is `kg1234567890abcdef_dev`. Two further optional fiel
 
 - **`subgraph_type`** — `static` (the default: the parent's base schema plus the parent's extensions), `knowledge` (a knowledge-only schema), or `empty` (a bare database with no schema at all).
 - **`metadata`** — a free-form object stored with the subgraph, for your own labelling.
+
+`fork_parent: true` needs the parent's tables to copy into, so it works with `static` only. With `knowledge` or `empty` the request is refused with a 400.
 
 The schema, extensions included, follows `subgraph_type` alone. The request model also carries a `schema_extensions` field, but create-subgraph does not read it, so do not rely on it to choose a subgraph's extensions.
 
