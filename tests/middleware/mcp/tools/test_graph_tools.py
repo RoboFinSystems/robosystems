@@ -970,6 +970,32 @@ class TestSetWritePolicyExecute:
       )
     assert result["error"] == "connection_not_found"
 
+  @pytest.mark.asyncio
+  async def test_a_refusal_reaches_the_caller_as_written(self) -> None:
+    with patch(
+      f"{CONN_MODULE}.ConnectionService.set_write_policy",
+      new=AsyncMock(side_effect=ValueError("This connection keeps no ledger.")),
+    ):
+      result = await SetWritePolicyTool(_client()).execute(
+        {"connection_id": "conn_1", "write_policy": "shadow"}
+      )
+    assert result == {
+      "error": "command_failed",
+      "message": "This connection keeps no ledger.",
+    }
+
+  @pytest.mark.asyncio
+  async def test_an_unexpected_failure_answers_with_a_fixed_message(self) -> None:
+    with patch(
+      f"{CONN_MODULE}.ConnectionService.set_write_policy",
+      new=AsyncMock(side_effect=RuntimeError("boom [SQL: UPDATE ...]")),
+    ):
+      result = await SetWritePolicyTool(_client()).execute(
+        {"connection_id": "conn_1", "write_policy": "shadow"}
+      )
+    assert result["error"] == "command_failed"
+    assert "boom" not in result["message"]
+
 
 # ══════════════════════════════════════════════════════════════════════════
 # SyncConnectionTool
@@ -1111,6 +1137,16 @@ class TestSyncConnectionExecute:
     ):
       result = await SyncConnectionTool(_client()).execute({})
     assert result["error"] == "no_sync_connection"
+
+  @pytest.mark.asyncio
+  async def test_an_unexpected_failure_answers_with_a_fixed_message(self) -> None:
+    with patch(
+      f"{CONN_MODULE}.resolve_sync_connection",
+      new=AsyncMock(side_effect=RuntimeError("boom [SQL: SELECT ...]")),
+    ):
+      result = await SyncConnectionTool(_client()).execute({})
+    assert result["error"] == "command_failed"
+    assert "boom" not in result["message"]
 
   @pytest.mark.asyncio
   async def test_sync_in_progress_surfaces_holder(self) -> None:
