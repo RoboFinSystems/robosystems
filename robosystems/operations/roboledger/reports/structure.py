@@ -755,6 +755,7 @@ def _build_rows(
         is_abstract=node.is_abstract,
         depth=node.depth,
         position=len(rows),
+        summands=tuple(calculations.get(node.element_id, ())),
       )
     )
 
