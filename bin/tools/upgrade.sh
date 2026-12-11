@@ -24,7 +24,13 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 1
 fi
 
-test -f .env || cp .env.example .env
+# The checkout's own boot: env files, data directories, a self-hosted stack's
+# admin key. A kept copy of this script can run on a release without one.
+if [ -x bin/tools/boot.sh ]; then
+  bin/tools/boot.sh
+else
+  test -f .env || cp .env.example .env
+fi
 
 COMPOSE="docker compose -f compose.yaml --env-file .env --profile ${PROFILE}"
 

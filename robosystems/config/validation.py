@@ -117,6 +117,16 @@ class EnvValidator:
           "endpoint secret or remove it"
         )
 
+    if deployed and environment.lower() not in ("prod", "staging"):
+      # Outside AWS the admin key is the environment's own value, and
+      # .env.example's is public. An empty key leaves the admin API closed.
+      admin_key = os.getenv("ADMIN_API_KEY") or ""
+      if admin_key.startswith("dev-admin-key") or 0 < len(admin_key) < 32:
+        errors.append(
+          "ADMIN_API_KEY: placeholder or weak value; generate one "
+          "(openssl rand -hex 32) or leave it unset to keep the admin API closed"
+        )
+
     if getattr(env_config, "BILLING_ENABLED", False):
       stripe_vars = {
         "STRIPE_SECRET_KEY": "Stripe payment processing",

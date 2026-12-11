@@ -12,7 +12,14 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Any
 
+from pydantic import ValidationError
+
+from robosystems.exceptions import GraphAllocationError
 from robosystems.logger import logger
+
+# Raw exception text can carry SQL, parameters and internal paths. A pydantic
+# ValidationError is a ValueError and echoes its input, so it is caught first.
+_UNEXPECTED = "{} failed unexpectedly; see server logs"
 
 # ══════════════════════════════════════════════════════════════════════════
 # Shared helpers
@@ -272,9 +279,26 @@ class CreateSubgraphTool:
           fork_parent=fork_parent,
           fork_options=None,
         )
-      except Exception as exc:
+      except ValidationError as exc:
+        logger.error(
+          "create-subgraph failed for %s: %s", parent_graph_id, exc, exc_info=True
+        )
+        return {
+          "error": "create_failed",
+          "message": _UNEXPECTED.format("create-subgraph"),
+        }
+      except (ValueError, GraphAllocationError) as exc:
+        # The service's own refusals: written for the caller to read.
         logger.error("create-subgraph failed for %s: %s", parent_graph_id, exc)
         return {"error": "create_failed", "message": str(exc)}
+      except Exception as exc:
+        logger.error(
+          "create-subgraph failed for %s: %s", parent_graph_id, exc, exc_info=True
+        )
+        return {
+          "error": "create_failed",
+          "message": _UNEXPECTED.format("create-subgraph"),
+        }
 
       # A remote connector is URL-anchored, so hand back the address and the
       # credential answer.
@@ -1037,7 +1061,10 @@ class SyncConnectionTool:
       }
     except Exception as exc:
       logger.error("sync-connection failed for %s: %s", graph_id, exc, exc_info=True)
-      return {"error": "command_failed", "message": str(exc)}
+      return {
+        "error": "command_failed",
+        "message": _UNEXPECTED.format("sync-connection"),
+      }
 
     if not result.get("dispatched"):
       # Nothing to poll for; saying otherwise would start a wait that never ends.
@@ -1144,9 +1171,25 @@ class SetWritePolicyTool:
         user_id=str(user.id),
         graph_id=graph_id,
       )
-    except Exception as exc:
-      logger.error("set-write-policy failed for %s: %s", connection_id, exc)
+    except ValidationError as exc:
+      logger.error(
+        "set-write-policy failed for %s: %s", connection_id, exc, exc_info=True
+      )
+      return {
+        "error": "command_failed",
+        "message": _UNEXPECTED.format("set-write-policy"),
+      }
+    except ValueError as exc:
+      # The service's own refusals: written for the caller to read.
       return {"error": "command_failed", "message": str(exc)}
+    except Exception as exc:
+      logger.error(
+        "set-write-policy failed for %s: %s", connection_id, exc, exc_info=True
+      )
+      return {
+        "error": "command_failed",
+        "message": _UNEXPECTED.format("set-write-policy"),
+      }
 
     if connection is None:
       return {
