@@ -31,10 +31,7 @@ default:
 
 # Start service
 start profile="robosystems" build="":
-    @test -f {{_env}} || cp .env.example {{_env}}
-    @test -f {{_local_env}} || cp .env.local.example {{_local_env}}
-    @just install-hooks
-    @bin/tools/data-dirs.sh
+    @bin/tools/boot.sh {{_env}} {{_local_env}}
     {{ if build != "" { _build_local } else { "" } }} docker compose -f compose.yaml \
         --env-file {{_env}} --profile {{profile}} up --detach
 
@@ -64,8 +61,7 @@ settings-drift env=".env" example=".env.example" flags="":
 
 # Rebuild the images built here and force recreate (package/env changes); a published image is recreated as pulled
 rebuild profile="robosystems":
-    @test -f {{_env}} || cp .env.example {{_env}}
-    @bin/tools/data-dirs.sh
+    @bin/tools/boot.sh {{_env}} {{_local_env}}
     {{_build_local}} docker compose -f compose.yaml --env-file {{_env}} --profile {{profile}} up \
         --force-recreate --detach
 
@@ -100,14 +96,8 @@ exec container="api" shell="bash":
 # Initialize complete development environment (run after bootstrap)
 init:
     uv python install $(cat .python-version)
-    @test -f {{_env}} || cp .env.example {{_env}}
-    @test -f {{_local_env}} || cp .env.local.example {{_local_env}}
-    @just install-hooks
+    @bin/tools/boot.sh {{_env}} {{_local_env}}
     @just venv
-
-# Install git hooks (points core.hooksPath at .githooks; idempotent, safe to re-run)
-install-hooks:
-    git config core.hooksPath .githooks
 
 # Create virtual environment (assumes uv is installed)
 venv:

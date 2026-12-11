@@ -17,6 +17,23 @@ from robosystems.models.core.billing import BillingAuditLog, BillingSubscription
 from robosystems.models.core.billing.audit_log import BillingEventType
 
 
+def require_org_owner(current_user: User, db: Session) -> str:
+  """The id of the organization ``current_user`` owns; 403 for anyone else."""
+  from robosystems.models.core import OrgRole, OrgUser
+
+  user_orgs = OrgUser.get_user_orgs(current_user.id, db)
+  if not user_orgs:
+    raise HTTPException(
+      status_code=403, detail="You are not a member of any organization"
+    )
+  if user_orgs[0].role != OrgRole.OWNER:
+    raise HTTPException(
+      status_code=403,
+      detail="Only organization owners can change subscription plans",
+    )
+  return user_orgs[0].org_id
+
+
 async def change_graph_tier_cmd(
   graph_id: str,
   new_tier: str,
@@ -33,7 +50,6 @@ async def change_graph_tier_cmd(
   from robosystems.config.billing import get_tier_credit_allocation
   from robosystems.logger import logger
   from robosystems.middleware.billing.enforcement import invalidate_subscription_cache
-  from robosystems.models.core import OrgRole, OrgUser
   from robosystems.models.core.graph import Graph
   from robosystems.models.core.graph.graph_credits import GraphCredits
   from robosystems.operations.graph.capacity import tier_capacity_status
@@ -44,16 +60,7 @@ async def change_graph_tier_cmd(
   from robosystems.operations.providers.payment_provider import get_payment_provider
   from robosystems.worker.client import enqueue_task
 
-  user_orgs = OrgUser.get_user_orgs(current_user.id, db)
-  if not user_orgs:
-    raise HTTPException(
-      status_code=403, detail="You are not a member of any organization"
-    )
-  if user_orgs[0].role != OrgRole.OWNER:
-    raise HTTPException(
-      status_code=403,
-      detail="Only organization owners can change subscription plans",
-    )
+  org_id = require_org_owner(current_user, db)
 
   graph = Graph.get_by_id(graph_id, db)
   if not graph:
@@ -65,7 +72,6 @@ async def change_graph_tier_cmd(
   if not subscription:
     raise HTTPException(status_code=404, detail=f"No subscription found for {graph_id}")
 
-  org_id = user_orgs[0].org_id
   if subscription.org_id != org_id:
     raise HTTPException(
       status_code=403,

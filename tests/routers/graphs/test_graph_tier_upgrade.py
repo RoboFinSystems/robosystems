@@ -109,6 +109,44 @@ class TestUpgradeTierEndpoint:
       del app.dependency_overrides[get_async_db_session]
       del app.dependency_overrides[get_idempotency_cache]
 
+  @pytest.fixture(autouse=True)
+  def _org_owner(self):
+    with patch(f"{CMD_MODULE}.require_org_owner", return_value="org_test"):
+      yield
+
+  @pytest.mark.unit
+  def test_the_role_is_checked_before_a_replay_is_answered(self, client, mock_user):
+    from fastapi import HTTPException
+
+    from robosystems.database import get_async_db_session
+    from robosystems.middleware.auth.dependencies import get_current_user_with_graph
+    from robosystems.middleware.operations import get_idempotency_cache
+
+    mock_cache = AsyncMock()
+
+    app.dependency_overrides[get_current_user_with_graph] = lambda: mock_user
+    app.dependency_overrides[get_async_db_session] = lambda: MagicMock()
+    app.dependency_overrides[get_idempotency_cache] = lambda: mock_cache
+
+    try:
+      with patch(
+        f"{CMD_MODULE}.require_org_owner",
+        side_effect=HTTPException(status_code=403, detail="owners only"),
+      ):
+        response = client.post(
+          f"/v1/graphs/{VALID_TEST_GRAPH_ID}/operations/change-tier",
+          json={"new_tier": "ladybug-large"},
+          headers={"Idempotency-Key": "tier-key-1"},
+        )
+
+      assert response.status_code == 403
+      mock_cache.get.assert_not_awaited()
+      mock_cache.reserve.assert_not_awaited()
+    finally:
+      del app.dependency_overrides[get_current_user_with_graph]
+      del app.dependency_overrides[get_async_db_session]
+      del app.dependency_overrides[get_idempotency_cache]
+
   @pytest.mark.unit
   def test_idempotency_key_reserves_records_and_binds(self, client, mock_user):
     """With an Idempotency-Key the route claims the key before dispatch,

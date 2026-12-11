@@ -147,6 +147,26 @@ class TestSelfhost:
     with pytest.raises(ConfigValidationError):
       EnvValidator.validate_required_vars(cfg)
 
+  @staticmethod
+  def _env(admin_key):
+    return lambda name, default=None: admin_key if name == "ADMIN_API_KEY" else default
+
+  @pytest.mark.parametrize("admin_key", ["dev-admin-key-for-testing-only", "short"])
+  def test_refuses_a_placeholder_or_weak_admin_key(self, admin_key, caplog):
+    with patch("os.getenv", side_effect=self._env(admin_key)):
+      with pytest.raises(ConfigValidationError):
+        EnvValidator.validate_required_vars(self._selfhost())
+    assert "ADMIN_API_KEY" in caplog.text
+
+  @pytest.mark.parametrize("admin_key", [None, "", "a" * 64])
+  def test_accepts_a_generated_admin_key_or_none(self, admin_key):
+    with patch("os.getenv", side_effect=self._env(admin_key)):
+      EnvValidator.validate_required_vars(self._selfhost())  # does not raise
+
+  def test_development_keeps_the_example_admin_key(self):
+    with patch("os.getenv", side_effect=self._env("dev-admin-key-for-testing-only")):
+      EnvValidator.validate_required_vars(MockEnvConfig())  # does not raise
+
   def test_an_unknown_environment_still_fails_closed(self):
     cfg = self._selfhost()
     cfg.ENVIRONMENT = "prodd"

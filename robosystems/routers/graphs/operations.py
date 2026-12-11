@@ -207,7 +207,10 @@ async def change_tier_op(
   db: Session = Depends(get_async_db_session),
 ) -> OperationEnvelope:
   from robosystems.config.shared_repositories import is_shared_repository_or_subgraph
-  from robosystems.operations.graph.commands.tier import change_graph_tier_cmd
+  from robosystems.operations.graph.commands.tier import (
+    change_graph_tier_cmd,
+    require_org_owner,
+  )
 
   # Shared repos have no user-owned subscription; reject up front so the error
   # names the real reason rather than "subscription not found".
@@ -220,6 +223,8 @@ async def change_tier_op(
   op_name = "change-tier"
   user_id = str(user.id)
   body_fp = fingerprint_body(body)
+
+  require_org_owner(user, db)
 
   async with idempotent_dispatch(
     cache, user_id, graph_id, op_name, idempotency_key, body_fp
@@ -428,13 +433,13 @@ async def create_backup_op(
   user_id = str(user.id)
   body_fp = fingerprint_body(body)
 
+  verify_admin_access(user, graph_id, db)
+
   async with idempotent_dispatch(
     cache, user_id, graph_id, op_name, idempotency_key, body_fp
   ) as idem:
     if idem.replay is not None:
       return idem.replay
-
-    verify_admin_access(user, graph_id, db)
 
     if is_shared_repository_or_subgraph(graph_id):
       raise HTTPException(

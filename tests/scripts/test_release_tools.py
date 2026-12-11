@@ -664,3 +664,54 @@ def test_no_heredoc_inside_a_command_substitution():
       if opening.search(line) and "<<" in lines[number]:
         offenders.append(f"{script.name}:{number}")
   assert not offenders, offenders
+
+
+class TestBootAdminKey:
+  EXAMPLE = "ADMIN_API_KEY=dev-admin-key-for-testing-only\n"
+
+  def _files(self, tmp_path: Path, env: str, local: str | None = None):
+    (tmp_path / ".env").write_text(env)
+    (tmp_path / ".env.local.example").write_text("")
+    if local is not None:
+      (tmp_path / ".env.local").write_text(local)
+    return str(tmp_path / ".env"), str(tmp_path / ".env.local")
+
+  @staticmethod
+  def _key(path: str) -> str:
+    lines = Path(path).read_text().splitlines()
+    return next(
+      line.split("=", 1)[1] for line in lines if line.startswith("ADMIN_API_KEY=")
+    )
+
+  def test_a_selfhost_stack_gets_its_own_key_in_both_files(self, tmp_path: Path):
+    env, local = self._files(
+      tmp_path, "ENVIRONMENT=selfhost\nKEEP=1\n" + self.EXAMPLE, self.EXAMPLE
+    )
+    result = run("boot.sh", env, local, cwd=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    key = self._key(env)
+    assert len(key) == 64 and key != "dev-admin-key-for-testing-only"
+    assert self._key(local) == key
+    assert "KEEP=1" in Path(env).read_text()
+    assert key not in result.stdout
+
+  def test_a_commented_environment_line_and_a_bare_local_file(self, tmp_path: Path):
+    env, local = self._files(
+      tmp_path, "ENVIRONMENT=selfhost # the office box\n" + self.EXAMPLE, "OTHER=1\n"
+    )
+    assert run("boot.sh", env, local, cwd=tmp_path).returncode == 0
+    assert len(self._key(env)) == 64
+    assert self._key(local) == self._key(env)
+
+  def test_development_keeps_the_example_key(self, tmp_path: Path):
+    env, local = self._files(tmp_path, "ENVIRONMENT=dev\n" + self.EXAMPLE)
+    assert run("boot.sh", env, local, cwd=tmp_path).returncode == 0
+    assert self._key(env) == "dev-admin-key-for-testing-only"
+
+  def test_a_key_the_operator_set_is_left_alone(self, tmp_path: Path):
+    env, local = self._files(
+      tmp_path, "ENVIRONMENT=selfhost\nADMIN_API_KEY=" + "a" * 64 + "\n"
+    )
+    assert run("boot.sh", env, local, cwd=tmp_path).returncode == 0
+    assert self._key(env) == "a" * 64
