@@ -159,3 +159,4 @@ opencode.jsonc
 
 # Benchmark run records (raw transcripts stay local)
 benchmarks/ledger/runs/
+benchmarks/investor/runs/

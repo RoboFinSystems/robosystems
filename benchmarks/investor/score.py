@@ -1,0 +1,143 @@
+"""Three tiers, read from the graph by code and never combined into one number.
+
+A. Received: of the filing's face values, the share the received report holds.
+B. Standardized: a standardized report is stored, and its own checks.
+C. Right: each framework line against the key, per period.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+from benchmarks.ledger.mcp import McpClient
+
+_FACE_TYPES = frozenset({"income_statement", "balance_sheet", "cash_flow_statement"})
+
+
+@dataclass
+class Received:
+  report_ids: list[str] = field(default_factory=list)
+  truth_values: int = 0
+  held: int = 0
+  face_values: int = 0
+  not_in_truth: int = 0
+
+
+@dataclass
+class Standardized:
+  report_ids: list[str] = field(default_factory=list)
+  checks: int = 0
+  checks_held: int = 0
+  left: int = 0
+  problems: list[str] = field(default_factory=list)
+  warnings: list[str] = field(default_factory=list)
+  mapping_version: int | None = None
+
+
+@dataclass
+class Period:
+  period_end: str
+  lines: int = 0
+  right: int = 0
+  missing: list[str] = field(default_factory=list)
+  differs: list[dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass
+class Score:
+  outcome: str
+  received: Received
+  standardized: Standardized
+  periods: list[Period]
+
+  def as_dict(self) -> dict[str, Any]:
+    return asdict(self)
+
+
+def _package(mcp: McpClient, report_id: str) -> list[dict[str, Any]]:
+  data = mcp.graphql(
+    f'{{ reportPackage(reportId: "{report_id}") {{ items {{ block {{ name '
+    "blockType facts { elementQname value periodEnd unit } } } } }"
+  )
+  package = data.get("reportPackage") or {}
+  return [item["block"] for item in package.get("items") or []]
+
+
+def _pair(period_end: str, value: float) -> tuple[str, float]:
+  return period_end, round(float(value), 2)
+
+
+def _received(mcp: McpClient, key: dict[str, Any], report_ids: list[str]) -> Received:
+  truth = {_pair(end, value) for _q, _start, end, value in key["face"]}
+  out = Received(report_ids=report_ids, truth_values=len(truth))
+  everything: set[tuple[str, float]] = set()
+  face: set[tuple[str, float]] = set()
+  for report_id in report_ids:
+    for block in _package(mcp, report_id):
+      title = block["name"].split(": ")[-1]
+      on_face = block["blockType"] in _FACE_TYPES or title in key["face_sections"]
+      for fact in block["facts"]:
+        if fact["value"] is None or fact["periodEnd"] is None:
+          continue
+        pair = _pair(fact["periodEnd"], fact["value"])
+        everything.add(pair)
+        if on_face and fact["unit"] == key["unit"]:
+          face.add(pair)
+  out.held = len(truth & everything)
+  out.face_values = len(face)
+  out.not_in_truth = len(face - truth)
+  return out
+
+
+def _periods(
+  mcp: McpClient, key: dict[str, Any], report_ids: list[str]
+) -> list[Period]:
+  stored: dict[tuple[str, str], float] = {}
+  for report_id in report_ids:
+    for block in _package(mcp, report_id):
+      for fact in block["facts"]:
+        if fact["value"] is not None:
+          stored[(fact["elementQname"], fact["periodEnd"])] = float(fact["value"])
+  periods: dict[str, Period] = {}
+  for qname, end, value in key["lines"]:
+    period = periods.setdefault(end, Period(end))
+    period.lines += 1
+    got = stored.get((qname, end))
+    if got is None:
+      period.missing.append(qname)
+    elif abs(got - value) <= key["tolerance"]:
+      period.right += 1
+    else:
+      period.differs.append({"line": qname, "stored": got, "key": value})
+  return sorted(periods.values(), key=lambda p: p.period_end, reverse=True)
+
+
+def score(mcp: McpClient, key: dict[str, Any], model_finished: bool) -> Score:
+  listed = mcp.graphql("{ reports { reports { id name entityId } } }")
+  received_ids: list[str] = []
+  standardized = Standardized()
+  for report in listed["reports"]["reports"]:
+    record = mcp.graphql(
+      f'{{ standardization(reportId: "{report["id"]}") {{ mappingVersion problems '
+      "warnings checks { ok } left { element } } }"
+    )["standardization"]
+    if record is None:
+      received_ids.append(report["id"])
+      continue
+    standardized.report_ids.append(report["id"])
+    standardized.checks += len(record["checks"])
+    standardized.checks_held += sum(1 for c in record["checks"] if c["ok"])
+    standardized.left += len(record["left"])
+    standardized.problems += record["problems"]
+    standardized.warnings += record["warnings"]
+    standardized.mapping_version = record["mappingVersion"]
+  received = _received(mcp, key, received_ids)
+  periods = _periods(mcp, key, standardized.report_ids)
+  if not standardized.report_ids:
+    outcome = "abstained" if model_finished else "incomplete"
+  else:
+    # The fiscal year decides; the earlier years are reported beside it.
+    year = next(p for p in periods if p.period_end == key["period_end"])
+    outcome = "correct" if year.right == year.lines else "wrong"
+  return Score(outcome, received, standardized, periods)

@@ -278,6 +278,10 @@ demo-custom-graph *args="":
 bench-ledger *args="":
     uv run python -m benchmarks.ledger {{args}}
 
+# Run the standardization ladder (see benchmarks/investor/README.md)
+bench-investor *args="":
+    uv run python -m benchmarks.investor {{args}}
+
 # Check a graph's statements against its ledger (see benchmarks/reporting/README.md)
 bench-reporting *args="":
     uv run python -m benchmarks.reporting {{args}}

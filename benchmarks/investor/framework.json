@@ -1,0 +1,549 @@
+{
+ "name": "Stand-in framework",
+ "version": "0.2",
+ "prefix": "tgt",
+ "namespace": "https://reports.robosystems.ai/target/stand-in",
+ "note": "A small corporate template standing in for an investor's own. Three kinds of element. A `line` is filled by a company's bridge: the signed sum of the as-reported lines mapped to it, as one fact. A `total` is computed here from other elements, never mapped; where a company reports the same total, the bridge names it and the two must agree. A `ratio` is one element over another. Amounts are positive in their natural direction (an expense is positive). An element with an input that is not available is not available; an input the company does not have counts as zero.",
+ "elements": [
+  {
+   "id": "Revenue",
+   "label": "Revenue",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "CostOfRevenue",
+   "label": "Cost of revenue",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "GrossProfit",
+   "label": "Gross profit",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "Revenue",
+     1
+    ],
+    [
+     "CostOfRevenue",
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "OperatingExpenses",
+   "label": "Selling, distribution, administrative and research expenses",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "OtherOperatingItemsNet",
+   "label": "Other operating items, net (income positive)",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "OperatingIncome",
+   "label": "Operating income",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "GrossProfit",
+     1
+    ],
+    [
+     "OperatingExpenses",
+     -1
+    ],
+    [
+     "OtherOperatingItemsNet",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "NetFinanceCost",
+   "label": "Net finance cost",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "OtherNonOperatingNet",
+   "label": "Other non-operating items, net (income positive)",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "PretaxIncome",
+   "label": "Income before taxes and equity-method results",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "OperatingIncome",
+     1
+    ],
+    [
+     "NetFinanceCost",
+     -1
+    ],
+    [
+     "OtherNonOperatingNet",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "IncomeTax",
+   "label": "Income tax expense",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "EquityMethodResult",
+   "label": "Equity-method results",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "NetIncome",
+   "label": "Net income, including non-controlling interests",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "PretaxIncome",
+     1
+    ],
+    [
+     "IncomeTax",
+     -1
+    ],
+    [
+     "EquityMethodResult",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "NetIncomeToNonControlling",
+   "label": "Net income to non-controlling interests",
+   "statement": "income",
+   "kind": "line"
+  },
+  {
+   "id": "NetIncomeToParent",
+   "label": "Net income to shareholders of the parent",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "NetIncome",
+     1
+    ],
+    [
+     "NetIncomeToNonControlling",
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "Cash",
+   "label": "Cash and cash equivalents",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "ShortTermInvestments",
+   "label": "Short-term investments",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "Receivables",
+   "label": "Receivables",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "Inventory",
+   "label": "Inventory",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "OtherCurrentAssets",
+   "label": "Other current assets",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "CurrentAssets",
+   "label": "Current assets",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "Cash",
+     1
+    ],
+    [
+     "ShortTermInvestments",
+     1
+    ],
+    [
+     "Receivables",
+     1
+    ],
+    [
+     "Inventory",
+     1
+    ],
+    [
+     "OtherCurrentAssets",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "PropertyPlantEquipment",
+   "label": "Property, plant and equipment, including leased assets",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "Goodwill",
+   "label": "Goodwill",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "Intangibles",
+   "label": "Other intangible assets",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "OtherNonCurrentAssets",
+   "label": "Other non-current assets",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "TotalAssets",
+   "label": "Total assets",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "CurrentAssets",
+     1
+    ],
+    [
+     "PropertyPlantEquipment",
+     1
+    ],
+    [
+     "Goodwill",
+     1
+    ],
+    [
+     "Intangibles",
+     1
+    ],
+    [
+     "OtherNonCurrentAssets",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "ShortTermDebt",
+   "label": "Short-term debt",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "Payables",
+   "label": "Trade payables",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "OtherCurrentLiabilities",
+   "label": "Other current liabilities",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "CurrentLiabilities",
+   "label": "Current liabilities",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "ShortTermDebt",
+     1
+    ],
+    [
+     "Payables",
+     1
+    ],
+    [
+     "OtherCurrentLiabilities",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "LongTermDebt",
+   "label": "Long-term debt, including lease liabilities",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "OtherNonCurrentLiabilities",
+   "label": "Other non-current liabilities",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "TotalLiabilities",
+   "label": "Total liabilities",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "CurrentLiabilities",
+     1
+    ],
+    [
+     "LongTermDebt",
+     1
+    ],
+    [
+     "OtherNonCurrentLiabilities",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "EquityToParent",
+   "label": "Equity attributable to shareholders of the parent",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "NonControllingInterests",
+   "label": "Non-controlling interests",
+   "statement": "balance",
+   "kind": "line"
+  },
+  {
+   "id": "TotalEquity",
+   "label": "Total equity",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "EquityToParent",
+     1
+    ],
+    [
+     "NonControllingInterests",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "OperatingCashFlow",
+   "label": "Cash flow from operations",
+   "statement": "cashflow",
+   "kind": "line"
+  },
+  {
+   "id": "CapitalExpenditure",
+   "label": "Capital expenditure on property, plant and equipment",
+   "statement": "cashflow",
+   "kind": "line"
+  },
+  {
+   "id": "DepreciationAmortization",
+   "label": "Depreciation and amortization",
+   "statement": "cashflow",
+   "kind": "line"
+  },
+  {
+   "id": "InterestPaid",
+   "label": "Interest paid",
+   "statement": "cashflow",
+   "kind": "line"
+  },
+  {
+   "id": "DividendsPaid",
+   "label": "Dividends paid to shareholders of the parent",
+   "statement": "cashflow",
+   "kind": "line"
+  },
+  {
+   "id": "ShareRepurchases",
+   "label": "Share repurchases",
+   "statement": "cashflow",
+   "kind": "line"
+  },
+  {
+   "id": "EBITDA",
+   "label": "EBITDA",
+   "statement": "measures",
+   "kind": "total",
+   "terms": [
+    [
+     "OperatingIncome",
+     1
+    ],
+    [
+     "DepreciationAmortization",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "TotalDebt",
+   "label": "Total debt",
+   "statement": "measures",
+   "kind": "total",
+   "terms": [
+    [
+     "ShortTermDebt",
+     1
+    ],
+    [
+     "LongTermDebt",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "NetDebt",
+   "label": "Net debt",
+   "statement": "measures",
+   "kind": "total",
+   "terms": [
+    [
+     "TotalDebt",
+     1
+    ],
+    [
+     "Cash",
+     -1
+    ],
+    [
+     "ShortTermInvestments",
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "FreeCashFlow",
+   "label": "Free cash flow (operations less capital expenditure)",
+   "statement": "measures",
+   "kind": "total",
+   "terms": [
+    [
+     "OperatingCashFlow",
+     1
+    ],
+    [
+     "CapitalExpenditure",
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "GrossMargin",
+   "label": "Gross margin",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "%",
+   "numerator": "GrossProfit",
+   "denominator": "Revenue"
+  },
+  {
+   "id": "OperatingMargin",
+   "label": "Operating margin",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "%",
+   "numerator": "OperatingIncome",
+   "denominator": "Revenue"
+  },
+  {
+   "id": "EBITDAMargin",
+   "label": "EBITDA margin",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "%",
+   "numerator": "EBITDA",
+   "denominator": "Revenue"
+  },
+  {
+   "id": "NetDebtToEBITDA",
+   "label": "Net debt / EBITDA",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "x",
+   "numerator": "NetDebt",
+   "denominator": "EBITDA"
+  },
+  {
+   "id": "EBITDAToInterestPaid",
+   "label": "EBITDA / interest paid",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "x",
+   "numerator": "EBITDA",
+   "denominator": "InterestPaid"
+  },
+  {
+   "id": "FreeCashFlowToDebt",
+   "label": "Free cash flow / total debt",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "%",
+   "numerator": "FreeCashFlow",
+   "denominator": "TotalDebt"
+  },
+  {
+   "id": "CurrentRatio",
+   "label": "Current ratio",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "x",
+   "numerator": "CurrentAssets",
+   "denominator": "CurrentLiabilities"
+  }
+ ],
+ "identities": [
+  {
+   "name": "Assets equal liabilities and equity",
+   "terms": [
+    [
+     "TotalAssets",
+     1
+    ],
+    [
+     "TotalLiabilities",
+     -1
+    ],
+    [
+     "TotalEquity",
+     -1
+    ]
+   ]
+  }
+ ]
+}
