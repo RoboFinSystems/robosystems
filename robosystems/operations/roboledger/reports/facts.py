@@ -142,6 +142,9 @@ class FactRow:
   # On a roll-forward, ``start`` / ``end`` mark the balance it opens and closes
   # on: one concept on two rows (XBRL's periodStart / periodEnd labels).
   period_role: str | None = None
+  # The calculation that totals this row, as (summand element_id, weight):
+  # a total's lines may sit beside it and not under it.
+  summands: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass

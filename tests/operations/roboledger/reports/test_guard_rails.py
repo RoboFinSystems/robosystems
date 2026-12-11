@@ -313,6 +313,120 @@ class TestIncomeStatementStructuralValidation:
     assert result.passed is True, f"Failures: {result.failures}"
 
   @staticmethod
+  def _total_beside_its_lines(
+    lines: dict[str, float], total: float | None, net_income: float
+  ) -> list[FactRow]:
+    """The usual filing layout: costs, then their total, all at one depth,
+    tied by a calculation and not by indentation."""
+    cost_rows = [
+      _row(name, value, classification="expense", depth=1)
+      for name, value in lines.items()
+    ]
+    costs = _row(
+      "Costs and Expenses", 0.0, classification="expense", is_subtotal=True, depth=1
+    )
+    costs.values = [total]
+    costs.summands = tuple(
+      (f"elem_{name.lower().replace(' ', '_')}", 1.0)
+      for name in ("Cost of Revenue", "Research and Development", "Selling General")
+    )
+    return [
+      _row("Revenues", 940.0, classification="revenue", depth=1),
+      *cost_rows,
+      costs,
+      _row(
+        "Net Income",
+        net_income,
+        classification="metric",
+        balance_type="credit",
+        qname="us-gaap:NetIncomeLoss",
+        is_subtotal=True,
+        depth=1,
+      ),
+    ]
+
+  _COST_LINES = {
+    "Cost of Revenue": 300.0,
+    "Research and Development": 250.0,
+    "Selling General": 150.0,
+  }
+
+  def test_total_beside_its_lines_passes_net_income_check(self):
+    """A total that is the last sibling of its lines is those lines again:
+    it adds nothing to net income when they foot."""
+    rows = self._total_beside_its_lines(self._COST_LINES, 700.0, 240.0)
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_total_beside_its_lines_with_a_wrong_net_income_fails(self):
+    rows = self._total_beside_its_lines(self._COST_LINES, 700.0, 300.0)
+    result = validate_report("income_statement", rows)
+    assert result.passed is False
+    assert any("Net Income mismatch" in f for f in result.failures)
+
+  def test_total_beside_its_lines_counts_what_they_leave_unstated(self):
+    """Two of three lines stated: the total carries the third."""
+    lines = {"Cost of Revenue": 300.0, "Research and Development": 250.0}
+    rows = self._total_beside_its_lines(lines, 700.0, 240.0)
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_lines_beside_a_total_the_report_does_not_state_count_once(self):
+    rows = self._total_beside_its_lines(self._COST_LINES, None, 240.0)
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_total_over_its_lines_is_not_reduced_twice_by_its_calculation(self):
+    """The library layout: lines under their total, and the calculation
+    names the same lines. Each is taken off the total once."""
+    costs = _row(
+      "Costs and Expenses", 700.0, classification="expense", is_subtotal=True, depth=1
+    )
+    costs.summands = (
+      ("elem_cost_of_revenue", 1.0),
+      ("elem_selling_general", 1.0),
+    )
+    rows = [
+      _row("Revenues", 940.0, classification="revenue", depth=1),
+      _row("Cost of Revenue", 300.0, classification="expense", depth=2),
+      # Stated lines cover 550 of the 700: the total carries the other 150.
+      _row("Selling General", 250.0, classification="expense", depth=2),
+      costs,
+      self._net_income(240.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  def test_a_total_beside_a_total_beside_its_lines(self):
+    """Costs and expenses sums cost of revenue and operating expenses, and
+    operating expenses sums its own two lines, every row at one depth."""
+    operating = _row(
+      "Operating Expenses", 400.0, classification="expense", is_subtotal=True, depth=1
+    )
+    operating.summands = (
+      ("elem_research_and_development", 1.0),
+      ("elem_selling_general", 1.0),
+    )
+    costs = _row(
+      "Costs and Expenses", 700.0, classification="expense", is_subtotal=True, depth=1
+    )
+    costs.summands = (
+      ("elem_cost_of_revenue", 1.0),
+      ("elem_operating_expenses", 1.0),
+    )
+    rows = [
+      _row("Revenues", 940.0, classification="revenue", depth=1),
+      _row("Cost of Revenue", 300.0, classification="expense", depth=1),
+      _row("Research and Development", 250.0, classification="expense", depth=1),
+      _row("Selling General", 150.0, classification="expense", depth=1),
+      operating,
+      costs,
+      self._net_income(240.0),
+    ]
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
+
+  @staticmethod
   def _net_income(value: float | list[float]) -> FactRow:
     row = _row(
       "Net Income",
@@ -1415,3 +1529,82 @@ class TestCashFlowRollForward:
     assert any(
       "does not roll forward" in f and "difference: 50.00" in f for f in result.failures
     )
+
+
+class TestReceivedStatementThroughTheRowBuilder:
+  """A received statement as the row builder lays it out: every row at one
+  depth, the total last among its lines, tied to them by its calculation."""
+
+  @staticmethod
+  def _node(element_id: str, qname: str, classification: str, balance: str):
+    from robosystems.operations.roboledger.reports.facts import _HierarchyNode
+
+    return _HierarchyNode(
+      element_id=element_id,
+      qname=qname,
+      name=element_id,
+      classification=classification,
+      balance_type=balance,
+      is_abstract=False,
+      depth=1,
+    )
+
+  @staticmethod
+  def _balance(element_id: str, value: float, balance: str):
+    from robosystems.operations.roboledger.reports.facts import _Balance
+
+    return _Balance(
+      element_id=element_id,
+      qname=element_id,
+      name=element_id,
+      classification=None,
+      balance_type=balance,
+      total_debits=0.0,
+      total_credits=0.0,
+      net_balance=value,
+    )
+
+  def test_a_filing_layout_passes_the_net_income_check(self):
+    from robosystems.operations.roboledger.reports.structure import _build_rows
+
+    hierarchy = [
+      self._node("rev", "us-gaap:Revenues", "revenue", "credit"),
+      self._node("cor", "us-gaap:CostOfRevenue", "expense", "debit"),
+      self._node("rnd", "us-gaap:ResearchAndDevelopmentExpense", "expense", "debit"),
+      self._node(
+        "sga", "us-gaap:SellingGeneralAndAdministrativeExpense", "expense", "debit"
+      ),
+      self._node("costs", "us-gaap:CostsAndExpenses", "expense", "debit"),
+      self._node("ni", "us-gaap:NetIncomeLoss", "metric", "credit"),
+    ]
+    stated = {
+      "rev": ("credit", 940.0),
+      "cor": ("debit", 300.0),
+      "rnd": ("debit", 250.0),
+      "sga": ("debit", 150.0),
+      "costs": ("debit", 700.0),
+      "ni": ("credit", 240.0),
+    }
+    balances = {k: self._balance(k, v, b) for k, (b, v) in stated.items()}
+    calculations = {
+      "costs": [("cor", 1.0), ("rnd", 1.0), ("sga", 1.0)],
+      "ni": [("rev", 1.0), ("costs", -1.0)],
+    }
+
+    rows = _build_rows(
+      hierarchy,
+      [balances],
+      calculations,
+      pre_signed=True,
+      absent_as_none=True,
+      stated_only=True,
+    )
+
+    costs = next(r for r in rows if r.element_id == "costs")
+    assert costs.is_subtotal and costs.summands == (
+      ("cor", 1.0),
+      ("rnd", 1.0),
+      ("sga", 1.0),
+    )
+    result = validate_report("income_statement", rows)
+    assert result.passed is True, f"Failures: {result.failures}"
