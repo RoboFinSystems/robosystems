@@ -26,6 +26,8 @@ _STATEMENTS = {
   "cashflow": ("Cash flow", "cash_flow_statement"),
 }
 _METRICS = "Measures and ratios"
+SKILL_TITLE = "Standardizing a received report into the fund's framework"
+FRAMEWORK_TAG = "framework:stand-in"
 
 
 @dataclass(frozen=True)
@@ -160,6 +162,7 @@ def load_framework(mcp: McpClient) -> Framework:
           {"%": "percent", "x": "multiple"}[e["unit"]] if ratio else "monetary"
         ),
         "metadata": {"kind": e["kind"]},
+        **({"description": e["definition"]} if e.get("definition") else {}),
       }
     )
   measures = (x for x in spec["elements"] if x["statement"] == "measures")
@@ -250,3 +253,51 @@ def holon_file(key: dict[str, Any]) -> Path:
     raw = gzip.decompress(raw)
   path.write_bytes(raw)
   return path
+
+
+def skill_text() -> str:
+  """The skill document as preloaded: the rules, then what each framework line
+  means. The definitions ride here because the framework's own read does not
+  return an element's description."""
+  body = (_HERE / "skill.md").read_text()
+  if body.startswith("---"):
+    body = body.split("---", 2)[2].lstrip()
+  spec = json.loads((_HERE / "framework.json").read_text())
+  lines = [
+    f"- **{e['label']}** (`{spec['prefix']}:{e['id']}`): {e['definition']}"
+    for e in spec["elements"]
+    if e.get("definition")
+  ]
+  return f"{body.rstrip()}\n\n## What each framework line means\n\n" + "\n".join(lines)
+
+
+def load_skill(mcp: McpClient, content: str) -> str:
+  """Store the skill document in the graph; returns its id."""
+  made = mcp.read(
+    "create-document",
+    {
+      "title": SKILL_TITLE,
+      "content": content,
+      "folder": "policies",
+      "tags": ["standardization", FRAMEWORK_TAG],
+    },
+  )
+  made = made.get("result", made)
+  document_id = made.get("id") or made.get("document_id")
+  if not document_id:
+    raise McpError(f"document load returned no id: {json.dumps(made)[:400]}")
+  return document_id
+
+
+def read_skill(mcp: McpClient, document_id: str) -> str:
+  got = mcp.read("get-document", {"document_id": document_id})
+  got = got.get("result", got)
+  content = got.get("content")
+  if not isinstance(content, str):
+    raise McpError(f"document read returned no content: {json.dumps(got)[:400]}")
+  return content
+
+
+def load_memories(mcp: McpClient, memories: list[dict[str, Any]]) -> None:
+  for memory in memories:
+    mcp.read("remember", memory)

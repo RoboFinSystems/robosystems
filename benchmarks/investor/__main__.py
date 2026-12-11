@@ -6,21 +6,67 @@ import argparse
 import json
 import subprocess
 import time
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import httpx
 
+import benchmarks.ledger.providers as providers
 from benchmarks.ledger.loop import Transcript, run_trial
 from benchmarks.ledger.mcp import McpClient, ToolDef
-from benchmarks.ledger.providers import make_provider
 
-from .fixture import Framework, holon_file, load_framework, load_key, new_graph
-from .score import score
-from .tasks import RUNGS, SYSTEM_PREAMBLE, UPLOAD_TOOL, prompt, run_upload
+from .fixture import (
+  FRAMEWORK_TAG,
+  SKILL_TITLE,
+  Framework,
+  holon_file,
+  load_framework,
+  load_key,
+  load_memories,
+  load_skill,
+  new_graph,
+  read_skill,
+  skill_text,
+)
+from .score import Score, score
+from .tasks import (
+  REFLECT_PREAMBLE,
+  RUNGS,
+  SYSTEM_PREAMBLE,
+  UPLOAD_TOOL,
+  prompt,
+  reflect_prompt,
+  run_upload,
+)
 
 _RUNS = Path(__file__).with_name("runs")
 _ROOT = Path(__file__).resolve().parents[2]
+# One reply holds a whole mapping and the thinking before it.
+_MAX_REPLY_TOKENS = 32000
+
+
+@dataclass
+class Learned:
+  """What a graph has been taught: the skill document and the memories."""
+
+  document: str | None = None
+  memories: list[dict[str, Any]] = field(default_factory=list)
+
+
+@dataclass
+class Trial:
+  mcp: McpClient
+  key: dict[str, Any]
+  framework: Framework
+  path: Path | None
+  tools: list[ToolDef]
+  document_id: str | None
+
+  def runner(self, name: str, call_args: dict[str, Any]) -> tuple[str, bool]:
+    if name == UPLOAD_TOOL.name and self.path is not None:
+      return run_upload(str(call_args.get("command", "")), self.path)
+    return self.mcp.call(name, call_args)
 
 
 def _surface(mcp: McpClient, rung: str) -> list[ToolDef]:
@@ -50,11 +96,22 @@ def _result(answer: dict[str, Any]) -> dict[str, Any]:
   return answer.get("result", answer)
 
 
-def _by_hand(
-  mcp: McpClient, key: dict[str, Any], framework: Framework, path: Path
-) -> None:
+def _open(ticker: str, rung: str, learned: Learned, dry_run: bool) -> Trial:
+  """A new fund graph with the framework and whatever it has been taught."""
+  key = load_key(ticker)
+  path = holon_file(key) if rung == "S2" or dry_run else None
+  mcp = new_graph(time.strftime("%m%d-%H%M%S"))
+  framework = load_framework(mcp)
+  document_id = load_skill(mcp, learned.document) if learned.document else None
+  load_memories(mcp, learned.memories)
+  return Trial(mcp, key, framework, path, _surface(mcp, rung), document_id)
+
+
+def _by_hand(trial: Trial) -> None:
   """The job done by the harness with the reviewed mapping, no model: what the
   dry run scores, so a `correct` here says the fixture and the scorer agree."""
+  mcp, key, path = trial.mcp, trial.key, trial.path
+  assert path is not None
   issuer = _result(
     mcp.read("create-issuer", {"name": key["company"], "cik": key["cik"]})
   )
@@ -81,24 +138,13 @@ def _by_hand(
       },
     )
   )
-  mapping = _result(
-    mcp.read(
-      "set-report-mapping",
-      {
-        "entity_id": issuer["id"],
-        "target_taxonomy_id": framework.taxonomy_id,
-        "rules": key["mapping"]["rules"],
-        "ties": key["mapping"]["ties"],
-        "suggested_by": "the benchmark's dry run",
-      },
-    )
-  )
+  mapping = _reviewed_mapping(trial, issuer["id"], "the benchmark's dry run")
   _result(
     mcp.read(
       "standardize-report",
       {
         "report_id": received["report_id"],
-        "mapping_id": mapping["mapping_id"],
+        "mapping_id": mapping,
         "period_start": key["period_start"],
         "period_end": key["period_end"],
         "unit": key["unit"],
@@ -109,75 +155,194 @@ def _by_hand(
   )
 
 
-def _trial(
-  args: argparse.Namespace, ticker: str, rung: str, index: int, out: Path
-) -> dict:
-  key = load_key(ticker)
-  path = holon_file(key) if rung == "S2" or args.dry_run else None
-  mcp = new_graph(time.strftime("%m%d-%H%M%S"))
-  framework = load_framework(mcp)
-  tools = _surface(mcp, rung)
-  system = f"{SYSTEM_PREAMBLE}\n\n{mcp.instructions()}"
-  user_text = prompt(rung, key, framework.name, path if rung == "S2" else None)
+def _reviewed_mapping(trial: Trial, entity_id: str, by: str) -> str:
+  made = _result(
+    trial.mcp.read(
+      "set-report-mapping",
+      {
+        "entity_id": entity_id,
+        "target_taxonomy_id": trial.framework.taxonomy_id,
+        "rules": trial.key["mapping"]["rules"],
+        "ties": trial.key["mapping"]["ties"],
+        "suggested_by": by,
+      },
+    )
+  )
+  return made["mapping_id"]
 
-  def runner(name: str, call_args: dict[str, Any]) -> tuple[str, bool]:
-    if name == UPLOAD_TOOL.name and path is not None:
-      return run_upload(str(call_args.get("command", "")), path)
-    return mcp.call(name, call_args)
 
+def _model(args: argparse.Namespace) -> Any:
+  return providers.make_provider(
+    args.model,
+    args.effort,
+    base_url=args.base_url,
+    provider_order=args.provider_order.split(",") if args.provider_order else None,
+  )
+
+
+def _work(
+  args: argparse.Namespace, trial: Trial, rung: str
+) -> tuple[Transcript, str, str]:
+  """The job: by the model, or by hand on a dry run."""
+  system = f"{SYSTEM_PREAMBLE}\n\n{trial.mcp.instructions()}"
+  user_text = prompt(
+    rung,
+    trial.key,
+    trial.framework.name,
+    trial.path if rung == "S2" else None,
+    SKILL_TITLE if trial.document_id else None,
+  )
   if args.dry_run:
-    assert path is not None
-    _by_hand(mcp, key, framework, path)
+    _by_hand(trial)
+    return Transcript(args.model, stop_reason="dry_run"), system, user_text
+  transcript = run_trial(
+    _model(args),
+    system,
+    user_text,
+    trial.tools,
+    trial.runner,
+    args.max_turns,
+    args.max_usd,
+  )
+  return transcript, system, user_text
+
+
+def _review(trial: Trial) -> tuple[str | None, str | None, str | None]:
+  """The person's step, done by the harness: the reviewed mapping is stored in
+  the trial's graph and marked reviewed. Returns the model's own mapping, the
+  reviewed one and the received report, by id; no reviewed mapping when the
+  model never created the company."""
+  mcp = trial.mcp
+  mappings = mcp.graphql(
+    "{ reportMappings { mappings { mappingId entityId version } } }"
+  )
+  drafts = sorted(mappings["reportMappings"]["mappings"], key=lambda m: m["version"])
+  draft = drafts[-1] if drafts else None
+  entities = mcp.graphql('{ entities(source: "linked") { id name } }')["entities"]
+  entity_id = draft["entityId"] if draft else (entities[0]["id"] if entities else None)
+  if entity_id is None:
+    return None, None, None
+  reports = mcp.graphql(
+    f'{{ reports(entityId: "{entity_id}") {{ reports {{ id sourceReportId }} }} }}'
+  )["reports"]["reports"]
+  received = next((r["id"] for r in reports if not r["sourceReportId"]), None)
+  reviewed = _reviewed_mapping(trial, entity_id, "the fund's analyst")
+  mcp.read(
+    "review-report-mapping",
+    {
+      "mapping_id": reviewed,
+      "status": "reviewed",
+      "note": "Reviewed against the filing; this version stands.",
+    },
+  )
+  return (draft["mappingId"] if draft else None), reviewed, received
+
+
+def _reflect(
+  args: argparse.Namespace, trial: Trial, learned: Learned
+) -> tuple[Transcript, Learned, str]:
+  """Show the model the review and keep what it writes down."""
+  assert trial.document_id is not None
+  draft, reviewed, received = _review(trial)
+  if reviewed is None:
+    return Transcript(args.model, stop_reason="nothing_to_review"), learned, ""
+  user_text = reflect_prompt(
+    trial.key,
+    trial.framework.name,
+    draft,
+    reviewed,
+    received,
+    FRAMEWORK_TAG,
+    SKILL_TITLE,
+    trial.document_id,
+  )
+  if args.dry_run:
     transcript = Transcript(args.model, stop_reason="dry_run")
+    memories = [
+      {
+        "text": f"{trial.key['company']}: a placeholder written by the dry run.",
+        "memory_type": "note",
+        "tags": [FRAMEWORK_TAG],
+      }
+    ]
   else:
     transcript = run_trial(
-      make_provider(
-        args.model,
-        args.effort,
-        base_url=args.base_url,
-        provider_order=args.provider_order.split(",") if args.provider_order else None,
-      ),
-      system,
+      _model(args),
+      f"{REFLECT_PREAMBLE}\n\n{trial.mcp.instructions()}",
       user_text,
-      tools,
-      runner,
+      trial.tools,
+      trial.runner,
       args.max_turns,
       args.max_usd,
     )
-  finished = transcript.stop_reason in ("end_turn", "dry_run")
-  result = score(mcp, key, finished)
-  status = httpx.get(f"{mcp.base_url}/v1/status", timeout=10).json()
+    # What it stored, as it stored it: a memory changed or removed later in the
+    # same session is rare and is visible in the transcript.
+    memories = [
+      {k: v for k, v in event.args.items() if k in ("text", "memory_type", "tags")}
+      for event in transcript.tool_events
+      if event.name == "remember" and not event.is_error and event.args.get("text")
+    ]
+  after = Learned(read_skill(trial.mcp, trial.document_id), memories)
+  return transcript, after, user_text
+
+
+def _write(
+  args: argparse.Namespace,
+  out: Path,
+  ticker: str,
+  rung: str,
+  phase: str,
+  index: int,
+  trial: Trial,
+  transcript: Transcript,
+  system: str,
+  user_text: str,
+  result: Score | None,
+  learned: Learned,
+) -> dict[str, Any]:
+  status = httpx.get(f"{trial.mcp.base_url}/v1/status", timeout=10).json()
   record = {
     "company": ticker,
     "rung": rung,
+    "phase": phase,
     "model": args.model,
     "effort": args.effort or "model default",
     "provider_order": args.provider_order,
     "base_url": args.base_url,
     "trial": index,
-    "graph_id": mcp.graph_id,
-    "framework": framework.name,
+    "graph_id": trial.mcp.graph_id,
+    "framework": trial.framework.name,
     "stack_version": status["details"]["version"],
     "checkout": _checkout(),
-    "surface": _sized(tools),
+    "surface": _sized(trial.tools),
+    "learned": {"document": learned.document, "memories": learned.memories},
     "system": system,
     "prompt": user_text,
-    "score": result.as_dict(),
+    "score": result.as_dict() if result else None,
     "transcript": transcript.as_dict(),
   }
   label = args.model.replace("/", "_").replace(":", "_")
-  (out / f"{ticker}-{rung}-{label}-{index}.json").write_text(
+  (out / f"{ticker}-{rung}-{label}-{index}-{phase}.json").write_text(
     json.dumps(record, indent=1, default=str)
   )
   cost = "n/a" if transcript.cost_usd is None else f"${transcript.cost_usd:.3f}"
+  head = f"{ticker:5} {rung} {phase:8} {index} {args.model:20}"
+  tail = (
+    f"turns={transcript.turns} calls={len(transcript.tool_events)} "
+    f"errors={transcript.tool_errors} {cost} {transcript.wall_s:.0f}s "
+    f"stop={transcript.stop_reason}"
+  )
+  if result is None:
+    print(
+      f"{head} wrote {len(learned.memories)} memories, "
+      f"document {len(learned.document or ''):,} chars  {tail}",
+      flush=True,
+    )
+    return record
   a, b = result.received, result.standardized
   print(
-    f"{ticker:6} {rung} {args.model:28} {result.outcome:10} "
-    f"A {a.held}/{a.truth_values} (+{a.not_in_truth}) "
-    f"B {'stored' if b.report_ids else 'none'} checks {b.checks_held}/{b.checks} "
-    f"left {b.left}  turns={transcript.turns} calls={len(transcript.tool_events)} "
-    f"errors={transcript.tool_errors} {cost} {transcript.wall_s:.0f}s "
-    f"stop={transcript.stop_reason}",
+    f"{head} {result.outcome:10} A {a.held}/{a.truth_values} (+{a.not_in_truth}) "
+    f"B {'stored' if b.report_ids else 'none'} checks {b.checks_held}/{b.checks}  {tail}",
     flush=True,
   )
   for period in result.periods:
@@ -192,21 +357,84 @@ def _trial(
   return record
 
 
+def _scored(
+  args: argparse.Namespace,
+  out: Path,
+  ticker: str,
+  rung: str,
+  phase: str,
+  index: int,
+  learned: Learned,
+) -> tuple[dict[str, Any], Trial]:
+  trial = _open(ticker, rung, learned, args.dry_run)
+  transcript, system, user_text = _work(args, trial, rung)
+  finished = transcript.stop_reason in ("end_turn", "dry_run")
+  result = score(trial.mcp, trial.key, finished)
+  record = _write(
+    args,
+    out,
+    ticker,
+    rung,
+    phase,
+    index,
+    trial,
+    transcript,
+    system,
+    user_text,
+    result,
+    learned,
+  )
+  return record, trial
+
+
+def _cycle(
+  args: argparse.Namespace, out: Path, ticker: str, rung: str, index: int
+) -> list[dict[str, Any]]:
+  """One pass of the loop: a pure run, the review and what the model writes
+  down from it, and the same filing again in a new graph that holds only what
+  it wrote."""
+  taught = Learned(skill_text()) if args.loop or args.skill else Learned()
+  first, trial = _scored(
+    args, out, ticker, rung, "pure" if args.loop else "run", index, taught
+  )
+  if not args.loop:
+    return [first]
+  transcript, after, user_text = _reflect(args, trial, taught)
+  second = _write(
+    args,
+    out,
+    ticker,
+    rung,
+    "reflect",
+    index,
+    trial,
+    transcript,
+    REFLECT_PREAMBLE,
+    user_text,
+    None,
+    after,
+  )
+  third, _ = _scored(args, out, ticker, rung, "again", index, after)
+  return [first, second, third]
+
+
 def _run(args: argparse.Namespace) -> None:
   rungs = args.rung.split(",")
   unknown = [r for r in rungs if r not in RUNGS]
   if unknown:
     raise SystemExit(f"unknown rung(s) {unknown}; have {list(RUNGS)}")
+  providers.MAX_TOKENS = _MAX_REPLY_TOKENS
   out = _RUNS / time.strftime("%Y%m%d-%H%M%S")
   out.mkdir(parents=True)
   records = [
-    _trial(args, ticker, rung, index, out)
+    record
     for ticker in args.company.split(",")
     for rung in rungs
     for index in range(1, args.k + 1)
+    for record in _cycle(args, out, ticker, rung, index)
   ]
   costs = [r["transcript"]["cost_usd"] or 0 for r in records]
-  print(f"\n{len(records)} trials, ${sum(costs):.2f}, records in {out}")
+  print(f"\n{len(records)} sessions, ${sum(costs):.2f}, records in {out}")
 
 
 def _tools(_args: argparse.Namespace) -> None:
@@ -234,7 +462,15 @@ def main() -> None:
   run.add_argument("--rung", default="S2", help=f"comma list of {list(RUNGS)}")
   run.add_argument("--k", type=int, default=1)
   run.add_argument("--max-turns", type=int, default=80)
-  run.add_argument("--max-usd", type=float, default=3.0, help="stop a trial past this")
+  run.add_argument(
+    "--max-usd", type=float, default=3.0, help="stop a session past this"
+  )
+  run.add_argument("--skill", action="store_true", help="preload the skill document")
+  run.add_argument(
+    "--loop",
+    action="store_true",
+    help="pure run, the review and what the model records, then the run again",
+  )
   run.add_argument("--dry-run", action="store_true", help="the job by hand, no model")
   args = parser.parse_args()
   {"tools": _tools, "run": _run}[args.command](args)

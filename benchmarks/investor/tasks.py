@@ -62,9 +62,71 @@ UPLOAD_TOOL = ToolDef(
 )
 
 
-def prompt(rung: str, key: dict[str, Any], framework: str, path: Path | None) -> str:
+_SKILL = (
+  "The fund's rules for this work are in the graph's documents, under `{title}`: "
+  "read it before writing the mapping."
+)
+
+REFLECT_PREAMBLE = """\
+You work for an investment fund, on the fund's own graph, through the tools \
+provided. A person at the fund has reviewed work you did. Nobody is available to \
+answer questions during this session. You may write memories and edit the fund's \
+documents; change nothing else: not the mapping, not a report, not the framework."""
+
+_REFLECT = (
+  "A person at the fund has reviewed the mapping you wrote for {company} into "
+  "`{framework}`, and changed it. {draft} The reviewed mapping is `{reviewed}`. "
+  "`preview-report-mapping` reads a mapping; with the received report "
+  "`{report}` it shows each line's value.\n\n"
+  "Compare the two line by line, then record what the review teaches and "
+  "nothing else:\n"
+  "- what is true of this company: one memory for each point, with `remember`, "
+  "naming the company and the framework, tagged `{tag}`;\n"
+  "- what would hold for any company: an edit to the document `{title}` "
+  "(`{document}`). Keep what is there and change or add only what the review "
+  "shows; `update-document` replaces the content, so send it whole.\n\n"
+  "Where your version and the reviewed one agree, record nothing. Reply with a "
+  "short list of what you recorded."
+)
+
+
+def prompt(
+  rung: str,
+  key: dict[str, Any],
+  framework: str,
+  path: Path | None,
+  skill_title: str | None = None,
+) -> str:
   source = _SOURCE[rung].format(**key, path=path)
-  return f"{source}\n\n{_JOB.format(framework=framework)}"
+  text = f"{source}\n\n{_JOB.format(framework=framework)}"
+  return f"{text}\n\n{_SKILL.format(title=skill_title)}" if skill_title else text
+
+
+def reflect_prompt(
+  key: dict[str, Any],
+  framework: str,
+  draft: str | None,
+  reviewed: str,
+  report: str | None,
+  tag: str,
+  title: str,
+  document: str,
+) -> str:
+  mine = (
+    f"Your version is mapping `{draft}`."
+    if draft
+    else "You did not get as far as storing a mapping."
+  )
+  return _REFLECT.format(
+    company=key["company"],
+    framework=framework,
+    draft=mine,
+    reviewed=reviewed,
+    report=report or "(none was loaded)",
+    tag=tag,
+    title=title,
+    document=document,
+  )
 
 
 def run_upload(command: str, allowed: Path) -> tuple[str, bool]:

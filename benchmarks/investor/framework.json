@@ -9,13 +9,15 @@
    "id": "Revenue",
    "label": "Revenue",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Net revenue from customers as stated at the top of the income statement, after discounts and allowances."
   },
   {
    "id": "CostOfRevenue",
    "label": "Cost of revenue",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Cost of goods and services sold as the company states it. Not adjusted for depreciation the company includes in it."
   },
   {
    "id": "GrossProfit",
@@ -37,13 +39,15 @@
    "id": "OperatingExpenses",
    "label": "Selling, distribution, administrative and research expenses",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Recurring selling, distribution, marketing, administrative and research costs. Excludes impairment, restructuring and gains or losses on disposals where the filing states their amounts, even when the company presents them inside this line: those go to other operating items."
   },
   {
    "id": "OtherOperatingItemsNet",
    "label": "Other operating items, net (income positive)",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Operating items that are not recurring costs of running the business: impairment of goodwill, intangibles and other assets, restructuring charges, gains and losses on disposals of businesses and assets, and other operating income and expense. Income positive, so a loss is negative."
   },
   {
    "id": "OperatingIncome",
@@ -69,13 +73,15 @@
    "id": "NetFinanceCost",
    "label": "Net finance cost",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Interest expense less interest income. Excludes foreign-exchange and pension items the company shows outside interest."
   },
   {
    "id": "OtherNonOperatingNet",
    "label": "Other non-operating items, net (income positive)",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Everything between operating income and income before taxes that is not interest: pension and post-retirement non-service items, foreign exchange, other income and expense. Income positive."
   },
   {
    "id": "PretaxIncome",
@@ -101,13 +107,15 @@
    "id": "IncomeTax",
    "label": "Income tax expense",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "The provision for income taxes; a benefit is negative."
   },
   {
    "id": "EquityMethodResult",
    "label": "Equity-method results",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Share of results of associates and joint ventures where the company shows it after income before taxes. Where it is shown inside operating or other income, leave this line as the company has none and do not move it."
   },
   {
    "id": "NetIncome",
@@ -133,7 +141,8 @@
    "id": "NetIncomeToNonControlling",
    "label": "Net income to non-controlling interests",
    "statement": "income",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Net income attributable to non-controlling interests, redeemable ones included."
   },
   {
    "id": "NetIncomeToParent",
@@ -155,31 +164,36 @@
    "id": "Cash",
    "label": "Cash and cash equivalents",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Cash and cash equivalents as on the balance sheet. Restricted cash shown as its own line goes to other assets."
   },
   {
    "id": "ShortTermInvestments",
    "label": "Short-term investments",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Marketable securities and deposits shown as current and not within cash equivalents."
   },
   {
    "id": "Receivables",
    "label": "Receivables",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Trade receivables, net of allowances. Other receivables shown separately go to other current assets."
   },
   {
    "id": "Inventory",
    "label": "Inventory",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Inventories as on the balance sheet."
   },
   {
    "id": "OtherCurrentAssets",
    "label": "Other current assets",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Every current asset not in the lines above, including assets held for sale and prepaid expenses."
   },
   {
    "id": "CurrentAssets",
@@ -213,25 +227,29 @@
    "id": "PropertyPlantEquipment",
    "label": "Property, plant and equipment, including leased assets",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Property, plant and equipment, net, with leased assets where the balance sheet states them on its face or within this line. Read from the face of the balance sheet: a right-of-use asset the company carries inside another line is left where the company put it and noted in the mapping, not moved from a note."
   },
   {
    "id": "Goodwill",
    "label": "Goodwill",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Goodwill as on the balance sheet."
   },
   {
    "id": "Intangibles",
    "label": "Other intangible assets",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Intangible assets other than goodwill, net."
   },
   {
    "id": "OtherNonCurrentAssets",
    "label": "Other non-current assets",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Every non-current asset not in the lines above."
   },
   {
    "id": "TotalAssets",
@@ -265,19 +283,22 @@
    "id": "ShortTermDebt",
    "label": "Short-term debt",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Borrowings due within a year: commercial paper, short-term borrowings and the current portion of long-term debt, with the current portion of lease liabilities where the face states it within these lines. Face of the balance sheet only, as for property, plant and equipment."
   },
   {
    "id": "Payables",
    "label": "Trade payables",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Trade accounts payable. Accrued expenses go to other current liabilities."
   },
   {
    "id": "OtherCurrentLiabilities",
    "label": "Other current liabilities",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Every current liability not in the lines above."
   },
   {
    "id": "CurrentLiabilities",
@@ -303,13 +324,15 @@
    "id": "LongTermDebt",
    "label": "Long-term debt, including lease liabilities",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Borrowings due after a year, with lease liabilities where the face states them within this line. Face of the balance sheet only, as for property, plant and equipment."
   },
   {
    "id": "OtherNonCurrentLiabilities",
    "label": "Other non-current liabilities",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Every non-current liability not in the lines above, including deferred taxes and pension obligations."
   },
   {
    "id": "TotalLiabilities",
@@ -335,13 +358,15 @@
    "id": "EquityToParent",
    "label": "Equity attributable to shareholders of the parent",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Total equity attributable to the shareholders of the parent."
   },
   {
    "id": "NonControllingInterests",
    "label": "Non-controlling interests",
    "statement": "balance",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Non-controlling interests, including redeemable non-controlling interests the company shows between liabilities and equity: these are counted as equity here, so total equity can exceed the company's own by that amount."
   },
   {
    "id": "TotalEquity",
@@ -363,37 +388,43 @@
    "id": "OperatingCashFlow",
    "label": "Cash flow from operations",
    "statement": "cashflow",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Net cash provided by operating activities as stated."
   },
   {
    "id": "CapitalExpenditure",
    "label": "Capital expenditure on property, plant and equipment",
    "statement": "cashflow",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Cash paid for property, plant and equipment, and for capitalized software where it is in the same line. Positive."
   },
   {
    "id": "DepreciationAmortization",
    "label": "Depreciation and amortization",
    "statement": "cashflow",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Depreciation and amortization from the cash flow statement, excluding amortization of debt costs where shown apart."
   },
   {
    "id": "InterestPaid",
    "label": "Interest paid",
    "statement": "cashflow",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Cash paid for interest, from the cash flow statement or its supplemental disclosure. Where the filing does not state it, the line is stated elsewhere, not zero."
   },
   {
    "id": "DividendsPaid",
    "label": "Dividends paid to shareholders of the parent",
    "statement": "cashflow",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Cash dividends paid to shareholders of the parent. Positive."
   },
   {
    "id": "ShareRepurchases",
    "label": "Share repurchases",
    "statement": "cashflow",
-   "kind": "line"
+   "kind": "line",
+   "definition": "Cash paid to repurchase the company's own shares. Positive."
   },
   {
    "id": "EBITDA",
