@@ -301,3 +301,14 @@ def read_skill(mcp: McpClient, document_id: str) -> str:
 def load_memories(mcp: McpClient, memories: list[dict[str, Any]]) -> None:
   for memory in memories:
     mcp.read("remember", memory)
+
+
+def delete_graph(mcp: McpClient) -> str:
+  """Delete a trial's graph with the product's own operation, so the stack's
+  room for graphs is not used up. Returns what the stack answered."""
+  done = mcp.api(
+    "POST",
+    f"/v1/graphs/{mcp.graph_id}/operations/delete-graph",
+    json={"confirm": mcp.graph_id},
+  )
+  return f"{done.status_code} {done.text[:200]}"

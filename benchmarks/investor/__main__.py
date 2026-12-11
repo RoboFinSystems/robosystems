@@ -20,6 +20,7 @@ from .fixture import (
   FRAMEWORK_TAG,
   SKILL_TITLE,
   Framework,
+  delete_graph,
   holon_file,
   load_framework,
   load_key,
@@ -407,6 +408,16 @@ def _scored(
   return record, trial
 
 
+def _close(args: argparse.Namespace, trial: Trial) -> None:
+  """A finished trial's graph is deleted unless it is asked for: a local stack
+  has room for about fifty graphs in all."""
+  if args.keep_graphs:
+    return
+  answer = delete_graph(trial.mcp)
+  if not answer.startswith("2"):
+    print(f"    graph {trial.mcp.graph_id} not deleted: {answer}", flush=True)
+
+
 def _cycle(
   args: argparse.Namespace, out: Path, ticker: str, rung: str, index: int
 ) -> list[dict[str, Any]]:
@@ -418,6 +429,7 @@ def _cycle(
     args, out, ticker, rung, "pure" if args.loop else "run", index, taught
   )
   if not args.loop:
+    _close(args, trial)
     return [first]
   # The graph keeps what the model chose to remember while it worked.
   events = first["transcript"]["tool_events"]
@@ -442,7 +454,9 @@ def _cycle(
     None,
     after,
   )
-  third, _ = _scored(args, out, ticker, rung, "again", index, after)
+  _close(args, trial)
+  third, again = _scored(args, out, ticker, rung, "again", index, after)
+  _close(args, again)
   return [first, second, third]
 
 
@@ -498,6 +512,9 @@ def main() -> None:
     "--loop",
     action="store_true",
     help="pure run, the review and what the model records, then the run again",
+  )
+  run.add_argument(
+    "--keep-graphs", action="store_true", help="leave each trial's graph to open later"
   )
   run.add_argument("--dry-run", action="store_true", help="the job by hand, no model")
   args = parser.parse_args()
