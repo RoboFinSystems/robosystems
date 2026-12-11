@@ -24,6 +24,8 @@ Uploading, querying, ingesting and syncing use no credits.
 
 A **subgraph** is a graph of your own beside the main one, and the one place on the platform where you, or the AI client working for you, write a graph directly. A main graph is rebuilt from its source, your books or the files in its data lake, so nothing is written to it by hand. A subgraph has no source behind it. You decide what tables it has and what goes in them, and it stays as you left it.
 
+A new subgraph starts one of three ways: with the parent graph's tables, either without rows or holding a copy of the parent's data; with a small set of knowledge tables (concepts, observations and sessions) for what an AI client works out; or with no tables at all, ready for a model of your own. Whichever way it starts, you can add tables later.
+
 It has its own data, runs on the parent's instance, and shares the parent's permissions and credits. Each tier allows a set number. See [Graphs, tiers and credits](graphs-tiers-and-credits.md).
 
 ### What people put in one
