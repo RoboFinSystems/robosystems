@@ -34,9 +34,9 @@ def fork_refusal(subgraph_type: str | None, fork_parent: bool) -> str | None:
   """Why this type cannot be forked from its parent; None when it can."""
   if fork_parent and subgraph_type in OWN_SCHEMA_SUBGRAPH_TYPES:
     return (
-      f"fork_parent copies the parent's rows into the parent's tables, which a "
-      f"'{subgraph_type}' subgraph does not have. Fork a 'static' subgraph, or "
-      f"create the '{subgraph_type}' subgraph without fork_parent."
+      f"fork_parent copies the parent's rows into the parent's tables, and a "
+      f"subgraph of type '{subgraph_type}' starts without them. Fork a 'static' "
+      f"subgraph, or create this one without fork_parent."
     )
   return None
 
