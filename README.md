@@ -26,7 +26,7 @@ What every graph gets, whichever kind it is:
 - **MCP on every graph**: the graph's URL is an MCP server, with OAuth or an API key
 - **AI Operators**: model-driven executors over the same MCP tools (analyst, author, mapping), run in the background with progress streamed back
 - **Documents and search**: upload, index and search with full-text and semantic search
-- **Subgraphs**: isolated workspaces beside a graph for agent scratch data, development and teams
+- **Subgraphs**: a graph of its own beside the main one that you or your AI client write to directly: a copy of the main graph to work on, or tables you define yourself
 - **Credits for AI only**: Operator calls consume credits by token usage; MCP calls and database operations are free
 - **A web app**: graph management, the query console, schema explorer and billing, in [`robosystems-app`](https://github.com/RoboFinSystems/robosystems-app)
 

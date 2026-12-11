@@ -298,7 +298,7 @@ RoboSystems is built on **LadybugDB**, a high-performance embedded graph databas
 
 **Enterprise Features:**
 - **Multi-Tenant Isolation**: Separate databases per customer with memory and storage isolation
-- **Subgraph Support**: Isolated workspaces within a parent graph for AI memory, testing, and team collaboration (see [Subgraphs](#subgraphs-workspaces))
+- **Subgraph Support**: Writable graphs of their own beside a parent graph, for a copy to work on, a model you define, or agent-built knowledge (see [Subgraphs](#subgraphs-workspaces))
 - **Automated Backups**: Nightly dumps of every customer graph and subgraph to S3, plus on-demand `create-backup`, with retention set per tier
 - **Capacity**: One graph per writer instance; a new graph is placed on a free instance and allocation fails fast when none is free, since writer capacity is added deliberately rather than on demand. Shared-repository read replicas scale with load
 
@@ -410,13 +410,13 @@ infrastructure:
 
 ### Subgraphs (Workspaces)
 
-Subgraphs provide isolated database environments within a parent graph, available on all tiers:
+A subgraph is a graph of its own beside a parent graph: a separate database on the parent's instance, with its own tables and rows, writable over Cypher. Available on all tiers:
 
 **Use Cases:**
-- **AI Memory**: Persistent agent memory with built-in Concept/Observation/Session schema that compounds across sessions
-- **Data Workspaces**: Fork parent data, build mappings or transformations, then publish back
-- **Development & Testing**: Experiment with schema changes or pipelines without affecting production
-- **Team Collaboration**: Give teams isolated workspaces that share the parent's infrastructure
+- **A copy to work on**: Fork the parent's data, then restructure it, test a query or rework figures without touching the main graph
+- **A model of your own**: Start with no tables and define the node and relationship tables yourself
+- **Agent-built knowledge**: A graph an agent writes as it works, on the built-in Concept/Observation/Session tables or on tables it defines (semantic memory itself stays on the parent graph)
+- **Bulk data from elsewhere**: Parquet files loaded straight into the subgraph's tables
 
 **Subgraph Types** (`subgraph_type` on `create-subgraph`):
 - **`static`** (default): inherits the parent's base schema and schema extensions
@@ -701,7 +701,7 @@ The models split across two databases with independent migration histories:
 - **Primary Backend**: LadybugDB embedded graph database with columnar storage
 - **Multi-Tenant**: Separate database per entity (`kg12345abc`) with memory/storage isolation
 - **Shared Repositories**: Public datasets (SEC) served by dedicated read-only replica fleet
-- **Subgraphs**: Isolated workspaces for teams, AI memory, and environments (see [Subgraphs](#subgraphs-workspaces))
+- **Subgraphs**: Writable graphs beside a parent, for a copy to work on, a model you define, or agent-built knowledge (see [Subgraphs](#subgraphs-workspaces))
 - **Cypher Queries**: Full Cypher query language support for graph traversal and analytics
 
 ### DuckDB

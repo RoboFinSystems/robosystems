@@ -288,7 +288,7 @@ Most extension writes are generated from the `OperationSpec`s that back `/extens
 
 #### Subgraphs
 
-A tenant subgraph has no extensions OLTP schema, no connections and no materialization, so it serves a fixed profile — schema and Cypher in both directions, plus the way back out: `get-graph-info`, `get-graph-schema`, `get-example-queries`, `read-graph-cypher`, `write-graph-cypher`, `create-subgraph-node-table`, `create-subgraph-relationship-table`, `alter-subgraph-table`, `drop-subgraph-table`, `create-subgraph-import`, `run-subgraph-import`, and `list-subgraphs`. Any other tool is withheld from `tools/list` and refused on call, memory included, since a subgraph has no memory store of its own. A subgraph of a shared repository follows the repository's catalog instead.
+A tenant subgraph has no extensions OLTP schema, no connections and no materialization, so it serves a fixed profile — schema and Cypher in both directions, plus the way back out: `get-graph-info`, `get-graph-schema`, `get-example-queries` (only where the subgraph started with a ledger graph's tables), `read-graph-cypher`, `write-graph-cypher`, `create-subgraph-node-table`, `create-subgraph-relationship-table`, `alter-subgraph-table`, `drop-subgraph-table`, `create-subgraph-import`, `run-subgraph-import`, and `list-subgraphs`. Any other tool is withheld from `tools/list` and refused on call, memory included, since a subgraph has no memory store of its own. A subgraph of a shared repository follows the repository's catalog instead.
 
 #### One connection for every graph
 

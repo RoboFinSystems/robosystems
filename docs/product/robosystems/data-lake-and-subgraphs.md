@@ -48,7 +48,7 @@ A subgraph is a graph and nothing more. The ledger and close tools, documents an
 
 ### In the app
 
-Open **Subgraphs** to list them and create one. A subgraph created here starts empty. Each one has **Connect**, which opens the **MCP** page with that subgraph's own address, so you can connect an AI client to it the same way you connect the parent. You can also back up or delete a subgraph from its row.
+Open **Subgraphs** to list them and create one. A subgraph created here starts with the parent graph's tables and no rows. Each one has **Connect**, which opens the **MCP** page with that subgraph's own address, so you can connect an AI client to it the same way you connect the parent. You can also back up or delete a subgraph from its row.
 
 Developers who create subgraphs as they work can skip the separate connection: the every-graph address, `https://api.robosystems.ai/v1/mcp/graphs`, reaches a new subgraph on the next call, so a client can create one, define its tables and fill it in a single conversation. See [For developers](connect-an-mcp-client.md#for-developers).
 
