@@ -332,7 +332,7 @@ The resulting subgraph ID is `kg1234567890abcdef_dev`. Two further optional fiel
 
 `fork_parent: true` needs the parent's tables to copy into, so it works with `static` only. With `knowledge` or `empty` the request is refused with a 400.
 
-The schema, extensions included, follows `subgraph_type` alone. The request model also carries a `schema_extensions` field, but create-subgraph does not read it, so do not rely on it to choose a subgraph's extensions.
+The schema, extensions included, follows `subgraph_type` alone.
 
 ### List Subgraphs
 

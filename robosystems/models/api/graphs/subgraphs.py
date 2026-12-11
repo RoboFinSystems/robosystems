@@ -45,18 +45,12 @@ class CreateSubgraphRequest(BaseModel):
     examples=["Development environment for testing new features"],
   )
 
-  schema_extensions: list[str] = Field(
-    default_factory=list,
-    description="Schema extensions to include (inherits from parent by default)",
-    examples=[["roboledger", "roboinvestor"]],
-  )
-
   subgraph_type: SubgraphType = Field(
     default=SubgraphType.STATIC,
     description=(
-      "Type of subgraph: 'static' (parent's base + extensions), "
-      "'knowledge' (knowledge-only schema), or 'empty' (bare database, "
-      "no schema)."
+      "Which tables the subgraph starts with: 'static' (the parent's base "
+      "schema and extensions), 'knowledge' (the knowledge schema only), or "
+      "'empty' (no tables; define your own)."
     ),
   )
 
