@@ -985,6 +985,28 @@ class TestSetWritePolicyExecute:
     }
 
   @pytest.mark.asyncio
+  async def test_a_validation_error_is_not_a_refusal(self) -> None:
+    from pydantic import BaseModel, ValidationError
+
+    class _Model(BaseModel):
+      amount: int
+
+    try:
+      _Model(amount="secret-input")  # type: ignore[arg-type]
+    except ValidationError as error:
+      validation_error = error
+
+    with patch(
+      f"{CONN_MODULE}.ConnectionService.set_write_policy",
+      new=AsyncMock(side_effect=validation_error),
+    ):
+      result = await SetWritePolicyTool(_client()).execute(
+        {"connection_id": "conn_1", "write_policy": "shadow"}
+      )
+    assert result["error"] == "command_failed"
+    assert "secret-input" not in result["message"]
+
+  @pytest.mark.asyncio
   async def test_an_unexpected_failure_answers_with_a_fixed_message(self) -> None:
     with patch(
       f"{CONN_MODULE}.ConnectionService.set_write_policy",

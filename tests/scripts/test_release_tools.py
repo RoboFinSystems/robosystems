@@ -696,6 +696,14 @@ class TestBootAdminKey:
     assert "KEEP=1" in Path(env).read_text()
     assert key not in result.stdout
 
+  def test_a_commented_environment_line_and_a_bare_local_file(self, tmp_path: Path):
+    env, local = self._files(
+      tmp_path, "ENVIRONMENT=selfhost # the office box\n" + self.EXAMPLE, "OTHER=1\n"
+    )
+    assert run("boot.sh", env, local, cwd=tmp_path).returncode == 0
+    assert len(self._key(env)) == 64
+    assert self._key(local) == self._key(env)
+
   def test_development_keeps_the_example_key(self, tmp_path: Path):
     env, local = self._files(tmp_path, "ENVIRONMENT=dev\n" + self.EXAMPLE)
     assert run("boot.sh", env, local, cwd=tmp_path).returncode == 0

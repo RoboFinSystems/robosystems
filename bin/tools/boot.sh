@@ -56,14 +56,22 @@ data_dirs() {
 # key the operator set is never touched.
 selfhost_admin_key() {
   local ENVIRONMENT_VALUE NEW_KEY
-  ENVIRONMENT_VALUE=$(grep -E '^ENVIRONMENT=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | tr -d "\"' " | tr '[:upper:]' '[:lower:]' || true)
+  ENVIRONMENT_VALUE=$(grep -E '^ENVIRONMENT=' "$ENV_FILE" | tail -n 1 | cut -d= -f2- | cut -d'#' -f1 | tr -d "\"' " | tr '[:upper:]' '[:lower:]' || true)
   [ "$ENVIRONMENT_VALUE" = "selfhost" ] || return 0
   grep -qx "ADMIN_API_KEY=$EXAMPLE_ADMIN_KEY" "$ENV_FILE" || return 0
 
+  if ! command -v openssl >/dev/null 2>&1; then
+    echo "openssl is required to generate ADMIN_API_KEY for a selfhost stack" >&2
+    exit 1
+  fi
   NEW_KEY=$(openssl rand -hex 32)
   set_admin_key "$ENV_FILE" "$NEW_KEY"
-  if [ -f "$LOCAL_ENV_FILE" ] && grep -q '^ADMIN_API_KEY=' "$LOCAL_ENV_FILE"; then
-    set_admin_key "$LOCAL_ENV_FILE" "$NEW_KEY"
+  if [ -f "$LOCAL_ENV_FILE" ]; then
+    if grep -q '^ADMIN_API_KEY=' "$LOCAL_ENV_FILE"; then
+      set_admin_key "$LOCAL_ENV_FILE" "$NEW_KEY"
+    else
+      echo "ADMIN_API_KEY=$NEW_KEY" >>"$LOCAL_ENV_FILE"
+    fi
   fi
   echo "Generated ADMIN_API_KEY in $ENV_FILE: the example's key is public."
 }

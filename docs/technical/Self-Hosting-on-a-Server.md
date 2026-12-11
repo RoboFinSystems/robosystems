@@ -34,7 +34,10 @@ Give the API a hostname on your network's DNS, an A record to the server's addre
 ```
 api.example.internal {
 	tls /etc/caddy/certs/api.pem /etc/caddy/certs/api-key.pem
-	@admin path /admin /admin/*
+	@admin {
+		path /admin /admin/*
+		not path /admin/v1/webhooks/*
+	}
 	respond @admin 403
 	reverse_proxy 127.0.0.1:8000 {
 		flush_interval -1
@@ -42,7 +45,7 @@ api.example.internal {
 }
 ```
 
-`flush_interval -1` passes the API's server-sent event streams through unbuffered, which the operation and operator endpoints use. The `@admin` lines keep the admin API off the network name: it is for the operator, on the server itself (`http://127.0.0.1:8000/admin/...`), and the hosted platform's load balancer refuses the same paths.
+`flush_interval -1` passes the API's server-sent event streams through unbuffered, which the operation and operator endpoints use. The `@admin` lines keep the admin API off the network name: it is for the operator, on the server itself (`http://127.0.0.1:8000/admin/...`). The webhook paths under it stay open, since payment and connection providers post to them. The hosted platform's load balancer draws the same line.
 
 Tell the API its own address in `.env`:
 
