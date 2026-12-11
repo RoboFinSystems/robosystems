@@ -12,7 +12,7 @@ The same compose stack as Local Development, on a server, running the published 
 
 **A release that changes the graph engine's storage format.** Now and then a release moves to a graph-engine version that writes a new on-disk format and cannot open the old one. Such a release sets a new `graph-storage-format` in its `pyproject.toml`, and `just upgrade-to` refuses to move to it plainly, because the graphs on disk would become unreadable. `just upgrade-to <tag> --migrate-engine` carries them across. It stops the API, the worker and the Dagster daemon so that nothing writes a graph, exports every graph to Parquet on the old engine, moves the image, and imports them on the new one, checking each graph's counts against the export. Then it starts the stack. Back up `./data` and the database volumes first. Export and import time grows with the size of the graphs; the writes stay paused for all of it. The old databases are kept beside the new ones until `just engine-migration cleanup` deletes them; until then, `just upgrade-to <previous-tag> --migrate-engine` puts them back. If an import fails, the old databases are put back and the same command names both ways on, retry or back. `just engine-migration status` shows where a migration stands. The check runs in the installed release's copy of the command, so a stack has to be on a release that carries it before it can protect a move: a release that changes the format says in its notes which release to upgrade to first.
 
-**The environment.** Set `ENVIRONMENT=selfhost` in `.env`. It runs the same services as `dev` and holds them to the posture of a deployment rather than a developer's laptop: session cookies are marked secure, responses carry HSTS, the GraphQL IDE is off, query errors are not echoed back, and the API refuses to start on a configuration it would only warn about in development. That last part asks for two secrets of your own: a `JWT_SECRET_KEY` that is not the example's placeholder (`openssl rand -hex 32`), and a `CONNECTION_CREDENTIALS_KEY`, which encrypts the tokens of connected accounts (`just generate-key` prints one). A stack that already ran as `dev` encrypted those tokens with a key derived from its JWT secret; pin that same key before switching, or every connection has to be made again:
+**The environment.** Set `ENVIRONMENT=selfhost` in `.env`. It runs the same services as `dev` and holds them to the posture of a deployment rather than a developer's laptop: session cookies are marked secure, responses carry HSTS, the GraphQL IDE is off, query errors are not echoed back, and the API refuses to start on a configuration it would only warn about in development. That last part asks for two secrets of your own: a `JWT_SECRET_KEY` that is not the example's placeholder (`openssl rand -hex 32`), and a `CONNECTION_CREDENTIALS_KEY`, which encrypts the tokens of connected accounts (`just generate-key` prints one). The admin API's key needs nothing from you: `just start` replaces the example's `ADMIN_API_KEY` with a generated one in `.env` and `.env.local` the first time it runs as `selfhost`, and leaves a key you set alone. A stack that already ran as `dev` encrypted those tokens with a key derived from its JWT secret; pin that same key before switching, or every connection has to be made again:
 
 ```bash
 printf '%s_connection_encryption' "$(grep -E '^JWT_SECRET_KEY=' .env | cut -d= -f2-)" \
@@ -34,13 +34,15 @@ Give the API a hostname on your network's DNS, an A record to the server's addre
 ```
 api.example.internal {
 	tls /etc/caddy/certs/api.pem /etc/caddy/certs/api-key.pem
+	@admin path /admin /admin/*
+	respond @admin 403
 	reverse_proxy 127.0.0.1:8000 {
 		flush_interval -1
 	}
 }
 ```
 
-`flush_interval -1` passes the API's server-sent event streams through unbuffered, which the operation and operator endpoints use.
+`flush_interval -1` passes the API's server-sent event streams through unbuffered, which the operation and operator endpoints use. The `@admin` lines keep the admin API off the network name: it is for the operator, on the server itself (`http://127.0.0.1:8000/admin/...`), and the hosted platform's load balancer refuses the same paths.
 
 Tell the API its own address in `.env`:
 
