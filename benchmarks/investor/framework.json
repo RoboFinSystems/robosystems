@@ -74,14 +74,14 @@
    "label": "Net finance cost",
    "statement": "income",
    "kind": "line",
-   "definition": "Interest expense less interest income. Excludes foreign-exchange and pension items the company shows outside interest."
+   "definition": "Interest expense as stated on the face of the income statement. Interest income the company reports inside another face line stays in that line; it is not netted here from a note."
   },
   {
    "id": "OtherNonOperatingNet",
    "label": "Other non-operating items, net (income positive)",
    "statement": "income",
    "kind": "line",
-   "definition": "Everything between operating income and income before taxes that is not interest: pension and post-retirement non-service items, foreign exchange, other income and expense. Income positive."
+   "definition": "Everything between operating income and income before taxes that is not interest expense: pension and post-retirement non-service items, foreign exchange, interest income where the company includes it here, other income and expense. Income positive."
   },
   {
    "id": "PretaxIncome",
