@@ -209,9 +209,9 @@ def _work(
 
 def _review(trial: Trial) -> tuple[str | None, str | None, str | None]:
   """The person's step, done by the harness: the reviewed mapping is stored in
-  the trial's graph and marked reviewed. Returns the model's own mapping, the
-  reviewed one and the received report, by id; no reviewed mapping when the
-  model never created the company."""
+  the trial's graph and marked reviewed. Returns the model's own rules as
+  text, and the reviewed mapping and the received report by id; no reviewed
+  mapping when the model never created the company."""
   mcp = trial.mcp
   mappings = mcp.graphql(
     "{ reportMappings { mappings { mappingId entityId version } } }"
@@ -226,6 +226,20 @@ def _review(trial: Trial) -> tuple[str | None, str | None, str | None]:
     f'{{ reports(entityId: "{entity_id}") {{ reports {{ id sourceReportId }} }} }}'
   )["reports"]["reports"]
   received = next((r["id"] for r in reports if not r["sourceReportId"]), None)
+  # Setting a mapping again replaces the version before it, which can no
+  # longer be read: the model's own rules are taken now, to show it later.
+  rules = None
+  if draft:
+    rules = mcp.graphql(
+      f'{{ reportMapping(mappingId: "{draft["mappingId"]}") {{ rules {{ target kind '
+      "terms { element weight } absent note remainder { reported of } } "
+      "ties { target reported { element weight } } } }"
+    )["reportMapping"]
+    rules["rules"] = [
+      {k: v for k, v in rule.items() if k != "kind" and v}
+      for rule in rules["rules"]
+      if rule["kind"] == "line"
+    ]
   reviewed = _reviewed_mapping(trial, entity_id, "the fund's analyst")
   mcp.read(
     "review-report-mapping",
@@ -235,7 +249,17 @@ def _review(trial: Trial) -> tuple[str | None, str | None, str | None]:
       "note": "Reviewed against the filing; this version stands.",
     },
   )
-  return (draft["mappingId"] if draft else None), reviewed, received
+  return (json.dumps(rules) if rules else None), reviewed, received
+
+
+def _remembered(transcript: Transcript) -> list[dict[str, Any]]:
+  """What a session stored, as it stored it: a memory changed or removed later
+  in the same session is rare and is visible in the transcript."""
+  return [
+    {k: v for k, v in event.args.items() if k in ("text", "memory_type", "tags")}
+    for event in transcript.tool_events
+    if event.name == "remember" and not event.is_error and event.args.get("text")
+  ]
 
 
 def _reflect(
@@ -275,14 +299,10 @@ def _reflect(
       args.max_turns,
       args.max_usd,
     )
-    # What it stored, as it stored it: a memory changed or removed later in the
-    # same session is rare and is visible in the transcript.
-    memories = [
-      {k: v for k, v in event.args.items() if k in ("text", "memory_type", "tags")}
-      for event in transcript.tool_events
-      if event.name == "remember" and not event.is_error and event.args.get("text")
-    ]
-  after = Learned(read_skill(trial.mcp, trial.document_id), memories)
+    memories = _remembered(transcript)
+  after = Learned(
+    read_skill(trial.mcp, trial.document_id), [*learned.memories, *memories]
+  )
   return transcript, after, user_text
 
 
@@ -399,6 +419,14 @@ def _cycle(
   )
   if not args.loop:
     return [first]
+  # The graph keeps what the model chose to remember while it worked.
+  events = first["transcript"]["tool_events"]
+  kept = [
+    {k: v for k, v in e["args"].items() if k in ("text", "memory_type", "tags")}
+    for e in events
+    if e["name"] == "remember" and not e["is_error"] and e["args"].get("text")
+  ]
+  taught = Learned(taught.document, kept)
   transcript, after, user_text = _reflect(args, trial, taught)
   second = _write(
     args,

@@ -75,9 +75,9 @@ documents; change nothing else: not the mapping, not a report, not the framework
 
 _REFLECT = (
   "A person at the fund has reviewed the mapping you wrote for {company} into "
-  "`{framework}`, and changed it. {draft} The reviewed mapping is `{reviewed}`. "
-  "`preview-report-mapping` reads a mapping; with the received report "
-  "`{report}` it shows each line's value.\n\n"
+  "`{framework}`, and it now stands in place of yours. The reviewed mapping is "
+  "`{reviewed}`; `preview-report-mapping` reads it, and with the received report "
+  "`{report}` it shows each line's value. {draft}\n\n"
   "Compare the two line by line, then record what the review teaches and "
   "nothing else:\n"
   "- what is true of this company: one memory for each point, with `remember`, "
@@ -113,7 +113,7 @@ def reflect_prompt(
   document: str,
 ) -> str:
   mine = (
-    f"Your version is mapping `{draft}`."
+    f"Your own version can no longer be read from the graph; its rules were:\n\n{draft}"
     if draft
     else "You did not get as far as storing a mapping."
   )
