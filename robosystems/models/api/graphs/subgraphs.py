@@ -68,7 +68,11 @@ class CreateSubgraphRequest(BaseModel):
 
   fork_parent: bool = Field(
     default=False,
-    description="If true, copy all data from parent graph to create a 'fork'",
+    description=(
+      "If true, copy all data from parent graph to create a 'fork'. Only a "
+      "'static' subgraph can be forked: 'knowledge' and 'empty' start without "
+      "the parent's tables, and the request is refused."
+    ),
   )
 
   @field_validator("name")

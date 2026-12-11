@@ -107,8 +107,32 @@ class TestCreateSubgraphDefinition:
     assert "name" in defn["inputSchema"]["required"]
     assert defn["inputSchema"]["additionalProperties"] is False
 
+  def test_every_schema_start_is_offered(self) -> None:
+    defn = CreateSubgraphTool(_client()).get_tool_definition()
+    assert defn["inputSchema"]["properties"]["subgraph_type"]["enum"] == [
+      "static",
+      "knowledge",
+      "empty",
+    ]
+
 
 class TestCreateSubgraphExecute:
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize("subgraph_type", ["knowledge", "empty"])
+  async def test_fork_refused_without_the_parents_tables(
+    self, subgraph_type: str
+  ) -> None:
+    with patch(
+      "robosystems.operations.graph.subgraph_service.SubgraphService"
+    ) as mock_svc_class:
+      result = await CreateSubgraphTool(_client()).execute(
+        {"name": "dev", "fork_parent": True, "subgraph_type": subgraph_type}
+      )
+
+    assert result["error"] == "fork_requires_static"
+    assert subgraph_type in result["message"]
+    mock_svc_class.assert_not_called()
+
   @pytest.mark.asyncio
   @pytest.mark.parametrize("bad_name", ["dev-test", "a" * 21, "", "has_underscore"])
   async def test_invalid_name_rejected_pre_db(self, bad_name: str) -> None:
@@ -258,6 +282,11 @@ class TestCreateSubgraphExecute:
       mock_svc.create_subgraph.return_value = {
         "graph_id": f"{GRAPH_ID}_dev",
         "operation_id": "op_01",
+        "fork_status": {
+          "status": "success",
+          "tables_copied": ["Entity", "Element"],
+          "row_count": 42,
+        },
       }
       mock_svc_class.return_value = mock_svc
 
@@ -267,6 +296,7 @@ class TestCreateSubgraphExecute:
 
     assert result["subgraph_id"] == f"{GRAPH_ID}_dev"
     assert result["forked_from_parent"] is True
+    assert result["fork"] == {"status": "success", "row_count": 42, "tables_copied": 2}
     assert result["operation_id"] == "op_01"
     # Service was handed the parent row + auth user
     call_kwargs = mock_svc.create_subgraph.call_args.kwargs
@@ -275,6 +305,50 @@ class TestCreateSubgraphExecute:
     # No display name from this tool: the subgraph is listed under its name.
     assert "display_name" not in call_kwargs
     assert call_kwargs["description"] is None
+
+  @pytest.mark.asyncio
+  async def test_failed_fork_is_reported_not_echoed(self, mock_db: MagicMock) -> None:
+    with (
+      self._gates(MagicMock()),
+      patch(
+        "robosystems.operations.graph.subgraph_service.SubgraphService"
+      ) as mock_svc_class,
+    ):
+      mock_svc = AsyncMock()
+      mock_svc.create_subgraph.return_value = {
+        "graph_id": f"{GRAPH_ID}_dev",
+        "fork_status": {"status": "failed", "error": "copy failed", "row_count": 0},
+      }
+      mock_svc_class.return_value = mock_svc
+
+      result = await CreateSubgraphTool(_client()).execute(
+        {"name": "dev", "fork_parent": True}
+      )
+
+    assert result["subgraph_id"] == f"{GRAPH_ID}_dev"
+    assert result["forked_from_parent"] is False
+    assert result["fork"]["status"] == "failed"
+    assert result["fork"]["error"] == "copy failed"
+
+  @pytest.mark.asyncio
+  async def test_no_fork_field_when_none_was_asked(self, mock_db: MagicMock) -> None:
+    with (
+      self._gates(MagicMock()),
+      patch(
+        "robosystems.operations.graph.subgraph_service.SubgraphService"
+      ) as mock_svc_class,
+    ):
+      mock_svc = AsyncMock()
+      mock_svc.create_subgraph.return_value = {"graph_id": f"{GRAPH_ID}_dev"}
+      mock_svc_class.return_value = mock_svc
+
+      result = await CreateSubgraphTool(_client()).execute(
+        {"name": "dev", "subgraph_type": "empty"}
+      )
+
+    assert result["forked_from_parent"] is False
+    assert "fork" not in result
+    assert mock_svc.create_subgraph.call_args.kwargs["subgraph_type"] == "empty"
 
   @pytest.mark.asyncio
   async def test_description_passed_as_description(self, mock_db: MagicMock) -> None:

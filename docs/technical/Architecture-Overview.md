@@ -427,7 +427,7 @@ Subgraphs provide isolated database environments within a parent graph, availabl
 - Created on the same EC2 instance as the parent graph (no additional infrastructure cost)
 - Share the parent's credit pool and subscription limits
 - Static subgraphs inherit the parent's schema; knowledge subgraphs use the knowledge extension schema; empty subgraphs start with none
-- Optional `fork_parent` copies all parent data into the subgraph at creation
+- Optional `fork_parent` copies all parent data into the subgraph at creation (static subgraphs only: the others start without the parent's tables)
 - Schema can be dynamically extended via MCP tools (add node tables, relationship tables)
 - Fully isolated data - queries cannot cross subgraph boundaries
 

@@ -108,19 +108,25 @@ class CreateSubgraphTool:
     return {
       "name": "create-subgraph",
       "description": (
-        "Create an isolated subgraph under this parent graph — think of it "
-        "as a sandbox or workspace that inherits the schema but keeps data "
-        "separate. Use for experiments, scratch work, staging data, or "
-        "agent knowledge/scratch contexts without affecting the main graph.\n\n"
+        "Create an isolated subgraph under this parent graph: a workspace "
+        "with its own tables and rows, kept apart from the main graph. Use "
+        "for experiments, scratch work, staging data, or a knowledge graph "
+        "of your own design.\n\n"
         "**WHEN TO USE:**\n"
         "- Creating an experimentation sandbox that won't pollute the main graph\n"
         "- Staging data before promoting to the primary graph\n"
-        "- Isolating agent scratch/knowledge work in a separate namespace\n\n"
+        "- Building a graph with tables you define yourself\n\n"
         "**PARAMETERS:**\n"
         "- name: Alphanumeric only, 1-20 chars (no hyphens or underscores)\n"
-        "- fork_parent: Copy all parent data into the new subgraph\n"
-        "- subgraph_type: `static` (default) or `knowledge` (auto-includes the "
-        "knowledge schema)\n\n"
+        "- subgraph_type: which tables it starts with.\n"
+        "  - `static` (default): this graph's own tables, empty. Choose it to "
+        "work with the same shape of data as the parent.\n"
+        "  - `knowledge`: the Concept / Observation / Session tables only.\n"
+        "  - `empty`: no tables. Choose it to define your own, with the table "
+        "tools the new subgraph serves.\n"
+        "- fork_parent: Copy all parent data into the new subgraph. `static` "
+        "only: the other two types start without the parent's tables and are "
+        "refused.\n\n"
         "**RETURNS:** `subgraph_id` (format: `{parent_graph_id}_{name}`) and "
         "`connector_url`. A subgraph is a graph of its own with its own tools, "
         "not a mode of this one. A connection to this graph's URL cannot reach "
@@ -131,7 +137,10 @@ class CreateSubgraphTool:
         "OAuth connector authorizes the new URL when adding it, because an "
         "OAuth grant is bound to exactly one URL — the consent screen shows "
         "the subgraph locked in. The result's `credential` field says which "
-        "applies to this connector."
+        "applies to this connector. When `fork_parent` was asked for, `fork` "
+        "reports what the copy did (`status`, `row_count`, and `tables_copied` "
+        "as a count); a failed copy leaves the subgraph in place with its "
+        "tables empty."
       ),
       "inputSchema": {
         "type": "object",
@@ -155,7 +164,7 @@ class CreateSubgraphTool:
           },
           "subgraph_type": {
             "type": "string",
-            "enum": ["static", "knowledge"],
+            "enum": ["static", "knowledge", "empty"],
             "default": "static",
           },
         },
@@ -189,6 +198,12 @@ class CreateSubgraphTool:
         "error": "invalid_description",
         "message": "Description must be 500 characters or fewer.",
       }
+
+    from robosystems.operations.graph.subgraph_service import fork_refusal
+
+    refusal = fork_refusal(subgraph_type, fork_parent)
+    if refusal:
+      return {"error": "fork_requires_static", "message": refusal}
 
     user = _require_user(self.client)
     if user is None:
@@ -264,12 +279,16 @@ class CreateSubgraphTool:
       # A remote connector is URL-anchored, so hand back the address and the
       # credential answer.
       subgraph_id = result.get("graph_id")
-      return {
+      # What the copy did, never what was asked: a failed fork still leaves
+      # the subgraph in place.
+      fork = result.get("fork_status") if fork_parent else None
+      forked = bool(fork) and fork.get("status") != "failed"
+      response: dict[str, Any] = {
         "subgraph_id": subgraph_id,
         "name": name,
         "parent_graph_id": parent_graph_id,
         "description": description,
-        "forked_from_parent": fork_parent,
+        "forked_from_parent": forked,
         "subgraph_type": subgraph_type,
         "operation_id": result.get("operation_id"),
         "connector_url": f"{env.ROBOSYSTEMS_API_URL}/v1/graphs/{subgraph_id}/mcp",
@@ -280,6 +299,15 @@ class CreateSubgraphTool:
           "connection that serves many graphs, pass subgraph_id as `graph`."
         ),
       }
+      if fork_parent:
+        fork = fork or {"status": "failed", "error": "The copy did not run."}
+        response["fork"] = {
+          "status": fork.get("status"),
+          "row_count": fork.get("row_count", 0),
+          "tables_copied": len(fork.get("tables_copied") or []),
+          **({"error": fork["error"]} if fork.get("error") else {}),
+        }
+      return response
     finally:
       close()
 

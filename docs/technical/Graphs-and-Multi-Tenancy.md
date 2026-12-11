@@ -301,7 +301,7 @@ The inherited `schema_extensions` column is therefore best read as vestigial on 
 
 ### Create a Subgraph
 
-Subgraph creation is a graph operation and returns an `OperationEnvelope`. Both `name` and `display_name` are **required**; the rest of the body is optional. By default it creates an empty subgraph; set `fork_parent: true` to clone the parent's data.
+Subgraph creation is a graph operation and returns an `OperationEnvelope`. Both `name` and `display_name` are **required**; the rest of the body is optional. By default it creates a subgraph with the parent's tables and no rows; set `fork_parent: true` to clone the parent's data.
 
 ```bash
 curl -X POST "https://api.robosystems.ai/v1/graphs/kg1234567890abcdef/operations/create-subgraph" \
@@ -319,6 +319,8 @@ The resulting subgraph ID is `kg1234567890abcdef_dev`. Two further optional fiel
 
 - **`subgraph_type`** — `static` (the default: the parent's base schema plus the parent's extensions), `knowledge` (a knowledge-only schema), or `empty` (a bare database with no schema at all).
 - **`metadata`** — a free-form object stored with the subgraph, for your own labelling.
+
+`fork_parent: true` needs the parent's tables to copy into, so it works with `static` only. With `knowledge` or `empty` the request is refused with a 400.
 
 The schema, extensions included, follows `subgraph_type` alone. The request model also carries a `schema_extensions` field, but create-subgraph does not read it, so do not rely on it to choose a subgraph's extensions.
 

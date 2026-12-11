@@ -25,6 +25,21 @@ from ...middleware.graph.utils import (
   validate_subgraph_name,
 )
 
+# Types that start without the parent's tables. A fork copies the parent's
+# rows into tables of the same name, so neither can take one.
+OWN_SCHEMA_SUBGRAPH_TYPES = frozenset({"knowledge", "empty"})
+
+
+def fork_refusal(subgraph_type: str | None, fork_parent: bool) -> str | None:
+  """Why this type cannot be forked from its parent; None when it can."""
+  if fork_parent and subgraph_type in OWN_SCHEMA_SUBGRAPH_TYPES:
+    return (
+      f"fork_parent copies the parent's rows into the parent's tables, which a "
+      f"'{subgraph_type}' subgraph does not have. Fork a 'static' subgraph, or "
+      f"create the '{subgraph_type}' subgraph without fork_parent."
+    )
+  return None
+
 
 class SubgraphService:
   """Create, delete, and inspect subgraphs on their parent's instance."""
@@ -259,11 +274,17 @@ class SubgraphService:
     base, "empty" installs nothing, anything else inherits the parent's
     extensions on base. A failed metadata write deletes the new database; a
     failed ``fork_parent`` does not, and is reported in ``fork_status``.
+    ``fork_parent`` is refused for a type that starts without the parent's
+    tables. The row records the schema that was installed, not the parent's.
     ``display_name`` defaults to ``name``; ``description`` is kept in the
     subgraph metadata, never shown as the name.
     """
     from ...database import SessionFactory
     from ...models.core.graph import Graph
+
+    refusal = fork_refusal(subgraph_type, fork_parent)
+    if refusal:
+      raise ValueError(refusal)
 
     subgraph_id = construct_subgraph_id(parent_graph.graph_id, name)
 
@@ -324,8 +345,8 @@ class SubgraphService:
         org_id=parent_graph.org_id,
         graph_name=display_name or name,
         graph_type=parent_graph.graph_type,
-        base_schema=parent_graph.base_schema,
-        schema_extensions=parent_graph.schema_extensions or [],
+        base_schema=parent_graph.base_schema if include_base else None,
+        schema_extensions=extensions,
         graph_cluster_region=parent_graph.graph_cluster_region,
         graph_tier=parent_graph.graph_tier,
         parent_graph_id=parent_graph.graph_id,

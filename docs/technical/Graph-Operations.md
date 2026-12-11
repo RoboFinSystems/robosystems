@@ -145,7 +145,8 @@ Adds a child graph under a parent. The resulting subgraph id is `{parent_graph_i
 
 - **Body:** `name` (alphanumeric, 1–20 chars, lowercased), `display_name` (required), optional `description`, `metadata`, `subgraph_type`, and `fork_parent`.
 - **The schema follows `subgraph_type`:** `static` (the default) gets the parent's base schema plus the parent's extensions, `knowledge` a knowledge-only schema, and `empty` a bare database. The request model also carries a `schema_extensions` field, but the operation does not read it — choose the schema with `subgraph_type`.
-- **Sync/async:** Creating an empty subgraph is **synchronous**. Setting `fork_parent: true` copies the parent's data and runs **asynchronously** — the envelope comes back `pending` (over HTTP 200) with an `operationId` to follow.
+- **Sync/async:** Creating a subgraph without data is **synchronous**. Setting `fork_parent: true` copies the parent's data and runs **asynchronously** — the envelope comes back `pending` (over HTTP 200) with an `operationId` to follow.
+- **Forking is `static` only:** the copy writes the parent's rows into the parent's tables, which a `knowledge` or `empty` subgraph does not have. `fork_parent: true` with either type is refused with a 400.
 - **Requires admin on the parent graph.** A name already in use is a **409**; a parent at its tier's subgraph cap, a tier with no subgraph capacity, or a shared repository is a **403**. A suspended parent graph is a 403 too, and so is every call when the deployment sets `SUBGRAPH_CREATION_ENABLED=false`. See [Graphs and Multi-Tenancy](Graphs-and-Multi-Tenancy.md#subgraphs).
 
 ```bash

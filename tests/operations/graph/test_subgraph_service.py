@@ -1090,3 +1090,85 @@ class TestCreateSubgraphNaming:
     )
     assert subgraph.graph_name == "Capstone"
     assert subgraph.subgraph_metadata["description"] == "d"
+
+
+class TestCreateSubgraphSchemaStart:
+  """The row records the schema the subgraph was given, and only a subgraph
+  with the parent's tables can be forked."""
+
+  async def _create(self, test_db, test_user, test_org, subgraph_type):
+    from uuid import uuid4
+
+    from robosystems.models.core import Graph
+
+    parent = Graph.create(
+      graph_id=f"kg{uuid4().hex[:16]}",
+      org_id=test_org.id,
+      graph_name="Parent",
+      graph_type="entity",
+      schema_extensions=["roboledger"],
+      session=test_db,
+    )
+    service = SubgraphService()
+    create_database = AsyncMock(
+      return_value={"status": "created", "instance_id": "i-test"}
+    )
+    with (
+      patch.object(service, "create_subgraph_database", new=create_database),
+      patch(
+        "robosystems.database.get_db_session",
+        return_value=iter([_NoClose(test_db)]),
+      ),
+    ):
+      result = await service.create_subgraph(
+        parent_graph=parent,
+        user=test_user,
+        name="work",
+        subgraph_type=subgraph_type,
+      )
+    return parent, Graph.get_by_id(result["graph_id"], test_db), create_database
+
+  @pytest.mark.asyncio
+  async def test_static_records_the_parents_schema(self, test_db, test_user, test_org):
+    parent, subgraph, create_database = await self._create(
+      test_db, test_user, test_org, "static"
+    )
+    assert subgraph.schema_extensions == ["roboledger"]
+    assert subgraph.base_schema == parent.base_schema
+    assert create_database.call_args.kwargs["include_base"] is True
+
+  @pytest.mark.asyncio
+  async def test_knowledge_records_knowledge_only(self, test_db, test_user, test_org):
+    _, subgraph, create_database = await self._create(
+      test_db, test_user, test_org, "knowledge"
+    )
+    assert subgraph.schema_extensions == ["knowledge"]
+    assert subgraph.base_schema is None
+    assert create_database.call_args.kwargs["include_base"] is False
+
+  @pytest.mark.asyncio
+  async def test_empty_records_no_schema(self, test_db, test_user, test_org):
+    _, subgraph, create_database = await self._create(
+      test_db, test_user, test_org, "empty"
+    )
+    assert subgraph.schema_extensions == []
+    assert subgraph.base_schema is None
+    assert create_database.call_args.kwargs["schema_extensions"] == []
+
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize("subgraph_type", ["knowledge", "empty"])
+  async def test_fork_refused_before_anything_is_created(self, subgraph_type):
+    service = SubgraphService()
+    create_database = AsyncMock()
+    with (
+      patch.object(service, "create_subgraph_database", new=create_database),
+      pytest.raises(ValueError, match="fork_parent"),
+    ):
+      await service.create_subgraph(
+        parent_graph=Mock(),
+        user=Mock(),
+        name="work",
+        subgraph_type=subgraph_type,
+        fork_parent=True,
+      )
+    create_database.assert_not_called()
