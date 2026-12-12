@@ -373,6 +373,7 @@ async def get_current_user(
     ip_address=client_ip,
     user_agent=user_agent,
     endpoint=endpoint,
+    credential_presented=False,
   )
   raise HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -493,6 +494,7 @@ async def _resolve_user_with_graph(
     ip_address=client_ip,
     user_agent=user_agent,
     endpoint=endpoint,
+    credential_presented=False,
   )
   raise HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -583,6 +585,7 @@ async def get_account_api_key_user(
       ip_address=client_ip,
       user_agent=user_agent,
       endpoint=endpoint,
+      credential_presented=False,
     )
     raise HTTPException(
       status_code=status.HTTP_401_UNAUTHORIZED,
@@ -907,6 +910,7 @@ def _require_agnostic_oauth_principal(
         ip_address=client_ip,
         user_agent=user_agent,
         endpoint=endpoint,
+        credential_presented=False,
       )
     raise HTTPException(
       status_code=status.HTTP_401_UNAUTHORIZED,
@@ -1084,6 +1088,7 @@ async def get_current_user_sse(
     ip_address=client_ip,
     user_agent=user_agent,
     endpoint=endpoint,
+    credential_presented=False,
   )
   raise HTTPException(
     status_code=status.HTTP_401_UNAUTHORIZED,

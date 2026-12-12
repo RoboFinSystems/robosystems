@@ -15,7 +15,10 @@ from fastapi import HTTPException, Request, status
 from robosystems.middleware.auth.dependencies import (
   API_KEY_HEADER,
   _create_user_from_cache,
+  _require_agnostic_oauth_principal,
+  _resolve_user_with_graph,
   _validate_cached_user_data,
+  get_account_api_key_user,
   get_current_user,
   get_current_user_sse,
   get_current_user_with_graph,
@@ -776,6 +779,10 @@ class TestGetCurrentUser:
     assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert "Authentication required" in str(exc_info.value.detail)
     mock_audit_logger.log_auth_failure.assert_called_once()
+    assert (
+      mock_audit_logger.log_auth_failure.call_args.kwargs["credential_presented"]
+      is False
+    )
 
   @pytest.mark.asyncio
   @patch("robosystems.database.SessionFactory")
@@ -1631,3 +1638,60 @@ class TestGetCurrentUserWithGraphOrOauth:
 
     assert result == mock_user
     mock_delegate.assert_awaited_once()
+
+
+class TestNoCredentialFailuresAreNotCounted:
+  """Every path that refuses a request carrying no credential at all audits it
+  with ``credential_presented=False``, so it stays out of the AuthFailure
+  alarm."""
+
+  @staticmethod
+  def _bare_request():
+    request = Mock(spec=Request)
+    request.client.host = "192.168.1.100"
+    request.headers = {"user-agent": "TestClient/1.0"}
+    request.url.path = "/test/endpoint"
+    return request
+
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize(
+    "call",
+    [
+      pytest.param(lambda r: get_current_user(r, api_key=None), id="current_user"),
+      pytest.param(
+        lambda r: _resolve_user_with_graph(r, "kg_test", ""), id="graph_scoped"
+      ),
+      pytest.param(
+        lambda r: get_account_api_key_user(r, api_key=""), id="account_api_key"
+      ),
+      pytest.param(
+        lambda r: get_current_user_sse(r, api_key="", authorization=None, token=None),
+        id="sse",
+      ),
+    ],
+  )
+  @patch("robosystems.middleware.auth.dependencies.SecurityAuditLogger")
+  async def test_async_paths(self, mock_audit_logger, call):
+    with pytest.raises(HTTPException) as exc_info:
+      await call(self._bare_request())
+
+    assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
+    mock_audit_logger.log_auth_failure.assert_called_once()
+    kwargs = mock_audit_logger.log_auth_failure.call_args.kwargs
+    assert kwargs["credential_presented"] is False
+
+  @patch("robosystems.middleware.auth.dependencies.SecurityAuditLogger")
+  def test_agnostic_oauth_route(self, mock_audit_logger):
+    from robosystems.config import env
+
+    with (
+      patch.object(env, "MCP_OAUTH_ENABLED", True),
+      pytest.raises(HTTPException) as exc_info,
+    ):
+      _require_agnostic_oauth_principal(
+        self._bare_request(), api_key=None, token=None, product=None
+      )
+
+    assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
+    kwargs = mock_audit_logger.log_auth_failure.call_args.kwargs
+    assert kwargs["credential_presented"] is False

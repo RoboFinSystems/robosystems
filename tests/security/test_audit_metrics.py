@@ -110,6 +110,33 @@ class TestSecurityMetricMapping:
     mock_publish.assert_called_once_with(["AuthFailure"])
 
   @patch("robosystems.security.audit_logger._publish_security_metrics")
+  def test_auth_failure_with_credential_counts(self, mock_publish):
+    SecurityAuditLogger.log_auth_failure(reason="Invalid API key")
+    mock_publish.assert_called_once_with(["AuthFailure"])
+
+  @patch("robosystems.security.audit_logger._publish_security_metrics")
+  def test_auth_failure_without_credential_is_audited_not_counted(self, mock_publish):
+    with patch.object(audit_mod.logger, "warning") as mock_warning:
+      SecurityAuditLogger.log_auth_failure(
+        reason="No authentication provided",
+        endpoint="/v1/mcp",
+        credential_presented=False,
+      )
+    mock_publish.assert_called_once_with([])
+    audit_line = mock_warning.call_args.args[0]
+    assert '"event_type": "auth_failure"' in audit_line
+    assert '"credential_presented": false' in audit_line
+
+  @patch("robosystems.security.audit_logger._publish_security_metrics")
+  def test_publish_metric_false_suppresses_admin_metric_too(self, mock_publish):
+    SecurityAuditLogger.log_security_event(
+      event_type=SecurityEventType.AUTH_FAILURE,
+      details={"admin": True},
+      publish_metric=False,
+    )
+    mock_publish.assert_called_once_with([])
+
+  @patch("robosystems.security.audit_logger._publish_security_metrics")
   def test_admin_flag_ignored_for_non_auth_events(self, mock_publish):
     # A stray admin flag on an unrelated event must not synthesize FailedAdminAuth.
     SecurityAuditLogger.log_security_event(

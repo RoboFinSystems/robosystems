@@ -198,13 +198,14 @@ class SecurityAuditLogger:
     endpoint: str | None = None,
     details: dict[str, Any] | None = None,
     risk_level: str = "medium",
+    publish_metric: bool = True,
   ):
     """
     Log a security event as structured JSON, and publish its CloudWatch metric.
 
     ``risk_level`` is one of low, medium, high, critical. Setting
     ``details["admin"]`` on an auth-failure event also emits the dedicated
-    admin-surface metric.
+    admin-surface metric. ``publish_metric=False`` writes the audit line only.
     """
     environment = env.ENVIRONMENT.lower()
     audit_enabled = env.SECURITY_AUDIT_ENABLED
@@ -228,11 +229,12 @@ class SecurityAuditLogger:
     logger.warning(f"SECURITY_AUDIT: {json.dumps(audit_data)}")
 
     metric_names: list[str] = []
-    metric = _METRIC_FOR_EVENT.get(event_type)
-    if metric:
-      metric_names.append(metric)
-    if (details or {}).get("admin") and event_type in _ADMIN_FLAGGABLE_EVENTS:
-      metric_names.append(_ADMIN_AUTH_FAILURE_METRIC)
+    if publish_metric:
+      metric = _METRIC_FOR_EVENT.get(event_type)
+      if metric:
+        metric_names.append(metric)
+      if (details or {}).get("admin") and event_type in _ADMIN_FLAGGABLE_EVENTS:
+        metric_names.append(_ADMIN_AUTH_FAILURE_METRIC)
     _publish_security_metrics(metric_names)
 
   @staticmethod
@@ -291,15 +293,26 @@ class SecurityAuditLogger:
     ip_address: str | None = None,
     user_agent: str | None = None,
     endpoint: str | None = None,
+    credential_presented: bool = True,
   ):
+    """Log a failed authentication.
+
+    A request that presented no credential is audited but not counted toward
+    ``AuthFailure``: that alarm watches credentials being tried, and a client
+    that sends none is a probe, not a guess.
+    """
+    details: dict[str, Any] = {"failure_reason": reason}
+    if not credential_presented:
+      details["credential_presented"] = False
     SecurityAuditLogger.log_security_event(
       event_type=SecurityEventType.AUTH_FAILURE,
       user_id=user_id,
       ip_address=ip_address,
       user_agent=user_agent,
       endpoint=endpoint,
-      details={"failure_reason": reason},
+      details=details,
       risk_level="high",
+      publish_metric=credential_presented,
     )
 
   @staticmethod
