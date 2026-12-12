@@ -6,6 +6,7 @@ import pytest
 
 from robosystems.adapters.sec.pipeline.jobs import (
   sec_artifact_generation_job,
+  sec_current_reports_job,
   sec_download_job,
   sec_duckdb_s3_publish_job,
   sec_filing_catalog_job,
@@ -291,9 +292,19 @@ def test_the_chain_entry_jobs_retry_infrastructure_failures_only(job):
 
 
 @pytest.mark.unit
-def test_the_catalog_runs_on_demand_only():
-  """At the catalog's task size Spot refused launches and killed runs often
-  enough to use up all its retries."""
-  kwargs = sec_filing_catalog_job.tags["ecs/run_task_kwargs"]
+@pytest.mark.parametrize(
+  "job",
+  [
+    sec_download_job,
+    sec_process_job,
+    sec_filing_catalog_job,
+    sec_current_reports_job,
+  ],
+)
+def test_the_daily_chain_runs_on_demand_only(job):
+  """Spot refused launches and killed runs often enough to make the daily
+  chain late or skip a pass. Backfills ask for Spot per run (see the
+  sec_processing_sensor tests)."""
+  kwargs = job.tags["ecs/run_task_kwargs"]
   strategy = json.loads(kwargs)["capacityProviderStrategy"]
   assert [s["capacityProvider"] for s in strategy] == ["FARGATE"]

@@ -5,6 +5,7 @@ and yields one RunRequest per quarter. Dagster's QueuedRunCoordinator controls
 concurrency across quarters via DAGSTER_MAX_CONCURRENT_RUNS.
 """
 
+import json
 from unittest.mock import MagicMock, patch
 
 from dagster import RunRequest, SkipReason, build_sensor_context
@@ -94,6 +95,11 @@ class TestSecProcessingSensor:
       quarter = run_request.partition_key
       quarters_found.add(quarter)
       assert run_request.tags["quarter"] == quarter
+      # Backfills run on Spot, over the job's on-demand default.
+      strategy = json.loads(run_request.tags["ecs/run_task_kwargs"])[
+        "capacityProviderStrategy"
+      ]
+      assert strategy[0]["capacityProvider"] == "FARGATE_SPOT"
 
     assert quarters_found == {"2024-Q1", "2024-Q2", "2024-Q3"}
 

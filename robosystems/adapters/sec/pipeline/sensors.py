@@ -13,6 +13,7 @@ rest of the quarter. The 8-K capture has its own intraday schedule.
 ``sec_processing_sensor`` is the separate backfill driver.
 """
 
+import json
 import re
 from datetime import UTC, datetime, timedelta
 
@@ -44,6 +45,7 @@ from .configs import (
   SEC_PRIMARY_START_YEAR,
 )
 from .jobs import (
+  SPOT_RUN_TASK_KWARGS,
   sec_current_reports_job,
   sec_download_job,
   sec_duckdb_s3_publish_job,
@@ -197,6 +199,9 @@ def sec_processing_sensor(context: SensorEvaluationContext):
         "quarter": quarter,
         "pipeline": "sec",
         "phase": "process",
+        # Backfills are the long loads: Spot, over the job's on-demand default.
+        # A run retry copies the tag, so it stays on Spot.
+        "ecs/run_task_kwargs": json.dumps(SPOT_RUN_TASK_KWARGS),
       },
     )
 

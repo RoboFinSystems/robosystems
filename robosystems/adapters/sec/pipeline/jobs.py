@@ -43,6 +43,22 @@ from .text_index import (
 # happens on the LadybugDB instance via the Graph API, and a long
 # orchestration run should not be Spot-interrupted.
 
+# The daily chain (nightly and intraday download, process, 8-K capture) runs on
+# on-demand Fargate: its runs are short, and a Spot refusal or kill made it
+# late or skipped a pass. Spot is kept for the long loads, which the backfill
+# sensor asks for per run (sec_processing_sensor).
+ON_DEMAND_RUN_TASK_KWARGS = {
+  "capacityProviderStrategy": [
+    {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
+  ],
+}
+SPOT_RUN_TASK_KWARGS = {
+  "capacityProviderStrategy": [
+    {"capacityProvider": "FARGATE_SPOT", "weight": 9, "base": 0},
+    {"capacityProvider": "FARGATE", "weight": 1, "base": 0},
+  ],
+}
+
 # Every job that pulls from EDGAR carries this tag; the run queue admits one
 # at a time (tag_concurrency_limits in dagster.yaml / dagster_prod.yaml), so
 # two pulls never add their request rates against EDGAR's fair-access limit.
@@ -62,6 +78,7 @@ sec_download_job = define_asset_job(
     # the chain. A retry skips the ZIPs already stored (`skip_existing`).
     "dagster/max_retries": "3",
     "dagster/retry_on_asset_or_op_failure": "false",
+    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
   },
   partitions_def=sec_quarter_partitions,
 )
@@ -71,7 +88,12 @@ sec_current_reports_job = define_asset_job(
   name="sec_current_reports_capture",
   description="Fetch and publish 8-K earnings releases (items 2.02 / 7.01).",
   selection=AssetSelection.assets(sec_current_reports),
-  tags={"pipeline": "sec", "phase": "current_reports", **EDGAR_PULL_TAGS},
+  tags={
+    "pipeline": "sec",
+    "phase": "current_reports",
+    **EDGAR_PULL_TAGS,
+    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
+  },
   partitions_def=sec_quarter_partitions,
 )
 
@@ -85,8 +107,9 @@ sec_filing_documents_job = define_asset_job(
 
 
 # One batch per run; the chain sensor re-triggers while pending files remain.
-# 4 vCPU / 16 GB for embedding enrichment. Spot is safe: completed filings
-# are restored from the S3 cache on the next run.
+# 4 vCPU / 16 GB for embedding enrichment. On-demand by default for the daily
+# chain; the backfill sensor's runs override it with Spot, which is safe there:
+# completed filings are restored from the S3 cache on the next run.
 sec_process_job = define_asset_job(
   name="sec_process",
   description="Process SEC filings into parquet files.",
@@ -106,12 +129,7 @@ sec_process_job = define_asset_job(
     "ecs/cpu": "4096",
     "ecs/memory": "16384",
     "ecs/ephemeral_storage": "50",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE_SPOT", "weight": 9, "base": 0},
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 0},
-      ],
-    },
+    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
   },
 )
 
