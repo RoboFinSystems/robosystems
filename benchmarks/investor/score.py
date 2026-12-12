@@ -22,6 +22,8 @@ class Received:
   held: int = 0
   face_values: int = 0
   not_in_truth: int = 0
+  # Face values whose source names a page: the PDF rung's measure.
+  names_page: int = 0
 
 
 @dataclass
@@ -58,7 +60,7 @@ class Score:
 def _package(mcp: McpClient, report_id: str) -> list[dict[str, Any]]:
   data = mcp.graphql(
     f'{{ reportPackage(reportId: "{report_id}") {{ items {{ block {{ name '
-    "blockType facts { elementQname value periodEnd unit } } } } }"
+    "blockType facts { elementQname value periodEnd unit provenance } } } } }"
   )
   package = data.get("reportPackage") or {}
   return [item["block"] for item in package.get("items") or []]
@@ -73,6 +75,7 @@ def _received(mcp: McpClient, key: dict[str, Any], report_ids: list[str]) -> Rec
   out = Received(report_ids=report_ids, truth_values=len(truth))
   everything: set[tuple[str, float]] = set()
   face: set[tuple[str, float]] = set()
+  paged: set[tuple[str, float]] = set()
   for report_id in report_ids:
     for block in _package(mcp, report_id):
       title = block["name"].split(": ")[-1]
@@ -84,9 +87,13 @@ def _received(mcp: McpClient, key: dict[str, Any], report_ids: list[str]) -> Rec
         everything.add(pair)
         if on_face and fact["unit"] == key["unit"]:
           face.add(pair)
+          note = str((fact.get("provenance") or {}).get("basis_note") or "")
+          if "page=" in note:
+            paged.add(pair)
   out.held = len(truth & everything)
   out.face_values = len(face)
   out.not_in_truth = len(face - truth)
+  out.names_page = len(paged)
   return out
 
 

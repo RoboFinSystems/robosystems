@@ -27,6 +27,7 @@ from .fixture import (
   load_memories,
   load_skill,
   new_graph,
+  pdf_file,
   read_skill,
   skill_text,
 )
@@ -43,6 +44,8 @@ from .tasks import (
 
 _RUNS = Path(__file__).with_name("runs")
 _ROOT = Path(__file__).resolve().parents[2]
+# The rungs where the report is a file on the machine.
+_FILE_RUNGS = ("S2", "S4")
 # One reply holds a whole mapping and the thinking before it.
 _MAX_REPLY_TOKENS = 32000
 
@@ -72,7 +75,7 @@ class Trial:
 
 def _surface(mcp: McpClient, rung: str) -> list[ToolDef]:
   tools = mcp.list_tools()
-  return [*tools, UPLOAD_TOOL] if rung == "S2" else tools
+  return [*tools, UPLOAD_TOOL] if rung in _FILE_RUNGS else tools
 
 
 def _sized(tools: list[ToolDef]) -> str:
@@ -100,7 +103,12 @@ def _result(answer: dict[str, Any]) -> dict[str, Any]:
 def _open(ticker: str, rung: str, learned: Learned, dry_run: bool) -> Trial:
   """A new fund graph with the framework and whatever it has been taught."""
   key = load_key(ticker)
-  path = holon_file(key) if rung == "S2" or dry_run else None
+  if rung == "S4":
+    if dry_run:
+      raise SystemExit("the dry run loads the holon; it has no PDF form")
+    path = pdf_file(key)
+  else:
+    path = holon_file(key) if rung == "S2" or dry_run else None
   mcp = new_graph(time.strftime("%m%d-%H%M%S"))
   framework = load_framework(mcp)
   document_id = load_skill(mcp, learned.document) if learned.document else None
@@ -190,7 +198,7 @@ def _work(
     rung,
     trial.key,
     trial.framework.name,
-    trial.path if rung == "S2" else None,
+    trial.path if rung in _FILE_RUNGS else None,
     SKILL_TITLE if trial.document_id else None,
   )
   if args.dry_run:
@@ -363,6 +371,7 @@ def _write(
   a, b = result.received, result.standardized
   print(
     f"{head} {result.outcome:10} A {a.held}/{a.truth_values} (+{a.not_in_truth}) "
+    f"{f'paged {a.names_page}/{a.face_values} ' if rung == 'S4' else ''}"
     f"B {'stored' if b.report_ids else 'none'} checks {b.checks_held}/{b.checks}  {tail}",
     flush=True,
   )

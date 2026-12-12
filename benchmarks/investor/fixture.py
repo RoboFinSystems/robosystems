@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import gzip
 import json
+import shutil
+import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,6 +22,11 @@ _HERE = Path(__file__).parent
 _FIXTURES = _HERE / "runs" / "fixtures"
 _PUBLIC = "https://public.robosystems.ai"
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
+_CHROME = (
+  "google-chrome",
+  "chromium",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+)
 _STATEMENTS = {
   "income": ("Income statement", "income_statement"),
   "balance": ("Balance sheet", "balance_sheet"),
@@ -224,11 +231,79 @@ def load_framework(mcp: McpClient) -> Framework:
   return Framework(made["id"], name, prefix)
 
 
+def _filing_folder(http: httpx.Client, key: dict[str, Any]) -> str:
+  """The filing's public folder, found through the filer's catalog."""
+  catalog = http.get(f"{_PUBLIC}/companies/{key['ticker'].lower()}.json")
+  catalog.raise_for_status()
+  listing = catalog.json()
+  entry = next(
+    (f for f in listing.get("filings") or [] if f.get("accession") == key["accession"]),
+    None,
+  )
+  if entry is None:
+    raise SystemExit(f"{key['accession']} is not in {key['ticker']}'s public catalog")
+  year = str(entry["filing_date"])[:4]
+  cik = str(entry.get("cik") or listing["cik"])
+  return f"{_PUBLIC}/{year}/{cik}/{key['accession']}"
+
+
 def holon_file(key: dict[str, Any]) -> Path:
   """The filing's published holon as a local file, fetched once by accession."""
   path = _FIXTURES / f"{key['ticker'].lower()}-{key['accession']}.holon.jsonld"
   if path.is_file():
     return path
+  _FIXTURES.mkdir(parents=True, exist_ok=True)
+  with httpx.Client(timeout=180, follow_redirects=True) as http:
+    got = http.get(f"{_filing_folder(http, key)}/holon.jsonld")
+    got.raise_for_status()
+    raw = got.content
+  if raw[:2] == b"\x1f\x8b":
+    raw = gzip.decompress(raw)
+  path.write_bytes(raw)
+  return path
+
+
+def pdf_file(key: dict[str, Any]) -> Path:
+  """The filing as a PDF: its primary document as filed, printed by headless
+  Chrome (US Letter, default scale, no header or footer), made once. EDGAR
+  publishes no PDF of a 10-K, so this is the page a reader would print."""
+  path = _FIXTURES / f"{key['ticker'].lower()}-{key['accession']}.pdf"
+  if path.is_file():
+    return path
+  chrome = next((c for c in _CHROME if shutil.which(c) or Path(c).is_file()), None)
+  if chrome is None:
+    raise SystemExit("no Chrome found to print the filing to PDF")
+  page = _FIXTURES / "as-filed" / key["accession"]
+  page.mkdir(parents=True, exist_ok=True)
+  with httpx.Client(timeout=180, follow_redirects=True) as http:
+    folder = _filing_folder(http, key)
+    manifest = http.get(f"{folder}/manifest.json")
+    manifest.raise_for_status()
+    name = Path(str(manifest.json()["primary_document"])).name
+    got = http.get(f"{folder}/{name}")
+    got.raise_for_status()
+    raw = got.content
+  if raw[:2] == b"\x1f\x8b":
+    raw = gzip.decompress(raw)
+  source = page / name
+  source.write_bytes(raw)
+  subprocess.run(
+    [
+      chrome,
+      "--headless=new",
+      "--disable-gpu",
+      "--no-pdf-header-footer",
+      "--virtual-time-budget=20000",
+      f"--print-to-pdf={path}",
+      source.resolve().as_uri(),
+    ],
+    check=True,
+    capture_output=True,
+    timeout=600,
+  )
+  if not path.is_file() or path.stat().st_size == 0:
+    raise SystemExit(f"Chrome printed no PDF for {key['accession']}")
+  return path
   _FIXTURES.mkdir(parents=True, exist_ok=True)
   with httpx.Client(timeout=180, follow_redirects=True) as http:
     catalog = http.get(f"{_PUBLIC}/companies/{key['ticker'].lower()}.json")

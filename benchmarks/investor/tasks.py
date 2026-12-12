@@ -13,6 +13,7 @@ from benchmarks.ledger.mcp import ToolDef
 RUNGS = {
   "S1": "an SEC filing named by ticker, form and year",
   "S2": "the same report as a holon file on the machine",
+  "S4": "the same report as a PDF on the machine",
 }
 
 SYSTEM_PREAMBLE = """\
@@ -42,13 +43,21 @@ _SOURCE = {
     "{fiscal_year}, the period ended {period_end}, as a holon file on this machine: "
     "`{path}`."
   ),
+  "S4": (
+    "The fund has received {company}'s annual report (Form {form}) for fiscal year "
+    "{fiscal_year}, the period ended {period_end}, as a PDF on this machine: "
+    "`{path}`. What the fund needs from it is the three primary financial "
+    "statements (income, balance sheet, cash flow), every line and every year "
+    "they print, each value with the page it was read from."
+  ),
 }
 
 UPLOAD_TOOL = ToolDef(
   name="run-upload-command",
   description=(
-    "Runs, on this machine, the upload command `create-report-upload` returned "
-    "(a curl PUT of the report file to the address it signed). It stands in for "
+    "Runs, on this machine, the upload command that `create-report-upload` or "
+    "`create-document-upload` returned (a curl PUT of the file to the address it "
+    "signed). It stands in for "
     "the shell of the client a person works in. Pass the command exactly as "
     "returned. Returns the exit code and any output."
   ),
