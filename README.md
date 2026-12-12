@@ -1,10 +1,12 @@
 # RoboSystems
 
-**The open-source knowledge graph for finance.** RoboSystems is an open-source knowledge graph for your company's financial data: the ledger, the bank feeds and the systems around them, on one ontology your AI reads, every number traced to its source. Run it on our platform, or in your own cloud, with the AI inside it.
+**The open-source knowledge graph for finance.** RoboSystems is the knowledge layer for finance AI: on top of the ledger and documents you already have, with no need to replace your system of record. Your company's financial data, the ledger, the bank feeds and the systems around them, sits on one ontology your AI reads, every number traced to its source. Use it today for free, deploy it in your own cloud, and offer it to your own customers as a service.
+
+**Run it yourself, free:** [on one server](https://robosystems.ai/docs/technical/self-hosting-on-a-server) · [in your AWS account](https://robosystems.ai/docs/technical/bootstrap-guide) · [with open-weight models](https://robosystems.ai/docs/technical/self-hosted-ai-models). Or let us run it: [robosystems.ai](https://robosystems.ai).
 
 Three kinds of graph on one platform: a graph for your company (its books or its portfolio), shared repositories of public data to compare it against (today, 8,000+ SEC filers), and graphs you define yourself from your own schema, loaded from Parquet.
 
-- **Entity graph** (your company's graph): one reporting entity or group. Its books, kept on RoboLedger or read from the ledger it closes in, or its portfolio on RoboInvestor: positions and the reports portfolio companies send.
+- **Entity graph** (your company's graph): one reporting entity or group. Its books, read from the ledger it closes in or kept on RoboLedger, or its portfolio on RoboInvestor: positions and the reports portfolio companies send.
 - **Shared repository**: built by RoboSystems from public sources, kept current, and the same for every subscriber. Today: the SEC repository, to benchmark against public peers, research a company and compare filers.
 - **Generic graph** (your own graphs): your schema, Parquet in, Cypher out.
 
@@ -14,7 +16,7 @@ Your company's graph and the SEC repository share one ontology, labelled in XBRL
 
 Built by a former Workiva principal financial knowledge engineer and inactive CPA. Open source (Apache 2.0 here; MIT on the clients, the shared UI and xbrlkit): you keep the code and the data whatever happens to any vendor, including us.
 
-**Run it yourself:** [on one server](https://robosystems.ai/docs/technical/self-hosting-on-a-server) · [in your AWS account](https://robosystems.ai/docs/technical/bootstrap-guide) · [with open-weight models](https://robosystems.ai/docs/technical/self-hosted-ai-models). Or let us run it: [robosystems.ai](https://robosystems.ai).
+**Want help?** A forward-deployed engineer for finance, from [Harbinger FinLab](https://harbinger.finance): the entry scope sets up a ledger and one other source as a knowledge graph with agent workflows, and larger scopes are scoped on a call and quoted. [What a forward-deployed engineer does](https://harbinger.finance/learn/forward-deployed-engineer-for-finance).
 
 **Every tenant gets their own graph.** A dedicated graph database on its own instance, with a dedicated OLTP schema behind it, never a row-level slice of a shared table. Your schema, your taxonomies, and your calculation structures live in it as artifacts you can read, export, and take with you.
 
