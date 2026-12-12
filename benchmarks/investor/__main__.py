@@ -46,8 +46,10 @@ _RUNS = Path(__file__).with_name("runs")
 _ROOT = Path(__file__).resolve().parents[2]
 # The rungs where the report is a file on the machine.
 _FILE_RUNGS = ("S2", "S4")
-# One reply holds a whole mapping and the thinking before it.
-_MAX_REPLY_TOKENS = 32000
+# One reply holds a whole mapping, or three statements typed out as rows, and
+# the thinking before it. At 32,000 a PDF trial lost a dozen turns to replies
+# cut off mid-call.
+_MAX_REPLY_TOKENS = 64000
 
 
 @dataclass
