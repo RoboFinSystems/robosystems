@@ -531,6 +531,7 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
           WHEN e.external_source = 'quickbooks' THEN 'qb:' || e.code
           WHEN e.external_source = 'xero' THEN 'xero:' || e.code
           WHEN e.external_source = 'plaid' THEN 'plaid:' || e.code
+          WHEN e.external_source = 'netsuite' THEN 'ns:' || e.code
           WHEN e.source NOT IN ('native', 'import', 'system') THEN e.code
           ELSE 'rl:' || e.code
         END
