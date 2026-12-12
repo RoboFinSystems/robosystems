@@ -1,0 +1,16 @@
+type,event_type,event_category,event_action
+CustInvc,invoice_issued,sales,transferAllRights
+CashSale,sales_receipt_recorded,sales,transferAllRights
+VendBill,bill_received,purchase,accept
+CustPymt,payment_received,sales,transfer
+VendPymt,bill_paid,purchase,transfer
+Check,check_written,purchase,transfer
+CardChrg,credit_card_charge,purchase,transfer
+CardRfnd,credit_card_refund,purchase,transfer
+Deposit,deposit_received,treasury,transfer
+Journal,journal_entry_recorded,adjustment,modify
+InvAdjst,inventory_adjusted,adjustment,modify
+CustCred,journal_entry_recorded,sales,
+CustRfnd,journal_entry_recorded,sales,transfer
+VendCred,journal_entry_recorded,purchase,
+ExpRept,journal_entry_recorded,purchase,

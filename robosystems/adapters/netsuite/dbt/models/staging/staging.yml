@@ -1,0 +1,42 @@
+version: 2
+
+models:
+  - name: stg_ns_accounts
+    description: The NetSuite chart of accounts with its classification
+    columns:
+      - name: id
+        tests:
+          - unique
+          - not_null
+      - name: full_name
+        tests:
+          - not_null
+
+  - name: stg_ns_transactions
+    description: NetSuite transaction headers
+    columns:
+      - name: id
+        tests:
+          - unique
+          - not_null
+      - name: trandate
+        tests:
+          - not_null
+
+  - name: stg_ns_transaction_lines
+    description: Posting GL lines in base currency
+    columns:
+      - name: transaction_id
+        tests:
+          - not_null
+      - name: account
+        tests:
+          - not_null
+
+  - name: stg_ns_parties
+    description: Customers, vendors and employees
+    columns:
+      - name: id
+        tests:
+          - unique
+          - not_null

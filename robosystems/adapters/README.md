@@ -12,7 +12,7 @@ limits, endpoint access, and credit costs. The manifest is the single source of
 truth; `config/shared_repositories.py` collects manifests and exposes the query
 API used by billing, middleware, and operations.
 
-**Private adapters** (`quickbooks/`, `mercury/`, `plaid/`) integrate a per-user external
+**Private adapters** (`quickbooks/`, `netsuite/`, `mercury/`, `plaid/`) integrate a per-user external
 service. They have a client and a Dagster pipeline but no manifest, because they
 operate on individual user graphs rather than shared platform data.
 
@@ -91,6 +91,33 @@ events push back through the `execute-event-block` operation, which stamps `meta
 next CDC delta sync de-duplicates against the source. The close-review outbox
 surfaces `will_publish_to_qb` on the period-drafts read, so a user sees what
 closing a period will write to QuickBooks before committing.
+
+**NetSuite** — the general ledger of a NetSuite account, on QuickBooks' shape:
+it keeps the group parent's books and runs the same dbt-on-DuckDB ELT into the
+extensions tenant schema. Behind `CONNECTION_NETSUITE_ENABLED` (off by default).
+
+- `client/` — `NetSuiteClient` over REST and SuiteQL (`suiteql.py`: literal
+  quoting and a keyset pager). Credentials are a user's sign-in
+  (`authcode.py`: authorization code grant with PKCE on a public client, so the
+  deployment holds no client secret) or the deployment's own `NETSUITE_*`
+  secrets (`auth.py`: OAuth 2.0 client credentials or token-based auth).
+  `token_store.py` refreshes a stored grant under the credential row's lock
+  and marks the connection `needs_reauth` when NetSuite refuses it.
+- `pipeline/` — Dagster ELT, job `ns_sync`: `extract.py` (SuiteQL reads, full
+  then modified-since from a watermark of NetSuite's own `lastmodifieddate`),
+  `transform.py` (the dbt models), `load.py`, and `changes.py` (deletions and
+  zero-amount voids retract unposted rows; a posted one becomes a reconciling
+  item). It refuses non-USD subsidiaries and multi-book lines unless the
+  connection names a subsidiary or accounting book.
+- `writeback.py` — journal entry write-back when the connection's policy is
+  `qb_authoritative` (NetSuite starts `shadow`): one `journalentry` per draft
+  entry, upserted by external id `RL-<entry id>` with `replace=line`, so a
+  retry updates rather than duplicates. Accounts that require a segment,
+  class or department on every journal take per-connection field defaults
+  (`journal_fields`, `line_fields`).
+
+See [Connecting NetSuite Locally](../../docs/technical/Connecting-NetSuite-Locally.md)
+and [NetSuite Sync and Write Policy](../../docs/technical/NetSuite-Sync-and-Write-Policy.md).
 
 **Mercury** — the bank as a first-class source. A bank feed is native
 accounting: it captures every posted bank transaction into the ledger inbox of
