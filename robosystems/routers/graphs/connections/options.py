@@ -23,7 +23,7 @@ MERCURY_PARTNER_URL = "https://mercury.com/partner/robosystems"
   "/options",
   response_model=ConnectionOptionsResponse,
   summary="List Connection Options",
-  description="Returns available providers and their requirements. Only enabled providers are included (gated by feature flags). QuickBooks requires OAuth 2.0; Mercury connects over OAuth 2.0, or with a personal API token (auth_type `api_key`) on a deployment with no Mercury OAuth client that allows tokens; Plaid authorizes through Plaid Link (auth_type `link`); external connections require no auth.",
+  description="Returns available providers and their requirements. Only enabled providers are included (gated by feature flags). QuickBooks requires OAuth 2.0; NetSuite signs in over OAuth 2.0 with PKCE; Mercury connects over OAuth 2.0, or with a personal API token (auth_type `api_key`) on a deployment with no Mercury OAuth client that allows tokens; Plaid authorizes through Plaid Link (auth_type `link`); external connections require no auth.",
   operation_id="getConnectionOptions",
   responses={**RESOURCE_ERROR_RESPONSES},
 )
@@ -64,6 +64,54 @@ async def get_connection_options(
         ],
         setup_instructions="Click 'Connect' to authorize access to your QuickBooks Online entity. You'll need QuickBooks admin permissions.",
         documentation_url="https://developer.intuit.com/app/developer/qbo/docs/get-started",
+      )
+    )
+
+  # NetSuite: listed when a user can sign in, i.e. the deployment has
+  # the client id of a public-client integration record. A connection on the
+  # deployment's own NETSUITE_* credentials is created through the API alone.
+  if env.CONNECTION_NETSUITE_ENABLED and env.NETSUITE_OAUTH_CLIENT_ID:
+    providers.append(
+      ConnectionProviderInfo(
+        provider="netsuite",
+        display_name="NetSuite",
+        description="Sync accounting data from Oracle NetSuite",
+        auth_type="oauth",
+        auth_flow=(
+          "OAuth 2.0 - You'll be redirected to NetSuite to sign in, pick the "
+          "account and a role, and allow access"
+        ),
+        required_config=[],
+        optional_config=[
+          "account_id",
+          "subsidiary_id",
+          "accounting_book_id",
+          "journal_fields",
+          "line_fields",
+        ],
+        features=[
+          "trial_balance",
+          "chart_of_accounts",
+          "transactions",
+          "journal_entries",
+        ],
+        sync_frequency="On-demand",
+        data_types=[
+          "Chart of Accounts",
+          "Trial Balance",
+          "General Ledger",
+          "AR/AP",
+        ],
+        setup_instructions=(
+          "Click 'Connect' and sign in to NetSuite with a role that can run "
+          "SuiteQL through REST web services. An administrator first creates "
+          "the integration record (Authorization Code Grant, public client) "
+          "with this app's callback address."
+        ),
+        documentation_url=(
+          "https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/"
+          "section_158074210415.html"
+        ),
       )
     )
 

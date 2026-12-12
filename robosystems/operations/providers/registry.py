@@ -14,6 +14,7 @@ from ...middleware.otel.metrics import get_endpoint_metrics
 from ...models.api.graphs.connections import (
   ExternalConnectionConfig,
   MercuryConnectionConfig,
+  NetSuiteConnectionConfig,
   PlaidConnectionConfig,
   QuickBooksConnectionConfig,
 )
@@ -26,6 +27,11 @@ from .mercury_provider import (
   cleanup_mercury_connection,
   create_mercury_connection,
   sync_mercury_connection,
+)
+from .netsuite_provider import (
+  cleanup_netsuite_connection,
+  create_netsuite_connection,
+  sync_netsuite_connection,
 )
 from .plaid_provider import (
   cleanup_plaid_connection,
@@ -108,6 +114,15 @@ class ProviderRegistry:
         "config_class": PlaidConnectionConfig,
       }
 
+    # NetSuite general ledger; see netsuite_provider.py
+    if env.CONNECTION_NETSUITE_ENABLED:
+      self._providers["netsuite"] = {
+        "create": create_netsuite_connection,
+        "sync": sync_netsuite_connection,
+        "cleanup": cleanup_netsuite_connection,
+        "config_class": NetSuiteConnectionConfig,
+      }
+
   def _record_feature_flag_status(self):
     """Emit the flag state once at construction, so dashboards can tell a
     disabled provider from a broken one."""
@@ -118,6 +133,7 @@ class ProviderRegistry:
         ("external", env.CONNECTION_EXTERNAL_ENABLED),
         ("mercury", env.CONNECTION_MERCURY_ENABLED),
         ("plaid", env.CONNECTION_PLAID_ENABLED),
+        ("netsuite", env.CONNECTION_NETSUITE_ENABLED),
       ]:
         metrics.record_business_event(
           endpoint="provider_registry",
@@ -170,6 +186,11 @@ class ProviderRegistry:
         self._record_disabled_provider_request(provider_lower)
         raise ValueError(
           "Plaid provider is not enabled. Please contact support to enable this connection type."
+        )
+      elif provider_lower == "netsuite" and not env.CONNECTION_NETSUITE_ENABLED:
+        self._record_disabled_provider_request(provider_lower)
+        raise ValueError(
+          "NetSuite provider is not enabled. Please contact support to enable this connection type."
         )
       else:
         raise ValueError(f"Unknown provider type: {provider_type}")

@@ -29,6 +29,7 @@ from robosystems.models.api.graphs.connections import (
 )
 from robosystems.models.core import GraphUser, User
 from robosystems.operations.connection_service import (
+  SYNCED_LEDGER_PROVIDERS,
   ConnectionService,
   ProviderConflictError,
   SeverNotSupportedError,
@@ -126,6 +127,8 @@ async def create_connection(
       config = request.mercury_config
     elif request.provider == "plaid":
       config = request.plaid_config
+    elif request.provider == "netsuite":
+      config = request.netsuite_config
     # Validates the provider is enabled before any database work.
     provider_registry.get_provider(request.provider)
 
@@ -133,7 +136,7 @@ async def create_connection(
     # entity its accounts land on, default the group parent. QuickBooks names
     # it on the request, where the graph id is the parent's older alias.
     books_entity = getattr(config, "entity_id", None) or None
-    if request.provider == "quickbooks" and request.entity_id != graph_id:
+    if request.provider in SYNCED_LEDGER_PROVIDERS and request.entity_id != graph_id:
       books_entity = request.entity_id or None
     try:
       assert_provider_compatible(
@@ -141,7 +144,11 @@ async def create_connection(
         request.provider,
         db,
         entity_id=books_entity,
-        realm_id=getattr(config, "realm_id", None) or None,
+        # A NetSuite account id is its company, as a QuickBooks realm is.
+        realm_id=(
+          getattr(config, "realm_id", None) or getattr(config, "account_id", None)
+        )
+        or None,
         ledger_source=(
           request.external_config.source_name
           if request.external_config is not None and request.external_config.ledger

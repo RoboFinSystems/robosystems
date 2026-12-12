@@ -157,6 +157,15 @@ if env.CONNECTION_PLAID_ENABLED:
 else:
   plaid = _empty_pipeline
 
+if env.CONNECTION_NETSUITE_ENABLED:
+  from robosystems.adapters.netsuite.pipeline import (
+    get_dagster_components as ns_pipeline,
+  )
+
+  netsuite = ns_pipeline()
+else:
+  netsuite = _empty_pipeline
+
 if env.EXTENSIONS_ENABLED:
   from robosystems.dagster.jobs.extensions import (
     extensions_materialize_job as _ext_mat_job,
@@ -206,6 +215,7 @@ all_assets = [
   # Adapter: QuickBooks pipeline
   *qb["assets"],
   *mercury["assets"],
+  *netsuite["assets"],
   *plaid["assets"],
 ]
 
@@ -255,6 +265,7 @@ all_jobs = [
   # Adapter: QuickBooks pipeline
   *qb["jobs"],
   *mercury["jobs"],
+  *netsuite["jobs"],
   *plaid["jobs"],
   # Platform: Extensions materialization (OLTP → graph)
   *_extensions_jobs,
@@ -283,6 +294,7 @@ all_schedules = [
   # Adapter: QuickBooks, Mercury and Plaid pipelines
   *qb["schedules"],
   *mercury["schedules"],
+  *netsuite["schedules"],
   *plaid["schedules"],
 ]
 
@@ -308,6 +320,7 @@ all_sensors = [
   # Adapter: QuickBooks, Mercury and Plaid pipelines
   *qb["sensors"],
   *mercury["sensors"],
+  *netsuite["sensors"],
   *plaid["sensors"],
 ]
 
