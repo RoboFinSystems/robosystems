@@ -46,6 +46,10 @@ QB_ENTRY_IDS_KEY = "qb_entry_ids"
 # QB id → the last version of that JournalEntry the ledger accepted; a round
 # trip's drift is measured from it, never from the original ledger rows alone.
 ROUND_TRIP_BASELINE_KEY = "qb_round_trip_baseline"
+# The ledger an event's ids in ``qb_entry_ids`` / ``qb_external_id``
+# name, when it is not QuickBooks. NetSuite ids are bare internal ids, so
+# QuickBooks' deletion and round-trip paths must not read them as theirs.
+PUBLISHED_TO_KEY = "published_to"
 
 
 def published_entry_ids(metadata: dict[str, Any] | None) -> dict[str, str]:
