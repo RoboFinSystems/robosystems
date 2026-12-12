@@ -119,7 +119,12 @@ do not decide the outcome.
 
 Tier A matches on the amount and its period, not on the concept, so a value
 loaded at the wrong scale (a report stated in millions, loaded as printed)
-does not match. Tier C compares with one reviewed mapping: a different mapping
+does not match. A value held with the opposite sign is counted apart
+(`sign_only`, printed as `170+37±`): a cash flow line is tagged with the sign
+of its concept and printed with the sign of the page, so the same amount read
+from a page under a concept of the other direction is read right. A filing
+also tags a few values in its statement sections that the statement pages do
+not print, so a PDF trial cannot hold every face value. Tier C compares with one reviewed mapping: a different mapping
 a reviewer would also accept can move a line and score `wrong`.
 
 ## The key
@@ -157,8 +162,34 @@ just bench-investor run --model claude-sonnet-5-5 --rung S2 --loop --k 5
 just bench-investor run --model claude-haiku-5-5 --rung S4 --skill --max-usd 8
 ```
 
+### Other models
+
 An open-weight model runs through any OpenAI-compatible endpoint, as in the
-ledger benchmark (`--base-url`, `--provider-order`).
+ledger benchmark. A model id that is not a Claude one goes to OpenRouter
+(`OPENROUTER_API_KEY`), pinned with `--provider-order` to one host and
+precision with no fallback; `--base-url` points at a model server of your own
+(`LOCAL_LLM_API_KEY` if it wants one). The host that served each turn, and
+what it charged, are in the record.
+
+```bash
+just bench-investor run --model qwen/qwen4-35b-a3b --provider-order darkbloom/int4 \
+  --effort low --rung S2 --skill --max-usd 0.5
+just bench-investor run --model my-model --base-url http://127.0.0.1:18080/v1 --rung S2 --skill
+```
+
+- **Context.** A holon trial's prompt grows to about 250,000 to 290,000 tokens
+  and a PDF trial's to about 490,000, so the model and the host both need a
+  window that large. Hosts of one model differ in the window they serve.
+- **Reasoning effort.** A reasoning model can spend a whole reply thinking and
+  never make the call. `--effort low` is passed to the server as
+  `reasoning_effort`; two open-weight models that finished half their trials
+  at their default finished every one at `low`.
+- **An empty reply** (no tool call, no text) is recorded with the stop reason
+  `empty_reply` and scored `incomplete`: the host reports a normal finish for
+  it, and it is not a model saying it is done.
+- **Compare like with like:** the same host and precision for the models being
+  compared, and a low cost cap, since a looping model spends until it is
+  stopped.
 
 Each session writes a full record (prompt, tool list size, every tool call,
 token usage per turn, the score, what the graph had been taught, the stack's

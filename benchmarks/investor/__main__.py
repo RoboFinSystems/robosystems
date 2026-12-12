@@ -217,7 +217,16 @@ def _work(
     args.max_turns,
     args.max_usd,
   )
-  return transcript, system, user_text
+  return _ended(transcript), system, user_text
+
+
+def _ended(transcript: Transcript) -> Transcript:
+  """A reply with no tool call and no text is not a model saying it is done:
+  a reasoning model can stop mid-thought and the host report a normal finish.
+  It is recorded apart, and scored as cut off."""
+  if transcript.stop_reason == "end_turn" and not transcript.final_text.strip():
+    transcript.stop_reason = "empty_reply"
+  return transcript
 
 
 def _review(trial: Trial) -> tuple[str | None, str | None, str | None]:
@@ -312,7 +321,7 @@ def _reflect(
       args.max_turns,
       args.max_usd,
     )
-    memories = _remembered(transcript)
+    memories = _remembered(_ended(transcript))
   after = Learned(
     read_skill(trial.mcp, trial.document_id), [*learned.memories, *memories]
   )
@@ -374,7 +383,9 @@ def _write(
     return record
   a, b = result.received, result.standardized
   print(
-    f"{head} {result.outcome:10} A {a.held}/{a.truth_values} (+{a.not_in_truth}) "
+    f"{head} {result.outcome:10} "
+    f"A {a.held}{f'+{a.sign_only}±' if a.sign_only else ''}/{a.truth_values} "
+    f"(+{a.not_in_truth}) "
     f"{f'paged {a.names_page}/{a.face_values} ' if rung == 'S4' else ''}"
     f"B {'stored' if b.report_ids else 'none'} checks {b.checks_held}/{b.checks}  {tail}",
     flush=True,

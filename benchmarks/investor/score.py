@@ -20,7 +20,12 @@ class Received:
   report_ids: list[str] = field(default_factory=list)
   truth_values: int = 0
   held: int = 0
+  # Truth values held with the opposite sign only. A cash flow line is tagged
+  # with its concept's sign and printed with the page's; a value read from a
+  # page under a concept of the other direction is the same amount, read right.
+  sign_only: int = 0
   face_values: int = 0
+  # Face values received whose amount the filing does not state, either sign.
   not_in_truth: int = 0
   # Face values whose source names a page: the PDF rung's measure.
   names_page: int = 0
@@ -94,8 +99,11 @@ def _received(mcp: McpClient, key: dict[str, Any], report_ids: list[str]) -> Rec
           if "page=" in note:
             paged.add(pair)
   out.held = len(truth & everything)
+  out.sign_only = sum(
+    1 for end, value in truth - everything if value and (end, -value) in everything
+  )
   out.face_values = len(face)
-  out.not_in_truth = len(face - truth)
+  out.not_in_truth = sum(1 for end, value in face - truth if (end, -value) not in truth)
   out.names_page = len(paged)
   return out
 

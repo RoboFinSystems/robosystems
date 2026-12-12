@@ -262,7 +262,15 @@ class OpenAICompatProvider:
     # model's next step depends on it.
     kept = {
       key: message[key]
-      for key in ("role", "content", "tool_calls", "reasoning", "reasoning_details")
+      for key in (
+        "role",
+        "content",
+        "tool_calls",
+        "reasoning",
+        "reasoning_details",
+        # The name some model servers give the same thing.
+        "reasoning_content",
+      )
       if message.get(key) is not None
     }
     kept.setdefault("role", "assistant")
