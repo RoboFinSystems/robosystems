@@ -776,6 +776,10 @@ class TestGetCurrentUser:
     assert exc_info.value.status_code == status.HTTP_401_UNAUTHORIZED
     assert "Authentication required" in str(exc_info.value.detail)
     mock_audit_logger.log_auth_failure.assert_called_once()
+    assert (
+      mock_audit_logger.log_auth_failure.call_args.kwargs["credential_presented"]
+      is False
+    )
 
   @pytest.mark.asyncio
   @patch("robosystems.database.SessionFactory")
