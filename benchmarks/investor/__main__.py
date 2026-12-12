@@ -105,6 +105,8 @@ def _result(answer: dict[str, Any]) -> dict[str, Any]:
 def _open(ticker: str, rung: str, learned: Learned, dry_run: bool) -> Trial:
   """A new fund graph with the framework and whatever it has been taught."""
   key = load_key(ticker)
+  if dry_run and not key.get("mapping"):
+    raise SystemExit(f"{ticker} has no reviewed mapping: no dry run, no loop")
   if rung == "S4":
     if dry_run:
       raise SystemExit("the dry run loads the holon; it has no PDF form")
@@ -435,6 +437,8 @@ def _cycle(
   """One pass of the loop: a pure run, the review and what the model writes
   down from it, and the same filing again in a new graph that holds only what
   it wrote."""
+  if args.loop and not load_key(ticker).get("mapping"):
+    raise SystemExit(f"{ticker} has no reviewed mapping: the loop needs one")
   taught = Learned(skill_text()) if args.loop or args.skill else Learned()
   first, trial = _scored(
     args, out, ticker, rung, "pure" if args.loop else "run", index, taught

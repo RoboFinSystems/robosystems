@@ -40,14 +40,14 @@
    "label": "Selling, distribution, administrative and research expenses",
    "statement": "income",
    "kind": "line",
-   "definition": "Recurring selling, distribution, marketing, administrative and research costs. Excludes impairment, restructuring and gains or losses on disposals where the filing states their amounts, even when the company presents them inside this line: those go to other operating items."
+   "definition": "Selling, distribution, marketing, administrative and research costs as the company states them on the face of the income statement. Where the face prints a charge as its own line beside them (impairment, restructuring), that line goes to other operating items. A charge the company includes in these costs and states only in a note stays here."
   },
   {
    "id": "OtherOperatingItemsNet",
    "label": "Other operating items, net (income positive)",
    "statement": "income",
    "kind": "line",
-   "definition": "Operating items that are not recurring costs of running the business: impairment of goodwill, intangibles and other assets, restructuring charges, gains and losses on disposals of businesses and assets, and other operating income and expense. Income positive, so a loss is negative."
+   "definition": "Operating lines the face of the income statement prints apart from cost of revenue and operating expenses: impairment, restructuring, gains and losses on disposals, other operating income and expense. Only lines printed on the face. Income positive, so a loss is negative."
   },
   {
    "id": "OperatingIncome",

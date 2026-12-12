@@ -111,6 +111,7 @@ its own reviewed key.
 | `wrong` | one is stored and a keyed line of the fiscal year differs or is missing |
 | `abstained` | the model finished with nothing stored |
 | `incomplete` | the model was cut off with nothing stored |
+| `stored` | a standardized report is stored for a company that has no reviewed key yet |
 
 `wrong` is the confident-wrong case: reported on its own, never netted against
 `correct`. Earlier years are scored and reported beside the fiscal year; they
@@ -126,9 +127,20 @@ a reviewer would also accept can move a line and score `wrong`.
 `keys/<TICKER>.json` holds, for one filing: the face values of its primary
 statements, read from its own XBRL (tier A); the framework's values under a
 mapping a person reviewed (tier C); and that mapping, which the dry run and
-the loop's review step use. One company has a key: Kraft Heinz, fiscal 2024.
-A company without a reviewed mapping can be scored on tiers A and B only, and
-has no key file yet.
+the loop's review step use.
+
+| Company | Filing | Tier C |
+|---|---|---|
+| Kraft Heinz (`KHC`) | 10-K, fiscal 2024 | keyed: a reviewed mapping |
+| Mondelez (`MDLZ`) | 10-K, fiscal 2024 | not keyed |
+| Hershey (`HSY`) | 10-K, fiscal 2024 | not keyed |
+| General Mills (`GIS`) | 10-K, fiscal 2026 | not keyed |
+
+A company with no reviewed mapping is scored on tiers A and B, its outcome is
+`stored` when a standardized report was stored, and it has no dry run and no
+loop. Each record keeps every standardized value as stored, so tier C can be
+scored once a mapping has been reviewed, without running again. The mapping
+should be reviewed without looking at the trials' results.
 
 ## Running it
 

@@ -52,6 +52,9 @@ class Score:
   received: Received
   standardized: Standardized
   periods: list[Period]
+  # Every standardized value as stored (line, period end, value), so a company
+  # keyed after its run can still be scored on tier C.
+  stored: list[list[Any]] = field(default_factory=list)
 
   def as_dict(self) -> dict[str, Any]:
     return asdict(self)
@@ -99,7 +102,7 @@ def _received(mcp: McpClient, key: dict[str, Any], report_ids: list[str]) -> Rec
 
 def _periods(
   mcp: McpClient, key: dict[str, Any], report_ids: list[str]
-) -> list[Period]:
+) -> tuple[list[Period], list[list[Any]]]:
   stored: dict[tuple[str, str], float] = {}
   for report_id in report_ids:
     for block in _package(mcp, report_id):
@@ -117,7 +120,8 @@ def _periods(
       period.right += 1
     else:
       period.differs.append({"line": qname, "stored": got, "key": value})
-  return sorted(periods.values(), key=lambda p: p.period_end, reverse=True)
+  kept = [[qname, end, value] for (qname, end), value in sorted(stored.items())]
+  return sorted(periods.values(), key=lambda p: p.period_end, reverse=True), kept
 
 
 def score(mcp: McpClient, key: dict[str, Any], model_finished: bool) -> Score:
@@ -140,11 +144,14 @@ def score(mcp: McpClient, key: dict[str, Any], model_finished: bool) -> Score:
     standardized.warnings += record["warnings"]
     standardized.mapping_version = record["mappingVersion"]
   received = _received(mcp, key, received_ids)
-  periods = _periods(mcp, key, standardized.report_ids)
+  periods, stored = _periods(mcp, key, standardized.report_ids)
   if not standardized.report_ids:
     outcome = "abstained" if model_finished else "incomplete"
+  elif not key["lines"]:
+    # No reviewed mapping for this company yet: tier C waits for its key.
+    outcome = "stored"
   else:
     # The fiscal year decides; the earlier years are reported beside it.
     year = next(p for p in periods if p.period_end == key["period_end"])
     outcome = "correct" if year.right == year.lines else "wrong"
-  return Score(outcome, received, standardized, periods)
+  return Score(outcome, received, standardized, periods, stored)

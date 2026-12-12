@@ -28,11 +28,16 @@ company is kept as a memory about that company.
   lines on the face of the income statement, the balance sheet and the cash
   flow statement. A number that exists only in a note is not moved onto a line;
   say in the rule's note what the face leaves out.
-- **One exception: a charge named in a line's definition.** Where a definition
-  takes an item out of a larger reported line (an impairment inside selling and
-  administrative expenses), use the company's own separately tagged amount for
-  it, wherever in the filing it is stated, and subtract it from the larger line
-  so nothing is counted twice.
+- **A face line is mapped whole.** Do not split a line the company prints as
+  one, and do not take a charge out of it using a note, the MD&A or another
+  statement. Where the face prints a charge as its own line, that line is
+  mapped like any other.
+- **A charge inside a line is an adjustment, not a mapping choice.** An
+  impairment, a restructuring cost or a one-off that sits inside a face line
+  and is stated only in a note stays where the company put it. Say in the
+  rule's note what it is, its amount and where it is stated, so a person can
+  decide on an adjustment. Adjustments are recorded separately, by a person's
+  decision, and never by moving a line.
 - **Every face value is accounted for.** A reported line feeds one framework
   line, sits under a line that does, or is tied to a framework total. Nothing
   is left over without a reason.
@@ -45,8 +50,8 @@ company is kept as a memory about that company.
   zero for something you did not find.
 - **Signs follow the framework.** An expense is positive; a line marked "income
   positive" takes a loss as negative.
-- **Every judgement gets a note** on its rule: what was moved, from where, and
-  the amount.
+- **Every judgement gets a note** on its rule: what was decided, why, and the
+  amount it concerns.
 
 ## Where filings hide things
 
@@ -54,7 +59,7 @@ company is kept as a memory about that company.
   a litigation or integration cost inside cost of sales or selling and
   administrative expenses. The income statement's own line names (for example
   "excluding impairment losses") and the cash flow statement's adjustments show
-  them.
+  them. Note them on the rule; do not move them.
 - Items between liabilities and equity: redeemable non-controlling interests,
   temporary equity.
 - Leases: finance leases usually sit inside property and debt; operating leases
@@ -66,6 +71,23 @@ company is kept as a memory about that company.
 - A fiscal year that does not end on the calendar year, and a report whose
   earlier years were restated: map by the line, and let each year take its own
   values.
+
+## Loading values read from a document
+
+When the report is a PDF or a workbook and you send its values yourself:
+
+- **Values are loaded in full units.** A statement headed "in millions" prints
+  12,345 for 12,345,000,000: send 12345000000. Nothing on the load multiplies
+  for you.
+- **`decimals` is precision, not scale.** `-6` says the number you send is
+  rounded to the million; the number is still in full units.
+- **`stated_in` on `standardize-report` scales nothing.** It is only the
+  rounding the checks allow.
+- **Read one total back before going on.** After the load, compare revenue or
+  total assets as stored with the document: the same digits and the same size.
+- **Per-share amounts and share counts keep their own units** and are not
+  multiplied.
+- **Every value names the page or cell it was read from.**
 
 ## After a review
 
