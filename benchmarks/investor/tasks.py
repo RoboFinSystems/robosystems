@@ -144,9 +144,16 @@ def run_upload(command: str, allowed: Path) -> tuple[str, bool]:
     argv = shlex.split(command)
   except ValueError as exc:
     return f'{{"error": "not a command: {exc}"}}', True
-  if not argv or argv[0] != "curl" or "--upload-file" not in argv[:-1]:
+  # The two upload tools word the command differently: `--upload-file <path>`
+  # for a report file, `--data-binary @<path>` for a document.
+  sent = None
+  for flag, strip in (("--upload-file", ""), ("--data-binary", "@")):
+    if flag in argv[:-1]:
+      value = argv[argv.index(flag) + 1]
+      if value.startswith(strip):
+        sent = value[len(strip) :]
+  if not argv or argv[0] != "curl" or sent is None:
     return '{"error": "only the curl upload command is run here"}', True
-  sent = argv[argv.index("--upload-file") + 1]
   if Path(sent).resolve() != allowed.resolve():
     return f'{{"error": "the file to upload is {allowed}"}}', True
   if (urlparse(argv[-1]).hostname or "") not in {"localhost", "127.0.0.1"}:
