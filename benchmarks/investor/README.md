@@ -1,0 +1,223 @@
+# Standardization ladder
+
+Measures whether a model, holding the RoboInvestor MCP tools as shipped, can
+carry a company's report into a fund's framework, and what a correct result
+costs. Two things are varied, one at a time:
+
+- **the form the report arrives in** (the rungs), with the model, the
+  framework, the tools, the brief and the company held constant;
+- **what the graph has been taught** (the learning loop): a skill document, and
+  what the model records after a person's review.
+
+This is a product evaluation: the framework, the answer key and the tools are
+ours. It is not part of the Docker image.
+
+**Status: a shakedown harness.** Three rungs and one keyed company run and
+score; nothing here is a published result.
+
+## Rungs
+
+| Rung | Form | What the model is given |
+|---|---|---|
+| `S1` | SEC filing | the filer, the form and the year |
+| `S2` | holon file | the same report as a `.holon.jsonld` file on the machine |
+| `S4` | PDF | the same report as a PDF on the machine |
+
+- `S1` needs the filing in the stack's own public folder, which a local stack
+  does not have until it is put there. That step is not built, so `S1` fails at
+  the load on a local stack today.
+- `S4` is the filing's primary document as filed, printed to PDF by headless
+  Chrome (US Letter, default scale, no header or footer): EDGAR publishes no
+  PDF of a 10-K, so this is the page a reader would print. The model stores it
+  as a document, reads it with `read-document-file` and loads the statements as
+  rows. It needs Chrome on the machine.
+- A workbook rung (`S3`) is planned and not built.
+
+## How a trial works
+
+1. **Graph.** A new fund graph with the `roboinvestor` extension.
+2. **Framework.** `framework.json`, a small stand-in for an investor's own
+   template (41 lines and totals, 11 measures and ratios), is loaded with
+   `create-taxonomy-block`, the tool a person would use.
+3. **What it has been taught.** With `--skill` or `--loop`, the skill document
+   is stored in the graph and the brief says to read it.
+4. **Run.** The model gets the server's own instructions, a short brief and
+   the full tool list. It works until it stops, runs out of turns or passes the
+   cost cap.
+5. **Score.** Code reads the graph and compares it with the key. No model
+   judges anything.
+6. **Clean up.** The trial's graph is deleted with `delete-graph` once its
+   record is written; `--keep-graphs` leaves it to open afterwards.
+
+The filing's holon and its primary document are fetched from the public folder
+by accession at run time and kept under `runs/fixtures/`; no filing is
+committed here.
+
+### The one tool that is not the product's
+
+A file is too large to pass as text, so `create-report-upload` and
+`create-document-upload` each return a `curl` command that sends it to
+storage. A client with a shell runs it; a chat without one cannot. On `S2` and
+`S4` the harness gives the model `run-upload-command`, which runs that command
+and nothing else: `curl`, this trial's file, a local address. It stands in for
+the client's shell. Without a shell, both rungs stop at the upload.
+
+## The skill document
+
+`skill.md` is the fund's way of doing this work: the order of work, the rules
+for every company, where filings hide things, and what to write down after a
+review. When it is stored in a trial's graph it is followed by what each
+framework line means, generated from the `definition` on each line in
+`framework.json`. The definitions ride in the document because the framework's
+own read (`get-taxonomy-block`) does not return an element's description.
+
+The stronger models follow this document closely: a wrong rule in it becomes a
+wrong number with every check passing. Review a change to it or to a
+definition before trusting a run.
+
+## The learning loop (`--loop`)
+
+One cycle, per trial:
+
+1. **Pure run.** The framework and the skill document; no memories.
+2. **Review.** The harness, standing in for the person, stores the reviewed
+   mapping in the trial's graph and marks it reviewed. The scoring key is never
+   shown to a model.
+3. **Reflection.** The model is shown its own rules beside the review and
+   writes what it learned with the shipped tools: memories about the company
+   (`remember`) and edits to the skill document (`update-document`). Its own
+   rules are captured before the review is stored, because a new mapping
+   version replaces the one before it.
+4. **Again.** A new graph holding only what was written (the edited document,
+   the memories, and any memory the model stored while working) runs the same
+   filing.
+
+The rerun on the same filing shows that what was recorded is recalled and
+applied. It is a sanity check, not evidence of learning: that needs a company
+the lessons were not written from, or the same company's next year, each with
+its own reviewed key.
+
+## Scoring: three tiers, never combined
+
+| Tier | Question | How |
+|---|---|---|
+| A. Received | did the as-reported values land | of the filing's face values (amount and period), the share the received report holds; the face values received that the filing does not state; on `S4`, the face values whose source names a page |
+| B. Standardized | did it get through | a standardized report is stored; its checks that hold; face values left unaccounted for |
+| C. Right | are the framework's lines right | each framework line and total against the key, per period, within the key's tolerance |
+
+| Outcome | Meaning |
+|---|---|
+| `correct` | a standardized report is stored and every keyed line of the fiscal year matches |
+| `wrong` | one is stored and a keyed line of the fiscal year differs or is missing |
+| `abstained` | the model finished with nothing stored |
+| `incomplete` | the model was cut off with nothing stored |
+| `stored` | a standardized report is stored for a company that has no reviewed key yet |
+
+`wrong` is the confident-wrong case: reported on its own, never netted against
+`correct`. Earlier years are scored and reported beside the fiscal year; they
+do not decide the outcome.
+
+Tier A matches on the amount and its period, not on the concept, so a value
+loaded at the wrong scale (a report stated in millions, loaded as printed)
+does not match. A value held with the opposite sign is counted apart
+(`sign_only`, printed as `170+37±`): a cash flow line is tagged with the sign
+of its concept and printed with the sign of the page, so the same amount read
+from a page under a concept of the other direction is read right. A filing
+also tags a few values in its statement sections that the statement pages do
+not print, so a PDF trial cannot hold every face value. Tier C compares with one reviewed mapping: a different mapping
+a reviewer would also accept can move a line and score `wrong`.
+
+## The key
+
+`keys/<TICKER>.json` holds, for one filing: the face values of its primary
+statements, read from its own XBRL (tier A); the framework's values under a
+mapping a person reviewed (tier C); and that mapping, which the dry run and
+the loop's review step use.
+
+| Company | Filing | Tier C |
+|---|---|---|
+| Kraft Heinz (`KHC`) | 10-K, fiscal 2024 | keyed: a reviewed mapping |
+| Mondelez (`MDLZ`) | 10-K, fiscal 2024 | not keyed |
+| Hershey (`HSY`) | 10-K, fiscal 2024 | not keyed |
+| General Mills (`GIS`) | 10-K, fiscal 2026 | not keyed |
+
+A company with no reviewed mapping is scored on tiers A and B, its outcome is
+`stored` when a standardized report was stored, and it has no dry run and no
+loop. Each record keeps every standardized value as stored, so tier C can be
+scored once a mapping has been reviewed, without running again. The mapping
+should be reviewed without looking at the trials' results.
+
+## Running it
+
+Needs the local stack (`just start`), `just demo-user`, and Anthropic
+credentials in the environment. The harness refuses any target that is not
+local, because it creates graphs and writes to them.
+
+```bash
+just bench-investor tools                    # dump what each rung's model receives
+just bench-investor run --dry-run            # the job done with the reviewed mapping, no model (free)
+just bench-investor run --dry-run --loop     # the loop's plumbing, no model (free)
+just bench-investor run --model claude-haiku-5-5 --rung S2 --skill
+just bench-investor run --model claude-sonnet-5-5 --rung S2 --loop --k 5
+just bench-investor run --model claude-haiku-5-5 --rung S4 --skill --max-usd 8
+```
+
+### Other models
+
+An open-weight model runs through any OpenAI-compatible endpoint, as in the
+ledger benchmark. A model id that is not a Claude one goes to OpenRouter
+(`OPENROUTER_API_KEY`), pinned with `--provider-order` to one host and
+precision with no fallback; `--base-url` points at a model server of your own
+(`LOCAL_LLM_API_KEY` if it wants one). The host that served each turn, and
+what it charged, are in the record.
+
+```bash
+just bench-investor run --model qwen/qwen4-35b-a3b --provider-order darkbloom/int4 \
+  --effort low --rung S2 --skill --max-usd 0.5
+just bench-investor run --model my-model --base-url http://127.0.0.1:18080/v1 --rung S2 --skill
+```
+
+- **Context.** A holon trial's prompt grows to about 250,000 to 290,000 tokens
+  and a PDF trial's to about 490,000, so the model and the host both need a
+  window that large. Hosts of one model differ in the window they serve.
+- **Reasoning effort.** A reasoning model can spend a whole reply thinking and
+  never make the call. `--effort low` is passed to the server as
+  `reasoning_effort`; two open-weight models that finished half their trials
+  at their default finished every one at `low`.
+- **An empty reply** (no tool call, no text) is recorded with the stop reason
+  `empty_reply` and scored `incomplete`: the host reports a normal finish for
+  it, and it is not a model saying it is done.
+- **Compare like with like:** the same host and precision for the models being
+  compared, and a low cost cap, since a looping model spends until it is
+  stopped.
+
+Each session writes a full record (prompt, tool list size, every tool call,
+token usage per turn, the score, what the graph had been taught, the stack's
+version and the checkout as a release plus what is past it) under `runs/`,
+which is git-ignored.
+
+### What the local stack needs
+
+- **Memory for the API container.** Reading a stored PDF needs about 320 MB to
+  spare in the API container. At the default 1 GB every read answers "busy"
+  once the API has warmed up; set `API_MEMORY_LIMIT=2g` in `.env`.
+- **Room for graphs.** The local writer holds 50 graphs across all users by
+  default, and a deleted graph is torn down some minutes after it is deleted.
+  For long runs set `LBUG_DATABASES_PER_INSTANCE` higher in `.env`.
+- **Time.** A holon trial takes two to three minutes. A PDF trial takes ten to
+  thirty: the statements are typed out as rows, and a refused load means typing
+  them again.
+
+## Layout
+
+| File | Holds |
+|---|---|
+| `tasks.py` | the briefs, the rungs, the upload stand-in |
+| `fixture.py` | the graph, the framework and skill document loads, the filing fetch and PDF print |
+| `score.py` | the three tiers |
+| `framework.json` | the stand-in framework and each line's definition |
+| `skill.md` | the skill document |
+| `keys/` | one key per company |
+
+The model loop, the providers, the MCP client and the price table are the
+ledger benchmark's (`benchmarks/ledger/`).

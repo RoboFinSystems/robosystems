@@ -96,7 +96,7 @@ class ListAgentsTool:
 
 **WHEN TO USE:**
 - To find all customers or vendors
-- To search for agents from a specific source (quickbooks, xero, plaid)
+- To search for agents from a specific source (quickbooks, plaid)
 - To list inactive agents when reviewing counterparty records
 
 **PARAMETERS:**

@@ -1,13 +1,13 @@
 [project]
 name = "robosystems"
 version = "1.27.1"
-description = "RoboSystems"
+description = "The open-source knowledge graph for finance: the knowledge layer for finance AI"
 requires-python = ">=3.14"
 authors = [
     {name = "RFS LLC"},
 ]
 license = {text = "Apache-2.0"}
-keywords = ["robosystems", "financial", "graph", "knowledge graph", "intelligence"]
+keywords = ["robosystems", "knowledge graph", "semantic layer", "finance AI", "XBRL", "MCP", "general ledger"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Framework :: FastAPI",

@@ -1,0 +1,580 @@
+{
+ "name": "Stand-in framework",
+ "version": "0.2",
+ "prefix": "tgt",
+ "namespace": "https://reports.robosystems.ai/target/stand-in",
+ "note": "A small corporate template standing in for an investor's own. Three kinds of element. A `line` is filled by a company's bridge: the signed sum of the as-reported lines mapped to it, as one fact. A `total` is computed here from other elements, never mapped; where a company reports the same total, the bridge names it and the two must agree. A `ratio` is one element over another. Amounts are positive in their natural direction (an expense is positive). An element with an input that is not available is not available; an input the company does not have counts as zero.",
+ "elements": [
+  {
+   "id": "Revenue",
+   "label": "Revenue",
+   "statement": "income",
+   "kind": "line",
+   "definition": "Net revenue from customers as stated at the top of the income statement, after discounts and allowances."
+  },
+  {
+   "id": "CostOfRevenue",
+   "label": "Cost of revenue",
+   "statement": "income",
+   "kind": "line",
+   "definition": "Cost of goods and services sold as the company states it. Not adjusted for depreciation the company includes in it."
+  },
+  {
+   "id": "GrossProfit",
+   "label": "Gross profit",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "Revenue",
+     1
+    ],
+    [
+     "CostOfRevenue",
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "OperatingExpenses",
+   "label": "Selling, distribution, administrative and research expenses",
+   "statement": "income",
+   "kind": "line",
+   "definition": "Selling, distribution, marketing, administrative and research costs as the company states them on the face of the income statement. Where the face prints a charge as its own line beside them (impairment, restructuring), that line goes to other operating items. A charge the company includes in these costs and states only in a note stays here."
+  },
+  {
+   "id": "OtherOperatingItemsNet",
+   "label": "Other operating items, net (income positive)",
+   "statement": "income",
+   "kind": "line",
+   "definition": "Operating lines the face of the income statement prints apart from cost of revenue and operating expenses: impairment, restructuring, gains and losses on disposals, other operating income and expense. Only lines printed on the face. Income positive, so a loss is negative."
+  },
+  {
+   "id": "OperatingIncome",
+   "label": "Operating income",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "GrossProfit",
+     1
+    ],
+    [
+     "OperatingExpenses",
+     -1
+    ],
+    [
+     "OtherOperatingItemsNet",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "NetFinanceCost",
+   "label": "Net finance cost",
+   "statement": "income",
+   "kind": "line",
+   "definition": "Interest expense as stated on the face of the income statement. Interest income the company reports inside another face line stays in that line; it is not netted here from a note."
+  },
+  {
+   "id": "OtherNonOperatingNet",
+   "label": "Other non-operating items, net (income positive)",
+   "statement": "income",
+   "kind": "line",
+   "definition": "Everything between operating income and income before taxes that is not interest expense: pension and post-retirement non-service items, foreign exchange, interest income where the company includes it here, other income and expense. Income positive."
+  },
+  {
+   "id": "PretaxIncome",
+   "label": "Income before taxes and equity-method results",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "OperatingIncome",
+     1
+    ],
+    [
+     "NetFinanceCost",
+     -1
+    ],
+    [
+     "OtherNonOperatingNet",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "IncomeTax",
+   "label": "Income tax expense",
+   "statement": "income",
+   "kind": "line",
+   "definition": "The provision for income taxes; a benefit is negative."
+  },
+  {
+   "id": "EquityMethodResult",
+   "label": "Equity-method results",
+   "statement": "income",
+   "kind": "line",
+   "definition": "Share of results of associates and joint ventures where the company shows it after income before taxes. Where it is shown inside operating or other income, leave this line as the company has none and do not move it."
+  },
+  {
+   "id": "NetIncome",
+   "label": "Net income, including non-controlling interests",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "PretaxIncome",
+     1
+    ],
+    [
+     "IncomeTax",
+     -1
+    ],
+    [
+     "EquityMethodResult",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "NetIncomeToNonControlling",
+   "label": "Net income to non-controlling interests",
+   "statement": "income",
+   "kind": "line",
+   "definition": "Net income attributable to non-controlling interests, redeemable ones included."
+  },
+  {
+   "id": "NetIncomeToParent",
+   "label": "Net income to shareholders of the parent",
+   "statement": "income",
+   "kind": "total",
+   "terms": [
+    [
+     "NetIncome",
+     1
+    ],
+    [
+     "NetIncomeToNonControlling",
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "Cash",
+   "label": "Cash and cash equivalents",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Cash and cash equivalents as on the balance sheet. Restricted cash shown as its own line goes to other assets."
+  },
+  {
+   "id": "ShortTermInvestments",
+   "label": "Short-term investments",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Marketable securities and deposits shown as current and not within cash equivalents."
+  },
+  {
+   "id": "Receivables",
+   "label": "Receivables",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Trade receivables, net of allowances. Other receivables shown separately go to other current assets."
+  },
+  {
+   "id": "Inventory",
+   "label": "Inventory",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Inventories as on the balance sheet."
+  },
+  {
+   "id": "OtherCurrentAssets",
+   "label": "Other current assets",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Every current asset not in the lines above, including assets held for sale and prepaid expenses."
+  },
+  {
+   "id": "CurrentAssets",
+   "label": "Current assets",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "Cash",
+     1
+    ],
+    [
+     "ShortTermInvestments",
+     1
+    ],
+    [
+     "Receivables",
+     1
+    ],
+    [
+     "Inventory",
+     1
+    ],
+    [
+     "OtherCurrentAssets",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "PropertyPlantEquipment",
+   "label": "Property, plant and equipment, including leased assets",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Property, plant and equipment, net, with leased assets where the balance sheet states them on its face or within this line. Read from the face of the balance sheet: a right-of-use asset the company carries inside another line is left where the company put it and noted in the mapping, not moved from a note."
+  },
+  {
+   "id": "Goodwill",
+   "label": "Goodwill",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Goodwill as on the balance sheet."
+  },
+  {
+   "id": "Intangibles",
+   "label": "Other intangible assets",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Intangible assets other than goodwill, net."
+  },
+  {
+   "id": "OtherNonCurrentAssets",
+   "label": "Other non-current assets",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Every non-current asset not in the lines above."
+  },
+  {
+   "id": "TotalAssets",
+   "label": "Total assets",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "CurrentAssets",
+     1
+    ],
+    [
+     "PropertyPlantEquipment",
+     1
+    ],
+    [
+     "Goodwill",
+     1
+    ],
+    [
+     "Intangibles",
+     1
+    ],
+    [
+     "OtherNonCurrentAssets",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "ShortTermDebt",
+   "label": "Short-term debt",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Borrowings due within a year: commercial paper, short-term borrowings and the current portion of long-term debt, with the current portion of lease liabilities where the face states it within these lines. Face of the balance sheet only, as for property, plant and equipment."
+  },
+  {
+   "id": "Payables",
+   "label": "Trade payables",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Trade accounts payable. Accrued expenses go to other current liabilities."
+  },
+  {
+   "id": "OtherCurrentLiabilities",
+   "label": "Other current liabilities",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Every current liability not in the lines above."
+  },
+  {
+   "id": "CurrentLiabilities",
+   "label": "Current liabilities",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "ShortTermDebt",
+     1
+    ],
+    [
+     "Payables",
+     1
+    ],
+    [
+     "OtherCurrentLiabilities",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "LongTermDebt",
+   "label": "Long-term debt, including lease liabilities",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Borrowings due after a year, with lease liabilities where the face states them within this line. Face of the balance sheet only, as for property, plant and equipment."
+  },
+  {
+   "id": "OtherNonCurrentLiabilities",
+   "label": "Other non-current liabilities",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Every non-current liability not in the lines above, including deferred taxes and pension obligations."
+  },
+  {
+   "id": "TotalLiabilities",
+   "label": "Total liabilities",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "CurrentLiabilities",
+     1
+    ],
+    [
+     "LongTermDebt",
+     1
+    ],
+    [
+     "OtherNonCurrentLiabilities",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "EquityToParent",
+   "label": "Equity attributable to shareholders of the parent",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Total equity attributable to the shareholders of the parent."
+  },
+  {
+   "id": "NonControllingInterests",
+   "label": "Non-controlling interests",
+   "statement": "balance",
+   "kind": "line",
+   "definition": "Non-controlling interests, including redeemable non-controlling interests the company shows between liabilities and equity: these are counted as equity here, so total equity can exceed the company's own by that amount."
+  },
+  {
+   "id": "TotalEquity",
+   "label": "Total equity",
+   "statement": "balance",
+   "kind": "total",
+   "terms": [
+    [
+     "EquityToParent",
+     1
+    ],
+    [
+     "NonControllingInterests",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "OperatingCashFlow",
+   "label": "Cash flow from operations",
+   "statement": "cashflow",
+   "kind": "line",
+   "definition": "Net cash provided by operating activities as stated."
+  },
+  {
+   "id": "CapitalExpenditure",
+   "label": "Capital expenditure on property, plant and equipment",
+   "statement": "cashflow",
+   "kind": "line",
+   "definition": "Cash paid for property, plant and equipment, and for capitalized software where it is in the same line. Positive."
+  },
+  {
+   "id": "DepreciationAmortization",
+   "label": "Depreciation and amortization",
+   "statement": "cashflow",
+   "kind": "line",
+   "definition": "Depreciation and amortization from the cash flow statement, excluding amortization of debt costs where shown apart."
+  },
+  {
+   "id": "InterestPaid",
+   "label": "Interest paid",
+   "statement": "cashflow",
+   "kind": "line",
+   "definition": "Cash paid for interest, from the cash flow statement or its supplemental disclosure. Where the filing does not state it, the line is stated elsewhere, not zero."
+  },
+  {
+   "id": "DividendsPaid",
+   "label": "Dividends paid to shareholders of the parent",
+   "statement": "cashflow",
+   "kind": "line",
+   "definition": "Cash dividends paid to shareholders of the parent. Positive."
+  },
+  {
+   "id": "ShareRepurchases",
+   "label": "Share repurchases",
+   "statement": "cashflow",
+   "kind": "line",
+   "definition": "Cash paid to repurchase the company's own shares. Positive."
+  },
+  {
+   "id": "EBITDA",
+   "label": "EBITDA",
+   "statement": "measures",
+   "kind": "total",
+   "terms": [
+    [
+     "OperatingIncome",
+     1
+    ],
+    [
+     "DepreciationAmortization",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "TotalDebt",
+   "label": "Total debt",
+   "statement": "measures",
+   "kind": "total",
+   "terms": [
+    [
+     "ShortTermDebt",
+     1
+    ],
+    [
+     "LongTermDebt",
+     1
+    ]
+   ]
+  },
+  {
+   "id": "NetDebt",
+   "label": "Net debt",
+   "statement": "measures",
+   "kind": "total",
+   "terms": [
+    [
+     "TotalDebt",
+     1
+    ],
+    [
+     "Cash",
+     -1
+    ],
+    [
+     "ShortTermInvestments",
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "FreeCashFlow",
+   "label": "Free cash flow (operations less capital expenditure)",
+   "statement": "measures",
+   "kind": "total",
+   "terms": [
+    [
+     "OperatingCashFlow",
+     1
+    ],
+    [
+     "CapitalExpenditure",
+     -1
+    ]
+   ]
+  },
+  {
+   "id": "GrossMargin",
+   "label": "Gross margin",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "%",
+   "numerator": "GrossProfit",
+   "denominator": "Revenue"
+  },
+  {
+   "id": "OperatingMargin",
+   "label": "Operating margin",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "%",
+   "numerator": "OperatingIncome",
+   "denominator": "Revenue"
+  },
+  {
+   "id": "EBITDAMargin",
+   "label": "EBITDA margin",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "%",
+   "numerator": "EBITDA",
+   "denominator": "Revenue"
+  },
+  {
+   "id": "NetDebtToEBITDA",
+   "label": "Net debt / EBITDA",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "x",
+   "numerator": "NetDebt",
+   "denominator": "EBITDA"
+  },
+  {
+   "id": "EBITDAToInterestPaid",
+   "label": "EBITDA / interest paid",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "x",
+   "numerator": "EBITDA",
+   "denominator": "InterestPaid"
+  },
+  {
+   "id": "FreeCashFlowToDebt",
+   "label": "Free cash flow / total debt",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "%",
+   "numerator": "FreeCashFlow",
+   "denominator": "TotalDebt"
+  },
+  {
+   "id": "CurrentRatio",
+   "label": "Current ratio",
+   "statement": "measures",
+   "kind": "ratio",
+   "unit": "x",
+   "numerator": "CurrentAssets",
+   "denominator": "CurrentLiabilities"
+  }
+ ],
+ "identities": [
+  {
+   "name": "Assets equal liabilities and equity",
+   "terms": [
+    [
+     "TotalAssets",
+     1
+    ],
+    [
+     "TotalLiabilities",
+     -1
+    ],
+    [
+     "TotalEquity",
+     -1
+    ]
+   ]
+  }
+ ]
+}
