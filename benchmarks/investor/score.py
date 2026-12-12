@@ -7,6 +7,7 @@ C. Right: each framework line against the key, per period.
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -65,9 +66,16 @@ class Score:
     return asdict(self)
 
 
+def _id(value: str) -> str:
+  """A report id as the graph gave it, checked before it is put in a query."""
+  if not re.fullmatch(r"[A-Za-z0-9_]+", value):
+    raise ValueError(f"not a report id: {value!r}")
+  return value
+
+
 def _package(mcp: McpClient, report_id: str) -> list[dict[str, Any]]:
   data = mcp.graphql(
-    f'{{ reportPackage(reportId: "{report_id}") {{ items {{ block {{ name '
+    f'{{ reportPackage(reportId: "{_id(report_id)}") {{ items {{ block {{ name '
     "blockType facts { elementQname value periodEnd unit provenance } } } } }"
   )
   package = data.get("reportPackage") or {}
@@ -138,7 +146,7 @@ def score(mcp: McpClient, key: dict[str, Any], model_finished: bool) -> Score:
   standardized = Standardized()
   for report in listed["reports"]["reports"]:
     record = mcp.graphql(
-      f'{{ standardization(reportId: "{report["id"]}") {{ mappingVersion problems '
+      f'{{ standardization(reportId: "{_id(report["id"])}") {{ mappingVersion problems '
       "warnings checks { ok } left { element } } }"
     )["standardization"]
     if record is None:
@@ -160,6 +168,8 @@ def score(mcp: McpClient, key: dict[str, Any], model_finished: bool) -> Score:
     outcome = "stored"
   else:
     # The fiscal year decides; the earlier years are reported beside it.
-    year = next(p for p in periods if p.period_end == key["period_end"])
+    year = next((p for p in periods if p.period_end == key["period_end"]), None)
+    if year is None:
+      raise ValueError(f"{key['ticker']}'s key has no line at {key['period_end']}")
     outcome = "correct" if year.right == year.lines else "wrong"
   return Score(outcome, received, standardized, periods, stored)

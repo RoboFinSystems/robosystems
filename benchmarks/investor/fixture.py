@@ -304,30 +304,6 @@ def pdf_file(key: dict[str, Any]) -> Path:
   if not path.is_file() or path.stat().st_size == 0:
     raise SystemExit(f"Chrome printed no PDF for {key['accession']}")
   return path
-  _FIXTURES.mkdir(parents=True, exist_ok=True)
-  with httpx.Client(timeout=180, follow_redirects=True) as http:
-    catalog = http.get(f"{_PUBLIC}/companies/{key['ticker'].lower()}.json")
-    catalog.raise_for_status()
-    listing = catalog.json()
-    entry = next(
-      (
-        f
-        for f in listing.get("filings") or []
-        if f.get("accession") == key["accession"]
-      ),
-      None,
-    )
-    if entry is None:
-      raise SystemExit(f"{key['accession']} is not in {key['ticker']}'s public catalog")
-    year = str(entry["filing_date"])[:4]
-    cik = str(entry.get("cik") or listing["cik"])
-    got = http.get(f"{_PUBLIC}/{year}/{cik}/{key['accession']}/holon.jsonld")
-    got.raise_for_status()
-    raw = got.content
-  if raw[:2] == b"\x1f\x8b":
-    raw = gzip.decompress(raw)
-  path.write_bytes(raw)
-  return path
 
 
 def skill_text() -> str:

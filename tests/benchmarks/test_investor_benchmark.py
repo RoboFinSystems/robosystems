@@ -8,7 +8,13 @@ import pytest
 
 from benchmarks.investor.fixture import load_key, skill_text
 from benchmarks.investor.score import score
-from benchmarks.investor.tasks import RUNGS, prompt, run_upload
+from benchmarks.investor.tasks import (
+  RUNGS,
+  UploadRefused,
+  prompt,
+  run_upload,
+  upload_argv,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -142,20 +148,62 @@ def test_a_company_with_no_reviewed_key_is_stored_and_keeps_its_values():
   assert result.stored == [["tgt:Revenue", "2024-12-31", 9000000000.0]]
 
 
-def test_upload_stand_in_runs_only_the_trials_file_to_a_local_address(tmp_path: Path):
+def test_the_two_upload_commands_the_product_returns_are_rebuilt(tmp_path: Path):
+  file = tmp_path / "report.holon.jsonld"
+  file.write_text("{}")
+  url = "http://localhost:8333/bucket/key?X-Amz-Signature=abc&X-Amz-Expires=3600"
+  report = (
+    f"curl -fsS -X PUT -H 'Content-Type: application/json' --upload-file {file} {url}"
+  )
+  assert upload_argv(report, file) == [
+    "curl",
+    "-fsS",
+    "-X",
+    "PUT",
+    "-H",
+    "Content-Type: application/json",
+    "--upload-file",
+    str(file),
+    url,
+  ]
+  document = (
+    f"curl -sSf -X PUT -H 'Content-Type: application/pdf' --data-binary @{file} '{url}'"
+  )
+  assert upload_argv(document, file)[-3:] == ["--data-binary", f"@{file}", url]
+
+
+def test_upload_stand_in_refuses_anything_else(tmp_path: Path):
   file = tmp_path / "report.holon.jsonld"
   file.write_text("{}")
   other = tmp_path / "other.json"
   other.write_text("{}")
+  local = "http://localhost:8333/b/k"
+  put = f"curl -X PUT --upload-file {file}"
   refused = [
     f"rm -rf {tmp_path}",
-    f"curl -X PUT --upload-file {other} http://localhost:8333/b/k",
-    f"curl -X PUT --upload-file {file} https://example.com/b/k",
-    f"curl -X PUT --data-binary @{other} http://localhost:8333/b/k",
-    "curl -X PUT http://localhost:8333/b/k",
     "curl 'unterminated",
+    f"curl -X PUT {local}",
+    f"curl -X PUT --upload-file {other} {local}",
+    f"curl -X PUT --data-binary @{other} {local}",
+    f"curl -X PUT --data-binary {file} {local}",
+    f"{put} https://example.com/b/k",
+    f"{put} http://example.com/b/k",
+    f"{put} http://localhost@example.com/b/k",
+    f"{put} http://example.com/ --next {local}",
+    f"{put} http://example.com/ {local}",
+    f"{put} -o {tmp_path}/out {local}",
+    f"{put} --config {other} {local}",
+    f"{put} --proxy http://example.com {local}",
+    f"{put} -d @{other} {local}",
+    f"{put} --upload-file {other} {local}",
+    f"curl -X PUT --upload-file {other} --data-binary @{file} {local}",
+    f"curl -X POST --upload-file {file} {local}",
+    f"{put} -H 'Authorization: Bearer x' {local}",
+    f"{put} file:///etc/passwd",
   ]
   for command in refused:
+    with pytest.raises(UploadRefused):
+      upload_argv(command, file)
     text, failed = run_upload(command, file)
     assert failed, command
     assert "exit" not in text, command
@@ -191,3 +239,5 @@ def test_keys_are_whole_and_only_a_reviewed_one_carries_lines():
     assert key["ticker"] == path.stem
     assert key["face"], path.name
     assert bool(key["lines"]) == bool(key.get("mapping")), path.name
+    if key["lines"]:
+      assert any(end == key["period_end"] for _q, end, _v in key["lines"]), path.name

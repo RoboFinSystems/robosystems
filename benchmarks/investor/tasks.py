@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 import shlex
 import subprocess
 from pathlib import Path
@@ -138,26 +140,82 @@ def reflect_prompt(
   )
 
 
-def run_upload(command: str, allowed: Path) -> tuple[str, bool]:
-  """Run a returned upload command: curl, this trial's file, a local address."""
+class UploadRefused(ValueError):
+  """The command is not one of the two upload commands the product returns."""
+
+
+_QUIET = re.compile(r"-[fsS]+")
+_HEADER = re.compile(
+  r"(Content-Type|Content-Length|Content-MD5|x-amz-[A-Za-z0-9-]+): [^\r\n]*"
+)
+_LOCAL = frozenset({"localhost", "127.0.0.1"})
+
+
+def upload_argv(command: str, allowed: Path) -> list[str]:
+  """The command to run, rebuilt from the parts that are allowed and nothing
+  else: `curl`, quiet flags, `-X PUT`, content headers, this trial's file as
+  the body once, and one plain http address on this machine. The command
+  comes from a model that has read a document a stranger wrote, so anything
+  unrecognised refuses the whole command."""
   try:
     argv = shlex.split(command)
   except ValueError as exc:
-    return f'{{"error": "not a command: {exc}"}}', True
-  # The two upload tools word the command differently: `--upload-file <path>`
-  # for a report file, `--data-binary @<path>` for a document.
-  sent = None
-  for flag, strip in (("--upload-file", ""), ("--data-binary", "@")):
-    if flag in argv[:-1]:
-      value = argv[argv.index(flag) + 1]
-      if value.startswith(strip):
-        sent = value[len(strip) :]
-  if not argv or argv[0] != "curl" or sent is None:
-    return '{"error": "only the curl upload command is run here"}', True
-  if Path(sent).resolve() != allowed.resolve():
-    return f'{{"error": "the file to upload is {allowed}"}}', True
-  if (urlparse(argv[-1]).hostname or "") not in {"localhost", "127.0.0.1"}:
-    return '{"error": "the upload address is not this machine\'s"}', True
+    raise UploadRefused(f"not a command: {exc}") from exc
+  if not argv or argv[0] != "curl":
+    raise UploadRefused("only the curl upload command is run here")
+  quiet: list[str] = []
+  headers: list[str] = []
+  body: list[str] = []
+  urls: list[str] = []
+  rest = iter(argv[1:])
+  for arg in rest:
+    if _QUIET.fullmatch(arg) or arg in ("--fail", "--silent", "--show-error"):
+      quiet.append(arg)
+    elif arg in ("-X", "--request"):
+      if next(rest, None) != "PUT":
+        raise UploadRefused("only a PUT is run here")
+    elif arg in ("-H", "--header"):
+      value = next(rest, "")
+      if not _HEADER.fullmatch(value):
+        raise UploadRefused("only content headers are sent")
+      headers += ["-H", value]
+    elif arg in ("--upload-file", "--data-binary"):
+      value = next(rest, "")
+      if arg == "--data-binary":
+        if not value.startswith("@"):
+          raise UploadRefused("the body is the trial's file")
+        value = value[1:]
+      if Path(value).resolve() != allowed.resolve():
+        raise UploadRefused(f"the file to upload is {allowed}")
+      body.append(arg)
+    elif arg.startswith("-"):
+      raise UploadRefused(f"{arg} is not part of an upload command")
+    else:
+      urls.append(arg)
+  if len(body) != 1:
+    raise UploadRefused("an upload command sends the trial's file once")
+  if len(urls) != 1:
+    raise UploadRefused("an upload command has one address")
+  url = urls[0]
+  parts = urlparse(url)
+  if (
+    parts.scheme != "http"
+    or parts.hostname not in _LOCAL
+    or parts.username is not None
+    or "\\" in url
+    or any(c.isspace() for c in url)
+  ):
+    raise UploadRefused("the upload address is not this machine's")
+  file = str(allowed) if body[0] == "--upload-file" else f"@{allowed}"
+  return ["curl", *quiet, "-X", "PUT", *headers, body[0], file, url]
+
+
+def run_upload(command: str, allowed: Path) -> tuple[str, bool]:
+  """Run a returned upload command, if it is one (see `upload_argv`)."""
+  try:
+    argv = upload_argv(command, allowed)
+  except UploadRefused as exc:
+    return json.dumps({"error": str(exc)}), True
   done = subprocess.run(argv, capture_output=True, text=True, timeout=300, check=False)
   text = f"exit {done.returncode}\n{done.stdout[-2000:]}{done.stderr[-2000:]}".strip()
   return text, done.returncode != 0
