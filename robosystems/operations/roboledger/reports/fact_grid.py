@@ -29,6 +29,9 @@ from robosystems.operations.roboledger.reports.balances import (
   _period_balance_facts,
   _synthesize_ppe_net_facts,
 )
+from robosystems.operations.roboledger.reports.calc_dag import (
+  load_rs_gaap_calculations,
+)
 from robosystems.operations.roboledger.reports.cash_flow import (
   CASH_ROLLFORWARD_ROOTS,
   _check_cash_flow_tie_out,
@@ -38,6 +41,7 @@ from robosystems.operations.roboledger.reports.cash_flow import (
   _is_consolidation_entity,
   _load_opening_facts,
   _reconcile_operating_to_cash,
+  state_gross_flows,
 )
 from robosystems.operations.roboledger.reports.facts import (
   FactGrid,
@@ -153,6 +157,7 @@ def generate_report_facts(
   _emit_net_income_facts(session, facts, periods)
 
   if line_slice is not None:
+    state_gross_flows(session, facts)
     _emit_subtotal_facts(session, facts, periods)
     if start is not None:
       facts = [f for f in facts if _within_the_books(f, start)]
@@ -201,6 +206,10 @@ def generate_report_facts(
     session, facts, flow_ids | settlement_flows, entity_id
   )
   warnings.extend(settlement_warnings)
+
+  # Every flow is in place at its cash effect; a payment is now stated as
+  # the payment. Before the reconcile, which reads the sections by weight.
+  state_gross_flows(session, facts)
 
   # Book ΔCash - Investing - Financing - (NI + DDA + ΔWC) on an operating
   # leaf so the CF foots to actual cash. Must precede the subtotal roll-up.
@@ -481,7 +490,7 @@ def render_structure_view(
       rows, facts, periods, hierarchy, absent_as_none=absent_as_none
     )
   if block_type == "cash_flow_statement":
-    _show_cash_signed(rows, hierarchy, calculations)
+    _show_cash_signed(rows, hierarchy, calculations, load_rs_gaap_calculations(session))
     rows = _with_opening_balance(
       rows,
       facts,
@@ -569,12 +578,19 @@ def _show_cash_signed(
   rows: list[FactRow],
   hierarchy: list[_HierarchyNode],
   calculations: dict[str, list[tuple[str, float]]],
+  library: dict[str, list[tuple[str, float]]] | None = None,
 ) -> None:
   """Show a cash flow row its section subtracts (a gain, presented from its
-  income statement fact) at its cash effect, as a negated label would, so
-  every section reads as a plain sum, and word it to match: an asset's change
-  in balance, subtracted, reads "(Increase) Decrease". The fact keeps its own
-  sign."""
+  income statement fact; a payment) at its cash effect, as a negated label
+  would, so every section reads as a plain sum, and word it to match: an
+  asset's change in balance, subtracted, reads "(Increase) Decrease". The
+  fact keeps its own sign.
+
+  ``calculations`` is the arrangement the statement foots by, which holds no
+  section whose summands the Style does not all present (the LLC and
+  partnership statements leave out the corporate financing rows). A row
+  such a section subtracts is subtracted all the same, so ``library``, the
+  whole calculation DAG, is read beside it."""
   parent_of: dict[str, str] = {}
 
   def _walk(node: _HierarchyNode) -> None:
@@ -586,7 +602,8 @@ def _show_cash_signed(
     _walk(root)
   subtracted = {
     child
-    for parent, children in calculations.items()
+    for arcs in (calculations, library or {})
+    for parent, children in arcs.items()
     for child, weight in children
     if weight < 0 and parent_of.get(child) == parent
   }

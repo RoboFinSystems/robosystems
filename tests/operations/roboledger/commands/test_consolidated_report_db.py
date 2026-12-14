@@ -546,8 +546,9 @@ def test_an_acquired_members_cash_arrives_as_cash_acquired(group):
     assert rows[(acquired, None)] == 15_000.0, scope
     assert rows[(cash, "end")] == 9_000.0, scope
     assert live.validation.status == "passed", live.validation.failures
-  # The group's report reads it the same way.
-  assert _facts(group, _report(group, "adjustments").id)[acquired] == 15_000.0
+  # The group's report reads it the same way. Its fact states the concept:
+  # cash acquired is a payment for the business of less than none.
+  assert _facts(group, _report(group, "adjustments").id)[acquired] == -15_000.0
 
 
 def test_a_member_formed_in_the_group_opens_on_its_own_cash(group):

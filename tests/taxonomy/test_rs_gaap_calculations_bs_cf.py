@@ -194,7 +194,8 @@ class TestEquityMethodRows:
       "CashFlowStatement",
       "rs-gaap:NetCashProvidedByUsedInInvestingActivities",
     )
-    assert investing["rs-gaap:PaymentsToAcquireEquityMethodInvestments"] == 1.0
+    # The payment is stated, positive, and subtracted.
+    assert investing["rs-gaap:PaymentsToAcquireEquityMethodInvestments"] == -1.0
     assert investing["rs-gaap:ProceedsFromSaleOfEquityMethodInvestments"] == 1.0
     assert (
       investing[
@@ -309,3 +310,37 @@ class TestCashEffectRows:
     assert len(rows) == 12
     unchanged = {q for q in rows if cash_effect_wording(labels[q]) == labels[q]}
     assert unchanged == set()
+
+
+class TestGrossFlowRows:
+  """A gross investing or financing flow states the flow, as the concept names
+  it and as filers tag it: a 40,000 purchase of equipment is a positive
+  ``PaymentsToAcquirePropertyPlantAndEquipment``. Its section subtracts a
+  payment (a credit-balance concept) and adds proceeds (a debit-balance one),
+  and a subtracted row is shown at its cash effect."""
+
+  SECTIONS = (
+    "rs-gaap:NetCashProvidedByUsedInInvestingActivities",
+    "rs-gaap:NetCashProvidedByUsedInFinancingActivities",
+  )
+
+  def _children(self, calculations: TaxonomyPackage) -> dict[str, float | None]:
+    children: dict[str, float | None] = {}
+    for section in self.SECTIONS:
+      children.update(_equation(calculations, "CashFlowStatement", section))
+    return children
+
+  def test_a_section_subtracts_a_payment_and_adds_proceeds(
+    self, calculations: TaxonomyPackage
+  ) -> None:
+    library = load_taxonomy_package(_PACKAGES / "rs-gaap" / "v1" / "taxonomy.jsonld")
+    balance = {e.qname: e.balance_type for e in library.elements}
+    children = self._children(calculations)
+    payments = {q for q in children if balance[q] == "credit"}
+    assert len(payments) == 23
+    wrong = {
+      q: w
+      for q, w in children.items()
+      if w != (-1.0 if balance[q] == "credit" else 1.0)
+    }
+    assert wrong == {}
