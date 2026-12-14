@@ -100,8 +100,10 @@ def new_graph(label: str) -> McpClient:
   return McpClient(base, graph_id, config["api_key"])
 
 
-def load_framework(mcp: McpClient) -> Framework:
-  """The stand-in framework, loaded through the same tool a person would use."""
+def framework_block() -> dict[str, Any]:
+  """The stand-in framework as the body `create-taxonomy-block` takes: three
+  statements whose calculation arcs are the totals, and a metric block whose
+  rules are the measures and ratios."""
   spec = json.loads((_HERE / "framework.json").read_text())
   prefix = spec["prefix"]
   by_id = {e["id"]: e for e in spec["elements"]}
@@ -203,32 +205,34 @@ def load_framework(mcp: McpClient) -> Framework:
         "severity": "info",
       }
     )
-  name = f"{spec['name']} {spec['version']}"
-  made = mcp.read(
-    "create-taxonomy-block",
-    {
-      "name": name,
-      "taxonomy_type": "custom_ontology",
-      "version": spec["version"],
-      "standard": prefix,
-      "namespace_uri": spec["namespace"],
-      "description": spec["note"],
-      "elements": elements,
-      "structures": structures,
-      "associations": arcs,
-      "rules": rules,
-      "metadata": {
-        "identities": [
-          {"name": i["name"], "terms": [[q(t), w] for t, w in i["terms"]]}
-          for i in spec["identities"]
-        ]
-      },
+  return {
+    "name": f"{spec['name']} {spec['version']}",
+    "taxonomy_type": "custom_ontology",
+    "version": spec["version"],
+    "standard": prefix,
+    "namespace_uri": spec["namespace"],
+    "description": spec["note"],
+    "elements": elements,
+    "structures": structures,
+    "associations": arcs,
+    "rules": rules,
+    "metadata": {
+      "identities": [
+        {"name": i["name"], "terms": [[q(t), w] for t, w in i["terms"]]}
+        for i in spec["identities"]
+      ]
     },
-  )
+  }
+
+
+def load_framework(mcp: McpClient) -> Framework:
+  """The stand-in framework, loaded through the same tool a person would use."""
+  block = framework_block()
+  made = mcp.read("create-taxonomy-block", block)
   made = made.get("result", made)
   if "id" not in made:
     raise McpError(f"framework load returned no id: {json.dumps(made)[:400]}")
-  return Framework(made["id"], name, prefix)
+  return Framework(made["id"], block["name"], block["standard"])
 
 
 def _filing_folder(http: httpx.Client, key: dict[str, Any]) -> str:

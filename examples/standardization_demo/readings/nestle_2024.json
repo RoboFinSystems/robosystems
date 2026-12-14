@@ -1,0 +1,1488 @@
+{
+ "document": {
+  "url": "https://www.nestle.com/sites/default/files/2025-02/2024-financial-statements-en.pdf",
+  "title": "Nestlé Group: Consolidated Financial Statements 2024",
+  "sha256": "9eb0aabc88b582ed12b93ab3cc2ae9b9cb7fe67ab657b663c448c7611d9a472b"
+ },
+ "reading": {
+  "company": "Nestlé S.A.",
+  "lei": "KY37LUS27QQX7BB93L28",
+  "form": "Annual report",
+  "prefix": "nesn",
+  "currency": "CHF",
+  "scale": 1000000,
+  "periods": [
+   {
+    "end": "2024-12-31",
+    "start": "2024-01-01"
+   },
+   {
+    "end": "2023-12-31",
+    "start": "2023-01-01"
+   }
+  ],
+  "statements": [
+   {
+    "name": "Consolidated income statement",
+    "block_type": "income_statement",
+    "period": "duration",
+    "pages": [
+     {
+      "page": 6,
+      "lines": [
+       {
+        "element": "Sales",
+        "label": "Sales",
+        "values": [
+         91354,
+         92998
+        ],
+        "parent": "TradingOperatingProfit"
+       },
+       {
+        "element": "OtherRevenue",
+        "label": "Other revenue",
+        "values": [
+         366,
+         353
+        ],
+        "parent": "TradingOperatingProfit"
+       },
+       {
+        "element": "CostOfGoodsSold",
+        "label": "Cost of goods sold",
+        "values": [
+         -48670,
+         -50328
+        ],
+        "parent": "TradingOperatingProfit"
+       },
+       {
+        "element": "DistributionExpenses",
+        "label": "Distribution expenses",
+        "values": [
+         -7567,
+         -7765
+        ],
+        "parent": "TradingOperatingProfit"
+       },
+       {
+        "element": "MarketingAndAdministrationExpenses",
+        "label": "Marketing and administration expenses",
+        "values": [
+         -18112,
+         -17549
+        ],
+        "parent": "TradingOperatingProfit"
+       },
+       {
+        "element": "ResearchAndDevelopmentCosts",
+        "label": "Research and development costs",
+        "values": [
+         -1667,
+         -1656
+        ],
+        "parent": "TradingOperatingProfit"
+       },
+       {
+        "element": "OtherTradingIncome",
+        "label": "Other trading income",
+        "values": [
+         124,
+         132
+        ],
+        "parent": "TradingOperatingProfit"
+       },
+       {
+        "element": "OtherTradingExpenses",
+        "label": "Other trading expenses",
+        "values": [
+         -1195,
+         -1665
+        ],
+        "parent": "TradingOperatingProfit"
+       },
+       {
+        "element": "TradingOperatingProfit",
+        "label": "Trading operating profit",
+        "values": [
+         14633,
+         14520
+        ],
+        "parent": "OperatingProfit"
+       },
+       {
+        "element": "OtherOperatingIncome",
+        "label": "Other operating income",
+        "values": [
+         474,
+         298
+        ],
+        "parent": "OperatingProfit"
+       },
+       {
+        "element": "OtherOperatingExpenses",
+        "label": "Other operating expenses",
+        "values": [
+         -383,
+         -755
+        ],
+        "parent": "OperatingProfit"
+       },
+       {
+        "element": "OperatingProfit",
+        "label": "Operating profit",
+        "values": [
+         14724,
+         14063
+        ],
+        "parent": "ProfitBeforeTaxesAssociatesAndJointVentures"
+       },
+       {
+        "element": "FinancialIncome",
+        "label": "Financial income",
+        "values": [
+         358,
+         284
+        ],
+        "parent": "ProfitBeforeTaxesAssociatesAndJointVentures"
+       },
+       {
+        "element": "FinancialExpense",
+        "label": "Financial expense",
+        "values": [
+         -1843,
+         -1644
+        ],
+        "parent": "ProfitBeforeTaxesAssociatesAndJointVentures"
+       },
+       {
+        "element": "ProfitBeforeTaxesAssociatesAndJointVentures",
+        "label": "Profit before taxes, associates and joint ventures",
+        "values": [
+         13239,
+         12703
+        ],
+        "parent": "ProfitForTheYear"
+       },
+       {
+        "element": "Taxes",
+        "label": "Taxes",
+        "values": [
+         -3314,
+         -2314
+        ],
+        "parent": "ProfitForTheYear"
+       },
+       {
+        "element": "IncomeFromAssociatesAndJointVentures",
+        "label": "Income from associates and joint ventures",
+        "values": [
+         1249,
+         1120
+        ],
+        "parent": "ProfitForTheYear"
+       },
+       {
+        "element": "ProfitForTheYear",
+        "label": "Profit for the year",
+        "values": [
+         11174,
+         11509
+        ]
+       },
+       {
+        "element": "ProfitAttributableToNonControllingInterests",
+        "label": "of which attributable to non-controlling interests",
+        "values": [
+         290,
+         300
+        ]
+       },
+       {
+        "element": "ProfitAttributableToShareholdersOfTheParent",
+        "label": "of which attributable to shareholders of the parent (Net profit)",
+        "values": [
+         10884,
+         11209
+        ]
+       },
+       {
+        "element": "BasicEarningsPerShare",
+        "label": "Basic earnings per share",
+        "values": [
+         4.19,
+         4.24
+        ],
+        "kind": "per_share"
+       },
+       {
+        "element": "DilutedEarningsPerShare",
+        "label": "Diluted earnings per share",
+        "values": [
+         4.19,
+         4.23
+        ],
+        "kind": "per_share"
+       }
+      ]
+     }
+    ],
+    "sums": [
+     {
+      "total": "ProfitForTheYear",
+      "terms": [
+       "ProfitAttributableToNonControllingInterests",
+       "ProfitAttributableToShareholdersOfTheParent"
+      ],
+      "group": "attribution"
+     }
+    ]
+   },
+   {
+    "name": "Consolidated balance sheet",
+    "block_type": "balance_sheet",
+    "period": "instant",
+    "pages": [
+     {
+      "page": 8,
+      "lines": [
+       {
+        "element": "CashAndCashEquivalents",
+        "label": "Cash and cash equivalents",
+        "values": [
+         5556,
+         4816
+        ],
+        "parent": "TotalCurrentAssets"
+       },
+       {
+        "element": "ShortTermInvestments",
+        "label": "Short-term investments",
+        "values": [
+         2315,
+         1035
+        ],
+        "parent": "TotalCurrentAssets"
+       },
+       {
+        "element": "Inventories",
+        "label": "Inventories",
+        "values": [
+         13260,
+         11896
+        ],
+        "parent": "TotalCurrentAssets"
+       },
+       {
+        "element": "TradeAndOtherReceivables",
+        "label": "Trade and other receivables",
+        "values": [
+         11251,
+         10995
+        ],
+        "parent": "TotalCurrentAssets"
+       },
+       {
+        "element": "Prepayments",
+        "label": "Prepayments",
+        "values": [
+         543,
+         521
+        ],
+        "parent": "TotalCurrentAssets"
+       },
+       {
+        "element": "DerivativeAssetsCurrent",
+        "label": "Derivative assets",
+        "values": [
+         792,
+         278
+        ],
+        "parent": "TotalCurrentAssets"
+       },
+       {
+        "element": "CurrentIncomeTaxAssets",
+        "label": "Current income tax assets",
+        "values": [
+         1334,
+         1284
+        ],
+        "parent": "TotalCurrentAssets"
+       },
+       {
+        "element": "AssetsHeldForSale",
+        "label": "Assets held for sale",
+        "values": [
+         137,
+         32
+        ],
+        "parent": "TotalCurrentAssets"
+       },
+       {
+        "element": "TotalCurrentAssets",
+        "label": "Total current assets",
+        "values": [
+         35188,
+         30857
+        ],
+        "parent": "TotalAssets"
+       },
+       {
+        "element": "PropertyPlantAndEquipment",
+        "label": "Property, plant and equipment",
+        "values": [
+         33706,
+         30467
+        ],
+        "parent": "TotalNonCurrentAssets"
+       },
+       {
+        "element": "Goodwill",
+        "label": "Goodwill",
+        "values": [
+         30595,
+         28693
+        ],
+        "parent": "TotalNonCurrentAssets"
+       },
+       {
+        "element": "IntangibleAssets",
+        "label": "Intangible assets",
+        "values": [
+         19245,
+         18225
+        ],
+        "parent": "TotalNonCurrentAssets"
+       },
+       {
+        "element": "InvestmentsInAssociatesAndJointVentures",
+        "label": "Investments in associates and joint ventures",
+        "values": [
+         14326,
+         13088
+        ],
+        "parent": "TotalNonCurrentAssets"
+       },
+       {
+        "element": "FinancialAssets",
+        "label": "Financial assets",
+        "values": [
+         3650,
+         2947
+        ],
+        "parent": "TotalNonCurrentAssets"
+       },
+       {
+        "element": "DerivativeAssetsNonCurrent",
+        "label": "Derivative assets",
+        "values": [
+         84,
+         130
+        ],
+        "parent": "TotalNonCurrentAssets"
+       },
+       {
+        "element": "EmployeeBenefitsAssetsAndReimbursementRights",
+        "label": "Employee benefits assets and reimbursement rights",
+        "values": [
+         1475,
+         962
+        ],
+        "parent": "TotalNonCurrentAssets"
+       },
+       {
+        "element": "DeferredTaxAssets",
+        "label": "Deferred tax assets",
+        "values": [
+         995,
+         1181
+        ],
+        "parent": "TotalNonCurrentAssets"
+       },
+       {
+        "element": "TotalNonCurrentAssets",
+        "label": "Total non-current assets",
+        "values": [
+         104076,
+         95693
+        ],
+        "parent": "TotalAssets"
+       },
+       {
+        "element": "TotalAssets",
+        "label": "Total assets",
+        "values": [
+         139264,
+         126550
+        ]
+       }
+      ]
+     },
+     {
+      "page": 9,
+      "lines": [
+       {
+        "element": "FinancialDebtCurrent",
+        "label": "Financial debt",
+        "values": [
+         11863,
+         9416
+        ],
+        "parent": "TotalCurrentLiabilities"
+       },
+       {
+        "element": "DerivativeLiabilitiesCurrent",
+        "label": "Derivative liabilities",
+        "values": [
+         408,
+         317
+        ],
+        "parent": "TotalCurrentLiabilities"
+       },
+       {
+        "element": "TradeAndOtherPayables",
+        "label": "Trade and other payables",
+        "values": [
+         21807,
+         19204
+        ],
+        "parent": "TotalCurrentLiabilities"
+       },
+       {
+        "element": "Accruals",
+        "label": "Accruals",
+        "values": [
+         5466,
+         5112
+        ],
+        "parent": "TotalCurrentLiabilities"
+       },
+       {
+        "element": "ProvisionsCurrent",
+        "label": "Provisions",
+        "values": [
+         865,
+         675
+        ],
+        "parent": "TotalCurrentLiabilities"
+       },
+       {
+        "element": "CurrentIncomeTaxLiabilities",
+        "label": "Current income tax liabilities",
+        "values": [
+         2435,
+         2360
+        ],
+        "parent": "TotalCurrentLiabilities"
+       },
+       {
+        "element": "LiabilitiesDirectlyAssociatedWithAssetsHeldForSale",
+        "label": "Liabilities directly associated with assets held for sale",
+        "values": [
+         19,
+         null
+        ],
+        "parent": "TotalCurrentLiabilities"
+       },
+       {
+        "element": "TotalCurrentLiabilities",
+        "label": "Total current liabilities",
+        "values": [
+         42863,
+         37084
+        ],
+        "parent": "TotalLiabilities"
+       },
+       {
+        "element": "FinancialDebtNonCurrent",
+        "label": "Financial debt",
+        "values": [
+         51697,
+         45825
+        ],
+        "parent": "TotalNonCurrentLiabilities"
+       },
+       {
+        "element": "DerivativeLiabilitiesNonCurrent",
+        "label": "Derivative liabilities",
+        "values": [
+         307,
+         239
+        ],
+        "parent": "TotalNonCurrentLiabilities"
+       },
+       {
+        "element": "EmployeeBenefitsLiabilities",
+        "label": "Employee benefits liabilities",
+        "values": [
+         2629,
+         2718
+        ],
+        "parent": "TotalNonCurrentLiabilities"
+       },
+       {
+        "element": "ProvisionsNonCurrent",
+        "label": "Provisions",
+        "values": [
+         1086,
+         1303
+        ],
+        "parent": "TotalNonCurrentLiabilities"
+       },
+       {
+        "element": "DeferredTaxLiabilities",
+        "label": "Deferred tax liabilities",
+        "values": [
+         3767,
+         2886
+        ],
+        "parent": "TotalNonCurrentLiabilities"
+       },
+       {
+        "element": "OtherPayables",
+        "label": "Other payables",
+        "values": [
+         222,
+         108
+        ],
+        "parent": "TotalNonCurrentLiabilities"
+       },
+       {
+        "element": "TotalNonCurrentLiabilities",
+        "label": "Total non-current liabilities",
+        "values": [
+         59708,
+         53079
+        ],
+        "parent": "TotalLiabilities"
+       },
+       {
+        "element": "TotalLiabilities",
+        "label": "Total liabilities",
+        "values": [
+         102571,
+         90163
+        ],
+        "parent": "TotalLiabilitiesAndEquity"
+       },
+       {
+        "element": "ShareCapital",
+        "label": "Share capital",
+        "values": [
+         262,
+         267
+        ],
+        "parent": "TotalEquityAttributableToShareholdersOfTheParent"
+       },
+       {
+        "element": "TreasuryShares",
+        "label": "Treasury shares",
+        "values": [
+         -4283,
+         -5155
+        ],
+        "parent": "TotalEquityAttributableToShareholdersOfTheParent"
+       },
+       {
+        "element": "TranslationReserve",
+        "label": "Translation reserve",
+        "values": [
+         -26788,
+         -27581
+        ],
+        "parent": "TotalEquityAttributableToShareholdersOfTheParent"
+       },
+       {
+        "element": "OtherReserves",
+        "label": "Other reserves",
+        "values": [
+         363,
+         -50
+        ],
+        "parent": "TotalEquityAttributableToShareholdersOfTheParent"
+       },
+       {
+        "element": "RetainedEarnings",
+        "label": "Retained earnings",
+        "values": [
+         66363,
+         68261
+        ],
+        "parent": "TotalEquityAttributableToShareholdersOfTheParent"
+       },
+       {
+        "element": "TotalEquityAttributableToShareholdersOfTheParent",
+        "label": "Total equity attributable to shareholders of the parent",
+        "values": [
+         35917,
+         35742
+        ],
+        "parent": "TotalEquity"
+       },
+       {
+        "element": "NonControllingInterests",
+        "label": "Non-controlling interests",
+        "values": [
+         776,
+         645
+        ],
+        "parent": "TotalEquity"
+       },
+       {
+        "element": "TotalEquity",
+        "label": "Total equity",
+        "values": [
+         36693,
+         36387
+        ],
+        "parent": "TotalLiabilitiesAndEquity"
+       },
+       {
+        "element": "TotalLiabilitiesAndEquity",
+        "label": "Total liabilities and equity",
+        "values": [
+         139264,
+         126550
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "name": "Consolidated cash flow statement",
+    "block_type": "cash_flow_statement",
+    "period": "duration",
+    "borrowed": [
+     {
+      "element": "OperatingProfit",
+      "parent": "CashFlowBeforeChangesInOperatingAssetsAndLiabilities"
+     },
+     {
+      "element": "CashAndCashEquivalents"
+     }
+    ],
+    "pages": [
+     {
+      "page": 10,
+      "lines": [
+       {
+        "element": "DepreciationAndAmortization",
+        "label": "Depreciation and amortization",
+        "values": [
+         3582,
+         3458
+        ],
+        "parent": "CashFlowBeforeChangesInOperatingAssetsAndLiabilities"
+       },
+       {
+        "element": "Impairment",
+        "label": "Impairment",
+        "values": [
+         580,
+         647
+        ],
+        "parent": "CashFlowBeforeChangesInOperatingAssetsAndLiabilities"
+       },
+       {
+        "element": "NetResultOnDisposalOfBusinesses",
+        "label": "Net result on disposal of businesses",
+        "values": [
+         62,
+         221
+        ],
+        "parent": "CashFlowBeforeChangesInOperatingAssetsAndLiabilities"
+       },
+       {
+        "element": "OtherNonCashItemsOfIncomeAndExpense",
+        "label": "Other non-cash items of income and expense",
+        "values": [
+         -229,
+         82
+        ],
+        "parent": "CashFlowBeforeChangesInOperatingAssetsAndLiabilities"
+       },
+       {
+        "element": "CashFlowBeforeChangesInOperatingAssetsAndLiabilities",
+        "label": "Cash flow before changes in operating assets and liabilities",
+        "values": [
+         18719,
+         18471
+        ],
+        "parent": "CashGeneratedFromOperations"
+       },
+       {
+        "element": "DecreaseIncreaseInWorkingCapital",
+        "label": "Decrease/(increase) in working capital",
+        "values": [
+         1208,
+         1134
+        ],
+        "parent": "CashGeneratedFromOperations"
+       },
+       {
+        "element": "VariationOfOtherOperatingAssetsAndLiabilities",
+        "label": "Variation of other operating assets and liabilities",
+        "values": [
+         -334,
+         -425
+        ],
+        "parent": "CashGeneratedFromOperations"
+       },
+       {
+        "element": "CashGeneratedFromOperations",
+        "label": "Cash generated from operations",
+        "values": [
+         19593,
+         19180
+        ],
+        "parent": "OperatingCashFlow"
+       },
+       {
+        "element": "InterestPaid",
+        "label": "Interest paid",
+        "values": [
+         -1539,
+         -1330
+        ],
+        "parent": "OperatingCashFlow"
+       },
+       {
+        "element": "InterestAndDividendsReceived",
+        "label": "Interest and dividends received",
+        "values": [
+         273,
+         193
+        ],
+        "parent": "OperatingCashFlow"
+       },
+       {
+        "element": "TaxesPaid",
+        "label": "Taxes paid",
+        "values": [
+         -2411,
+         -2801
+        ],
+        "parent": "OperatingCashFlow"
+       },
+       {
+        "element": "DividendsAndInterestFromAssociatesAndJointVentures",
+        "label": "Dividends and interest from associates and joint ventures",
+        "values": [
+         759,
+         699
+        ],
+        "parent": "OperatingCashFlow"
+       },
+       {
+        "element": "OperatingCashFlow",
+        "label": "Operating cash flow",
+        "values": [
+         16675,
+         15941
+        ],
+        "parent": "IncreaseDecreaseInCashAndCashEquivalents"
+       },
+       {
+        "element": "CapitalExpenditure",
+        "label": "Capital expenditure",
+        "values": [
+         -5638,
+         -5714
+        ],
+        "parent": "InvestingCashFlow"
+       },
+       {
+        "element": "ExpenditureOnIntangibleAssets",
+        "label": "Expenditure on intangible assets",
+        "values": [
+         -325,
+         -489
+        ],
+        "parent": "InvestingCashFlow"
+       },
+       {
+        "element": "AcquisitionOfBusinessesNetOfCashAcquired",
+        "label": "Acquisition of businesses, net of cash acquired",
+        "values": [
+         -809,
+         -211
+        ],
+        "parent": "InvestingCashFlow"
+       },
+       {
+        "element": "DisposalOfBusinessesNetOfCashDisposedOf",
+        "label": "Disposal of businesses, net of cash disposed of",
+        "values": [
+         -23,
+         215
+        ],
+        "parent": "InvestingCashFlow"
+       },
+       {
+        "element": "InvestmentsNetOfDivestmentsInAssociatesAndJointVentures",
+        "label": "Investments (net of divestments) in associates and joint ventures",
+        "values": [
+         -532,
+         -582
+        ],
+        "parent": "InvestingCashFlow"
+       },
+       {
+        "element": "InflowsOutflowsFromTreasuryInvestments",
+        "label": "Inflows/(outflows) from treasury investments",
+        "values": [
+         -1251,
+         -80
+        ],
+        "parent": "InvestingCashFlow"
+       },
+       {
+        "element": "OtherInvestingActivities",
+        "label": "Other investing activities",
+        "values": [
+         -46,
+         665
+        ],
+        "parent": "InvestingCashFlow"
+       },
+       {
+        "element": "InvestingCashFlow",
+        "label": "Investing cash flow",
+        "values": [
+         -8624,
+         -6196
+        ],
+        "parent": "IncreaseDecreaseInCashAndCashEquivalents"
+       },
+       {
+        "element": "DividendPaidToShareholdersOfTheParent",
+        "label": "Dividend paid to shareholders of the parent",
+        "values": [
+         -7816,
+         -7829
+        ],
+        "parent": "FinancingCashFlow"
+       },
+       {
+        "element": "DividendsPaidToNonControllingInterests",
+        "label": "Dividends paid to non-controlling interests",
+        "values": [
+         -174,
+         -323
+        ],
+        "parent": "FinancingCashFlow"
+       },
+       {
+        "element": "AcquisitionOfNonControllingInterests",
+        "label": "Acquisition of non-controlling interests",
+        "values": [
+         -27,
+         -52
+        ],
+        "parent": "FinancingCashFlow"
+       },
+       {
+        "element": "PurchaseOfTreasuryShares",
+        "label": "Purchase of treasury shares",
+        "values": [
+         -4678,
+         -5234
+        ],
+        "parent": "FinancingCashFlow"
+       },
+       {
+        "element": "InflowsFromBondsAndOtherLongTermFinancialDebt",
+        "label": "Inflows from bonds and other long-term financial debt",
+        "values": [
+         7992,
+         9806
+        ],
+        "parent": "FinancingCashFlow"
+       },
+       {
+        "element": "OutflowsFromBondsLeaseLiabilitiesAndOtherLongTermFinancialDebt",
+        "label": "Outflows from bonds, lease liabilities and other long-term financial debt",
+        "values": [
+         -5055,
+         -3589
+        ],
+        "parent": "FinancingCashFlow"
+       },
+       {
+        "element": "InflowsOutflowsFromShortTermFinancialDebt",
+        "label": "Inflows/(outflows) from short-term financial debt",
+        "values": [
+         2396,
+         -2537
+        ],
+        "parent": "FinancingCashFlow"
+       },
+       {
+        "element": "FinancingCashFlow",
+        "label": "Financing cash flow",
+        "values": [
+         -7362,
+         -9758
+        ],
+        "parent": "IncreaseDecreaseInCashAndCashEquivalents"
+       },
+       {
+        "element": "CurrencyRetranslations",
+        "label": "Currency retranslations",
+        "values": [
+         53,
+         -682
+        ],
+        "parent": "IncreaseDecreaseInCashAndCashEquivalents"
+       },
+       {
+        "element": "IncreaseDecreaseInCashAndCashEquivalents",
+        "label": "Increase/(decrease) in cash and cash equivalents",
+        "values": [
+         742,
+         -695
+        ]
+       },
+       {
+        "element": "CashAndCashEquivalentsAtBeginningOfYear",
+        "label": "Cash and cash equivalents at beginning of year",
+        "values": [
+         4816,
+         5511
+        ],
+        "period": "instant",
+        "ends": [
+         "2023-12-31",
+         "2022-12-31"
+        ]
+       },
+       {
+        "element": "CashAndCashEquivalentsAtEndOfYear",
+        "label": "Cash and cash equivalents at end of year",
+        "values": [
+         5558,
+         4816
+        ],
+        "period": "instant",
+        "ends": [
+         "2024-12-31",
+         "2023-12-31"
+        ]
+       },
+       {
+        "element": "CashAndCashEquivalentsClassifiedAsHeldForSale",
+        "label": "Cash and cash equivalents classified as held for sale",
+        "values": [
+         -2,
+         null
+        ],
+        "period": "instant",
+        "ends": [
+         "2024-12-31",
+         "2023-12-31"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "mapping": {
+  "rules": [
+   {
+    "target": "tgt:Revenue",
+    "terms": [
+     {
+      "element": "nesn:Sales",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:CostOfRevenue",
+    "terms": [
+     {
+      "element": "nesn:CostOfGoodsSold",
+      "weight": -1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OperatingExpenses",
+    "terms": [
+     {
+      "element": "nesn:DistributionExpenses",
+      "weight": -1
+     },
+     {
+      "element": "nesn:MarketingAndAdministrationExpenses",
+      "weight": -1
+     },
+     {
+      "element": "nesn:ResearchAndDevelopmentCosts",
+      "weight": -1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OtherOperatingItemsNet",
+    "terms": [
+     {
+      "element": "nesn:OtherRevenue",
+      "weight": 1
+     },
+     {
+      "element": "nesn:OtherTradingIncome",
+      "weight": 1
+     },
+     {
+      "element": "nesn:OtherTradingExpenses",
+      "weight": 1
+     },
+     {
+      "element": "nesn:OtherOperatingIncome",
+      "weight": 1
+     },
+     {
+      "element": "nesn:OtherOperatingExpenses",
+      "weight": 1
+     }
+    ],
+    "note": "Other revenue is kept out of Revenue: the target's revenue is sales."
+   },
+   {
+    "target": "tgt:NetFinanceCost",
+    "terms": [
+     {
+      "element": "nesn:FinancialIncome",
+      "weight": -1
+     },
+     {
+      "element": "nesn:FinancialExpense",
+      "weight": -1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OtherNonOperatingNet",
+    "terms": [],
+    "absent": "none"
+   },
+   {
+    "target": "tgt:IncomeTax",
+    "terms": [
+     {
+      "element": "nesn:Taxes",
+      "weight": -1
+     }
+    ]
+   },
+   {
+    "target": "tgt:EquityMethodResult",
+    "terms": [
+     {
+      "element": "nesn:IncomeFromAssociatesAndJointVentures",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:NetIncomeToNonControlling",
+    "terms": [
+     {
+      "element": "nesn:ProfitAttributableToNonControllingInterests",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:Cash",
+    "terms": [
+     {
+      "element": "nesn:CashAndCashEquivalents",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:ShortTermInvestments",
+    "terms": [
+     {
+      "element": "nesn:ShortTermInvestments",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:Receivables",
+    "terms": [
+     {
+      "element": "nesn:TradeAndOtherReceivables",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:Inventory",
+    "terms": [
+     {
+      "element": "nesn:Inventories",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OtherCurrentAssets",
+    "terms": [
+     {
+      "element": "nesn:Prepayments",
+      "weight": 1
+     },
+     {
+      "element": "nesn:DerivativeAssetsCurrent",
+      "weight": 1
+     },
+     {
+      "element": "nesn:CurrentIncomeTaxAssets",
+      "weight": 1
+     },
+     {
+      "element": "nesn:AssetsHeldForSale",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:PropertyPlantEquipment",
+    "terms": [
+     {
+      "element": "nesn:PropertyPlantAndEquipment",
+      "weight": 1
+     }
+    ],
+    "note": "Under IFRS 16 leased assets are already inside property, plant and equipment."
+   },
+   {
+    "target": "tgt:Goodwill",
+    "terms": [
+     {
+      "element": "nesn:Goodwill",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:Intangibles",
+    "terms": [
+     {
+      "element": "nesn:IntangibleAssets",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OtherNonCurrentAssets",
+    "terms": [
+     {
+      "element": "nesn:InvestmentsInAssociatesAndJointVentures",
+      "weight": 1
+     },
+     {
+      "element": "nesn:FinancialAssets",
+      "weight": 1
+     },
+     {
+      "element": "nesn:DerivativeAssetsNonCurrent",
+      "weight": 1
+     },
+     {
+      "element": "nesn:EmployeeBenefitsAssetsAndReimbursementRights",
+      "weight": 1
+     },
+     {
+      "element": "nesn:DeferredTaxAssets",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:ShortTermDebt",
+    "terms": [
+     {
+      "element": "nesn:FinancialDebtCurrent",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:Payables",
+    "terms": [
+     {
+      "element": "nesn:TradeAndOtherPayables",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OtherCurrentLiabilities",
+    "terms": [
+     {
+      "element": "nesn:DerivativeLiabilitiesCurrent",
+      "weight": 1
+     },
+     {
+      "element": "nesn:Accruals",
+      "weight": 1
+     },
+     {
+      "element": "nesn:ProvisionsCurrent",
+      "weight": 1
+     },
+     {
+      "element": "nesn:CurrentIncomeTaxLiabilities",
+      "weight": 1
+     },
+     {
+      "element": "nesn:LiabilitiesDirectlyAssociatedWithAssetsHeldForSale",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:LongTermDebt",
+    "terms": [
+     {
+      "element": "nesn:FinancialDebtNonCurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Financial debt already includes lease liabilities."
+   },
+   {
+    "target": "tgt:OtherNonCurrentLiabilities",
+    "terms": [
+     {
+      "element": "nesn:DerivativeLiabilitiesNonCurrent",
+      "weight": 1
+     },
+     {
+      "element": "nesn:EmployeeBenefitsLiabilities",
+      "weight": 1
+     },
+     {
+      "element": "nesn:ProvisionsNonCurrent",
+      "weight": 1
+     },
+     {
+      "element": "nesn:DeferredTaxLiabilities",
+      "weight": 1
+     },
+     {
+      "element": "nesn:OtherPayables",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:EquityToParent",
+    "terms": [
+     {
+      "element": "nesn:ShareCapital",
+      "weight": 1
+     },
+     {
+      "element": "nesn:TreasuryShares",
+      "weight": 1
+     },
+     {
+      "element": "nesn:TranslationReserve",
+      "weight": 1
+     },
+     {
+      "element": "nesn:OtherReserves",
+      "weight": 1
+     },
+     {
+      "element": "nesn:RetainedEarnings",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:NonControllingInterests",
+    "terms": [
+     {
+      "element": "nesn:NonControllingInterests",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OperatingCashFlow",
+    "terms": [
+     {
+      "element": "nesn:OperatingCashFlow",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:CapitalExpenditure",
+    "terms": [
+     {
+      "element": "nesn:CapitalExpenditure",
+      "weight": -1
+     }
+    ],
+    "note": "Expenditure on intangible assets (325) is not included."
+   },
+   {
+    "target": "tgt:DepreciationAmortization",
+    "terms": [
+     {
+      "element": "nesn:DepreciationAndAmortization",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:InterestPaid",
+    "terms": [
+     {
+      "element": "nesn:InterestPaid",
+      "weight": -1
+     }
+    ]
+   },
+   {
+    "target": "tgt:DividendsPaid",
+    "terms": [
+     {
+      "element": "nesn:DividendPaidToShareholdersOfTheParent",
+      "weight": -1
+     }
+    ]
+   },
+   {
+    "target": "tgt:ShareRepurchases",
+    "terms": [
+     {
+      "element": "nesn:PurchaseOfTreasuryShares",
+      "weight": -1
+     }
+    ]
+   }
+  ],
+  "ties": [
+   {
+    "target": "tgt:OperatingIncome",
+    "reported": [
+     {
+      "element": "nesn:OperatingProfit",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:PretaxIncome",
+    "reported": [
+     {
+      "element": "nesn:ProfitBeforeTaxesAssociatesAndJointVentures",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:NetIncome",
+    "reported": [
+     {
+      "element": "nesn:ProfitForTheYear",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:NetIncomeToParent",
+    "reported": [
+     {
+      "element": "nesn:ProfitAttributableToShareholdersOfTheParent",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:CurrentAssets",
+    "reported": [
+     {
+      "element": "nesn:TotalCurrentAssets",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:TotalAssets",
+    "reported": [
+     {
+      "element": "nesn:TotalAssets",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:CurrentLiabilities",
+    "reported": [
+     {
+      "element": "nesn:TotalCurrentLiabilities",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:TotalLiabilities",
+    "reported": [
+     {
+      "element": "nesn:TotalLiabilities",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:EquityToParent",
+    "reported": [
+     {
+      "element": "nesn:TotalEquityAttributableToShareholdersOfTheParent",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:TotalEquity",
+    "reported": [
+     {
+      "element": "nesn:TotalEquity",
+      "weight": 1
+     }
+    ]
+   }
+  ]
+ },
+ "adjustments": [
+  {
+   "element": "tgt:OtherOperatingItemsNet",
+   "amount": 580000000,
+   "category": "impairment",
+   "reason": "Impairment (580, cash flow statement, page 10) added back: a non-cash charge inside operating profit. An illustration recorded by the example, not an analyst's view."
+  }
+ ],
+ "expect": {
+  "reported": {
+   "tgt:NetDebtToEBITDA": 3.04212
+  },
+  "adjusted": {
+   "tgt:NetDebtToEBITDA": 2.94869
+  }
+ }
+}

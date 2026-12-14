@@ -26,6 +26,7 @@ just demo
 # Or pick one
 just demo-roboledger
 just demo-roboinvestor
+just demo-standardization
 just demo-custom-graph
 just demo-sec --ticker NVDA --year 2025
 ```
@@ -178,6 +179,28 @@ run and reused afterwards. The run ends with a hard validation pass and
 exits non-zero if any invariant fails — including that every RoboInvestor
 write marked its graph stale, which is the check that materialization
 depends on.
+
+### Standardization — a PDF into a fund's own framework
+
+`examples/standardization_demo/` · [walkthrough](standardization_demo/README.md)
+
+What an analyst outside a company does with its annual report. A PDF is
+fetched from the company's website, stored in the fund's graph, and its three
+primary statements are read as printed with every value boxed on its page.
+That report is mapped into the fund's own framework, standardized with the
+framework's totals and ratios, and adjusted, with reported and adjusted kept
+side by side. One graph query then walks a ratio back to the printed numbers
+and their pages.
+
+```bash
+just demo-standardization                 # a committed reading of one document
+just demo-standardization --ai <pdf-url>  # a model reads any born-digital PDF
+just demo-standardization --pace 0        # no pauses in the narration
+```
+
+The default costs nothing and gives the same result every run. `--ai` needs
+`ANTHROPIC_API_KEY` and produces a draft for a person to review. It is not
+part of `just demo`: it fetches a document from the internet.
 
 ### SEC — public company financial data
 

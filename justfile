@@ -257,6 +257,11 @@ demo-saas-startup *args="":
 demo-roboinvestor *args="":
     UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.roboinvestor_demo.main {{args}}
 
+# Run the standardization demo — a PDF from the internet into a fund's framework
+[positional-arguments]
+demo-standardization *args:
+    UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.standardization_demo.main "$@"
+
 # Run the custom graph demo end-to-end — your own schema
 demo-custom-graph *args="":
     UV_ENV_FILE={{_local_env}} uv run --extra dev python -m examples.custom_graph_demo.main {{args}}
