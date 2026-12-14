@@ -124,6 +124,11 @@ def test_footing_allows_rounding_and_names_what_is_wrong() -> None:
   wrong, rounded = footing(statement(40))
   assert rounded == 0
   assert len(wrong) == 1 and "Profit" in wrong[0] and "column 2" in wrong[0]
+  # The room is half a printed unit for each number in the sum: two lines and
+  # their total here, so 1.5 is rounding and anything past it is wrong.
+  assert footing(statement(31.5)) == ([], 1)
+  assert len(footing(statement(31.6))[0]) == 1
+  assert len(footing(statement(28.4))[0]) == 1
   # The report's period is its newest column, wherever the page prints it.
   assert latest(statement(30)).year == 2024
   assert report_id(statement(30)) == "acme-2024-annual"

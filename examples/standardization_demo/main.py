@@ -141,6 +141,7 @@ def fetch(url: str) -> tuple[Path, str]:
   folder.mkdir(parents=True, exist_ok=True)
   path = folder / name
   if not path.is_file():
+    data = bytearray()
     with httpx.stream(
       "GET",
       url,
@@ -149,14 +150,18 @@ def fetch(url: str) -> tuple[Path, str]:
       headers={"User-Agent": "Mozilla/5.0 (compatible; standardization-demo)"},
     ) as response:
       response.raise_for_status()
-      data = b""
       for chunk in response.iter_bytes():
         data += chunk
         if len(data) > MAX_PDF_BYTES:
           raise SystemExit(f"{url} is larger than {MAX_PDF_BYTES // 2**20} MB")
-    if not data.startswith(b"%PDF"):
-      raise SystemExit(f"{url} did not return a PDF")
-    path.write_bytes(data)
+    # Written beside the file and renamed, so a run cut short leaves no
+    # half-written copy for the next one to take as whole.
+    partial = path.with_suffix(".part")
+    partial.write_bytes(data)
+    partial.replace(path)
+  # The kept copy is checked on every run, not only when it was fetched.
+  if not path.read_bytes().startswith(b"%PDF"):
+    raise SystemExit(f"{path} is not a PDF: delete it to fetch {url} again")
   return path, hashlib.sha256(path.read_bytes()).hexdigest()
 
 

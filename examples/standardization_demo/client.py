@@ -27,7 +27,7 @@ from examples._common.config import (
 
 SLOT = "standardization_demo"
 FUND_NAME = "Standardization Demo Fund"
-_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1"})
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
 class ApiError(RuntimeError):
@@ -131,11 +131,14 @@ class Api:
 
   # -- documents -----------------------------------------------------------
 
-  def stored_document(self, graph: str, file_name: str) -> str | None:
+  def _documents(self, graph: str) -> list[dict[str, Any]]:
     listing = self.http.get(f"{self.base}/v1/graphs/{graph}/documents")
     if listing.status_code >= 400:
       raise ApiError("list documents", listing.status_code, listing.json())
-    for document in listing.json().get("documents", []):
+    return listing.json().get("documents", [])
+
+  def stored_document(self, graph: str, file_name: str) -> str | None:
+    for document in self._documents(graph):
       if (document.get("file") or {}).get("file_name") == file_name:
         return document["id"]
     return None
@@ -187,10 +190,7 @@ class Api:
     Stored on first use; after that the graph's copy is the one read, so an
     edit made there (by a person, or after a review) is what the next run
     follows. Returns its id, its text, and whether this call stored it."""
-    listing = self.http.get(f"{self.base}/v1/graphs/{graph}/documents")
-    if listing.status_code >= 400:
-      raise ApiError("list documents", listing.status_code, listing.json())
-    for document in listing.json().get("documents", []):
+    for document in self._documents(graph):
       if document.get("document_title") == title:
         got = self.http.get(f"{self.base}/v1/graphs/{graph}/documents/{document['id']}")
         if got.status_code >= 400:
