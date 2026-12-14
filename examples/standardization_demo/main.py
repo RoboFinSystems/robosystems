@@ -631,7 +631,7 @@ def main() -> int:
     n.show(f"{ratio['reported']:.2f}x rests on {len(rows)} printed numbers:")
     for row in rows:
       n.show(
-        f"page {row['page']:>3}  {str(row['line'])[:40]:<42}"
+        f"page {row['page']:>3}  {str(row['line'])[:46]:<48}"
         f"{_money(row['value'], scale)}"
       )
     checks.append(("the ratio traces to printed numbers", bool(rows)))

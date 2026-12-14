@@ -35,6 +35,7 @@ from .reading import Built, Reading, build_report, report_id
 
 MAX_READ_REPAIRS = 2
 MAX_MAP_REPAIRS = 3
+MIN_TIES = 5
 # Dollars per million tokens, input and output, for the summary line only.
 _PRICES = {
   "claude-opus-5-5": (4.0, 20.0),
@@ -396,6 +397,7 @@ def map_report(
   mapped: dict[str, Any] = {}
   preview: dict[str, Any] = {}
   asked_ties = False
+  previous_ties: set[str] = set()
   for attempt in range(MAX_MAP_REPAIRS + 1):
     mapping = _ask(usage, _MAP_SYSTEM + skill_text(), messages, Mapping)
     try:
@@ -421,12 +423,21 @@ def map_report(
       f"{len(mapping.ties)} totals tied, "
       f"{len(left)} face values left out"
     )
-    if attempt == MAX_MAP_REPAIRS or (not problems and (asked_ties or not untied)):
+    tied = {tie.target for tie in mapping.ties}
+    for target in sorted(previous_ties - tied):
+      say(f"  a tie in the last draft is gone from this one: {target}")
+    previous_ties = tied
+    # Ask for more ties once, and only of a draft that proves little: fewer
+    # than half of the framework's statement totals tied.
+    thin = bool(untied) and len(tied) < MIN_TIES and not asked_ties
+    if attempt == MAX_MAP_REPAIRS or (not problems and not thin):
       break
     if problems:
       ask = (
         "The dry run did not hold. Correct the mapping and give all of it "
-        "again.\n"
+        "again. A tie that fails means a line beneath it is mapped wrongly: "
+        "correct the lines, and do not remove the tie to make the check "
+        "pass.\n"
         + "\n".join(f"- {p}" for p in problems[:40])
         + ("\n" + "\n".join(f"- {v}" for v in left[:40]) if left else "")
       )

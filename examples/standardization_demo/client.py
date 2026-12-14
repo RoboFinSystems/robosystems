@@ -6,6 +6,8 @@ calls. Nothing here touches a database.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import time
 from pathlib import Path
@@ -123,7 +125,8 @@ class Api:
         raise ApiError("create graph", 500, state.get("result"))
     if not graph:
       raise SystemExit("graph creation did not finish in three minutes")
-    save_graph_id(CONFIG_PATH, SLOT, graph, now_timestamp())
+    with contextlib.redirect_stdout(io.StringIO()):  # the helper announces itself
+      save_graph_id(CONFIG_PATH, SLOT, graph, now_timestamp())
     return graph, True
 
   # -- documents -----------------------------------------------------------
