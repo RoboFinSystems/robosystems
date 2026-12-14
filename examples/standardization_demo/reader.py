@@ -370,6 +370,12 @@ def _framework_totals() -> str:
   )
 
 
+def _figure(value: float) -> str:
+  """A figure in full, for a model to read: every digit, no exponent. A
+  shortened one is a different number once it is copied into an amount."""
+  return str(int(value)) if float(value).is_integer() else repr(float(value))
+
+
 def _report_lines(reading: Reading) -> str:
   rows = []
   for statement in reading.statements:
@@ -381,7 +387,7 @@ def _report_lines(reading: Reading) -> str:
         parent = f"  (adds into {line.parent})" if line.parent else ""
         rows.append(
           f"{reading.prefix}:{line.element} | {line.label} | "
-          f"{', '.join('' if v is None else f'{v:g}' for v in line.values)}{parent}"
+          f"{', '.join('' if v is None else _figure(v) for v in line.values)}{parent}"
         )
   return "\n".join(rows)
 
@@ -442,14 +448,14 @@ def map_report(
       preview = dry_run(mapped["mapping_id"])
       problems = failing(preview)
       left = [
-        f"left unaccounted for: {v['element']} ({v.get('name')}) {v['value']:g}"
+        f"left unaccounted for: {v['element']} ({v.get('name')}) {_figure(v['value'])}"
         for v in preview.get("left", [])
         if not v.get("is_total")
       ]
     except ApiError as exc:
       problems, left = [f"refused: {json.dumps(exc.body)[:1500]}"], []
     untied = [
-      f"{v['element']} ({v.get('name')}) {v['value']:g}"
+      f"{v['element']} ({v.get('name')}) {_figure(v['value'])}"
       for v in (preview.get("left", []) if not problems else [])
       if v.get("is_total")
     ]
@@ -518,7 +524,7 @@ def propose_adjustments(
   reading: Reading, standardized: dict[str, Any], usage: Usage
 ) -> list[dict[str, Any]]:
   lines = "\n".join(
-    f"{line['element']} | {line.get('name')} | {line['value']}"
+    f"{line['element']} | {line.get('name')} | {_figure(line['value'])}"
     for line in standardized["lines"]
     if line["kind"] == "line" and line["value"] is not None
   )
