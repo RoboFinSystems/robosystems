@@ -25,7 +25,7 @@ REGION = "us-east-1"
 ROTATABLE_SECRETS = ("valkey", "graph-api", "admin", "postgres")
 POSTGRES = "postgres"
 
-# The function's own timeout is 60s. A retried invoke would run the action twice.
+# Covers the function's own 60s timeout.
 _INVOKE_READ_TIMEOUT_S = 90
 
 
@@ -63,7 +63,8 @@ class MaintenanceHelper:
     self.aws_profile = aws_profile
 
     import boto3
-    from botocore.config import Config
+
+    from robosystems.operations.aws.long_call import long_call_client
 
     # The dev stack's endpoint overrides must not reach a deployed account.
     for name in [n for n in os.environ if n.startswith("AWS_ENDPOINT_URL")]:
@@ -72,11 +73,8 @@ class MaintenanceHelper:
     session = boto3.Session(profile_name=aws_profile, region_name=REGION)
     self.cloudformation = session.client("cloudformation")
     self.stepfunctions = session.client("stepfunctions")
-    self.lambda_client = session.client(
-      "lambda",
-      config=Config(
-        read_timeout=_INVOKE_READ_TIMEOUT_S, retries={"total_max_attempts": 1}
-      ),
+    self.lambda_client = long_call_client(
+      "lambda", _INVOKE_READ_TIMEOUT_S, session=session
     )
 
   def _stack_output(self, stack_name: str, key: str) -> str:
