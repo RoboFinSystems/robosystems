@@ -67,6 +67,7 @@ EQUITY_METHOD_SALE = "rs-gaap:ProceedsFromSaleOfEquityMethodInvestments"
 FINANCING = "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
 INVESTING = "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
 DIVIDENDS_PAID = "rs-gaap:PaymentsOfDividends"
+RETAINED_EARNINGS = "rs-gaap:RetainedEarningsAccumulatedDeficit"
 
 ACCOUNTS = {
   "cash": ("rs-gaap:CashAndCashEquivalentsAtCarryingValue", "debit", "instant"),
@@ -897,6 +898,8 @@ def test_an_account_mapped_to_a_payment_states_the_payment(tenant):
   assert cf[DIVIDENDS_PAID] == 40.0
   assert cf[FINANCING] == -40.0
   assert cf[NET_CHANGE] == 460.0
+  # Retained earnings took the dividend off before the fact was restated.
+  assert cf[RETAINED_EARNINGS] == 460.0
   _assert_no_reconciling_adjustment(cf)
 
 

@@ -191,9 +191,10 @@ def _emit_flow_facts(
   """Emit gross CF facts from per-line flows, per period.
 
   Pass 1 (explicit): the cash line carries ``flow_element_id``; its
-  ``debit - credit`` is the flow's cash effect. Pass 2 (fallback, the path for QuickBooks
-  data): each untagged non-cash line of a cash-moving entry whose cash line
-  is untagged routes to its element's default flow via a ``derivation`` arc
+  ``debit - credit`` is the flow's cash effect. Pass 2 (fallback, the path
+  for QuickBooks data): each untagged non-cash line of a cash-moving entry
+  whose cash line is untagged routes to its element's default flow via a
+  ``derivation`` arc
   whose weight sign is the cash direction. The passes agree in sign because
   a balanced entry's cash side negates its non-cash side. A flow is any
   concept with an activity trait (``flow_activity``): investing and
