@@ -480,7 +480,7 @@ just admin dev invoices list             # List invoices
 just admin dev cache info                # View cache databases
 ```
 
-Command groups: `subscriptions`, `invoices`, `credits`, `graphs`, `users`, `orgs`, `cache`, `instances`, `migrations`, `scim`, `oauth`, `search`, `worker`. Use `--help` on any group for options.
+Command groups: `subscriptions`, `invoices`, `credits`, `graphs`, `users`, `orgs`, `cache`, `instances`, `maintenance`, `migrations`, `scim`, `oauth`, `search`, `worker`. Use `--help` on any group for options.
 
 ## CI/CD
 
@@ -530,7 +530,7 @@ Parameters are stored at `/robosystems/{env}/{category}/{NAME}` in SSM Parameter
 
 - **AWS Secrets Manager Base**: `robosystems/{staging|prod}`
 - **Components**: `robosystems/{staging|prod}/{postgres|valkey|admin|graph-api}`
-- Monthly rotation inside AWS: a Step Functions state machine (`cloudformation/secrets-rotation.yaml`) drives the rotation Lambdas and the service restart. A run is started by hand with `aws stepfunctions start-execution` on the stack's `RotationStateMachineArn` output
+- Monthly rotation inside AWS: a Step Functions state machine (`cloudformation/secrets-rotation.yaml`) drives the rotation Lambdas and the service restart. A run is started by hand with `just admin prod maintenance rotate-secrets`
 - Never commit secrets to code
 
 ## Public Documentation
