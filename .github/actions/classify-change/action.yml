@@ -34,6 +34,12 @@ inputs:
       the pull request changed after the request was posted
     required: false
     default: "was updated after the trigger"
+  review_error_marker:
+    description: >-
+      Opening text of the comment the reviewer leaves when its run fails before
+      producing a review
+    required: false
+    default: "**Claude encountered an error"
   review_timeout_minutes:
     description: How long to wait for the finished review to be posted before failing
     required: false
@@ -63,6 +69,7 @@ runs:
         REVIEWER: ${{ inputs.reviewer_login }}
         REVIEW_REQUEST: ${{ inputs.review_request }}
         REFUSAL_MARKER: ${{ inputs.review_refusal_marker }}
+        ERROR_MARKER: ${{ inputs.review_error_marker }}
         TIMEOUT_MIN: ${{ inputs.review_timeout_minutes }}
         EXTRA_STANDARD: ${{ inputs.extra_standard_regex }}
       run: |
@@ -151,15 +158,33 @@ runs:
           gh api "repos/$REPO/issues/$PR/comments" --paginate \
             --jq "[.[] | select(.user.login == \"$REVIEWER\") | select(.body | startswith(\"**Claude finished\"))] | length"
         }
-        # A request is outstanding until the reviewer declines it: a push or an
-        # edit that lands just after the request makes the reviewer refuse to
-        # run, and waiting on that request would wait for nothing.
-        needs_request() {
+        # A request is outstanding until the reviewer answers it without a
+        # review, and waiting on such a request would wait for nothing. It
+        # declines when a push or an edit lands just after the request
+        # ("request"), and its run can fail before it reviews anything
+        # ("errored"). Otherwise the review is still on its way ("waiting").
+        request_state() {
           gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[]' | jq -rs \
-            --arg reviewer "$REVIEWER" --arg request "$REVIEW_REQUEST" --arg refusal "$REFUSAL_MARKER" '
+            --arg reviewer "$REVIEWER" --arg request "$REVIEW_REQUEST" \
+            --arg refusal "$REFUSAL_MARKER" --arg error "$ERROR_MARKER" '
               ([.[] | select(.body | contains($request)) | .created_at] | max) as $asked
               | ([.[] | select(.user.login == $reviewer) | select(.body | contains($refusal)) | .created_at] | max) as $declined
-              | if $asked == null or ($declined != null and $declined > $asked) then "yes" else "no" end'
+              | ([.[] | select(.user.login == $reviewer) | select(.body | startswith($error)) | .created_at] | max) as $errored
+              | if $asked == null or ($declined != null and $declined > $asked) then "request"
+                elif $errored != null and $errored > $asked then "errored"
+                else "waiting" end'
+        }
+        # A reviewer that fails to start is asked once more, since one failure
+        # can be a passing fault. A second failure is not: stop and say so,
+        # instead of holding the check until the timeout.
+        review_errored() {
+          if [ "$error_retries" -ge 1 ]; then
+            echo "::error::The automated review failed to run on #$PR, twice in a row. This is the reviewer, not the change: check the Claude Code Review workflow run and the credential it uses (CLAUDE_CODE_OAUTH_TOKEN). Once a review can run, comment '$REVIEW_REQUEST' on the pull request and re-run this job."
+            exit 1
+          fi
+          echo "The reviewer's run failed on #$PR before it produced a review; asking once more."
+          request_review
+          error_retries=$((error_retries + 1))
         }
         request_review() {
           if [ -z "$REVIEW_TOKEN" ]; then
@@ -174,10 +199,16 @@ runs:
           exit 0
         fi
         requests=0
-        if [ "$(needs_request)" = "yes" ]; then
-          request_review
-          requests=1
-        fi
+        error_retries=0
+        case "$(request_state)" in
+          request)
+            request_review
+            requests=1
+            ;;
+          errored)
+            review_errored
+            ;;
+        esac
         deadline=$(( $(date +%s) + TIMEOUT_MIN * 60 ))
         while [ "$(date +%s)" -lt "$deadline" ]; do
           if [ "$(has_review)" -gt 0 ]; then
@@ -185,10 +216,14 @@ runs:
             exit 0
           fi
           # Declined while we waited: ask again, a bounded number of times.
-          if [ "$requests" -lt 3 ] && [ "$(needs_request)" = "yes" ]; then
+          # Failed to run while we waited: ask once more, then stop.
+          state=$(request_state)
+          if [ "$state" = "request" ] && [ "$requests" -lt 3 ]; then
             echo "The reviewer declined the request on #$PR because the pull request changed; asking again."
             request_review
             requests=$((requests + 1))
+          elif [ "$state" = "errored" ]; then
+            review_errored
           fi
           sleep 30
         done
