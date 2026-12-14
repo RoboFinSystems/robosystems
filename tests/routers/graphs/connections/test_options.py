@@ -486,7 +486,8 @@ class TestPlaidOption:
 
 
 class TestNetSuiteOption:
-  """NetSuite is listed only when a user can sign in."""
+  """NetSuite is listed when enabled; its client id is required only when the
+  deployment names none."""
 
   @pytest.mark.unit
   @pytest.mark.asyncio
@@ -505,10 +506,11 @@ class TestNetSuiteOption:
     assert netsuite.auth_type == "oauth"
     assert netsuite.required_config == []
     assert "account_id" in netsuite.optional_config
+    assert "client_id" in netsuite.optional_config
 
   @pytest.mark.unit
   @pytest.mark.asyncio
-  async def test_hidden_without_client_id(self):
+  async def test_client_id_required_without_a_deployment_client(self):
     mock_env = _make_mock_env(
       quickbooks_enabled=False,
       external_enabled=False,
@@ -521,7 +523,10 @@ class TestNetSuiteOption:
         graph_id=GRAPH_ID, current_user=_make_mock_user(), _rate_limit=None
       )
 
-    assert result.providers == []
+    assert [p.provider for p in result.providers] == ["netsuite"]
+    netsuite = result.providers[0]
+    assert netsuite.required_config == ["client_id"]
+    assert "client_id" not in netsuite.optional_config
 
   @pytest.mark.unit
   @pytest.mark.asyncio

@@ -67,10 +67,13 @@ async def get_connection_options(
       )
     )
 
-  # NetSuite: listed when a user can sign in, i.e. the deployment has
-  # the client id of a public-client integration record. A connection on the
+  # NetSuite: users sign in through a public-client integration record. The
+  # deployment may name one (NETSUITE_OAUTH_CLIENT_ID); each account's admin
+  # can also create their own and give its client id when connecting, which
+  # is required when the deployment names none. A connection on the
   # deployment's own NETSUITE_* credentials is created through the API alone.
-  if env.CONNECTION_NETSUITE_ENABLED and env.NETSUITE_OAUTH_CLIENT_ID:
+  netsuite_client_configured = bool(env.NETSUITE_OAUTH_CLIENT_ID)
+  if env.CONNECTION_NETSUITE_ENABLED:
     providers.append(
       ConnectionProviderInfo(
         provider="netsuite",
@@ -81,8 +84,9 @@ async def get_connection_options(
           "OAuth 2.0 - You'll be redirected to NetSuite to sign in, pick the "
           "account and a role, and allow access"
         ),
-        required_config=[],
+        required_config=[] if netsuite_client_configured else ["client_id"],
         optional_config=[
+          *(["client_id"] if netsuite_client_configured else []),
           "account_id",
           "subsidiary_id",
           "accounting_book_id",
@@ -106,7 +110,12 @@ async def get_connection_options(
           "Click 'Connect' and sign in to NetSuite with a role that can run "
           "SuiteQL through REST web services. An administrator first creates "
           "the integration record (Authorization Code Grant, public client) "
-          "with this app's callback address."
+          "with this app's callback address"
+          + (
+            ". An account with its own record enters its client id when connecting."
+            if netsuite_client_configured
+            else ", and enters its client id when connecting."
+          )
         ),
         documentation_url=(
           "https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/"

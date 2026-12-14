@@ -88,6 +88,10 @@ In NetSuite, **Setup → Integration → Manage Integrations → New**:
 
 Save and copy the **Client ID** shown once on the confirmation page. A public client has no secret to copy.
 
+### One record per account (until a SuiteApp ships the record)
+
+An integration record's client id only works in the account that created it. To connect several NetSuite accounts before the record ships in a SuiteApp, each account's administrator creates their own record as above, with this deployment's callback address as its Redirect URI, and enters its **Client ID** when connecting (the **Integration client ID** field on the connect screen, or `client_id` in `netsuite_config`). The connection keeps that client id for the sign-in, every token refresh and the revoke. `NETSUITE_OAUTH_CLIENT_ID` is then optional: it is the default for a connection that gives none, and without it the connect screen requires the field.
+
 The redirect URI must match, character for character, the one the sign-in sends. It is the page NetSuite sends the browser back to with `code`, `state` and `company` in the query string. Its origin must also be in `EXTRA_CORS_ORIGINS`: the sign-in refuses a redirect to an origin the deployment doesn't allow.
 
 ## Environment Configuration
