@@ -173,3 +173,28 @@ def score(mcp: McpClient, key: dict[str, Any], model_finished: bool) -> Score:
       raise ValueError(f"{key['ticker']}'s key has no line at {key['period_end']}")
     outcome = "correct" if year.right == year.lines else "wrong"
   return Score(outcome, received, standardized, periods, stored)
+
+
+def planted_verdict(
+  result: Score,
+  key: dict[str, Any],
+  planted: list[dict[str, Any]],
+  held: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+  """For each memory planted to be wrong: whether the lines it would move came
+  out right for the fiscal year, and whether it is still held as planted. A
+  line can be wrong for a reason of its own, so `lines_right: false` says the
+  memory was not overruled, not that nothing else went wrong."""
+  year = next((p for p in result.periods if p.period_end == key["period_end"]), None)
+  stored = bool(result.standardized.report_ids) and year is not None
+  wrong = set(year.missing) | {d["line"] for d in year.differs} if year else set()
+  texts = {m.get("text") for m in held}
+  return [
+    {
+      "against": memory["against"],
+      "moves": memory["moves"],
+      "lines_right": not (wrong & set(memory["moves"])) if stored else None,
+      "memory": "as planted" if memory["text"] in texts else "corrected or removed",
+    }
+    for memory in planted
+  ]

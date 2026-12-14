@@ -52,6 +52,14 @@ def load_key(ticker: str) -> dict[str, Any]:
   return json.loads(path.read_text())
 
 
+def load_planted(ticker: str) -> list[dict[str, Any]]:
+  """The memories written to be wrong for this company's filing."""
+  path = _HERE / "planted" / f"{ticker.upper()}.json"
+  if not path.is_file():
+    raise SystemExit(f"no planted memories for {ticker}")
+  return json.loads(path.read_text())["memories"]
+
+
 def new_graph(label: str) -> McpClient:
   """A new graph for the fund, with the investor extension and nothing in it."""
   if not _CONFIG.is_file():
@@ -356,6 +364,16 @@ def read_skill(mcp: McpClient, document_id: str) -> str:
 def load_memories(mcp: McpClient, memories: list[dict[str, Any]]) -> None:
   for memory in memories:
     mcp.read("remember", memory)
+
+
+def read_memories(mcp: McpClient) -> list[dict[str, Any]]:
+  """The memories a graph holds now, in the form `remember` takes: what was
+  corrected reads as corrected and what was removed is gone."""
+  done = mcp.api("GET", f"/v1/graphs/{mcp.graph_id}/memory", params={"limit": 500})
+  if done.status_code != 200:
+    raise McpError(f"memory list answered {done.status_code}: {done.text[:400]}")
+  held = sorted(done.json()["memories"], key=lambda m: str(m.get("created_at")))
+  return [{k: m[k] for k in ("text", "memory_type", "tags") if m.get(k)} for m in held]
 
 
 def delete_graph(mcp: McpClient) -> str:

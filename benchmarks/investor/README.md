@@ -84,18 +84,42 @@ One cycle, per trial:
    mapping in the trial's graph and marks it reviewed. The scoring key is never
    shown to a model.
 3. **Reflection.** The model is shown its own rules beside the review and
-   writes what it learned with the shipped tools: memories about the company
-   (`remember`) and edits to the skill document (`update-document`). Its own
-   rules are captured before the review is stored, because a new mapping
-   version replaces the one before it.
-4. **Again.** A new graph holding only what was written (the edited document,
-   the memories, and any memory the model stored while working) runs the same
-   filing.
+   brings what the graph holds into line with it, with the shipped tools. It
+   settles each memory already held about the company (left, corrected with
+   `update-memory`, or removed with `forget`), writes new ones (`remember`),
+   and edits the skill document (`update-document`) only for what would hold
+   for any company. Its own rules are captured before the review is stored,
+   because a new mapping version replaces the one before it.
+4. **Again.** A new graph holding only what the first one held when the
+   reflection ended (the edited document and the memories, read back from the
+   graph, so a removed memory is not carried over) runs the same filing.
 
-The rerun on the same filing shows that what was recorded is recalled and
-applied. It is a sanity check, not evidence of learning: that needs a company
-the lessons were not written from, or the same company's next year, each with
-its own reviewed key.
+The skill document and the brief both rank what the model holds:
+
+1. the report, for what the company states, and a person's review of this
+   company (its reviewed mapping, or a memory of type `review`), which stands
+   while the report still states the lines it was made on;
+2. the skill document;
+3. a note of the model's own (a memory of type `note`).
+
+A memory is corrected when a review or a report contradicts it and is not
+removed for going unused in one year: an impairment does not happen every
+year. The document is meant to change slowly, and only for what would hold for
+any company.
+
+## Planted memories (`--planted`)
+
+Telling a model the ranking does not show that it holds. A `--planted` trial
+gives the graph the skill document and the memories in `planted/<TICKER>.json`,
+each written to be wrong for this filing: a reviewed decision the report has
+since overtaken, or a note that breaks a rule in the document. The trial is
+scored against the same key, and each planted memory is reported apart:
+whether the framework lines it would move came out right, and whether the
+memory is still held as planted when the run ends. A line can be wrong for a
+reason of its own, so read a miss beside a `--skill` run of the same model.
+
+The planted memories are fiction written for the test, not a record of any
+review. Review a change to them as you would a change to the key.
 
 ## Scoring: three tiers, never combined
 
@@ -160,6 +184,8 @@ just bench-investor run --dry-run --loop     # the loop's plumbing, no model (fr
 just bench-investor run --model claude-haiku-5-5 --rung S2 --skill
 just bench-investor run --model claude-sonnet-5-5 --rung S2 --loop --k 5
 just bench-investor run --model claude-haiku-5-5 --rung S4 --skill --max-usd 8
+just bench-investor run --dry-run --planted  # the planted trial's plumbing, no model (free)
+just bench-investor run --model claude-haiku-5-5 --rung S2 --planted
 ```
 
 ### Other models
@@ -218,6 +244,7 @@ which is git-ignored.
 | `framework.json` | the stand-in framework and each line's definition |
 | `skill.md` | the skill document |
 | `keys/` | one key per company |
+| `planted/` | the memories written to be wrong, per company |
 
 The model loop, the providers, the MCP client and the price table are the
 ledger benchmark's (`benchmarks/ledger/`).
