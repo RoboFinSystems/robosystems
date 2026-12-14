@@ -29,7 +29,7 @@ from typing import Any, Literal
 import anthropic
 from pydantic import BaseModel, Field
 
-from benchmarks.investor.fixture import skill_text
+from benchmarks.investor.fixture import framework_block, skill_text
 
 from .reading import Built, Reading, build_report, report_id
 
@@ -352,6 +352,24 @@ page prints as a negative number enters an expense line at -1.
 """
 
 
+def _framework_totals() -> str:
+  """The framework's totals by qname, each with what it is computed from: the
+  only names a tie may use."""
+  block = framework_block()
+  kinds = {e["qname"]: (e.get("metadata") or {}).get("kind") for e in block["elements"]}
+  names = {e["qname"]: e["name"] for e in block["elements"]}
+  terms: dict[str, list[str]] = {}
+  for arc in block["associations"]:
+    if arc["association_type"] == "calculation":
+      sign = "+" if arc["weight"] > 0 else "-"
+      terms.setdefault(arc["from_ref"], []).append(f"{sign} {arc['to_ref']}")
+  return "\n".join(
+    f"- `{qname}` ({names[qname]}) = {' '.join(parts)}"
+    for qname, parts in terms.items()
+    if kinds.get(qname) == "total"
+  )
+
+
 def _report_lines(reading: Reading) -> str:
   rows = []
   for statement in reading.statements:
@@ -394,12 +412,18 @@ def map_report(
       ),
     }
   ]
+  system = (
+    _MAP_SYSTEM
+    + skill_text()
+    + "\n\n## The framework's totals\n\nA tie's target is one of these, by "
+    "this exact name:\n\n" + _framework_totals()
+  )
   mapped: dict[str, Any] = {}
   preview: dict[str, Any] = {}
   asked_ties = False
   previous_ties: set[str] = set()
   for attempt in range(MAX_MAP_REPAIRS + 1):
-    mapping = _ask(usage, _MAP_SYSTEM + skill_text(), messages, Mapping)
+    mapping = _ask(usage, system, messages, Mapping)
     try:
       body = mapping.model_dump(exclude_none=True)
       body["rules"] = [r for r in body["rules"] if r["terms"] or r.get("absent")]
