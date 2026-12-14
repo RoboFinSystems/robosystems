@@ -74,6 +74,25 @@ control (`reader.py`):
 | Draft the mapping | the platform's dry run; what does not hold is sent back to the model to correct |
 | Propose adjustments | no one: they are stored as proposals and stay unaccepted |
 
+Around those jobs the run keeps what the fund knows in the graph, the way the
+benchmark's learning loop does:
+
+- **The fund's rules are a document in the graph.** The run stores
+  `benchmarks/investor/skill.md` (with what each framework line means) on its
+  first run, on either path, and from then on reads the graph's copy. Correct
+  the document there and the next run follows the correction.
+- **Memories are recalled before the mapping.** Whatever the graph remembers
+  about the company goes into the mapping prompt.
+- **The run ends by reflecting.** The model looks back over its drafts and
+  writes what it learned about the company as memories, each marked as an
+  unreviewed first pass. In the runs made while writing this, a second run on
+  the same document with those memories recalled passed every check on its
+  first draft where the first run needed two. That is recall on one filing,
+  not evidence about another company or another year.
+
+The model never edits the rules document: a rule for every company is a
+person's to change, after a review. `--handoff` prints a prompt for that.
+
 The model holds no tools and never calls the platform. **What it produces is a
 draft for a person to review.** The checks prove that parts add up to their
 wholes, not that an amount was put on the right line: a wrong mapping can pass

@@ -29,7 +29,7 @@ from typing import Any, Literal
 import anthropic
 from pydantic import BaseModel, Field
 
-from benchmarks.investor.fixture import framework_block, skill_text
+from benchmarks.investor.fixture import framework_block
 
 from .reading import Built, Reading, build_report, report_id
 
@@ -390,11 +390,13 @@ def map_report(
   reading: Reading,
   usage: Usage,
   *,
+  rules: str,
+  memories: list[str],
   set_mapping: Callable[[dict[str, Any]], dict[str, Any]],
   dry_run: Callable[[str], dict[str, Any]],
   failing: Callable[[dict[str, Any]], list[str]],
   say: Callable[[str], None] = print,
-) -> tuple[dict[str, Any], dict[str, Any]]:
+) -> tuple[dict[str, Any], dict[str, Any], list[str]]:
   """Draft the mapping, store it as a draft version, dry-run it, and correct
   it from what the platform's checks say. Returns the stored mapping and the
   last dry run."""
@@ -408,13 +410,21 @@ def map_report(
         f"{reading.company}, in {reading.currency}. Columns: {columns}. Each "
         "line below is: qname | printed wording | values per column.\n"
         + _report_lines(reading)
+        + (
+          "\n\nWhat the fund's memory holds about this company or this work. "
+          "A memory from a person's review outranks a general rule; one marked "
+          "as an unreviewed first pass is a note, not a ruling:\n"
+          + "\n".join(f"- {m}" for m in memories)
+          if memories
+          else ""
+        )
         + "\n\nMap these lines into the framework."
       ),
     }
   ]
   system = (
     _MAP_SYSTEM
-    + skill_text()
+    + rules
     + "\n\n## The framework's totals\n\nA tie's target is one of these, by "
     "this exact name:\n\n" + _framework_totals()
   )
@@ -422,6 +432,7 @@ def map_report(
   preview: dict[str, Any] = {}
   asked_ties = False
   previous_ties: set[str] = set()
+  history: list[str] = []
   for attempt in range(MAX_MAP_REPAIRS + 1):
     mapping = _ask(usage, system, messages, Mapping)
     try:
@@ -446,6 +457,10 @@ def map_report(
       f"mapping draft {attempt + 1}: {len(problems)} checks not held, "
       f"{len(mapping.ties)} totals tied, "
       f"{len(left)} face values left out"
+    )
+    history.append(
+      f"Draft {attempt + 1}: "
+      + ("; ".join(problems[:8]) if problems else "every check held")
     )
     tied = {tie.target for tie in mapping.ties}
     for target in sorted(previous_ties - tied):
@@ -477,7 +492,7 @@ def map_report(
     messages.append({"role": "user", "content": ask})
   if not mapped or not preview:
     raise SystemExit("no mapping the platform would take")
-  return mapped, preview
+  return mapped, preview, history
 
 
 # ---------------------------------------------------------------------------
@@ -529,3 +544,72 @@ def propose_adjustments(
     Proposals,
   )
   return [p.model_dump() for p in answer.proposals[:3]]
+
+
+# ---------------------------------------------------------------------------
+# 4. Reflect
+# ---------------------------------------------------------------------------
+
+_REFLECT_SYSTEM = """\
+You have just carried one company's report into a fund's framework, unattended. \
+Nobody has reviewed the work. Write down what the next run on this company \
+should know, as memories the fund's graph will keep.
+
+Record only what is true of this company and was not obvious from the fund's \
+written rules: how it prints something, a line whose place took a judgement, a \
+tie that failed and why, a total the document itself rounds. Each memory is one \
+or two sentences, names the company and the framework, gives the amount and the \
+year it concerns, and stands on its own. Say nothing that only repeats a rule. \
+Do not record a rule for every company: that belongs in the fund's document, \
+and is a person's to change. If the run taught nothing, return no memories."""
+
+
+class Reflection(BaseModel):
+  memories: list[str] = Field(
+    description="At most five. Empty when the run taught nothing about the company."
+  )
+
+
+def reflect(
+  reading: Reading,
+  framework: str,
+  mapping: dict[str, Any],
+  history: list[str],
+  built: Built,
+  usage: Usage,
+  known: list[str],
+) -> list[str]:
+  """What the run learned about this company, for the graph's memory. The
+  caller stores each one marked as an unreviewed first pass."""
+  notes = "\n".join(
+    f"- {rule['target']}: {rule['note']}"
+    for rule in mapping["rules"]
+    if rule.get("note")
+  )
+  answer = _ask(
+    usage,
+    _REFLECT_SYSTEM,
+    [
+      {
+        "role": "user",
+        "content": (
+          f"Company: {reading.company}. Framework: {framework}. Currency: "
+          f"{reading.currency}, pages print in units of {reading.scale:g}.\n\n"
+          f"The reading: {built.facts} values, {built.rounded} printed totals "
+          "that differ from their lines by rounding.\n\n"
+          "The mapping drafts and what the platform's dry run said of each:\n"
+          + "\n".join(f"- {h}" for h in history)
+          + f"\n\nThe notes on the mapping as stored:\n{notes or '(none)'}"
+          + (
+            "\n\nAlready in the fund's memory. Do not repeat any of these; "
+            "write a memory only for something they do not say:\n"
+            + "\n".join(f"- {k}" for k in known)
+            if known
+            else ""
+          )
+        ),
+      }
+    ],
+    Reflection,
+  )
+  return [m.strip() for m in answer.memories[:5] if m.strip()]

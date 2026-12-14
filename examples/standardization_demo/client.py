@@ -177,3 +177,56 @@ class Api:
     listed = self.graphql(graph, "{ frameworks { frameworks { id name } } }")
     frameworks = (listed.get("frameworks") or {}).get("frameworks") or []
     return next((f["id"] for f in frameworks if f["name"] == name), None)
+
+  # -- what the fund knows: its rules document and its memories -------------
+
+  def rules_document(
+    self, graph: str, title: str, content: str
+  ) -> tuple[str, str, bool]:
+    """The fund's written rules for this work, kept in the graph's documents.
+    Stored on first use; after that the graph's copy is the one read, so an
+    edit made there (by a person, or after a review) is what the next run
+    follows. Returns its id, its text, and whether this call stored it."""
+    listing = self.http.get(f"{self.base}/v1/graphs/{graph}/documents")
+    if listing.status_code >= 400:
+      raise ApiError("list documents", listing.status_code, listing.json())
+    for document in listing.json().get("documents", []):
+      if document.get("document_title") == title:
+        got = self.http.get(f"{self.base}/v1/graphs/{graph}/documents/{document['id']}")
+        if got.status_code >= 400:
+          raise ApiError("get document", got.status_code, got.json())
+        return document["id"], got.json()["content"], False
+    made = self.graph_op(
+      graph,
+      "index-document",
+      {
+        "title": title,
+        "content": content,
+        "folder": "policies",
+        "tags": ["standardization"],
+      },
+    )
+    return made.get("id") or made.get("document_id") or "", content, True
+
+  def recall(self, graph: str, query: str, k: int = 8) -> list[str]:
+    """What the graph's memory holds that is near the query, best first."""
+    response = self.http.post(
+      f"{self.base}/v1/graphs/{graph}/memory/recall", json={"query": query, "k": k}
+    )
+    if response.status_code >= 400:
+      raise ApiError("recall", response.status_code, response.json())
+    texts = []
+    for hit in response.json().get("hits", []):
+      # A hit carries a snippet; the memory itself is read by its id.
+      got = self.http.get(f"{self.base}/v1/graphs/{graph}/memory/{hit['document_id']}")
+      if got.status_code < 400 and got.json().get("text"):
+        texts.append(got.json()["text"])
+    return texts
+
+  def remember(self, graph: str, text: str, tags: list[str]) -> str:
+    made = self.graph_op(
+      graph,
+      "remember",
+      {"text": text, "source": "agent", "memory_type": "note", "tags": tags},
+    )
+    return made.get("id", "")

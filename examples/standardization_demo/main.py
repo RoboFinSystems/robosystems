@@ -61,7 +61,7 @@ from urllib.parse import unquote, urlparse
 
 import httpx
 
-from benchmarks.investor.fixture import framework_block
+from benchmarks.investor.fixture import SKILL_TITLE, framework_block, skill_text
 
 from . import reader
 from .client import Api, ApiError
@@ -506,16 +506,37 @@ def main() -> int:
     "and with what sign. It is the one place a judgement is made, so it is "
     "stored as a draft until a person reviews it."
   )
+  n.say(
+    "The fund's own rules for this work are a document in its graph: how a "
+    "line is placed, what is never moved, what each framework line means. "
+    "Whoever does the mapping reads the graph's copy, a model here or an "
+    "analyst's chat later, so correcting the document corrects the next run."
+  )
+  _, rules, stored_rules = api.rules_document(graph, SKILL_TITLE, skill_text())
+  n.show(
+    f'{"stored" if stored_rules else "read from the graph"}: "{SKILL_TITLE}" '
+    f"({len(rules.split()):,} words)"
+  )
+  history: list[str] = []
+  memories: list[str] = []
   if shipped:
     mapping = shipped["mapping"]
     mapped = set_mapping(api, graph, entity, taxonomy, mapping)
     preview = standardize(api, graph, report, mapped["mapping_id"], dry_run=True)
   else:
     assert usage is not None
-    n.say("The model drafts it from the framework's own definitions.")
-    mapped, preview = reader.map_report(
+    memories = api.recall(graph, f"{reading.company} {block['name']} mapping")
+    n.show(
+      f"{len(memories)} memories recalled about {reading.company}"
+      if memories
+      else f"nothing remembered about {reading.company} yet"
+    )
+    n.say("The model drafts the mapping from the rules and what was recalled.")
+    mapped, preview, history = reader.map_report(
       reading,
       usage,
+      rules=rules,
+      memories=memories,
       set_mapping=lambda m: set_mapping(api, graph, entity, taxonomy, m),
       dry_run=lambda mid: standardize(api, graph, report, mid, dry_run=True),
       failing=failing,
@@ -702,6 +723,33 @@ def main() -> int:
         (f"{key} adjusted is {want}", got is not None and abs(got - want) < 5e-5)
       )
 
+  if usage is not None:
+    print("\n" + "=" * 78)
+    print("  What the run leaves for the next one")
+    print("=" * 78)
+    n.say(
+      "The model looks back over its own drafts and writes down what it "
+      "learned about this company. Each note goes into the graph's memory, "
+      "marked as an unreviewed first pass, where the next run and an "
+      "analyst's chat will find it."
+    )
+    learned = reader.reflect(
+      reading, block["name"], mapping, history, built, usage, memories
+    )
+    for text in learned:
+      # A memory recalled into the prompt carries the mark already; a model
+      # that copies it must not get it twice.
+      text = text.split("(Unreviewed first pass")[0].strip()
+      api.remember(
+        graph,
+        f"{text} (Unreviewed first pass, {latest(reading).year} report.)",
+        ["standardization", "unreviewed", reading.prefix],
+      )
+      for n_line, line in enumerate(textwrap.wrap(text, 68)):
+        n.show(f"{'- ' if n_line == 0 else '  '}{line}")
+    if not learned:
+      n.show("nothing new: what it would say is already remembered")
+
   if args.handoff:
     prompts = _handoff_prompts(reading, graph, proposals, names)
   else:
@@ -791,8 +839,13 @@ def _handoff_prompts(
     "",
     "3. I have read the mapping and it is right. Mark it reviewed.",
     "",
+    f"4. Record what my review changed. For each point that is true of {company}, "
+    "a memory naming the company and the framework. For anything that would "
+    f'hold for every company, an edit to the document "{SKILL_TITLE}". Where '
+    "I changed nothing, record nothing.",
+    "",
   ]
-  number = 4
+  number = 5
   for candidate in candidates:
     label = names.get(candidate["element"], candidate["element"])
     amount = candidate["amount"] / reading.scale
