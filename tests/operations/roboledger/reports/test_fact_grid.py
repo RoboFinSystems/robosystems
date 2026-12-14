@@ -20,6 +20,7 @@ from robosystems.operations.roboledger.reports.cash_flow import (
   _emit_flow_facts,
   _load_opening_facts,
   _reconcile_operating_to_cash,
+  state_gross_flows,
 )
 from robosystems.operations.roboledger.reports.fact_grid import (
   _compute_prior_period,
@@ -2405,6 +2406,66 @@ class TestEmitFlowFacts:
     assert debt[0].period_type == "duration"
 
 
+class TestStateGrossFlows:
+  """``state_gross_flows``: a payment its section subtracts is stated as the
+  payment, with every part of the fact; nothing else is touched."""
+
+  S = date(2024, 1, 1)
+  E = date(2024, 3, 31)
+
+  def _fact(self, element_id, value, *, period_type="duration", **extra):
+    return ReportFact(
+      element_id=element_id,
+      element_qname=f"rs-gaap:{element_id}",
+      element_name=element_id,
+      classification=None,
+      balance_type="credit",
+      value=value,
+      period_start=self.S,
+      period_end=self.E,
+      period_type=period_type,
+      **extra,
+    )
+
+  def _state(self, facts):
+    with patch(
+      "robosystems.operations.roboledger.reports.cash_flow.flow_fact_signs",
+      return_value={"capex": -1.0, "proceeds": 1.0},
+    ):
+      state_gross_flows(MagicMock(), facts)
+
+  def test_a_subtracted_flow_is_stated_positive_with_its_parts(self):
+    fact = self._fact(
+      "capex",
+      -1500.0,
+      close_value=-1500.0,
+      source_values={"acct": -1500.0},
+      origin="derived",
+      derivation={
+        "computations": ["noncash_and_settlement"],
+        "amounts": {"pivot": -1000.0, "noncash_and_settlement": -500.0},
+      },
+    )
+    self._state([fact])
+    assert fact.value == 1500.0
+    assert fact.close_value == 1500.0
+    assert fact.source_values == {"acct": 1500.0}
+    assert fact.derivation["amounts"] == {
+      "pivot": 1000.0,
+      "noncash_and_settlement": 500.0,
+    }
+    assert fact.derivation["computations"] == ["noncash_and_settlement"]
+
+  def test_an_added_flow_a_flow_with_no_arc_and_a_balance_are_left(self):
+    facts = [
+      self._fact("proceeds", 700.0),
+      self._fact("other", -100.0),
+      self._fact("capex", -40.0, period_type="instant"),
+    ]
+    self._state(facts)
+    assert [f.value for f in facts] == [700.0, -100.0, -40.0]
+
+
 class TestCheckCashFlowTieOut:
   """``_check_cash_flow_tie_out`` — CF net change in cash vs ΔCash from the BS.
 
@@ -3282,7 +3343,12 @@ class TestCashFlowRowWording:
       values=[value],
     )
 
-  def _shown(self, *rows: FactRow, subtract: str | None = None) -> list[FactRow]:
+  def _shown(
+    self,
+    *rows: FactRow,
+    subtract: str | None = None,
+    arrangement_holds_the_section: bool = True,
+  ) -> list[FactRow]:
     children = [
       _HierarchyNode(
         element_id=row.element_id,
@@ -3308,8 +3374,30 @@ class TestCashFlowRowWording:
       )
     ]
     weights = [(r.element_id, -1.0 if r.element_id == subtract else 1.0) for r in rows]
-    _show_cash_signed(list(rows), hierarchy, {"operating": weights})
+    if arrangement_holds_the_section:
+      _show_cash_signed(list(rows), hierarchy, {"operating": weights})
+    else:
+      _show_cash_signed(list(rows), hierarchy, {}, {"operating": weights})
     return list(rows)
+
+  def test_a_payment_is_shown_at_its_cash_effect_when_the_style_drops_its_section(
+    self,
+  ) -> None:
+    """An LLC statement presents some of financing's rows, so its footing
+    arrangement holds no financing section; the distribution it subtracts
+    still reads as cash out."""
+    [row] = self._shown(
+      self._row(
+        "distribution",
+        "rs-gaap:PaymentsOfCapitalDistribution",
+        "Payments of Capital Distribution",
+        2000.0,
+      ),
+      subtract="distribution",
+      arrangement_holds_the_section=False,
+    )
+    assert row.values == [-2000.0]
+    assert row.element_name == "Payments of Capital Distribution"
 
   def test_an_asset_change_is_shown_at_its_cash_effect(self) -> None:
     """Receivables rose 667: the fact says so, and operating cash subtracts it,

@@ -828,7 +828,13 @@ class TestStampedStatementsReadLikeTheLiveOnes:
       for child, weight in (("e_ni", 1.0), ("e_gain", -1.0))
     ]
     session = MagicMock()
-    session.execute.side_effect = [_exec_result(all_rows=[]), calc]
+    # Traits, the statement's own arrangement, then the library DAG the cash
+    # flow reads beside it (none here: the arrangement holds the section).
+    session.execute.side_effect = [
+      _exec_result(all_rows=[]),
+      calc,
+      _exec_result(all_rows=[]),
+    ]
 
     rendering = statement_handlers._build_statement_rendering(
       session,
