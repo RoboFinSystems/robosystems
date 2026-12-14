@@ -43,6 +43,7 @@ Usage:
     just demo-standardization                    # the committed reading
     just demo-standardization --ai <pdf-url>     # a model reads the PDF (ANTHROPIC_API_KEY)
     just demo-standardization --new-graph        # start from an empty fund graph
+    just demo-standardization --handoff          # record no adjustment; print prompts for the analyst
     just demo-standardization --skip-graph       # no materialization, no trace
 """
 
@@ -71,10 +72,11 @@ WORK = HERE.parents[1] / ".local" / "standardization_demo"
 SHIPPED = HERE / "readings" / "nestle_2024.json"
 MAX_PDF_BYTES = 30 * 1024 * 1024
 TRACED = "NetDebtToEBITDA"
+ILLUSTRATION = "An illustration recorded by the example, not an analyst's view."
 
 TRAIL_CYPHER = """
 MATCH (ratio:Fact)-[:FACT_HAS_ELEMENT]->(e:Element)
-WHERE e.qname = $qname AND ratio.identifier = $fact_id
+WHERE e.qname = $qname AND abs(ratio.numeric_value - $value) < 0.000000001
 MATCH (ratio)-[:FACT_DERIVED_FROM_FACT*1..8]->(read:Fact)
       -[at:FACT_READ_FROM_DOCUMENT]->(doc:SourceDocument)
 MATCH (read)-[:FACT_HAS_ELEMENT]->(line:Element)
@@ -276,8 +278,10 @@ def adjust(
 
 
 def trace(
-  api: Api, graph: str, qname: str, fact_id: str, n: Narrator
+  api: Api, graph: str, qname: str, value: float, n: Narrator
 ) -> list[dict[str, Any]]:
+  """Materialize the graph, then walk the ratio (found by its element and its
+  value) down to the facts that were read from a page."""
   from robosystems_client.clients.graph_client import (
     GraphClient,
     MaterializationOptions,
@@ -292,7 +296,7 @@ def trace(
     return []
   n.show(f"materialized: {result.total_rows:,} rows in the graph")
   rows = QueryClient(api.sdk_config()).query(
-    graph, TRAIL_CYPHER, {"qname": qname, "fact_id": fact_id}
+    graph, TRAIL_CYPHER, {"qname": qname, "value": value}
   )
   return rows.data or []
 
@@ -318,6 +322,14 @@ def main() -> int:
     "--reading",
     metavar="FILE",
     help="with --ai: a reading.json an earlier run saved, in place of reading again",
+  )
+  parser.add_argument(
+    "--handoff",
+    action="store_true",
+    help=(
+      "stop before adjustments: record none, and print prompts for an analyst "
+      "to review the standardization and adjust it in a chat over MCP"
+    ),
   )
   parser.add_argument(
     "--skip-graph", action="store_true", help="no materialization and no trace"
@@ -565,28 +577,61 @@ def main() -> int:
     )
 
   # 7 ----------------------------------------------------------------------
-  n.step(7, "An adjustment, and the ratios a second time")
-  n.say(
-    "Reported figures are rarely what an analyst compares on. An adjustment "
-    "adds an amount to one framework line, with a reason. What the company "
-    "reported is never changed: reported and adjusted are kept side by side."
-  )
-  if shipped:
-    proposals = shipped["adjustments"]
-    n.say(
-      "This one is proposed by the example. It is stored as an assistant's "
-      "proposal and stays unaccepted until a person says so."
-    )
+  if shipped is not None:
+    proposals = [dict(p) for p in shipped["adjustments"]]
   else:
     assert usage is not None
-    n.say("The model proposes them, from what the face of the statements prints.")
-    proposals = reader.propose_adjustments(reading, stored, usage)
-  adjusted = adjust(api, graph, standardized, proposals, n)
+    proposals = []
+  if args.handoff:
+    n.step(7, "Adjustments are left for the analyst")
+    n.say(
+      "The first pass ends here. The reading and the mapping are drafts, and "
+      "an adjustment is a judgement, so the run records none: the analyst "
+      "reads the standardization, corrects it where needed, and adjusts it "
+      "in a chat."
+    )
+    if usage is not None:
+      n.say(
+        "The model lists what it would look at, from the face of the "
+        "statements. Nothing is recorded."
+      )
+      proposals = reader.propose_adjustments(reading, stored, usage)
+    if proposals:
+      n.say("Places to look in the PDF before deciding:")
+    for proposal in proposals:
+      n.show(
+        f"{names.get(proposal['element'], proposal['element'])}: "
+        f"{proposal['amount'] / scale:+,.0f}  [{proposal['category']}]"
+      )
+      for line in textwrap.wrap(proposal["reason"], 66):
+        n.show(f"    {line}")
+    adjusted = adjust(api, graph, standardized, [], n)
+  else:
+    n.step(7, "An adjustment, and the ratios a second time")
+    n.say(
+      "Reported figures are rarely what an analyst compares on. An adjustment "
+      "adds an amount to one framework line, with a reason. What the company "
+      "reported is never changed: reported and adjusted are kept side by side."
+    )
+    if shipped is not None:
+      n.say(
+        "This one is proposed by the example. It is stored as an assistant's "
+        "proposal and stays unaccepted until a person says so."
+      )
+      for proposal in proposals:
+        proposal["reason"] = f"{proposal['reason']} {ILLUSTRATION}"
+    else:
+      assert usage is not None
+      n.say("The model proposes them, from what the face of the statements prints.")
+      proposals = reader.propose_adjustments(reading, stored, usage)
+    adjusted = adjust(api, graph, standardized, proposals, n)
   live = [
     a
     for a in adjusted["adjustments"]
     if not a.get("superseded_by") and not a.get("withdrawn_at")
   ]
+  if live and args.handoff:
+    n.say("Already standing on this report, from an earlier run or a chat:")
   for entry in live:
     state = "accepted" if entry.get("accepted_by") else "proposed, not accepted"
     n.show(
@@ -595,8 +640,9 @@ def main() -> int:
     )
     for line in textwrap.wrap(entry.get("reason") or "", 66):
       n.show(f"    {line}")
-  n.show(f"{'':<40}{'reported':>12}{'adjusted':>12}")
-  for metric in adjusted["metrics"]:
+  if live:
+    n.show(f"{'':<40}{'reported':>12}{'adjusted':>12}")
+  for metric in adjusted["metrics"] if live else []:
     if (
       metric["reported"] is None or abs(metric["adjusted"] - metric["reported"]) < 1e-9
     ):
@@ -607,7 +653,7 @@ def main() -> int:
       f"{_metric(metric['reported'], kind, scale)}"
       f"{_metric(metric['adjusted'], kind, scale)}"
     )
-  if shipped:
+  if shipped is not None and not args.handoff:
     checks.append(("the adjustment is recorded", bool(live)))
     checks.append(
       ("it is a proposal, not accepted", all(not a.get("accepted_by") for a in live))
@@ -616,31 +662,32 @@ def main() -> int:
   # 8 ----------------------------------------------------------------------
   qname = f"{prefix}:{TRACED}"
   n.step(8, f"Trace {names.get(qname, TRACED)} back to the page")
-  ratio = next((m for m in adjusted["metrics"] if m["element"] == qname), None)
+  ratio = next((m["value"] for m in stored["metrics"] if m["element"] == qname), None)
   if args.skip_graph:
     n.show("skipped (--skip-graph)")
-  elif not ratio or not ratio.get("reported_fact_id"):
-    n.show(f"{qname} was not computed for this report")
   else:
     n.say(
       "The reports are materialized into the fund's graph, where every value "
       "points at what it was made from. One query walks the ratio down "
       "through the framework's lines to the numbers the company printed."
     )
-    rows = trace(api, graph, qname, ratio["reported_fact_id"], n)
-    n.show(f"{ratio['reported']:.2f}x rests on {len(rows)} printed numbers:")
-    for row in rows:
-      n.show(
-        f"page {row['page']:>3}  {str(row['line'])[:46]:<48}"
-        f"{_money(row['value'], scale)}"
+    rows = trace(api, graph, qname, ratio or 0.0, n)
+    if ratio is None:
+      n.show(f"{qname} was not computed for this report")
+    else:
+      n.show(f"{ratio:.2f}x rests on {len(rows)} printed numbers:")
+      for row in rows:
+        n.show(
+          f"page {row['page']:>3}  {str(row['line'])[:46]:<48}"
+          f"{_money(row['value'], scale)}"
+        )
+      checks.append(("the ratio traces to printed numbers", bool(rows)))
+      checks.append(
+        (
+          "every traced number has a box on its page",
+          all(r["x0"] is not None for r in rows),
+        )
       )
-    checks.append(("the ratio traces to printed numbers", bool(rows)))
-    checks.append(
-      (
-        "every traced number has a box on its page",
-        all(r["x0"] is not None for r in rows),
-      )
-    )
 
   if shipped:
     reported = {m["element"]: m["value"] for m in stored["metrics"]}
@@ -648,16 +695,24 @@ def main() -> int:
     for key, want in shipped.get("expect", {}).get("reported", {}).items():
       got = reported.get(key)
       checks.append((f"{key} is {want}", got is not None and abs(got - want) < 5e-5))
-    for key, want in shipped.get("expect", {}).get("adjusted", {}).items():
+    wanted = {} if args.handoff else shipped.get("expect", {}).get("adjusted", {})
+    for key, want in wanted.items():
       got = after.get(key)
       checks.append(
         (f"{key} adjusted is {want}", got is not None and abs(got - want) < 5e-5)
       )
 
-  prompts = _prompts(reading, graph, shipped is not None)
+  if args.handoff:
+    prompts = _handoff_prompts(reading, graph, proposals, names)
+  else:
+    prompts = _prompts(reading, graph, shipped is not None)
   (out / "prompts.md").write_text(prompts, encoding="utf-8")
   print("\n" + "=" * 78)
-  print("  Next: the app, then a chat")
+  print(
+    "  Next: the analyst, in the app and a chat"
+    if args.handoff
+    else "  Next: the app, then a chat"
+  )
   print("=" * 78)
   n.say(
     "In roboinvestor-app, the Reports page opens the company's report: click a "
@@ -712,6 +767,62 @@ def _prompts(reading: Reading, graph: str, shipped: bool) -> str:
       "",
     ]
   )
+
+
+def _handoff_prompts(
+  reading: Reading,
+  graph: str,
+  candidates: list[dict[str, Any]],
+  names: dict[str, str],
+) -> str:
+  """Prompts for the analyst who takes over after the first pass: read the
+  standardization, correct it, mark it reviewed, then adjust."""
+  company = reading.company
+  year = latest(reading).year
+  unit = _unit_words(reading)
+  out = [
+    f"1. On graph {graph}: show me {company}'s mapping into the framework, rule "
+    f"by rule with the {year} values, and the checks its standardized report "
+    "held. Point out any rule that rests on a judgement.",
+    "",
+    "2. Change the mapping: <the framework line, and which reported lines "
+    "should make it>. Run it dry and show me the checks before storing "
+    "anything.",
+    "",
+    "3. I have read the mapping and it is right. Mark it reviewed.",
+    "",
+  ]
+  number = 4
+  for candidate in candidates:
+    label = names.get(candidate["element"], candidate["element"])
+    amount = candidate["amount"] / reading.scale
+    verb = "add" if amount >= 0 else "subtract"
+    out += [
+      f"{number}. Record an adjustment on {company}'s standardized {year} report: "
+      f"{verb} {reading.currency} {abs(amount):,.0f}{unit} on {label} "
+      f"({candidate['element']}), "
+      f'category "{candidate["category"]}". Reason: {candidate["reason"]} '
+      "Then show net debt / EBITDA reported and adjusted.",
+      "",
+    ]
+    number += 1
+  out += [
+    f"{number}. Record an adjustment on the same report: <the framework line, "
+    "the amount, and why, with the page it is printed on>. Then show net debt "
+    "/ EBITDA reported and adjusted.",
+    "",
+    f"{number + 1}. What is {company}'s net debt / EBITDA for {year}, reported "
+    "and adjusted, and which printed numbers does the reported one rest on? "
+    "Give the page of each.",
+    "",
+  ]
+  return "\n".join(out)
+
+
+def _unit_words(reading: Reading) -> str:
+  """The page's unit in words, to follow an amount: ` million`."""
+  words = {1.0: "", 1e3: " thousand", 1e6: " million", 1e9: " billion"}
+  return words.get(reading.scale, f" x {reading.scale:g}")
 
 
 def _finish(checks: list[tuple[str, bool]], usage: Any) -> int:

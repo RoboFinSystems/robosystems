@@ -80,6 +80,26 @@ wholes, not that an amount was put on the right line: a wrong mapping can pass
 every one of them. The benchmark in `benchmarks/investor/` measures how often
 that happens.
 
+## Handing over to an analyst
+
+`--handoff` stops the first pass before adjustments. The run reads, maps and
+standardizes as before, then records no adjustment: it lists the places in the
+PDF worth looking at and prints prompts for the analyst who takes over in a
+chat connected to the graph over MCP.
+
+```bash
+just demo-standardization --handoff
+just demo-standardization --ai <url> --handoff
+```
+
+The prompts follow the order the work is done in: read the mapping rule by
+rule, correct a rule and run it dry, mark the mapping reviewed, record an
+adjustment (one prompt for each place listed, and a blank one for the
+analyst's own), then ask for the ratio reported and adjusted with its pages.
+With `--ai` the places are the model's suggestions; with the committed
+reading it is the one the example ships. An adjustment a person asks for in a
+chat is theirs and takes effect when recorded; nothing waits for acceptance.
+
 ## Showing it live
 
 A run from a blank account, then the app, then a chat:
@@ -106,6 +126,7 @@ A run from a blank account, then the app, then a chat:
 ```bash
 just demo-standardization                 # the committed reading
 just demo-standardization --new-graph     # a new, empty fund graph
+just demo-standardization --handoff       # no adjustment recorded; prompts for the analyst
 just demo-standardization --skip-graph    # no materialization, no trace
 just demo-standardization --pace 0        # no pauses in the narration
 just demo-standardization --ai <url>      # a model reads the PDF
