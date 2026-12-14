@@ -110,3 +110,30 @@ def test_userdata_lambda_invokes_wait_out_the_callee_once():
     assert read_timeout and int(read_timeout.group(1)) >= lambda_timeout, name
     assert "--cli-connect-timeout" in command, name
     assert re.search(r"\bAWS_MAX_ATTEMPTS=1\s+aws lambda invoke", command), name
+
+
+def test_a_session_client_keeps_the_timeout_and_the_single_attempt():
+  import boto3
+
+  from robosystems.operations.aws.long_call import long_call_client
+
+  session = boto3.Session(
+    region_name="us-east-1",
+    aws_access_key_id="test",
+    aws_secret_access_key="test",
+  )
+  with patch_boto3_client_forbidden():
+    client = long_call_client("lambda", 90, session=session)
+
+  assert client.meta.config.read_timeout == 90
+  assert client.meta.config.retries["total_max_attempts"] == 1
+
+
+def patch_boto3_client_forbidden():
+  """The session's client is used, never the default one."""
+  from unittest.mock import patch
+
+  return patch(
+    "robosystems.operations.aws.long_call.boto3.client",
+    side_effect=AssertionError("default client used"),
+  )

@@ -1,9 +1,9 @@
 """Command-line client for the admin API (`/admin/v1/*`).
 
 Covers subscriptions, invoices, credits, graphs, users, orgs, migrations,
-cache, instances, search, and worker operations. Commands are thin wrappers
-over HTTP calls; the API key comes from `ADMIN_API_KEY` in dev, otherwise from
-AWS Secrets Manager.
+cache, instances, maintenance, search, and worker operations. Most commands are
+thin wrappers over HTTP calls; the API key comes from `ADMIN_API_KEY` in dev,
+otherwise from AWS Secrets Manager.
 
 Requests go to localhost:8000 in dev and to the tunnel's port (localhost:18000)
 against staging or prod. A tunnel is required there — the ALB blocks
@@ -38,6 +38,7 @@ from rich.console import Console
 from ..logger import get_logger
 from .commands.billing import credits, invoices, subscriptions
 from .commands.graphs import graphs
+from .commands.maintenance import maintenance
 from .commands.oauth import oauth
 from .commands.ops import cache, instances, migrations
 from .commands.scim import scim
@@ -362,6 +363,7 @@ cli.add_command(orgs)
 cli.add_command(migrations)
 cli.add_command(cache)
 cli.add_command(instances)
+cli.add_command(maintenance)
 cli.add_command(scim)
 cli.add_command(oauth)
 cli.add_command(search)
