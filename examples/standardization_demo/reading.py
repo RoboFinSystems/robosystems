@@ -228,7 +228,7 @@ def footing(reading: Reading) -> tuple[list[str], int]:
         how = f" ({group})" if group else ""
         wrong.append(
           f"{statement.name}, column {column + 1}: {total}{how} is printed as "
-          f"{printed:g} and the lines under it sum to {summed:g}"
+          f"{printed:,.10g} and the lines under it sum to {summed:,.10g}"
         )
   return wrong, rounded
 

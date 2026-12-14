@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from benchmarks.investor.fixture import framework_block
+from examples.standardization_demo.reader import _figure, _report_lines
 from examples.standardization_demo.reading import (
   Line,
   PageLines,
@@ -141,3 +142,32 @@ def _lines(reading: Reading) -> list[Line]:
     for page in statement.pages
     for line in page.lines
   ]
+
+
+def test_figures_reach_a_model_in_full() -> None:
+  # Seven and eight digits, a per-share amount, a negative: none shortened.
+  assert _figure(1303263) == "1303263"
+  assert _figure(21796610.0) == "21796610"
+  assert _figure(-18193428) == "-18193428"
+  assert _figure(4.19) == "4.19"
+  big = Reading(
+    company="Acme Corp.",
+    prefix="acme",
+    currency="JPY",
+    scale=1_000_000,
+    periods=[Period(end="2026-03-31", start="2025-04-01")],  # pyright: ignore[reportArgumentType]
+    statements=[
+      Statement(
+        name="Income statement",
+        block_type="income_statement",
+        period="duration",
+        pages=[
+          PageLines(
+            page=8,
+            lines=[Line(element="Sales", label="Sales revenue", values=[21796610])],
+          )
+        ],
+      )
+    ],
+  )
+  assert "acme:Sales | Sales revenue | 21796610" in _report_lines(big)
