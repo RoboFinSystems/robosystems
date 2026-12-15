@@ -58,7 +58,7 @@ The pipeline (`ns_extract → ns_transform → ns_load`) produces the same marts
 
 Amounts come from `transactionaccountingline`, so they are in the subsidiary's base currency whatever currency a transaction was entered in.
 
-On a OneWorld account the sync loads the subsidiary named by `subsidiary_id`, or every non-elimination subsidiary when none is named. On a Multi-Book account it loads the book named by `accounting_book_id`.
+On a OneWorld account the sync loads the subsidiary named by `subsidiary_id`. A synced ledger keeps the group parent's books only, and adding every subsidiary together would sum intercompany balances with no eliminations, so an account with more than one non-elimination subsidiary is refused until the connection names one. A single-subsidiary account loads without it. On a Multi-Book account it loads the book named by `accounting_book_id`.
 
 ## Deletions and Voids
 
@@ -131,7 +131,11 @@ They are set when the connection is created; there is no endpoint to change them
 
 ### Books must be USD
 
-The ledger mapping is USD-only, as it is for QuickBooks. A sync is refused when a subsidiary in scope keeps its books in another currency. Name one USD subsidiary with `subsidiary_id`.
+The ledger mapping is USD-only, as it is for QuickBooks. A sync is refused when the subsidiary it loads keeps its books in another currency. Name a USD subsidiary with `subsidiary_id`.
+
+### OneWorld accounts with several subsidiaries need one named
+
+The synced ledger is the group parent's books. With more than one non-elimination subsidiary and no `subsidiary_id`, the sync is refused rather than add the subsidiaries together without eliminations. Set `subsidiary_id` when creating the connection.
 
 ### Multi-Book accounts need a book
 
@@ -147,7 +151,11 @@ NetSuite takes accounts, and every list value, by **internal id**, not by the ac
 
 ### `env` connections share one set of credentials
 
-A connection with `credential_source: env` uses the deployment's `NETSUITE_*` secrets, so every such connection on that deployment uses the same integration and role. Use `oauth` when each client connects their own account.
+A connection with `credential_source: env` uses the deployment's `NETSUITE_*` secrets, so every such connection on that deployment uses the same integration and role. It is refused unless `NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED` is on, which only a single-account self-hosted deployment should do. Use `oauth` when each client connects their own account.
+
+### A full rebuild holds the account in memory
+
+The extract reads each table whole before writing it, so a full rebuild of a large account holds every transaction header and line in the run's memory at once. Incremental syncs read only the changed window. Streaming the writes is a known follow-up.
 
 ## Related Documentation
 

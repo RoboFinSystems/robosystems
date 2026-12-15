@@ -828,11 +828,11 @@ def assert_same_company(
   }
   if realm_id and all(realms.get(conn_id) == realm_id for conn_id in built_by):
     return
+  source = {"netsuite": "NetSuite account"}.get(wanted, "QuickBooks company")
   raise ProviderConflictError(
     "OTHER_COMPANY_BOOKS",
-    "This graph's books were built from a different QuickBooks company. "
-    "Reconnect the company that built them, or connect this company to a "
-    "new graph.",
+    f"This graph's books were built from a different {source}. "
+    "Reconnect the one that built them, or connect this one to a new graph.",
   )
 
 

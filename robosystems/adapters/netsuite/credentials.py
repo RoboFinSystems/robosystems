@@ -164,11 +164,15 @@ def credential_source_for(
 
 
 def resolve_bundle(stored: Mapping[str, Any]) -> Mapping[str, Any]:
-  """The credentials a stored bundle names: the deployment's for an ``env``
-  connection, the bundle itself for one that carries its own."""
-  if stored.get("credential_source") == ENV_SOURCE:
-    return env_bundle()
-  return stored
+  """The deployment's credentials, for an ``env`` connection. A connection
+  never carries integration secrets of its own, so any other source is
+  refused rather than read off the row."""
+  source = stored.get("credential_source")
+  if source != ENV_SOURCE:
+    raise NetSuiteNotConfiguredError(
+      f"NetSuite connection has no usable credential source ({source!r})"
+    )
+  return env_bundle()
 
 
 def field_defaults(

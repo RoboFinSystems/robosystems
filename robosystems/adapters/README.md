@@ -107,8 +107,9 @@ extensions tenant schema. Behind `CONNECTION_NETSUITE_ENABLED` (off by default).
   then modified-since from a watermark of NetSuite's own `lastmodifieddate`),
   `transform.py` (the dbt models), `load.py`, and `changes.py` (deletions and
   zero-amount voids retract unposted rows; a posted one becomes a reconciling
-  item). It refuses non-USD subsidiaries and multi-book lines unless the
-  connection names a subsidiary or accounting book.
+  item). It refuses an account with several subsidiaries, a non-USD
+  subsidiary and multi-book lines unless the connection names a subsidiary
+  or accounting book.
 - `writeback.py` — journal entry write-back when the connection's policy is
   `qb_authoritative` (NetSuite starts `shadow`): one `journalentry` per draft
   entry, upserted by external id `RL-<entry id>` with `replace=line`, so a

@@ -9,8 +9,9 @@ gets its credentials one of two ways (``adapters/netsuite/credentials.py``):
   hands the connection the books and starts the first sync. A connection
   whose grant has lapsed goes ``needs_reauth`` and signs in again the same
   way.
-- ``env``: the deployment's integration credentials (the ``NETSUITE_*``
-  secrets) are proven against the account when the connection is created,
+- ``env``: off unless ``NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED`` (a
+  single-account self-hosted deployment). The deployment's integration
+  credentials (the ``NETSUITE_*`` secrets) are proven against the account when the connection is created,
   and the row is ``connected`` at once.
 
 It mirrors the books (``shadow``) until its write policy is changed. The
@@ -54,6 +55,7 @@ from ...adapters.netsuite.credentials import (
   stored_bundle,
   sync_settings,
 )
+from ...config import env
 from ...logger import logger
 from ...models.api.common import ErrorCode, create_error_response
 from ...models.api.graphs.connections import NetSuiteConnectionConfig
@@ -139,6 +141,11 @@ async def create_netsuite_connection(
     )
     return str(connection_data["connection_id"])
 
+  if not env.NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED:
+    raise ValueError(
+      "NetSuite connections on this deployment's own credentials are not "
+      "enabled; connect by signing in to NetSuite."
+    )
   account_id = config.account_id
   if not account_id:
     raise ValueError("A NetSuite connection on env credentials needs account_id")
@@ -228,7 +235,6 @@ def _sign_in_redirect_uri(requested: str | None) -> str:
   """The callback page NetSuite sends the user back to: a trusted origin,
   and https, the only scheme NetSuite redirects to. It must also be the
   Redirect URI on the account's integration record."""
-  from ...config import env
   from .oauth_handler import OAuthHandler
 
   if requested:

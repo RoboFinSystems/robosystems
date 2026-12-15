@@ -151,8 +151,9 @@ class TestStoredBundle:
     with patch(f"{CREDENTIALS}.env_bundle", return_value=TBA_BUNDLE):
       assert resolve_bundle(stored_bundle({})) == TBA_BUNDLE
 
-  def test_a_bundle_with_its_own_credentials_is_used_as_is(self):
-    assert resolve_bundle(TBA_BUNDLE) is TBA_BUNDLE
+  def test_a_bundle_carrying_its_own_secrets_is_refused(self):
+    with pytest.raises(NetSuiteNotConfiguredError, match="no usable credential"):
+      resolve_bundle(TBA_BUNDLE)
 
 
 @pytest.mark.unit
@@ -174,6 +175,9 @@ class TestProbe:
       probe_account(ACCOUNT_ID, bundle)
 
 
+ENV_FLAG = f"{MODULE}.env.NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED"
+
+
 def _config(**overrides) -> NetSuiteConnectionConfig:
   return NetSuiteConnectionConfig(
     **{"account_id": ACCOUNT_ID, "credential_source": "env", **overrides}
@@ -187,6 +191,7 @@ class TestCreate:
     create = AsyncMock(return_value={"connection_id": "conn_ns"})
     dispatch = AsyncMock()
     with (
+      patch(ENV_FLAG, True),
       patch(f"{MODULE}.env_bundle", return_value=TBA_BUNDLE),
       patch(f"{MODULE}.ConnectionService.create_connection", create),
       patch(f"{MODULE}._dispatch_first_sync", dispatch),
@@ -218,6 +223,7 @@ class TestCreate:
   async def test_refused_credentials_are_a_400_and_store_nothing(self, fake_client):
     create = AsyncMock()
     with (
+      patch(ENV_FLAG, True),
       patch(f"{MODULE}.env_bundle", return_value={**TBA_BUNDLE, "token_secret": "x"}),
       patch(f"{MODULE}.ConnectionService.create_connection", create),
     ):
@@ -227,6 +233,23 @@ class TestCreate:
         )
     assert caught.value.status_code == 400
     assert "x" not in str(caught.value.detail).split()
+    create.assert_not_awaited()
+
+  @pytest.mark.asyncio
+  async def test_the_deployments_credentials_are_refused_unless_enabled(
+    self, fake_client
+  ):
+    create = AsyncMock()
+    with (
+      patch(ENV_FLAG, False),
+      patch(f"{MODULE}.env_bundle", return_value=TBA_BUNDLE) as bundle,
+      patch(f"{MODULE}.ConnectionService.create_connection", create),
+    ):
+      with pytest.raises(ValueError, match="not enabled"):
+        await create_netsuite_connection(
+          "kg_test", _config(), "user_1", "kg_test", Mock()
+        )
+    bundle.assert_not_called()
     create.assert_not_awaited()
 
   @pytest.mark.asyncio
@@ -347,6 +370,7 @@ class TestCreate:
   async def test_a_deployment_without_secrets_is_refused(self):
     create = AsyncMock()
     with (
+      patch(ENV_FLAG, True),
       patch(f"{CREDENTIALS}.env", _env()),
       patch(f"{MODULE}.ConnectionService.create_connection", create),
     ):
@@ -514,6 +538,11 @@ class TestRegistrationAndModels:
   def test_the_deployments_credentials_need_an_account(self):
     with pytest.raises(ValidationError, match="account_id is required"):
       NetSuiteConnectionConfig(credential_source="env")
+
+  def test_the_account_id_takes_netsuites_spelling(self):
+    assert _config(account_id="1234567-sb1").account_id == "1234567_SB1"
+    with pytest.raises(ValidationError, match="Not a NetSuite account id"):
+      _config(account_id="a-b-c")
 
   def test_the_config_takes_ids_only(self):
     with pytest.raises(ValidationError):

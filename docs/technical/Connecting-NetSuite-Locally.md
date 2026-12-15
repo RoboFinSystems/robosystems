@@ -37,8 +37,8 @@ A connection mirrors NetSuite (`shadow`) until its write policy is changed. Noth
 
 | `credential_source` | Who signs in | Setup | When to use |
 | --- | --- | --- | --- |
-| **`oauth`** (default) | Each user, per connection, at NetSuite's own login page | One integration record with **Authorization Code Grant** and **Public Client**; an https callback | The normal path, and the one the hosted platform will use. Like QuickBooks: the deployment holds a client id, each client connects their own account |
-| **`env`** | Nobody: the deployment's own credentials | `NETSUITE_AUTH_TYPE=m2m` (OAuth 2.0 client credentials, certificate) or `tba` (token-based auth) in `.env` | A single-account deployment, or a scripted setup with no browser |
+| **`oauth`** (default) | Each user, per connection, at NetSuite's own login page | One integration record with **Authorization Code Grant** and **Public Client**; an https callback | The normal path. Like QuickBooks: the deployment holds a client id, each client connects their own account |
+| **`env`** | Nobody: the deployment's own credentials | `NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED=true`, plus `NETSUITE_AUTH_TYPE=m2m` (OAuth 2.0 client credentials, certificate) or `tba` (token-based auth) in `.env` | A single-account self-hosted deployment, or a scripted setup with no browser. Off by default: with it on, every graph owner's connection would use the deployment's one integration, so a multi-tenant deployment leaves it off and connections that ask for `env` are refused |
 
 The sign-in uses the **authorization code grant with PKCE** and a public client, so the deployment holds no NetSuite client secret. Oracle is retiring token-based auth for new integrations from NetSuite 2027.1, so prefer `oauth` or `m2m` for anything new.
 
@@ -150,7 +150,7 @@ curl -X POST "$API" -H "X-API-Key: $API_KEY" -H "Content-Type: application/json"
 }'
 ```
 
-On a OneWorld account, add `"subsidiary_id"` to load one subsidiary, or omit it to load every non-elimination subsidiary (they must all keep USD books). On a Multi-Book account, add `"accounting_book_id"`.
+On a OneWorld account with more than one non-elimination subsidiary, add `"subsidiary_id"` to load one (it must keep USD books); the sync refuses until it is set. A single-subsidiary account needs nothing. On a Multi-Book account, add `"accounting_book_id"`.
 
 If you will turn on write-back and the account makes fields mandatory on journals (a department, a class, a custom segment), give their values now as `"journal_fields"` and `"line_fields"`. See [Required Fields](NetSuite-Sync-and-Write-Policy.md#required-fields).
 
@@ -249,7 +249,7 @@ NetSuite refused the refresh token (revoked, expired, or the role changed). Run 
 
 ### "must all keep USD books" or a multi-book refusal
 
-The account has a non-USD subsidiary or more than one accounting book. Set `subsidiary_id` to one USD subsidiary, and `accounting_book_id` on a Multi-Book account.
+The account has more than one subsidiary (`SubsidiaryRequiredError`), a non-USD subsidiary, or more than one accounting book. Set `subsidiary_id` to one USD subsidiary, and `accounting_book_id` on a Multi-Book account.
 
 ### The first sync fails with `JobNotFoundError: ns_sync` or `No module named robosystems.dagster`
 

@@ -90,9 +90,10 @@ class NetSuiteConnectionConfig(BaseModel):
   `credential_source: oauth` (the default) the connection is created
   `pending_oauth`: a user signs in to the account through `oauth/init` and
   the callback, which stores that user's grant and starts the first sync.
-  With `env` the deployment's own integration credentials (the `NETSUITE_*`
-  secrets) are proven against the account at once and the connection is
-  `connected`. Either way it mirrors the books (`shadow`) until its write
+  With `env` (only on deployments that turn on
+  `NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED`) the deployment's own
+  integration credentials (the `NETSUITE_*` secrets) are proven against the
+  account at once and the connection is `connected`. Either way it mirrors the books (`shadow`) until its write
   policy is changed. No secret travels in this request.
 
   `journal_fields` and `line_fields` give values for fields an account makes
@@ -117,8 +118,9 @@ class NetSuiteConnectionConfig(BaseModel):
     None,
     pattern=r"^[0-9]+$",
     description=(
-      "OneWorld: the internal id of the one subsidiary to load. Omit to load "
-      "every non-elimination subsidiary, which must all keep USD books."
+      "OneWorld: the internal id of the one subsidiary to load, which must "
+      "keep USD books. Required when the account has more than one "
+      "non-elimination subsidiary: the sync refuses until it is set."
     ),
   )
   accounting_book_id: str | None = Field(
@@ -164,6 +166,17 @@ class NetSuiteConnectionConfig(BaseModel):
       "as field script id → internal id of the value."
     ),
   )
+
+  @field_validator("account_id")
+  @classmethod
+  def normalise_account_id(cls, v: str | None) -> str | None:
+    """NetSuite's own spelling (`1234567_SB1`), the one the sign-in callback
+    stores, so one account never compares unequal to itself."""
+    if v is None:
+      return None
+    from robosystems.adapters.netsuite.client.auth import account_realm
+
+    return account_realm(v)
 
   @model_validator(mode="after")
   def validate_account_for_env(self) -> Self:

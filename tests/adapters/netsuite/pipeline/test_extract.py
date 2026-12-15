@@ -21,6 +21,7 @@ from robosystems.adapters.netsuite.pipeline.configs import NetSuiteSyncConfig
 from robosystems.adapters.netsuite.pipeline.extract import (
   MultiCurrencyNotSupportedError,
   MultipleAccountingBooksError,
+  SubsidiaryRequiredError,
   ns_extract,
   run_extract,
 )
@@ -29,6 +30,7 @@ from tests.adapters.netsuite.conftest import ACCOUNT_ID, TBA
 from tests.adapters.netsuite.fake_suiteql import (
   TABLES,
   synthetic_books,
+  two_subsidiaries,
 )
 
 TODAY = date(2026, 12, 5)
@@ -254,12 +256,12 @@ class TestRawTables:
       "balancesheet": "T",
       "left": "F",
     }
-    assert _ids(extract_dir, "raw_subsidiaries") == ["1", "2", "3"]
+    assert _ids(extract_dir, "raw_subsidiaries") == ["1", "3"]
 
   def test_a_failed_extract_leaves_no_plan(self, fake, tba_client, extract_dir):
     extract_dir.mkdir(parents=True)
     (extract_dir / PLAN_FILE).write_text("{}")
-    fake.suiteql_db = synthetic_books({"subsidiary": _subsidiaries({2: 2})})
+    fake.suiteql_db = synthetic_books({"subsidiary": _subsidiaries({1: 2})})
     with pytest.raises(MultiCurrencyNotSupportedError):
       _run(tba_client, extract_dir)
     assert not (extract_dir / PLAN_FILE).exists()
@@ -280,14 +282,28 @@ def _subsidiaries(currency_of: dict[int, int]):
 @pytest.mark.unit
 class TestCurrencyAndScope:
   def test_a_non_usd_subsidiary_is_refused(self, fake, tba_client, extract_dir):
-    fake.suiteql_db = synthetic_books({"subsidiary": _subsidiaries({2: 2})})
+    fake.suiteql_db = synthetic_books({"subsidiary": _subsidiaries({1: 2})})
     with pytest.raises(MultiCurrencyNotSupportedError) as caught:
       _run(tba_client, extract_dir)
-    assert "Example Services (EUR)" in str(caught.value)
-    assert "Set subsidiary_id" in str(caught.value)
+    assert "Example Holdings (EUR)" in str(caught.value)
+
+  def test_a_chosen_non_usd_subsidiary_is_refused(self, fake, tba_client, extract_dir):
+    fake.suiteql_db = synthetic_books(two_subsidiaries({2: 2}))
+    with pytest.raises(MultiCurrencyNotSupportedError, match=r"Services \(EUR\)"):
+      _run(tba_client, extract_dir, subsidiary_id="2")
+
+  def test_two_subsidiaries_and_no_choice_are_refused(
+    self, fake, tba_client, extract_dir
+  ):
+    fake.suiteql_db = synthetic_books(two_subsidiaries())
+    with pytest.raises(SubsidiaryRequiredError) as caught:
+      _run(tba_client, extract_dir)
+    assert "2 subsidiaries (1, 2)" in str(caught.value)
+    assert "set subsidiary_id" in str(caught.value)
+    assert not (extract_dir / PLAN_FILE).exists()
 
   def test_one_usd_subsidiary_loads_alone(self, fake, tba_client, extract_dir):
-    fake.suiteql_db = synthetic_books({"subsidiary": _subsidiaries({2: 2})})
+    fake.suiteql_db = synthetic_books(two_subsidiaries({2: 2}))
     result = _run(tba_client, extract_dir, full_rebuild=True, subsidiary_id="1")
     assert result.subsidiaries_in_scope == ["1"]
     lines = _read(extract_dir, "raw_transaction_lines")
@@ -299,7 +315,7 @@ class TestCurrencyAndScope:
   ):
     fake.suiteql_db = synthetic_books({"subsidiary": _subsidiaries({3: 2})})
     result = _run(tba_client, extract_dir)
-    assert result.subsidiaries_in_scope == ["1", "2"]
+    assert result.subsidiaries_in_scope == ["1"]
 
   def test_an_unknown_subsidiary(self, books, tba_client, extract_dir):
     with pytest.raises(ValueError, match="subsidiary 9 not found"):
@@ -327,24 +343,16 @@ class TestCurrencyAndScope:
   ):
     _run(tba_client, extract_dir)
     symbols = _ids(extract_dir, "raw_subsidiaries", "currency_symbol")
-    assert symbols == ["USD", "USD", "USD"]
+    assert symbols == ["USD", "USD"]
 
   def test_a_missing_currency_table_loads_with_a_warning(
     self, books, tba_client, extract_dir, caplog
   ):
     books.drop("currency")
     result = _run(tba_client, extract_dir)
-    assert result.subsidiaries_in_scope == ["1", "2"]
+    assert result.subsidiaries_in_scope == ["1"]
     assert result.counts["raw_transactions"] == 3
     assert "currency table not readable" in caplog.text
-
-  def test_a_missing_currency_table_with_two_currencies_is_refused(
-    self, fake, tba_client, extract_dir
-  ):
-    fake.suiteql_db = synthetic_books({"subsidiary": _subsidiaries({2: 2})})
-    fake.suiteql_db.drop("currency")
-    with pytest.raises(MultiCurrencyNotSupportedError, match="more than one"):
-      _run(tba_client, extract_dir)
 
   def test_no_subsidiary_or_currency_table_loads_with_a_warning(
     self, books, tba_client, extract_dir, caplog
@@ -415,13 +423,17 @@ _PATCH_END_FAILED = "robosystems.adapters.netsuite.pipeline.extract.end_failed_s
 _PATCH_WORK_DIR = "robosystems.adapters.netsuite.pipeline.extract.get_pipeline_work_dir"
 _PATCH_CLIENT = "robosystems.adapters.netsuite.pipeline.extract.NetSuiteClient"
 
-_TBA_BUNDLE = {
+_PATCH_ENV_BUNDLE = "robosystems.adapters.netsuite.credentials.env_bundle"
+
+# The deployment's TBA secrets, and what an ``env`` connection stores.
+_DEPLOYMENT_TBA = {
   "auth_type": "tba",
   "consumer_key": TBA.consumer_key,
   "consumer_secret": TBA.consumer_secret,
   "token_id": TBA.token_id,
   "token_secret": TBA.token_secret,
 }
+_TBA_BUNDLE = {"credential_source": "env", "sync_config": {}}
 
 
 def _session():
@@ -447,6 +459,7 @@ def _asset_env(fake, tmp_path, *, bundle=_TBA_BUNDLE, connection=None):
     patch(_PATCH_WORK_DIR, return_value=tmp_path),
     patch(_PATCH_CLIENT, side_effect=client_for),
     patch(_PATCH_END_FAILED) as end_failed,
+    patch(_PATCH_ENV_BUNDLE, return_value=_DEPLOYMENT_TBA),
   ):
     Creds.get_by_connection_id.return_value = creds if bundle else None
     Connection.get_by_id.return_value = connection
@@ -469,7 +482,7 @@ class TestAsset:
     assert meta["raw_transactions"] == 3
     assert meta["deletions"] == 2
     assert meta["voids"] == 1
-    assert meta["subsidiaries"] == "1,2"
+    assert meta["subsidiaries"] == "1"
     assert meta["extract_path"] == str(tmp_path / "extract")
     assert (tmp_path / "extract" / PLAN_FILE).exists()
     end_failed.assert_not_called()

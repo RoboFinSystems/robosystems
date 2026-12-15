@@ -59,6 +59,13 @@ class MultiCurrencyNotSupportedError(Exception):
   base currency would load silently wrong, so they are refused."""
 
 
+class SubsidiaryRequiredError(Exception):
+  """A OneWorld account with more than one subsidiary, and a connection that
+  names none. A synced ledger keeps the group parent's books only; summing
+  every subsidiary would count intercompany balances with no eliminations,
+  so the sync refuses until the connection names one."""
+
+
 class MultipleAccountingBooksError(Exception):
   """Lines arrived from more than one accounting book; reading them all would
   count every amount once per book."""
@@ -163,8 +170,10 @@ _SINGLE_CURRENCY_WARNING = (
 def check_base_currency(
   client: NetSuiteClient, subsidiary_id: str, *, log: Any = logger
 ) -> tuple[list[dict[str, Any]], list[str]]:
-  """The subsidiaries, and the ids of those this sync loads, once every one
-  of them is known to keep its books in USD.
+  """The subsidiaries, and the id of the one this sync loads, once it is
+  known to keep its books in USD. That is the connection's ``subsidiary_id``,
+  or the account's only non-elimination subsidiary; an account with more
+  than one and no choice is refused (`SubsidiaryRequiredError`).
 
   An account that refuses the subsidiary table has its single base currency
   checked instead. An account with Multiple Currencies off has no currency
@@ -194,18 +203,21 @@ def check_base_currency(
       raise ValueError(f"NetSuite subsidiary {subsidiary_id} not found")
   else:
     in_scope = [s for s in subsidiaries if s.get("iselimination") != "T"]
+    if len(in_scope) > 1:
+      ids = ", ".join(str(s.get("id")) for s in in_scope)
+      raise SubsidiaryRequiredError(
+        f"NetSuite account has {len(in_scope)} subsidiaries ({ids}); set "
+        "subsidiary_id on the connection to load one. Loading them together "
+        "would sum intercompany balances without eliminations."
+      )
 
   currency_ids = sorted({str(s["currency"]) for s in in_scope if s.get("currency")})
   symbols: dict[str, str] = {}
   if currency_ids:
     try:
       rows = client.suiteql(queries.currencies(currency_ids))
-    except NetSuiteRequestError as exc:
-      if len(currency_ids) > 1:
-        raise MultiCurrencyNotSupportedError(
-          "NetSuite subsidiaries use more than one currency and the currency "
-          "table can't be read; only USD books are supported."
-        ) from exc
+    except NetSuiteRequestError:
+      # One subsidiary is loaded at most, so one currency is in play.
       log.warning(_SINGLE_CURRENCY_WARNING)
       return subsidiaries, [str(s.get("id")) for s in in_scope]
     symbols = {str(r.get("id")): str(r.get("symbol") or "") for r in rows}
@@ -218,13 +230,10 @@ def check_base_currency(
     if s.get("currency_symbol") != "USD"
   )
   if offending:
-    hint = "" if subsidiary_id else " Set subsidiary_id to load one USD subsidiary."
     raise MultiCurrencyNotSupportedError(
       f"NetSuite subsidiaries keep books in non-USD currencies: "
-      f"{', '.join(offending)}. Only USD books are supported.{hint}"
+      f"{', '.join(offending)}. Only USD books are supported."
     )
-  if len(in_scope) > 1:
-    log.info(f"Loading {len(in_scope)} USD subsidiaries together")
   return subsidiaries, [str(s.get("id")) for s in in_scope]
 
 
@@ -307,6 +316,9 @@ def _plan_deletions(
 def _keyset(
   client: NetSuiteClient, build_sql: Callable[[str], str]
 ) -> list[dict[str, Any]]:
+  # The whole table in memory: fine for a first version, but a full rebuild
+  # of a large account holds every header and line at once. Streaming the
+  # pages into the Parquet writer is a follow-up.
   return list(iter_keyset(client, build_sql))
 
 

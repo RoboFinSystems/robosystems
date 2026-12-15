@@ -670,6 +670,14 @@ class EnvConfig:
     "CONNECTION_NETSUITE_ENABLED",
     get_parameter_value("CONNECTION_NETSUITE_ENABLED", "false").lower() == "true",
   )
+  # NetSuite connections on the deployment's own NETSUITE_* secrets
+  # (credential_source "env"), for single-account self-hosted deployments
+  # only: every graph owner's connection would share one integration.
+  NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED = get_bool_env(
+    "NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED",
+    get_parameter_value("NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED", "false").lower()
+    == "true",
+  )
 
   # When False the nightly SEC pipeline still wakes and health-gates the shared
   # master but never parks it back to 0 (keeps a reserved-instance master busy).

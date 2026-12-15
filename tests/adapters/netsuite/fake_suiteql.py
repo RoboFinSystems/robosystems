@@ -130,7 +130,9 @@ class FakeSuiteQL:
     return rows
 
 
-# Synthetic books: two USD subsidiaries and an elimination one, a handful of
+# Synthetic books: one USD subsidiary and an elimination one (the sync loads
+# a OneWorld account's books whole only when it has a single subsidiary; see
+# ``two_subsidiaries``), a handful of
 # accounts, and transactions that exercise every window and every flag.
 # ``today`` in the tests is 2026-12-05. Dates and timestamps are given as
 # text; DuckDB casts them on insert.
@@ -286,7 +288,6 @@ TABLES: dict[str, tuple[tuple[str, ...], list[Row]]] = {
     ),
     [
       (1, "Example Holdings", "Example Holdings", None, "US", "F", "F", 1),
-      (2, "Example Services", "Holdings : Services", 1, "US", "F", "F", 1),
       (3, "Example Elimination", "Holdings : Elim", 1, "US", "T", "F", 1),
     ],
   ),
@@ -428,7 +429,8 @@ TABLES: dict[str, tuple[tuple[str, ...], list[Row]]] = {
         entity=10,
         posting="F",
       ),
-      # An invoice in the second subsidiary, the newest change.
+      # An invoice, the newest change (in the second subsidiary when
+      # ``two_subsidiaries`` adds one).
       _txn(
         106,
         "INV-2001",
@@ -464,8 +466,8 @@ TABLES: dict[str, tuple[tuple[str, ...], list[Row]]] = {
       (104, 0, 1, None, None, None, 10, None),
       (104, 1, 1, None, None, None, 10, None),
       (105, 0, 1, None, None, None, 10, None),
-      (106, 0, 2, None, None, None, 11, None),
-      (106, 1, 2, None, 1, None, 11, "Annual service"),
+      (106, 0, 1, None, None, None, 11, None),
+      (106, 1, 1, None, 1, None, 11, "Annual service"),
     ],
   ),
   "transactionaccountingline": (
@@ -508,6 +510,44 @@ TABLES: dict[str, tuple[tuple[str, ...], list[Row]]] = {
     ],
   ),
 }
+
+
+SECOND_SUBSIDIARY: Row = (
+  2,
+  "Example Services",
+  "Holdings : Services",
+  1,
+  "US",
+  "F",
+  "F",
+  1,
+)
+
+
+def two_subsidiaries(
+  currency_of: dict[int, int] | None = None,
+) -> dict[str, tuple[tuple[str, ...], list[Row]]]:
+  """Overrides for a OneWorld account with a second USD subsidiary that holds
+  the invoice (106). ``currency_of`` maps a subsidiary id to a currency id."""
+  sub_columns, sub_rows = TABLES["subsidiary"]
+  at = sub_columns.index("currency")
+  subsidiaries = sorted([*sub_rows, SECOND_SUBSIDIARY], key=lambda r: r[0])
+  subsidiaries = [
+    tuple(
+      (currency_of or {}).get(row[0], v) if i == at else v for i, v in enumerate(row)
+    )
+    for row in subsidiaries
+  ]
+  line_columns, line_rows = TABLES["transactionline"]
+  sub_at = line_columns.index("subsidiary")
+  lines = [
+    tuple(2 if i == sub_at and row[0] == 106 else v for i, v in enumerate(row))
+    for row in line_rows
+  ]
+  return {
+    "subsidiary": (sub_columns, subsidiaries),
+    "transactionline": (line_columns, lines),
+  }
 
 
 def synthetic_books(

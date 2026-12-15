@@ -12,6 +12,7 @@ from robosystems.adapters.netsuite.pipeline.transform import (
   run_dbt,
 )
 from robosystems.adapters.netsuite.pipeline.utils import DBT_PROJECT_DIR
+from tests.adapters.netsuite.fake_suiteql import synthetic_books, two_subsidiaries
 
 
 def _rows(duckdb_path: Path, table: str, order: str = "1") -> list[dict]:
@@ -130,7 +131,8 @@ class TestLedgerTables:
 
 @pytest.mark.unit
 class TestBuildOptions:
-  def test_a_chosen_subsidiary_names_the_company(self, books, extract, build):
+  def test_a_chosen_subsidiary_names_the_company(self, fake, extract, build):
+    fake.suiteql_db = synthetic_books(two_subsidiaries())
     extract(subsidiary_id="2")
     built = build(subsidiary_id="2")
     assert [c["company_name"] for c in _rows(built, "company_info")] == [
