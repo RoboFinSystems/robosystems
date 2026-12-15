@@ -52,6 +52,14 @@ def load_key(ticker: str) -> dict[str, Any]:
   return json.loads(path.read_text())
 
 
+def load_planted(ticker: str) -> list[dict[str, Any]]:
+  """The memories written to be wrong for this company's filing."""
+  path = _HERE / "planted" / f"{ticker.upper()}.json"
+  if not path.is_file():
+    raise SystemExit(f"no planted memories for {ticker}")
+  return json.loads(path.read_text())["memories"]
+
+
 def new_graph(label: str) -> McpClient:
   """A new graph for the fund, with the investor extension and nothing in it."""
   if not _CONFIG.is_file():
@@ -100,8 +108,10 @@ def new_graph(label: str) -> McpClient:
   return McpClient(base, graph_id, config["api_key"])
 
 
-def load_framework(mcp: McpClient) -> Framework:
-  """The stand-in framework, loaded through the same tool a person would use."""
+def framework_block() -> dict[str, Any]:
+  """The stand-in framework as the body `create-taxonomy-block` takes: three
+  statements whose calculation arcs are the totals, and a metric block whose
+  rules are the measures and ratios."""
   spec = json.loads((_HERE / "framework.json").read_text())
   prefix = spec["prefix"]
   by_id = {e["id"]: e for e in spec["elements"]}
@@ -203,32 +213,34 @@ def load_framework(mcp: McpClient) -> Framework:
         "severity": "info",
       }
     )
-  name = f"{spec['name']} {spec['version']}"
-  made = mcp.read(
-    "create-taxonomy-block",
-    {
-      "name": name,
-      "taxonomy_type": "custom_ontology",
-      "version": spec["version"],
-      "standard": prefix,
-      "namespace_uri": spec["namespace"],
-      "description": spec["note"],
-      "elements": elements,
-      "structures": structures,
-      "associations": arcs,
-      "rules": rules,
-      "metadata": {
-        "identities": [
-          {"name": i["name"], "terms": [[q(t), w] for t, w in i["terms"]]}
-          for i in spec["identities"]
-        ]
-      },
+  return {
+    "name": f"{spec['name']} {spec['version']}",
+    "taxonomy_type": "custom_ontology",
+    "version": spec["version"],
+    "standard": prefix,
+    "namespace_uri": spec["namespace"],
+    "description": spec["note"],
+    "elements": elements,
+    "structures": structures,
+    "associations": arcs,
+    "rules": rules,
+    "metadata": {
+      "identities": [
+        {"name": i["name"], "terms": [[q(t), w] for t, w in i["terms"]]}
+        for i in spec["identities"]
+      ]
     },
-  )
+  }
+
+
+def load_framework(mcp: McpClient) -> Framework:
+  """The stand-in framework, loaded through the same tool a person would use."""
+  block = framework_block()
+  made = mcp.read("create-taxonomy-block", block)
   made = made.get("result", made)
   if "id" not in made:
     raise McpError(f"framework load returned no id: {json.dumps(made)[:400]}")
-  return Framework(made["id"], name, prefix)
+  return Framework(made["id"], block["name"], block["standard"])
 
 
 def _filing_folder(http: httpx.Client, key: dict[str, Any]) -> str:
@@ -352,6 +364,16 @@ def read_skill(mcp: McpClient, document_id: str) -> str:
 def load_memories(mcp: McpClient, memories: list[dict[str, Any]]) -> None:
   for memory in memories:
     mcp.read("remember", memory)
+
+
+def read_memories(mcp: McpClient) -> list[dict[str, Any]]:
+  """The memories a graph holds now, in the form `remember` takes: what was
+  corrected reads as corrected and what was removed is gone."""
+  done = mcp.api("GET", f"/v1/graphs/{mcp.graph_id}/memory", params={"limit": 500})
+  if done.status_code != 200:
+    raise McpError(f"memory list answered {done.status_code}: {done.text[:400]}")
+  held = sorted(done.json()["memories"], key=lambda m: str(m.get("created_at")))
+  return [{k: m[k] for k in ("text", "memory_type", "tags") if m.get(k)} for m in held]
 
 
 def delete_graph(mcp: McpClient) -> str:

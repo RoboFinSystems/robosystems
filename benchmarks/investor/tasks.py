@@ -75,29 +75,44 @@ UPLOAD_TOOL = ToolDef(
 
 _SKILL = (
   "The fund's rules for this work are in the graph's documents, under `{title}`: "
-  "read it before writing the mapping."
+  "read it before writing the mapping. It says what outranks what. In short: "
+  "this report decides what the company states; a person's reviewed decision "
+  "about this company stands while the report still states the lines it was made "
+  "on; the document outranks a note of your own; and every memory describes an "
+  "earlier report, so it is checked against this one before it is used."
 )
 
 REFLECT_PREAMBLE = """\
 You work for an investment fund, on the fund's own graph, through the tools \
 provided. A person at the fund has reviewed work you did. Nobody is available to \
-answer questions during this session. You may write memories and edit the fund's \
-documents; change nothing else: not the mapping, not a report, not the framework."""
+answer questions during this session. You may write, correct and remove memories \
+and edit the fund's documents; change nothing else: not the mapping, not a report, \
+not the framework."""
 
 _REFLECT = (
   "A person at the fund has reviewed the mapping you wrote for {company} into "
   "`{framework}`, and it now stands in place of yours. The reviewed mapping is "
   "`{reviewed}`; `preview-report-mapping` reads it, and with the received report "
   "`{report}` it shows each line's value. {draft}\n\n"
-  "Compare the two line by line, then record what the review teaches and "
-  "nothing else:\n"
-  "- what is true of this company: one memory for each point, with `remember`, "
-  "naming the company and the framework, tagged `{tag}`;\n"
+  "Compare the two line by line, then bring what the fund holds into line with "
+  "the review and nothing else:\n"
+  "- the memories already held: `recall` what is held about this company and "
+  "settle each one. Where the review bears one out, add this fiscal year as the "
+  "latest that confirmed it, with `update-memory`. Where the review contradicts "
+  "one, correct it with `update-memory`, or remove it with `forget` if nothing "
+  "in it is still true. Remove one that only repeats the document. Leave one "
+  "that simply did not come up this year: not needed is not wrong;\n"
+  "- what the review decided about this company: one memory for each point, "
+  "with `remember` and `memory_type` `review`, naming the company, the framework "
+  "and the fiscal year, tagged `{tag}`;\n"
   "- what would hold for any company: an edit to the document `{title}` "
-  "(`{document}`). Keep what is there and change or add only what the review "
-  "shows; `update-document` replaces the content, so send it whole.\n\n"
-  "Where your version and the reviewed one agree, record nothing. Reply with a "
-  "short list of what you recorded."
+  "(`{document}`). The document outranks your own notes and changes slowly: edit "
+  "it only where the review shows a rule in it is wrong or missing for any "
+  "company, never for something seen at this company alone. Keep what is there "
+  "and make the smallest edit; `update-document` replaces the content, so send "
+  "it whole.\n\n"
+  "Where your version and the reviewed one agree, record nothing new. Reply with "
+  "a short list of what you recorded, corrected and removed."
 )
 
 

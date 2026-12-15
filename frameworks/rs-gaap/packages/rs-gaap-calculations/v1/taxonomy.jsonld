@@ -1383,7 +1383,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 100.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -1413,7 +1413,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 300.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -1443,7 +1443,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 500.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -1473,7 +1473,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 700.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -1503,7 +1503,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 900.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -1533,7 +1533,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1100.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2214,7 +2214,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 300.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2229,7 +2229,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 400.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2259,7 +2259,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 600.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2274,7 +2274,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 700.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2319,7 +2319,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1000.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2349,7 +2349,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1200.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2379,7 +2379,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1400.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2409,7 +2409,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1600.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2439,7 +2439,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1800.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2454,7 +2454,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1900.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2844,7 +2844,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1200.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -2889,7 +2889,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 2200.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -3153,7 +3153,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1400.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -3314,7 +3314,7 @@
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1600.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -3406,7 +3406,7 @@
         "@id": "rs-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation"
       },
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 2202.0
     },
     {
@@ -3421,7 +3421,7 @@
         "@id": "rs-gaap:PaymentsOfDebtIssuanceCosts"
       },
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 2203.0
     },
     {
@@ -3451,7 +3451,7 @@
         "@id": "rs-gaap:PaymentsForProceedsFromOtherInvestingActivities"
       },
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-calculations/CashFlowStatement",
-      "weight": 1.0,
+      "weight": -1.0,
       "order": 1621.0
     },
     {

@@ -40,6 +40,9 @@ from robosystems.operations.information_block.envelope import (
   load_statement_fact_set_series,
   window_series_sets,
 )
+from robosystems.operations.roboledger.reports.calc_dag import (
+  load_rs_gaap_calculations,
+)
 from robosystems.operations.roboledger.reports.cash_flow import (
   CASH_ROLLFORWARD_ROOTS,
 )
@@ -409,7 +412,7 @@ def _build_statement_rendering(
   # The same statement the live read renders: a gain its section subtracts at
   # its cash effect, and cash opening above the net change.
   if block_type == "cash_flow_statement":
-    _show_cash_signed(rows, hierarchy, calculations)
+    _show_cash_signed(rows, hierarchy, calculations, load_rs_gaap_calculations(session))
     rows = _with_opening_balance(
       rows,
       report_facts,

@@ -1,6 +1,6 @@
 # Admin CLI
 
-Remote administration for the platform: subscriptions, invoices, credits, graphs, users, organizations, SCIM provisioning, cache, instances, search indices, worker queues, and database migrations.
+Remote administration for the platform: subscriptions, invoices, credits, graphs, users, organizations, SCIM provisioning, cache, instances, scheduled maintenance, search indices, worker queues, and database migrations.
 
 ## How it works
 
@@ -196,6 +196,21 @@ just admin prod instances info INSTANCE_ID
 just admin prod instances scale TIER DESIRED --min 1 --max 4   # also syncs GHA variables
 just admin prod instances cleanup
 ```
+
+### maintenance
+
+Starts the jobs that otherwise run on schedules inside AWS: the secrets rotation state machine and the graph maintenance Lambda. These call AWS directly, so they need no tunnel, but the profile must be allowed to start an execution and invoke the function; pass one with `--aws-profile` when the default is not.
+
+```bash
+just admin prod maintenance rotation-status                # Recent rotation runs
+just admin prod maintenance rotate-secrets                 # All secrets, then restart the services
+just admin prod maintenance rotate-secrets --secret admin --secret valkey
+just admin prod maintenance update-ami                     # Pin the latest graph AMI (rolls nothing)
+just admin prod maintenance docker-cleanup                 # Prune Docker on the writers
+just admin prod --aws-profile PROFILE maintenance update-ami
+```
+
+A rotation waits up to two hours for in-flight Dagster runs and alerts instead of rotating if they do not finish; `--ignore-busy` skips the wait. `--skip-refresh` leaves the services running and therefore leaves Postgres out. Every command that changes something asks first; `-y` skips the prompt.
 
 ### search
 

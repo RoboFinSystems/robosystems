@@ -158,7 +158,7 @@ class AIClient:
     # Explicit endpoint so no AWS_ENDPOINT_URL override reaches Bedrock.
     bedrock_endpoint = f"https://bedrock-runtime.{env.AWS_BEDROCK_REGION}.amazonaws.com"
 
-    kwargs = {
+    kwargs: dict[str, Any] = {
       "region_name": env.AWS_BEDROCK_REGION,
       "endpoint_url": bedrock_endpoint,
     }

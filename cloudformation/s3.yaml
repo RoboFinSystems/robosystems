@@ -44,7 +44,7 @@ Parameters:
     Description: Route53 Hosted Zone ID for the domain
     Default: ""
 
-  # Browser origins allowed to PUT to presigned upload URLs on the user bucket.
+  # Browser origins allowed to PUT to, and GET from, presigned URLs on the user bucket.
   # Semicolon-separated: the CLI's shorthand --parameters splits on commas.
   UserUploadCorsOrigin:
     Type: String
@@ -204,12 +204,14 @@ Resources:
           - BucketKeyEnabled: false
             ServerSideEncryptionByDefault:
               SSEAlgorithm: AES256
-      # The app PUTs file uploads straight to presigned URLs from the browser.
+      # The app PUTs file uploads straight to presigned URLs from the browser,
+      # and GETs a stored document's file from one to draw its pages.
       CorsConfiguration: !If
         - HasUserUploadCorsOrigin
         - CorsRules:
             - AllowedOrigins: !Split [";", !Ref UserUploadCorsOrigin]
               AllowedMethods:
+                - GET
                 - PUT
                 - HEAD
               AllowedHeaders:

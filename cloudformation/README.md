@@ -369,7 +369,7 @@ The graph database system uses a modular architecture with separate templates fo
 - `AWS::DynamoDB::Table` × 3 - `robosystems-graph-{env}-instance-registry`, `-graph-registry`, `-volume-registry`
 - `AWS::SecretsManager::Secret` + `RotationSchedule` - Graph API authentication, rotated by Lambda
 - `AWS::SSM::Document` + `AWS::Lambda::Function` - fleet container refresh (`{StackName}-graph-container-refresh`)
-- `AWS::SSM::Document` + `AWS::Lambda::Function` + two schedules - graph maintenance (`{StackName}-graph-maintenance`): pins the latest AMI in SSM once a month (the fleet moves onto it at the next deploy) and prunes Docker on the writers once a week. Either runs by hand with `aws lambda invoke --function-name <GraphMaintenanceFunctionName> --payload '{"action": "update-ami"}'` (or `docker-cleanup`)
+- `AWS::SSM::Document` + `AWS::Lambda::Function` + two schedules - graph maintenance (`{StackName}-graph-maintenance`): pins the latest AMI in SSM once a month (the fleet moves onto it at the next deploy) and prunes Docker on the writers once a week. Either runs by hand with `just admin <env> maintenance update-ami` (or `docker-cleanup`), or directly with `aws lambda invoke --function-name <GraphMaintenanceFunctionName> --payload '{"action": "update-ami"}'` (or `docker-cleanup`)
 - `AWS::Logs::LogGroup` - unified `/robosystems/{env}/graph-api` log group
 - 19 CloudWatch alarms covering registry read/write throttles, consumed capacity, database capacity, and Lambda errors
 
@@ -400,7 +400,7 @@ The graph database system uses a modular architecture with separate templates fo
 - `AWS::Events::Rule` × 2 - the monthly run (staging on the 1st, prod on the 2nd, 06:00 UTC) and a check on the 3rd that every secret rotated that month
 - 2 CloudWatch alarms - any run that failed, timed out or was aborted, and errors in the worker
 
-**Operation**: a scheduled run rotates only while `/robosystems/{env}/features/SECRETS_ROTATION_ENABLED` is `true`. A run waits up to two hours for in-flight Dagster runs to finish and alerts instead of rotating if they do not. Start a run by hand with `aws stepfunctions start-execution --state-machine-arn <RotationStateMachineArn> --input '{"trigger": "manual"}'` (input fields: `secrets`, `skip_refresh`, `ignore_busy`); `aws stepfunctions list-executions` shows recent runs, and every run emails a report.
+**Operation**: a scheduled run rotates only while `/robosystems/{env}/features/SECRETS_ROTATION_ENABLED` is `true`. A run waits up to two hours for in-flight Dagster runs to finish and alerts instead of rotating if they do not. Start a run by hand with `just admin <env> maintenance rotate-secrets`, or directly with `aws stepfunctions start-execution --state-machine-arn <RotationStateMachineArn> --input '{"trigger": "manual"}'` (input fields: `secrets`, `skip_refresh`, `ignore_busy`); `aws stepfunctions list-executions` shows recent runs, and every run emails a report.
 
 ---
 

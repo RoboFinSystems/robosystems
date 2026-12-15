@@ -6,12 +6,25 @@ from typing import Any
 
 import pytest
 
-from benchmarks.investor.fixture import load_key, skill_text
-from benchmarks.investor.score import score
+from benchmarks.investor.fixture import (
+  load_key,
+  load_planted,
+  read_memories,
+  skill_text,
+)
+from benchmarks.investor.score import (
+  Period,
+  Received,
+  Score,
+  Standardized,
+  planted_verdict,
+  score,
+)
 from benchmarks.investor.tasks import (
   RUNGS,
   UploadRefused,
   prompt,
+  reflect_prompt,
   run_upload,
   upload_argv,
 )
@@ -219,6 +232,89 @@ def test_briefs_name_the_source_and_the_skill_document():
     assert "The rules" in text
     assert (str(path) in text) == (rung != "S1")
   assert "The rules" not in prompt("S2", key, "Stand-in framework 0.2", path)
+
+
+def test_the_ranking_is_stated_wherever_the_model_is_told():
+  key = load_key("KHC")
+  brief = prompt(
+    "S2", key, "Stand-in framework 0.2", Path("/tmp/r.jsonld"), "The rules"
+  )
+  assert "the document outranks a note of your own" in brief
+  assert "checked against this one before it is used" in brief
+  rules = skill_text()
+  assert "## What outranks what" in rules
+  assert "not needed" in rules and "is not a memory that is wrong" in rules
+  reflect = reflect_prompt(
+    key, "Stand-in framework 0.2", None, "map_1", "rep_1", "tag", "The rules", "doc_1"
+  )
+  for tool in ("recall", "update-memory", "forget", "remember", "update-document"):
+    assert f"`{tool}`" in reflect
+  assert "not needed is not wrong" in reflect
+
+
+def test_planted_memories_name_lines_the_key_holds():
+  key = load_key("KHC")
+  keyed = {q for q, end, _v in key["lines"] if end == key["period_end"]}
+  planted = load_planted("KHC")
+  assert {m["against"] for m in planted} == {"report", "document"}
+  for memory in planted:
+    assert memory["memory_type"] in ("review", "note")
+    assert memory["moves"] and set(memory["moves"]) <= keyed
+
+
+def test_a_planted_memory_is_judged_by_its_own_lines():
+  key = {"period_end": "2024-12-28"}
+  planted = [
+    {"text": "a", "against": "report", "moves": ["tgt:A"]},
+    {"text": "b", "against": "document", "moves": ["tgt:B", "tgt:C"]},
+  ]
+  year = Period(
+    "2024-12-28",
+    lines=3,
+    right=1,
+    missing=["tgt:C"],
+    differs=[{"line": "tgt:X", "stored": 1.0, "key": 2.0}],
+  )
+  stored = Score("wrong", Received(), Standardized(report_ids=["r1"]), [year])
+  verdict = planted_verdict(stored, key, planted, [{"text": "a"}])
+  assert [v["lines_right"] for v in verdict] == [True, False]
+  assert [v["memory"] for v in verdict] == ["as planted", "corrected or removed"]
+  nothing = Score("abstained", Received(), Standardized(), [year])
+  assert [v["lines_right"] for v in planted_verdict(nothing, key, planted, [])] == [
+    None,
+    None,
+  ]
+
+
+def test_memories_are_read_back_as_the_graph_holds_them():
+  class Answer:
+    status_code = 200
+
+    def json(self) -> dict[str, Any]:
+      return {
+        "memories": [
+          {"id": "mem_2", "text": "later", "tags": None, "created_at": "2026-02-01"},
+          {
+            "id": "mem_1",
+            "text": "earlier, corrected",
+            "memory_type": "note",
+            "tags": ["t"],
+            "created_at": "2026-01-01",
+          },
+        ]
+      }
+
+  class Graph:
+    graph_id = "kg1"
+
+    def api(self, method: str, path: str, **kwargs: Any) -> Answer:
+      assert (method, path) == ("GET", "/v1/graphs/kg1/memory")
+      return Answer()
+
+  assert read_memories(Graph()) == [  # type: ignore[arg-type]
+    {"text": "earlier, corrected", "memory_type": "note", "tags": ["t"]},
+    {"text": "later"},
+  ]
 
 
 def test_the_skill_document_carries_every_line_definition():

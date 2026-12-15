@@ -51,9 +51,10 @@ $S3 s3api put-bucket-cors \
   --bucket robosystems-public-data \
   --cors-configuration '{"CORSRules":[{"AllowedOrigins":["*"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"],"ExposeHeaders":["ETag","Content-Length","Content-Type"],"MaxAgeSeconds":3600}]}'
 
-# The apps upload files straight to presigned URLs on the user bucket, so the
-# browser's preflight needs their origins allowed (production: s3.yaml): the
-# localhost ones, plus the app URLs a server on its own names sets in .env.
+# The apps upload files straight to presigned URLs on the user bucket, and read
+# a stored document's file back from one to draw its pages, so the browser
+# needs their origins allowed (production: s3.yaml): the localhost ones, plus
+# the app URLs a server on its own names sets in .env.
 APP_ORIGINS=""
 for url in http://localhost:3000 http://localhost:3001 http://localhost:3002 \
   "${ROBOSYSTEMS_URL:-}" "${ROBOLEDGER_URL:-}" "${ROBOINVESTOR_URL:-}"; do
@@ -64,7 +65,7 @@ for url in http://localhost:3000 http://localhost:3001 http://localhost:3002 \
 done
 $S3 s3api put-bucket-cors \
   --bucket robosystems-user \
-  --cors-configuration "{\"CORSRules\":[{\"AllowedOrigins\":[${APP_ORIGINS}],\"AllowedMethods\":[\"PUT\",\"HEAD\"],\"AllowedHeaders\":[\"*\"],\"ExposeHeaders\":[\"ETag\"],\"MaxAgeSeconds\":3600}]}"
+  --cors-configuration "{\"CORSRules\":[{\"AllowedOrigins\":[${APP_ORIGINS}],\"AllowedMethods\":[\"GET\",\"PUT\",\"HEAD\"],\"AllowedHeaders\":[\"*\"],\"ExposeHeaders\":[\"ETag\"],\"MaxAgeSeconds\":3600}]}"
 echo "User bucket CORS origins: ${APP_ORIGINS}"
 
 echo "Buckets:"

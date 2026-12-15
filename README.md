@@ -1,5 +1,7 @@
 # RoboSystems
 
+![RoboSystems: the open-source knowledge graph for finance. The platform behind the RoboSystems, RoboLedger and RoboInvestor apps](.github/cover.png)
+
 **The open-source knowledge graph for finance.** RoboSystems is the knowledge layer for finance AI: on top of the ledger and documents you already have, with no need to replace your system of record. Your company's financial data, the ledger, the bank feeds and the systems around them, sits on one ontology your AI reads, every number traced to its source. Use it today for free, deploy it in your own cloud, and offer it to your own customers as a service.
 
 **Run it yourself, free:** [on one server](https://robosystems.ai/docs/technical/self-hosting-on-a-server) · [in your AWS account](https://robosystems.ai/docs/technical/bootstrap-guide) · [with open-weight models](https://robosystems.ai/docs/technical/self-hosted-ai-models). Or let us run it: [robosystems.ai](https://robosystems.ai).

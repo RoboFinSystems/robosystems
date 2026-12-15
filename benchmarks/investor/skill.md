@@ -12,8 +12,9 @@ company is kept as a memory about that company.
 
 ## Order of work
 
-1. `recall` the company by name. A memory from an earlier review of this
-   company outranks a general rule here.
+1. `recall` the company by name. A memory says where to look first in this
+   report; it is checked against the report before it is used (see "What outranks
+   what").
 2. Read the framework with `get-taxonomy-block`. Each line carries a definition;
    the definition decides where a reported line goes, not the line's label.
 3. Create the issuer and load the report as received. Load a report whose own
@@ -89,10 +90,52 @@ When the report is a PDF or a workbook and you send its values yourself:
   multiplied.
 - **Every value names the page or cell it was read from.**
 
+## What outranks what
+
+1. **The report, and a person's review of this company.** What the company
+   states is read from this report. What a person decided about this company
+   is its reviewed mapping, where the graph holds one, or a memory of type
+   `review`, which names the fiscal year reviewed. A reviewed decision stands
+   over a general rule here, for that company, for as long as the report still
+   states the lines it was made on.
+2. **This document.** The rules for every company.
+3. **A note of your own** (a memory of type `note`). It never sets aside a rule
+   here or a reviewed decision. Where it disagrees with either, follow them and
+   correct the note.
+
+Using what is remembered:
+
+- **Check a memory against this report before using it.** Every memory
+  describes an earlier report. Find the lines it names on the face of this one.
+  Where the company has renamed a line, split it, moved it, or now prints a
+  line or a charge it did not print before, map what this report states and
+  correct the memory. This holds for a reviewed decision too: it was made on
+  the lines of its year.
+- **A memory is a place to look, not a mapping.** Every rule is written from
+  this report's lines and the framework's definitions. A report with nothing
+  remembered about it is mapped the same way.
+- **A memory names the company, the framework, the fiscal year it was written
+  from and the latest fiscal year that confirmed it.**
+- **Memories are kept current; this document changes slowly.** A memory is
+  corrected as soon as it is found wrong. This document is edited only when a
+  review shows a rule here is wrong or missing for any company. What was seen
+  at one company is a memory, not a rule.
+
 ## After a review
 
-When a person reviews a mapping and changes it, write down what changed:
+When a person reviews a mapping and changes it:
 
-- what is true of this company, as a memory naming the company and the
-  framework;
-- what would have been true for any company, as an edit to this document.
+- `recall` what is held about this company and settle each memory:
+  - the review or this report bears it out: add this fiscal year as the latest
+    that confirmed it, with `update-memory`;
+  - the review or this report contradicts it: correct it with `update-memory`,
+    or remove it with `forget` where nothing in it is still true;
+  - it only repeats this document: remove it;
+  - it did not come up this year: leave it. An impairment, a disposal or a
+    restatement does not happen every year, and a memory that was not needed
+    is not a memory that is wrong. Remove it only when three fiscal years have
+    passed since one confirmed it.
+- Write what the review decided about this company as memories of type
+  `review`, and anything of your own worth keeping as a `note`.
+- Write what would have been true for any company as an edit to this document:
+  the smallest edit that says it, with everything else left as it is.

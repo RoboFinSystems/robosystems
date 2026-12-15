@@ -1,9 +1,9 @@
 ---
-id: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/databook"
+id: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/databook"
 title: "Cadence Labs, Inc.: for the period ended 2026-10-31"
 type: "databook"
 version: "1.0.0"
-created: "2026-12-09"
+created: "2026-12-14"
 description: "Cadence Labs, Inc.: for the period ended 2026-10-31, as a document to read: each section of the report as a table of its consolidated values, with the same facts beside it as RDF. A projection of the report's holon, which holds everything."
 domain: "https://robosystems.ai/vocab/"
 subject:
@@ -12,7 +12,7 @@ subject:
   - "holon"
 graph:
   namespace: "https://robosystems.ai/vocab/"
-  named_graph: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#scene"
+  named_graph: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#scene"
   triple_count: 420
   subjects: 60
   rdf_version: "1.1"
@@ -24,32 +24,32 @@ shapes:
   - "https://robosystems.ai/vocab/shapes/boundary"
   - "https://robosystems.ai/vocab/shapes/dataset"
 process:
-  transformer: "xbrlkit 0.29.2"
+  transformer: "xbrlkit 0.30.0"
   transformer_type: "script"
   transformer_iri: "https://github.com/RoboFinSystems/xbrlkit"
   inputs:
-    - iri: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T"
+    - iri: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X"
       role: "primary"
-      description: "The report's holon (sha256:8e3ee9d7c416e74b0e243ee43f70caca70e62c0a79caa6d7fa9347ade1db16c8). This DataBook is a projection of it; every value here is a fact in its #scene graph."
+      description: "The report's holon (sha256:8f1f3f7eb2216101088457a3042963f9a9d2c4481ea19a3d0f5705bf56eee80d). This DataBook is a projection of it; every value here is a fact in its #scene graph."
     - {iri: "https://robosystems.ai/vocab/shapes/", role: "constraint", description: "The holon format's SHACL shapes, one set per named graph."}
-  timestamp: "2026-12-09T19:21:15Z"
+  timestamp: "2026-12-14T07:11:28Z"
   note: "Written from the holon alone: nothing here was read from anywhere else, so the DataBook can be made again from the file it describes."
 xbrl_holon:
   report:
-    iri: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T"
-    id: "rpt_01M9E41BWCX1MXG3357T0RAK9T"
+    iri: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X"
+    id: "rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X"
     entity: "Cadence Labs, Inc."
-    filed: "2026-12-09"
+    filed: "2026-12-14"
     reporting_style: "025f5d48-12ce-5d65-b9eb-4f137a10ef06"
   holon:
-    iri: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T"
-    sha256: "8e3ee9d7c416e74b0e243ee43f70caca70e62c0a79caa6d7fa9347ade1db16c8"
-    href: "rpt_01M9E41BWCX1MXG3357T0RAK9T-g2.holon.jsonld"
+    iri: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X"
+    sha256: "8f1f3f7eb2216101088457a3042963f9a9d2c4481ea19a3d0f5705bf56eee80d"
+    href: "rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X-g2.holon.jsonld"
   graphs:
-    - {name: "scene", iri: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#scene", disposition: "projected", triples: 1374}
-    - {name: "projection", iri: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#projection", disposition: "referenced", triples: 3764}
-    - {name: "boundary", iri: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#boundary", disposition: "referenced", triples: 840}
-    - {name: "lineage", iri: "https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#lineage", disposition: "absent"}
+    - {name: "scene", iri: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#scene", disposition: "projected", triples: 1375}
+    - {name: "projection", iri: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#projection", disposition: "referenced", triples: 3830}
+    - {name: "boundary", iri: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#boundary", disposition: "referenced", triples: 1270}
+    - {name: "lineage", iri: "https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#lineage", disposition: "absent"}
   sections:
     - {id: "balance-sheet", name: "Balance Sheet", facts: 30, drawn: true}
     - {id: "income-statement", name: "Income Statement", facts: 14, drawn: true}
@@ -67,8 +67,8 @@ xbrl_holon:
     report:
       ok: true
       facts: 62
-      calculations_checked: 24
-      calculations_footed: 24
+      calculations_checked: 25
+      calculations_footed: 25
       problems: 0
 ---
 
@@ -76,7 +76,7 @@ xbrl_holon:
 
 ## Overview
 
-This is a report as a document to read. Each section below is one information block of the report: a table of its consolidated values, and beneath it the same facts as RDF. It is a **projection of the report's holon** ([`rpt_01M9E41BWCX1MXG3357T0RAK9T-g2.holon.jsonld`](rpt_01M9E41BWCX1MXG3357T0RAK9T-g2.holon.jsonld)), and the holon holds everything this leaves out: how each section is arranged, the roll-ups the values must obey, the breakdowns by segment or other axis, and, where the producer attached it, the ledger behind each figure.
+This is a report as a document to read. Each section below is one information block of the report: a table of its consolidated values, and beneath it the same facts as RDF. It is a **projection of the report's holon** ([`rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X-g2.holon.jsonld`](rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X-g2.holon.jsonld)), and the holon holds everything this leaves out: how each section is arranged, the roll-ups the values must obey, the breakdowns by segment or other axis, and, where the producer attached it, the ledger behind each figure.
 
 | Section | Facts | Shown here |
 |---|---:|---:|
@@ -109,36 +109,36 @@ This is a report as a document to read. Each section below is one information bl
 | &nbsp;&nbsp;&nbsp;&nbsp;Additional Paid in Capital | [2,835,000.00][f27] | [2,835,000.00][f28] |
 | &nbsp;&nbsp;&nbsp;&nbsp;Retained Earnings (Accumulated Deficit) | [(1,871,700.70)][f29] | [(832,633.48)][f30] |
 
-[f1]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFB>
-[f2]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFW>
-[f3]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFA>
-[f4]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFV>
-[f5]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE9>
-[f6]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQER>
-[f7]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE7>
-[f8]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEP>
-[f9]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEF>
-[f10]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQET>
-[f11]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF9>
-[f12]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFT>
-[f13]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEZ>
-[f14]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF0>
-[f15]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFF>
-[f16]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFX>
-[f17]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFK>
-[f18]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFY>
-[f19]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFM>
-[f20]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFZ>
-[f21]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE6>
-[f22]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEN>
-[f23]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEA>
-[f24]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQES>
-[f25]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF5>
-[f26]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFR>
-[f27]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE8>
-[f28]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEQ>
-[f29]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEH>
-[f30]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEV>
+[f1]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D4>
+[f2]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DG>
+[f3]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CV>
+[f4]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DD>
+[f5]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BX>
+[f6]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CC>
+[f7]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BV>
+[f8]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CA>
+[f9]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C3>
+[f10]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CE>
+[f11]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CX>
+[f12]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DE>
+[f13]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CK>
+[f14]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CM>
+[f15]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CS>
+[f16]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DC>
+[f17]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CY>
+[f18]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DF>
+[f19]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D5>
+[f20]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DH>
+[f21]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BT>
+[f22]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C9>
+[f23]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BY>
+[f24]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CD>
+[f25]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D7>
+[f26]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DJ>
+[f27]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BW>
+[f28]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CB>
+[f29]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C5>
+[f30]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CF>
 
 - Section role: `https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/BS-classified`
 
@@ -147,280 +147,280 @@ This is a report as a document to read. Each section below is one information bl
 
 <!-- databook:id: balance-sheet-facts -->
 <!-- databook:label: Balance Sheet: the facts in the table above -->
-<!-- databook:graph: https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#scene -->
+<!-- databook:graph: https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#scene -->
 <!-- mode=reference -->
 ```turtle
 @prefix rs: <https://robosystems.ai/vocab/> .
 @prefix rs-gaap: <https://robosystems.ai/taxonomy/rs-gaap/v1/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE6>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BT>
     a rs:Fact ;
     rs:element rs-gaap:AccountsPayableCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "0"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE7>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BV>
     a rs:Fact ;
     rs:element rs-gaap:AccountsReceivableNetCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "9200"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE8>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BW>
     a rs:Fact ;
     rs:element rs-gaap:AdditionalPaidInCapital ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "2835000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE9>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BX>
     a rs:Fact ;
     rs:element rs-gaap:CashAndCashEquivalentsAtCarryingValue ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "1557604.43"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEA>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BY>
     a rs:Fact ;
     rs:element rs-gaap:ContractWithCustomerLiabilityCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "699538.51"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEF>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C3>
     a rs:Fact ;
     rs:element rs-gaap:PrepaidExpenseCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "36500"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEH>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C5>
     a rs:Fact ;
     rs:element rs-gaap:RetainedEarningsAccumulatedDeficit ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-1871700.7"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEN>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C9>
     a rs:Fact ;
     rs:element rs-gaap:AccountsPayableCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "0"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEP>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CA>
     a rs:Fact ;
     rs:element rs-gaap:AccountsReceivableNetCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "4400"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEQ>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CB>
     a rs:Fact ;
     rs:element rs-gaap:AdditionalPaidInCapital ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "2835000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQER>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CC>
     a rs:Fact ;
     rs:element rs-gaap:CashAndCashEquivalentsAtCarryingValue ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "2356121.82"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQES>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CD>
     a rs:Fact ;
     rs:element rs-gaap:ContractWithCustomerLiabilityCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "445255.3"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQET>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CE>
     a rs:Fact ;
     rs:element rs-gaap:PrepaidExpenseCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "36500"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEV>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CF>
     a rs:Fact ;
     rs:element rs-gaap:RetainedEarningsAccumulatedDeficit ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-832633.48"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEZ>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CK>
     a rs:Fact ;
     rs:element rs-gaap:PropertyPlantAndEquipmentNet ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "59533.38"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF0>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CM>
     a rs:Fact ;
     rs:element rs-gaap:PropertyPlantAndEquipmentNet ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "50600"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF5>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CS>
     a rs:Fact ;
-    rs:element rs-gaap:StockholdersEquity ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "963299.3"^^xsd:decimal ;
+    rs:element rs-gaap:LiabilitiesAndStockholdersEquity ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "1662837.81"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF9>
-    a rs:Fact ;
-    rs:element rs-gaap:AssetsNoncurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "59533.38"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFA>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CV>
     a rs:Fact ;
     rs:element rs-gaap:AssetsCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "1603304.43"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFB>
-    a rs:Fact ;
-    rs:element rs-gaap:Assets ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "1662837.81"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFF>
-    a rs:Fact ;
-    rs:element rs-gaap:LiabilitiesAndStockholdersEquity ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "1662837.81"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFK>
-    a rs:Fact ;
-    rs:element rs-gaap:Liabilities ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "699538.51"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFM>
-    a rs:Fact ;
-    rs:element rs-gaap:LiabilitiesCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "699538.51"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFR>
-    a rs:Fact ;
-    rs:element rs-gaap:StockholdersEquity ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "2002366.52"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFT>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CX>
     a rs:Fact ;
     rs:element rs-gaap:AssetsNoncurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "50600"^^xsd:decimal ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "59533.38"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFV>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CY>
+    a rs:Fact ;
+    rs:element rs-gaap:Liabilities ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "699538.51"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D4>
+    a rs:Fact ;
+    rs:element rs-gaap:Assets ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "1662837.81"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D5>
+    a rs:Fact ;
+    rs:element rs-gaap:LiabilitiesCurrent ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "699538.51"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D7>
+    a rs:Fact ;
+    rs:element rs-gaap:StockholdersEquity ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "963299.3"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DC>
+    a rs:Fact ;
+    rs:element rs-gaap:LiabilitiesAndStockholdersEquity ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "2447621.82"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DD>
     a rs:Fact ;
     rs:element rs-gaap:AssetsCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "2397021.82"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFW>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DE>
     a rs:Fact ;
-    rs:element rs-gaap:Assets ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "2447621.82"^^xsd:decimal ;
+    rs:element rs-gaap:AssetsNoncurrent ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "50600"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFX>
-    a rs:Fact ;
-    rs:element rs-gaap:LiabilitiesAndStockholdersEquity ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "2447621.82"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFY>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DF>
     a rs:Fact ;
     rs:element rs-gaap:Liabilities ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "445255.3"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFZ>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DG>
+    a rs:Fact ;
+    rs:element rs-gaap:Assets ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "2447621.82"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DH>
     a rs:Fact ;
     rs:element rs-gaap:LiabilitiesCurrent ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "445255.3"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DJ>
+    a rs:Fact ;
+    rs:element rs-gaap:StockholdersEquity ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "2002366.52"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 ```
@@ -450,20 +450,20 @@ The element, period and unit each fact points at are described in the holon.
 | **Income (Loss) from Continuing Operations, Net of Tax, Attributable to Parent** | [(1,039,067.22)][f43] |
 | **Net Income (Loss) Attributable to Parent** | [(1,039,067.22)][f44] |
 
-[f31]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFC>
-[f32]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEK>
-[f33]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFE>
-[f34]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEB>
-[f35]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFD>
-[f36]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFP>
-[f37]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEE>
-[f38]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEM>
-[f39]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEG>
-[f40]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEC>
-[f41]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFN>
-[f42]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFG>
-[f43]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFH>
-[f44]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEW>
+[f31]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CT>
+[f32]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C6>
+[f33]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CW>
+[f34]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BZ>
+[f35]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D1>
+[f36]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DA>
+[f37]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C2>
+[f38]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C8>
+[f39]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C4>
+[f40]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C0>
+[f41]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D9>
+[f42]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D0>
+[f43]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D6>
+[f44]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CG>
 
 - Section role: `https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/IS-multistep`
 
@@ -472,135 +472,135 @@ The element, period and unit each fact points at are described in the holon.
 
 <!-- databook:id: income-statement-facts -->
 <!-- databook:label: Income Statement: the facts in the table above -->
-<!-- databook:graph: https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#scene -->
+<!-- databook:graph: https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#scene -->
 <!-- mode=reference -->
 ```turtle
 @prefix rs: <https://robosystems.ai/vocab/> .
 @prefix rs-gaap: <https://robosystems.ai/taxonomy/rs-gaap/v1/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEB>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BZ>
     a rs:Fact ;
     rs:element rs-gaap:CostOfGoodsAndServicesSold ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "252000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEC>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C0>
     a rs:Fact ;
     rs:element rs-gaap:DepreciationDepletionAndAmortization ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "31066.62"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEE>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C2>
     a rs:Fact ;
     rs:element rs-gaap:GeneralAndAdministrativeExpense ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "480000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEG>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C4>
     a rs:Fact ;
     rs:element rs-gaap:ResearchAndDevelopmentExpense ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "750000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEK>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C6>
     a rs:Fact ;
     rs:element rs-gaap:RevenueFromContractWithCustomerExcludingAssessedTax ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "1181999.4"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEM>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C8>
     a rs:Fact ;
     rs:element rs-gaap:SellingAndMarketingExpense ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "708000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEW>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CG>
     a rs:Fact ;
     rs:element rs-gaap:NetIncomeLoss ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-1039067.22"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFC>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CT>
     a rs:Fact ;
     rs:element rs-gaap:Revenues ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "1181999.4"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFD>
-    a rs:Fact ;
-    rs:element rs-gaap:GrossProfit ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "929999.4"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFE>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CW>
     a rs:Fact ;
     rs:element rs-gaap:CostOfRevenue ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "252000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFG>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D0>
     a rs:Fact ;
     rs:element rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-1039067.22"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFH>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D1>
+    a rs:Fact ;
+    rs:element rs-gaap:GrossProfit ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "929999.4"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D6>
     a rs:Fact ;
     rs:element rs-gaap:IncomeLossFromContinuingOperations ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-1039067.22"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFN>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D9>
     a rs:Fact ;
     rs:element rs-gaap:OperatingIncomeLoss ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-1039067.22"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFP>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DA>
     a rs:Fact ;
     rs:element rs-gaap:OperatingExpenses ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "1969066.62"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
@@ -624,20 +624,20 @@ The element, period and unit each fact points at are described in the holon.
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Depreciation, Depletion and Amortization | [31,066.62][f49] |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(Increase) Decrease in Accounts Receivable | [(4,800.00)][f50] |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Increase (Decrease) in Contract with Customer, Liability | [254,283.21][f51] |
-| &nbsp;&nbsp;&nbsp;&nbsp;Cash Provided by (Used in) Investing Activity, Including Discontinued Operation | [(40,000.00)][f52] |
+| &nbsp;&nbsp;&nbsp;&nbsp;**Cash Provided by (Used in) Investing Activity, Including Discontinued Operation** | [(40,000.00)][f52] |
 | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Payments to Acquire Property, Plant, and Equipment | [(40,000.00)][f53] |
 | &nbsp;&nbsp;**Cash, Cash Equivalents, Restricted Cash, and Restricted Cash Equivalents, end of period** | [1,557,604.43][f54] |
 
-[f45]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFQ>
-[f46]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF7>
-[f47]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFJ>
-[f48]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEY>
-[f49]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQED>
-[f50]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF2>
-[f51]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF1>
-[f52]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF8>
-[f53]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF3>
-[f54]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF4>
+[f45]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DB>
+[f46]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CZ>
+[f47]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D2>
+[f48]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CJ>
+[f49]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C1>
+[f50]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CP>
+[f51]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CN>
+[f52]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D3>
+[f53]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CQ>
+[f54]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CR>
 
 - Section role: `https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/CashFlow-indirect`
 
@@ -646,99 +646,99 @@ The element, period and unit each fact points at are described in the holon.
 
 <!-- databook:id: cash-flow-statement-facts -->
 <!-- databook:label: Cash Flow Statement: the facts in the table above -->
-<!-- databook:graph: https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#scene -->
+<!-- databook:graph: https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#scene -->
 <!-- mode=reference -->
 ```turtle
 @prefix rs: <https://robosystems.ai/vocab/> .
 @prefix rs-gaap: <https://robosystems.ai/taxonomy/rs-gaap/v1/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQED>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C1>
     a rs:Fact ;
     rs:element rs-gaap:DepreciationDepletionAndAmortization ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "31066.62"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEY>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CJ>
     a rs:Fact ;
     rs:element rs-gaap:NetIncomeLoss ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-1039067.22"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF1>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CN>
     a rs:Fact ;
     rs:element rs-gaap:IncreaseDecreaseInContractWithCustomerLiability ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "254283.21"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF2>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CP>
     a rs:Fact ;
     rs:element rs-gaap:IncreaseDecreaseInAccountsReceivable ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "4800"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF3>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CQ>
     a rs:Fact ;
     rs:element rs-gaap:PaymentsToAcquirePropertyPlantAndEquipment ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "-40000"^^xsd:decimal ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "40000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF4>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CR>
     a rs:Fact ;
     rs:element rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "1557604.43"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF7>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CZ>
     a rs:Fact ;
     rs:element rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-798517.39"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF8>
-    a rs:Fact ;
-    rs:element rs-gaap:NetCashProvidedByUsedInInvestingActivities ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
-    rs:numericValue "-40000"^^xsd:decimal ;
-    rs:decimals "2" ;
-    rs:factType "numeric" .
-
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFJ>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D2>
     a rs:Fact ;
     rs:element rs-gaap:NetCashProvidedByUsedInOperatingActivities ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-758517.39"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFQ>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D3>
+    a rs:Fact ;
+    rs:element rs-gaap:NetCashProvidedByUsedInInvestingActivities ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
+    rs:numericValue "-40000"^^xsd:decimal ;
+    rs:decimals "2" ;
+    rs:factType "numeric" .
+
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DB>
     a rs:Fact ;
     rs:element rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "2356121.82"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
@@ -758,9 +758,9 @@ The element, period and unit each fact points at are described in the holon.
 | Net Income (Loss) Attributable to Parent | [(1,039,067.22)][f56] |
 | **Stockholders' Equity Attributable to Parent, ending balance** | [963,299.30][f57] |
 
-[f55]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFS>
-[f56]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEX>
-[f57]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF6>
+[f55]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DK>
+[f56]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CH>
+[f57]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D8>
 
 - Section role: `https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-presentation/Equity-rollforward`
 
@@ -769,36 +769,36 @@ The element, period and unit each fact points at are described in the holon.
 
 <!-- databook:id: statement-of-changes-in-equity-facts -->
 <!-- databook:label: Statement of Changes in Equity: the facts in the table above -->
-<!-- databook:graph: https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#scene -->
+<!-- databook:graph: https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#scene -->
 <!-- mode=reference -->
 ```turtle
 @prefix rs: <https://robosystems.ai/vocab/> .
 @prefix rs-gaap: <https://robosystems.ai/taxonomy/rs-gaap/v1/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEX>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1CH>
     a rs:Fact ;
     rs:element rs-gaap:NetIncomeLoss ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "-1039067.22"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQF6>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1D8>
     a rs:Fact ;
     rs:element rs-gaap:StockholdersEquity ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_1> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_1> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "963299.3"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQFS>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1DK>
     a rs:Fact ;
     rs:element rs-gaap:StockholdersEquity ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_2> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_2> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "2002366.52"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
@@ -817,8 +817,8 @@ The element, period and unit each fact points at are described in the holon.
 | Revenue Recognition Policy | [*text, 1,080 characters*][f58] |
 | Operating Expense and Burn Policy | [*text, 1,278 characters*][f59] |
 
-[f58]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA7VRE6MHMW1YDQRGK8>
-[f59]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA7VRE6MHMW1YDQRGK7>
+[f58]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQFPNQ7X03WMS0G32YY>
+[f59]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQFPNQ7X03WMS0G32YZ>
 
 **Revenue Recognition Policy**
 
@@ -840,9 +840,9 @@ The element, period and unit each fact points at are described in the holon.
 | &nbsp;&nbsp;Subscription Revenue | [1,097,999.40][f61] |
 | &nbsp;&nbsp;Professional Services Revenue | [84,000.00][f62] |
 
-[f60]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEJ>
-[f61]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE5>
-[f62]: <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE4>
+[f60]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C7>
+[f61]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BS>
+[f62]: <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BR>
 
 - Section role: `https://cadencelabs.example.com/roles/disclosures/DisaggregationOfRevenue`
 
@@ -851,7 +851,7 @@ The element, period and unit each fact points at are described in the holon.
 
 <!-- databook:id: disaggregation-of-revenue-facts -->
 <!-- databook:label: Disaggregation of Revenue: the facts in the table above -->
-<!-- databook:graph: https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#scene -->
+<!-- databook:graph: https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#scene -->
 <!-- mode=reference -->
 ```turtle
 @prefix cadence: <https://robosystems.ai/taxonomy/cadence/> .
@@ -859,29 +859,29 @@ The element, period and unit each fact points at are described in the holon.
 @prefix rs-gaap: <https://robosystems.ai/taxonomy/rs-gaap/v1/> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE4>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BR>
     a rs:Fact ;
     rs:element cadence:ProfessionalServicesRevenue ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "84000"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQE5>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1BS>
     a rs:Fact ;
     rs:element cadence:SubscriptionRevenue ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "1097999.4"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
 
-<https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/fact/fact_01M9E41CA047QF0HJZBKX7DQEJ>
+<https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/fact/fact_01M9SP8PQ9XDDK9YC11PCHF1C7>
     a rs:Fact ;
     rs:element rs-gaap:RevenueFromContractWithCustomerExcludingAssessedTax ;
-    rs:period <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/period/p_3> ;
-    rs:unit <https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T/unit/u_USD> ;
+    rs:period <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/period/p_3> ;
+    rs:unit <https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X/unit/u_USD> ;
     rs:numericValue "1181999.4"^^xsd:decimal ;
     rs:decimals "2" ;
     rs:factType "numeric" .
@@ -897,27 +897,27 @@ The holon this was written from **conforms to the holon format**. Each named gra
 
 | Graph | Verdict | Triples | Violations | Warnings |
 |---|---|---:|---:|---:|
-| `#scene` | conforms | 1,374 | 0 | 0 |
-| `#projection` | conforms | 3,764 | 0 | 0 |
-| `#boundary` | conforms | 840 | 0 | 0 |
+| `#scene` | conforms | 1,375 | 0 | 0 |
+| `#projection` | conforms | 3,830 | 0 | 0 |
+| `#boundary` | conforms | 1,270 | 0 | 0 |
 | `#lineage` | absent | | | |
-| the graphs together | conforms | 5,455 | 0 | 0 |
+| the graphs together | conforms | 5,951 | 0 | 0 |
 
-Read back, the report **holds together**: 62 facts, 24 of 24 calculations foot. This is a check that the report agrees with itself, not that it is complete or true.
+Read back, the report **holds together**: 62 facts, 25 of 25 calculations foot. This is a check that the report agrees with itself, not that it is complete or true.
 
 ## The holon
 
 Everything in this document comes from one file, and the file has more.
 
-- **Report**: `https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T`
-- **Holon**: [`rpt_01M9E41BWCX1MXG3357T0RAK9T-g2.holon.jsonld`](rpt_01M9E41BWCX1MXG3357T0RAK9T-g2.holon.jsonld)
-- **SHA-256**: `8e3ee9d7c416e74b0e243ee43f70caca70e62c0a79caa6d7fa9347ade1db16c8`
+- **Report**: `https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X`
+- **Holon**: [`rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X-g2.holon.jsonld`](rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X-g2.holon.jsonld)
+- **SHA-256**: `8f1f3f7eb2216101088457a3042963f9a9d2c4481ea19a3d0f5705bf56eee80d`
 
 | Named graph | Holds | Triples | In this document |
 |---|---|---:|---|
-| `https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#scene` | what the report states: the facts and what each points at | 1,374 | projected: the tables and Turtle blocks above |
-| `https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#projection` | how it is arranged: structures, presentation and definition arcs | 3,764 | in the holon only |
-| `https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#boundary` | the roll-ups the facts must obey: calculation arcs | 840 | in the holon only |
-| `https://robosystems.ai/report/rpt_01M9E41BWCX1MXG3357T0RAK9T#lineage` | the ledger behind the facts: contributions, lines, entries, events |  | not in this holon |
+| `https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#scene` | what the report states: the facts and what each points at | 1,375 | projected: the tables and Turtle blocks above |
+| `https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#projection` | how it is arranged: structures, presentation and definition arcs | 3,830 | in the holon only |
+| `https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#boundary` | the roll-ups the facts must obey: calculation arcs | 1,270 | in the holon only |
+| `https://robosystems.ai/report/rpt_01M9SP8P9DPEYMRQWG7MZ6Z04X#lineage` | the ledger behind the facts: contributions, lines, entries, events |  | not in this holon |
 
 To read the whole report: `xbrlkit view <holon>` opens it rendered, `xbrlkit serve` puts it behind tools a model can call, and `xbrlkit validate <holon>` repeats the check above.

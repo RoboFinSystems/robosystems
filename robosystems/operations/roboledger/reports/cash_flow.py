@@ -86,6 +86,64 @@ def cash_effect_sign(
   return 1.0
 
 
+_CF_FLOW_SECTION_QNAMES = (
+  "rs-gaap:NetCashProvidedByUsedInInvestingActivities",
+  "rs-gaap:NetCashProvidedByUsedInFinancingActivities",
+)
+
+
+def flow_fact_signs(
+  session: Session,
+  calculations: dict[str, list[tuple[str, float]]] | None = None,
+) -> dict[str, float]:
+  """The sign that turns each gross flow's cash effect into its fact, by
+  element id: a payment or repayment states the flow, positive, and its
+  section subtracts it (-1); proceeds state their cash effect (+1). Read from
+  the investing and financing arcs, so a tenant's own row follows its weight;
+  a flow with no arc states its cash effect."""
+  if calculations is None:
+    calculations = load_rs_gaap_calculations(session)
+  sections = session.execute(
+    text("SELECT id FROM elements WHERE qname = ANY(:qnames)"),
+    {"qnames": list(_CF_FLOW_SECTION_QNAMES)},
+  ).fetchall()
+  signs: dict[str, float] = {}
+  for (section_id,) in sections:
+    for child, _ in calculations.get(str(section_id), []):
+      signs[str(child)] = cash_effect_sign(calculations, str(section_id), child)
+  return signs
+
+
+def state_gross_flows(session: Session, facts: list[ReportFact]) -> None:
+  """State each gross investing and financing flow as its concept names it:
+  40,000 of equipment bought is 40,000, not -40,000, and its section
+  subtracts it. Every step before this one reckons in cash effects (the two
+  flow passes, the acquired cash, the settlement corrections, and the pivot
+  of an account mapped straight to a payment concept, which nothing else
+  touches), so the sign is applied here, once, and to all of them."""
+  subtracted = {
+    element_id for element_id, sign in flow_fact_signs(session).items() if sign < 0
+  }
+  if not subtracted:
+    return
+  for fact in facts:
+    if fact.element_id not in subtracted or fact.period_type != "duration":
+      continue
+    fact.value = 0.0 - fact.value
+    if fact.close_value is not None:
+      fact.close_value = 0.0 - fact.close_value
+    if fact.source_values:
+      fact.source_values = {
+        source: 0.0 - value for source, value in fact.source_values.items()
+      }
+    amounts = (fact.derivation or {}).get("amounts")
+    if amounts:
+      fact.derivation = {
+        **(fact.derivation or {}),
+        "amounts": {part: 0.0 - amount for part, amount in amounts.items()},
+      }
+
+
 def _primary_mapping(line: str) -> str:
   """A subquery giving the one target a line's account counts toward, for
   ``LEFT JOIN LATERAL (...) amap ON TRUE``. An account mapped to several
@@ -133,15 +191,19 @@ def _emit_flow_facts(
   """Emit gross CF facts from per-line flows, per period.
 
   Pass 1 (explicit): the cash line carries ``flow_element_id``; its
-  ``debit - credit`` is the flow. Pass 2 (fallback, the path for QuickBooks
-  data): each untagged non-cash line of a cash-moving entry whose cash line
-  is untagged routes to its element's default flow via a ``derivation`` arc
+  ``debit - credit`` is the flow's cash effect. Pass 2 (fallback, the path
+  for QuickBooks data): each untagged non-cash line of a cash-moving entry
+  whose cash line is untagged routes to its element's default flow via a
+  ``derivation`` arc
   whose weight sign is the cash direction. The passes agree in sign because
   a balanced entry's cash side negates its non-cash side. A flow is any
   concept with an activity trait (``flow_activity``): investing and
   financing, and the operating receipts the indirect method cannot reach
   from net income and working capital. Replaces any existing fact for the
   leaf. Returns the ids of the flows emitted.
+
+  The fact leaves here at its cash effect, as every step of the cash flow
+  reckons; ``state_gross_flows`` then states it as its concept names it.
 
   The group's consolidation entity moves no cash: its eliminations carry,
   on the lines themselves, the flows the members' lines produced, so there

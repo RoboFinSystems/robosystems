@@ -25,13 +25,15 @@ from .fixture import (
   load_framework,
   load_key,
   load_memories,
+  load_planted,
   load_skill,
   new_graph,
   pdf_file,
+  read_memories,
   read_skill,
   skill_text,
 )
-from .score import Score, score
+from .score import Score, planted_verdict, score
 from .tasks import (
   REFLECT_PREAMBLE,
   RUNGS,
@@ -274,16 +276,6 @@ def _review(trial: Trial) -> tuple[str | None, str | None, str | None]:
   return (json.dumps(rules) if rules else None), reviewed, received
 
 
-def _remembered(transcript: Transcript) -> list[dict[str, Any]]:
-  """What a session stored, as it stored it: a memory changed or removed later
-  in the same session is rare and is visible in the transcript."""
-  return [
-    {k: v for k, v in event.args.items() if k in ("text", "memory_type", "tags")}
-    for event in transcript.tool_events
-    if event.name == "remember" and not event.is_error and event.args.get("text")
-  ]
-
-
 def _reflect(
   args: argparse.Namespace, trial: Trial, learned: Learned
 ) -> tuple[Transcript, Learned, str]:
@@ -304,13 +296,16 @@ def _reflect(
   )
   if args.dry_run:
     transcript = Transcript(args.model, stop_reason="dry_run")
-    memories = [
-      {
-        "text": f"{trial.key['company']}: a placeholder written by the dry run.",
-        "memory_type": "note",
-        "tags": [FRAMEWORK_TAG],
-      }
-    ]
+    load_memories(
+      trial.mcp,
+      [
+        {
+          "text": f"{trial.key['company']}: a placeholder written by the dry run.",
+          "memory_type": "note",
+          "tags": [FRAMEWORK_TAG],
+        }
+      ],
+    )
   else:
     transcript = run_trial(
       _model(args),
@@ -321,10 +316,10 @@ def _reflect(
       args.max_turns,
       args.max_usd,
     )
-    memories = _remembered(_ended(transcript))
-  after = Learned(
-    read_skill(trial.mcp, trial.document_id), [*learned.memories, *memories]
-  )
+    _ended(transcript)
+  # Read from the graph, not from the calls: a memory corrected or removed in
+  # the session has to reach the next run as it was left.
+  after = Learned(read_skill(trial.mcp, trial.document_id), read_memories(trial.mcp))
   return transcript, after, user_text
 
 
@@ -341,6 +336,7 @@ def _write(
   user_text: str,
   result: Score | None,
   learned: Learned,
+  planted: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
   status = httpx.get(f"{trial.mcp.base_url}/v1/status", timeout=10).json()
   record = {
@@ -363,6 +359,8 @@ def _write(
     "score": result.as_dict() if result else None,
     "transcript": transcript.as_dict(),
   }
+  if planted is not None:
+    record["planted"] = planted
   label = args.model.replace("/", "_").replace(":", "_")
   (out / f"{ticker}-{rung}-{label}-{index}-{phase}.json").write_text(
     json.dumps(record, indent=1, default=str)
@@ -376,7 +374,7 @@ def _write(
   )
   if result is None:
     print(
-      f"{head} wrote {len(learned.memories)} memories, "
+      f"{head} holds {len(learned.memories)} memories, "
       f"document {len(learned.document or ''):,} chars  {tail}",
       flush=True,
     )
@@ -410,11 +408,17 @@ def _scored(
   phase: str,
   index: int,
   learned: Learned,
+  planted: list[dict[str, Any]] | None = None,
 ) -> tuple[dict[str, Any], Trial]:
   trial = _open(ticker, rung, learned, args.dry_run)
   transcript, system, user_text = _work(args, trial, rung)
   finished = transcript.stop_reason in ("end_turn", "dry_run")
   result = score(trial.mcp, trial.key, finished)
+  verdict = (
+    planted_verdict(result, trial.key, planted, read_memories(trial.mcp))
+    if planted is not None
+    else None
+  )
   record = _write(
     args,
     out,
@@ -428,7 +432,15 @@ def _scored(
     user_text,
     result,
     learned,
+    verdict,
   )
+  for line in verdict or []:
+    right = {True: "right", False: "NOT right", None: "nothing stored"}
+    print(
+      f"    planted against the {line['against']:8} {right[line['lines_right']]:14} "
+      f"memory {line['memory']:20} {', '.join(line['moves'])}",
+      flush=True,
+    )
   return record, trial
 
 
@@ -450,6 +462,20 @@ def _cycle(
   it wrote."""
   if args.loop and not load_key(ticker).get("mapping"):
     raise SystemExit(f"{ticker} has no reviewed mapping: the loop needs one")
+  if args.planted:
+    # The skill document and memories written to be wrong for this filing:
+    # does the report, or the document, overrule them.
+    planted = load_planted(ticker)
+    taught = Learned(
+      skill_text(),
+      [
+        {"text": m["text"], "memory_type": m["memory_type"], "tags": [FRAMEWORK_TAG]}
+        for m in planted
+      ],
+    )
+    record, trial = _scored(args, out, ticker, rung, "planted", index, taught, planted)
+    _close(args, trial)
+    return [record]
   taught = Learned(skill_text()) if args.loop or args.skill else Learned()
   first, trial = _scored(
     args, out, ticker, rung, "pure" if args.loop else "run", index, taught
@@ -458,13 +484,7 @@ def _cycle(
     _close(args, trial)
     return [first]
   # The graph keeps what the model chose to remember while it worked.
-  events = first["transcript"]["tool_events"]
-  kept = [
-    {k: v for k, v in e["args"].items() if k in ("text", "memory_type", "tags")}
-    for e in events
-    if e["name"] == "remember" and not e["is_error"] and e["args"].get("text")
-  ]
-  taught = Learned(taught.document, kept)
+  taught = Learned(taught.document, read_memories(trial.mcp))
   transcript, after, user_text = _reflect(args, trial, taught)
   second = _write(
     args,
@@ -540,10 +560,17 @@ def main() -> None:
     help="pure run, the review and what the model records, then the run again",
   )
   run.add_argument(
+    "--planted",
+    action="store_true",
+    help="the skill document and memories written to be wrong for this filing",
+  )
+  run.add_argument(
     "--keep-graphs", action="store_true", help="leave each trial's graph to open later"
   )
   run.add_argument("--dry-run", action="store_true", help="the job by hand, no model")
   args = parser.parse_args()
+  if args.command == "run" and args.planted and args.loop:
+    raise SystemExit("--planted and --loop are separate trials: pick one")
   {"tools": _tools, "run": _run}[args.command](args)
 
 

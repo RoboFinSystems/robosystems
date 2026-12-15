@@ -64,6 +64,10 @@ RETURN_OF_CAPITAL = (
 )
 
 EQUITY_METHOD_SALE = "rs-gaap:ProceedsFromSaleOfEquityMethodInvestments"
+FINANCING = "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+INVESTING = "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+DIVIDENDS_PAID = "rs-gaap:PaymentsOfDividends"
+RETAINED_EARNINGS = "rs-gaap:RetainedEarningsAccumulatedDeficit"
 
 ACCOUNTS = {
   "cash": ("rs-gaap:CashAndCashEquivalentsAtCarryingValue", "debit", "instant"),
@@ -113,6 +117,8 @@ ACCOUNTS = {
     "credit",
     "duration",
   ),
+  # A dividends account mapped straight to the payment's own concept.
+  "dividends": (DIVIDENDS_PAID, "debit", "duration"),
 }
 
 # A tenant-authored disclosure member the inventory account is also mapped to,
@@ -349,7 +355,7 @@ def _bill_and_payment(ids, paid: float, paid_on=date(2026, 1, 20), link=True):
 def test_a_bill_paid_in_the_period_splits_principal_from_interest(tenant):
   _bill_and_payment(tenant, 1000)
   cf = _cash_flow(tenant)
-  assert cf[REPAYMENTS] == -900.0
+  assert cf[REPAYMENTS] == 900.0
   assert cf[OPERATING] == -100.0
   assert cf.get(PAYABLES_ROW, 0.0) == 0.0
   _assert_no_reconciling_adjustment(cf)
@@ -361,7 +367,7 @@ def test_a_bill_paid_the_next_period_moves_cash_when_it_is_paid(tenant):
   feb = _cash_flow(tenant, FEB, [JAN, FEB])
   assert REPAYMENTS not in jan
   assert jan.get(OPERATING, 0.0) == 0.0
-  assert feb[REPAYMENTS] == -900.0
+  assert feb[REPAYMENTS] == 900.0
   assert feb[OPERATING] == -100.0
   _assert_no_reconciling_adjustment(jan)
   _assert_no_reconciling_adjustment(feb)
@@ -370,7 +376,7 @@ def test_a_bill_paid_the_next_period_moves_cash_when_it_is_paid(tenant):
 def test_a_partial_payment_allocates_pro_rata(tenant):
   _bill_and_payment(tenant, 500)
   cf = _cash_flow(tenant)
-  assert cf[REPAYMENTS] == -450.0
+  assert cf[REPAYMENTS] == 450.0
   assert cf[NET_CHANGE] == -500.0
   _assert_no_reconciling_adjustment(cf)
 
@@ -398,7 +404,7 @@ def test_a_tagged_payment_keeps_its_tag(tenant):
     event_id=payment,
   )
   cf = _cash_flow(tenant)
-  assert cf[REPAYMENTS] == -1000.0
+  assert cf[REPAYMENTS] == 1000.0
   assert CAPEX not in cf
   _assert_no_reconciling_adjustment(cf)
 
@@ -559,9 +565,9 @@ def test_a_down_payment_on_capex_is_counted_once(tenant):
   jan = _cash_flow(tenant, JAN, [JAN, FEB])
   feb = _cash_flow(tenant, FEB, [JAN, FEB])
 
-  assert jan[CAPEX] == -300.0
+  assert jan[CAPEX] == 300.0
   assert jan[CAPEX_UNPAID] == 700.0
-  assert feb[CAPEX] == -700.0
+  assert feb[CAPEX] == 700.0
   assert CAPEX_UNPAID not in feb
   assert feb.get(OPERATING, 0.0) == 0.0
   _assert_no_reconciling_adjustment(jan)
@@ -575,7 +581,7 @@ def test_a_check_that_buys_equipment_and_pays_an_old_bill_keeps_them_apart(
   it is an operating payment, not part of the equipment's price."""
   _post(tenant, [("equipment", 1000, 0), ("payable", 200, 0), ("cash", 0, 1200)])
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -1000.0
+  assert cf[CAPEX] == 1000.0
   assert cf[PAYABLES_ROW] == -200.0
   _assert_no_reconciling_adjustment(cf)
 
@@ -706,7 +712,7 @@ def test_a_linked_payment_through_clearing_still_routes_the_bill(tenant):
     event_id=payment,
   )
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -1000.0
+  assert cf[CAPEX] == 1000.0
   _assert_no_reconciling_adjustment(cf)
 
 
@@ -728,7 +734,7 @@ def test_a_debt_retired_through_a_payable_at_a_gain_shows_the_cash_paid(tenant):
   jan = _cash_flow(tenant, JAN, [JAN, FEB])
   feb = _cash_flow(tenant, FEB, [JAN, FEB])
 
-  assert feb[REPAYMENTS] == -800.0
+  assert feb[REPAYMENTS] == 800.0
   assert feb.get(OPERATING, 0.0) == 0.0
   _assert_no_reconciling_adjustment(jan)
   _assert_no_reconciling_adjustment(feb)
@@ -744,7 +750,8 @@ def test_the_consolidation_entitys_cash_flow_nets_to_nothing(tenant):
     entity_id=ADJUSTMENTS,
   )
   cf = _cash_flow(tenant, entity_id=ADJUSTMENTS)
-  assert cf[REPAYMENTS] == 100.0, cf
+  # A credit tagged as a repayment is cash in: a repayment of less than none.
+  assert cf[REPAYMENTS] == -100.0, cf
   assert cf.get(NET_CHANGE, 0.0) == 0.0, cf
   # A cash effect of -100, on a leaf operating cash subtracts.
   assert cf[RECONCILING] == 100.0, cf
@@ -869,6 +876,33 @@ def test_a_consolidation_entitys_flow_has_a_row_whatever_its_style_presents(tena
   assert set(placed) - set(left_out) == {MEMBER_CONTRIBUTIONS}
 
 
+def test_a_payment_is_stated_as_the_payment_and_its_section_subtracts_it(tenant):
+  """Equipment bought for cash is a positive payment; investing is the cash
+  that left."""
+  _post(tenant, [("revenue", 0, 2000), ("cash", 2000, 0)])
+  _post(tenant, [("equipment", 1000, 0), ("cash", 0, 1000)])
+  cf = _cash_flow(tenant)
+  assert cf[CAPEX] == 1000.0
+  assert cf[INVESTING] == -1000.0
+  assert cf[NET_CHANGE] == 1000.0
+  _assert_no_reconciling_adjustment(cf)
+
+
+def test_an_account_mapped_to_a_payment_states_the_payment(tenant):
+  """A dividend booked to an account mapped to the payment concept, its cash
+  line untagged, is no flow either pass emits: the fact is the account's own
+  pivot, and it states the payment as an emitted flow does."""
+  _post(tenant, [("revenue", 0, 500), ("cash", 500, 0)])
+  _post(tenant, [("dividends", 40, 0), ("cash", 0, 40)])
+  cf = _cash_flow(tenant)
+  assert cf[DIVIDENDS_PAID] == 40.0
+  assert cf[FINANCING] == -40.0
+  assert cf[NET_CHANGE] == 460.0
+  # Retained earnings took the dividend off before the fact was restated.
+  assert cf[RETAINED_EARNINGS] == 460.0
+  _assert_no_reconciling_adjustment(cf)
+
+
 def test_an_owner_paying_the_card_is_not_operating_cash(tenant):
   _post(tenant, [("card", 300, 0), ("capital", 0, 300)])
   _post(tenant, [("revenue", 0, 300), ("cash", 300, 0)])
@@ -969,7 +1003,7 @@ def test_capex_on_a_bill_unpaid_at_period_end_is_disclosed(tenant):
   feb = _cash_flow(tenant, FEB, [JAN, FEB])
   assert jan[CAPEX_UNPAID] == 1000.0
   assert CAPEX not in jan
-  assert feb[CAPEX] == -1000.0
+  assert feb[CAPEX] == 1000.0
   assert CAPEX_UNPAID not in feb
   _assert_no_reconciling_adjustment(jan)
   _assert_no_reconciling_adjustment(feb)
@@ -978,7 +1012,7 @@ def test_capex_on_a_bill_unpaid_at_period_end_is_disclosed(tenant):
 def test_capex_on_a_bill_paid_in_the_period_is_cash_capex(tenant):
   _equipment_bill(tenant, paid_on=date(2026, 1, 20))
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -1000.0
+  assert cf[CAPEX] == 1000.0
   assert CAPEX_UNPAID not in cf
   assert ACQUIRED not in cf
 
@@ -1081,7 +1115,7 @@ def test_a_tagged_payment_of_a_capex_bill_is_counted_once(tenant):
     event_id=payment,
   )
   cf = _cash_flow(tenant)
-  assert cf[OTHER_INVESTMENTS] == -11000.0
+  assert cf[OTHER_INVESTMENTS] == 11000.0
   assert cf.get(OPERATING, 0.0) == 0.0
   assert cf.get(PAYABLES_ROW, 0.0) == 0.0
   _assert_no_reconciling_adjustment(cf)
@@ -1097,7 +1131,7 @@ def test_a_tagged_payment_of_an_expense_bill_moves_the_cash_to_its_flow(tenant):
     posted=date(2026, 1, 20),
   )
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -500.0
+  assert cf[CAPEX] == 500.0
   assert cf[NET_CHANGE] == -500.0
   _assert_no_reconciling_adjustment(cf)
 
@@ -1237,7 +1271,7 @@ def _one_payment(ids, bills, paid: int, posted=date(2026, 1, 20), link=0) -> Non
 def test_one_payment_of_two_bills_routes_each(tenant, link):
   _one_payment(tenant, [("equipment", 1000, 1000), ("cogs", 400, 400)], 1400, link=link)
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -1000.0
+  assert cf[CAPEX] == 1000.0
   assert cf[OPERATING] == -400.0
   assert cf[NET_CHANGE] == -1400.0
   assert CAPEX_UNPAID not in cf
@@ -1247,7 +1281,7 @@ def test_one_payment_of_two_bills_routes_each(tenant, link):
 def test_one_payment_of_two_capex_bills_routes_both(tenant):
   _one_payment(tenant, [("equipment", 1000, 1000), ("equipment", 600, 600)], 1600)
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -1600.0
+  assert cf[CAPEX] == 1600.0
   assert cf.get(OPERATING, 0.0) == 0.0
   assert CAPEX_UNPAID not in cf
   _assert_no_reconciling_adjustment(cf)
@@ -1256,7 +1290,7 @@ def test_one_payment_of_two_capex_bills_routes_both(tenant):
 def test_a_payment_applied_to_part_of_a_capex_bill_leaves_the_rest_unpaid(tenant):
   _one_payment(tenant, [("equipment", 1000, 400), ("cogs", 300, 300)], 700, link=1)
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -400.0
+  assert cf[CAPEX] == 400.0
   assert cf[CAPEX_UNPAID] == 600.0
   assert cf[NET_CHANGE] == -700.0
   _assert_no_reconciling_adjustment(cf)
@@ -1265,7 +1299,7 @@ def test_a_payment_applied_to_part_of_a_capex_bill_leaves_the_rest_unpaid(tenant
 def test_allocations_past_the_payment_are_scaled_to_it(tenant):
   _one_payment(tenant, [("equipment", 1000, 1000), ("cogs", 400, 400)], 700)
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -500.0
+  assert cf[CAPEX] == 500.0
   assert cf[CAPEX_UNPAID] == 500.0
   assert cf[OPERATING] == -200.0
   assert cf[NET_CHANGE] == -700.0
@@ -1284,7 +1318,7 @@ def test_capex_paid_later_by_a_shared_payment_is_unpaid_until_then(tenant):
   feb = _cash_flow(tenant, FEB, [JAN, FEB])
   assert jan[CAPEX_UNPAID] == 1000.0
   assert CAPEX not in jan
-  assert feb[CAPEX] == -1000.0
+  assert feb[CAPEX] == 1000.0
   assert CAPEX_UNPAID not in feb
   _assert_no_reconciling_adjustment(feb)
 
@@ -1320,7 +1354,7 @@ def test_two_shared_payments_settle_a_capex_bill_between_them(tenant):
       event_id=payment,
     )
   cf = _cash_flow(tenant)
-  assert cf[CAPEX] == -1000.0
+  assert cf[CAPEX] == 1000.0
   assert cf[OPERATING] == -200.0
   assert CAPEX_UNPAID not in cf
   _assert_no_reconciling_adjustment(cf)
