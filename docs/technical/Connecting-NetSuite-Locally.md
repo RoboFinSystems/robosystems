@@ -2,7 +2,7 @@
 
 This tutorial connects a NetSuite account to a **self-hosted** RoboSystems stack, from creating the integration record in NetSuite to watching the first sync run. It covers the integration record, the https callback and tunnel, the environment, the sign-in, and what the sync pipeline does on your machine.
 
-> The NetSuite adapter lives in `robosystems/adapters/netsuite` and is switched off unless `CONNECTION_NETSUITE_ENABLED=true`. This page connects through the API, which works whether or not your roboledger-app build has a NetSuite connect screen.
+> The NetSuite adapter lives in `robosystems/adapters/netsuite` and is switched off unless `CONNECTION_NETSUITE_ENABLED=true`. It is not available on the hosted platform. This page connects through the API, which works whether or not your roboledger-app build has a NetSuite connect screen.
 
 What happens *after* a connection exists is documented once:
 

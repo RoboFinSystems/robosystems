@@ -2,7 +2,7 @@
 
 This page covers how a connected NetSuite account moves data into a RoboLedger graph, and how entries RoboLedger drafts move back out as journal entries. It covers the sync windows, what a sync loads, deletions and voids, the write policy, and write-back.
 
-> The NetSuite adapter lives in `robosystems/adapters/netsuite` behind `CONNECTION_NETSUITE_ENABLED`. To connect an account, see [Connecting NetSuite Locally](Connecting-NetSuite-Locally.md). The close, the write-back outbox and reconciling items work as they do for QuickBooks; this page covers where NetSuite differs, and [QuickBooks Sync and Write Policy](QuickBooks-Sync-and-Write-Policy.md) covers the rest.
+> The NetSuite adapter lives in `robosystems/adapters/netsuite` and is switched off unless `CONNECTION_NETSUITE_ENABLED=true`. It is not available on the hosted platform. To connect an account, see [Connecting NetSuite Locally](Connecting-NetSuite-Locally.md). The close, the write-back outbox and reconciling items work as they do for QuickBooks; this page covers where NetSuite differs, and [QuickBooks Sync and Write Policy](QuickBooks-Sync-and-Write-Policy.md) covers the rest.
 
 ## Table of Contents
 
