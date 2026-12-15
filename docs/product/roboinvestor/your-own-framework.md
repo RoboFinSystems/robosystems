@@ -9,7 +9,7 @@ Every company reports in its own words. One shows "Net sales", another "Revenue 
 
 A framework is your side of that comparison: the statement lines, totals and ratios your fund uses for every company. Your AI assistant puts a company's report into it, and you can then adjust the result the way an analyst does. Nothing the company reported is changed along the way, and every number in your framework can be traced back to the figures it was made from.
 
-You do this through your assistant. The app shows the result on its Comparison page; nothing is changed from there.
+You do this through your assistant. The app shows the result on its Comparison page. The one thing you record there is your review of a mapping.
 
 ## The three layers
 
@@ -22,7 +22,7 @@ You do this through your assistant. The app shows the result on its Comparison p
 1. **Sets up your framework**, once. You describe your income statement, balance sheet and cash flow lines, which lines add up to which totals, and the ratios you want. A total is always computed from its lines, never typed in.
 2. **Loads the company's report.** For a listed company, ask for its latest annual report by ticker. A filing is loaded as filed: where one of the company's own totals does not add up, the report still loads and that total is shown as failing, so you can see it and decide what it means.
 3. **Writes a mapping** for that company: which of its lines fill each of yours, with the sign each enters at. A line the company does not have is marked as none. A line it states somewhere that has not been read yet is marked as that, and everything that depends on it is left empty, not zero.
-4. **Shows you the mapping before it counts.** A mapping is a draft until a person has read it. Your assistant lays it out line by line, with each value in every period, and records your review when you give it.
+4. **Shows you the mapping before it counts.** A mapping is a draft until a person has read it. Your assistant lays it out line by line, with each value in every period, and records your review when you give it. You can also mark it reviewed yourself on the Comparison page.
 5. **Standardizes the report.** Before anything is saved it checks that no reported line is counted twice, that the sums your framework says must hold do (the balance sheet balancing, say), that your totals agree with the totals the company reported, and that every figure on the face of the company's statements is accounted for. A result that fails a check is shown and not saved unless you say so.
 
 The mapping belongs to the company, so next year's report goes through the same one.
@@ -45,15 +45,15 @@ Ask about any figure in your framework and your assistant can walk it back: a ra
 
 **Comparison** in the sidebar puts the companies side by side: one column per company over your framework's lines, totals and ratios, each in millions and in its own currency. Each column is headed by the company, its currency, the period end, how many checks passed, and whether its mapping is reviewed or still a draft. Choose up to eight companies, and the latest year or either of the two before it.
 
-- **Click a number to see where it came from.** A panel opens beside the table. "Made from" walks the number down through your framework's lines to the company's own, with the formula under a computed line. Click a line there and "Where it was read" names it and, for a line read from a document, links to the document at that page.
-- **Reported or adjusted.** When a company has an adjustment, a switch shows the adjusted values, each one that moved marked with an asterisk. Adjustments show on the latest year.
-- **Mappings** shows one company's mapping as a reviewer reads it: the decisions it makes, what is on the face of the statements and not in your framework, the lines that go across one to one, and what your framework computes, with values by year and whether the mapping has been reviewed.
+- **Click a number to see where it came from.** A panel opens beside the table. "Made from" walks the number down through your framework's lines to the company's own, with the formula under a computed line. Click a line there and "Where it was read" names it. For a line read from a document, **Show the page** opens the page in a window with a box around the value, and clicking the box shows what the value states: its concept, period, unit and the value in full. A link to the document at that page stays beside it.
+- **Reported or adjusted.** When a company has an adjustment, a switch shows the adjusted values, each one that moved marked with an asterisk. Each year shows its own adjustments.
+- **Mappings** shows one company's mapping as a reviewer reads it: the decisions it makes, what is on the face of the statements and not in your framework, the lines that go across one to one, and what your framework computes, with values by year and whether the mapping has been reviewed. A draft has a **Mark reviewed** button with room for a note. The review is recorded under your account with the time, and **Back to draft** takes it back.
 - **Checks** lists the totals that do not add up in the reports as received, by company, with how far off each is and what was concluded about it: open, drafted and awaiting acceptance, or accepted.
 - **A column headed "source replaced"** is a standardized report whose source was loaded again or deleted. Its values stand as they were made; ask your assistant to standardize the current report.
 
 The page address holds the framework and the companies, so a link to it is the comparison. A link opens on the latest year and the reported values. On **Portfolio Reports**, a report made by standardization opens the comparison.
 
-The page reads; it does not write. Setting up a framework, mapping, reviewing, standardizing, adjusting and recording a conclusion on a check all happen with your assistant. It does not convert currencies or line up fiscal years, it has no export, and it links to a document's page without showing the page itself.
+Marking a mapping reviewed is the only thing the page records. Setting up a framework, mapping, standardizing, adjusting and recording a conclusion on a check all happen with your assistant. The page does not convert currencies or line up fiscal years, and it has no export.
 
 ## What you should check
 

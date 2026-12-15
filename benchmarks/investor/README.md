@@ -12,7 +12,7 @@ costs. Two things are varied, one at a time:
 This is a product evaluation: the framework, the answer key and the tools are
 ours. It is not part of the Docker image.
 
-**Status: a shakedown harness.** Three rungs and one keyed company run and
+**Status: a shakedown harness.** Three rungs and four keyed companies run and
 score; nothing here is a published result.
 
 ## Rungs
@@ -161,9 +161,16 @@ the loop's review step use.
 | Company | Filing | Tier C |
 |---|---|---|
 | Kraft Heinz (`KHC`) | 10-K, fiscal 2024 | keyed: a reviewed mapping |
-| Mondelez (`MDLZ`) | 10-K, fiscal 2024 | not keyed |
-| Hershey (`HSY`) | 10-K, fiscal 2024 | not keyed |
-| General Mills (`GIS`) | 10-K, fiscal 2026 | not keyed |
+| Mondelez (`MDLZ`) | 10-K, fiscal 2024 | keyed: reviewed from a model's draft |
+| Hershey (`HSY`) | 10-K, fiscal 2024 | keyed: reviewed from a model's draft |
+| General Mills (`GIS`) | 10-K, fiscal 2026 | keyed: reviewed from a model's draft |
+
+The three later keys are weaker than the first. Each is the mapping one model
+drafted in a trial, read by a person afterwards with the trials' results in
+view, so it leans toward that model, and two of the framework's definitions
+were reworded the same day from what those trials showed. Read a score on
+these three as agreement with a reviewed draft, and each key's `provenance`
+for how it was made.
 
 A company with no reviewed mapping is scored on tiers A and B, its outcome is
 `stored` when a standardized report was stored, and it has no dry run and no
