@@ -16,7 +16,7 @@
  "tolerance": 500000,
  "provenance": {
   "face": "the filing's own XBRL, as loaded from its published holon",
-  "lines": "none yet: no mapping for this company has been reviewed by a person, so tier C is not scored",
+  "lines": "the framework's values under a mapping Claude Opus drafted unattended (20261211-223954, trial 1), reviewed by a person on 2026-12-14 from that draft and not blind; two rulings made the same day are in the framework's definitions (a lease liability printed on the face is debt; interest paid may be read from a note)",
   "framework": "stand-in framework 0.2"
  },
  "face": [
@@ -1527,5 +1527,971 @@
    627000000.0
   ]
  ],
- "lines": []
+ "lines": [
+  [
+   "tgt:CapitalExpenditure",
+   "2022-12-31",
+   906000000.0
+  ],
+  [
+   "tgt:CapitalExpenditure",
+   "2023-12-31",
+   1112000000.0
+  ],
+  [
+   "tgt:CapitalExpenditure",
+   "2024-12-31",
+   1387000000.0
+  ],
+  [
+   "tgt:Cash",
+   "2023-12-31",
+   1810000000.0
+  ],
+  [
+   "tgt:Cash",
+   "2024-12-31",
+   1351000000.0
+  ],
+  [
+   "tgt:CostOfRevenue",
+   "2022-12-31",
+   20184000000.0
+  ],
+  [
+   "tgt:CostOfRevenue",
+   "2023-12-31",
+   22252000000.0
+  ],
+  [
+   "tgt:CostOfRevenue",
+   "2024-12-31",
+   22184000000.0
+  ],
+  [
+   "tgt:CurrentAssets",
+   "2023-12-31",
+   11703000000.0
+  ],
+  [
+   "tgt:CurrentAssets",
+   "2024-12-31",
+   13242000000.0
+  ],
+  [
+   "tgt:CurrentLiabilities",
+   "2023-12-31",
+   19013000000.0
+  ],
+  [
+   "tgt:CurrentLiabilities",
+   "2024-12-31",
+   19549000000.0
+  ],
+  [
+   "tgt:DepreciationAmortization",
+   "2022-12-31",
+   1107000000.0
+  ],
+  [
+   "tgt:DepreciationAmortization",
+   "2023-12-31",
+   1215000000.0
+  ],
+  [
+   "tgt:DepreciationAmortization",
+   "2024-12-31",
+   1302000000.0
+  ],
+  [
+   "tgt:DividendsPaid",
+   "2022-12-31",
+   1985000000.0
+  ],
+  [
+   "tgt:DividendsPaid",
+   "2023-12-31",
+   2160000000.0
+  ],
+  [
+   "tgt:DividendsPaid",
+   "2024-12-31",
+   2349000000.0
+  ],
+  [
+   "tgt:EquityMethodResult",
+   "2022-12-31",
+   363000000.0
+  ],
+  [
+   "tgt:EquityMethodResult",
+   "2023-12-31",
+   625000000.0
+  ],
+  [
+   "tgt:EquityMethodResult",
+   "2024-12-31",
+   -169000000.0
+  ],
+  [
+   "tgt:EquityToParent",
+   "2023-12-31",
+   28332000000.0
+  ],
+  [
+   "tgt:EquityToParent",
+   "2024-12-31",
+   26932000000.0
+  ],
+  [
+   "tgt:Goodwill",
+   "2022-12-31",
+   23450000000.0
+  ],
+  [
+   "tgt:Goodwill",
+   "2023-12-31",
+   23896000000.0
+  ],
+  [
+   "tgt:Goodwill",
+   "2024-12-31",
+   23017000000.0
+  ],
+  [
+   "tgt:GrossProfit",
+   "2022-12-31",
+   11312000000.0
+  ],
+  [
+   "tgt:GrossProfit",
+   "2023-12-31",
+   13764000000.0
+  ],
+  [
+   "tgt:GrossProfit",
+   "2024-12-31",
+   14257000000.0
+  ],
+  [
+   "tgt:IncomeTax",
+   "2022-12-31",
+   865000000.0
+  ],
+  [
+   "tgt:IncomeTax",
+   "2023-12-31",
+   1537000000.0
+  ],
+  [
+   "tgt:IncomeTax",
+   "2024-12-31",
+   1469000000.0
+  ],
+  [
+   "tgt:Intangibles",
+   "2023-12-31",
+   19836000000.0
+  ],
+  [
+   "tgt:Intangibles",
+   "2024-12-31",
+   18848000000.0
+  ],
+  [
+   "tgt:InterestPaid",
+   "2022-12-31",
+   551000000.0
+  ],
+  [
+   "tgt:InterestPaid",
+   "2023-12-31",
+   568000000.0
+  ],
+  [
+   "tgt:InterestPaid",
+   "2024-12-31",
+   554000000.0
+  ],
+  [
+   "tgt:Inventory",
+   "2023-12-31",
+   3615000000.0
+  ],
+  [
+   "tgt:Inventory",
+   "2024-12-31",
+   3827000000.0
+  ],
+  [
+   "tgt:LongTermDebt",
+   "2023-12-31",
+   17424000000.0
+  ],
+  [
+   "tgt:LongTermDebt",
+   "2024-12-31",
+   16287000000.0
+  ],
+  [
+   "tgt:NetFinanceCost",
+   "2022-12-31",
+   423000000.0
+  ],
+  [
+   "tgt:NetFinanceCost",
+   "2023-12-31",
+   310000000.0
+  ],
+  [
+   "tgt:NetFinanceCost",
+   "2024-12-31",
+   180000000.0
+  ],
+  [
+   "tgt:NetIncome",
+   "2022-12-31",
+   2726000000.0
+  ],
+  [
+   "tgt:NetIncome",
+   "2023-12-31",
+   4968000000.0
+  ],
+  [
+   "tgt:NetIncome",
+   "2024-12-31",
+   4623000000.0
+  ],
+  [
+   "tgt:NetIncomeToNonControlling",
+   "2022-12-31",
+   9000000.0
+  ],
+  [
+   "tgt:NetIncomeToNonControlling",
+   "2023-12-31",
+   9000000.0
+  ],
+  [
+   "tgt:NetIncomeToNonControlling",
+   "2024-12-31",
+   12000000.0
+  ],
+  [
+   "tgt:NetIncomeToParent",
+   "2022-12-31",
+   2717000000.0
+  ],
+  [
+   "tgt:NetIncomeToParent",
+   "2023-12-31",
+   4959000000.0
+  ],
+  [
+   "tgt:NetIncomeToParent",
+   "2024-12-31",
+   4611000000.0
+  ],
+  [
+   "tgt:NonControllingInterests",
+   "2023-12-31",
+   34000000.0
+  ],
+  [
+   "tgt:NonControllingInterests",
+   "2024-12-31",
+   26000000.0
+  ],
+  [
+   "tgt:OperatingCashFlow",
+   "2022-12-31",
+   3908000000.0
+  ],
+  [
+   "tgt:OperatingCashFlow",
+   "2023-12-31",
+   4714000000.0
+  ],
+  [
+   "tgt:OperatingCashFlow",
+   "2024-12-31",
+   4910000000.0
+  ],
+  [
+   "tgt:OperatingExpenses",
+   "2022-12-31",
+   7384000000.0
+  ],
+  [
+   "tgt:OperatingExpenses",
+   "2023-12-31",
+   8002000000.0
+  ],
+  [
+   "tgt:OperatingExpenses",
+   "2024-12-31",
+   7439000000.0
+  ],
+  [
+   "tgt:OperatingIncome",
+   "2022-12-31",
+   3534000000.0
+  ],
+  [
+   "tgt:OperatingIncome",
+   "2023-12-31",
+   5502000000.0
+  ],
+  [
+   "tgt:OperatingIncome",
+   "2024-12-31",
+   6345000000.0
+  ],
+  [
+   "tgt:OtherCurrentAssets",
+   "2023-12-31",
+   2644000000.0
+  ],
+  [
+   "tgt:OtherCurrentAssets",
+   "2024-12-31",
+   4190000000.0
+  ],
+  [
+   "tgt:OtherCurrentLiabilities",
+   "2023-12-31",
+   8171000000.0
+  ],
+  [
+   "tgt:OtherCurrentLiabilities",
+   "2024-12-31",
+   8031000000.0
+  ],
+  [
+   "tgt:OtherNonCurrentAssets",
+   "2023-12-31",
+   5579000000.0
+  ],
+  [
+   "tgt:OtherNonCurrentAssets",
+   "2024-12-31",
+   3142000000.0
+  ],
+  [
+   "tgt:OtherNonCurrentLiabilities",
+   "2023-12-31",
+   6588000000.0
+  ],
+  [
+   "tgt:OtherNonCurrentLiabilities",
+   "2024-12-31",
+   5703000000.0
+  ],
+  [
+   "tgt:OtherNonOperatingNet",
+   "2022-12-31",
+   117000000.0
+  ],
+  [
+   "tgt:OtherNonOperatingNet",
+   "2023-12-31",
+   688000000.0
+  ],
+  [
+   "tgt:OtherNonOperatingNet",
+   "2024-12-31",
+   96000000.0
+  ],
+  [
+   "tgt:OtherOperatingItemsNet",
+   "2022-12-31",
+   -394000000.0
+  ],
+  [
+   "tgt:OtherOperatingItemsNet",
+   "2023-12-31",
+   -260000000.0
+  ],
+  [
+   "tgt:OtherOperatingItemsNet",
+   "2024-12-31",
+   -473000000.0
+  ],
+  [
+   "tgt:Payables",
+   "2023-12-31",
+   8321000000.0
+  ],
+  [
+   "tgt:Payables",
+   "2024-12-31",
+   9433000000.0
+  ],
+  [
+   "tgt:PretaxIncome",
+   "2022-12-31",
+   3228000000.0
+  ],
+  [
+   "tgt:PretaxIncome",
+   "2023-12-31",
+   5880000000.0
+  ],
+  [
+   "tgt:PretaxIncome",
+   "2024-12-31",
+   6261000000.0
+  ],
+  [
+   "tgt:PropertyPlantEquipment",
+   "2023-12-31",
+   10377000000.0
+  ],
+  [
+   "tgt:PropertyPlantEquipment",
+   "2024-12-31",
+   10248000000.0
+  ],
+  [
+   "tgt:Receivables",
+   "2023-12-31",
+   3634000000.0
+  ],
+  [
+   "tgt:Receivables",
+   "2024-12-31",
+   3874000000.0
+  ],
+  [
+   "tgt:Revenue",
+   "2022-12-31",
+   31496000000.0
+  ],
+  [
+   "tgt:Revenue",
+   "2023-12-31",
+   36016000000.0
+  ],
+  [
+   "tgt:Revenue",
+   "2024-12-31",
+   36441000000.0
+  ],
+  [
+   "tgt:ShareRepurchases",
+   "2022-12-31",
+   2017000000.0
+  ],
+  [
+   "tgt:ShareRepurchases",
+   "2023-12-31",
+   1547000000.0
+  ],
+  [
+   "tgt:ShareRepurchases",
+   "2024-12-31",
+   2334000000.0
+  ],
+  [
+   "tgt:ShortTermDebt",
+   "2023-12-31",
+   2521000000.0
+  ],
+  [
+   "tgt:ShortTermDebt",
+   "2024-12-31",
+   2085000000.0
+  ],
+  [
+   "tgt:ShortTermInvestments",
+   "2023-12-31",
+   0.0
+  ],
+  [
+   "tgt:ShortTermInvestments",
+   "2024-12-31",
+   0.0
+  ],
+  [
+   "tgt:TotalAssets",
+   "2023-12-31",
+   71391000000.0
+  ],
+  [
+   "tgt:TotalAssets",
+   "2024-12-31",
+   68497000000.0
+  ],
+  [
+   "tgt:TotalEquity",
+   "2023-12-31",
+   28366000000.0
+  ],
+  [
+   "tgt:TotalEquity",
+   "2024-12-31",
+   26958000000.0
+  ],
+  [
+   "tgt:TotalLiabilities",
+   "2023-12-31",
+   43025000000.0
+  ],
+  [
+   "tgt:TotalLiabilities",
+   "2024-12-31",
+   41539000000.0
+  ]
+ ],
+ "mapping": {
+  "rules": [
+   {
+    "target": "tgt:Revenue",
+    "terms": [
+     {
+      "element": "us-gaap:Revenues",
+      "weight": 1
+     }
+    ],
+    "note": "Net revenues as on the face of the Consolidated Statements of Earnings."
+   },
+   {
+    "target": "tgt:CostOfRevenue",
+    "terms": [
+     {
+      "element": "us-gaap:CostOfGoodsAndServicesSold",
+      "weight": 1
+     }
+    ],
+    "note": "Cost of sales mapped whole as the face prints it. Per the notes it carries items stated only there: part of the Simplify to Grow implementation costs (program implementation costs total $72M 2024, $25M 2023, $87M 2022, split between cost of sales and SG&A), acquisition inventory step-up charges (Evirth $3M 2024; Clif Bar $20M and Ricolino $5M 2022), part of the 2022 war-in-Ukraine incremental costs ($143M pre-tax, Q1 2022) and mark-to-market on derivatives (cash flow statement: unrealized gain on derivative contracts $627M 2024, $171M 2023; loss $338M 2022). Left where the company put them; for a person to judge as adjustments."
+   },
+   {
+    "target": "tgt:OperatingExpenses",
+    "terms": [
+     {
+      "element": "us-gaap:SellingGeneralAndAdministrativeExpense",
+      "weight": 1
+     }
+    ],
+    "note": "Selling, general and administrative expenses mapped whole (includes research and development, $400M 2024, $380M 2023, $346M 2022). Per the notes it carries charges stated only there: acquisition integration costs (Clif Bar $393M 2024, $164M 2023, $30M 2022; Ricolino $21M/$50M/$11M; Chipita $20M/$17M/$90M; Evirth $8M 2024), acquisition-related costs (2022: Clif Bar $296M, Ricolino $64M, Chipita $22M; 2024: Evirth $3M), divestiture-related costs (developed-market gum $1M 2024, $83M 2023, $15M 2022), contingent consideration remeasurement (cash flow statement 'Contingent consideration adjustments': $389M 2024, $125M 2023, $47M 2022 as printed there) and part of the Simplify to Grow implementation costs. Not moved; noted for a person's adjustment decision."
+   },
+   {
+    "target": "tgt:OtherOperatingItemsNet",
+    "terms": [
+     {
+      "element": "us-gaap:RestructuringSettlementAndImpairmentProvisions",
+      "weight": -1
+     },
+     {
+      "element": "mdlz:GainLossOnAcquisitionAndDispositionOfBusiness",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:AmortizationOfIntangibleAssets",
+      "weight": -1
+     }
+    ],
+    "note": "Income positive. Three lines the face prints apart from cost of sales and SG&A: 'Asset impairment and exit costs' (expense $324M 2024, $217M 2023, $262M 2022, entered negative; Simplify to Grow restructuring costs were $77M/$106M/$36M per the restructuring note), 'Gain on acquisition and divestitures' (+$4M 2024, +$108M 2023 incl. the developed-market gum divestiture, $0 2022) and 'Amortization of intangible assets' ($153M 2024, $151M 2023, $132M 2022, entered negative). Note 6 also reports indefinite-lived intangible (brand) impairments of $153M 2024 (and $26M 2023, $101M 2022 on individual brands); the face line that carries them was not confirmed in this review. Judgement: amortization of intangibles is a separate face line, not a selling/administrative cost, so it goes here rather than to operating expenses; it is also inside cash-flow depreciation and amortization, so EBITDA adds it back once."
+   },
+   {
+    "target": "tgt:NetFinanceCost",
+    "terms": [
+     {
+      "element": "us-gaap:OtherNonoperatingIncomeExpense",
+      "weight": -1
+     }
+    ],
+    "note": "The face prints no interest expense line of its own: 'Interest and other expense, net' (-$180M 2024, -$310M 2023, -$423M 2022 as an income-positive value) is mapped whole and taken here as a cost ($180M/$310M/$423M). Per the debt note it is interest expense on debt $508M/$550M/$428M plus loss on debt extinguishment $0/$1M/$129M, less other income, net $328M/$241M/$134M (which includes interest income). The line is not split; a person may judge whether to adjust."
+   },
+   {
+    "target": "tgt:OtherNonOperatingNet",
+    "terms": [
+     {
+      "element": "us-gaap:NetPeriodicDefinedBenefitsExpenseReversalOfExpenseExcludingServiceCostComponent",
+      "weight": -1
+     },
+     {
+      "element": "us-gaap:EquitySecuritiesFvNiGainLoss",
+      "weight": 1
+     }
+    ],
+    "note": "Income positive. 'Benefit plan non-service income' ($96M 2024, $82M 2023, $117M 2022; the fact is tagged as an expense, so it enters at -1) and 'Gain on marketable securities' ($606M 2023; $0 2024 and 2022)."
+   },
+   {
+    "target": "tgt:IncomeTax",
+    "terms": [
+     {
+      "element": "us-gaap:IncomeTaxExpenseBenefit",
+      "weight": 1
+     }
+    ],
+    "note": "Income tax provision as on the face."
+   },
+   {
+    "target": "tgt:EquityMethodResult",
+    "terms": [
+     {
+      "element": "us-gaap:IncomeLossFromEquityMethodInvestments",
+      "weight": 1
+     },
+     {
+      "element": "mdlz:EquityMethodInvestmentRealizedGainLossOnTransaction",
+      "weight": 1
+     }
+    ],
+    "note": "Both lines the face shows after the income tax provision: 'Equity method investment net earnings' ($168M 2024, $160M 2023, $385M 2022) and '(Loss)/gain on equity method investment transactions' (-$337M 2024, +$465M 2023, -$22M 2022). Judgement: the transaction gains/losses are not a share of the investees' results, but the face places them after income before taxes beside the equity-method earnings and the framework has no other line there; kept here whole. A person may judge an adjustment for them."
+   },
+   {
+    "target": "tgt:NetIncomeToNonControlling",
+    "terms": [
+     {
+      "element": "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest",
+      "weight": 1
+     }
+    ],
+    "note": "Noncontrolling interest earnings as on the face ($12M 2024, $9M 2023, $9M 2022)."
+   },
+   {
+    "target": "tgt:Cash",
+    "terms": [
+     {
+      "element": "us-gaap:CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations",
+      "weight": 1
+     }
+    ],
+    "note": "Cash and cash equivalents as on the balance sheet. Restricted cash ($49M 2024, $74M 2023 per Note 1) is not a face line; it sits inside other current assets and stays there."
+   },
+   {
+    "target": "tgt:ShortTermInvestments",
+    "absent": "none",
+    "note": "No short-term investments or marketable securities line on the face of the balance sheet."
+   },
+   {
+    "target": "tgt:Receivables",
+    "terms": [
+     {
+      "element": "us-gaap:AccountsReceivableNetCurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Trade receivables, net of allowance. Other receivables go to other current assets."
+   },
+   {
+    "target": "tgt:Inventory",
+    "terms": [
+     {
+      "element": "us-gaap:InventoryNet",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OtherCurrentAssets",
+    "terms": [
+     {
+      "element": "us-gaap:OtherReceivablesNetCurrent",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:OtherAssetsCurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Other receivables, net ($937M 2024, $878M 2023) and other current assets ($3,253M 2024, $1,766M 2023; includes restricted cash of $49M / $74M per Note 1)."
+   },
+   {
+    "target": "tgt:PropertyPlantEquipment",
+    "terms": [
+     {
+      "element": "us-gaap:PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:OperatingLeaseRightOfUseAsset",
+      "weight": 1
+     }
+    ],
+    "note": "Property, plant and equipment, net (which per the leases note includes finance lease ROU assets of $292M 2024 / $325M 2023) plus the face line 'Operating lease right-of-use assets' ($767M 2024 / $683M 2023), since the balance sheet states leased assets on its face."
+   },
+   {
+    "target": "tgt:Goodwill",
+    "terms": [
+     {
+      "element": "us-gaap:Goodwill",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:Intangibles",
+    "terms": [
+     {
+      "element": "us-gaap:IntangibleAssetsNetExcludingGoodwill",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OtherNonCurrentAssets",
+    "terms": [
+     {
+      "element": "us-gaap:DefinedBenefitPlanAssetsForPlanBenefitsNoncurrent",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:DeferredIncomeTaxAssetsNet",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:EquityMethodInvestments",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:OtherAssetsNoncurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Prepaid pension assets, deferred income taxes, equity method investments ($635M 2024, $3,242M 2023) and other assets."
+   },
+   {
+    "target": "tgt:ShortTermDebt",
+    "terms": [
+     {
+      "element": "us-gaap:ShortTermBorrowings",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:LongTermDebtAndCapitalLeaseObligationsCurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Short-term borrowings plus current portion of long-term debt; the latter includes current finance lease liabilities ($126M 2024 / $122M 2023 per the leases note). Current operating lease liabilities ($172M 2024 / $165M 2023) are inside other current liabilities on the face and are left there."
+   },
+   {
+    "target": "tgt:Payables",
+    "terms": [
+     {
+      "element": "us-gaap:AccountsPayableCurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Accounts payable as on the face; per Note 1 it includes supplier finance program obligations of $3,509M 2024 / $2,387M 2023. Left in payables."
+   },
+   {
+    "target": "tgt:OtherCurrentLiabilities",
+    "terms": [
+     {
+      "element": "us-gaap:AccruedAdvertisingCurrent",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:EmployeeRelatedLiabilitiesCurrent",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:OtherLiabilitiesCurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Accrued marketing, accrued employment costs and other current liabilities (the last includes current operating lease liabilities of $172M 2024 / $165M 2023, not on the face)."
+   },
+   {
+    "target": "tgt:LongTermDebt",
+    "terms": [
+     {
+      "element": "us-gaap:LongTermDebtAndCapitalLeaseObligations",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:OperatingLeaseLiabilityNoncurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Long-term debt (includes non-current finance lease liabilities, $183M 2024 / $214M 2023) plus the face line 'Long-term operating lease liabilities' ($623M 2024 / $537M 2023)."
+   },
+   {
+    "target": "tgt:OtherNonCurrentLiabilities",
+    "terms": [
+     {
+      "element": "us-gaap:DeferredIncomeTaxLiabilitiesNet",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:DefinedBenefitPensionPlanLiabilitiesNoncurrent",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:OtherPostretirementDefinedBenefitPlanLiabilitiesNoncurrent",
+      "weight": 1
+     },
+     {
+      "element": "us-gaap:OtherLiabilitiesNoncurrent",
+      "weight": 1
+     }
+    ],
+    "note": "Deferred income taxes, accrued pension costs, accrued postretirement health care costs and other liabilities."
+   },
+   {
+    "target": "tgt:EquityToParent",
+    "terms": [
+     {
+      "element": "us-gaap:StockholdersEquity",
+      "weight": 1
+     }
+    ],
+    "note": "Total Mondelez International shareholders' equity; its components (common stock, APIC, retained earnings, AOCI, treasury stock) sit under it. No redeemable or temporary equity is shown between liabilities and equity."
+   },
+   {
+    "target": "tgt:NonControllingInterests",
+    "terms": [
+     {
+      "element": "us-gaap:MinorityInterest",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:OperatingCashFlow",
+    "terms": [
+     {
+      "element": "us-gaap:NetCashProvidedByUsedInOperatingActivities",
+      "weight": 1
+     }
+    ]
+   },
+   {
+    "target": "tgt:CapitalExpenditure",
+    "terms": [
+     {
+      "element": "us-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+      "weight": 1
+     }
+    ],
+    "note": "Capital expenditures as on the cash flow statement, positive."
+   },
+   {
+    "target": "tgt:DepreciationAmortization",
+    "terms": [
+     {
+      "element": "us-gaap:DepreciationAndAmortization",
+      "weight": 1
+     }
+    ],
+    "note": "Depreciation and amortization from the cash flow statement ($1,302M 2024, $1,215M 2023, $1,107M 2022). 'Asset impairments and accelerated depreciation' ($267M/$128M/$233M) is a separate line and is not included."
+   },
+   {
+    "target": "tgt:InterestPaid",
+    "terms": [
+     {
+      "element": "us-gaap:InterestPaidNet",
+      "weight": 1
+     }
+    ],
+    "note": "Cash paid for interest from the supplemental disclosure at the foot of the cash flow statement."
+   },
+   {
+    "target": "tgt:DividendsPaid",
+    "terms": [
+     {
+      "element": "us-gaap:PaymentsOfDividends",
+      "weight": 1
+     }
+    ],
+    "note": "'Dividends paid' on the cash flow statement, positive."
+   },
+   {
+    "target": "tgt:ShareRepurchases",
+    "terms": [
+     {
+      "element": "us-gaap:PaymentsForRepurchaseOfCommonStock",
+      "weight": 1
+     }
+    ],
+    "note": "Repurchases of Common Stock, positive."
+   }
+  ],
+  "ties": [
+   {
+    "target": "tgt:GrossProfit",
+    "reported": [
+     {
+      "element": "us-gaap:GrossProfit"
+     }
+    ]
+   },
+   {
+    "target": "tgt:OperatingIncome",
+    "reported": [
+     {
+      "element": "us-gaap:OperatingIncomeLoss"
+     }
+    ]
+   },
+   {
+    "target": "tgt:PretaxIncome",
+    "reported": [
+     {
+      "element": "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments"
+     }
+    ]
+   },
+   {
+    "target": "tgt:NetIncome",
+    "reported": [
+     {
+      "element": "us-gaap:ProfitLoss"
+     }
+    ]
+   },
+   {
+    "target": "tgt:NetIncomeToParent",
+    "reported": [
+     {
+      "element": "us-gaap:NetIncomeLoss"
+     }
+    ]
+   },
+   {
+    "target": "tgt:CurrentAssets",
+    "reported": [
+     {
+      "element": "us-gaap:AssetsCurrent"
+     }
+    ]
+   },
+   {
+    "target": "tgt:TotalAssets",
+    "reported": [
+     {
+      "element": "us-gaap:Assets"
+     }
+    ]
+   },
+   {
+    "target": "tgt:CurrentLiabilities",
+    "reported": [
+     {
+      "element": "us-gaap:LiabilitiesCurrent"
+     }
+    ]
+   },
+   {
+    "target": "tgt:TotalLiabilities",
+    "reported": [
+     {
+      "element": "us-gaap:Liabilities"
+     }
+    ]
+   },
+   {
+    "target": "tgt:TotalEquity",
+    "reported": [
+     {
+      "element": "us-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+     }
+    ]
+   }
+  ]
+ }
 }
