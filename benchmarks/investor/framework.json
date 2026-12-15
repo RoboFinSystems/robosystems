@@ -284,7 +284,7 @@
    "label": "Short-term debt",
    "statement": "balance",
    "kind": "line",
-   "definition": "Borrowings due within a year: commercial paper, short-term borrowings and the current portion of long-term debt, with the current portion of lease liabilities where the face states it within these lines. Face of the balance sheet only, as for property, plant and equipment."
+   "definition": "Borrowings due within a year: commercial paper, short-term borrowings and the current portion of long-term debt, with the current portion of lease liabilities where the balance sheet states it on its face or within these lines. Face of the balance sheet only, as for property, plant and equipment."
   },
   {
    "id": "Payables",
@@ -325,7 +325,7 @@
    "label": "Long-term debt, including lease liabilities",
    "statement": "balance",
    "kind": "line",
-   "definition": "Borrowings due after a year, with lease liabilities where the face states them within this line. Face of the balance sheet only, as for property, plant and equipment."
+   "definition": "Borrowings due after a year, with lease liabilities where the balance sheet states them on its face or within this line. Face of the balance sheet only, as for property, plant and equipment."
   },
   {
    "id": "OtherNonCurrentLiabilities",
