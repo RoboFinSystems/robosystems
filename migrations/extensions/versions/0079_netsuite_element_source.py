@@ -7,8 +7,8 @@ refuses. This widens it, exactly as 0029 did for ``'linked'``.
 No data changes. The downgrade narrows the list again and fails if any
 NetSuite elements are present, which is the honest outcome.
 
-Revision ID: 0078
-Revises: 0077
+Revision ID: 0079
+Revises: 0078
 Create Date: 2026-12-12
 """
 
@@ -19,8 +19,8 @@ from alembic import op
 from migrations.extensions.helpers import TenantOps, for_each_tenant_schema
 
 # revision identifiers, used by Alembic.
-revision = "0078"
-down_revision = "0077"
+revision = "0079"
+down_revision = "0078"
 branch_labels = None
 depends_on = None
 
