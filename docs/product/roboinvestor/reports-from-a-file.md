@@ -47,6 +47,8 @@ Nothing ties the cash flow statement to the balance sheet automatically. Ask you
 
 **Portfolio Reports** lists every report you have received, with an icon that says whether it was shared from the company's graph or loaded from a file. Open one to read its statements.
 
+A report read from a document names that document at the top, with a link to it. Click a value whose source names a page and a panel shows where it was read: the page, drawn beside the statement from the copy of the document kept in your graph, with a box around the value where its place on the page was recorded. **Show the whole page** zooms out, and a link opens the original document at that page.
+
 ## Removing one
 
 Ask your assistant to delete the report. Its values go, and so do the line names that were added only for that report. The company stays in your graph.
