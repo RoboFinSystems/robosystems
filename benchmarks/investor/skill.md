@@ -29,6 +29,9 @@ company is kept as a memory about that company.
   lines on the face of the income statement, the balance sheet and the cash
   flow statement. A number that exists only in a note is not moved onto a line;
   say in the rule's note what the face leaves out.
+  The one exception is interest paid: where the face does not state it, the
+  framework's definition lets it be read from the note that states cash
+  interest paid.
 - **A face line is mapped whole.** Do not split a line the company prints as
   one, and do not take a charge out of it using a note, the MD&A or another
   statement. Where the face prints a charge as its own line, that line is

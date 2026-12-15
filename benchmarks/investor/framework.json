@@ -410,7 +410,7 @@
    "label": "Interest paid",
    "statement": "cashflow",
    "kind": "line",
-   "definition": "Cash paid for interest, from the cash flow statement or its supplemental disclosure. Where the filing does not state it, the line is stated elsewhere, not zero."
+   "definition": "Cash paid for interest, from the cash flow statement or its supplemental disclosure, or from a note where the filing states cash interest paid there and nowhere on the face. This is the one line that may be read from a note; say in the rule's note where it was read. Where the filing does not state it at all, the line is stated elsewhere, not zero."
   },
   {
    "id": "DividendsPaid",
