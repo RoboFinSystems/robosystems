@@ -59,6 +59,9 @@ class WritePolicy(str, Enum):
 # native. Inbound sync is independent of this.
 _PROVIDER_WRITE_POLICY_DEFAULTS: dict[str, str] = {
   "quickbooks": WritePolicy.QB_AUTHORITATIVE.value,
+  # NetSuite starts mirrored. Setting `qb_authoritative` on the
+  # connection turns on write-back (adapters/netsuite/writeback.py).
+  "netsuite": WritePolicy.SHADOW.value,
 }
 
 

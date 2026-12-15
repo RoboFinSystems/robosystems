@@ -36,7 +36,7 @@ from .transaction import Transaction
 
 # Source types that represent company Chart of Accounts elements
 # (as opposed to seed taxonomy elements like us-gaap, sfac6)
-COA_SOURCES = ("quickbooks", "xero", "plaid", "native", "import")
+COA_SOURCES = ("quickbooks", "xero", "plaid", "native", "import", "netsuite")
 
 __all__ = [
   "COA_SOURCES",

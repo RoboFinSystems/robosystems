@@ -15,7 +15,7 @@ from pydantic import (
 )
 
 # Provider types
-ProviderType = Literal["quickbooks", "external", "mercury", "plaid"]
+ProviderType = Literal["quickbooks", "external", "mercury", "plaid", "netsuite"]
 
 # Source names an external connection can never claim: platform-emitted
 # values, platform adapter providers (current and reserved), and the
@@ -26,6 +26,7 @@ RESERVED_SOURCE_NAMES = frozenset(
     "system",
     "schedule",
     "quickbooks",
+    "netsuite",
     "mercury",
     "xero",
     "plaid",
@@ -56,6 +57,146 @@ class QuickBooksConnectionConfig(BaseModel):
   # Config will be populated after OAuth completion
   realm_id: str | None = Field(default=None, description="QuickBooks Realm ID")
   refresh_token: str | None = Field(default=None, description="OAuth refresh token")
+
+
+# A NetSuite field's script id (``cseg_...``, ``custcol_...``, ``department``)
+# and a list value's internal id.
+NetSuiteFieldId = Annotated[
+  str, StringConstraints(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,99}$")
+]
+NetSuiteInternalId = Annotated[str, StringConstraints(pattern=r"^[0-9]{1,18}$")]
+
+# Journal and line fields the write-back sets itself.
+_NETSUITE_WRITEBACK_FIELDS = frozenset(
+  {
+    "account",
+    "approved",
+    "credit",
+    "debit",
+    "externalid",
+    "id",
+    "line",
+    "memo",
+    "subsidiary",
+    "trandate",
+  }
+)
+
+
+class NetSuiteConnectionConfig(BaseModel):
+  """NetSuite connection configuration.
+
+  NetSuite keeps the group parent's books, as QuickBooks does. With
+  `credential_source: oauth` (the default) the connection is created
+  `pending_oauth`: a user signs in to the account through `oauth/init` and
+  the callback, which stores that user's grant and starts the first sync.
+  With `env` (only on deployments that turn on
+  `NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED`) the deployment's own
+  integration credentials (the `NETSUITE_*` secrets) are proven against the
+  account at once and the connection is `connected`. Either way it mirrors the books (`shadow`) until its write
+  policy is changed. No secret travels in this request.
+
+  `journal_fields` and `line_fields` give values for fields an account makes
+  mandatory (a department, a custom segment), sent on every journal the
+  write-back posts.
+  """
+
+  account_id: str | None = Field(
+    None,
+    min_length=1,
+    max_length=64,
+    pattern=r"^[A-Za-z0-9_-]+$",
+    description=(
+      "The NetSuite account id, as in the account's URLs (a sandbox's ends "
+      "in `_SB1`, or `-sb1` in a host name). Required with `env`. With "
+      "`oauth` it may be omitted: the user then signs in at NetSuite's "
+      "shared login and the account they choose is taken from the callback, "
+      "as a QuickBooks company is."
+    ),
+  )
+  subsidiary_id: str | None = Field(
+    None,
+    pattern=r"^[0-9]+$",
+    description=(
+      "OneWorld: the internal id of the one subsidiary to load, which must "
+      "keep USD books. Required when the account has more than one "
+      "non-elimination subsidiary: the sync refuses until it is set."
+    ),
+  )
+  accounting_book_id: str | None = Field(
+    None,
+    pattern=r"^[0-9]+$",
+    description=(
+      "Multi-Book Accounting: the internal id of the book to load. Omit on "
+      "an account with one book."
+    ),
+  )
+  credential_source: Literal["oauth", "env"] = Field(
+    "oauth",
+    description=(
+      "`oauth`: a user signs in to NetSuite and consents (authorization code "
+      "grant with PKCE). `env`: this deployment's own `NETSUITE_*` "
+      "credentials."
+    ),
+  )
+  client_id: str | None = Field(
+    None,
+    min_length=1,
+    max_length=128,
+    description=(
+      "`oauth` only: the client id of the account's integration record, when "
+      "it is not the deployment's `NETSUITE_OAUTH_CLIENT_ID`. A public "
+      "client has no secret."
+    ),
+  )
+  journal_fields: dict[NetSuiteFieldId, NetSuiteInternalId] = Field(
+    default_factory=dict,
+    max_length=20,
+    description=(
+      "Write-back: list fields the account requires on every journal, as "
+      "field script id → internal id of the value (e.g. a mandatory "
+      "department or custom segment)."
+    ),
+  )
+  line_fields: dict[NetSuiteFieldId, NetSuiteInternalId] = Field(
+    default_factory=dict,
+    max_length=20,
+    description=(
+      "Write-back: list fields the account requires on every journal line, "
+      "as field script id → internal id of the value."
+    ),
+  )
+
+  @field_validator("account_id")
+  @classmethod
+  def normalise_account_id(cls, v: str | None) -> str | None:
+    """NetSuite's own spelling (`1234567_SB1`), the one the sign-in callback
+    stores, so one account never compares unequal to itself."""
+    if v is None:
+      return None
+    from robosystems.adapters.netsuite.client.auth import account_realm
+
+    return account_realm(v)
+
+  @model_validator(mode="after")
+  def validate_account_for_env(self) -> Self:
+    """The deployment's own credentials are proven against one account at
+    once, so `env` must name it."""
+    if self.credential_source == "env" and not self.account_id:
+      raise ValueError("account_id is required when credential_source is env")
+    return self
+
+  @field_validator("journal_fields", "line_fields")
+  @classmethod
+  def validate_field_defaults(cls, v: dict[str, str]) -> dict[str, str]:
+    """The write-back sets the account, amounts, memo, date and subsidiary
+    itself; a default can't replace them."""
+    taken = sorted(name for name in v if name.lower() in _NETSUITE_WRITEBACK_FIELDS)
+    if taken:
+      raise ValueError(
+        f"{', '.join(taken)} is set by the write-back and can't have a default"
+      )
+    return v
 
 
 class MercuryConnectionConfig(BaseModel):
@@ -208,9 +349,14 @@ class CreateConnectionRequest(ConnectionBase):
   external_config: ExternalConnectionConfig | None = None
   mercury_config: MercuryConnectionConfig | None = None
   plaid_config: PlaidConnectionConfig | None = None
+  netsuite_config: NetSuiteConnectionConfig | None = None
 
   @field_validator(
-    "quickbooks_config", "external_config", "mercury_config", "plaid_config"
+    "quickbooks_config",
+    "external_config",
+    "mercury_config",
+    "plaid_config",
+    "netsuite_config",
   )
   @classmethod
   def validate_provider_config(
@@ -219,6 +365,7 @@ class CreateConnectionRequest(ConnectionBase):
     | ExternalConnectionConfig
     | MercuryConnectionConfig
     | PlaidConnectionConfig
+    | NetSuiteConnectionConfig
     | None,
     info: ValidationInfo,
   ) -> (
@@ -226,6 +373,7 @@ class CreateConnectionRequest(ConnectionBase):
     | ExternalConnectionConfig
     | MercuryConnectionConfig
     | PlaidConnectionConfig
+    | NetSuiteConnectionConfig
     | None
   ):
     """Ensure only the matching provider config is provided.
@@ -242,6 +390,7 @@ class CreateConnectionRequest(ConnectionBase):
       "external_config": "external",
       "mercury_config": "mercury",
       "plaid_config": "plaid",
+      "netsuite_config": "netsuite",
     }
     optional_for = {"mercury", "plaid"}
 

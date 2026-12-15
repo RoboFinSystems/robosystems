@@ -25,6 +25,9 @@ _SINGLE_REALM_SITES: dict[str, tuple[re.Pattern[str], Counter[str]]] = {
       {
         "robosystems/adapters/bank_feed/load.py": 1,
         "robosystems/adapters/quickbooks/pipeline/cdc.py": 1,
+        # NetSuite's retraction of deleted and voided transactions, the
+        # same lookup as QuickBooks' CDC.
+        "robosystems/adapters/netsuite/pipeline/changes.py": 1,
         "robosystems/operations/event_block/commands.py": 1,
         "robosystems/operations/event_block/python_handlers/payment_received.py": 1,
         "robosystems/operations/extensions/loader.py": 3,

@@ -7,6 +7,7 @@ parameters); `OAuthHandler` runs the shared authorization-code flow.
 import hashlib
 import json
 import secrets
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 from urllib.parse import urlencode, urlparse
@@ -80,15 +81,19 @@ class OAuthState:
     user_id: str,
     redirect_uri: str,
     ttl_seconds: int = STATE_TTL_SECONDS,
+    extra: Mapping[str, str] | None = None,
   ) -> str:
     """Mint a state token and record what the callback should resume.
 
+    ``extra`` carries provider fields the callback needs back, such as a
+    PKCE verifier (NetSuite); it never overrides the fields above.
     Raises 503 if the store is unreachable rather than fail later at the
     callback.
     """
     state = secrets.token_urlsafe(32)
     now = datetime.now(UTC)
     payload = {
+      **(extra or {}),
       "connection_id": connection_id,
       "user_id": user_id,
       "redirect_uri": redirect_uri,

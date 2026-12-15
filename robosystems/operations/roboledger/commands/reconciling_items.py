@@ -47,7 +47,10 @@ from robosystems.operations.event_block.commands import (
   fire_handler_on_commit,
 )
 from robosystems.operations.event_block.python_handlers import get_python_handler
-from robosystems.operations.event_block.qb_writeback import ROUND_TRIP_BASELINE_KEY
+from robosystems.operations.event_block.qb_writeback import (
+  PUBLISHED_TO_KEY,
+  ROUND_TRIP_BASELINE_KEY,
+)
 from robosystems.operations.locking import (
   RowLockedError,
   bounded_lock_wait,
@@ -946,8 +949,11 @@ def _plan_with_stamp(
       for _, external_id in list(prior_nets) + list(accepted_nets)
       if external_id
     },
-    # A written-back entry's accounts are named by their QuickBooks ids.
-    source="quickbooks" if round_trip is not None else str(event.source),
+    # A written-back entry's accounts are named by the ids of the ledger it
+    # was written to: QuickBooks, unless the event records another.
+    source=str(metadata.get(PUBLISHED_TO_KEY) or "quickbooks")
+    if round_trip is not None
+    else str(event.source),
     connection_id=accepted.get("connection_id") or metadata.get("connection_id"),
   )
 

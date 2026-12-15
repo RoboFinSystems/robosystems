@@ -62,7 +62,13 @@ class OAuthCallbackRequest(BaseModel):
     ),
   )
   state: str = Field(..., description="OAuth state for verification")
-  realm_id: str | None = Field(default=None, description="QuickBooks-specific realm ID")
+  realm_id: str | None = Field(
+    default=None,
+    description=(
+      "QuickBooks: the realm ID. NetSuite: the `company` the redirect returns "
+      "(the account id)."
+    ),
+  )
   error: str | None = Field(
     default=None, description="OAuth error if authorization failed"
   )

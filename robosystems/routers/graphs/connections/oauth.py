@@ -36,11 +36,12 @@ from robosystems.operations.connection_service import (
 
 router = APIRouter()
 
-# QuickBooks and Mercury redirect (OAuth 2.0); Plaid authorizes in the
+# QuickBooks, Mercury and NetSuite redirect (OAuth 2.0; NetSuite with
+# PKCE, its handler in netsuite_provider); Plaid authorizes in the
 # embedded Link widget: init returns a link_token, and Link's public_token
 # comes back through the callback as ``code``. Handlers are looked up per call
 # so tests can patch the provider module's singleton.
-OAUTH_PROVIDERS = frozenset({"quickbooks", "mercury", "plaid"})
+OAUTH_PROVIDERS = frozenset({"quickbooks", "mercury", "plaid", "netsuite"})
 
 
 def _oauth_handler_for(provider: str):
@@ -348,6 +349,23 @@ async def init_oauth(
         db=db,
       )
 
+    if provider == "netsuite":
+      from robosystems.operations.providers.netsuite_provider import (
+        start_netsuite_sign_in,
+      )
+
+      auth_url, state = start_netsuite_sign_in(
+        connection,
+        connection_id=request.connection_id,
+        user_id=str(current_user.id),
+        redirect_uri=request.redirect_uri,
+      )
+      return OAuthInitResponse(
+        auth_url=auth_url,
+        state=state,
+        expires_at=datetime.now(UTC) + timedelta(minutes=10),
+      )
+
     auth_url, state = _oauth_handler_for(provider).get_authorization_url(
       connection_id=request.connection_id,
       user_id=str(current_user.id),
@@ -374,7 +392,7 @@ async def init_oauth(
 @router.post(
   "/oauth/callback/{provider}",
   summary="OAuth Callback",
-  description="Completes the OAuth authorization flow after provider redirect. Exchanges the authorization code for tokens, stores them, and triggers an initial sync. This is a redirect target — not typically called directly. QuickBooks: only the company that built the graph's books may connect to them; another company is refused (409 OTHER_COMPANY_BOOKS) before any token is issued. Plaid: pass Link's public_token as `code`; a bank already connected to the graph is refused (409 DUPLICATE_BANK_CONNECTION).",
+  description="Completes the OAuth authorization flow after provider redirect. Exchanges the authorization code for tokens, stores them, and triggers an initial sync. This is a redirect target — not typically called directly. QuickBooks: only the company that built the graph's books may connect to them; another company is refused (409 OTHER_COMPANY_BOOKS) before any token is issued. Plaid: pass Link's public_token as `code`; a bank already connected to the graph is refused (409 DUPLICATE_BANK_CONNECTION). NetSuite: pass the redirect's `company` as `realm_id`; another account than the connection's is refused (409) before any token is issued.",
   operation_id="oauthCallback",
   response_model=OAuthCallbackResponse,
   responses={**RESOURCE_ERROR_RESPONSES},
@@ -596,6 +614,22 @@ async def oauth_callback(
         code=request.code,
         redirect_uri=redirect_uri,
         current_user=current_user,
+        db=db,
+      )
+    elif provider.lower() == "netsuite":
+      from robosystems.operations.providers.netsuite_provider import (
+        complete_netsuite_sign_in,
+      )
+
+      return await complete_netsuite_sign_in(
+        graph_id=graph_id,
+        connection=connection,
+        connection_id=connection_id,
+        code=request.code,
+        redirect_uri=redirect_uri,
+        code_verifier=str(state_data.get("code_verifier") or ""),
+        company=request.realm_id,
+        user_id=str(current_user.id),
         db=db,
       )
     elif provider.lower() == "plaid":

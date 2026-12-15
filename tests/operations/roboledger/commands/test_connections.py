@@ -28,8 +28,9 @@ def _compiled(statement) -> str:
 
 @pytest.mark.unit
 class TestSeverSyncedChart:
-  def test_only_quickbooks_is_severable(self) -> None:
-    assert frozenset({"quickbooks"}) == SEVERABLE_SOURCES
+  def test_only_synced_ledgers_are_severable(self) -> None:
+    # NetSuite (adapters/netsuite) is a synced ledger too.
+    assert frozenset({"quickbooks", "netsuite"}) == SEVERABLE_SOURCES
     session = MagicMock()
     with pytest.raises(ValueError, match="cannot be severed"):
       sever_synced_chart(session, "conn_1", source="mercury")

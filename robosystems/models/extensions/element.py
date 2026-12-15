@@ -35,6 +35,7 @@ from robosystems.utils.ulid import generate_prefixed_ulid
 # 'rs-metric' / 'rs-driver': the metric and forecast-lever catalogs.
 # 'linked': arrived with a report shared from another graph; not in
 #   COA_SOURCES, since the sender's accounts are not the recipient's chart.
+# 'netsuite': the NetSuite adapter's chart (migration 0079).
 ELEMENT_SOURCE_VALUES: tuple[str, ...] = (
   "fac",
   "rs-gaap",
@@ -53,6 +54,7 @@ ELEMENT_SOURCE_VALUES: tuple[str, ...] = (
   "rs-driver",
   "cm",
   "linked",
+  "netsuite",
 )
 
 # `elements.item_type` vocabulary: the value domain of a concept's facts,

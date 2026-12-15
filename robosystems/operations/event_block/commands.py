@@ -1863,9 +1863,11 @@ def execute_event_block(
   from robosystems.operations.roboledger.fiscal_calendar.qb_writeback import (
     PUBLISH_TO_SOURCE_KEY,
     WRITEBACK_EVENT_SOURCES,
+    WRITEBACK_PROVIDERS,
   )
 
   from .qb_writeback import (
+    PUBLISHED_TO_KEY,
     QB_ENTRY_IDS_KEY,
     QBWritebackError,
     post_event_to_qb,
@@ -2002,9 +2004,10 @@ def execute_event_block(
         qb_error=None,
       )
 
-    if connection.provider != "quickbooks":
+    provider = (connection.provider or "").lower()
+    if provider not in WRITEBACK_PROVIDERS:
       logger.debug(
-        f"Event {event.id} on non-QB provider {connection.provider} — "
+        f"Event {event.id} on provider {connection.provider} — "
         f"write-back not implemented; status unchanged."
       )
       return ExecuteEventBlockResponse(
@@ -2027,27 +2030,55 @@ def execute_event_block(
       f"Connection {connection_id} has no realm_id — cannot write to QB."
     )
 
-  # Constructing QBClient runs the auth path (persists rotated tokens, flags
-  # needs_reauth on auth failure).
-  qb_client = qb_clients.get(str(connection_id)) if qb_clients is not None else None
-  if isinstance(qb_client, QBAuthFailedError):
-    # This run already failed to authenticate; asking Intuit again per entry
-    # would repeat the same refresh (and, for invalid_grant, a dead token).
-    # Fresh traceback: re-raising one object keeps growing its frames.
-    raise qb_client.with_traceback(None)
-  if qb_client is None:
-    try:
-      qb_client = QBClient(
-        realm_id=str(realm_id),
-        qb_credentials=credentials,
+  if provider == "netsuite":
+    # NetSuite builds its client lazily, so nothing is asked of
+    # it before the rows check below.
+    from robosystems.adapters.netsuite.writeback import (
+      post_event_to_netsuite,
+    )
+
+    def _publish() -> dict[str, str]:
+      return post_event_to_netsuite(
+        session,
+        event,
+        account_id=str(realm_id),
+        stored_credentials=credentials,
+        connection_id=str(connection_id),
+        entry_ids=entry_ids,
+        clients=qb_clients,
+      )
+
+  else:
+    # Constructing QBClient runs the auth path (persists rotated tokens, flags
+    # needs_reauth on auth failure).
+    qb_client = qb_clients.get(str(connection_id)) if qb_clients is not None else None
+    if isinstance(qb_client, QBAuthFailedError):
+      # This run already failed to authenticate; asking Intuit again per entry
+      # would repeat the same refresh (and, for invalid_grant, a dead token).
+      # Fresh traceback: re-raising one object keeps growing its frames.
+      raise qb_client.with_traceback(None)
+    if qb_client is None:
+      try:
+        qb_client = QBClient(
+          realm_id=str(realm_id),
+          qb_credentials=credentials,
+          connection_id=str(connection_id),
+        )
+      except QBAuthFailedError as e:
+        if qb_clients is not None:
+          qb_clients[str(connection_id)] = e
+        raise
+      if qb_clients is not None:
+        qb_clients[str(connection_id)] = qb_client
+
+    def _publish() -> dict[str, str]:
+      return post_event_to_qb(
+        session,
+        event,
+        qb_client.client,
+        entry_ids=entry_ids,
         connection_id=str(connection_id),
       )
-    except QBAuthFailedError as e:
-      if qb_clients is not None:
-        qb_clients[str(connection_id)] = e
-      raise
-    if qb_clients is not None:
-      qb_clients[str(connection_id)] = qb_client
 
   # Only ledger rows publish; without them QB would get an entry the ledger
   # never holds.
@@ -2064,13 +2095,7 @@ def execute_event_block(
 
   error_payload: dict[str, Any] | None = None
   try:
-    newly_published = post_event_to_qb(
-      session,
-      event,
-      qb_client.client,
-      entry_ids=entry_ids,
-      connection_id=str(connection_id),
-    )
+    newly_published = _publish()
   except QBWritebackError as e:
     newly_published = e.published
     error_payload = e.payload
@@ -2083,6 +2108,9 @@ def execute_event_block(
     # Comma-joined for the cross-source matcher in the extensions loader,
     # which compares incoming external_ids against this key.
     new_meta["qb_external_id"] = ",".join(published.values())
+    if provider != "quickbooks":
+      # The ids above are this ledger's, not QuickBooks'.
+      new_meta[PUBLISHED_TO_KEY] = provider
   if newly_published:
     new_meta["routed_via"] = {
       "connection_id": str(connection_id),
@@ -2130,7 +2158,7 @@ def execute_event_block(
 
   session.flush()
   logger.info(
-    f"Event {event.id} published to QB via connection {connection_id}: "
+    f"Event {event.id} published to {provider} via connection {connection_id}: "
     f"{len(newly_published)} entr(y/ies), status={event.status}"
   )
 

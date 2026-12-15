@@ -1,0 +1,34 @@
+name: netsuite
+version: "1.0.0"
+config-version: 2
+
+profile: netsuite
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # The extract's raw parquet (pipeline/utils.py RAW_TABLES).
+  ns_extract_path: "/tmp/ns_extract"
+  # The subsidiary the sync loads alone; empty for all of them.
+  subsidiary_id: ""
+
+seeds:
+  netsuite:
+    ns_transaction_types:
+      +column_types:
+        type: varchar
+        event_type: varchar
+        event_category: varchar
+        event_action: varchar
+
+models:
+  netsuite:
+    staging:
+      +materialized: view
+    ledger:
+      +materialized: table

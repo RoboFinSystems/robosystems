@@ -31,6 +31,8 @@ def _make_mock_env(
   mercury_api_key_enabled: bool = False,
   mercury_oauth_configured: bool = True,
   plaid_enabled: bool = False,
+  netsuite_enabled: bool = False,
+  netsuite_client_id: str = "ns-client-id",
 ):
   """Create a mock env object with connection feature flags."""
   mock_env = MagicMock()
@@ -41,6 +43,8 @@ def _make_mock_env(
   mock_env.MERCURY_CLIENT_ID = "client-id" if mercury_oauth_configured else ""
   mock_env.MERCURY_CLIENT_SECRET = "secret" if mercury_oauth_configured else ""
   mock_env.CONNECTION_PLAID_ENABLED = plaid_enabled
+  mock_env.CONNECTION_NETSUITE_ENABLED = netsuite_enabled
+  mock_env.NETSUITE_OAUTH_CLIENT_ID = netsuite_client_id
   return mock_env
 
 
@@ -479,3 +483,61 @@ class TestPlaidOption:
     assert plaid.required_config == []
     assert plaid.optional_config == ["since_date"]
     assert "multi_institution" in plaid.features
+
+
+class TestNetSuiteOption:
+  """NetSuite is listed when enabled; its client id is required only when the
+  deployment names none."""
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_listed_with_flag_and_client_id(self):
+    mock_env = _make_mock_env(
+      quickbooks_enabled=False, external_enabled=False, netsuite_enabled=True
+    )
+
+    with patch(f"{OPTIONS_MODULE}.env", mock_env):
+      result = await get_connection_options(
+        graph_id=GRAPH_ID, current_user=_make_mock_user(), _rate_limit=None
+      )
+
+    assert [p.provider for p in result.providers] == ["netsuite"]
+    netsuite = result.providers[0]
+    assert netsuite.auth_type == "oauth"
+    assert netsuite.required_config == []
+    assert "account_id" in netsuite.optional_config
+    assert "client_id" in netsuite.optional_config
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_client_id_required_without_a_deployment_client(self):
+    mock_env = _make_mock_env(
+      quickbooks_enabled=False,
+      external_enabled=False,
+      netsuite_enabled=True,
+      netsuite_client_id="",
+    )
+
+    with patch(f"{OPTIONS_MODULE}.env", mock_env):
+      result = await get_connection_options(
+        graph_id=GRAPH_ID, current_user=_make_mock_user(), _rate_limit=None
+      )
+
+    assert [p.provider for p in result.providers] == ["netsuite"]
+    netsuite = result.providers[0]
+    assert netsuite.required_config == ["client_id"]
+    assert "client_id" not in netsuite.optional_config
+
+  @pytest.mark.unit
+  @pytest.mark.asyncio
+  async def test_hidden_when_disabled(self):
+    mock_env = _make_mock_env(
+      quickbooks_enabled=False, external_enabled=False, netsuite_enabled=False
+    )
+
+    with patch(f"{OPTIONS_MODULE}.env", mock_env):
+      result = await get_connection_options(
+        graph_id=GRAPH_ID, current_user=_make_mock_user(), _rate_limit=None
+      )
+
+    assert result.providers == []

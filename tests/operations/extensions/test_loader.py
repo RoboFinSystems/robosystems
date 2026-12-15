@@ -1070,10 +1070,11 @@ class TestCaptureAutoCommit:
     from robosystems.operations.extensions.loader import _SOURCE_AUTO_COMMITS
 
     assert _SOURCE_AUTO_COMMITS.get("quickbooks") is True
+    # NetSuite graduated explicitly with its own load tests.
+    assert _SOURCE_AUTO_COMMITS.get("netsuite") is True
     # Future adapters must graduate explicitly — they don't auto-commit
     # by default just because the source key exists.
     assert _SOURCE_AUTO_COMMITS.get("xero") is None
-    assert _SOURCE_AUTO_COMMITS.get("netsuite") is None
     assert _SOURCE_AUTO_COMMITS.get("manual") is None
 
 
@@ -1132,14 +1133,15 @@ class TestInboundAutoCommitDecoupledFromWritePolicy:
   def test_native_origin_sources_do_not_auto_commit(self):
     """Native-origin sources (manual / schedule / system / AI) carry no
     external system of record and route to the inbox. Un-graduated
-    adapters (xero, netsuite) likewise stay False until verified."""
+    adapters (xero) likewise stay False until verified; NetSuite graduated
+    with its own load tests."""
     from robosystems.operations.extensions.loader import (
       _source_auto_commits_on_sync,
     )
 
     assert _source_auto_commits_on_sync("manual") is False
     assert _source_auto_commits_on_sync("xero") is False
-    assert _source_auto_commits_on_sync("netsuite") is False
+    assert _source_auto_commits_on_sync("netsuite") is True
 
 
 class TestIsQbContraAssetSubType:

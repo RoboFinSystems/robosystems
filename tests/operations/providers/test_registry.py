@@ -16,6 +16,7 @@ def _make_mock_env(
   external_enabled=False,
   mercury_enabled=False,
   plaid_enabled=False,
+  netsuite_enabled=False,
 ):
   """Create a mock env object with connection feature flags.
 
@@ -28,6 +29,7 @@ def _make_mock_env(
   mock_env.CONNECTION_EXTERNAL_ENABLED = external_enabled
   mock_env.CONNECTION_MERCURY_ENABLED = mercury_enabled
   mock_env.CONNECTION_PLAID_ENABLED = plaid_enabled
+  mock_env.CONNECTION_NETSUITE_ENABLED = netsuite_enabled
   # QuickBooks provider needs these
   mock_env.INTUIT_ENVIRONMENT = "sandbox"
   return mock_env

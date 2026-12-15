@@ -80,7 +80,7 @@ ComparedVia = Literal["operation", "sync"]
 # Arbitrary but must stay stable, as the period fence's class is.
 _SEED_LOCK_CLASS = 872402
 
-_SOURCE_LEDGER_NAMES = {"quickbooks": "QuickBooks"}
+_SOURCE_LEDGER_NAMES = {"quickbooks": "QuickBooks", "netsuite": "NetSuite"}
 
 
 def lock_reconciliation_writes(session: Session, graph_id: str) -> None:

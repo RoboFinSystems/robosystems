@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from robosystems.logger import logger
 from robosystems.models.extensions.roboledger.event import Event
+from robosystems.operations.event_block.qb_writeback import PUBLISHED_TO_KEY
 from robosystems.operations.extensions.loader import comparable_payload
 from robosystems.operations.roboledger.fiscal_calendar.qb_writeback import (
   WRITEBACK_EVENT_SOURCES,
@@ -427,6 +428,9 @@ def _published(session: Session) -> list[Event]:
       .where(
         Event.source.in_(WRITEBACK_EVENT_SOURCES),
         Event.metadata_["qb_external_id"].astext.isnot(None),
+        # An event written to another ledger (NetSuite) records that
+        # ledger's ids here; a QuickBooks deletion never names them.
+        Event.metadata_[PUBLISHED_TO_KEY].astext.is_(None),
       )
       .order_by(Event.id)
       .with_for_update()
@@ -491,7 +495,9 @@ def _retract(
   accepted["entries"] = []
   accepted["source_removed"] = True
   accepted["source_removed_transaction_ids"] = qb_ids
-  if void_reason == VOIDED_REASON:
+  # By prefix, so another source's ``voided_in_*`` reason reads the same
+  # (the NetSuite adapter retracts through here).
+  if void_reason.startswith("voided_"):
     accepted["voided_upstream"] = True
   else:
     accepted["deleted_upstream"] = True

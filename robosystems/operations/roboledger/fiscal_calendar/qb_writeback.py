@@ -71,7 +71,8 @@ class WritebackConnection:
 
 # The ledgers a keeper can be written back to. A keeper of any other
 # provider is read-only whatever its policy says.
-WRITEBACK_PROVIDERS = frozenset({"quickbooks"})
+# NetSuite writes back too (adapters/netsuite/writeback.py).
+WRITEBACK_PROVIDERS = frozenset({"quickbooks", "netsuite"})
 
 _KEEPER_MEMO = "books_keepers"
 
