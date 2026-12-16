@@ -60,6 +60,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 import httpx
+from robosystems_client.clients.graph_client import MaterializationOptions
 
 from benchmarks.investor.fixture import SKILL_TITLE, framework_block, skill_text
 
@@ -178,13 +179,13 @@ def load_report(
     body: dict[str, Any] = {"name": reading.company}
     if reading.lei:
       body["lei"] = reading.lei
-    entity = api.investor(graph, "create-issuer", body)["id"]
+    entity = api.run(api.investor.create_issuer, graph, body)["id"]
     n.show(f"issuer created: {reading.company} ({entity})")
   else:
     n.show(f"issuer already there: {reading.company} ({entity})")
-  return api.investor(
+  return api.run(
+    api.investor.ingest_report,
     graph,
-    "ingest-report",
     {
       "entity_id": entity,
       "holon": built.holon,
@@ -202,7 +203,7 @@ def load_framework(
   taxonomy = api.framework(graph, block["name"])
   lines = sum(1 for e in block["elements"] if (e.get("metadata") or {}).get("kind"))
   if taxonomy is None:
-    taxonomy = api.taxonomy(graph, "create-taxonomy-block", block)["id"]
+    taxonomy = api.run(api.ledger.create_taxonomy_block, graph, block)["id"]
     n.show(f"loaded: {block['name']}, {lines} lines, totals and ratios")
   else:
     n.show(f"already loaded: {block['name']}, {lines} lines, totals and ratios")
@@ -212,9 +213,9 @@ def load_framework(
 def set_mapping(
   api: Api, graph: str, entity: str, taxonomy: str, mapping: dict[str, Any]
 ) -> dict[str, Any]:
-  return api.investor(
+  return api.run(
+    api.investor.set_report_mapping,
     graph,
-    "set-report-mapping",
     {
       "entity_id": entity,
       "target_taxonomy_id": taxonomy,
@@ -228,9 +229,9 @@ def set_mapping(
 def standardize(
   api: Api, graph: str, report: str, mapping_id: str, *, dry_run: bool
 ) -> dict[str, Any]:
-  return api.investor(
+  return api.run(
+    api.investor.standardize_report,
     graph,
-    "standardize-report",
     {
       "report_id": report,
       "mapping_id": mapping_id,
@@ -253,7 +254,7 @@ def adjust(
 ) -> dict[str, Any]:
   """Record each proposal that is not standing yet. Each is marked as an
   assistant's and left unaccepted: acceptance is a person's."""
-  standing = api.investor(graph, "adjust-report", {"report_id": report})
+  standing = api.run(api.investor.adjust_report, graph, {"report_id": report})
   live = {
     (a["element"], a["category"]): a
     for a in standing["adjustments"]
@@ -267,9 +268,9 @@ def adjust(
     ):
       continue
     try:
-      standing = api.investor(
+      standing = api.run(
+        api.investor.adjust_report,
         graph,
-        "adjust-report",
         {
           "report_id": report,
           **proposal,
@@ -287,22 +288,14 @@ def trace(
 ) -> list[dict[str, Any]]:
   """Materialize the graph, then walk the ratio (found by its element and its
   value) down to the facts that were read from a page."""
-  from robosystems_client.clients.graph_client import (
-    GraphClient,
-    MaterializationOptions,
-  )
-  from robosystems_client.clients.query_client import QueryClient
-
-  result = GraphClient(api.sdk_config()).materialize(
+  result = api.graphs.materialize(
     graph, MaterializationOptions(force=True, rebuild=True)
   )
   if not result.success:
     n.show(f"FAIL  materialization: {result.error or result.message}")
     return []
   n.show(f"materialized: {result.total_rows:,} rows in the graph")
-  rows = QueryClient(api.sdk_config()).query(
-    graph, TRAIL_CYPHER, {"qname": qname, "value": value}
-  )
+  rows = api.query.query(graph, TRAIL_CYPHER, {"qname": qname, "value": value})
   return rows.data or []
 
 
@@ -547,8 +540,8 @@ def main() -> int:
       failing=failing,
       say=n.show,
     )
-    mapping = api.investor(
-      graph, "preview-report-mapping", {"mapping_id": mapped["mapping_id"]}
+    mapping = api.run(
+      api.investor.preview_report_mapping, graph, {"mapping_id": mapped["mapping_id"]}
     )
   n.show(
     f"mapping version {mapped['version']}, {mapped['status']}: {mapped['rule_count']} rules"

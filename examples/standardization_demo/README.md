@@ -158,7 +158,7 @@ just demo-standardization --ai <url>      # a model reads the PDF
 | `main.py` | The run, step by step |
 | `reading.py` | The shape of a reading, and the build that boxes each value and checks each total |
 | `reader.py` | The three model jobs behind `--ai` |
-| `client.py` | The platform over HTTP |
+| `client.py` | The platform, through the published Python client |
 | `readings/nestle_2024.json` | The committed reading, mapping and adjustment |
 
 Each run writes the fetched PDF, the reading, the as-reported holon, the

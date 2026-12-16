@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import base64
 import io
-import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -453,7 +452,7 @@ def map_report(
         if not v.get("is_total")
       ]
     except ApiError as exc:
-      problems, left = [f"refused: {json.dumps(exc.body)[:1500]}"], []
+      problems, left = [f"refused: {str(exc)[:1500]}"], []
     untied = [
       f"{v['element']} ({v.get('name')}) {_figure(v['value'])}"
       for v in (preview.get("left", []) if not problems else [])
