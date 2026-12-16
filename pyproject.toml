@@ -114,7 +114,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     # RoboSystems client for demo and testing.
-    "robosystems-client>=2.46,<3",
+    "robosystems-client>=2.51,<3",
     # Boxes a value on its PDF page (pypdfium2), for the standardization demo.
     "xbrlkit[pdf]>=0.30.0,<0.31.0",
     # Testing framework
