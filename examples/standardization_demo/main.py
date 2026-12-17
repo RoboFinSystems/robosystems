@@ -43,8 +43,9 @@ Usage:
     just demo-standardization                    # the committed reading
     just demo-standardization --ai <pdf-url>     # a model reads the PDF (ANTHROPIC_API_KEY)
     just demo-standardization --new-graph        # start from an empty fund graph
-    just demo-standardization --handoff          # record no adjustment; print prompts for the analyst
+    just demo-standardization --handoff          # record no adjustment; write prompts for the analyst
     just demo-standardization --skip-graph       # no materialization, no trace
+    just demo-standardization --explain          # say what each step does and why
 """
 
 from __future__ import annotations
@@ -89,10 +90,14 @@ ORDER BY page, y0
 
 
 class Narrator:
-  """Says what is happening as it happens, at a pace a room can follow."""
+  """Says what is happening as it happens, at a pace a room can follow.
 
-  def __init__(self, pace: float) -> None:
+  A run prints its results only. With `explain` it also says what each step
+  does and why, and shows the details behind each result."""
+
+  def __init__(self, pace: float, explain: bool = False) -> None:
     self.pace = pace
+    self.explain = explain
 
   def step(self, number: int, title: str) -> None:
     print(f"\n[{number}/8] {title}")
@@ -100,7 +105,9 @@ class Narrator:
     time.sleep(self.pace)
 
   def say(self, text: str) -> None:
-    """A sentence about what is being done, and why."""
+    """A sentence about what is being done, and why. Printed with `explain`."""
+    if not self.explain:
+      return
     for line in textwrap.wrap(text, 72):
       print(f"  {line}")
     time.sleep(self.pace)
@@ -109,6 +116,11 @@ class Narrator:
     """A line of what came back."""
     print(f"      {text}")
     time.sleep(self.pace / 5)
+
+  def detail(self, text: str = "") -> None:
+    """A line behind a result. Printed with `explain`."""
+    if self.explain:
+      self.show(text)
 
 
 def _money(value: float | None, scale: float) -> str:
@@ -180,9 +192,9 @@ def load_report(
     if reading.lei:
       body["lei"] = reading.lei
     entity = api.run(api.investor.create_issuer, graph, body)["id"]
-    n.show(f"issuer created: {reading.company} ({entity})")
+    n.detail(f"issuer created: {reading.company} ({entity})")
   else:
-    n.show(f"issuer already there: {reading.company} ({entity})")
+    n.detail(f"issuer already there: {reading.company} ({entity})")
   return api.run(
     api.investor.ingest_report,
     graph,
@@ -294,7 +306,7 @@ def trace(
   if not result.success:
     n.show(f"FAIL  materialization: {result.error or result.message}")
     return []
-  n.show(f"materialized: {result.total_rows:,} rows in the graph")
+  n.detail(f"materialized: {result.total_rows:,} rows in the graph")
   rows = api.query.query(graph, TRAIL_CYPHER, {"qname": qname, "value": value})
   return rows.data or []
 
@@ -325,7 +337,7 @@ def main() -> int:
     "--handoff",
     action="store_true",
     help=(
-      "stop before adjustments: record none, and print prompts for an analyst "
+      "stop before adjustments: record none, and write prompts for an analyst "
       "to review the standardization and adjust it in a chat over MCP"
     ),
   )
@@ -336,10 +348,15 @@ def main() -> int:
     "--pace",
     type=float,
     default=0.6,
-    help="seconds to hold on each line of narration (0 for none)",
+    help="seconds to hold on each step (0 for none)",
+  )
+  parser.add_argument(
+    "--explain",
+    action="store_true",
+    help="say what each step does and why, and show the details behind it",
   )
   args = parser.parse_args()
-  n = Narrator(max(args.pace, 0))
+  n = Narrator(max(args.pace, 0), args.explain)
 
   shipped: dict[str, Any] | None = None
   usage: reader.Usage | None = None
@@ -381,12 +398,10 @@ def main() -> int:
   )
   n.show(url)
   pdf, digest = fetch(url)
-  n.show(f"{pdf.stat().st_size:,} bytes, sha256 {digest[:16]}…")
+  n.detail(f"{pdf.stat().st_size:,} bytes, sha256 {digest[:16]}…")
   if shipped and digest != shipped["document"]["sha256"]:
-    n.say(
-      "NOTE: the file at this address is not the one the committed reading "
-      "was made from. A value that moved will fail to be found on its page."
-    )
+    n.show("NOTE: this file is not the one the committed reading was made from.")
+    n.show("A value that moved will fail to be found on its page.")
 
   # 3 ----------------------------------------------------------------------
   n.step(3, "Keep the PDF in the graph")
@@ -396,11 +411,11 @@ def main() -> int:
   )
   document = api.stored_document(graph, pdf.name)
   if document:
-    n.show(f"already stored: {pdf.name} ({document})")
+    n.show(f"already stored: {pdf.name}")
   else:
     title = shipped["document"]["title"] if shipped else pdf.stem
     document = api.store_document(graph, pdf, pdf.name, title)
-    n.show(f"stored: {pdf.name} ({document})")
+    n.show(f"stored: {pdf.name}")
 
   # 4 ----------------------------------------------------------------------
   n.step(4, "Read the statements as printed")
@@ -419,11 +434,11 @@ def main() -> int:
   else:
     assert usage is not None
     if args.reading:
-      n.say("The reading an earlier run saved is used again; nothing is read anew.")
+      n.show("using the reading an earlier run saved")
       reading = Reading.model_validate_json(Path(args.reading).read_text("utf-8"))
       built = build_report(reading, pdf, url, report_id(reading))
     else:
-      n.say(f"A model ({args.model}) reads the pages. This takes a few minutes.")
+      n.show(f"{args.model} is reading the pages: this takes a few minutes")
       pages = _page_list(args.pages) if args.pages else None
       reading, built = reader.read_document(pdf, url, usage, pages=pages, say=n.show)
   n.say(
@@ -435,13 +450,12 @@ def main() -> int:
       values = sum(1 for line in page.lines for v in line.values if v is not None)
       n.show(f"page {page.page:>3}  {statement.name:<40} {values:>4} values")
   n.show(
-    f"{built.facts} values read, {built.boxed} boxed, "
-    f"{built.calculations_checked} printed totals checked against their lines"
+    f"{built.facts} values read, {built.boxed} boxed on their page, "
+    f"{built.calculations_checked} totals checked"
   )
   if built.rounded:
     n.show(
-      f"{built.rounded} totals differ from their lines by rounding in the "
-      "document itself; they are kept as printed"
+      f"{built.rounded} totals off by the document's own rounding, kept as printed"
     )
   for problem in built.problems + built.not_boxed:
     n.show(f"PROBLEM {problem[:150]}")
@@ -452,9 +466,9 @@ def main() -> int:
   (out / "reading.json").write_text(reading.model_dump_json(indent=1), encoding="utf-8")
   images = render_pages(pdf, built, out / "pages")
   if images:
-    n.show(f"pages with the boxes drawn: {images[0].parent}")
+    n.detail(f"pages with the boxes drawn: {images[0].parent}")
   if built.problems:
-    return _finish(checks, usage)
+    return _finish(checks, usage, args.explain)
 
   # 5 ----------------------------------------------------------------------
   n.step(5, "Load it as the company's report")
@@ -468,16 +482,15 @@ def main() -> int:
   except ApiError as exc:
     n.show(f"REFUSED {exc}")
     checks.append(("the report loads", False))
-    return _finish(checks, usage)
+    return _finish(checks, usage, args.explain)
   report, entity = received["report_id"], received["entity_id"]
   n.show(
-    f"report {report}: {received['fact_count']} facts, "
-    f"{received['section_count']} statements, "
-    f"{received['calculations_checked']} totals checked"
+    f"{reading.company}: {received['fact_count']} facts, "
+    f"{received['section_count']} statements"
   )
   differences = received.get("totals_failed") or received.get("footing_differences")
   if differences:
-    n.show(f"{len(differences)} totals recorded as differing from their lines")
+    n.detail(f"{len(differences)} totals recorded as differing from their lines")
   if received.get("replaced_report_ids"):
     n.show("it replaces the report loaded by the last run")
   checks.append(("the report loads", True))
@@ -511,7 +524,7 @@ def main() -> int:
     "analyst's chat later, so correcting the document corrects the next run."
   )
   _, rules, stored_rules = api.rules_document(graph, SKILL_TITLE, skill_text())
-  n.show(
+  n.detail(
     f'{"stored" if stored_rules else "read from the graph"}: "{SKILL_TITLE}" '
     f"({len(rules.split()):,} words)"
   )
@@ -524,7 +537,7 @@ def main() -> int:
   else:
     assert usage is not None
     memories = api.recall(graph, f"{reading.company} {block['name']} mapping")
-    n.show(
+    n.detail(
       f"{len(memories)} memories recalled about {reading.company}"
       if memories
       else f"nothing remembered about {reading.company} yet"
@@ -548,10 +561,10 @@ def main() -> int:
   )
   several = [r for r in mapping["rules"] if len(r.get("terms") or []) > 1][:3]
   for rule in several:
-    n.show(f"{names.get(rule['target'], rule['target'])} =")
+    n.detail(f"{names.get(rule['target'], rule['target'])} =")
     for term in rule["terms"]:
       sign = "+" if term["weight"] > 0 else "-"
-      n.show(f"    {sign} {labels.get(term['element'], term['element'])}")
+      n.detail(f"    {sign} {labels.get(term['element'], term['element'])}")
   n.say(
     "Before anything is stored the platform runs the mapping dry: no reported "
     "line may be counted twice, the framework must foot, and every total it "
@@ -563,7 +576,7 @@ def main() -> int:
     n.show(f"NOT HELD {line[:150]}")
   checks.append(("every standardization check holds", held == total))
   if failing(preview):
-    return _finish(checks, usage)
+    return _finish(checks, usage, args.explain)
   stored = standardize(api, graph, report, mapped["mapping_id"], dry_run=False)
   standardized = stored["report_id"]
   n.say(
@@ -573,13 +586,12 @@ def main() -> int:
   )
   scale, currency = reading.scale, reading.currency
   n.show(
-    f"report {standardized}, year to {stored['period_end']}, {currency} millions"
-    if scale == 1e6
-    else f"report {standardized}, year to {stored['period_end']}"
+    f"standardized, year to {stored['period_end']}"
+    + (f", {currency} millions" if scale == 1e6 else "")
   )
   for line in stored["lines"]:
     if line["kind"] == "total":
-      n.show(
+      n.detail(
         f"{(line['name'] or line['element'])[:52]:<54}{_money(line['value'], scale)}"
       )
   for metric in stored["metrics"]:
@@ -615,15 +627,14 @@ def main() -> int:
         "statements. Nothing is recorded."
       )
       proposals = reader.propose_adjustments(reading, stored, usage)
-    if proposals:
-      n.say("Places to look in the PDF before deciding:")
+    n.show("none recorded" + (": places to look first" if proposals else ""))
     for proposal in proposals:
       n.show(
         f"{names.get(proposal['element'], proposal['element'])}: "
         f"{proposal['amount'] / scale:+,.0f}  [{proposal['category']}]"
       )
       for line in textwrap.wrap(proposal["reason"], 66):
-        n.show(f"    {line}")
+        n.detail(f"    {line}")
     adjusted = adjust(api, graph, standardized, [], n)
   else:
     n.step(7, "An adjustment, and the ratios a second time")
@@ -650,7 +661,7 @@ def main() -> int:
     if not a.get("superseded_by") and not a.get("withdrawn_at")
   ]
   if live and args.handoff:
-    n.say("Already standing on this report, from an earlier run or a chat:")
+    n.show("already on this report:")
   for entry in live:
     state = "accepted" if entry.get("accepted_by") else "proposed, not accepted"
     n.show(
@@ -658,7 +669,7 @@ def main() -> int:
       f"{entry['amount'] / scale:+,.0f}  [{entry.get('category')}]  {state}"
     )
     for line in textwrap.wrap(entry.get("reason") or "", 66):
-      n.show(f"    {line}")
+      n.detail(f"    {line}")
   if live:
     n.show(f"{'':<40}{'reported':>12}{'adjusted':>12}")
   for metric in adjusted["metrics"] if live else []:
@@ -744,12 +755,15 @@ def main() -> int:
         ["standardization", "unreviewed", reading.prefix],
       )
       for n_line, line in enumerate(textwrap.wrap(text, 68)):
-        n.show(f"{'- ' if n_line == 0 else '  '}{line}")
-    if not learned:
-      n.show("nothing new: what it would say is already remembered")
+        n.detail(f"{'- ' if n_line == 0 else '  '}{line}")
+    n.show(
+      f"{len(learned)} notes on {reading.company} saved to memory, unreviewed"
+      if learned
+      else "nothing new: what it would say is already remembered"
+    )
 
   if args.handoff:
-    prompts = _handoff_prompts(reading, graph, proposals, names)
+    prompts = _handoff_prompts(reading, proposals, names)
   else:
     prompts = _prompts(reading, graph, shipped is not None)
   (out / "prompts.md").write_text(prompts, encoding="utf-8")
@@ -765,16 +779,15 @@ def main() -> int:
     "value to see it boxed on its page. The Comparison page shows the "
     "framework, the mapping and the trail."
   )
-  n.say(
-    ("The graph is materialized, so a chat" if not args.skip_graph else "A chat")
-    + " connected to it over MCP can answer questions now. Prompts to paste "
-    "(also in prompts.md beside the files):"
-  )
-  print()
-  print(textwrap.indent(prompts, "    "))
-  print(f"  Files: {out}")
-  print(f"  Graph: {graph}   received {report}   standardized {standardized}")
-  return _finish(checks, usage)
+  if args.explain:
+    n.say("Prompts to paste into a chat connected to the graph over MCP:")
+    print()
+    print(textwrap.indent(prompts, "    "))
+  print(f"  Prompts: {out / 'prompts.md'}")
+  print(f"  Graph:   {graph}")
+  if args.explain:
+    print(f"  Reports: received {report}, standardized {standardized}")
+  return _finish(checks, usage, args.explain)
 
 
 def _page_list(text: str) -> list[int]:
@@ -817,19 +830,19 @@ def _prompts(reading: Reading, graph: str, shipped: bool) -> str:
 
 def _handoff_prompts(
   reading: Reading,
-  graph: str,
   candidates: list[dict[str, Any]],
   names: dict[str, str],
 ) -> str:
   """Prompts for the analyst who takes over after the first pass: read the
-  standardization, correct it, mark it reviewed, then adjust."""
+  standardization, correct it, mark it reviewed, then adjust. They name no
+  graph id: an analyst would not know it, and a chat can list its graphs."""
   company = reading.company
   year = latest(reading).year
   unit = _unit_words(reading)
   out = [
-    f"1. On graph {graph}: show me {company}'s mapping into the framework, rule "
-    f"by rule with the {year} values, and the checks its standardized report "
-    "held. Point out any rule that rests on a judgement.",
+    f"1. Use the RoboSystems graph. Show me {company}'s mapping into the "
+    f"framework, rule by rule with the {year} values, and the checks its "
+    "standardized report held. Point out any rule that rests on a judgement.",
     "",
     "2. Change the mapping: <the framework line, and which reported lines "
     "should make it>. Run it dry and show me the checks before storing "
@@ -849,10 +862,13 @@ def _handoff_prompts(
     amount = candidate["amount"] / reading.scale
     verb = "add" if amount >= 0 else "subtract"
     out += [
-      f"{number}. Record an adjustment on {company}'s standardized {year} report: "
-      f"{verb} {reading.currency} {abs(amount):,.0f}{unit} on {label} "
-      f"({candidate['element']}), "
-      f'category "{candidate["category"]}". Reason: {candidate["reason"]} '
+      f"{number}. Record an adjustment on {company}'s standardized {year} report:",
+      "",
+      f"- Line: {label} ({candidate['element']})",
+      f"- Amount: {verb} {reading.currency} {abs(amount):,.0f}{unit}",
+      f"- Category: {candidate['category']}",
+      f"- Reason: {candidate['reason']}",
+      "",
       "Then show net debt / EBITDA reported and adjusted.",
       "",
     ]
@@ -876,13 +892,16 @@ def _unit_words(reading: Reading) -> str:
   return words.get(reading.scale, f" x {reading.scale:g}")
 
 
-def _finish(checks: list[tuple[str, bool]], usage: Any) -> int:
+def _finish(checks: list[tuple[str, bool]], usage: Any, explain: bool) -> int:
+  """The run's own checks: a count and whatever failed, or each by name."""
   print("\n" + "=" * 78)
   for name, ok in checks:
-    print(f"  {'PASS' if ok else 'FAIL'}  {name}")
+    if explain or not ok:
+      print(f"  {'PASS' if ok else 'FAIL'}  {name}")
+  print(f"  {sum(ok for _, ok in checks)} of {len(checks)} run checks passed")
   if usage is not None:
     print(f"\n  {usage.summary()}")
-    print("  A model made the reading and the mapping: both are drafts to review.")
+    print("  The reading and the mapping are a model's drafts, to be reviewed.")
   print("=" * 78)
   return 0 if all(ok for _, ok in checks) else 1
 

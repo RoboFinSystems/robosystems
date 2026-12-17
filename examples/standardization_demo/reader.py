@@ -65,14 +65,14 @@ class Usage:
     self.output += usage.output_tokens or 0
 
   def summary(self) -> str:
-    text = (
+    used = (
       f"{self.model}: {self.calls} calls, {self.input:,} tokens in, {self.output:,} out"
     )
-    if self.model in _PRICES:
-      price_in, price_out = _PRICES[self.model]
-      cost = (self.input * price_in + self.output * price_out) / 1e6
-      text += f", about ${cost:.2f}"
-    return text
+    if self.model not in _PRICES:
+      return used
+    price_in, price_out = _PRICES[self.model]
+    cost = (self.input * price_in + self.output * price_out) / 1e6
+    return f"Model cost for this run: about ${cost:.2f}\n  {used}"
 
 
 class StatementPages(BaseModel):

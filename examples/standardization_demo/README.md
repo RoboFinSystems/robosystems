@@ -91,7 +91,7 @@ benchmark's learning loop does:
   not evidence about another company or another year.
 
 The model never edits the rules document: a rule for every company is a
-person's to change, after a review. `--handoff` prints a prompt for that.
+person's to change, after a review. `--handoff` writes a prompt for that.
 
 The model holds no tools and never calls the platform. **What it produces is a
 draft for a person to review.** The checks prove that parts add up to their
@@ -103,7 +103,7 @@ that happens.
 
 `--handoff` stops the first pass before adjustments. The run reads, maps and
 standardizes as before, then records no adjustment: it lists the places in the
-PDF worth looking at and prints prompts for the analyst who takes over in a
+PDF worth looking at and saves prompts for the analyst who takes over in a
 chat connected to the graph over MCP.
 
 ```bash
@@ -127,16 +127,16 @@ A run from a blank account, then the app, then a chat:
    the user it replaces stay where they are and stop being reachable with the
    new key). Sign in to roboinvestor-app with the email and password in
    `.local/config.json`: no graph, no portfolio.
-2. `just demo-standardization` creates the graph and narrates the rest. Slow
-   it down or speed it up with `--pace <seconds>`; `--pace 0` prints without
-   pausing.
+2. `just demo-standardization` creates the graph and prints a few lines of
+   results a step. `--explain` adds what each step does and why, for reading
+   on your own. `--pace <seconds>` slows it down or speeds it up.
 3. In the app, open the company's report from the Reports page and click a
    value: the page it was read from is shown with the box drawn, from the PDF
    stored in step 3. The Comparison page shows the framework, the mapping and
    the trail.
 4. The run ends by materializing the graph, so a chat connected to it over MCP
-   can answer questions straight away. The run prints prompts to paste (and
-   saves them as `prompts.md` beside its other files): a question that walks a
+   can answer questions straight away. The run saves prompts to paste as
+   `prompts.md` beside its other files (`--explain` prints them too): a question that walks a
    ratio to its pages, the proposed adjustment read back, an analyst accepting
    it, and an analyst recording one of their own.
 
@@ -147,7 +147,8 @@ just demo-standardization                 # the committed reading
 just demo-standardization --new-graph     # a new, empty fund graph
 just demo-standardization --handoff       # no adjustment recorded; prompts for the analyst
 just demo-standardization --skip-graph    # no materialization, no trace
-just demo-standardization --pace 0        # no pauses in the narration
+just demo-standardization --explain       # say what each step does and why
+just demo-standardization --pace 0        # no pauses
 just demo-standardization --ai <url>      # a model reads the PDF
 ```
 
