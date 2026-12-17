@@ -147,8 +147,9 @@ WRITE_TOOL_HINTS: dict[str, ToolHints] = {
   "create-document": _ADDS,
   # Signs an upload URL and records nothing; each call a new upload.
   "create-document-upload": _ADDS,
-  # One document per upload: completing it again returns the same one.
-  "complete-document-upload": _ADDS_ONCE,
+  # One document per upload: completing it again returns the same one. A
+  # file that fails the checks is deleted from storage, with no way back.
+  "complete-document-upload": _REPLACES,
   "update-document": _REPLACES,
   "delete-document": _REPLACES,
   "remember": _ADDS,
