@@ -189,9 +189,7 @@ class CreateMappingAssociationOperation(CreateAssociationRequest):
   """Create one CoA → reporting-concept mapping edge.
 
   This is the iterative, AI-assisted craft path. Each call adds a single
-  association to the target mapping structure; for bulk AI-assisted
-  mapping, which runs in the background, use the `auto-map-elements`
-  operation (REST). Reject duplicates: if
+  association to the target mapping structure. Reject duplicates: if
   the (from, to, type) tuple already exists, the call returns 409.
   """
 

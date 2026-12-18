@@ -4,8 +4,9 @@ A description, an input schema, the handshake instructions or an error's tool
 list that names a tool the graph does not serve sends the model after an
 operation it cannot call. Each graph type is built at full surface (every flag
 on), and every tool name any graph type serves, plus the operations held from
-MCP, counts as a name to look for. A held operation may be named only as a REST
-operation, written ``the `name` operation (REST)``.
+MCP, counts as a name to look for. A held operation is not named at all, not
+even as a REST operation: a chat client cannot call REST, and a directory
+reviewer reads the name as a reference to a tool that is not there.
 
 Read-only ledger and investor graphs are the shape the Analyst operator reads;
 the RoboLedger directory route is the ledger's tool list less its exclusions.
@@ -175,9 +176,6 @@ def _text(tool: dict) -> str:
   return tool.get("description", "") + json.dumps(tool.get("inputSchema", {}))
 
 
-_AS_REST = re.compile(r"\s+operation \(REST\)")
-
-
 def _strings(value) -> list[str]:
   """Every string in a description or schema, as written (not JSON-escaped)."""
   if isinstance(value, str):
@@ -189,17 +187,16 @@ def _strings(value) -> list[str]:
   return []
 
 
-def _named_off_rest(text: str, known: set[str]) -> set[str]:
-  """Held operations named anywhere but as a REST operation."""
+def _named_held(text: str, known: set[str]) -> set[str]:
+  """Operations held from MCP that the text names."""
   hits = set()
   for name in known & set(MCP_EXPOSURE_HOLDS):
     if "-" in name:
-      pattern = rf"`?(?<![\w-]){re.escape(name)}(?![\w-])`?"
+      pattern = rf"(?<![\w-]){re.escape(name)}(?![\w-])"
     else:
       pattern = rf"`{re.escape(name)}`"
-    for match in re.finditer(pattern, text):
-      if not _AS_REST.match(text, match.end()):
-        hits.add(name)
+    if re.search(pattern, text):
+      hits.add(name)
   return hits
 
 
@@ -225,7 +222,7 @@ class TestToolReferencesServed:
         name
         for name in named - served - set(MCP_EXPOSURE_HOLDS)
         if (tool["name"], name) not in ALLOWED_MENTIONS
-      } | _named_off_rest("\n".join(_strings(tool)), known)
+      } | _named_held("\n".join(_strings(tool)), known)
       if missing:
         stray[tool["name"]] = sorted(missing)
     assert stray == {}, f"{kind}: tool text names tools it does not serve: {stray}"
@@ -320,14 +317,14 @@ class TestGraphqlFollowsTheGraph:
 
 
 @pytest.mark.unit
-def test_a_held_operation_is_named_only_as_rest():
+def test_a_held_operation_is_not_named():
   known = {"auto-map-elements", "initialize"}
-  assert _named_off_rest("the `auto-map-elements` operation (REST)", known) == set()
-  assert _named_off_rest("use `auto-map-elements` for bulk", known) == {
+  assert _named_held("the `auto-map-elements` operation (REST)", known) == {
     "auto-map-elements"
   }
-  assert _named_off_rest("a calendar (`initialize`)", known) == {"initialize"}
-  assert _named_off_rest("the `auto-map-elements`\n  operation (REST)", known) == set()
+  assert _named_held("use `auto-map-elements` for bulk", known) == {"auto-map-elements"}
+  assert _named_held("a calendar (`initialize`)", known) == {"initialize"}
+  assert _named_held("initialize the chart", known) == set()
 
 
 @pytest.mark.unit

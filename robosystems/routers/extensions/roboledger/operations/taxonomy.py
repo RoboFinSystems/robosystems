@@ -249,8 +249,7 @@ create_mapping_association_op = _registrar.register(
     summary="Create Mapping Association",
     description=(
       "Link a chart-of-accounts element to a US GAAP reporting concept. "
-      "One mapping edge per call; for bulk AI-assisted mapping, which runs "
-      "in the background, use the `auto-map-elements` operation (REST). "
+      "One mapping edge per call. "
       "Duplicate (from, to, type) tuples return 409. "
       "The target must be a leaf concept: a subtotal the statement sums from "
       "its children is refused (422). "
