@@ -67,6 +67,7 @@ from robosystems.operations.information_block.units import (
   InvalidUnit,
   combine_units,
   default_unit,
+  require_admitted,
   validated_unit,
 )
 from robosystems.operations.roboledger.entity_scope import resolve_entity_id
@@ -186,11 +187,18 @@ def _computed_unit(target: Element, derived: str | None) -> str:
   """A computed metric's unit: what its operands make it. A rule built from
   constants alone has no unit to derive and takes the concept's default, and
   a count of days is a pure number its concept names (receivables over
-  revenue, times 365)."""
+  revenue, times 365).
+
+  Raises :class:`InvalidUnit` when a typed concept does not admit the unit
+  its operands make: a ratio that works out to an amount is a wrong rule,
+  not a ratio in dollars. An untyped concept takes what its operands make.
+  """
   if derived is None:
     return default_unit(target)
   if derived == PURE and target.item_type == "days":
     return default_unit(target)
+  if target.item_type is not None:
+    require_admitted(derived, target)
   return derived
 
 
@@ -509,7 +517,7 @@ def cmd_compute_metrics(
     try:
       unit = _computed_unit(target, derive_unit(parsed, units, combine_units))
     except InvalidUnit as exc:
-      _skip(f"operand units do not combine: {exc}")
+      _skip(f"the rule's operands do not make a unit this metric can carry: {exc}")
       continue
     period_type = target.period_type or "instant"
     fact_period_start = None
@@ -747,10 +755,10 @@ def cmd_assert_metrics(
   unit_by_observation: dict[str, str] = {}
   if any(obs.unit is not None for obs, _ in resolved):
     from robosystems.operations.taxonomy_block.validators import (
-      _load_library_prefixes,
+      load_library_prefixes,
     )
 
-    reserved = frozenset(_load_library_prefixes(session))
+    reserved = frozenset(load_library_prefixes(session))
     bad_units: list[str] = []
     for obs, element in resolved:
       if obs.unit is None:

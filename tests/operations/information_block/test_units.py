@@ -94,6 +94,8 @@ def test_the_default_unit_follows_the_item_type(item_type, monetary, expected):
     ("decimal", "USD/rsx:Signup", "USD/rsx:Signup"),
     ("integer", "utr:sqft", "utr:sqft"),
     (None, "rsx:Visit", "rsx:Visit"),
+    ("days", "days", "days"),
+    ("days", "rsx:BusinessDay", "rsx:BusinessDay"),
   ],
 )
 def test_a_unit_the_item_type_admits_is_returned_in_stored_form(
@@ -119,6 +121,8 @@ def test_a_unit_the_item_type_admits_is_returned_in_stored_form(
     ("integer", "rsx:Star per day"),
     ("integer", "a/b/c"),
     ("integer", ""),
+    ("days", "pure"),
+    ("days", "USD"),
   ],
 )
 def test_a_unit_the_item_type_does_not_admit_is_refused(item_type, unit):

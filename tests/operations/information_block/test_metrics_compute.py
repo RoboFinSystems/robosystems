@@ -1242,8 +1242,79 @@ class TestDerivedUnits:
     assert facts == []
     (skip,) = response.skipped
     assert skip.element_qname == "rs-metric:WorkingCapital"
-    assert "operand units do not combine" in skip.reason
+    assert "do not make a unit this metric can carry" in skip.reason
     assert "USD" in skip.reason and "EUR" in skip.reason
+
+  def test_a_typed_metric_whose_rule_makes_another_kind_of_unit_is_skipped(
+    self,
+  ) -> None:
+    """A ratio that works out to an amount is a wrong rule; storing it would
+    put a currency on a concept that takes none."""
+    target = _element("el_bad", "rsx:Leverage", "Leverage", item_type="ratio")
+    rule = _rule(
+      "rule_bad",
+      "el_bad",
+      "$Leverage = ($AssetsCurrent - $LiabilitiesCurrent)",
+      [
+        ("Leverage", "rsx:Leverage"),
+        ("AssetsCurrent", "rs-gaap:AssetsCurrent"),
+        ("LiabilitiesCurrent", "rs-gaap:LiabilitiesCurrent"),
+      ],
+    )
+    response, facts = self._run(
+      target,
+      rule,
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(EL_LC),
+        _first((40.0, None)),
+      ],
+    )
+    assert response.computed == [] and facts == []
+    (skip,) = response.skipped
+    assert "rsx:Leverage is ratio, which does not take the unit 'USD'" in skip.reason
+
+  def test_a_monetary_metric_made_of_pure_numbers_is_skipped(self) -> None:
+    target = _element(
+      "el_m", "rsx:Amount", "Amount", monetary=True, item_type="monetary"
+    )
+    rule = _rule(
+      "rule_m",
+      "el_m",
+      "$Amount = ($AssetsCurrent / $LiabilitiesCurrent)",
+      [
+        ("Amount", "rsx:Amount"),
+        ("AssetsCurrent", "rs-gaap:AssetsCurrent"),
+        ("LiabilitiesCurrent", "rs-gaap:LiabilitiesCurrent"),
+      ],
+    )
+    response, _ = self._run(
+      target,
+      rule,
+      [
+        _scalar_one(EL_AC),
+        _first((100.0, None)),
+        _scalar_one(EL_LC),
+        _first((40.0, None)),
+      ],
+    )
+    (skip,) = response.skipped
+    assert "does not take the unit 'pure'" in skip.reason
+
+  def test_a_number_over_an_amount_is_skipped_with_what_happened(self) -> None:
+    target = _element("el_inv", "rsx:Inverse", "Inverse")
+    rule = _rule(
+      "rule_inv",
+      "el_inv",
+      "$Inverse = (1 / $AssetsCurrent)",
+      [("Inverse", "rsx:Inverse"), ("AssetsCurrent", "rs-gaap:AssetsCurrent")],
+    )
+    response, _ = self._run(target, rule, [_scalar_one(EL_AC), _first((100.0, None))])
+    (skip,) = response.skipped
+    assert "a plain number divided by an amount in USD has no single unit" in (
+      skip.reason
+    )
 
   def test_a_literal_scales_a_metric_without_changing_its_unit(self) -> None:
     target = _element("el_half", "rsx:HalfAssets", "Half of Current Assets")

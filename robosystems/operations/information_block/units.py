@@ -131,6 +131,14 @@ def validated_unit(
         f"{prefix!r}; define a measure under your own extension prefix"
       )
 
+  require_admitted(stored, element)
+  return stored
+
+
+def require_admitted(stored: str, element: Element) -> None:
+  """Raise :class:`InvalidUnit` unless the concept's ``item_type`` admits a
+  unit in stored form."""
+  qname, unit = element.qname or element.name, stored
   item_type = element.item_type
   if item_type is None:
     item_type = "monetary" if element.is_monetary else None
@@ -140,7 +148,7 @@ def validated_unit(
     # A divided unit is a rate (an amount per share, a cost per signup); only
     # a concept that is not pinned to one measure can carry it.
     if item_type in _COUNT_ITEM_TYPES or item_type is None:
-      return stored
+      return
     raise InvalidUnit(
       f"{qname} is {item_type}, which does not take a divided unit ({unit!r})"
     )
@@ -161,7 +169,6 @@ def validated_unit(
     raise InvalidUnit(
       f"{qname} is {item_type or 'untyped'}, which does not take the unit {unit!r}"
     )
-  return stored
 
 
 def _divide(over: str, under: str) -> str:
@@ -169,7 +176,11 @@ def _divide(over: str, under: str) -> str:
     return PURE
   if under == PURE:
     return over
-  if "/" in over or "/" in under or over == PURE:
+  if over == PURE:
+    raise InvalidUnit(
+      f"a plain number divided by an amount in {under} has no single unit"
+    )
+  if "/" in over or "/" in under:
     raise InvalidUnit(f"cannot express {over} per {under} as one divided unit")
   return f"{over}/{under}"
 

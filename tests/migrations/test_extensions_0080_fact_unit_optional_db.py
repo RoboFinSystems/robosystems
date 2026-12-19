@@ -87,7 +87,8 @@ def _fact(conn, schema, fact_id, *, numeric: bool, unit: str | None):
 
 
 def _units(conn, schema) -> dict[str, str | None]:
-  return dict(conn.execute(text(f'SELECT id, unit FROM "{schema}".facts')))
+  rows = conn.execute(text(f'SELECT id, unit FROM "{schema}".facts')).all()
+  return {row.id: row.unit for row in rows}
 
 
 def test_text_facts_lose_their_unit_and_numeric_facts_keep_theirs(tenant):

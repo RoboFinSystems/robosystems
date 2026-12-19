@@ -398,7 +398,7 @@ class TestObservationUnits:
     with (
       patch.object(metrics_mod, "create_fact_set", return_value=fact_set),
       patch(
-        "robosystems.operations.taxonomy_block.validators._load_library_prefixes",
+        "robosystems.operations.taxonomy_block.validators.load_library_prefixes",
         return_value={"rs-gaap", "rs-metric"},
       ),
     ):

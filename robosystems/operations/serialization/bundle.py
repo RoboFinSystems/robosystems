@@ -1218,7 +1218,9 @@ def _mint_units(facts: list[Any]) -> tuple[list[BundleUnit], dict[str, str]]:
   for f in facts:
     if getattr(f, "fact_type", "Numeric") == "Nonnumeric":
       continue
-    raw_unit = str(f.unit or "USD")
+    if not f.unit:
+      raise ValueError(f"numeric fact {f.id} has no unit")
+    raw_unit = str(f.unit)
     measure = unit_measure(raw_unit)
     if measure not in seen:
       unit_id = f"u_{raw_unit}" if is_currency(raw_unit) else f"u_{len(units) + 1}"
