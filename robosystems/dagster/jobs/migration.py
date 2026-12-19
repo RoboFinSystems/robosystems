@@ -3,6 +3,9 @@
 Export (pre-deploy), import (post-deploy), cleanup (post-verify). Instances run
 in parallel, each on its own local databases; shared replicas re-attach from S3
 and are skipped.
+
+Also the semantic-memory sync, which reads every writer's LanceDB memory
+tables and copies them into the platform database.
 """
 
 import asyncio
@@ -38,6 +41,14 @@ class MigrationCleanupConfig(Config):
 
   skip_instances: list[str] = []
   include_shared_master: bool = False
+
+
+class SemanticMemorySyncConfig(Config):
+  """Configuration for the semantic-memory sync job."""
+
+  skip_instances: list[str] = []
+  graph_ids: list[str] = []
+  dry_run: bool = False
 
 
 def _get_writer_instances(
@@ -457,3 +468,148 @@ def ladybug_migration_cleanup_job():
   only reaches instances that still had a pending migration.
   """
   cleanup_all_instances()
+
+
+MEMORY_EXPORT_PAGE = 500
+
+
+async def _read_instance_memory(
+  instance_id: str, ip: str, graph_ids: list[str], counts_only: bool
+) -> dict[str, Any]:
+  """List one instance's graphs with memory; unless counts_only, read every
+  row of each (vectors included)."""
+  client = await _get_client(ip)
+  graphs = []
+  for listed in await client.migration_memory_graphs():
+    graph_id = listed["graph_id"]
+    if graph_ids and graph_id not in graph_ids:
+      continue
+    graph: dict[str, Any] = {"graph_id": graph_id, "lancedb_rows": listed["rows"]}
+    if not counts_only:
+      rows: list[dict[str, Any]] = []
+      while True:
+        page = await client.migration_memory_rows(
+          graph_id, offset=len(rows), limit=MEMORY_EXPORT_PAGE
+        )
+        rows.extend(page["rows"])
+        if not page["rows"] or len(rows) >= page["total"]:
+          break
+      graph["rows"] = rows
+    graphs.append(graph)
+  return {"instance_id": instance_id, "status": "success", "graphs": graphs}
+
+
+@op
+def sync_semantic_memory(
+  context: OpExecutionContext, config: SemanticMemorySyncConfig
+) -> dict:
+  """Copy every writer's LanceDB memory rows into ``semantic_memories``.
+
+  A full sync per graph: upsert on id, delete what LanceDB no longer has,
+  compare counts. Idempotent. LanceDB is only read. Fails when an instance
+  cannot be read or a graph's counts differ afterwards; a dry run reports
+  counts and writes nothing.
+  """
+  from robosystems.database import session as db_session_factory
+  from robosystems.operations.memory.migration import (
+    DIFFERS,
+    MISMATCH,
+    GraphMemorySync,
+    compare_graph_memories,
+    postgres_counts,
+    sync_graph_memories,
+  )
+
+  instances = _get_writer_instances(context)
+  active = [
+    inst
+    for inst in instances
+    if inst.get("instance_id", "unknown") not in config.skip_instances
+  ]
+  skipped = len(instances) - len(active)
+  instance_ids = [inst.get("instance_id", "unknown") for inst in active]
+  coros = [
+    _read_instance_memory(
+      inst.get("instance_id", "unknown"),
+      inst.get("private_ip", "localhost"),
+      config.graph_ids,
+      config.dry_run,
+    )
+    for inst in active
+  ]
+  reads = asyncio.run(_run_parallel(coros, instance_ids)) if coros else []
+  failed_instances = [r for r in reads if r["status"] == "failed"]
+  for r in failed_instances:
+    context.log.error(f"  {r['instance_id']}: {r.get('error', 'unknown error')}")
+
+  graphs: list[GraphMemorySync] = []
+  db = db_session_factory()
+  try:
+    for read in reads:
+      for graph in read.get("graphs", []):
+        if config.dry_run:
+          result = compare_graph_memories(db, graph["graph_id"], graph["lancedb_rows"])
+        else:
+          result = sync_graph_memories(db, graph["graph_id"], graph["rows"])
+        graphs.append(result)
+
+    # Rows in Postgres for a graph no writer lists: only a whole-fleet read
+    # can say so.
+    if not config.graph_ids and not skipped and not failed_instances:
+      seen = {g.graph_id for g in graphs}
+      for graph_id, count in sorted(postgres_counts(db).items()):
+        if graph_id not in seen:
+          graphs.append(
+            GraphMemorySync(
+              graph_id=graph_id,
+              lancedb_rows=0,
+              postgres_rows=count,
+              status=DIFFERS if config.dry_run else MISMATCH,
+              detail="rows in Postgres, no memory table on any writer",
+            )
+          )
+  finally:
+    db_session_factory.remove()
+
+  label = "semantic-memory dry run" if config.dry_run else "semantic-memory sync"
+  for g in graphs:
+    context.log.info(
+      f"{label}: {g.graph_id} lancedb={g.lancedb_rows} postgres={g.postgres_rows} "
+      f"copied={g.copied} deleted={g.deleted} {g.status}"
+      + (f" ({g.detail})" if g.detail else "")
+    )
+  mismatched = [g.graph_id for g in graphs if g.status == MISMATCH]
+  context.log.info(
+    f"{label}: {len(graphs)} graph(s), "
+    f"{sum(g.lancedb_rows for g in graphs)} row(s) in LanceDB, "
+    f"{len(mismatched)} mismatched, {len(failed_instances)} instance(s) unread, "
+    f"{skipped} skipped"
+  )
+
+  if failed_instances:
+    errors = [r.get("error", "unknown error") for r in failed_instances]
+    raise RuntimeError(
+      f"Memory read failed on {len(failed_instances)} instance(s): {'; '.join(errors)}"
+    )
+  if mismatched:
+    raise RuntimeError(f"Counts differ after the sync for: {', '.join(mismatched)}")
+
+  return {
+    "dry_run": config.dry_run,
+    "graphs": [g.as_dict() for g in graphs],
+    "summary": {
+      "graphs": len(graphs),
+      "instances_read": len(reads),
+      "instances_skipped": skipped,
+    },
+  }
+
+
+@job(tags={"dagster/priority": "1"})
+def semantic_memory_migration_job():
+  """Sync semantic memory from each writer's LanceDB into the platform database.
+
+  LanceDB stays the live store; run as often as wanted. The last run before
+  the release that reads Postgres is made with memory paused.
+  """
+  sync_semantic_memory()

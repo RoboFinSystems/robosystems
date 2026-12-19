@@ -210,7 +210,8 @@ jobs:
       CAPTCHA_ENABLED: "false"
     services:
       postgres:
-        image: postgres:14
+        # The image compose.yaml runs: Postgres 16 with pgvector (semantic_memories).
+        image: pgvector/pgvector:0.8.7-pg16-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres

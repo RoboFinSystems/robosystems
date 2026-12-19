@@ -1794,3 +1794,24 @@ class GraphClient(BaseGraphClient):
     """
     response = await self._request("POST", "/migration/cleanup")
     return response.json()
+
+  async def migration_memory_graphs(self) -> list[dict[str, Any]]:
+    """The graphs on this instance with a LanceDB memory table, each with its
+    row count (``graph_id``, ``rows``)."""
+    response = await self._request("GET", "/migration/memory")
+    return response.json().get("graphs", [])
+
+  async def migration_memory_rows(
+    self, graph_id: str, offset: int = 0, limit: int = 500, timeout: float = 60.0
+  ) -> dict[str, Any]:
+    """One page of a graph's memory rows, raw vectors included, ordered by id.
+
+    Returns ``rows`` and ``total`` (the table's row count).
+    """
+    response = await self._request(
+      "GET",
+      f"/migration/memory/{quote(graph_id, safe='')}",
+      params={"offset": offset, "limit": limit},
+      timeout=timeout,
+    )
+    return response.json()

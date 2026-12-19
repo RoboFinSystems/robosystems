@@ -108,6 +108,8 @@ def test_db():
   with engine.begin() as conn:
     conn.execute(text("DROP SCHEMA public CASCADE"))
     conn.execute(text("CREATE SCHEMA public"))
+    # Dropped with the schema it was installed in; semantic_memories needs it.
+    conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
   Base.metadata.create_all(bind=engine)
 
   TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

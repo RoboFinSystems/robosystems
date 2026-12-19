@@ -238,6 +238,46 @@ class LanceMemoryStore:
     query = query.limit(limit).offset(offset)
     return {"results": self._normalize(query.to_list()), "total": total}
 
+  # ---------------------------------------------------------------------------
+  # Export (the move to Postgres): the only reads that return the raw vector
+  # ---------------------------------------------------------------------------
+
+  def graphs_with_memory(self) -> list[dict]:
+    """Every graph on this instance with a memory table, and its row count.
+
+    A graph whose memories were all forgotten keeps its table, so it is listed
+    with zero rows: the sync has rows to delete for it.
+    """
+    found = []
+    for child in sorted(self.base_path.iterdir()):
+      if not child.is_dir() or not (child / self.MEMORY_TABLE).is_dir():
+        continue
+      try:
+        _, table = self._connect(child.name, create=False)
+      except Exception as e:
+        # Not a graph directory (a name the path validator refuses).
+        logger.warning(f"Skipping {child.name} in the memory listing: {e}")
+        continue
+      if table is not None:
+        found.append({"graph_id": child.name, "rows": table.count_rows()})
+    return found
+
+  def export_rows(self, graph_id: str, limit: int = 500, offset: int = 0) -> dict:
+    """One page of a graph's rows, vector included, ordered by id.
+
+    The order is by id, not by position, so pages stay aligned while the
+    store is still being written to.
+    """
+    _, table = self._connect(graph_id, create=False)
+    if table is None:
+      return {"rows": [], "total": 0}
+    data = table.to_arrow().sort_by("id")
+    page = data.slice(offset, limit).to_pylist()
+    return {
+      "rows": [{col: row.get(col) for col in _ALL_COLUMNS} for row in page],
+      "total": data.num_rows,
+    }
+
   @staticmethod
   def _normalize(rows: list[dict]) -> list[dict]:
     """Strip the raw vector; surface cosine distance as 'distance' when present."""

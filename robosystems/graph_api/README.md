@@ -106,6 +106,7 @@ read-only replicas — staging is a writer-only concern.
 | GET | `/tasks/{task_id}/status` | Poll a task |
 | GET | `/tasks/{task_id}/monitor` | SSE progress stream |
 | POST | `/migration/{export,import,cleanup}` · GET `/migration/status` | Engine-version migration of on-disk databases |
+| GET | `/migration/memory` · GET `/migration/memory/{graph_id}` | Read-only export of semantic memory for the move to the platform database: the graphs on this instance with a memory table and their row counts, then one graph's rows with their stored vectors, paged in id order |
 
 ## Examples
 

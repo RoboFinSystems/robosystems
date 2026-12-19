@@ -80,6 +80,7 @@ The instance-monitoring schedules are auto-enabled in staging and production onl
 | `rebuild_documents_job` | Manual | Rebuild user graphs' uploaded documents into the search index from PostgreSQL — the recovery path after `search recreate-index` (a mapping change); one graph via `graph_id` run config, every graph when unset |
 | `shared_master_wake`, `shared_master_sleep`, `shared_replicas_refresh`, `shared_repository_refresh_replicas_job` | Schedule / sensor / manual | Shared repository master lifecycle and replica refresh |
 | `ladybug_migration_export_job`, `ladybug_migration_import_job`, `ladybug_migration_cleanup_job` | Manual | LadybugDB version migration: export pre-deploy, import post-deploy, delete rollback backups post-verify |
+| `semantic_memory_migration_job` | Manual | Copy every writer's LanceDB memory rows into `semantic_memories` (full sync per graph, counts compared; `dry_run` counts only). LanceDB stays the live store |
 | `extensions_materialize_job` | `stale_graph_materialization_sensor` | OLTP→OLAP materialization for a graph marked stale (extensions builds only) |
 | `extensions_promote_obligations_job` | `scheduled_obligation_promotion_sensor` | Period-boundary obligation promotion (extensions builds only) |
 

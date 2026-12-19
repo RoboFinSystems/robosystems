@@ -79,6 +79,7 @@ from robosystems.dagster.jobs.migration import (
   ladybug_migration_cleanup_job,
   ladybug_migration_export_job,
   ladybug_migration_import_job,
+  semantic_memory_migration_job,
 )
 from robosystems.dagster.jobs.notifications import (
   send_email_job,
@@ -256,6 +257,7 @@ all_jobs = [
   ladybug_migration_export_job,
   ladybug_migration_import_job,
   ladybug_migration_cleanup_job,
+  semantic_memory_migration_job,
   # Platform: Notifications
   send_email_job,
   # Platform: Search (manually triggered)

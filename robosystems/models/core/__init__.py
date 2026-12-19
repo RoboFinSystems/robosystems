@@ -4,6 +4,7 @@ All models backed by the platform PostgreSQL database, organized by domain:
 - billing/    — Stripe billing, subscriptions, invoices
 - connection/ — External data source connections and credentials
 - graph/      — Graph resources, backups, credits, files, schemas
+- memory/     — Semantic memory rows and their embeddings
 - org/        — Organizations, membership, limits
 - user/       — Users, API keys, tokens, shared repository access
 """
@@ -44,6 +45,7 @@ from .graph import (
   SourceFile,
   UsageEventType,
 )
+from .memory import SemanticMemory
 from .org import (
   InvitationStatus,
   Org,
@@ -116,6 +118,7 @@ __all__ = [
   "OrgUser",
   "RepositoryType",
   "ScimToken",
+  "SemanticMemory",
   "SourceFile",
   "SubscriptionStatus",
   "UsageEventType",
