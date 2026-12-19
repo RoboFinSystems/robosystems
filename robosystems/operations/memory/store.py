@@ -165,17 +165,6 @@ class PostgresMemoryStore:
         for m in memories
       ]
 
-  def delete_graph(self, graph_id: str, session: Session) -> int:
-    """Delete every memory of a graph inside the caller's transaction."""
-    return (
-      rowcount(
-        session.execute(
-          delete(SemanticMemory).where(SemanticMemory.graph_id == graph_id)
-        )
-      )
-      or 0
-    )
-
 
 def _filtered(statement, graph_id: str, memory_type: str | None, source: str | None):
   statement = statement.where(SemanticMemory.graph_id == graph_id)
