@@ -87,14 +87,14 @@ read-only replicas — staging is a writer-only concern.
 | DELETE | `/{table_name}` | Drop the staging table |
 | DELETE | `/{table_name}/files/{file_id}` | Drop one file's rows |
 
-### Vector and semantic memory
+### Vector index
 
 | Method | Path |
 | --- | --- |
 | GET / DELETE | `/databases/{graph_id}/tables/{table_name}/vector` |
-| POST | `/databases/{graph_id}/tables/{table_name}/vector/{build,search,export}` |
-| POST | `/databases/{graph_id}/semantic-memory/{rows,search,list}` |
-| GET / PATCH / DELETE | `/databases/{graph_id}/semantic-memory/rows/{memory_id}` |
+| POST | `/databases/{graph_id}/tables/{table_name}/vector/build` |
+
+The index is a LadybugDB HNSW index, searched in Cypher (`CALL QUERY_VECTOR_INDEX`) through `/query`. Semantic memory is not served here: it lives in the platform database.
 
 ### Memory, tasks, migration
 
