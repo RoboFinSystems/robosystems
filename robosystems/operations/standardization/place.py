@@ -1,12 +1,19 @@
 """Place a report's lines on a reporting style's rows with code alone.
 
-No model is asked. A line carrying a row's own name goes to that row; a line
-that is a kind of a row goes to it; any other line goes to the "other" row
-under the style total its own total in the report was placed on. The report's
-totals find the style's totals by name, so what was placed can be checked
-against what the filer reported: a line placed under a different total than
-the one the filer adds it into is a disagreement, and a line that fell to an
-"other" row is a line the style does not name.
+No model is asked. In order:
+
+- a line carrying a row's own name goes to that row, and a line carrying a
+  total's name is that total (computed by the style, never mapped into);
+- a line under a line of the report that already has a row is counted through
+  it, so it goes nowhere: a filer's own detail under inventory is inventory;
+- a line the framework anchors to a row, or that is a kind of a row, goes to it;
+- a subtotal of the report with no row of its own goes nowhere: its parts are
+  placed, each on its own;
+- any other line goes to the "other" row under the style total it belongs to:
+  the total the filer adds it into, or the one the framework anchors it to.
+
+The report's totals find the style's by name, so what was placed is checked
+against what the filer reported (``rollup``).
 """
 
 from __future__ import annotations
@@ -18,21 +25,31 @@ from robosystems.operations.standardization.styles import Style
 from robosystems.operations.standardization.types import ReportLine
 
 NAME = "name"  # the row's own name
-TOTAL = "total"  # a total's own name: computed by the style, not mapped into
-KIND = "kind of"  # reached through the elements it is a kind of
-OTHER = "other"  # the other row under the total its own total was placed on
+TOTAL = "total"  # a total's own name
+COUNTED = "counted in its parent"  # under a line of the report that has a row
+PINNED = "pinned"  # anchored to the row, or a kind of it
+OTHER = "other"  # the other row under the total it belongs to
+SUBTOTAL = "subtotal of the report"  # no row of its own; its parts are placed
 UNPLACED = "unplaced"
 
-# The row that takes what a total's named rows do not. Belongs in the framework
-# once the styles carry it; kept here until then.
+# The row that takes what a total's named rows do not. A draft: it belongs in
+# the framework once the styles carry it, and each entry is a judgement.
 OTHER_ROW: dict[str, str] = {
   "rs-gaap:AssetsCurrent": "rs-gaap:OtherAssetsCurrent",
   "rs-gaap:AssetsNoncurrent": "rs-gaap:OtherAssetsNoncurrent",
+  # A balance sheet with no total for what is not current adds those lines
+  # straight into the statement's total.
+  "rs-gaap:Assets": "rs-gaap:OtherAssetsNoncurrent",
   "rs-gaap:LiabilitiesCurrent": "rs-gaap:OtherLiabilitiesCurrent",
   "rs-gaap:LiabilitiesNoncurrent": "rs-gaap:OtherLiabilitiesNoncurrent",
+  "rs-gaap:Liabilities": "rs-gaap:OtherLiabilitiesNoncurrent",
   "rs-gaap:CostOfRevenue": "rs-gaap:OtherCostOfOperatingRevenue",
   "rs-gaap:OperatingExpenses": "rs-gaap:OtherCostAndExpenseOperating",
+  "rs-gaap:OperatingIncomeLoss": "rs-gaap:OtherCostAndExpenseOperating",
   "rs-gaap:NonoperatingIncomeExpense": "rs-gaap:OtherNonoperatingIncomeExpense",
+  "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest": (
+    "rs-gaap:OtherNonoperatingIncomeExpense"
+  ),
   "rs-gaap:NetCashProvidedByUsedInOperatingActivities": (
     "rs-gaap:OtherNoncashIncomeExpense"
   ),
@@ -56,20 +73,26 @@ class Placement:
   # False where the row is not under that total in the style.
   agrees: bool = True
 
+  @property
+  def carries_value(self) -> bool:
+    """Whether the line's value lands on its row."""
+    return self.row is not None and self.how in (NAME, PINNED, OTHER)
 
-def _totals_above(style: Style, statement: str) -> dict[str, set[str]]:
-  """row -> every total of the style it adds into, on one statement."""
-  parent: dict[str, str] = {}
+
+def totals_above(style: Style, statement: str) -> dict[str, dict[str, float]]:
+  """row -> each style total it adds into, with the weight it carries there."""
+  parent: dict[str, tuple[str, float]] = {}
   for total, terms in style.totals.get(statement, {}).items():
-    for term, _ in terms:
-      parent.setdefault(term, total)
-  out: dict[str, set[str]] = {}
+    for term, weight in terms:
+      parent.setdefault(term, (total, weight))
+  out: dict[str, dict[str, float]] = {}
   for row in style.rows.get(statement, ()):
-    above: set[str] = set()
-    at = row
-    while at in parent and parent[at] not in above:
-      at = parent[at]
-      above.add(at)
+    above: dict[str, float] = {}
+    at, carried = row, 1.0
+    while at in parent and parent[at][0] not in above:
+      at, weight = parent[at]
+      carried *= weight
+      above[at] = carried
     out[row] = above
   return out
 
@@ -80,44 +103,51 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
   if len(statements) != 1:
     raise ValueError(f"one statement at a time, got {sorted(statements) or 'none'}")
   statement = statements.pop()
-  above = _totals_above(style, statement)
+  above = totals_above(style, statement)
   by_name = {line.name: line for line in lines}
   named = {line.name: style.row_for(line.name, statement) for line in lines}
 
-  def reported_total(name: str) -> str | None:
-    """The nearest of the line's totals in the report that is a style total
-    with a row for what is left over."""
+  def is_total(row: str) -> bool:
+    return style.is_total(row, statement)
+
+  def in_report(name: str) -> tuple[str | None, str | None]:
+    """Walking up the line's totals in the report: the row of the first that
+    is a line with a row of its own, or else the first style total."""
     seen: set[str] = set()
     at = by_name[name].calc_parent
     while at in by_name and at not in seen:
       seen.add(at)
       found = named[at]
-      if found and found[1] and style.is_total(found[0], statement):
-        return found[0]
+      if found and found[1]:
+        return (None, found[0]) if is_total(found[0]) else (found[0], None)
       at = by_name[at].calc_parent
-    return None
+    return None, None
 
+  def other_under(total: str | None) -> str | None:
+    return OTHER_ROW.get(total) if total and OTHER_ROW.get(total) in above else None
+
+  has_parts = {line.calc_parent for line in lines if line.calc_parent in by_name}
   out: dict[str, Placement] = {}
   for line in lines:
     found = named[line.name]
-    under = reported_total(line.name)
-    if found and found[1] and style.is_total(found[0], statement):
-      row, how = found[0], TOTAL
-    elif found and found[1]:
-      row, how = found[0], NAME
-    elif found and not style.is_total(found[0], statement):
-      row, how = found[0], KIND
-    else:
-      # The nearest total above with an "other" row, in the style's own tree.
-      row, how = None, UNPLACED
-      at = under
-      while at:
-        if at in OTHER_ROW and OTHER_ROW[at] in above:
-          row, how = OTHER_ROW[at], OTHER
-          break
-        at = next(iter(sorted(above.get(at, set()) & set(OTHER_ROW))), None)
+    counted_in, under = in_report(line.name)
     agrees = True
-    if row and under and how in (NAME, KIND, TOTAL):
-      agrees = row == under or under in above.get(row, set())
+    if found and found[1]:
+      row, how = found[0], TOTAL if is_total(found[0]) else NAME
+      if under and row != under:
+        agrees = under in above.get(row, {})
+    elif counted_in:
+      row, how = counted_in, COUNTED
+    elif line.name in has_parts:
+      row, how = None, SUBTOTAL
+    elif found and not is_total(found[0]):
+      row, how = found[0], PINNED
+      if under:
+        agrees = under in above.get(row, {})
+    else:
+      # The filer's own total first: where the filer put the line is a fact
+      # about this report, and the framework's anchor is a default.
+      row = other_under(under) or other_under(found[0] if found else None)
+      how = OTHER if row else UNPLACED
     out[line.name] = Placement(line.name, row, how, under, agrees)
   return out

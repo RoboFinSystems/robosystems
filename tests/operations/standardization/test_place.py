@@ -60,3 +60,94 @@ def test_a_row_under_a_different_total_than_the_filers_is_a_disagreement():
 def test_one_statement_at_a_time():
   with pytest.raises(ValueError, match="one statement"):
     placed(line("us-gaap:Goodwill"), line("us-gaap:Revenues", statement="income"))
+
+
+def test_a_line_under_a_placed_line_is_counted_through_it():
+  out = placed(
+    line("us-gaap:InventoryNet"),
+    line("exf:InventoryAtDepots", "us-gaap:InventoryNet"),
+  )
+  detail = out["exf:InventoryAtDepots"]
+  assert (detail.row, detail.how) == ("rs-gaap:InventoryNet", "counted in its parent")
+  assert not detail.carries_value
+
+
+def test_a_subtotal_of_the_report_with_no_row_is_not_placed_beside_its_parts():
+  out = placed(
+    line("us-gaap:AssetsCurrent"),
+    line("exf:LiquidAssets", "us-gaap:AssetsCurrent"),
+    line("exf:Deposits", "exf:LiquidAssets"),
+  )
+  assert out["exf:LiquidAssets"].how == "subtotal of the report"
+  assert out["exf:Deposits"].row == "rs-gaap:OtherAssetsCurrent"
+
+
+def test_a_line_the_framework_anchors_is_pinned_to_its_row():
+  style = load_style()
+  (statement, element), anchor = next(
+    (key, row)
+    for key, row in style.anchors.items()
+    if row in style.rows[key[0]] and not style.is_total(row, key[0])
+  )
+  out = place(
+    [line(element.replace("rs-gaap:", "us-gaap:"), statement=statement)], style
+  )
+  (only,) = out.values()
+  assert (only.row, only.how) == (anchor, "pinned")
+
+
+def value_line(name: str, value: float, parent: str | None = None, weight: float = 1.0):
+  return ReportLine(
+    name=name,
+    label=name,
+    statement="balance",
+    value=value,
+    calc_parent=parent,
+    calc_weight=weight,
+  )
+
+
+def rolled(*lines: ReportLine):
+  from robosystems.operations.standardization.rollup import rollup
+
+  style = load_style()
+  return rollup(list(lines), place(list(lines), style), style)
+
+
+def test_a_reported_total_is_recomputed_from_the_placed_rows():
+  out = rolled(
+    value_line("us-gaap:AssetsCurrent", 9_000_000.0),
+    value_line("us-gaap:InventoryNet", 4_000_000.0, "us-gaap:AssetsCurrent"),
+    value_line("exf:PrepaidsAndSundry", 5_000_000.0, "us-gaap:AssetsCurrent"),
+  )
+  assert out.values == {
+    "rs-gaap:InventoryNet": 4_000_000.0,
+    "rs-gaap:OtherAssetsCurrent": 5_000_000.0,
+  }
+  (check,) = out.checks
+  assert check.total == "rs-gaap:AssetsCurrent" and check.ok
+
+
+def test_a_line_left_unplaced_shows_as_a_difference_on_its_total():
+  out = rolled(
+    value_line("us-gaap:StockholdersEquity", 9_000_000.0),
+    value_line("us-gaap:CommonStockValue", 4_000_000.0, "us-gaap:StockholdersEquity"),
+    value_line("exf:OtherReserves", 5_000_000.0, "us-gaap:StockholdersEquity"),
+  )
+  (check,) = out.checks
+  assert not check.ok and check.computed == 4_000_000.0
+
+
+def test_a_line_the_filer_subtracts_changes_sign_on_a_row_the_style_adds():
+  out = rolled(
+    value_line("us-gaap:AssetsCurrent", 3_000_000.0),
+    value_line("us-gaap:InventoryNet", 4_000_000.0, "us-gaap:AssetsCurrent"),
+    value_line("exf:Reserve", 1_000_000.0, "us-gaap:AssetsCurrent", -1.0),
+  )
+  assert out.values["rs-gaap:OtherAssetsCurrent"] == -1_000_000.0
+  assert out.checks[0].ok
+
+
+def test_a_total_reported_with_nothing_under_it_is_given():
+  out = rolled(value_line("us-gaap:AssetsCurrent", 9_000_000.0))
+  assert out.values == {"rs-gaap:AssetsCurrent": 9_000_000.0} and out.checks == ()

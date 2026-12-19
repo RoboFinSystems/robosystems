@@ -51,6 +51,9 @@ class Style:
   )
   # element -> the more general elements it is a kind of
   kinds_of: dict[str, tuple[str, ...]] = field(default_factory=dict)
+  # (statement, element) -> its anchor: the nearest row, or a section total,
+  # for an element no style presents
+  anchors: dict[tuple[str, str], str] = field(default_factory=dict)
 
   def statement_of(self, row: str) -> str | None:
     for statement, rows in self.rows.items():
@@ -64,13 +67,23 @@ class Style:
   def row_for(self, name: str, statement: str) -> tuple[str, bool] | None:
     """The style row that holds an element by name alone, and whether the name
     is that row's own. For a report whose lines carry standard element names
-    (``us-gaap:Goodwill``): the same local name in rs-gaap, then up through the
-    elements it is a kind of to the nearest row of the statement. None where
-    rs-gaap has no such element or nothing above it is a row."""
+    (``us-gaap:Goodwill``): the same local name in rs-gaap; then the row the
+    framework anchors it to on this statement; then up through the elements it
+    is a kind of to the nearest row. None where rs-gaap has no such element or
+    nothing above it is a row."""
     rows = set(self.rows.get(statement, ()))
     start = f"rs-gaap:{name.rsplit(':', 1)[-1]}"
     if start in rows:
       return start, True
+    seen = {start}
+    at = start
+    while (statement, at) in self.anchors:
+      at = self.anchors[(statement, at)]
+      if at in rows:
+        return at, False
+      if at in seen:
+        break
+      seen.add(at)
     seen = {start}
     level = [start]
     while level:
@@ -109,6 +122,13 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
   kinds: dict[str, list[str]] = defaultdict(list)
   for arc in _package("rs-gaap-type-subtype", root).associations:
     kinds[arc.to_qname].append(arc.from_qname)
+
+  anchors: dict[tuple[str, str], str] = {}
+  placed_in = {calc: statement for statement, calc in _STATEMENTS.values()}
+  for arc in _package("rs-gaap-placements", root).associations:
+    statement = placed_in.get((arc.role or "").rsplit("/", 1)[-1])
+    if statement:
+      anchors[(statement, arc.to_qname)] = arc.from_qname
 
   rows: dict[str, tuple[str, ...]] = {}
   totals: dict[str, dict[str, tuple[tuple[str, float], ...]]] = {}
@@ -188,6 +208,7 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     rows=rows,
     totals=totals,
     kinds_of={k: tuple(v) for k, v in kinds.items()},
+    anchors=anchors,
   )
 
 
