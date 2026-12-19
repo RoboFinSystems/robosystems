@@ -243,14 +243,31 @@ class TestExport:
     store.add_rows(GRAPH, rows)
     ids = sorted(r["id"] for r in rows)
 
-    first = store.export_rows(GRAPH, limit=2, offset=0)
-    second = store.export_rows(GRAPH, limit=2, offset=2)
-    last = store.export_rows(GRAPH, limit=2, offset=4)
+    first = store.export_rows(GRAPH, limit=2)
+    second = store.export_rows(GRAPH, limit=2, after=ids[1])
+    last = store.export_rows(GRAPH, limit=2, after=ids[3])
 
     assert [r["id"] for r in first["rows"]] == ids[:2]
     assert [r["id"] for r in second["rows"]] == ids[2:4]
     assert [r["id"] for r in last["rows"]] == ids[4:]
     assert first["total"] == second["total"] == last["total"] == 5
+
+  def test_a_memory_forgotten_between_pages_skips_no_other(self, store):
+    """Paging by position would shift here and never return the third row."""
+    rows = [_row(f"m{i}", _vec(1.0)) for i in range(4)]
+    store.add_rows(GRAPH, rows)
+    ids = sorted(r["id"] for r in rows)
+
+    first = store.export_rows(GRAPH, limit=2)
+    store.delete(GRAPH, ids[0])
+    second = store.export_rows(GRAPH, limit=2, after=first["rows"][-1]["id"])
+
+    assert [r["id"] for r in second["rows"]] == ids[2:]
+
+  def test_export_refuses_a_malformed_cursor(self, store):
+    store.add_rows(GRAPH, [_row("a", _vec(1.0))])
+    with pytest.raises(ValueError):
+      store.export_rows(GRAPH, after="mem_' OR 1=1")
 
   def test_export_of_an_absent_table_is_empty(self, store):
     assert store.export_rows(GRAPH) == {"rows": [], "total": 0}

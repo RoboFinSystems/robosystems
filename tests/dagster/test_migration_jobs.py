@@ -154,16 +154,17 @@ def _memory_row(memory_id: str) -> dict:
   return {"id": memory_id, "vector": vector, "text": memory_id}
 
 
-def _memory_client(graphs: dict[str, list[dict]], page: int = 2):
+def _memory_client(graphs: dict[str, list[dict]]):
   """A Graph API whose instance holds these graphs' memory rows."""
   client = MagicMock()
   client.migration_memory_graphs = AsyncMock(
     return_value=[{"graph_id": g, "rows": len(rows)} for g, rows in graphs.items()]
   )
 
-  async def rows(graph_id, offset=0, limit=page):
-    held = graphs[graph_id]
-    return {"rows": held[offset : offset + page], "total": len(held)}
+  async def rows(graph_id, after=None, limit=500):
+    held = sorted(graphs[graph_id], key=lambda r: r["id"])
+    later = [r for r in held if after is None or r["id"] > after]
+    return {"rows": later[:limit], "total": len(held)}
 
   client.migration_memory_rows = AsyncMock(side_effect=rows)
   return client
@@ -188,7 +189,10 @@ class TestReadInstanceMemory:
       "kgb": [],
     }
     client = _memory_client(held)
-    with patch(f"{MIGRATION}._get_client", new=AsyncMock(return_value=client)):
+    with (
+      patch(f"{MIGRATION}._get_client", new=AsyncMock(return_value=client)),
+      patch(f"{MIGRATION}.MEMORY_EXPORT_PAGE", 2),
+    ):
       result = await _read_instance_memory("i-1", "10.0.0.1", [], False)
 
     assert result["status"] == "success"
@@ -196,6 +200,31 @@ class TestReadInstanceMemory:
     assert result["graphs"][0]["rows"] == held["kga"]
     assert result["graphs"][1]["rows"] == []
     assert client.migration_memory_rows.await_count == 4
+
+  @pytest.mark.unit
+  async def test_a_memory_forgotten_between_pages_skips_no_other(self):
+    """The store is live while it is read. Paged by position, forgetting the
+    first row after page one would shift page two past a row that is still
+    there, and the sync would then delete it from Postgres."""
+    held = {"kga": [_memory_row(f"mem_{i:032x}") for i in range(4)]}
+    client = _memory_client(held)
+    paged = client.migration_memory_rows.side_effect
+
+    async def forget_after_first_page(graph_id, after=None, limit=2):
+      page = await paged(graph_id, after=after, limit=limit)
+      if after is None:
+        held["kga"] = held["kga"][1:]
+      return page
+
+    client.migration_memory_rows = AsyncMock(side_effect=forget_after_first_page)
+    with (
+      patch(f"{MIGRATION}._get_client", new=AsyncMock(return_value=client)),
+      patch(f"{MIGRATION}.MEMORY_EXPORT_PAGE", 2),
+    ):
+      result = await _read_instance_memory("i-1", "10.0.0.1", [], False)
+
+    read = {row["id"] for row in result["graphs"][0]["rows"]}
+    assert {row["id"] for row in held["kga"]} <= read
 
   @pytest.mark.unit
   async def test_a_subset_reads_only_its_graphs(self):
@@ -268,7 +297,7 @@ class TestSyncSemanticMemoryOp:
 
   def test_a_mismatch_fails_the_run(self, test_db, sample_graph):
     row = _memory_row("mem_" + "c" * 32)
-    client = _memory_client({sample_graph.graph_id: [row, dict(row)]}, page=5)
+    client = _memory_client({sample_graph.graph_id: [row, dict(row)]})
 
     with pytest.raises(RuntimeError, match="Counts differ after the sync"):
       self._run(test_db, client, graph_ids=[sample_graph.graph_id])

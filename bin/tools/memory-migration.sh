@@ -118,7 +118,13 @@ cmd_cutover() {
     ${COMPOSE} start ${WRITERS} >&2 || true
     die "the memory sync failed; see its log above. LanceDB is untouched and is still the live store."
   fi
-  counts || true
+  # An independent recount gates the one-way move. A graph LanceDB holds that
+  # has no account behind it is the one difference the copy leaves on purpose.
+  if ! counts; then
+    echo "↩️  Restarting ${WRITERS}" >&2
+    ${COMPOSE} start ${WRITERS} >&2 || true
+    die "the copy ran, but the graphs marked 'differs' above do not have the same number of memories on both sides. A graph that differs after a sync has no row in the platform database, so its memories cannot be reached and will not be carried across. Delete its directory under the LanceDB data folder if it is not wanted, then run the upgrade again."
+  fi
   echo "✅ Memory copied to the platform database. ${WRITERS} stay stopped until the upgrade starts them."
 }
 

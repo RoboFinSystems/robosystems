@@ -11,6 +11,7 @@ Memory ids are regex-checked before interpolation into predicates; recall/list
 
 from __future__ import annotations
 
+import bisect
 import logging
 import re
 import time
@@ -262,17 +263,25 @@ class LanceMemoryStore:
         found.append({"graph_id": child.name, "rows": table.count_rows()})
     return found
 
-  def export_rows(self, graph_id: str, limit: int = 500, offset: int = 0) -> dict:
-    """One page of a graph's rows, vector included, ordered by id.
+  def export_rows(
+    self, graph_id: str, limit: int = 500, after: str | None = None
+  ) -> dict:
+    """One page of a graph's rows, vector included: the rows whose id sorts
+    after ``after``, in id order.
 
-    The order is by id, not by position, so pages stay aligned while the
-    store is still being written to.
+    Paged by id, not by position, because the store is still being written
+    to: a memory forgotten or added between two pages can then never make a
+    read skip a row that is still there.
     """
+    if after is not None:
+      self._validate_id(after)
     _, table = self._connect(graph_id, create=False)
     if table is None:
       return {"rows": [], "total": 0}
     data = table.to_arrow().sort_by("id")
-    page = data.slice(offset, limit).to_pylist()
+    ids = data.column("id").to_pylist()
+    start = bisect.bisect_right(ids, after) if after is not None else 0
+    page = data.slice(start, limit).to_pylist()
     return {
       "rows": [{col: row.get(col) for col in _ALL_COLUMNS} for row in page],
       "total": data.num_rows,

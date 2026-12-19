@@ -1802,16 +1802,24 @@ class GraphClient(BaseGraphClient):
     return response.json().get("graphs", [])
 
   async def migration_memory_rows(
-    self, graph_id: str, offset: int = 0, limit: int = 500, timeout: float = 60.0
+    self,
+    graph_id: str,
+    after: str | None = None,
+    limit: int = 500,
+    timeout: float = 60.0,
   ) -> dict[str, Any]:
-    """One page of a graph's memory rows, raw vectors included, ordered by id.
+    """One page of a graph's memory rows, raw vectors included, in id order:
+    the rows whose id sorts after ``after``.
 
     Returns ``rows`` and ``total`` (the table's row count).
     """
+    params: dict[str, Any] = {"limit": limit}
+    if after is not None:
+      params["after"] = after
     response = await self._request(
       "GET",
       f"/migration/memory/{quote(graph_id, safe='')}",
-      params={"offset": offset, "limit": limit},
+      params=params,
       timeout=timeout,
     )
     return response.json()

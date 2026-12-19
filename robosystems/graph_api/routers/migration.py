@@ -145,16 +145,24 @@ async def list_memory_graphs() -> MemoryGraphsResponse:
 @router.get("/memory/{graph_id}")
 async def export_memory_rows(
   graph_id: str = Path(..., description="Graph whose memory rows to export"),
-  offset: int = Query(0, ge=0),
+  after: str | None = Query(
+    None, description="Return the rows whose id sorts after this one"
+  ),
   limit: int = Query(500, ge=1, le=2000),
 ) -> MemoryRowsResponse:
   """
   Export one page of a graph's semantic-memory rows, vectors included.
 
-  Ordered by id. Read-only: the store is left as it is. The vectors are
+  Paged by id: pass the last id of one page as ``after`` for the next.
+  Read-only: the store is left as it is. The vectors are
   returned so the copy keeps recall's ranking without re-embedding.
   """
-  result = await asyncio.to_thread(_memory_store().export_rows, graph_id, limit, offset)
+  try:
+    result = await asyncio.to_thread(
+      _memory_store().export_rows, graph_id, limit, after
+    )
+  except ValueError as e:
+    raise HTTPException(status_code=400, detail=str(e)) from e
   return MemoryRowsResponse(
-    graph_id=graph_id, total=result["total"], offset=offset, rows=result["rows"]
+    graph_id=graph_id, total=result["total"], rows=result["rows"]
   )

@@ -486,14 +486,19 @@ async def _read_instance_memory(
       continue
     graph: dict[str, Any] = {"graph_id": graph_id, "lancedb_rows": listed["rows"]}
     if not counts_only:
+      # Paged by id: the store is live, and a memory forgotten or added
+      # between two pages must not make the read skip a row that is still
+      # there, since the sync deletes from Postgres whatever it was not given.
       rows: list[dict[str, Any]] = []
+      after: str | None = None
       while True:
         page = await client.migration_memory_rows(
-          graph_id, offset=len(rows), limit=MEMORY_EXPORT_PAGE
+          graph_id, after=after, limit=MEMORY_EXPORT_PAGE
         )
         rows.extend(page["rows"])
-        if not page["rows"] or len(rows) >= page["total"]:
+        if len(page["rows"]) < MEMORY_EXPORT_PAGE:
           break
+        after = page["rows"][-1]["id"]
       graph["rows"] = rows
     graphs.append(graph)
   return {"instance_id": instance_id, "status": "success", "graphs": graphs}

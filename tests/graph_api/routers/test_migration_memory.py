@@ -64,9 +64,16 @@ class TestMemoryExportRoutes:
 
     assert body["graph_id"] == GRAPH
     assert body["total"] == 3
-    assert body["offset"] == 0
-    assert [r["id"] for r in body["rows"]] == sorted(r["id"] for r in rows)[:2]
+    ids = sorted(r["id"] for r in rows)
+    assert [r["id"] for r in body["rows"]] == ids[:2]
     assert len(body["rows"][0]["vector"]) == 384
+
+    rest = client.get(f"/migration/memory/{GRAPH}?limit=2&after={ids[1]}").json()
+    assert [r["id"] for r in rest["rows"]] == ids[2:]
+
+  def test_a_malformed_cursor_is_refused(self, client, store):
+    store.add_rows(GRAPH, [_row("a")])
+    assert client.get(f"/migration/memory/{GRAPH}?after=nope").status_code == 400
 
   def test_a_graph_without_memory_exports_nothing(self, client):
     body = client.get(f"/migration/memory/{GRAPH}").json()

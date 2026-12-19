@@ -78,11 +78,10 @@ class MemoryGraphsResponse(BaseModel):
 
 
 class MemoryRowsResponse(BaseModel):
-  """Response from GET /migration/memory/{graph_id}: one page, ordered by id."""
+  """Response from GET /migration/memory/{graph_id}: one page, in id order."""
 
   graph_id: str
   total: int = Field(description="Rows in the graph's memory table")
-  offset: int
   rows: list[dict[str, Any]] = Field(
     description="Stored rows with every column, the raw vector included"
   )
