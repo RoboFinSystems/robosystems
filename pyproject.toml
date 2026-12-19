@@ -49,7 +49,7 @@ dependencies = [
     # OLTP Database (Postgres)
     "alembic>=1.18.5,<2.0",
     "psycopg2-binary>=2.9.0,<3.0",
-    "pgvector>=0.4.2,<0.5",  # the SQLAlchemy Vector type for semantic_memories; the server extension is RDS's (0.8 line)
+    "pgvector>=0.4.2,<0.6",  # the SQLAlchemy Vector type for semantic_memories; the server extension is RDS's (0.8 line)
     "sqlalchemy>=2.0.0,<2.1",  # hold: 2.1 makes postgresql:// resolve to psycopg 3, not psycopg2; adopt with a deliberate driver migration
     # In-Memory Database (Valkey)
     "redis>=8.0.1,<9.0",
