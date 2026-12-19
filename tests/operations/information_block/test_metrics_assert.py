@@ -378,3 +378,70 @@ class TestAssertMetrics:
 
     assert result.entity_id == "ent_first"
     assert create_fs.call_args.kwargs["entity_id"] == "ent_first"
+
+
+class TestObservationUnits:
+  """An observation states its own unit; the concept's item type bounds it,
+  and an observation that states none takes the item type's default."""
+
+  def _assert(self, element: SimpleNamespace, observation: dict[str, Any]):
+    structure = _structure()
+    session = _session(structure)
+    session.execute.side_effect = [
+      _scalars([_arc(element.id, 1.0)]),
+      _scalars([]),
+      _scalar_one(element),
+      _scalar_one(None),
+    ]
+    fact_set = MagicMock()
+    fact_set.id = "fs_new"
+    with (
+      patch.object(metrics_mod, "create_fact_set", return_value=fact_set),
+      patch(
+        "robosystems.operations.taxonomy_block.validators.load_library_prefixes",
+        return_value={"rs-gaap", "rs-metric"},
+      ),
+    ):
+      result = metrics_mod.cmd_assert_metrics(
+        session, _body(observations=[observation]), created_by="user_1"
+      )
+    return result, _added_facts(session)
+
+  def test_a_count_keeps_the_measure_it_was_observed_in(self) -> None:
+    result, facts = self._assert(
+      EL_STARS, {"qname": "rsx:GithubStars", "value": 1240, "unit": "rsx:Star"}
+    )
+    assert result.asserted[0].unit == "rsx:Star"
+    assert [f.unit for f in facts] == ["rsx:Star"]
+
+  def test_an_observation_without_a_unit_takes_the_default(self) -> None:
+    result, facts = self._assert(EL_STARS, {"qname": "rsx:GithubStars", "value": 1240})
+    assert result.asserted[0].unit == "pure"
+    assert [f.unit for f in facts] == ["pure"]
+
+  def test_a_monetary_observation_is_stored_in_its_own_currency(self) -> None:
+    spend = _element(
+      "el_spend", "rsx:AdSpend", "Ad Spend", monetary=True, item_type="monetary"
+    )
+    result, facts = self._assert(
+      spend, {"qname": "rsx:AdSpend", "value": 900.0, "unit": "iso4217:EUR"}
+    )
+    assert result.asserted[0].unit == "EUR"
+    assert [f.unit for f in facts] == ["EUR"]
+
+  @pytest.mark.parametrize(
+    ("item_type", "unit", "fragment"),
+    [
+      ("monetary", "rsx:Star", "does not take the unit"),
+      ("ratio", "USD", "does not take the unit"),
+      ("integer", "rs-gaap:Star", "library-owned prefix"),
+      ("integer", "two words", "is not a measure"),
+    ],
+  )
+  def test_a_unit_the_concept_cannot_carry_is_rejected(
+    self, item_type: str, unit: str, fragment: str
+  ) -> None:
+    element = _element("el_x", "rsx:Thing", "Thing", item_type=item_type)
+    with pytest.raises(ValueError, match="assert-metrics rejected") as exc:
+      self._assert(element, {"qname": "rsx:Thing", "value": 1.0, "unit": unit})
+    assert fragment in str(exc.value)

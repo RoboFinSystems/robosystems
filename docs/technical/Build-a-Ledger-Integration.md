@@ -549,8 +549,8 @@ curl -s -X POST "https://api.robosystems.ai/extensions/roboledger/$GRAPH_ID/oper
         "period_end": "2026-09-30",
         "source_system": "driftline",
         "observations": [
-          { "qname": "drf:InvoicesSent", "value": 37 },
-          { "qname": "drf:ActiveClients", "value": 12 }
+          { "qname": "drf:InvoicesSent", "value": 37, "unit": "drf:Invoice" },
+          { "qname": "drf:ActiveClients", "value": 12, "unit": "drf:Client" }
         ]
       }'
 ```

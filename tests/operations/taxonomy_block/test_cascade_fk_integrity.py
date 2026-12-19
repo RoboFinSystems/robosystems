@@ -218,6 +218,7 @@ class TestCascadeDeleteTaxonomy:
       Fact(
         element_id=foreign_element.id,
         value=100,
+        unit="USD",
         period_end=date(2026, 6, 30),
         period_type="duration",
         entity_id=PARENT_ENTITY_ID,

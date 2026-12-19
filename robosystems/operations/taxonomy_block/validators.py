@@ -547,7 +547,7 @@ def _phase_library_namespace_protection(
   under a library prefix are refused. Prefixes come from the seeded rows,
   so new library packages are covered automatically.
   """
-  reserved = _load_library_prefixes(session)
+  reserved = load_library_prefixes(session)
   if not reserved:
     return []
   issues: list[ValidationIssue] = []
@@ -608,7 +608,7 @@ def _load_library_standards(session: Session) -> set[str]:
   return {row[0] for row in rows if row[0]}
 
 
-def _load_library_prefixes(session: Session) -> set[str]:
+def load_library_prefixes(session: Session) -> set[str]:
   """Distinct qname prefixes of library-seeded elements in this schema."""
   rows = session.execute(
     select(func.split_part(Element.qname, ":", 1))

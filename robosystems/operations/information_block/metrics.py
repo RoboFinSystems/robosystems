@@ -56,10 +56,19 @@ from robosystems.models.extensions.roboledger.fact_set import FactSet
 from robosystems.operations.information_block.metric import METRIC_BLOCK_TYPE
 from robosystems.operations.information_block.rules.expressions import (
   InvalidRuleExpression,
+  derive_unit,
   desugar_aggregates,
   evaluate_derivation,
   lhs_variable_names,
   parse_arithmetic_expression,
+)
+from robosystems.operations.information_block.units import (
+  PURE,
+  InvalidUnit,
+  combine_units,
+  default_unit,
+  require_admitted,
+  validated_unit,
 )
 from robosystems.operations.roboledger.entity_scope import resolve_entity_id
 from robosystems.operations.roboledger.fact_set import (
@@ -84,6 +93,7 @@ class _BoundOperand:
   value: float
   period_start: date | None
   fact_id: str
+  unit: str | None
 
 
 def _bind_operand(
@@ -106,7 +116,7 @@ def _bind_operand(
   still reaches the actual base month.
   """
   stmt = (
-    select(Fact.value, Fact.period_start, Fact.id)
+    select(Fact.value, Fact.period_start, Fact.id, Fact.unit)
     .join(FactSet, Fact.fact_set_id == FactSet.id)
     .where(
       FactSet.factset_type.in_(("report", "metric")),
@@ -139,7 +149,9 @@ def _bind_operand(
   row = session.execute(stmt).first()
   if row is None:
     return None
-  return _BoundOperand(value=float(row[0]), period_start=row[1], fact_id=str(row[2]))
+  return _BoundOperand(
+    value=float(row[0]), period_start=row[1], fact_id=str(row[2]), unit=row[3]
+  )
 
 
 def _latest_report_period_end_before(
@@ -171,12 +183,23 @@ def _latest_report_period_end_before(
   ).scalar()
 
 
-def _metric_unit(target: Element) -> str:
-  """Fact unit for a computed metric — from ``item_type``, falling back to
-  the ``is_monetary`` binary when ``item_type`` is NULL."""
+def _computed_unit(target: Element, derived: str | None) -> str:
+  """A computed metric's unit: what its operands make it. A rule built from
+  constants alone has no unit to derive and takes the concept's default, and
+  a count of days is a pure number its concept names (receivables over
+  revenue, times 365).
+
+  Raises :class:`InvalidUnit` when a typed concept does not admit the unit
+  its operands make: a ratio that works out to an amount is a wrong rule,
+  not a ratio in dollars. An untyped concept takes what its operands make.
+  """
+  if derived is None:
+    return default_unit(target)
+  if derived == PURE and target.item_type == "days":
+    return default_unit(target)
   if target.item_type is not None:
-    return {"monetary": "USD", "days": "days"}.get(target.item_type, "pure")
-  return "USD" if target.is_monetary else "pure"
+    require_admitted(derived, target)
+  return derived
 
 
 def _fallback_values(variables: list[dict]) -> dict[str, float]:
@@ -305,6 +328,7 @@ def cmd_compute_metrics(
   skipped: list[SkippedMetricLite] = []
   pending_facts: list[dict] = []
   computed_by_qname: dict[str, float] = {}
+  unit_by_qname: dict[str, str] = {}
   fact_id_by_qname: dict[str, str] = {}
 
   qname_cache: dict[str, Element | None] = {}
@@ -381,6 +405,8 @@ def cmd_compute_metrics(
 
     operand_names = [n for n in names if n != lhs_names[0]]
     values: dict[str, float] = {}
+    # None is an operand with no unit of its own: a declared fallback.
+    units: dict[str, str | None] = {}
     missing: list[str] = []
     duration_start: date | None = None
     # What the value was made from: the facts bound, and the metrics of this
@@ -392,6 +418,7 @@ def cmd_compute_metrics(
       if qname and qname in computed_by_qname:
         # In-run metric dependency — topo order guarantees it ran first.
         values[name] = computed_by_qname[qname]
+        units[name] = unit_by_qname.get(qname)
         input_concepts.append(qname)
         if qname in fact_id_by_qname:
           input_fact_ids.append(fact_id_by_qname[qname])
@@ -424,12 +451,14 @@ def cmd_compute_metrics(
           missing.append(qname or name)
         continue
       values[name] = bound.value
+      units[name] = bound.unit
       input_fact_ids.append(bound.fact_id)
       if qname:
         input_concepts.append(qname)
       if bound.period_start is not None and duration_start is None:
         duration_start = bound.period_start
 
+    mismatched: list[str] = []
     for synth_name, base_name in avg_operands.items():
       if base_name not in values:
         if base_name not in names:
@@ -465,9 +494,18 @@ def cmd_compute_metrics(
         missing.append(f"{qname} (prior @ {begin_date})")
         continue
       values[synth_name] = (begin_value + values[base_name]) / 2.0
+      begin_unit = begin_bound.unit if begin_bound is not None else None
+      end_unit = units.get(base_name)
+      if begin_unit and end_unit and begin_unit != end_unit:
+        mismatched.append(f"{qname or base_name} ({begin_unit} then {end_unit})")
+      units[synth_name] = end_unit or begin_unit
 
     if missing:
       _skip("no report fact bound for operand(s)", missing=missing)
+      continue
+
+    if mismatched:
+      _skip("an averaged operand changes unit across the period", missing=mismatched)
       continue
 
     try:
@@ -476,7 +514,11 @@ def cmd_compute_metrics(
       _skip(f"evaluation error: {exc}")
       continue
 
-    unit = _metric_unit(target)
+    try:
+      unit = _computed_unit(target, derive_unit(parsed, units, combine_units))
+    except InvalidUnit as exc:
+      _skip(f"the rule's operands do not make a unit this metric can carry: {exc}")
+      continue
     period_type = target.period_type or "instant"
     fact_period_start = None
     if period_type == "duration":
@@ -515,6 +557,7 @@ def cmd_compute_metrics(
     )
     if target_qname:
       computed_by_qname[target_qname] = value
+      unit_by_qname[target_qname] = unit
 
   # Evaluation ran in dependency order; present in arc order.
   computed.sort(key=lambda m: order_by_element.get(m.element_id, float("inf")))
@@ -709,12 +752,32 @@ def cmd_assert_metrics(
   if problems:
     raise ValueError("assert-metrics rejected: " + "; ".join(problems))
 
+  unit_by_observation: dict[str, str] = {}
+  if any(obs.unit is not None for obs, _ in resolved):
+    from robosystems.operations.taxonomy_block.validators import (
+      load_library_prefixes,
+    )
+
+    reserved = frozenset(load_library_prefixes(session))
+    bad_units: list[str] = []
+    for obs, element in resolved:
+      if obs.unit is None:
+        continue
+      try:
+        unit_by_observation[obs.qname] = validated_unit(
+          obs.unit, element, reserved_prefixes=reserved
+        )
+      except InvalidUnit as exc:
+        bad_units.append(str(exc))
+    if bad_units:
+      raise ValueError("assert-metrics rejected: " + "; ".join(bad_units))
+
   resolved.sort(key=lambda pair: order_by_element.get(pair[1].id, float("inf")))
 
   asserted: list[AssertedMetricLite] = []
   pending_facts: list[dict] = []
   for obs, element in resolved:
-    unit = _metric_unit(element)
+    unit = unit_by_observation.get(obs.qname) or default_unit(element)
     period_type = element.period_type or "instant"
     fact_period_start = body.period_start if period_type == "duration" else None
     pending_facts.append(

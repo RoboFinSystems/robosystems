@@ -56,6 +56,10 @@ class Fact(ExtensionsBase):
       "(fact_type = 'Nonnumeric' AND string_value IS NOT NULL AND value IS NULL)",
       name="ck_facts_value_shape",
     ),
+    CheckConstraint(
+      "(fact_type = 'Numeric') = (unit IS NOT NULL)",
+      name="ck_facts_unit_shape",
+    ),
   )
 
   id: Mapped[str] = mapped_column(
@@ -82,9 +86,11 @@ class Fact(ExtensionsBase):
   period_type: Mapped[str] = mapped_column(
     String, nullable=False
   )  # duration or instant
-  # Units apply to numeric facts only; the column keeps its USD default for
-  # all rows, and materialize skips the FACT_HAS_UNIT edge for Nonnumeric.
-  unit: Mapped[str] = mapped_column(String, nullable=False, default="USD")
+  # The unit belongs to the fact, never to the concept: a numeric fact has
+  # one and a nonnumeric fact has none (``ck_facts_unit_shape``). Stored form:
+  # a currency code or ``pure`` / ``shares`` unprefixed, any other measure
+  # with its prefix (``rsx:Star``); see ``information_block/units.py``.
+  unit: Mapped[str | None] = mapped_column(String, nullable=True)
   entity_id: Mapped[str] = mapped_column(String, nullable=False)
   structure_id: Mapped[str | None] = mapped_column(String, nullable=True)
   fact_set_id: Mapped[str] = mapped_column(

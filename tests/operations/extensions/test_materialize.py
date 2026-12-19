@@ -350,13 +350,14 @@ class TestNonnumericFactStaging:
   def test_unit_measures_prefix_only_currencies_with_iso4217(self):
     import duckdb
 
-    from robosystems.operations.extensions.materialize import _unit_measure_sql
+    from robosystems.operations.information_block.units import unit_measure_sql
 
     rows = (
       duckdb.connect()
       .execute(
-        f"SELECT {_unit_measure_sql('unit')} FROM (VALUES "
-        "('USD'), ('EUR'), ('pure'), ('shares'), ('days'), ('USD/shares')) t(unit)"
+        f"SELECT {unit_measure_sql('unit')} FROM (VALUES "
+        "('USD'), ('EUR'), ('pure'), ('shares'), ('days'), ('USD/shares'), "
+        "('rsx:Star'), ('USD/rsx:Signup')) t(unit)"
       )
       .fetchall()
     )
@@ -367,6 +368,8 @@ class TestNonnumericFactStaging:
       "xbrli:shares",
       "days",
       "iso4217:USD/xbrli:shares",
+      "rsx:Star",
+      "iso4217:USD/rsx:Signup",
     ]
 
   def test_fact_has_unit_excludes_nonnumeric(self):

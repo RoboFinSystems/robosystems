@@ -301,6 +301,7 @@ class TestReceivedReportEntity:
         Fact(
           element_id=element,
           value=10,
+          unit="USD",
           period_start=date(2026, 1, 1),
           period_end=date(2026, 3, 31),
           period_type="duration",

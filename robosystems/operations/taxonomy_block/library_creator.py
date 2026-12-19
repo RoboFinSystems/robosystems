@@ -865,6 +865,18 @@ def create_library_rules(
           "rule_message": pg_insert(core_table(Rule)).excluded.rule_message,
           "rule_severity": pg_insert(core_table(Rule)).excluded.rule_severity,
           "rule_variables": pg_insert(core_table(Rule)).excluded.rule_variables,
+          # A rule re-pointed in the source has to move here too: left on
+          # its old target, it can point at a concept a tenant is not given.
+          "rule_category": pg_insert(core_table(Rule)).excluded.rule_category,
+          "rule_pattern": pg_insert(core_table(Rule)).excluded.rule_pattern,
+          "target_kind": pg_insert(core_table(Rule)).excluded.target_kind,
+          "target_structure_id": pg_insert(
+            core_table(Rule)
+          ).excluded.target_structure_id,
+          "target_element_id": pg_insert(core_table(Rule)).excluded.target_element_id,
+          "target_association_id": pg_insert(
+            core_table(Rule)
+          ).excluded.target_association_id,
         },
       )
     )

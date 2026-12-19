@@ -430,3 +430,37 @@ class TestVariableBindingIsTokenized:
   def test_bare_dollar_is_still_rejected(self) -> None:
     with pytest.raises(InvalidRuleExpression, match="unbound"):
       parse_arithmetic_expression("$A = $", ["A"])
+
+
+class TestDeriveUnit:
+  """The unit of a rule's right-hand side, walked over the same tree the
+  evaluator reads."""
+
+  @staticmethod
+  def _unit(expression: str, units: dict[str, str | None]) -> str | None:
+    from robosystems.operations.information_block.rules.expressions import (
+      derive_unit,
+    )
+    from robosystems.operations.information_block.units import combine_units
+
+    parsed = parse_arithmetic_expression(expression, ["T", *units])
+    return derive_unit(parsed, units, combine_units)
+
+  def test_operands_combine_through_the_whole_tree(self) -> None:
+    units: dict[str, str | None] = {"A": "USD", "B": "USD", "C": "shares"}
+    assert self._unit("$T = (($A - $B) / $C)", units) == "USD/shares"
+    assert self._unit("$T = (($A - $B) / $A)", units) == "pure"
+    assert self._unit("$T = (-$A)", units) == "USD"
+
+  def test_a_literal_takes_its_neighbours_unit(self) -> None:
+    units: dict[str, str | None] = {"A": "USD", "B": "USD"}
+    assert self._unit("$T = ($A / $B * 365)", units) == "pure"
+    assert self._unit("$T = ($A * 0.5 + 100)", units) == "USD"
+    assert self._unit("$T = (1 - $A / $B)", units) == "pure"
+
+  def test_an_operand_without_a_unit_takes_its_neighbours(self) -> None:
+    units: dict[str, str | None] = {"A": "EUR", "B": None}
+    assert self._unit("$T = ($A - $B)", units) == "EUR"
+
+  def test_an_expression_of_literals_has_no_unit(self) -> None:
+    assert self._unit("$T = (2 * 3)", {}) is None

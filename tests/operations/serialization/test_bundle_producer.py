@@ -581,6 +581,44 @@ class TestMintUnits:
     measures = sorted(u.measure for u in units)
     assert measures == ["iso4217:EUR", "iso4217:USD"]
 
+  @pytest.mark.parametrize(
+    ("stored", "measure"),
+    [
+      ("pure", "xbrli:pure"),
+      ("shares", "xbrli:shares"),
+      ("USD/shares", "iso4217:USD/xbrli:shares"),
+      ("rsx:Star", "rsx:Star"),
+      ("USD/rsx:Signup", "iso4217:USD/rsx:Signup"),
+    ],
+  )
+  def test_every_measure_leaves_prefixed(self, stored: str, measure: str) -> None:
+    """An unprefixed measure names nothing in an instance that binds no
+    default namespace."""
+    fact = _FakeFact(
+      id="f1",
+      element_id="A",
+      period_start=None,
+      period_end=date(2024, 12, 31),
+      period_type="instant",
+      unit=stored,
+    )
+    units, fact_to_ref = _mint_units([fact])
+    assert [u.measure for u in units] == [measure]
+    assert fact_to_ref == {"f1": units[0].id}
+
+  def test_a_numeric_fact_without_a_unit_is_refused(self) -> None:
+    """The table cannot hold one; a default here would hide that it did."""
+    fact = _FakeFact(
+      id="f1",
+      element_id="A",
+      period_start=None,
+      period_end=date(2024, 12, 31),
+      period_type="instant",
+      unit="",
+    )
+    with pytest.raises(ValueError, match="f1 has no unit"):
+      _mint_units([fact])
+
 
 # ── _fact_to_bundle ───────────────────────────────────────────────────
 
