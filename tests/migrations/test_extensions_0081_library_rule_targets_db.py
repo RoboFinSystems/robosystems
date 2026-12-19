@@ -1,4 +1,4 @@
-"""Migration 0080 brings a re-pointed library rule back to the committed
+"""Migration 0081 brings a re-pointed library rule back to the committed
 source. The test puts ``public`` into the state a database seeded before the
 change was left in (the cash roll-forward rule on its old target), runs the
 migration's public refresh, and rolls back."""
@@ -33,7 +33,7 @@ TARGETS = """
 
 def _load():
   spec = importlib.util.spec_from_file_location(
-    "m0080", _VERSIONS / "0080_library_rule_targets.py"
+    "m0081", _VERSIONS / "0081_library_rule_targets.py"
   )
   assert spec is not None and spec.loader is not None
   module = importlib.util.module_from_spec(spec)

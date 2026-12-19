@@ -25,8 +25,8 @@ packages and fans them into every tenant through
 so a tenant has the elements the rules now point at. The rules keep their
 ids, so each updates in place.
 
-Revision ID: 0080
-Revises: 0079
+Revision ID: 0081
+Revises: 0080
 Create Date: 2026-12-19
 """
 
@@ -40,8 +40,8 @@ from sqlalchemy import text
 from migrations.extensions.helpers import for_each_tenant_schema
 
 # revision identifiers, used by Alembic.
-revision = "0080"
-down_revision = "0079"
+revision = "0081"
+down_revision = "0080"
 branch_labels = None
 depends_on = None
 

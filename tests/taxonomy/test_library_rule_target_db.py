@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import uuid
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -161,16 +162,21 @@ def test_a_tenant_is_not_given_a_rule_whose_target_it_does_not_hold(
 
   # The new-tenant copy reads ``public``; the resync is the same statement
   # over a named source, so it stands in for it here.
-  stats = _resync(session, source, tenant)
+  with patch.object(writer.logger, "warning") as warning:
+    stats = _resync(session, source, tenant)
 
   assert stats.rules == 0
+  [said] = [call.args[0] for call in warning.call_args_list]
+  assert said.startswith("1 library rule(s) not copied into")
   assert _rule_targets(session, tenant) == []
   held = session.execute(text(f'SELECT qname FROM "{tenant}".elements')).scalars()
   assert list(held) == ["fac:NewTarget"]
 
   _seed(session, source, _package("NewTarget"))
-  stats = _resync(session, source, tenant)
+  with patch.object(writer.logger, "warning") as warning:
+    stats = _resync(session, source, tenant)
 
+  warning.assert_not_called()
   assert stats.rules == 1
   assert [t for _, t, _ in _rule_targets(session, tenant)] == ["fac:NewTarget"]
 

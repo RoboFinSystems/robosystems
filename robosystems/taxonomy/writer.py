@@ -14,6 +14,7 @@ from functools import lru_cache
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from robosystems.logger import logger
 from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
 from robosystems.taxonomy.pins import DEFAULT_TAXONOMY_PIN
 
@@ -177,6 +178,40 @@ def _rule_target_present(schema: str) -> str:
   )
 
 
+def _warn_of_rules_left_out(
+  connection: Connection,
+  schema: str,
+  source_schema: str,
+  pin_values_sql: str,
+  pin_params: dict[str, str],
+) -> int:
+  """Count the pinned rules ``_rule_target_present`` kept out of ``schema``,
+  and say so: a rule left out is a rule the tenant is not checked against."""
+  left_out = (
+    connection.execute(
+      text(f"""
+        SELECT count(*) FROM {source_schema}.rules r
+        WHERE r.taxonomy_id IN (
+          SELECT id FROM {source_schema}.taxonomies
+          WHERE (standard, version) IN (VALUES {pin_values_sql})
+        )
+        AND r.target_element_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM {schema}.elements e WHERE e.id = r.target_element_id
+        )
+      """),
+      pin_params,
+    ).scalar()
+    or 0
+  )
+  if left_out:
+    logger.warning(
+      f"{left_out} library rule(s) not copied into {schema}: their target "
+      "element is not in the tenant"
+    )
+  return left_out
+
+
 def copy_library_into_tenant(
   connection: Connection,
   schema: str,
@@ -326,6 +361,7 @@ def copy_library_into_tenant(
     """),
     pin_params,
   )
+  _warn_of_rules_left_out(connection, schema, "public", pin_values_sql, pin_params)
 
   # Only rows whose Style and Network structures both landed in the tenant.
   rsn_result = connection.execute(
@@ -575,6 +611,7 @@ def resync_library_into_tenant(
     """),
     pin_params,
   )
+  _warn_of_rules_left_out(connection, schema, source_schema, pin_values_sql, pin_params)
 
   rsn_result = connection.execute(
     text(f"""
