@@ -205,7 +205,10 @@ services:
   # Postgres - Database for RoboSystems
   pg:
     container_name: robosystems-pg
-    image: postgres:16
+    # postgres:16 with the pgvector extension (semantic_memories). Pinned to the
+    # 0.8 line RDS ships, on the Debian release postgres:16 itself uses, so an
+    # existing data directory keeps its collation version.
+    image: pgvector/pgvector:0.8.7-pg16-trixie
     # Pinned rather than left to initdb, which can size a data directory at
     # its minimums (max_connections 20, shared_buffers 400kB). At those, the
     # stack's idle pool plus a parallel test run exhausts the server.

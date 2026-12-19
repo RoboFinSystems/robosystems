@@ -394,12 +394,16 @@ class TestUpgradeToDryRun:
 
 
 def _releases(
-  tmp_path: Path, formats: dict[str, str | None], current: str
+  tmp_path: Path,
+  formats: dict[str, str | None],
+  current: str,
+  memory: dict[str, str] | None = None,
 ) -> tuple[Path, dict[str, str]]:
   """A deployment checkout at ``current`` whose origin has a release tag per
   entry, each declaring that graph-storage-format in its pyproject.toml (None:
   a release before the key existed), and a docker that says every image is
-  published."""
+  published. ``memory`` gives a tag's memory-store; a tag it leaves out
+  declares none."""
   git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
   origin = tmp_path / "origin.git"
   subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
@@ -413,6 +417,8 @@ def _releases(
     pyproject = '[project]\nname = "x"\ndependencies = [\n    "ladybug==0.0.0",  # graph-storage-format = 1\n]\n'
     if storage_format is not None:
       pyproject += f"\n[tool.robosystems]\n# graph-storage-format = 1\ngraph-storage-format = {storage_format}\n"
+    if memory and tag in memory:
+      pyproject += f'# memory-store = "x"\nmemory-store = "{memory[tag]}"\n'
     (clone / "pyproject.toml").write_text(pyproject)
     subprocess.run([*git, "add", "-A"], cwd=clone, check=True)
     subprocess.run(
@@ -617,6 +623,103 @@ class TestMigrateEngineRefusals:
     result = run("migrate-engine.sh", "restore", cwd=tmp_path)
     assert result.returncode == 1
     assert "at phase 'exported', not 'imported'" in result.stderr
+
+
+class TestUpgradeToMemoryStore:
+  """upgrade-to reads memory-store at the checkout and at the target tag. A
+  release that reads semantic memory only from Postgres leaves LanceDB behind,
+  so the move into it copies the memories first, and is refused from a release
+  that cannot."""
+
+  FORMATS = {"v1.27.4": "49", "v1.27.5": "49", "v1.28.0": "49", "v1.28.1": "49"}
+  MEMORY = {"v1.27.5": "lance-sync", "v1.28.0": "postgres", "v1.28.1": "postgres"}
+
+  def test_the_move_into_postgres_copies_memory_first(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, "v1.27.5", self.MEMORY)
+
+    result = run_env("upgrade-to.sh", "v1.28.0", "--dry-run", cwd=clone, env=env)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (
+      "v1.28.0 keeps semantic memory in the platform database only" in result.stdout
+    )
+    assert (
+      "Would: pause memory and copy it to the platform database on v1.27.5 "
+      "(memory-migration.sh cutover); git switch --detach v1.28.0"
+    ) in result.stdout
+
+  def test_a_failed_copy_stops_before_anything_moves(self, tmp_path: Path):
+    """The stub docker fails every call, so the cutover's first step does."""
+    clone, env = _releases(tmp_path, self.FORMATS, "v1.27.5", self.MEMORY)
+    failing = _stub_docker(tmp_path, "", 0)
+    (tmp_path / "stub-bin" / "docker").write_text(
+      '#!/bin/bash\n[ "$1" = manifest ] && exit 0\nexit 1\n'
+    )
+
+    result = run_env("upgrade-to.sh", "v1.28.0", cwd=clone, env=failing)
+
+    assert result.returncode != 0
+    assert "Pausing memory" in result.stdout
+    assert ":v1.27.5" in (clone / ".env").read_text()
+    head = subprocess.run(
+      ["git", "describe", "--tags", "--exact-match"],
+      cwd=clone,
+      capture_output=True,
+      text=True,
+    )
+    assert head.stdout.strip() == "v1.27.5"
+
+  def test_a_release_older_than_the_sync_is_refused(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, "v1.27.4", self.MEMORY)
+
+    result = run_env("upgrade-to.sh", "v1.28.0", "--dry-run", cwd=clone, env=env)
+
+    assert result.returncode == 1
+    assert "the memories in LanceDB would be left behind" in result.stderr
+    assert ":v1.27.4" in (clone / ".env").read_text()
+
+  def test_moves_that_keep_the_store_are_plain(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, "v1.27.4", self.MEMORY)
+    to_patch = run_env("upgrade-to.sh", "v1.27.5", "--dry-run", cwd=clone, env=env)
+    clone2, env2 = _releases(tmp_path / "b", self.FORMATS, "v1.28.0", self.MEMORY)
+    within = run_env("upgrade-to.sh", "v1.28.1", "--dry-run", cwd=clone2, env=env2)
+
+    for result in (to_patch, within):
+      assert result.returncode == 0, result.stdout + result.stderr
+      assert "memory" not in result.stdout
+
+  def test_going_back_says_what_lancedb_holds(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, "v1.28.0", self.MEMORY)
+
+    result = run_env("upgrade-to.sh", "v1.27.5", "--dry-run", cwd=clone, env=env)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "reads semantic memory from LanceDB as it was" in result.stdout
+    assert "memory-migration.sh" not in result.stdout
+
+
+class TestMemoryMigrationRefusals:
+  def test_usage(self, tmp_path: Path):
+    result = run("memory-migration.sh", cwd=tmp_path)
+    assert result.returncode == 2
+    assert "memory-migration.sh status" in result.stderr
+
+  def test_an_unknown_verb_is_refused(self, tmp_path: Path):
+    assert run("memory-migration.sh", "prune", cwd=tmp_path).returncode == 2
+
+  def test_refuses_outside_a_deployment_checkout(self, tmp_path: Path):
+    result = run("memory-migration.sh", "sync", cwd=tmp_path)
+    assert result.returncode == 1
+    assert "run from the checkout of the deployment" in result.stderr
+
+
+def test_memory_store_names_a_store_upgrade_to_knows():
+  """upgrade-to reads memory-store from each ref's pyproject.toml; a value it
+  does not know would be treated as a release older than the sync."""
+  import tomllib
+
+  pyproject = tomllib.loads((TOOLS.parents[1] / "pyproject.toml").read_text())
+  assert pyproject["tool"]["robosystems"]["memory-store"] in {"lance-sync", "postgres"}
 
 
 def test_graph_storage_format_is_the_pinned_engines():

@@ -210,7 +210,8 @@ jobs:
       CAPTCHA_ENABLED: "false"
     services:
       postgres:
-        image: postgres:14
+        # The image compose.yaml runs: Postgres 16 with pgvector (semantic_memories).
+        image: pgvector/pgvector:0.8.7-pg16-trixie
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -286,7 +287,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/robosystems-ci/extensions.dump
-          key: extensions-db-pg14-${{ hashFiles('migrations/extensions.ini', 'migrations/extensions/**', 'frameworks/**', 'robosystems/taxonomy/**', 'robosystems/operations/taxonomy_block/**', 'robosystems/models/extensions/**', 'robosystems/db/extensions.py', 'robosystems/utils/uuid.py', 'robosystems/utils/ulid.py', 'robosystems/config/constants.py', 'uv.lock') }}
+          key: extensions-db-pg16-${{ hashFiles('migrations/extensions.ini', 'migrations/extensions/**', 'frameworks/**', 'robosystems/taxonomy/**', 'robosystems/operations/taxonomy_block/**', 'robosystems/models/extensions/**', 'robosystems/db/extensions.py', 'robosystems/utils/uuid.py', 'robosystems/utils/ulid.py', 'robosystems/config/constants.py', 'uv.lock') }}
 
       - name: Create and migrate the extensions database
         env:
@@ -308,7 +309,7 @@ jobs:
           PGPASSWORD=postgres psql -h localhost -U postgres -d postgres \
             -c "CREATE DATABASE extensions" \
             || echo "extensions database already exists"
-          POSTGRES=$(docker ps --filter "ancestor=postgres:14" --format "{{.ID}}" | head -1)
+          POSTGRES=$(docker ps --filter "ancestor=pgvector/pgvector:0.8.7-pg16-trixie" --format "{{.ID}}" | head -1)
           test -n "$POSTGRES"
           DUMP="$HOME/.cache/robosystems-ci/extensions.dump"
           if [ "$DUMP_RESTORED" = "true" ]; then

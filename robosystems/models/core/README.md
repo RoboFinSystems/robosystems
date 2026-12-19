@@ -23,6 +23,7 @@ For the extensions side, see [`../extensions/README.md`](../extensions/README.md
 | `connection/` | `Connection` (provider, graph, sync state, write policy) and `ConnectionCredentials` (Fernet-encrypted OAuth tokens) |
 | `document/` | `Document` — metadata for uploaded markdown/text indexed in OpenSearch |
 | `graph/` | `Graph`, `GraphBackup`, `GraphCredits` + `GraphCreditTransaction`, `GraphFile`, `GraphSchema`, `GraphTable`, `GraphUsage`, `GraphUser`, `SourceFile`, `OperationMutationAudit` (one row per mutating call on a graph, from the REST API, an MCP client or an in-app operator; no FK to `graphs`, so rows outlive the graph), `OperatorRun` (one row per in-app operator run: question, history, the model transcript with its tool calls, answer; keyed by the operation id the audit rows carry; cascades with the graph), `OperatorRunContext` (the system prompts and tool sets a run's transcript names by SHA-256, one row per graph and hash; cascades with the graph) |
+| `memory/` | `SemanticMemory`: a graph's remembered texts with their embeddings (a pgvector `vector(384)` column; the platform migration that creates the table installs the extension). Cascades with the graph |
 | `org/` | `Org`, `OrgUser` (membership + role), `OrgInvitation`, `OrgLimits` |
 | `user/` | `User`, `UserAPIKey`, `UserToken`, `UserIdentity`, `ScimToken`, `UserRepository`, and shared-repository credits |
 

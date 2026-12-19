@@ -196,3 +196,78 @@ class TestPredicateAndIdGuards:
   def test_path_traversal_graph_id_rejected(self, store):
     with pytest.raises(HTTPException):
       store.add_rows("../../etc", [_row("x", _vec(1.0))])
+
+
+class TestExport:
+  """The reads that carry memory to Postgres: the only ones that return the
+  stored vector."""
+
+  def test_no_graph_has_memory_on_a_fresh_instance(self, store):
+    assert store.graphs_with_memory() == []
+
+  def test_lists_each_graph_with_its_row_count(self, store):
+    other = "kgtestgraph000002"
+    store.add_rows(GRAPH, [_row("apple", _vec(1.0)), _row("pear", _vec(0.0, 1.0))])
+    store.add_rows(other, [_row("plum", _vec(1.0))])
+
+    assert store.graphs_with_memory() == [
+      {"graph_id": GRAPH, "rows": 2},
+      {"graph_id": other, "rows": 1},
+    ]
+
+  def test_a_graph_with_every_memory_forgotten_is_listed_with_zero(self, store):
+    row = _row("apple", _vec(1.0))
+    store.add_rows(GRAPH, [row])
+    store.delete(GRAPH, row["id"])
+
+    assert store.graphs_with_memory() == [{"graph_id": GRAPH, "rows": 0}]
+
+  def test_a_directory_that_is_not_a_memory_table_is_skipped(self, store):
+    (store.base_path / "kgtestgraph000003" / "elements").mkdir(parents=True)
+    (store.base_path / "not a graph" / "memory").mkdir(parents=True)
+
+    assert store.graphs_with_memory() == []
+
+  def test_export_returns_every_column_with_the_stored_vector(self, store):
+    row = _row("apple", _vec(0.25, 0.5))
+    row["provenance"] = '{"run": "r1"}'
+    store.add_rows(GRAPH, [row])
+
+    out = store.export_rows(GRAPH)
+
+    assert out["total"] == 1
+    assert out["rows"] == [row]
+
+  def test_export_pages_in_id_order(self, store):
+    rows = [_row(f"m{i}", _vec(1.0)) for i in range(5)]
+    store.add_rows(GRAPH, rows)
+    ids = sorted(r["id"] for r in rows)
+
+    first = store.export_rows(GRAPH, limit=2)
+    second = store.export_rows(GRAPH, limit=2, after=ids[1])
+    last = store.export_rows(GRAPH, limit=2, after=ids[3])
+
+    assert [r["id"] for r in first["rows"]] == ids[:2]
+    assert [r["id"] for r in second["rows"]] == ids[2:4]
+    assert [r["id"] for r in last["rows"]] == ids[4:]
+    assert first["total"] == second["total"] == last["total"] == 5
+
+  def test_a_memory_forgotten_between_pages_skips_no_other(self, store):
+    """Paging by position would shift here and never return the third row."""
+    rows = [_row(f"m{i}", _vec(1.0)) for i in range(4)]
+    store.add_rows(GRAPH, rows)
+    ids = sorted(r["id"] for r in rows)
+
+    first = store.export_rows(GRAPH, limit=2)
+    store.delete(GRAPH, ids[0])
+    second = store.export_rows(GRAPH, limit=2, after=first["rows"][-1]["id"])
+
+    assert [r["id"] for r in second["rows"]] == ids[2:]
+
+  def test_export_refuses_a_malformed_cursor(self, store):
+    store.add_rows(GRAPH, [_row("a", _vec(1.0))])
+    with pytest.raises(ValueError):
+      store.export_rows(GRAPH, after="mem_' OR 1=1")
+
+  def test_export_of_an_absent_table_is_empty(self, store):
+    assert store.export_rows(GRAPH) == {"rows": [], "total": 0}

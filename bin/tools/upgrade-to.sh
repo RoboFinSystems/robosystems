@@ -17,6 +17,12 @@
 #       disk, so a plain move is refused and --migrate-engine carries them
 #       across with migrate-engine.sh (export on the old image, import on the
 #       new; back, the originals)
+#   2b. where semantic memory lives (memory-store in each ref's pyproject.toml):
+#       a move from a release that keeps it in LanceDB and can sync it
+#       ("lance-sync") to one that keeps it only in Postgres ("postgres") runs
+#       the last sync first, on the old image, with memory paused
+#       (memory-migration.sh cutover); from a release older than the sync it
+#       is refused
 #   3. the checkout moves to the tag, so compose, scripts and image are one ref
 #   4. ROBOSYSTEMS_IMAGE is pinned to the tag (the old .env is kept under .local/env-backups)
 #   5. upgrade.sh pulls and recreates what changed
@@ -161,6 +167,30 @@ if [ -n "$ENGINE_STEP" ] && [ "$MIGRATE" = 0 ]; then
   esac
 fi
 
+# Where semantic memory lives at each ref, from pyproject.toml's
+# [tool.robosystems] memory-store: "lance-sync" (LanceDB live, the sync to
+# Postgres available), "postgres" (Postgres only), or no key (LanceDB, a
+# release older than the sync). Crossing into "postgres" needs the memories
+# copied first; the release that reads Postgres leaves LanceDB on disk but
+# never opens it. Like the format check, this runs in the installed release's
+# copy, so it protects a stack already on a release that carries it.
+memory_store() {
+  git show "$1:pyproject.toml" 2>/dev/null |
+    sed -n 's/^memory-store *= *"\([a-z-]*\)".*/\1/p' | head -1 || true
+}
+CURRENT_MEMORY=$(memory_store HEAD)
+TARGET_MEMORY=$(memory_store "$TAG")
+MEMORY_STEP=""
+if [ "$TARGET_MEMORY" = "postgres" ] && [ "$CURRENT_MEMORY" != "postgres" ]; then
+  echo "🔍 ${TAG} keeps semantic memory in the platform database only"
+  case "$CURRENT_MEMORY" in
+  lance-sync) MEMORY_STEP="cutover" ;;
+  *) die "${TAG} reads semantic memory from the platform database only, and this release cannot copy it there: the memories in LanceDB would be left behind. Move to the release its notes name first (the last one before it that syncs memory), then run this again; the sync runs on the way." ;;
+  esac
+elif [ "$CURRENT_MEMORY" = "postgres" ] && [ "$TARGET_MEMORY" != "postgres" ]; then
+  echo "🔍 ${TAG} reads semantic memory from LanceDB as it was when this stack left it; memories written since stay in the platform database and are not served there."
+fi
+
 # How to come back. A release older than this tool has no `just upgrade-to`,
 # so the hint names the copy kept outside the tree.
 rollback_hint() {
@@ -178,6 +208,9 @@ rollback_hint() {
   esac
 }
 
+MEMORY_BEFORE=""
+[ -z "$MEMORY_STEP" ] || MEMORY_BEFORE="pause memory and copy it to the platform database on ${CURRENT_TAG} (memory-migration.sh cutover); "
+
 ENGINE_BEFORE="" ENGINE_AFTER=""
 case "$ENGINE_STEP" in
 export)
@@ -191,7 +224,7 @@ esac
 
 if [ "$DRY_RUN" = 1 ]; then
   echo ""
-  echo "Dry run. Would: ${ENGINE_BEFORE}git switch --detach ${TAG}; pin ROBOSYSTEMS_IMAGE=${IMAGE_REPO}:${TAG};${ENGINE_AFTER} run upgrade.sh ${PROFILE}; wait for ${STATUS_URL} to report ${TAG#v}."
+  echo "Dry run. Would: ${MEMORY_BEFORE}${ENGINE_BEFORE}git switch --detach ${TAG}; pin ROBOSYSTEMS_IMAGE=${IMAGE_REPO}:${TAG};${ENGINE_AFTER} run upgrade.sh ${PROFILE}; wait for ${STATUS_URL} to report ${TAG#v}."
   echo "Rollback afterwards: $(rollback_hint)"
   exit 0
 fi
@@ -199,11 +232,17 @@ fi
 mkdir -p "$TOOLS" .local/env-backups
 # Run from the kept copy itself (a rollback does), there is nothing to copy.
 if [ "$HERE" != "$(cd "$TOOLS" && pwd)" ]; then
-  cp "$HERE/upgrade-to.sh" "$HERE/check-release-image.sh" "$HERE/settings-drift.sh" "$HERE/wait-for-version.sh" "$HERE/upgrade.sh" "$HERE/migrate-engine.sh" "$TOOLS/"
+  cp "$HERE/upgrade-to.sh" "$HERE/check-release-image.sh" "$HERE/settings-drift.sh" "$HERE/wait-for-version.sh" "$HERE/upgrade.sh" "$HERE/migrate-engine.sh" "$HERE/memory-migration.sh" "$TOOLS/"
 fi
 BACKUP=".local/env-backups/env-$(date +%Y%m%d-%H%M%S)"
 cp .env "$BACKUP"
 ROLLBACK=$(rollback_hint)
+
+# Memory is copied first, on the image that can still read LanceDB. A failed
+# sync restarts what it stopped and ends here, with nothing changed.
+if [ -n "$MEMORY_STEP" ]; then
+  PROFILE="$PROFILE" "$TOOLS/memory-migration.sh" "$MEMORY_STEP"
+fi
 
 # The graphs move before the checkout does: each of these stops on failure
 # with the checkout, .env and the stack where they were (writes stay paused
@@ -245,6 +284,7 @@ docker compose -f compose.yaml --env-file .env --profile "$PROFILE" ps --format 
 trap - ERR
 echo ""
 echo "✅ On ${TAG}. Rollback: ${ROLLBACK}  (migrations run forward only; a release that migrated the database does not roll back)"
+[ -z "$MEMORY_STEP" ] || echo "   Semantic memory is now read from the platform database. The LanceDB files are left on disk; going back to ${CURRENT_TAG} serves them as they were at this move."
 case "$ENGINE_STEP" in
 export | resume) echo "   The original databases are kept as .pre-migration files. Once ${TAG} has been used, delete them: just engine-migration cleanup (on RoboSystems Serve: just serve migrate cleanup). After that, going back is a restore from backup." ;;
 esac

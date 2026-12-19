@@ -50,6 +50,7 @@ dependencies = [
     # OLTP Database (Postgres)
     "alembic>=1.18.5,<2.0",
     "psycopg2-binary>=2.9.0,<3.0",
+    "pgvector>=0.4.2,<0.5",  # the SQLAlchemy Vector type for semantic_memories; the server extension is RDS's (0.8 line)
     "sqlalchemy>=2.0.0,<2.1",  # hold: 2.1 makes postgresql:// resolve to psycopg 3, not psycopg2; adopt with a deliberate driver migration
     # In-Memory Database (Valkey)
     "redis>=8.0.1,<9.0",
@@ -176,6 +177,12 @@ exclude-newer-package = { ladybug = false, xbrlkit = false, robosystems-client =
 # open the graphs on disk, so a self-hosted stack crosses it with --migrate-engine.
 # tests/scripts/test_release_tools.py fails while it disagrees with the pin.
 graph-storage-format = 49
+# Where semantic memory lives in this release. upgrade-to.sh reads it at both refs:
+# "lance-sync" keeps LanceDB as the live store and carries the sync to Postgres
+# (semantic_memory_migration_job); "postgres" is a release whose only store is the
+# platform database. A stack crosses from the first to the second with the sync run on
+# the way; a release with no key predates the sync and cannot move straight to "postgres".
+memory-store = "lance-sync"
 
 [tool.setuptools]
 packages = ["robosystems"]

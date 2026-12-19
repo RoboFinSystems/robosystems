@@ -11,6 +11,7 @@ Memory ids are regex-checked before interpolation into predicates; recall/list
 
 from __future__ import annotations
 
+import bisect
 import logging
 import re
 import time
@@ -237,6 +238,54 @@ class LanceMemoryStore:
       query = query.where(where)
     query = query.limit(limit).offset(offset)
     return {"results": self._normalize(query.to_list()), "total": total}
+
+  # ---------------------------------------------------------------------------
+  # Export (the move to Postgres): the only reads that return the raw vector
+  # ---------------------------------------------------------------------------
+
+  def graphs_with_memory(self) -> list[dict]:
+    """Every graph on this instance with a memory table, and its row count.
+
+    A graph whose memories were all forgotten keeps its table, so it is listed
+    with zero rows: the sync has rows to delete for it.
+    """
+    found = []
+    for child in sorted(self.base_path.iterdir()):
+      if not child.is_dir() or not (child / self.MEMORY_TABLE).is_dir():
+        continue
+      try:
+        _, table = self._connect(child.name, create=False)
+      except Exception as e:
+        # Not a graph directory (a name the path validator refuses).
+        logger.warning(f"Skipping {child.name} in the memory listing: {e}")
+        continue
+      if table is not None:
+        found.append({"graph_id": child.name, "rows": table.count_rows()})
+    return found
+
+  def export_rows(
+    self, graph_id: str, limit: int = 500, after: str | None = None
+  ) -> dict:
+    """One page of a graph's rows, vector included: the rows whose id sorts
+    after ``after``, in id order.
+
+    Paged by id, not by position, because the store is still being written
+    to: a memory forgotten or added between two pages can then never make a
+    read skip a row that is still there.
+    """
+    if after is not None:
+      self._validate_id(after)
+    _, table = self._connect(graph_id, create=False)
+    if table is None:
+      return {"rows": [], "total": 0}
+    data = table.to_arrow().sort_by("id")
+    ids = data.column("id").to_pylist()
+    start = bisect.bisect_right(ids, after) if after is not None else 0
+    page = data.slice(start, limit).to_pylist()
+    return {
+      "rows": [{col: row.get(col) for col in _ALL_COLUMNS} for row in page],
+      "total": data.num_rows,
+    }
 
   @staticmethod
   def _normalize(rows: list[dict]) -> list[dict]:
