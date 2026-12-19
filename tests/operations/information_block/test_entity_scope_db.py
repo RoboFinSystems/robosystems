@@ -170,6 +170,7 @@ class _Group:
       Fact(
         element_id=self.cash.id,
         value=cash,
+        unit="USD",
         fact_type="Numeric",
         period_start=period_start,
         period_end=period_end,
@@ -448,6 +449,7 @@ class TestListInformationBlockSummaries:
         Fact(
           element_id=group.cash.id,
           value=10.0,
+          unit="USD",
           fact_type="Numeric",
           period_start=JUNE[0],
           period_end=JUNE[1],

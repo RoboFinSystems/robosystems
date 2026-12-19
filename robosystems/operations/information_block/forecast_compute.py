@@ -84,9 +84,6 @@ from robosystems.operations.information_block.forecast_history import (
   newest_actual_structure_id,
   numeric_facts,
 )
-from robosystems.operations.information_block.metrics import (
-  _metric_unit,
-)
 from robosystems.operations.information_block.rules.expressions import (
   InvalidRuleExpression,
   desugar_aggregates,
@@ -95,6 +92,7 @@ from robosystems.operations.information_block.rules.expressions import (
   lhs_variable_names,
   parse_arithmetic_expression,
 )
+from robosystems.operations.information_block.units import default_unit
 from robosystems.operations.roboledger.entity_scope import resolve_entity_id
 from robosystems.operations.roboledger.fact_set import (
   create_fact_set,
@@ -1501,7 +1499,7 @@ def _upsert_month_set(
         period_start=None if period_type == "instant" else period_start,
         period_end=period_end,
         period_type=period_type,
-        unit=_metric_unit(element),
+        unit=default_unit(element),
         entity_id=entity_id,
         structure_id=structure_id,
         fact_set_id=standing.id,

@@ -39,16 +39,19 @@ class TestFactColumns:
     assert cols.value_type.default is not None
     assert cols.value_type.default.arg == "inline"
 
-  def test_unit_keeps_usd_default(self) -> None:
-    # Units apply to numeric facts only, but the column stays NOT NULL —
-    # materialize skips the FACT_HAS_UNIT edge for Nonnumeric instead.
+  def test_unit_is_optional_and_has_no_default(self) -> None:
+    # The unit belongs to the fact: a writer states it, and a text fact has
+    # none. A default would stamp a currency on a fact nobody gave one.
     col = Fact.__table__.c.unit
-    assert col.nullable is False
-    assert col.default is not None
-    assert col.default.arg == "USD"
+    assert col.nullable is True
+    assert col.default is None
 
 
 class TestFactChecks:
+  def test_only_a_numeric_fact_has_a_unit(self) -> None:
+    sql = _check_sql(Fact.__table__, "ck_facts_unit_shape")
+    assert sql == "(fact_type = 'Numeric') = (unit IS NOT NULL)"
+
   def test_fact_type_closed_vocabulary(self) -> None:
     sql = _check_sql(Fact.__table__, "ck_facts_fact_type")
     assert "'Numeric'" in sql

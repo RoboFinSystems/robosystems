@@ -24,6 +24,7 @@ from robosystems.operations.serialization.bundle import (
   BundleUnit,
   StatementBundle,
   concept_label,
+  namespace_uri_for,
 )
 
 # ── Namespace constants ──────────────────────────────────────────────────
@@ -35,6 +36,7 @@ NS_XSI = "http://www.w3.org/2001/XMLSchema-instance"
 NS_XS = "http://www.w3.org/2001/XMLSchema"
 NS_XML = "http://www.w3.org/XML/1998/namespace"
 NS_ISO4217 = "http://www.xbrl.org/2003/iso4217"
+NS_UTR = "http://www.xbrl.org/2009/utr"
 NS_RS_GAAP = "https://robosystems.ai/taxonomy/rs-gaap/v1/"
 NS_FAC = "http://www.xbrlsite.com/fac"
 NS_US_GAAP = "http://fasb.org/us-gaap"
@@ -51,6 +53,7 @@ _PREFIX_TO_NAMESPACE: dict[str, str] = {
   "disclosures": NS_DISCLOSURES,
   "iso4217": NS_ISO4217,
   "xbrli": NS_XBRLI,
+  "utr": NS_UTR,
 }
 
 
@@ -247,7 +250,30 @@ def _build_instance_nsmap(bundle: StatementBundle) -> dict[str | None, str]:
   for prefix in _bundle_framework_prefixes(bundle):
     if prefix in _PREFIX_TO_NAMESPACE:
       ns[prefix] = _PREFIX_TO_NAMESPACE[prefix]
+  # A measure is a QName in element content, so its prefix must be bound here
+  # even when no element is written under it.
+  declared = {
+    element.namespace: element.namespace_uri
+    for element in bundle.schema_concepts
+    if element.namespace and element.namespace_uri
+  }
+  for prefix in _unit_measure_prefixes(bundle):
+    if prefix not in ns:
+      ns[prefix] = (
+        _PREFIX_TO_NAMESPACE.get(prefix)
+        or declared.get(prefix)
+        or namespace_uri_for(prefix)
+      )
   return ns
+
+
+def _unit_measure_prefixes(bundle: StatementBundle) -> set[str]:
+  return {
+    part.split(":", 1)[0]
+    for unit in bundle.units
+    for part in unit.measure.split("/")
+    if ":" in part
+  }
 
 
 def _bundle_framework_prefixes(bundle: StatementBundle) -> set[str]:
@@ -290,8 +316,14 @@ def _append_context(parent: etree._Element, ctx: BundleContext) -> None:
 
 def _append_unit(parent: etree._Element, unit: BundleUnit) -> None:
   unit_el = etree.SubElement(parent, f"{{{NS_XBRLI}}}unit", id=unit.id)
-  measure = etree.SubElement(unit_el, f"{{{NS_XBRLI}}}measure")
-  measure.text = unit.measure
+  over, slash, under = unit.measure.partition("/")
+  if not slash:
+    etree.SubElement(unit_el, f"{{{NS_XBRLI}}}measure").text = over
+    return
+  divide = etree.SubElement(unit_el, f"{{{NS_XBRLI}}}divide")
+  for tag, part in (("unitNumerator", over), ("unitDenominator", under)):
+    side = etree.SubElement(divide, f"{{{NS_XBRLI}}}{tag}")
+    etree.SubElement(side, f"{{{NS_XBRLI}}}measure").text = part
 
 
 def _append_fact(parent: etree._Element, fact: BundleFact, context_ref: str) -> None:

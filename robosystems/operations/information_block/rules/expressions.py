@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 EQUALITY_TOLERANCE: float = 0.01
@@ -326,3 +327,48 @@ __all__ = [
   "parse_arithmetic_expression",
   "variable_names_in",
 ]
+
+
+_UNIT_OPERATORS: dict[type[ast.operator], str] = {
+  ast.Add: "+",
+  ast.Sub: "-",
+  ast.Mult: "*",
+  ast.Div: "/",
+}
+
+
+def derive_unit(
+  parsed: ParsedExpression,
+  units: dict[str, str | None],
+  combine: Callable[[str, str, str], str],
+) -> str | None:
+  """The unit of a ``$Target = (expression)`` rule's right-hand side.
+
+  ``units`` gives each operand's unit by variable name; ``None`` is an operand
+  with no unit of its own (a declared fallback constant). ``combine`` states
+  the unit of ``left <op> right`` and raises for a pair it cannot state. A
+  literal has no unit: it takes its neighbour's in a sum and leaves a product
+  or quotient's unit alone. Returns ``None`` when nothing in the expression
+  carries a unit.
+  """
+  compare = require_single_equality(parsed.tree.body, "derivation")
+
+  def walk(node: ast.expr) -> str | None:
+    if isinstance(node, ast.Constant):
+      return None
+    if isinstance(node, ast.Name):
+      return units.get(node.id.removeprefix("_var_"))
+    if isinstance(node, ast.UnaryOp):
+      return walk(node.operand)
+    if isinstance(node, ast.BinOp):
+      left, right = walk(node.left), walk(node.right)
+      if left is None or right is None:
+        if isinstance(node.op, ast.Div) and left is None and right is not None:
+          # A bare number over a unit is a rate per that unit, which no
+          # single measure states; the caller's ``combine`` names the pair.
+          return combine("/", "pure", right)
+        return left if right is None else right
+      return combine(_UNIT_OPERATORS[type(node.op)], left, right)
+    raise InvalidRuleExpression(f"unexpected node in arithmetic: {ast.dump(node)}")
+
+  return walk(compare.comparators[0])

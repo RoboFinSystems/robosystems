@@ -28,6 +28,7 @@ Every block has a `block_type` that determines how it is constructed and read. `
 | `text_block.py` | Envelope builder for narrative (`Nonnumeric`) disclosure structures |
 | `metric.py` | Derivative metric handler — renders the standing metric time series |
 | `metrics.py` | `compute-metrics` / `assert-metrics` — the metric write paths |
+| `units.py` | A fact's unit: its stored form, the XBRL measure it stands for (shared by the importer, materialize and the export), what a concept's `item_type` admits, and the unit an expression makes of its operands |
 | `reconciliation.py` | Reconciliation handler — renders the period-by-period comparisons that `refresh-reconciliations` records |
 | `chart.py` | Chart View projection (panels and series over a rendering) |
 | `rules/` | Rule evaluation engine — `engine.py`, `evaluators.py`, `expressions.py`, `commands.py` |

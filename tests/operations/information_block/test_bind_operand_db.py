@@ -75,6 +75,7 @@ def tenant():
             period_end=YEAR_END,
             period_type="duration",
             value=value,
+            unit="USD",
             fact_scope="in_scope",
           )
         )
@@ -131,6 +132,7 @@ def test_a_window_with_no_fact_of_its_own_binds_nothing(tenant):
         period_end=YEAR_END,
         period_type="duration",
         value=100_000.0,
+        unit="USD",
         fact_scope="in_scope",
       )
     )

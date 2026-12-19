@@ -244,6 +244,8 @@ curl -X POST "https://api.robosystems.ai/extensions/roboledger/$GRAPH_ID/operati
 
 Operands bind to the entity's persisted statement facts whose period ends exactly on `period_end`: balances as of that date, and flows ending on it. Those facts come from the statements stamped at close or saved in a report. A metric whose operand is missing (interest expense for a company with no debt) or whose ratio is undefined (a zero denominator) is listed in `skipped[]` with a reason. It never fails the run. An operand a company can simply not have is the exception: a rule variable may declare a `fallback_value` it takes when no fact binds. The Quick Ratio is cash and cash equivalents, short-term investments and accounts receivable over current liabilities, leaving out inventory and prepaid expenses; its short-term investments and receivables declare 0, so a company that holds neither still gets a ratio. A missing cash or current liabilities still skips it, as does a zero current liabilities. Metrics can build on other metrics, and they are computed in dependency order.
 
+A computed metric's unit comes from the facts it was computed from, not from the metric's concept. Two amounts in the same currency divide to `pure`; an amount times a ratio stays in its currency; an amount over a count is the one per the other (`USD/shares`, `USD/rsx:Signup`). A number written into the rule has no unit and leaves the result's alone. A rule that adds or subtracts facts in different units is listed in `skipped[]` with the two units named, since no single figure states that sum. So is a rule whose result is a kind of unit the metric's `item_type` does not take (a `ratio` that works out to an amount), and a rule that divides a plain number by an amount (`1 / $Assets`).
+
 Pass `scenario_id` (a forecast block's id) to compute a metric series over a scenario's forward months. Operands bind the scenario's facts, falling back to actuals across the boundary between actual and forecast months.
 
 ### assert-metrics: observed values
@@ -261,13 +263,25 @@ curl -X POST "https://api.robosystems.ai/extensions/roboledger/$GRAPH_ID/operati
     "source_system": "product-analytics",
     "basis_note": "Month-end export from the billing system",
     "observations": [
-      {"qname": "cadence:ActiveSubscriptions", "value": 1184},
+      {"qname": "cadence:ActiveSubscriptions", "value": 1184, "unit": "cadence:Subscription"},
       {"qname": "cadence:NetRevenueRetention", "value": 1.07}
     ]
   }'
 ```
 
-Each `qname` must be a concept on the structure's presentation, and duplicates are rejected. A structure that carries derivation rules belongs to `compute-metrics` and refuses assertions, so derived and observed series never share a structure. Asserted series are actuals only: they have no scenario axis. The response reports `replaced: true` when an existing period was overwritten.
+Each `qname` must be a concept on the structure's presentation, and duplicates are rejected.
+
+`unit` is optional on each observation, and it belongs to the observation, not to the concept: the same concept can be asserted in euros for one entity and dollars for another. What the concept fixes is the kind of value (its `item_type`), which bounds the units an observation may carry:
+
+| Concept `item_type` | Units accepted | When `unit` is omitted |
+| --- | --- | --- |
+| `monetary` | An ISO 4217 currency code (`EUR`, or `iso4217:EUR`) | `USD` |
+| `shares` | `xbrli:shares` | `shares` |
+| `ratio`, `percent`, `multiple` | `xbrli:pure` | `pure` |
+| `integer`, `decimal`, or none | `xbrli:pure`; a measure under your own prefix (`cadence:Subscription`); a Unit Type Registry measure (`utr:sqft`); or one measure divided by another (`USD/cadence:Subscription`) | `pure` |
+| `days` | `days`, or a prefixed measure | `days` |
+
+A unit the concept's kind does not admit is refused, as is a measure under a prefix the library owns. The response and every read give the unit as it is stored: `iso4217:` and `xbrli:` are dropped (`EUR`, `pure`), and any other measure keeps its prefix, so it reaches the graph's `Unit` node and an exported report with its namespace. A structure that carries derivation rules belongs to `compute-metrics` and refuses assertions, so derived and observed series never share a structure. Asserted series are actuals only: they have no scenario axis. The response reports `replaced: true` when an existing period was overwritten.
 
 ## Gotchas and Pitfalls
 

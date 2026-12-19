@@ -1953,6 +1953,7 @@ def _seed_scenario_month(
       Fact(
         element_id=element.id,
         value=value,
+        unit="USD",
         fact_type="Numeric",
         period_start=VERIFY_START,
         period_end=VERIFY_END,

@@ -172,6 +172,7 @@ class _Books:
         Fact(
           element_id=element.id,
           value=value,
+          unit="USD",
           fact_type="Numeric",
           period_start=period_start,
           period_end=period_end,

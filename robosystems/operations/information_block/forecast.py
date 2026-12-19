@@ -53,8 +53,8 @@ from robosystems.operations.information_block.forecast_history import (
 )
 from robosystems.operations.information_block.metrics import (
   _latest_report_period_end_before,
-  _metric_unit,
 )
+from robosystems.operations.information_block.units import PURE, default_unit
 from robosystems.operations.roboledger.entity_scope import resolve_entity_id
 from robosystems.operations.roboledger.fact_set import create_fact_set
 from robosystems.operations.roboledger.fiscal_calendar.periods import (
@@ -508,7 +508,7 @@ def _write_lever_fact_set(
 
   def _add_fact(element_id: str, month: str, value: float, period_type: str) -> None:
     element = elements_by_id.get(element_id)
-    unit = _metric_unit(element) if element is not None else "pure"
+    unit = default_unit(element) if element is not None else PURE
     month_start, month_end = period_date_range(month)
     new_facts.append(
       Fact(

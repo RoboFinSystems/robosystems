@@ -65,7 +65,7 @@ Names below are the REST and MCP spelling (snake_case). GraphQL serves the same 
 | `text_value`, `content_type` | The text payload and its MIME type, for text-block facts |
 | `fact_type` | `Numeric` or `Nonnumeric` |
 | `period_start`, `period_end`, `period_type` | The period; `period_start` is null for instants |
-| `unit` | Default `USD` |
+| `unit` | The fact's own unit, as stored: a currency code (`USD`), `pure`, `shares`, a prefixed measure (`rsx:Star`), or one divided by another (`USD/shares`). Null for text facts, which have none. |
 | `fact_scope` | `historical` (before an onboarding watermark) or `in_scope` |
 | `provenance` | The fact's own descriptor, discriminated on `origin` like the set's (below): a `pivot` names the accounts that foot to it, a `rollup` the concepts and weights it summed, a `derived` value its computations and the amounts by part. Null means unknown, never the set's descriptor |
 | `frozen_at` | When the fact's report column froze — its period fully closed, so the value is the record. Null is a live column that follows the books ([Reporting and Rendering § The Report Is the Package](Reporting-and-Rendering.md#the-report-is-the-package)) |
