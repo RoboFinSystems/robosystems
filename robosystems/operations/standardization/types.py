@@ -26,6 +26,7 @@ class ReportLine:
   statement_name: str = ""  # the report's own title for the statement
   section: str | None = None  # the heading the line sits under
   calc_parent: str | None = None  # the line this one adds into, in the report
+  calc_weight: float = 1.0  # how it adds into that line: 1 or -1
   is_subtotal: bool = False
 
 

@@ -127,10 +127,14 @@ def _statement_lines(
   period_start: date | None,
 ) -> list[ReportLine]:
   calc_parent: dict[str, str] = {}
+  calc_weight: dict[str, float] = {}
   for other in model.networks:
     if other.kind == "calculation" and other.role_uri == network.role_uri:
       for arc in other.arcs:
-        calc_parent.setdefault(arc.to_qname, arc.from_qname)
+        if arc.to_qname not in calc_parent:
+          calc_parent[arc.to_qname] = arc.from_qname
+          weight = getattr(arc, "weight", None)
+          calc_weight[arc.to_qname] = 1.0 if weight is None else float(weight)
   totals = set(calc_parent.values())
   children: dict[str, list[Any]] = defaultdict(list)
   listed: set[str] = set()
@@ -165,6 +169,7 @@ def _statement_lines(
           statement_name=title,
           section=heading,
           calc_parent=calc_parent.get(qname),
+          calc_weight=calc_weight.get(qname, 1.0),
           is_subtotal=qname in totals,
         )
       )
