@@ -160,3 +160,26 @@ def test_synthesized_detail_grains_are_kept() -> None:
   excluded = set(_tenant_exclude_qnames())
   for q in RS_GAAP_SYNTHESIZED_DETAIL_ALLOW:
     assert q not in excluded, f"{q} is a synthesized-detail mapping grain — must stay"
+
+
+def test_no_library_rule_targets_an_excluded_concept() -> None:
+  """A rule is copied into every new tenant with a foreign key to its target
+  element. A target on the exclude list is an element the tenant never
+  receives, so the rule could not be provisioned with it."""
+  from robosystems.taxonomy import load_taxonomy_package
+  from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
+
+  excluded = set(_tenant_exclude_qnames())
+  offenders = []
+  for path in sorted(FRAMEWORKS_DIR.rglob("taxonomy.jsonld")):
+    package = load_taxonomy_package(path)
+    for rule in package.rules:
+      target = rule.rule_target
+      if (
+        target is not None
+        and target.target_kind == "element"
+        and target.target_ref in excluded
+      ):
+        offenders.append(f"{package.standard}:{rule.id} -> {target.target_ref}")
+
+  assert offenders == []

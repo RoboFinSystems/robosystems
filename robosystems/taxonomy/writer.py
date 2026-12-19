@@ -14,6 +14,7 @@ from functools import lru_cache
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from robosystems.logger import logger
 from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
 from robosystems.taxonomy.pins import DEFAULT_TAXONOMY_PIN
 
@@ -165,6 +166,52 @@ def _assoc_endpoints_present(schema: str) -> str:
   )
 
 
+def _rule_target_present(schema: str) -> str:
+  """SQL fragment skipping a rule whose target element the tenant does not
+  hold: the curation leaves some library concepts out of a tenant, and a rule
+  pointing at one would violate the FK and fail the whole copy. Relies on
+  elements being inserted first; the source row must be aliased ``r``.
+  """
+  return (
+    " AND (r.target_element_id IS NULL OR EXISTS "
+    f"(SELECT 1 FROM {schema}.elements e WHERE e.id = r.target_element_id))"
+  )
+
+
+def _warn_of_rules_left_out(
+  connection: Connection,
+  schema: str,
+  source_schema: str,
+  pin_values_sql: str,
+  pin_params: dict[str, str],
+) -> int:
+  """Count the pinned rules ``_rule_target_present`` kept out of ``schema``,
+  and say so: a rule left out is a rule the tenant is not checked against."""
+  left_out = (
+    connection.execute(
+      text(f"""
+        SELECT count(*) FROM {source_schema}.rules r
+        WHERE r.taxonomy_id IN (
+          SELECT id FROM {source_schema}.taxonomies
+          WHERE (standard, version) IN (VALUES {pin_values_sql})
+        )
+        AND r.target_element_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM {schema}.elements e WHERE e.id = r.target_element_id
+        )
+      """),
+      pin_params,
+    ).scalar()
+    or 0
+  )
+  if left_out:
+    logger.warning(
+      f"{left_out} library rule(s) not copied into {schema}: their target "
+      "element is not in the tenant"
+    )
+  return left_out
+
+
 def copy_library_into_tenant(
   connection: Connection,
   schema: str,
@@ -304,15 +351,17 @@ def copy_library_into_tenant(
   rule_result = connection.execute(
     text(f"""
       INSERT INTO {schema}.rules ({_RULE_COLS})
-      SELECT {_RULE_COLS} FROM public.rules
-      WHERE taxonomy_id IN (
+      SELECT {_RULE_COLS} FROM public.rules r
+      WHERE r.taxonomy_id IN (
         SELECT id FROM public.taxonomies
         WHERE (standard, version) IN (VALUES {pin_values_sql})
       )
+      {_rule_target_present(schema)}
       ON CONFLICT (id) DO NOTHING
     """),
     pin_params,
   )
+  _warn_of_rules_left_out(connection, schema, "public", pin_values_sql, pin_params)
 
   # Only rows whose Style and Network structures both landed in the tenant.
   rsn_result = connection.execute(
@@ -375,7 +424,13 @@ _RESYNC_RULE_CONFLICT = (
   "rule_expression = EXCLUDED.rule_expression, "
   "rule_message = EXCLUDED.rule_message, "
   "rule_severity = EXCLUDED.rule_severity, "
-  "rule_variables = EXCLUDED.rule_variables"
+  "rule_variables = EXCLUDED.rule_variables, "
+  "rule_category = EXCLUDED.rule_category, "
+  "rule_pattern = EXCLUDED.rule_pattern, "
+  "target_kind = EXCLUDED.target_kind, "
+  "target_structure_id = EXCLUDED.target_structure_id, "
+  "target_element_id = EXCLUDED.target_element_id, "
+  "target_association_id = EXCLUDED.target_association_id"
 )
 # The id is uuid5(structure:from:to:type), so value fixes update in place;
 # changing from/to/type mints a new arc, and the resync's retire step removes
@@ -546,15 +601,17 @@ def resync_library_into_tenant(
   rule_result = connection.execute(
     text(f"""
       INSERT INTO {schema}.rules ({_RULE_COLS})
-      SELECT {_RULE_COLS} FROM {source_schema}.rules
-      WHERE taxonomy_id IN (
+      SELECT {_RULE_COLS} FROM {source_schema}.rules r
+      WHERE r.taxonomy_id IN (
         SELECT id FROM {source_schema}.taxonomies
         WHERE (standard, version) IN (VALUES {pin_values_sql})
       )
+      {_rule_target_present(schema)}
       {_RESYNC_RULE_CONFLICT}
     """),
     pin_params,
   )
+  _warn_of_rules_left_out(connection, schema, source_schema, pin_values_sql, pin_params)
 
   rsn_result = connection.execute(
     text(f"""
