@@ -148,8 +148,8 @@ class GraphHealthChecker:
         samples = []
         for row in _rows(conn, self.schema["sample_query"]):
           sample = {}
-          for i, field in enumerate(self.schema["sample_fields"]):
-            sample[field] = row[i] if i < len(row) else None
+          for i, name in enumerate(self.schema["sample_fields"]):
+            sample[name] = row[i] if i < len(row) else None
           samples.append(sample)
         result.data["samples"] = samples
 
