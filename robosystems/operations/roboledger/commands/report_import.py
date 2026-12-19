@@ -57,6 +57,7 @@ from robosystems.models.extensions.roboledger.dimension_junctions import (
   fact_dimensions,
 )
 from robosystems.operations.aws.s3 import S3Client
+from robosystems.operations.information_block.units import stored_unit
 from robosystems.operations.roboledger.fact_set import create_fact_set
 from robosystems.operations.roboledger.line_dimensions import (
   REPORT_DIMENSION_TYPES,
@@ -1719,14 +1720,14 @@ def _fact_row(
 
 
 def _stored_unit(measure: str | None, monetary: bool) -> str:
-  """A fact's unit as the facts table keeps it: the measure without its
-  prefix (``iso4217:USD`` is ``USD``), and a divided measure kept whole
+  """A fact's unit as the facts table keeps it: ``iso4217:USD`` is ``USD``,
+  a filer's own measure keeps its prefix, and a divided measure is kept whole
   (``iso4217:USD/xbrli:shares`` is ``USD/shares``: an amount per share is not
   a count of shares). A value with no unit is ``USD`` only for a monetary
   concept; any other is ``pure``."""
-  parts = [part.rpartition(":")[2] for part in (measure or "").split("/")]
-  if all(parts):
-    return "/".join(parts)
+  stored = stored_unit(measure or "")
+  if all(stored.split("/")):
+    return stored
   return "USD" if monetary else "pure"
 
 

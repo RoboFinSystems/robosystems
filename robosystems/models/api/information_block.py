@@ -192,7 +192,14 @@ class FactLite(BaseModel):
   period_start: date | None = None
   period_end: date
   period_type: str
-  unit: str = "USD"
+  unit: str | None = Field(
+    default=None,
+    description=(
+      "The fact's unit as stored: a currency code (USD), pure, shares, or a "
+      "prefixed measure (rsx:Star), optionally divided (USD/shares). Null "
+      "for Nonnumeric facts, which carry no unit."
+    ),
+  )
   fact_scope: str = Field(..., description="historical | in_scope")
   fact_set_id: str | None = None
   provenance: dict | None = Field(
@@ -1797,7 +1804,11 @@ class ComputedMetricLite(BaseModel):
   name: str = Field(..., description="Metric display name.")
   value: float = Field(..., description="Computed value.")
   unit: str = Field(
-    ..., description="Fact unit — 'USD' for monetary, 'days' for days, else 'pure'."
+    ...,
+    description=(
+      "Fact unit, derived from the operands' units: USD over USD is pure, "
+      "USD times pure is USD, USD over shares is USD/shares."
+    ),
   )
   period_type: str = Field(..., description="'instant' or 'duration'.")
   item_type: str | None = Field(
@@ -1919,6 +1930,20 @@ class MetricObservation(BaseModel):
     ),
   )
   value: float = Field(..., description="Observed value.")
+  unit: str | None = Field(
+    default=None,
+    description=(
+      "The observation's unit of measure. Omit it for the default the "
+      "concept's item type implies (USD for monetary, pure otherwise). The "
+      "item type bounds what is accepted: a monetary concept takes an ISO "
+      "4217 code (EUR), shares takes xbrli:shares, a ratio, percent or "
+      "multiple takes xbrli:pure, and a count (integer or decimal) takes "
+      "xbrli:pure, a measure under your own extension prefix (rsx:Star), a "
+      "Unit Type Registry measure, or one measure divided by another "
+      "(USD/rsx:Signup)."
+    ),
+    examples=["rsx:Star"],
+  )
 
 
 class AssertedMetricLite(BaseModel):
@@ -1929,7 +1954,11 @@ class AssertedMetricLite(BaseModel):
   name: str = Field(..., description="Metric display name.")
   value: float = Field(..., description="Asserted value.")
   unit: str = Field(
-    ..., description="Fact unit — 'USD' for monetary, 'days' for days, else 'pure'."
+    ...,
+    description=(
+      "Fact unit as stored: the observation's own, or the default its "
+      "concept's item type implies."
+    ),
   )
   period_type: str = Field(..., description="'instant' or 'duration'.")
   item_type: str | None = Field(
@@ -2009,8 +2038,8 @@ class AssertMetricsRequest(BaseModel):
           "period_end": "2026-07-31",
           "source_system": "content-machine",
           "observations": [
-            {"qname": "rsx:GithubStars", "value": 1240},
-            {"qname": "rsx:NpmDownloads", "value": 3811},
+            {"qname": "rsx:GithubStars", "value": 1240, "unit": "rsx:Star"},
+            {"qname": "rsx:NpmDownloads", "value": 3811, "unit": "rsx:Download"},
           ],
         }
       ]

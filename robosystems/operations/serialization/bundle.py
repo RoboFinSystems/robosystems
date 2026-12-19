@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from robosystems.logger import logger
+from robosystems.operations.information_block.units import is_currency, unit_measure
 
 if TYPE_CHECKING:
   from robosystems.models.extensions.entity import Entity
@@ -198,7 +199,8 @@ class BundleContext(BaseModel):
 
 
 class BundleUnit(BaseModel):
-  """An ``rs:Unit`` node. Simple measures only; divide units are unsupported."""
+  """An ``rs:Unit`` node. ``measure`` is the XBRL measure, prefixed; a divided
+  unit is its two measures around a slash (``iso4217:USD/xbrli:shares``)."""
 
   id: str
   measure: str
@@ -1206,9 +1208,9 @@ def _mint_periods(
 def _mint_units(facts: list[Any]) -> tuple[list[BundleUnit], dict[str, str]]:
   """Dedupe facts' units; returns ``(units, fact_id -> unit ref)``.
 
-  Three-letter upper-case codes become ``iso4217:``; anything else (``shares``,
-  ``pure``) passes through unprefixed, and the XBRL 2.1 encoder writes the
-  measure as given. Nonnumeric facts get no unit.
+  Each stored unit becomes its XBRL measure (``USD`` is ``iso4217:USD``,
+  ``pure`` is ``xbrli:pure``, ``USD/shares`` divides the two), the mapping
+  materialize applies. Nonnumeric facts get no unit.
   """
   seen: dict[str, str] = {}
   units: list[BundleUnit] = []
@@ -1217,11 +1219,9 @@ def _mint_units(facts: list[Any]) -> tuple[list[BundleUnit], dict[str, str]]:
     if getattr(f, "fact_type", "Numeric") == "Nonnumeric":
       continue
     raw_unit = str(f.unit or "USD")
-    measure = (
-      f"iso4217:{raw_unit}" if len(raw_unit) == 3 and raw_unit.isupper() else raw_unit
-    )
+    measure = unit_measure(raw_unit)
     if measure not in seen:
-      unit_id = f"u_{raw_unit}" if len(raw_unit) == 3 else f"u_{len(units) + 1}"
+      unit_id = f"u_{raw_unit}" if is_currency(raw_unit) else f"u_{len(units) + 1}"
       seen[measure] = unit_id
       units.append(BundleUnit(id=unit_id, measure=measure))
     fact_to_ref[str(f.id)] = seen[measure]

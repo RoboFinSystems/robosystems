@@ -88,6 +88,7 @@ def _schedule(session) -> Structure:
       Fact(
         element_id="elem_expense",
         value=1000.0,
+        unit="USD",
         period_start=start,
         period_end=end,
         period_type="duration",

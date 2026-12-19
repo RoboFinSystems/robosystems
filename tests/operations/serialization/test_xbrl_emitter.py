@@ -307,6 +307,33 @@ class TestInstanceXml:
     assert measure is not None
     assert measure.text == "iso4217:USD"
 
+  def test_a_divided_unit_emits_a_numerator_and_a_denominator(self) -> None:
+    bundle = _bundle()
+    bundle.units.append(BundleUnit(id="u_2", measure="iso4217:USD/xbrli:shares"))
+    root = _parse(serialize_to_xbrl_21(bundle), "instance.xml")
+    unit = root.find(f"{{{NS_XBRLI}}}unit[@id='u_2']")
+    assert unit is not None
+    assert unit.find(f"{{{NS_XBRLI}}}measure") is None
+    sides = {
+      tag: unit.findtext(
+        f"{{{NS_XBRLI}}}divide/{{{NS_XBRLI}}}{tag}/{{{NS_XBRLI}}}measure"
+      )
+      for tag in ("unitNumerator", "unitDenominator")
+    }
+    assert sides == {"unitNumerator": "iso4217:USD", "unitDenominator": "xbrli:shares"}
+
+  def test_a_custom_measure_has_its_prefix_bound_on_the_instance(self) -> None:
+    """A measure is a QName in element content: unbound, it names nothing."""
+    bundle = _bundle()
+    bundle.units.append(BundleUnit(id="u_2", measure="rsx:Star"))
+    bundle.units.append(BundleUnit(id="u_3", measure="iso4217:USD/utr:sqft"))
+    root = _parse(serialize_to_xbrl_21(bundle), "instance.xml")
+    assert root.findtext(f"{{{NS_XBRLI}}}unit[@id='u_2']/{{{NS_XBRLI}}}measure") == (
+      "rsx:Star"
+    )
+    assert root.nsmap["rsx"] == "https://robosystems.ai/taxonomy/rsx/"
+    assert root.nsmap["utr"] == "http://www.xbrl.org/2009/utr"
+
   def test_fact_element_uses_concept_qname_as_tag(self) -> None:
     """The XBRL "element name IS the type tag" pattern — facts are
     tagged with the concept qname, not a generic xbrli:fact element."""

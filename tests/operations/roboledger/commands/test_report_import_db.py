@@ -1473,6 +1473,9 @@ def test_an_amount_per_share_keeps_its_divided_unit(tenant):
   assert _stored_unit("iso4217:USD/xbrli:shares", False) == "USD/shares"
   assert _stored_unit("iso4217:EUR", True) == "EUR"
   assert _stored_unit("xbrli:shares", False) == "shares"
+  # A filer's own measure keeps its prefix, so it leaves with its namespace.
+  assert _stored_unit("acme:Store", False) == "acme:Store"
+  assert _stored_unit("iso4217:USD/acme:Store", False) == "USD/acme:Store"
   assert (_stored_unit(None, True), _stored_unit(None, False)) == ("USD", "pure")
 
   session = tenant["session"]
