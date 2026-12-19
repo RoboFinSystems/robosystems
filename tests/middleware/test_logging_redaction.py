@@ -187,7 +187,11 @@ class TestUvicornAccessLogRedaction:
     from uvicorn.protocols.utils import get_path_with_query_string
 
     raw = get_path_with_query_string(
-      {"path": "/v1/graphs/kg1234567890abcdef/mcp", "query_string": b"token=secret123"}
+      {
+        "path": "/v1/graphs/kg1234567890abcdef/mcp",
+        "raw_path": b"/v1/graphs/kg1234567890abcdef/mcp",
+        "query_string": b"token=secret123",
+      }
     )
     assert raw.endswith("?token=secret123")
     assert "secret123" not in self._emit(raw)
