@@ -838,9 +838,6 @@ class GraphDeprovisionService:
       )
       result.documents_deleted += documents_deleted
 
-      # The copy of the graph's semantic memory in the platform database goes
-      # with it, for the same reason. Left behind, the rows belong to no graph
-      # a writer holds and the memory sync cannot reconcile them.
       from ...models.core.memory import SemanticMemory
 
       result.memories_deleted += (

@@ -31,12 +31,11 @@ from robosystems.operations.graph.engine.backup_manager import (
   RestoreJob,
   create_backup_manager,
 )
-from robosystems.utils.path_validation import get_lance_index_path
 
 router = APIRouter(prefix="/databases", tags=["Backup"])
 
-# Its presence is load-bearing: an archive without it makes no claim about the
-# memory store, which differs from claiming there is none.
+# Written into every full-dump archive: what the payload holds, counted on the
+# copy.
 BACKUP_MANIFEST_NAME = "backup-manifest.json"
 
 
@@ -305,19 +304,12 @@ async def download_backup(
       # its own live stats and refuses to record `completed` on a mismatch.
       payload_nodes, payload_rels = _count_copied_database(copied_db)
 
-      # Resolve the path rather than construct a LanceMemoryStore, whose
-      # __init__ would mkdir the directory being tested for.
-      lance_dir = get_lance_index_path(graph_id)
-      memory_included = lance_dir.is_dir() and any(lance_dir.rglob("*"))
-
       manifest = {
         "manifest_version": 1,
         "graph_id": graph_id,
         "database_form": "file" if os.path.isfile(db_path) else "directory",
         "node_count": payload_nodes,
         "relationship_count": payload_rels,
-        # Tri-state with "no manifest"; see BACKUP_MANIFEST_NAME.
-        "memory": "included" if memory_included else "absent",
       }
 
       zip_file = temp_path / f"{graph_id}_backup.zip"
@@ -331,11 +323,6 @@ async def download_backup(
               arc_path = file_path.relative_to(temp_path)
               zf.write(file_path, arc_path)
 
-        if memory_included:
-          for file_path in sorted(lance_dir.rglob("*")):
-            if file_path.is_file():
-              zf.write(file_path, Path("memory") / file_path.relative_to(lance_dir))
-
         zf.writestr(BACKUP_MANIFEST_NAME, json.dumps(manifest, indent=2))
 
       with open(zip_file, "rb") as f:
@@ -343,8 +330,7 @@ async def download_backup(
 
     logger.info(
       f"Created backup for database {graph_id}, size: {len(backup_data)} bytes, "
-      f"payload: {payload_nodes} nodes / {payload_rels} rels, "
-      f"memory: {manifest['memory']}"
+      f"payload: {payload_nodes} nodes / {payload_rels} rels"
     )
 
     return Response(
@@ -357,7 +343,6 @@ async def download_backup(
         "X-Backup-Size": str(len(backup_data)),
         "X-Backup-Node-Count": str(payload_nodes),
         "X-Backup-Relationship-Count": str(payload_rels),
-        "X-Backup-Memory": manifest["memory"],
       },
     )
 

@@ -20,24 +20,20 @@ OTHER_ID = "kg00000000000000000000"
 
 @pytest.fixture
 def roots(tmp_path, monkeypatch):
-  """Three instance-local storage roots, patched into env."""
+  """The two instance-local storage roots, patched into env."""
   lbug = tmp_path / "lbug-dbs"
-  lance = tmp_path / "lance"
   staging = tmp_path / "staging"
-  for root in (lbug, lance, staging):
+  for root in (lbug, staging):
     root.mkdir()
 
   monkeypatch.setattr(
     "robosystems.graph_api.core.storage_breakdown.env.LBUG_DATABASE_PATH", str(lbug)
   )
   monkeypatch.setattr(
-    "robosystems.graph_api.core.storage_breakdown.env.LANCE_INDEX_PATH", str(lance)
-  )
-  monkeypatch.setattr(
     "robosystems.graph_api.core.storage_breakdown.env.DUCKDB_STAGING_PATH",
     str(staging),
   )
-  return {"lbug": lbug, "lance": lance, "staging": staging}
+  return {"lbug": lbug, "staging": staging}
 
 
 def _write(path: Path, size: int) -> None:
@@ -61,16 +57,15 @@ class TestPathSizeBytes:
 
 
 class TestComputeStorageBreakdown:
-  def test_counts_all_three_roots(self, roots):
-    """Total must span lbug + vectors + staging, not the graph file alone."""
+  def test_counts_both_roots(self, roots):
+    """Total must span lbug + staging, not the graph file alone."""
     _write(roots["lbug"] / f"{GRAPH_ID}.lbug", 1000)
-    _write(roots["lance"] / GRAPH_ID / "index.bin", 70)
     _write(roots["staging"] / f"{GRAPH_ID}.duckdb", 1800)
 
     result = compute_storage_breakdown(GRAPH_ID)
 
-    assert result["total_bytes"] == 2870
-    assert {i["type"] for i in result["items"]} == {"graph", "vectors", "staging"}
+    assert result["total_bytes"] == 2800
+    assert {i["type"] for i in result["items"]} == {"graph", "staging"}
 
   def test_staging_can_exceed_the_graph_itself(self, roots):
     """Guards the undercount: the primary file is a minority of the footprint."""
@@ -170,7 +165,6 @@ class TestComputeStorageBreakdown:
     """The cap denominator must not absorb a neighbour's disk."""
     _write(roots["lbug"] / f"{GRAPH_ID}.lbug", 100)
     _write(roots["lbug"] / f"{OTHER_ID}.lbug", 999)
-    _write(roots["lance"] / OTHER_ID / "index.bin", 999)
     _write(roots["staging"] / f"{OTHER_ID}.duckdb", 999)
 
     result = compute_storage_breakdown(GRAPH_ID)
@@ -195,17 +189,13 @@ class TestComputeStorageBreakdown:
     assert result["graph_id"] == GRAPH_ID
 
   def test_missing_roots_do_not_raise(self, tmp_path, monkeypatch):
-    """A node without vectors or staging configured still reports its graph."""
+    """A node without staging configured still reports its graph."""
     lbug = tmp_path / "lbug-dbs"
     lbug.mkdir()
     _write(lbug / f"{GRAPH_ID}.lbug", 42)
 
     monkeypatch.setattr(
       "robosystems.graph_api.core.storage_breakdown.env.LBUG_DATABASE_PATH", str(lbug)
-    )
-    monkeypatch.setattr(
-      "robosystems.graph_api.core.storage_breakdown.env.LANCE_INDEX_PATH",
-      str(tmp_path / "absent-lance"),
     )
     monkeypatch.setattr(
       "robosystems.graph_api.core.storage_breakdown.env.DUCKDB_STAGING_PATH",
@@ -218,14 +208,12 @@ class TestComputeStorageBreakdown:
     _write(roots["lbug"] / f"{GRAPH_ID}.lbug", 11)
     _write(roots["lbug"] / f"{GRAPH_ID}_memory.lbug", 22)
     _write(roots["lbug"] / f"{GRAPH_ID}_sub.lbug", 33)
-    _write(roots["lance"] / GRAPH_ID / "i.bin", 44)
-    _write(roots["lance"] / f"{GRAPH_ID}_memory" / "i.bin", 55)
     _write(roots["staging"] / f"{GRAPH_ID}.duckdb", 66)
 
     result = compute_storage_breakdown(GRAPH_ID)
 
     assert result["total_bytes"] == sum(i["bytes"] for i in result["items"])
-    assert result["total_bytes"] == 231
+    assert result["total_bytes"] == 132
 
   def test_rejects_an_unsafe_graph_id(self, roots):
     from fastapi import HTTPException

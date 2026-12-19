@@ -268,7 +268,6 @@ def create_app() -> FastAPI:
   app.include_router(databases.metrics.router)
   app.include_router(databases.memory.router)
   app.include_router(databases.vector_search.router)
-  app.include_router(databases.semantic_memory.router)
   app.include_router(databases.swap.router)
 
   app.include_router(tasks.router)

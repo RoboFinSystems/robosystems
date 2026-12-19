@@ -237,7 +237,7 @@ GRAPH_API_TAGS = [
   },
   {
     "name": "Semantic Memory",
-    "description": "🧠 Semantic memory - Per-graph LanceDB store for remember/recall/forget",
+    "description": "🧠 Semantic memory - Per-graph store for remember/recall/forget",
   },
   # ── Data movement & resources ─────────────────────────────────────────────
   {

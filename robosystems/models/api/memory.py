@@ -1,4 +1,4 @@
-"""Request/response models for AI semantic memory (per-graph LanceDB store).
+"""Request/response models for AI semantic memory (per-graph rows in the platform database).
 
 Recall output reuses `SearchHit`/`SearchResponse` from `models/api/search.py`
 (the ranked-read contract) — memory recall is a scored top-k, the same shape as

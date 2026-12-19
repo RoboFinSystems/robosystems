@@ -142,7 +142,7 @@ echo "Downloading shared databases from S3..."
 
 SHARED_DATABASE_S3_PREFIX="${LBUG_S3_ATTACH_PREFIX:?"LBUG_S3_ATTACH_PREFIX must be set"}"
 
-mkdir -p /mnt/ladybug-data/{logs,cache,databases/lbug-dbs,databases/staging,databases/lance}
+mkdir -p /mnt/ladybug-data/{logs,cache,databases/lbug-dbs,databases/staging}
 
 # The CRT transfer client keeps the boot-provisioned root volume saturated; the
 # default Python client tops out well below it. Scoped to the download only.
@@ -253,8 +253,6 @@ export LOGS_MOUNT_SOURCE="/mnt/ladybug-data/logs"
 export LOGS_MOUNT_TARGET="/app/logs"
 export STAGING_MOUNT_SOURCE="/mnt/ladybug-data/databases/staging"
 export STAGING_MOUNT_TARGET="/app/data/staging"
-export LANCE_MOUNT_SOURCE="/mnt/ladybug-data/databases/lance"
-export LANCE_MOUNT_TARGET="/app/data/lance"
 
 # Replica-specific: use shared profile
 export DOCKER_PROFILE="ladybug-shared-writer"
@@ -284,9 +282,6 @@ echo "LOGS_MOUNT_SOURCE=${LOGS_MOUNT_SOURCE}" >> /etc/environment
 echo "LOGS_MOUNT_TARGET=${LOGS_MOUNT_TARGET}" >> /etc/environment
 echo "STAGING_MOUNT_SOURCE=${STAGING_MOUNT_SOURCE}" >> /etc/environment
 echo "STAGING_MOUNT_TARGET=${STAGING_MOUNT_TARGET}" >> /etc/environment
-echo "LANCE_MOUNT_SOURCE=${LANCE_MOUNT_SOURCE}" >> /etc/environment
-echo "LANCE_MOUNT_TARGET=${LANCE_MOUNT_TARGET}" >> /etc/environment
-echo "LANCE_INDEX_PATH=${LANCE_MOUNT_TARGET}" >> /etc/environment
 echo "DOCKER_PROFILE=${DOCKER_PROFILE}" >> /etc/environment
 echo "DATABASE_ENDPOINT=${DATABASE_ENDPOINT:-}" >> /etc/environment
 echo "DATABASE_PORT=${DATABASE_PORT:-5432}" >> /etc/environment

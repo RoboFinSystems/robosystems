@@ -2,8 +2,8 @@
 
 A FastAPI service (port 8001) that owns the graph data plane. It runs on the same
 host as the databases it serves: LadybugDB holds the graph, DuckDB holds the
-staging tables data lands in before it becomes graph, and LanceDB holds each
-graph's semantic memory (graph vector search is a LadybugDB HNSW index). Everything is embedded and local — the HTTP layer exists so the rest of
+staging tables data lands in before it becomes graph (graph vector search is a
+LadybugDB HNSW index). Everything is embedded and local — the HTTP layer exists so the rest of
 the platform (API, workers, Dagster) can reach a specific instance's files
 without sharing a filesystem with it.
 
@@ -64,7 +64,7 @@ credentials on an `r2_download` backup.
 | POST | `/databases/{graph_id}/schema` | `SchemaInstallRequest` → `SchemaInstallResponse` |
 | GET | `/databases/{graph_id}/schema` | Installed node/relationship tables |
 | GET | `/databases/{graph_id}/metrics` | Per-database query and size metrics |
-| GET | `/databases/{graph_id}/storage` | Itemized disk use across LadybugDB, LanceDB, and DuckDB staging |
+| GET | `/databases/{graph_id}/storage` | Itemized disk use across LadybugDB and DuckDB staging |
 | POST | `/databases/{graph_id}/swap` | Promote `{graph_id}-wip` to active |
 | POST | `/databases/{graph_id}/backup` | Starts a task, returns `task_id` |
 | POST | `/databases/{graph_id}/restore` | Starts a task, returns `task_id` |
@@ -87,14 +87,14 @@ read-only replicas — staging is a writer-only concern.
 | DELETE | `/{table_name}` | Drop the staging table |
 | DELETE | `/{table_name}/files/{file_id}` | Drop one file's rows |
 
-### Vector and semantic memory
+### Vector index
 
 | Method | Path |
 | --- | --- |
 | GET / DELETE | `/databases/{graph_id}/tables/{table_name}/vector` |
-| POST | `/databases/{graph_id}/tables/{table_name}/vector/{build,search,export}` |
-| POST | `/databases/{graph_id}/semantic-memory/{rows,search,list}` |
-| GET / PATCH / DELETE | `/databases/{graph_id}/semantic-memory/rows/{memory_id}` |
+| POST | `/databases/{graph_id}/tables/{table_name}/vector/build` |
+
+The index is a LadybugDB HNSW index, searched in Cypher (`CALL QUERY_VECTOR_INDEX`) through `/query`. Semantic memory is not served here: it lives in the platform database.
 
 ### Memory, tasks, migration
 
@@ -106,7 +106,6 @@ read-only replicas — staging is a writer-only concern.
 | GET | `/tasks/{task_id}/status` | Poll a task |
 | GET | `/tasks/{task_id}/monitor` | SSE progress stream |
 | POST | `/migration/{export,import,cleanup}` · GET `/migration/status` | Engine-version migration of on-disk databases |
-| GET | `/migration/memory` · GET `/migration/memory/{graph_id}` | Read-only export of semantic memory for the move to the platform database: the graphs on this instance with a memory table and their row counts, then one graph's rows with their stored vectors, paged in id order |
 
 ## Examples
 

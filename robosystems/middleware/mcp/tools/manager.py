@@ -685,7 +685,7 @@ class GraphMCPTools:
         graph_client, shared_repo=shared_repo
       )
 
-    # Semantic memory (LanceDB)
+    # Semantic memory
     self.semantic_remember_tool = None
     self.semantic_recall_tool = None
     self.semantic_update_memory_tool = None

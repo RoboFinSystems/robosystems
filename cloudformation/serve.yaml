@@ -477,7 +477,7 @@ Resources:
             PLATFORM_IMAGE=$(grep -E '^ROBOSYSTEMS_IMAGE=' .env | cut -d= -f2)
             PLATFORM_UID=$(docker run --rm --entrypoint id "$PLATFORM_IMAGE" -u)
             PLATFORM_GID=$(docker run --rm --entrypoint id "$PLATFORM_IMAGE" -g)
-            mkdir -p data/lbug-dbs data/staging data/artifacts data/lance dagster_home/storage
+            mkdir -p data/lbug-dbs data/staging data/artifacts dagster_home/storage
             chown -R "$PLATFORM_UID:$PLATFORM_GID" data dagster_home
 
             # Caddy on the host network reaches the loopback ports the stack

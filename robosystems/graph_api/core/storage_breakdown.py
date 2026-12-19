@@ -1,8 +1,8 @@
 """Itemized, instance-scoped disk usage for a graph.
 
 The single source of truth for display, cap enforcement and metering. A
-graph's footprint spans three instance-local roots (LadybugDB, LanceDB,
-DuckDB staging), and staging is often larger than the graph itself. Backups
+graph's footprint spans two instance-local roots (LadybugDB and DuckDB
+staging), and staging is often larger than the graph itself. Backups
 live in S3 and are out of scope.
 """
 
@@ -121,17 +121,6 @@ def _collect_lbug(root: Path, graph_id: str) -> list[dict[str, Any]]:
   ]
 
 
-def _collect_vectors(root: Path, graph_id: str) -> list[dict[str, Any]]:
-  """LanceDB index directories, one per graph / memory / subgraph."""
-  if not root.is_dir():
-    return []
-  return [
-    {"type": TYPE_VECTORS, "id": item.name, "bytes": path_size_bytes(item)}
-    for item in sorted(root.iterdir(), key=lambda p: p.name)
-    if _owns(item.name, graph_id)
-  ]
-
-
 def _collect_staging(root: Path, graph_id: str) -> list[dict[str, Any]]:
   """DuckDB staging file — the Data Lake's physical footprint.
 
@@ -154,17 +143,16 @@ def _collect_staging(root: Path, graph_id: str) -> list[dict[str, Any]]:
 def compute_storage_breakdown(graph_id: str) -> dict[str, Any]:
   """Total and per-item disk usage for a graph and everything it owns.
 
-  A graph's memory database, subgraphs, vector indexes and staging file are
-  all attributed to it. Returns
+  A graph's memory database, subgraphs and staging file are all attributed
+  to it. Returns
   ``{graph_id, total_bytes, items: [{type, id, bytes}]}`` where ``type`` is
-  one of graph, memory, subgraph, vectors, staging, transient. Raises
+  one of graph, memory, subgraph, staging, transient. Raises
   ``HTTPException`` if ``graph_id`` fails name validation.
   """
   validated = validate_database_name(graph_id)
 
   items: list[dict[str, Any]] = []
   items.extend(_collect_lbug(Path(env.LBUG_DATABASE_PATH), validated))
-  items.extend(_collect_vectors(Path(env.LANCE_INDEX_PATH), validated))
   items.extend(_collect_staging(Path(env.DUCKDB_STAGING_PATH), validated))
 
   return {

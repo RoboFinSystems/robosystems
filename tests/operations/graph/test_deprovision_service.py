@@ -970,8 +970,8 @@ class TestDeprovisionService:
       assert remaining_documents == 0
       assert result.documents_deleted >= 1
 
-      # Nor the copy of its memories: the graph row is only soft-deleted, so
-      # the foreign key's cascade never fires.
+      # Nor its memories: the graph row is only soft-deleted, so the foreign
+      # key's cascade never fires.
       remaining_memories = (
         db_session.query(SemanticMemory)
         .filter(SemanticMemory.graph_id == test_graph.graph_id)

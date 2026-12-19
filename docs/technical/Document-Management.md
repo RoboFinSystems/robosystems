@@ -252,7 +252,7 @@ The same document operations are exposed as MCP tools for agent-driven workflows
 
 ## Semantic Memory Is a Separate Surface
 
-Agent recollections used to be modelled as documents filed under `folder="memory"` — a convention that the `create-document` tool description still advertises. That is now the legacy pattern. **Semantic memory is first-class**: a per-graph LanceDB vector store with its own storage, its own tools, and its own feature flag.
+Agent recollections used to be modelled as documents filed under `folder="memory"` — a convention that the `create-document` tool description still advertises. That is now the legacy pattern. **Semantic memory is first-class**: a per-graph vector store in the platform database with its own table, its own tools, and its own feature flag.
 
 | Surface | Operations |
 | --- | --- |

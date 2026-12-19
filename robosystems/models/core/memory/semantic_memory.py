@@ -1,9 +1,7 @@
 """Semantic memory rows: one per remembered text, keyed by graph.
 
-The columns are the LanceDB memory table's, plus ``graph_id``: the store that
-held one table per graph on its writer becomes one table here, with tenancy as
-a mandatory filter (the documents pattern). Until the release that makes this
-the live store, the only writer is ``semantic_memory_migration_job``.
+One table for every graph, with tenancy as a mandatory filter (the documents
+pattern). Written and read by ``operations/memory``.
 """
 
 from datetime import datetime

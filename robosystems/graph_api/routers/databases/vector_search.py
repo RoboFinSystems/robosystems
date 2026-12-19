@@ -1,10 +1,7 @@
-"""Vector index endpoints, with two backends selected by ``backend``.
+"""Vector index endpoints: a LadybugDB HNSW index on a materialized table.
 
-- ``hnsw`` — the live path: a LadybugDB HNSW index on a materialized table,
-  built here but searched in Cypher (``CALL QUERY_VECTOR_INDEX``), not /search.
-- ``lance`` — no live consumer: LanceDB IVF-PQ built from a DuckDB staging
-  query, plus tar.gz export; the batch side of a planned lance vector-store
-  subgraph.
+The index is built here and searched in Cypher (``CALL QUERY_VECTOR_INDEX``)
+through ``/query``, where it composes with the rest of the traversal.
 """
 
 import asyncio
@@ -14,10 +11,9 @@ import time
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field
 
 from robosystems.graph_api.core.ladybug.results import result_rows
-from robosystems.logger import logger
 
 router = APIRouter(prefix="/databases", tags=["Vector Index"])
 
@@ -25,41 +21,11 @@ router = APIRouter(prefix="/databases", tags=["Vector Index"])
 class VectorBuildRequest(BaseModel):
   """Request to build a vector index."""
 
-  backend: Literal["lance", "hnsw"] = Field(
-    default="lance",
-    description="Vector backend. 'lance' builds IVF-PQ from a DuckDB query. "
-    "'hnsw' builds a LadybugDB HNSW index on the materialized table.",
+  backend: Literal["hnsw"] = Field(
+    default="hnsw",
+    description="Vector backend: a LadybugDB HNSW index on the materialized table.",
   )
-  query: str | None = Field(
-    default=None,
-    description='DuckDB SQL query that selects rows to index (lance only). Must return a "vector" '
-    "column (e.g., embedding::FLOAT[384] AS vector). All other columns are "
-    "stored as searchable metadata.",
-    max_length=10000,
-  )
-  column: str = Field(
-    default="embedding",
-    description="Embedding column name (hnsw only).",
-  )
-  memory_limit: str = Field(
-    default="8GB",
-    description="DuckDB memory limit for the extraction query (lance only).",
-  )
-
-  @field_validator("memory_limit")
-  @classmethod
-  def validate_memory_limit(cls, v: str) -> str:
-    if not re.match(r"^\d+(?:\.\d+)?\s*(?:B|KB|MB|GB|TB)$", v, re.IGNORECASE):
-      raise ValueError(
-        f"Invalid memory_limit format: '{v}'. Expected format: '8GB', '2048MB', etc."
-      )
-    return v
-
-  @model_validator(mode="after")
-  def validate_backend_fields(self):
-    if self.backend == "lance" and not self.query:
-      raise ValueError("'query' is required when backend='lance'")
-    return self
+  column: str = Field(default="embedding", description="Embedding column name.")
 
   class Config:
     extra = "forbid"
@@ -71,80 +37,8 @@ class VectorBuildResponse(BaseModel):
   graph_id: str
   table_name: str
   row_count: int
-  num_partitions: int = 0
-  index_size_mb: float = 0.0
   duration_ms: float
-  backend: str = "lance"
-
-
-class VectorSearchRequest(BaseModel):
-  """Request to search the vector index."""
-
-  backend: Literal["lance", "hnsw"] = Field(
-    default="lance",
-    description="Vector backend to search. Only 'lance' is searchable here; "
-    "'hnsw' is rejected with a pointer to CALL QUERY_VECTOR_INDEX.",
-  )
-  embedding: list[float] = Field(
-    ...,
-    description="Query embedding vector",
-    min_length=1,
-  )
-  limit: int = Field(
-    default=20,
-    description="Maximum number of results",
-    ge=1,
-    le=100,
-  )
-  select: list[str] | None = Field(
-    default=None,
-    description="Columns to include in results. If omitted, returns all non-vector columns.",
-  )
-
-  class Config:
-    extra = "forbid"
-
-
-class VectorSearchResponse(BaseModel):
-  """Response from vector search."""
-
-  results: list[dict]
-  total: int
-  execution_time_ms: float
-
-
-class VectorExportRequest(BaseModel):
-  """Request to export a vector index, optionally uploading to S3."""
-
-  s3_bucket: str | None = Field(
-    default=None,
-    description="S3 bucket to upload the tar.gz to. If provided with s3_key, "
-    "the upload runs on this instance (required for Dagster workers that "
-    "cannot access this instance's filesystem).",
-  )
-  s3_key: str | None = Field(
-    default=None,
-    description="S3 object key for the upload.",
-  )
-
-  @model_validator(mode="after")
-  def validate_s3_params(self):
-    if bool(self.s3_bucket) != bool(self.s3_key):
-      raise ValueError("s3_bucket and s3_key must both be provided or both omitted")
-    return self
-
-  class Config:
-    extra = "forbid"
-
-
-class VectorExportResponse(BaseModel):
-  """Response from vector index export."""
-
-  graph_id: str
-  table_name: str
-  size_mb: float
-  duration_ms: float
-  s3_uri: str | None = None
+  backend: str = "hnsw"
 
 
 class VectorIndexInfo(BaseModel):
@@ -155,20 +49,6 @@ class VectorIndexInfo(BaseModel):
   row_count: int
   size_mb: float
   path: str
-
-
-_lance_manager = None
-
-
-def _get_lance_manager():
-  """Lazy-load the LanceManager singleton."""
-  global _lance_manager
-  if _lance_manager is None:
-    from robosystems.graph_api.core.lance import LanceManager
-
-    _lance_manager = LanceManager()
-    logger.info(f"LanceManager initialized (base_path={_lance_manager.base_path})")
-  return _lance_manager
 
 
 def _get_ladybug_service():
@@ -243,65 +123,49 @@ def _build_hnsw_index(
 async def vector_info(
   graph_id: str,
   table_name: str,
-  backend: Literal["lance", "hnsw"] = Query(
-    default="lance", description="Vector backend"
-  ),
+  backend: Literal["hnsw"] = Query(default="hnsw", description="Vector backend"),
 ) -> VectorIndexInfo | None:
-  """Get metadata about an existing vector index (row count, size, etc.)."""
-  if backend == "hnsw":
-    _validate_identifier(table_name, "table_name")
-    try:
-      ladybug_service = _get_ladybug_service()
-      index_name = f"{table_name.lower()}_vec_index"
-      with ladybug_service.db_manager.connection_pool.get_connection(graph_id) as conn:
-        try:
-          conn.execute("LOAD EXTENSION vector")
-        except Exception:
-          conn.execute("INSTALL vector")
-          conn.execute("LOAD EXTENSION vector")
+  """Get metadata about an existing vector index (row count)."""
+  _validate_identifier(table_name, "table_name")
+  try:
+    ladybug_service = _get_ladybug_service()
+    index_name = f"{table_name.lower()}_vec_index"
+    with ladybug_service.db_manager.connection_pool.get_connection(graph_id) as conn:
+      try:
+        conn.execute("LOAD EXTENSION vector")
+      except Exception:
+        conn.execute("INSTALL vector")
+        conn.execute("LOAD EXTENSION vector")
 
-        # No non-destructive probe for an HNSW index exists, so an embedding
-        # column is taken to mean an index.
-        try:
-          info_result = conn.execute(f"CALL TABLE_INFO('{table_name}') RETURN *")
-          info_rows = result_rows(info_result)
-          col_names = set()
-          for row in info_rows:
-            r = list(row) if not isinstance(row, (list, tuple)) else row
-            if len(r) >= 2:
-              col_names.add(r[1])
-          if "embedding" not in col_names:
-            return None
-        except Exception:
+      # No non-destructive probe for an HNSW index exists, so an embedding
+      # column is taken to mean an index.
+      try:
+        info_result = conn.execute(f"CALL TABLE_INFO('{table_name}') RETURN *")
+        info_rows = result_rows(info_result)
+        col_names = set()
+        for row in info_rows:
+          r = list(row) if not isinstance(row, (list, tuple)) else row
+          if len(r) >= 2:
+            col_names.add(r[1])
+        if "embedding" not in col_names:
           return None
+      except Exception:
+        return None
 
-        result = conn.execute(f"MATCH (n:{table_name}) RETURN COUNT(n)")
-        rows = result_rows(result)
-        first = list(rows[0]) if rows else []
-        row_count = int(first[0]) if first else 0
+      result = conn.execute(f"MATCH (n:{table_name}) RETURN COUNT(n)")
+      rows = result_rows(result)
+      first = list(rows[0]) if rows else []
+      row_count = int(first[0]) if first else 0
 
-      return VectorIndexInfo(
-        graph_id=graph_id,
-        table_name=table_name,
-        row_count=row_count,
-        size_mb=0.0,
-        path=f"hnsw://{graph_id}/{index_name}",
-      )
-    except Exception:
-      return None
-
-  manager = _get_lance_manager()
-  info = manager.get_index_info(graph_id, table_name)
-  if info is None:
+    return VectorIndexInfo(
+      graph_id=graph_id,
+      table_name=table_name,
+      row_count=row_count,
+      size_mb=0.0,
+      path=f"hnsw://{graph_id}/{index_name}",
+    )
+  except Exception:
     return None
-
-  return VectorIndexInfo(
-    graph_id=info["graph_id"],
-    table_name=info["table_name"],
-    row_count=info["row_count"],
-    size_mb=info["size_mb"],
-    path=info["path"],
-  )
 
 
 @router.delete(
@@ -311,38 +175,31 @@ async def vector_info(
 async def vector_delete(
   graph_id: str,
   table_name: str,
-  backend: Literal["lance", "hnsw"] = Query(
-    default="lance", description="Vector backend"
-  ),
+  backend: Literal["hnsw"] = Query(default="hnsw", description="Vector backend"),
 ) -> dict:
   """Delete the vector index for a specific table."""
   _require_writer()
 
-  if backend == "hnsw":
-    _validate_identifier(table_name, "table_name")
-    ladybug_service = _get_ladybug_service()
-    index_name = f"{table_name.lower()}_vec_index"
-    try:
-      with ladybug_service.db_manager.connection_pool.get_connection(graph_id) as conn:
-        try:
-          conn.execute("LOAD EXTENSION vector")
-        except Exception:
-          conn.execute("INSTALL vector")
-          conn.execute("LOAD EXTENSION vector")
-        conn.execute(f"CALL DROP_VECTOR_INDEX('{table_name}', '{index_name}')")
-        conn.execute("CHECKPOINT")
-      return {"status": "deleted", "graph_id": graph_id, "table_name": table_name}
-    except Exception as e:
-      if "doesn't have an index" in str(e):
-        return {"status": "not_found", "graph_id": graph_id, "table_name": table_name}
-      raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        detail=f"Failed to delete HNSW index: {e}",
-      ) from e
-
-  manager = _get_lance_manager()
-  result = manager.delete(graph_id=graph_id, table_name=table_name)
-  return result
+  _validate_identifier(table_name, "table_name")
+  ladybug_service = _get_ladybug_service()
+  index_name = f"{table_name.lower()}_vec_index"
+  try:
+    with ladybug_service.db_manager.connection_pool.get_connection(graph_id) as conn:
+      try:
+        conn.execute("LOAD EXTENSION vector")
+      except Exception:
+        conn.execute("INSTALL vector")
+        conn.execute("LOAD EXTENSION vector")
+      conn.execute(f"CALL DROP_VECTOR_INDEX('{table_name}', '{index_name}')")
+      conn.execute("CHECKPOINT")
+    return {"status": "deleted", "graph_id": graph_id, "table_name": table_name}
+  except Exception as e:
+    if "doesn't have an index" in str(e):
+      return {"status": "not_found", "graph_id": graph_id, "table_name": table_name}
+    raise HTTPException(
+      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+      detail=f"Failed to delete HNSW index: {e}",
+    ) from e
 
 
 @router.post(
@@ -355,167 +212,26 @@ async def vector_build(
   table_name: str,
   request: VectorBuildRequest,
 ) -> VectorBuildResponse:
-  """Build a vector index.
-
-  With backend='lance': runs a DuckDB SQL query and builds a LanceDB IVF-PQ index.
-  With backend='hnsw': builds/rebuilds a LadybugDB HNSW index on the materialized table.
+  """Build or rebuild a LadybugDB HNSW index on the materialized table.
 
   Only available on writer/master instances.
   """
   _require_writer()
 
-  if request.backend == "hnsw":
-    try:
-      result = await asyncio.to_thread(
-        _build_hnsw_index,
-        graph_id=graph_id,
-        table_name=table_name,
-        column=request.column,
-      )
-    except RuntimeError as e:
-      raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
-
-    return VectorBuildResponse(
-      graph_id=result["graph_id"],
-      table_name=result["table_name"],
-      row_count=result["row_count"],
-      duration_ms=result["duration_ms"],
-      backend="hnsw",
-    )
-
-  if request.query is None:
-    raise HTTPException(
-      status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-      detail="'query' is required when backend='lance'",
-    )
-  manager = _get_lance_manager()
-
   try:
     result = await asyncio.to_thread(
-      manager.build,
+      _build_hnsw_index,
       graph_id=graph_id,
       table_name=table_name,
-      query=request.query,
-      memory_limit=request.memory_limit,
+      column=request.column,
     )
-  except ValueError as e:
-    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
   except RuntimeError as e:
-    raise HTTPException(
-      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
-    ) from e
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
   return VectorBuildResponse(
     graph_id=result["graph_id"],
     table_name=result["table_name"],
     row_count=result["row_count"],
-    num_partitions=result["num_partitions"],
-    index_size_mb=result["index_size_mb"],
     duration_ms=result["duration_ms"],
-    backend="lance",
-  )
-
-
-@router.post(
-  "/{graph_id}/tables/{table_name}/vector/search",
-  response_model=VectorSearchResponse,
-  summary="Search LanceDB vector index by embedding similarity",
-)
-async def vector_search(
-  graph_id: str,
-  table_name: str,
-  request: VectorSearchRequest,
-) -> VectorSearchResponse:
-  """Search a LanceDB IVF-PQ index for similar rows (~5ms latency).
-
-  HNSW indexes are not searchable here. They live inside the graph, so they
-  are queried in Cypher — ``CALL QUERY_VECTOR_INDEX(...)`` against the
-  ``/query`` endpoint — which composes with the rest of the traversal
-  instead of returning rows over a second, parallel surface.
-  """
-  if request.backend == "hnsw":
-    index_name = f"{table_name.lower()}_vec_index"
-    raise HTTPException(
-      status_code=status.HTTP_400_BAD_REQUEST,
-      detail=(
-        "HNSW indexes are searched in Cypher, not over this route. Send "
-        f"CALL QUERY_VECTOR_INDEX('{table_name}', '{index_name}', $embedding, $k) "
-        "WITH node, distance RETURN node, distance ORDER BY distance "
-        f"to POST /databases/{graph_id}/query."
-      ),
-    )
-
-  manager = _get_lance_manager()
-
-  try:
-    result = await asyncio.to_thread(
-      manager.search,
-      graph_id=graph_id,
-      table_name=table_name,
-      embedding=request.embedding,
-      limit=request.limit,
-      select_columns=request.select,
-    )
-  except ValueError as e:
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
-  except Exception as e:
-    logger.error(f"Vector search failed: {e}", exc_info=True)
-    raise HTTPException(
-      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-      detail=f"Vector search failed: {e}",
-    ) from e
-
-  return VectorSearchResponse(
-    results=result["results"],
-    total=result["total"],
-    execution_time_ms=result["execution_time_ms"],
-  )
-
-
-@router.post(
-  "/{graph_id}/tables/{table_name}/vector/export",
-  response_model=VectorExportResponse,
-  summary="Export vector index as tar.gz",
-)
-async def vector_export(
-  graph_id: str,
-  table_name: str,
-  request: VectorExportRequest | None = None,
-) -> VectorExportResponse:
-  """Package the lance index as tar.gz and optionally upload to S3.
-
-  Only available for lance backend. HNSW indexes live inside LadybugDB
-  and don't need separate export.
-
-  Only available on writer/master instances.
-  """
-  _require_writer()
-
-  manager = _get_lance_manager()
-  s3_bucket = request.s3_bucket if request else None
-  s3_key = request.s3_key if request else None
-
-  try:
-    result = await asyncio.to_thread(
-      manager.export,
-      graph_id=graph_id,
-      table_name=table_name,
-      s3_bucket=s3_bucket,
-      s3_key=s3_key,
-    )
-  except ValueError as e:
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
-  except Exception as e:
-    logger.error(f"Vector export failed: {e}", exc_info=True)
-    raise HTTPException(
-      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-      detail=f"Vector export failed: {e}",
-    ) from e
-
-  return VectorExportResponse(
-    graph_id=result["graph_id"],
-    table_name=result["table_name"],
-    size_mb=result["size_mb"],
-    duration_ms=result["duration_ms"],
-    s3_uri=result.get("s3_uri"),
+    backend="hnsw",
   )

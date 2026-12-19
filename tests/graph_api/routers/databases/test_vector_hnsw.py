@@ -1,21 +1,17 @@
 """Tests for the HNSW vector backend in the vector-search router.
 
-The LanceDB-backed endpoints are covered in `test_vector_search.py`; this
-file covers the LadybugDB/HNSW path, which interpolates table and column
-names straight into Cypher and therefore leans entirely on
-`_validate_identifier` to stay safe.
+The LadybugDB/HNSW path interpolates table and column names straight into
+Cypher and therefore leans entirely on `_validate_identifier` to stay safe.
 
 Only the build half of that path lives here. HNSW indexes are searched in
-Cypher via CALL QUERY_VECTOR_INDEX, so the search route refuses them.
+Cypher via CALL QUERY_VECTOR_INDEX, so there is no search route.
 """
 
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi import HTTPException, status
-from fastapi.testclient import TestClient
+from fastapi import HTTPException
 
-from robosystems.graph_api.app import create_app
 from robosystems.graph_api.routers.databases.vector_search import (
   _build_hnsw_index,
   _require_writer,
@@ -178,66 +174,3 @@ class TestBuildHnswIndex:
         _build_hnsw_index("kg1", "Fact", column="embedding; DROP")
 
     mock_service.assert_not_called()
-
-
-@pytest.mark.unit
-class TestSearchRejectsHnsw:
-  """HNSW indexes live inside the graph and are searched in Cypher.
-
-  This route used to carry a second, parallel HNSW reader that silently
-  returned zero rows: it read results via ``get_as_list()``, a method the
-  engine does not have, behind a ``hasattr`` guard with no fallback. Nothing
-  called it — the client method never sends ``backend`` — so every search
-  answered 200 with an empty list. The reader is gone; the route now says
-  where to go instead.
-  """
-
-  @pytest.fixture
-  def client(self, monkeypatch):
-    monkeypatch.setenv("GRAPH_BACKEND_TYPE", "ladybug")
-    return TestClient(create_app())
-
-  def test_rejects_hnsw_backend_with_400(self, client):
-    response = client.post(
-      "/databases/kg1/tables/Fact/vector/search",
-      json={"backend": "hnsw", "embedding": [0.1] * 384, "limit": 10},
-    )
-
-    assert response.status_code == status.HTTP_400_BAD_REQUEST
-
-  def test_names_the_cypher_call_that_replaces_it(self, client):
-    """A caller who lands here needs the working query, not just a refusal."""
-    response = client.post(
-      "/databases/kg1/tables/FactSet/vector/search",
-      json={"backend": "hnsw", "embedding": [0.1] * 384},
-    )
-
-    detail = response.json()["detail"]
-    assert "QUERY_VECTOR_INDEX" in detail
-    assert "'FactSet', 'factset_vec_index'" in detail
-    assert "/databases/kg1/query" in detail
-
-  def test_never_silently_returns_an_empty_result_set(self, client):
-    """The regression this replaces: 200 OK with zero rows and no error."""
-    response = client.post(
-      "/databases/kg1/tables/Fact/vector/search",
-      json={"backend": "hnsw", "embedding": [0.1] * 384},
-    )
-
-    assert response.status_code != status.HTTP_200_OK
-    assert "results" not in response.json()
-
-  def test_lance_backend_is_still_served_here(self, client):
-    with patch(f"{MODULE}._get_lance_manager") as mock_manager:
-      mock_manager.return_value.search.return_value = {
-        "results": [{"id": "d1", "distance": 0.1}],
-        "total": 1,
-        "execution_time_ms": 4.5,
-      }
-      response = client.post(
-        "/databases/kg1/tables/Fact/vector/search",
-        json={"backend": "lance", "embedding": [0.1] * 384},
-      )
-
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json()["total"] == 1

@@ -15,6 +15,7 @@ which is the point of offering a download at all. Storage lives in
 """
 
 import asyncio
+import io
 import json
 import os
 import shutil
@@ -48,68 +49,32 @@ class BackupPayloadMismatch(RuntimeError):
 BACKUP_MANIFEST_NAME = "backup-manifest.json"
 
 
-def _restore_memory_store(graph_id: str, extracted: Path) -> str:
-  """Apply the archive's memory claim to the graph's live memory store.
+# The graph's memories inside a full-dump archive: one JSON object per line.
+BACKUP_MEMORY_NAME = "memory/memories.jsonl"
 
-  The manifest is a **tri-state**, and the third state is carried by the
-  manifest's *absence*:
 
-  - ``included`` — the archive holds a memory store; replace the live one.
-  - ``absent``   — a memory-aware backup of a graph that had none. **Leave the
-    live store alone.** Memory has no upstream, so the asymmetry favours
-    keeping data over matching the snapshot exactly; the same fail-closed
-    instinct that made restore abort on a failed safety backup.
-  - *no manifest* — the archive predates memory capture and makes **no claim
-    either way**. Also leave the live store alone: deleting data on the
-    strength of a format gap is the worst available reading.
+def _add_memories_to_archive(graph_id: str, archive: bytes) -> tuple[bytes, str]:
+  """Write the graph's semantic memories into its backup archive.
 
-  Only ``included`` writes. Returns what happened, for the operation log —
-  a restore that silently did nothing to memory is exactly what this contract
-  exists to prevent.
+  Memory lives in the platform database, which the graph instance that built
+  the archive cannot read, so the file is added here. It is an export, for a
+  person who takes the backup with them: a restore does not read it, because
+  the database's own recovery is what restores memory. Returns the archive
+  and ``included`` or ``absent`` (the graph has no memories).
   """
-  from robosystems.utils.path_validation import get_lance_index_path
+  from robosystems.operations.memory.store import PostgresMemoryStore
 
-  manifest_path = extracted / BACKUP_MANIFEST_NAME
-  if not manifest_path.exists():
-    logger.info(
-      f"Backup for '{graph_id}' carries no manifest; leaving existing memory "
-      f"store untouched (archive makes no claim)"
+  memories = PostgresMemoryStore().export(graph_id)
+  if not memories:
+    return archive, "absent"
+
+  buffer = io.BytesIO(archive)
+  with zipfile.ZipFile(buffer, "a", zipfile.ZIP_DEFLATED) as zf:
+    zf.writestr(
+      BACKUP_MEMORY_NAME,
+      "".join(json.dumps(memory, ensure_ascii=False) + "\n" for memory in memories),
     )
-    return "unchanged (no claim)"
-
-  try:
-    manifest = json.loads(manifest_path.read_text())
-  except Exception as e:
-    logger.warning(f"Unreadable backup manifest for '{graph_id}': {e}")
-    return "unchanged (unreadable manifest)"
-
-  claim = manifest.get("memory")
-  if claim != "included":
-    logger.info(
-      f"Backup for '{graph_id}' records memory as '{claim}'; leaving existing "
-      f"memory store untouched"
-    )
-    return f"unchanged ({claim})"
-
-  source = extracted / "memory"
-  if not source.is_dir():
-    # The manifest says included but the payload has no memory directory.
-    # Refuse rather than guess: replacing with nothing would delete a store the
-    # archive claims to contain, and skipping silently would leave a restore
-    # reporting success over a claim it did not honour.
-    raise BackupPayloadMismatch(
-      f"Backup for '{graph_id}' records memory as included but the archive "
-      f"contains no memory directory."
-    )
-
-  destination = get_lance_index_path(graph_id)
-  if destination.exists():
-    shutil.rmtree(destination)
-  destination.parent.mkdir(parents=True, exist_ok=True)
-  shutil.copytree(source, destination)
-
-  logger.info(f"Restored semantic memory store for graph '{graph_id}'")
-  return "replaced"
+  return buffer.getvalue(), "included"
 
 
 def _reconcile_payload_against_stats(
@@ -1135,10 +1100,13 @@ class BackupManager:
         f"Successfully retrieved backup from Graph API: {len(backup_data)} bytes"
       )
 
+      backup_data, memory = await asyncio.to_thread(
+        _add_memories_to_archive, graph_id, backup_data
+      )
       payload = {
         "node_count": response.get("payload_node_count"),
         "relationship_count": response.get("payload_relationship_count"),
-        "memory": response.get("memory"),
+        "memory": memory,
       }
       return backup_data, f"{GRAPH_DB_SUFFIX}.zip", payload
 
@@ -1451,12 +1419,10 @@ class BackupManager:
       else:
         shutil.copytree(temp_path / graph_id, target_path)
 
-      memory_outcome = _restore_memory_store(graph_id, temp_path)
-
+      # The archive's memory file is an export; memory is recovered with the
+      # platform database, so a restore leaves the graph's memories as they are.
       if progress_tracker:
-        progress_tracker.update_import_progress(
-          message=f"Restored full database dump (memory: {memory_outcome})"
-        )
+        progress_tracker.update_import_progress(message="Restored full database dump")
 
   async def _ensure_database_exists(self, graph_id: str) -> None:
     """Touch the database so the repository creates it if absent.

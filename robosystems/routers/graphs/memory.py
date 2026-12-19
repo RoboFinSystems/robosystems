@@ -1,7 +1,7 @@
 """Semantic memory reads: ranked `recall` plus list / get.
 
-Backed by the per-graph LanceDB store on the writer instance. Writes go through
-the content operations in content_ops.py.
+Backed by the graph's rows in the platform database. Writes go through the
+content operations in content_ops.py.
 """
 
 import logging
@@ -61,17 +61,10 @@ def _enforce_graph_access(graph_id: str, require_write: bool = False) -> None:
     session.close()
 
 
-async def _get_writer_client(graph_id: str):
-  # Memory lives only on the writer/master (not in replica sync).
-  from robosystems.graph_api.client.factory import get_graph_client
-
-  return await get_graph_client(graph_id=graph_id, operation_type="write")
-
-
-def _require_service(client):
+def _require_service():
   from robosystems.operations.memory import get_memory_service
 
-  service = get_memory_service(client)
+  service = get_memory_service()
   if service is None:  # pragma: no cover - gated above
     raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
   return service
@@ -95,18 +88,14 @@ async def list_memories(
   _block_shared_repository(graph_id)
   _enforce_graph_access(graph_id)
 
-  client = await _get_writer_client(graph_id)
-  try:
-    service = _require_service(client)
-    return await service.list_memories(
-      graph_id,
-      memory_type=memory_type,
-      source=source,
-      limit=limit,
-      offset=offset,
-    )
-  finally:
-    await client.close()
+  service = _require_service()
+  return await service.list_memories(
+    graph_id,
+    memory_type=memory_type,
+    source=source,
+    limit=limit,
+    offset=offset,
+  )
 
 
 @router.get(
@@ -124,15 +113,11 @@ async def get_memory(
   _block_shared_repository(graph_id)
   _enforce_graph_access(graph_id)
 
-  client = await _get_writer_client(graph_id)
-  try:
-    service = _require_service(client)
-    record = await service.get_memory(graph_id, memory_id)
-    if record is None:
-      raise HTTPException(status_code=404, detail="Memory not found")
-    return record
-  finally:
-    await client.close()
+  service = _require_service()
+  record = await service.get_memory(graph_id, memory_id)
+  if record is None:
+    raise HTTPException(status_code=404, detail="Memory not found")
+  return record
 
 
 @router.post(
@@ -155,9 +140,5 @@ async def recall_memory(
   _block_shared_repository(graph_id)
   _enforce_graph_access(graph_id)
 
-  client = await _get_writer_client(graph_id)
-  try:
-    service = _require_service(client)
-    return await service.recall(graph_id, request)
-  finally:
-    await client.close()
+  service = _require_service()
+  return await service.recall(graph_id, request)

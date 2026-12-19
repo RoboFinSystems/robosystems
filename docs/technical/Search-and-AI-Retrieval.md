@@ -267,7 +267,7 @@ Those five are the whole set. `memory` is **not** among them — semantic memori
 
 ## Semantic Memory: The Second Retrieval Plane
 
-Alongside the document index there is a second retrieval plane: a **per-graph semantic memory store**, backed by LanceDB on the graph's writer instance rather than by OpenSearch. It is where an Operator files short free-text recollections — "the AR aging shows a stale invoice from Acme to follow up on" — and retrieves them later by meaning.
+Alongside the document index there is a second retrieval plane: a **per-graph semantic memory store**, a table in the platform database beside documents rather than an OpenSearch index. It is where an Operator files short free-text recollections — "the AR aging shows a stale invoice from Acme to follow up on" — and retrieves them later by meaning.
 
 The two planes are deliberately kept apart. Documents are authored artifacts with titles, folders, sections, and a PostgreSQL record; memories are unstructured notes with no sectioning and no document row. Nothing an Operator remembers is written to OpenSearch, and nothing you index as a document shows up in recall.
 
@@ -291,7 +291,7 @@ curl -X POST "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/memory/recall" \
   -d '{"query": "what did we decide about the Acme invoice", "k": 5}'
 ```
 
-`recall` returns the **same `SearchResponse` shape as document search** — the same `SearchHit` objects, so an Operator can rank memory hits and document hits with one set of field names. What it does *not* mean is that memories live in the search index: `recall` reads LanceDB, `POST /search` reads OpenSearch, and the two never see each other's records. The `source_type: "memory"` you see on a recall hit is stamped on at read time, not stored in an index.
+`recall` returns the **same `SearchResponse` shape as document search** — the same `SearchHit` objects, so an Operator can rank memory hits and document hits with one set of field names. What it does *not* mean is that memories live in the search index: `recall` is a vector query in PostgreSQL (pgvector), `POST /search` reads OpenSearch, and the two never see each other's records. The `source_type: "memory"` you see on a recall hit is stamped on at read time, not stored in an index.
 
 **Different flags gate it.** A deployment controls memory with `SEMANTIC_MEMORY_ENABLED`, with `MCP_SEMANTIC_MEMORY_ENABLED` as an additional sub-gate on the four MCP tools — **not** with `SEMANTIC_SEARCH_ENABLED`. A deployment can run document search with memory off, or memory with document search off. The memory reads, `recall` included, live under `/memory` and mount with `SEMANTIC_MEMORY_ENABLED`.
 

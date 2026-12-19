@@ -1,5 +1,5 @@
 """Semantic memory tools (remember, recall, update-memory, forget): thin
-adapters over ``MemoryService``, the per-graph LanceDB vector store."""
+adapters over ``MemoryService``, the graph's memories in the platform database."""
 
 import re
 from typing import TYPE_CHECKING, Any
@@ -38,13 +38,12 @@ def _block_shared_repo(graph_id: str) -> dict[str, Any] | None:
 
 
 class _SemanticMemoryToolMixin:
-  """Shared writer-client acquisition + kernel wiring for semantic memory tools."""
+  """Shared kernel wiring for semantic memory tools."""
 
   client: GraphMCPClient  # set by BaseTool
 
   async def _with_service(self, run):
-    """Run ``run(service, graph_id)`` against a writer-routed MemoryService."""
-    from robosystems.graph_api.client.factory import get_graph_client
+    """Run ``run(service, graph_id)`` against the MemoryService."""
     from robosystems.operations.memory import get_memory_service
 
     graph_id = self.client.graph_id
@@ -52,18 +51,13 @@ class _SemanticMemoryToolMixin:
     if blocked:
       return blocked
 
-    # Memory lives only on the writer/master (not in replica sync).
-    client = await get_graph_client(graph_id=graph_id, operation_type="write")
-    try:
-      service = get_memory_service(client)
-      if service is None:
-        return {
-          "error": "disabled",
-          "message": "Semantic memory is not enabled on this deployment.",
-        }
-      return await run(service, graph_id)
-    finally:
-      await client.close()
+    service = get_memory_service()
+    if service is None:
+      return {
+        "error": "disabled",
+        "message": "Semantic memory is not enabled on this deployment.",
+      }
+    return await run(service, graph_id)
 
 
 class SemanticRememberTool(_SemanticMemoryToolMixin, BaseTool):

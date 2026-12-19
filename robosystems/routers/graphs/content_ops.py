@@ -165,7 +165,6 @@ async def remember_op(
   idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
   cache: IdempotencyCache = Depends(get_idempotency_cache),
 ) -> OperationEnvelope:
-  from robosystems.graph_api.client.factory import get_graph_client
   from robosystems.models.api.memory import MemoryCreateRequest
   from robosystems.operations.memory import get_memory_service
 
@@ -185,19 +184,15 @@ async def remember_op(
   )
 
   async def _runner():
-    client = await get_graph_client(graph_id=graph_id, operation_type="write")
-    try:
-      service = get_memory_service(client)
-      if service is None:  # pragma: no cover - gated above
-        raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
-      record = await service.remember(
-        graph_id,
-        MemoryCreateRequest(**body.model_dump()),
-        created_by=user_id,
-      )
-      return record.model_dump(mode="json")
-    finally:
-      await client.close()
+    service = get_memory_service()
+    if service is None:  # pragma: no cover - gated above
+      raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
+    record = await service.remember(
+      graph_id,
+      MemoryCreateRequest(**body.model_dump()),
+      created_by=user_id,
+    )
+    return record.model_dump(mode="json")
 
   return await _dispatch(ctx, _runner, cache)
 
@@ -225,7 +220,6 @@ async def update_memory_op(
   idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
   cache: IdempotencyCache = Depends(get_idempotency_cache),
 ) -> OperationEnvelope:
-  from robosystems.graph_api.client.factory import get_graph_client
   from robosystems.models.api.memory import MemoryUpdateRequest
   from robosystems.operations.memory import get_memory_service
 
@@ -245,25 +239,19 @@ async def update_memory_op(
   )
 
   async def _runner():
-    client = await get_graph_client(graph_id=graph_id, operation_type="write")
-    try:
-      service = get_memory_service(client)
-      if service is None:  # pragma: no cover - gated above
-        raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
-      # exclude_unset: the service keys on model_fields_set, so dumping unset
-      # fields as None would wipe them.
-      record = await service.update_memory(
-        graph_id,
-        body.memory_id,
-        MemoryUpdateRequest(
-          **body.model_dump(exclude={"memory_id"}, exclude_unset=True)
-        ),
-      )
-      if record is None:
-        raise HTTPException(status_code=404, detail="Memory not found")
-      return record.model_dump(mode="json")
-    finally:
-      await client.close()
+    service = get_memory_service()
+    if service is None:  # pragma: no cover - gated above
+      raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
+    # exclude_unset: the service keys on model_fields_set, so dumping unset
+    # fields as None would wipe them.
+    record = await service.update_memory(
+      graph_id,
+      body.memory_id,
+      MemoryUpdateRequest(**body.model_dump(exclude={"memory_id"}, exclude_unset=True)),
+    )
+    if record is None:
+      raise HTTPException(status_code=404, detail="Memory not found")
+    return record.model_dump(mode="json")
 
   return await _dispatch(ctx, _runner, cache)
 
@@ -290,7 +278,6 @@ async def forget_op(
   idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
   cache: IdempotencyCache = Depends(get_idempotency_cache),
 ) -> OperationEnvelope:
-  from robosystems.graph_api.client.factory import get_graph_client
   from robosystems.operations.memory import get_memory_service
 
   _require_memory_enabled()
@@ -310,15 +297,11 @@ async def forget_op(
   )
 
   async def _runner():
-    client = await get_graph_client(graph_id=graph_id, operation_type="write")
-    try:
-      service = get_memory_service(client)
-      if service is None:  # pragma: no cover - gated above
-        raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
-      result = await service.forget(graph_id, body.memory_id)
-      return result.model_dump(mode="json")
-    finally:
-      await client.close()
+    service = get_memory_service()
+    if service is None:  # pragma: no cover - gated above
+      raise HTTPException(status_code=503, detail="Semantic memory is not enabled")
+    result = await service.forget(graph_id, body.memory_id)
+    return result.model_dump(mode="json")
 
   return await _dispatch(ctx, _runner, cache)
 

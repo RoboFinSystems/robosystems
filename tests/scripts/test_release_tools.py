@@ -648,18 +648,14 @@ class TestUpgradeToMemoryStore:
       "(memory-migration.sh cutover); git switch --detach v1.28.0"
     ) in result.stdout
 
-  def test_a_failed_copy_stops_before_anything_moves(self, tmp_path: Path):
-    """The stub docker fails every call, so the cutover's first step does."""
-    clone, env = _releases(tmp_path, self.FORMATS, "v1.27.5", self.MEMORY)
-    failing = _stub_docker(tmp_path, "", 0)
-    (tmp_path / "stub-bin" / "docker").write_text(
-      '#!/bin/bash\n[ "$1" = manifest ] && exit 0\nexit 1\n'
-    )
+  def _left_checkout_tool(self, clone: Path, body: str) -> None:
+    """The copy is run by the tool of the release being left."""
+    tool = clone / "bin" / "tools" / "memory-migration.sh"
+    tool.parent.mkdir(parents=True)
+    tool.write_text(f"#!/bin/bash\n{body}\n")
+    tool.chmod(0o755)
 
-    result = run_env("upgrade-to.sh", "v1.28.0", cwd=clone, env=failing)
-
-    assert result.returncode != 0
-    assert "Pausing memory" in result.stdout
+  def _assert_nothing_moved(self, clone: Path) -> None:
     assert ":v1.27.5" in (clone / ".env").read_text()
     head = subprocess.run(
       ["git", "describe", "--tags", "--exact-match"],
@@ -668,6 +664,25 @@ class TestUpgradeToMemoryStore:
       text=True,
     )
     assert head.stdout.strip() == "v1.27.5"
+
+  def test_a_failed_copy_stops_before_anything_moves(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, "v1.27.5", self.MEMORY)
+    self._left_checkout_tool(clone, 'echo "copy $1 failed" >&2; exit 1')
+
+    result = run_env("upgrade-to.sh", "v1.28.0", cwd=clone, env=env)
+
+    assert result.returncode != 0
+    assert "copy cutover failed" in result.stderr
+    self._assert_nothing_moved(clone)
+
+  def test_a_checkout_without_the_copy_tool_stops_too(self, tmp_path: Path):
+    clone, env = _releases(tmp_path, self.FORMATS, "v1.27.5", self.MEMORY)
+
+    result = run_env("upgrade-to.sh", "v1.28.0", cwd=clone, env=env)
+
+    assert result.returncode == 1
+    assert "no bin/tools/memory-migration.sh" in result.stderr
+    self._assert_nothing_moved(clone)
 
   def test_a_release_older_than_the_sync_is_refused(self, tmp_path: Path):
     clone, env = _releases(tmp_path, self.FORMATS, "v1.27.4", self.MEMORY)
@@ -698,28 +713,14 @@ class TestUpgradeToMemoryStore:
     assert "memory-migration.sh" not in result.stdout
 
 
-class TestMemoryMigrationRefusals:
-  def test_usage(self, tmp_path: Path):
-    result = run("memory-migration.sh", cwd=tmp_path)
-    assert result.returncode == 2
-    assert "memory-migration.sh status" in result.stderr
-
-  def test_an_unknown_verb_is_refused(self, tmp_path: Path):
-    assert run("memory-migration.sh", "prune", cwd=tmp_path).returncode == 2
-
-  def test_refuses_outside_a_deployment_checkout(self, tmp_path: Path):
-    result = run("memory-migration.sh", "sync", cwd=tmp_path)
-    assert result.returncode == 1
-    assert "run from the checkout of the deployment" in result.stderr
-
-
-def test_memory_store_names_a_store_upgrade_to_knows():
-  """upgrade-to reads memory-store from each ref's pyproject.toml; a value it
-  does not know would be treated as a release older than the sync."""
+def test_memory_store_is_postgres():
+  """upgrade-to reads memory-store from each ref's pyproject.toml. This release
+  reads semantic memory from the platform database only; without the key a
+  stack would move here from a release older than the copy unrefused."""
   import tomllib
 
   pyproject = tomllib.loads((TOOLS.parents[1] / "pyproject.toml").read_text())
-  assert pyproject["tool"]["robosystems"]["memory-store"] in {"lance-sync", "postgres"}
+  assert pyproject["tool"]["robosystems"]["memory-store"] == "postgres"
 
 
 def test_graph_storage_format_is_the_pinned_engines():

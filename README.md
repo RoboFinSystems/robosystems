@@ -118,7 +118,7 @@ The [justfile](justfile) has the rest: migrations, graph operations, administrat
 
 ## Architecture
 
-Built on open-source engines (PostgreSQL, LadybugDB, DuckDB, LanceDB, OpenSearch, Valkey): a transactional core, an analytical graph materialized from it, and vector search, with no proprietary database. The ontology, reporting taxonomies and calculation structures are artifacts you own and can take with you: [semantic sovereignty](https://robosystems.ai/blog/semantic-sovereignty).
+Built on open-source engines (PostgreSQL with pgvector, LadybugDB, DuckDB, OpenSearch, Valkey): a transactional core, an analytical graph materialized from it, and vector search, with no proprietary database. The ontology, reporting taxonomies and calculation structures are artifacts you own and can take with you: [semantic sovereignty](https://robosystems.ai/blog/semantic-sovereignty).
 
 **Every isolation primitive keys on `graph_id`, never on an organization.** Two graphs in one organization are separated by the same mechanism as two unrelated customers.
 

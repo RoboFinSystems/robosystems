@@ -10,7 +10,7 @@ LOCAL_ENV_FILE="${2:-.env.local}"
 
 # The image's user (appuser in the Dockerfile).
 IMAGE_UID=1000
-DIRS="data/lbug-dbs data/staging data/artifacts data/lance dagster_home/storage"
+DIRS="data/lbug-dbs data/staging data/artifacts dagster_home/storage"
 EXAMPLE_ADMIN_KEY="dev-admin-key-for-testing-only"
 
 env_files() {

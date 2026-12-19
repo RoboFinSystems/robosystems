@@ -25,6 +25,8 @@ from robosystems.operations.graph.engine.backup_manager import (
   _reconcile_payload_against_stats,
 )
 
+BACKUP_MANAGER = "robosystems.operations.graph.engine.backup_manager"
+
 # ---------------------------------------------------------------------------
 # Shared fixtures
 # ---------------------------------------------------------------------------
@@ -1490,7 +1492,6 @@ class TestExportFullDump:
         "size_bytes": 11,
         "payload_node_count": 5,
         "payload_relationship_count": 3,
-        "memory": "included",
       }
     )
 
@@ -1498,9 +1499,16 @@ class TestExportFullDump:
     mock_router.get_repository = AsyncMock(return_value=mock_graph_client)
     manager._graph_router = mock_router
 
-    data, ext, payload = await manager._export_full_dump("test_graph", BackupType.FULL)
+    with patch(
+      f"{BACKUP_MANAGER}._add_memories_to_archive",
+      return_value=(b"dump_with_memories", "included"),
+    ) as add_memories:
+      data, ext, payload = await manager._export_full_dump(
+        "test_graph", BackupType.FULL
+      )
 
-    assert data == b"binary_dump"
+    add_memories.assert_called_once_with("test_graph", b"binary_dump")
+    assert data == b"dump_with_memories"
     assert ext == ".lbdb.zip"
     assert payload == {
       "node_count": 5,
@@ -1524,12 +1532,16 @@ class TestExportFullDump:
     mock_router.get_repository = AsyncMock(return_value=mock_graph_client)
     manager._graph_router = mock_router
 
-    _, _, payload = await manager._export_full_dump("test_graph", BackupType.FULL)
+    with patch(
+      f"{BACKUP_MANAGER}._add_memories_to_archive",
+      return_value=(b"binary_dump", "absent"),
+    ):
+      _, _, payload = await manager._export_full_dump("test_graph", BackupType.FULL)
 
     assert payload == {
       "node_count": None,
       "relationship_count": None,
-      "memory": None,
+      "memory": "absent",
     }
 
   @pytest.mark.asyncio
@@ -1886,102 +1898,6 @@ class TestReconcilePayloadAgainstStats:
 
 
 @pytest.mark.unit
-class TestRestoreMemoryStore:
-  """The archive carries memory; the importer has to act on the claim.
-
-  Backing memory up without restoring it leaves a restore reporting success
-  while the one class of data with no upstream is silently untouched.
-  """
-
-  def _archive(self, tmp_path, claim, with_dir=True):
-    from robosystems.operations.graph.engine.backup_manager import (
-      BACKUP_MANIFEST_NAME,
-    )
-
-    extracted = tmp_path / "extracted"
-    extracted.mkdir()
-    if claim is not None:
-      (extracted / BACKUP_MANIFEST_NAME).write_text(json.dumps({"memory": claim}))
-    if with_dir:
-      mem = extracted / "memory" / "memory.lance"
-      mem.mkdir(parents=True)
-      (mem / "data.bin").write_bytes(b"restored-vectors")
-    return extracted
-
-  def _live(self, tmp_path, contents=b"existing-vectors"):
-    live = tmp_path / "lance" / "kg1"
-    (live / "memory").mkdir(parents=True)
-    (live / "memory" / "data.bin").write_bytes(contents)
-    return live
-
-  def test_included_replaces_the_live_store(self, tmp_path):
-    from robosystems.operations.graph.engine import backup_manager
-
-    extracted = self._archive(tmp_path, "included")
-    live = self._live(tmp_path)
-
-    with patch(
-      "robosystems.utils.path_validation.get_lance_index_path", return_value=live
-    ):
-      outcome = backup_manager._restore_memory_store("kg1", extracted)
-
-    assert outcome == "replaced"
-    assert (live / "memory.lance" / "data.bin").read_bytes() == b"restored-vectors"
-
-  def test_absent_leaves_the_live_store_alone(self, tmp_path):
-    """A graph that had no memory at backup time must not erase today's.
-
-    Memory has no upstream, so the asymmetry favours keeping data over
-    matching the snapshot exactly.
-    """
-    from robosystems.operations.graph.engine import backup_manager
-
-    extracted = self._archive(tmp_path, "absent", with_dir=False)
-    live = self._live(tmp_path)
-
-    with patch(
-      "robosystems.utils.path_validation.get_lance_index_path", return_value=live
-    ):
-      outcome = backup_manager._restore_memory_store("kg1", extracted)
-
-    assert outcome == "unchanged (absent)"
-    assert (live / "memory" / "data.bin").read_bytes() == b"existing-vectors"
-
-  def test_no_manifest_leaves_the_live_store_alone(self, tmp_path):
-    """A pre-memory archive makes no claim; deleting on that basis is worst."""
-    from robosystems.operations.graph.engine import backup_manager
-
-    extracted = self._archive(tmp_path, None, with_dir=False)
-    live = self._live(tmp_path)
-
-    with patch(
-      "robosystems.utils.path_validation.get_lance_index_path", return_value=live
-    ):
-      outcome = backup_manager._restore_memory_store("kg1", extracted)
-
-    assert outcome == "unchanged (no claim)"
-    assert (live / "memory" / "data.bin").read_bytes() == b"existing-vectors"
-
-  def test_included_but_missing_directory_raises(self, tmp_path):
-    """Honour the claim or fail; never report success over an unmet one."""
-    from robosystems.operations.graph.engine import backup_manager
-    from robosystems.operations.graph.engine.backup_manager import (
-      BackupPayloadMismatch,
-    )
-
-    extracted = self._archive(tmp_path, "included", with_dir=False)
-    live = self._live(tmp_path)
-
-    with (
-      patch(
-        "robosystems.utils.path_validation.get_lance_index_path", return_value=live
-      ),
-      pytest.raises(BackupPayloadMismatch, match="no memory directory"),
-    ):
-      backup_manager._restore_memory_store("kg1", extracted)
-
-
-@pytest.mark.unit
 class TestRecordDescribesTheArchive:
   """The record's counts must describe the archive, not the live database.
 
@@ -2072,3 +1988,59 @@ class TestRecordDescribesTheArchive:
     recorded = manager.s3_adapter.upload_backup.call_args.kwargs["metadata"]
     assert recorded["node_count"] == 100
     assert "payload_delta" not in recorded
+
+
+def _archive(members: dict[str, bytes]) -> bytes:
+  buffer = io.BytesIO()
+  with zipfile.ZipFile(buffer, "w") as zf:
+    for name, data in members.items():
+      zf.writestr(name, data)
+  return buffer.getvalue()
+
+
+@pytest.mark.unit
+class TestAddMemoriesToArchive:
+  """The backup archive carries the graph's memories as an export, written by
+  the worker: the graph instance that builds the archive cannot read the
+  platform database."""
+
+  def _add(self, memories, archive):
+    from robosystems.operations.graph.engine import backup_manager
+
+    store = MagicMock()
+    store.export.return_value = memories
+    with patch(
+      "robosystems.operations.memory.store.PostgresMemoryStore", return_value=store
+    ):
+      result = backup_manager._add_memories_to_archive("kg1", archive)
+    store.export.assert_called_once_with("kg1")
+    return result
+
+  def test_memories_are_added_one_json_object_per_line(self):
+    archive = _archive({"kg1.lbdb": b"graph", "backup-manifest.json": b"{}"})
+    memories = [
+      {"id": "mem_" + "a" * 32, "text": "Bank fees map to 6100", "tags": ["mapping"]},
+      {"id": "mem_" + "b" * 32, "text": "Año fiscal: diciembre", "tags": None},
+    ]
+
+    data, claim = self._add(memories, archive)
+
+    assert claim == "included"
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+      assert sorted(zf.namelist()) == [
+        "backup-manifest.json",
+        "kg1.lbdb",
+        "memory/memories.jsonl",
+      ]
+      assert zf.read("kg1.lbdb") == b"graph"
+      lines = zf.read("memory/memories.jsonl").decode().splitlines()
+    assert [json.loads(line) for line in lines] == memories
+    assert "Año fiscal" in lines[1]
+
+  def test_a_graph_without_memories_leaves_the_archive_as_it_was(self):
+    archive = _archive({"kg1.lbdb": b"graph"})
+
+    data, claim = self._add([], archive)
+
+    assert claim == "absent"
+    assert data == archive

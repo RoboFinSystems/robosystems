@@ -106,41 +106,6 @@ def validate_table_name(table_name: str) -> str:
   return table_name
 
 
-def get_lance_index_path(
-  graph_id: str,
-  table_name: str | None = None,
-  base_path: str | None = None,
-) -> Path:
-  """Path to a graph's LanceDB index directory, or one table's within it.
-
-  Both components are validated. `base_path` defaults to `env.LANCE_INDEX_PATH`.
-  """
-  from robosystems.config import env
-
-  validated_id = validate_graph_id(graph_id)
-
-  base = Path(base_path if base_path else env.LANCE_INDEX_PATH)
-  index_path = base / validated_id
-  if table_name is not None:
-    index_path = index_path / validate_table_name(table_name)
-
-  try:
-    resolved_path = index_path.resolve()
-    resolved_base = base.resolve()
-    resolved_path.relative_to(resolved_base)
-  except (ValueError, RuntimeError) as e:
-    logger.error(
-      f"Lance path validation failed for graph_id {graph_id}: {e}",
-      extra={"graph_id": graph_id, "base_path": str(base)},
-    )
-    raise HTTPException(
-      status_code=status.HTTP_400_BAD_REQUEST,
-      detail="Invalid graph_id: path outside base directory",
-    )
-
-  return index_path
-
-
 def get_duckdb_staging_path(graph_id: str, base_path: str | None = None) -> Path:
   """Path to a graph's DuckDB staging database file.
 

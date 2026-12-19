@@ -269,17 +269,6 @@ class TestMigrationOperations:
 @pytest.mark.unit
 class TestVectorOperations:
   @pytest.mark.asyncio
-  async def test_vector_search_posts_embedding(self, client, request_mock):
-    request_mock.return_value.json.return_value = {"results": [], "total": 0}
-
-    await client.vector_search("kg1", "Fact", [0.1, 0.2], limit=5)
-
-    method, path, kwargs = _call(request_mock)
-    assert method == "POST"
-    assert "vector" in path
-    assert kwargs["json_data"]["embedding"] == [0.1, 0.2]
-
-  @pytest.mark.asyncio
   async def test_build_vector_index_targets_the_table(self, client, request_mock):
     await client.build_vector_index("kg1", "Fact")
 

@@ -2,11 +2,8 @@
 Pydantic models for LadybugDB version migration.
 
 These models are used for the export/import pipeline that migrates
-databases across LadybugDB version upgrades, and for the export that moves
-semantic memory out of LanceDB.
+databases across LadybugDB version upgrades.
 """
-
-from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -62,26 +59,3 @@ class MigrationStatusResponse(BaseModel):
     description="List of .pre-migration files on disk (available for rollback)",
   )
   active_task_id: str | None = None
-
-
-class MemoryGraphCount(BaseModel):
-  """One graph on this instance with a LanceDB memory table."""
-
-  graph_id: str
-  rows: int
-
-
-class MemoryGraphsResponse(BaseModel):
-  """Response from GET /migration/memory."""
-
-  graphs: list[MemoryGraphCount]
-
-
-class MemoryRowsResponse(BaseModel):
-  """Response from GET /migration/memory/{graph_id}: one page, in id order."""
-
-  graph_id: str
-  total: int = Field(description="Rows in the graph's memory table")
-  rows: list[dict[str, Any]] = Field(
-    description="Stored rows with every column, the raw vector included"
-  )

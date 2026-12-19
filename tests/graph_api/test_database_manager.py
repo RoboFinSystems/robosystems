@@ -352,12 +352,14 @@ class TestLadybugDatabaseManager:
     assert not db_path.exists()
 
   def _side_stores(self):
-    """Patch the Lance and DuckDB cleanup the manager reaches for lazily."""
-    lance = MagicMock()
-    lance.delete.return_value = {"deleted": ["/lance/test_db"]}
+    """Patch the DuckDB cleanup the manager reaches for lazily, and leave the
+    graph a LanceDB directory from before memory moved to the platform
+    database."""
+    lance = self.base_path.parent / "lance" / "test_db"
+    lance.mkdir(parents=True, exist_ok=True)
+    (lance / "memory.bin").touch()
     duck = MagicMock()
     return (
-      patch("robosystems.graph_api.core.lance.LanceManager", return_value=lance),
       patch("robosystems.graph_api.core.duckdb.get_duckdb_pool", return_value=duck),
       lance,
       duck,
@@ -385,8 +387,8 @@ class TestLadybugDatabaseManager:
     for path in leftovers:
       path.touch()
 
-    lance_patch, duck_patch, lance, duck = self._side_stores()
-    with lance_patch, duck_patch:
+    duck_patch, lance, duck = self._side_stores()
+    with duck_patch:
       result = manager.delete_database("test_db")
 
     assert result["status"] == "success"
@@ -395,9 +397,9 @@ class TestLadybugDatabaseManager:
     for path in leftovers:
       assert not path.exists(), path
       assert str(path) in result["removed"]
-    lance.delete.assert_called_once_with("test_db")
+    assert not lance.exists()
     duck.force_database_cleanup.assert_called_once_with("test_db")
-    assert "/lance/test_db" in result["removed"]
+    assert str(lance) in result["removed"]
 
   @patch("robosystems.graph_api.core.ladybug.manager.initialize_connection_pool")
   def test_delete_database_names_the_side_stores_it_could_not_remove(
@@ -411,10 +413,15 @@ class TestLadybugDatabaseManager:
     manager.connection_pool.close_database_connections = MagicMock()
     (self.base_path / "test_db.lbdb").touch()
 
-    lance_patch, duck_patch, lance, duck = self._side_stores()
-    lance.delete.side_effect = OSError("lance busy")
+    duck_patch, lance, duck = self._side_stores()
     duck.force_database_cleanup.side_effect = OSError("duckdb busy")
-    with lance_patch, duck_patch:
+    with (
+      duck_patch,
+      patch(
+        "robosystems.graph_api.core.ladybug.manager.shutil.rmtree",
+        side_effect=OSError("lance busy"),
+      ),
+    ):
       result = manager.delete_database("test_db")
 
     assert result["existed"] is True
@@ -428,8 +435,8 @@ class TestLadybugDatabaseManager:
     manager.connection_pool.close_database_connections = MagicMock()
     (self.base_path / "test_db.lbdb").touch()
 
-    lance_patch, duck_patch, _, _ = self._side_stores()
-    with lance_patch, duck_patch:
+    duck_patch, _, _ = self._side_stores()
+    with duck_patch:
       result = manager.delete_database("test_db")
 
     assert result["failed"] == []
@@ -450,8 +457,8 @@ class TestLadybugDatabaseManager:
       (self.base_path / name).touch()
     (self.base_path / "other_db.lbdb").touch()
 
-    lance_patch, duck_patch, _, _ = self._side_stores()
-    with lance_patch, duck_patch:
+    duck_patch, _, _ = self._side_stores()
+    with duck_patch:
       result = manager.delete_database("test_db")
 
     assert result["existed"] is True
@@ -476,8 +483,8 @@ class TestLadybugDatabaseManager:
     for name in ("test_db.lbdb", "test_db-wip.lbdb", "test_db-prev.lbdb"):
       (self.base_path / name).touch()
 
-    lance_patch, duck_patch, _, _ = self._side_stores()
-    with lance_patch, duck_patch:
+    duck_patch, _, _ = self._side_stores()
+    with duck_patch:
       manager.delete_database("test_db-wip", preserve_duckdb=True)
 
     assert not (self.base_path / "test_db-wip.lbdb").exists()
