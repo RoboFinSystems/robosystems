@@ -928,6 +928,17 @@ class EnvConfig:
     get_str_env("ANTHROPIC_API_KEY", "") if ANTHROPIC_API_ENABLED else ""
   )
 
+  # The decision model that answers typed questions for SEC standardization.
+  # Any server that takes the same request body works; the key is sent only to
+  # the endpoint named here.
+  DECISION_MODEL_ENDPOINT = get_str_env(
+    "DECISION_MODEL_ENDPOINT", "https://api.typesafe.ai/v1/systemone"
+  )
+  DECISION_MODEL_ID = get_str_env("DECISION_MODEL_ID", "jev-1.16.0")
+  DECISION_MODEL_API_KEY = get_str_env(
+    "DECISION_MODEL_API_KEY", get_str_env("JEV_API_KEY", "")
+  )
+
   # Self-hosted OpenAI-compatible inference (vLLM, Ollama, NIM). Off means the
   # model row does not exist and nothing below is read.
   OPENAI_COMPAT_ENABLED = get_bool_env(

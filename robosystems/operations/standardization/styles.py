@@ -1,0 +1,207 @@
+"""An rs-gaap reporting style as a target a report is mapped into.
+
+A style names one presentation network per statement. Its rows that add up from
+other rows of the style are its totals, computed and never mapped into; every
+other row is a line. Read from the framework packages on disk, so it needs no
+database and no graph.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import defaultdict
+from dataclasses import dataclass, field
+from functools import cache
+from pathlib import Path
+
+from robosystems.operations.standardization.types import Target, TargetLine
+from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
+from robosystems.taxonomy.loader import load_taxonomy_package
+
+_PACKAGES = FRAMEWORKS_DIR / "rs-gaap" / "packages"
+_STYLE_ROLE = "https://robosystems.ai/seattle/cm-roles/roles/styles/"
+# A style's statement type -> the calculation network it adds up in, and the
+# name the core uses for the statement.
+_STATEMENTS: dict[str, tuple[str, str]] = {
+  "balance_sheet": ("balance", "BalanceSheet"),
+  "income_statement": ("income", "IncomeStatement"),
+  "cash_flow_statement": ("cashflow", "CashFlowStatement"),
+}
+
+
+class StyleError(ValueError):
+  """A style that is not in the package, or does not read as one."""
+
+
+@dataclass(frozen=True)
+class Style:
+  """One reporting style: the target, and what the lookup needs beside it."""
+
+  name: str
+  code: str
+  target: Target
+  # statement -> its rows in presentation order, abstract headings left out
+  rows: dict[str, tuple[str, ...]] = field(default_factory=dict)
+  # statement -> total -> [(term, weight)], the terms that are rows of the
+  # style. A row can be a total on one statement and a line on another (net
+  # income, on the cash flow statement).
+  totals: dict[str, dict[str, tuple[tuple[str, float], ...]]] = field(
+    default_factory=dict
+  )
+  # element -> the more general elements it is a kind of
+  kinds_of: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+  def statement_of(self, row: str) -> str | None:
+    for statement, rows in self.rows.items():
+      if row in rows:
+        return statement
+    return None
+
+  def is_total(self, row: str, statement: str) -> bool:
+    return row in self.totals.get(statement, {})
+
+  def row_for(self, name: str, statement: str) -> tuple[str, bool] | None:
+    """The style row that holds an element by name alone, and whether the name
+    is that row's own. For a report whose lines carry standard element names
+    (``us-gaap:Goodwill``): the same local name in rs-gaap, then up through the
+    elements it is a kind of to the nearest row of the statement. None where
+    rs-gaap has no such element or nothing above it is a row."""
+    rows = set(self.rows.get(statement, ()))
+    start = f"rs-gaap:{name.rsplit(':', 1)[-1]}"
+    if start in rows:
+      return start, True
+    seen = {start}
+    level = [start]
+    while level:
+      above = sorted({k for q in level for k in self.kinds_of.get(q, ())} - seen)
+      found = [q for q in above if q in rows]
+      if found:
+        # Two rows at the same distance: the name alone does not settle it.
+        return (found[0], False) if len(found) == 1 else None
+      seen.update(above)
+      level = above
+    return None
+
+
+def _package(name: str, root: Path):
+  return load_taxonomy_package(root / name / "v1" / "taxonomy.jsonld")
+
+
+def _networks(name: str, root: Path) -> tuple[str, dict[str, str]]:
+  """A style's code and its presentation network per statement type."""
+  path = root / "rs-gaap-reporting-styles" / "v1" / "taxonomy.jsonld"
+  document = json.loads(path.read_text(encoding="utf-8"))
+  for node in document.get("@graph", []):
+    if node.get("roleUri") == _STYLE_ROLE + name:
+      return str(node["reportingStyleCode"]), {
+        n["statementType"]: n["networkRoleUri"] for n in node["reportingStyleNetworks"]
+      }
+  raise StyleError(f"rs-gaap has no reporting style '{name}'")
+
+
+def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
+  """Read one style from the packages under ``root``."""
+  code, networks = _networks(name, root)
+  elements = {e.qname: e for e in _package("rs-gaap", root).elements}
+  presentation = _package("rs-gaap-presentation", root).associations
+  calculation = _package("rs-gaap-calculations", root).associations
+  kinds: dict[str, list[str]] = defaultdict(list)
+  for arc in _package("rs-gaap-type-subtype", root).associations:
+    kinds[arc.to_qname].append(arc.from_qname)
+
+  rows: dict[str, tuple[str, ...]] = {}
+  totals: dict[str, dict[str, tuple[tuple[str, float], ...]]] = {}
+  lines: list[TargetLine] = []
+  total_labels: dict[str, tuple[str, ...]] = {}
+  for statement_type, (statement, calc_name) in _STATEMENTS.items():
+    role = networks.get(statement_type)
+    if role is None:
+      continue
+    arcs = sorted(
+      (a for a in presentation if a.role == role), key=lambda a: a.order or 0.0
+    )
+    if not arcs:
+      raise StyleError(f"{name}: no presentation rows in {role}")
+    children: dict[str, list[str]] = defaultdict(list)
+    listed: set[str] = set()
+    for arc in arcs:
+      children[arc.from_qname].append(arc.to_qname)
+      listed.add(arc.to_qname)
+    ordered: list[str] = []
+
+    def walk(qname: str, ordered: list[str] = ordered, children=children) -> None:
+      if qname in ordered:
+        return
+      ordered.append(qname)
+      for child in children.get(qname, []):
+        walk(child)
+
+    for root_row in [q for q in children if q not in listed]:
+      walk(root_row)
+    missing = [q for q in ordered if q not in elements]
+    if missing:
+      raise StyleError(f"{name}: rows that are not rs-gaap elements: {missing}")
+    stated = [q for q in ordered if not elements[q].is_abstract]
+    in_style = set(stated)
+    terms: dict[str, list[tuple[str, float]]] = defaultdict(list)
+    for arc in calculation:
+      if (
+        (arc.role or "").rsplit("/", 1)[-1] == calc_name
+        and arc.from_qname in in_style
+        and arc.to_qname in in_style
+      ):
+        weight = 1.0 if arc.weight is None else float(arc.weight)
+        terms[arc.from_qname].append((arc.to_qname, weight))
+    rows[statement] = tuple(stated)
+    totals[statement] = {q: tuple(terms[q]) for q in stated if q in terms}
+    labels: list[str] = []
+    for qname in stated:
+      label, definition = _texts(elements[qname])
+      if qname in terms:
+        labels.append(label)
+      else:
+        lines.append(TargetLine(qname, label, statement, definition))
+    total_labels[statement] = tuple(labels)
+
+  digest = hashlib.sha256(
+    json.dumps(
+      [[ln.id, ln.label, ln.statement, ln.definition] for ln in lines]
+      + [
+        [statement, total, list(parts)]
+        for statement, by in sorted(totals.items())
+        for total, parts in sorted(by.items())
+      ]
+    ).encode()
+  ).hexdigest()[:12]
+  target = Target(
+    name=f"rs-gaap {name}",
+    version=f"{code}@{digest}",
+    lines=tuple(lines),
+    totals=total_labels,
+    additive=frozenset(rows),
+  )
+  return Style(
+    name=name,
+    code=code,
+    target=target,
+    rows=rows,
+    totals=totals,
+    kinds_of={k: tuple(v) for k, v in kinds.items()},
+  )
+
+
+def _texts(element) -> tuple[str, str]:
+  label, definition = element.name, ""
+  for text in element.labels:
+    if text.role == "standard":
+      label = text.text
+    elif text.role == "documentation":
+      definition = text.text
+  return label, definition
+
+
+@cache
+def load_style(name: str = "Default") -> Style:
+  """The style as the platform ships it, read once a process."""
+  return read_style(name)

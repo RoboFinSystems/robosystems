@@ -73,12 +73,14 @@ def _one_statement(lines: Sequence[ReportLine]) -> str:
   return statements.pop()
 
 
-def _options(target: Target, statement: str) -> dict[str, str]:
+def _options(target: Target, statement: str, defined: bool = True) -> dict[str, str]:
   """option name -> what the line holds, for one statement of the target."""
   out: dict[str, str] = {}
   for line in target.lines_of(statement):
-    text = f"{line.label}. {line.definition}" if line.definition else line.label
-    out[option_name(line.id)] = text
+    full = defined and line.definition
+    out[option_name(line.id)] = (
+      f"{line.label}. {line.definition}" if full else line.label
+    )
   if not out:
     raise ValueError(f"{target.name} has no lines on the {statement} statement")
   return out
@@ -104,15 +106,21 @@ def build_state(
 
 
 def build_questions(
-  lines: Sequence[ReportLine], target: Target, indices: Iterable[int] | None = None
+  lines: Sequence[ReportLine],
+  target: Target,
+  indices: Iterable[int] | None = None,
+  defined: bool = True,
 ) -> dict[str, dict[str, Any]]:
   """The two questions for each line, named by the line's place in ``lines``.
 
   ``indices`` asks about part of the statement, for a request too large to send
-  whole; the state stays the whole statement either way.
+  whole; the state stays the whole statement either way. Every choice repeats
+  its options, so ``defined=False`` offers them by label alone and leaves the
+  definitions to the state, where they are sent once: the form for a target
+  with many lines.
   """
   statement = _one_statement(lines)
-  options = _options(target, statement)
+  options = _options(target, statement, defined)
   has_totals = bool(target.totals.get(statement))
   out: dict[str, dict[str, Any]] = {}
   for i in range(len(lines)) if indices is None else indices:

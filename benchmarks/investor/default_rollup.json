@@ -1,0 +1,90 @@
+{
+  "note": "The stand-in framework written as a roll-up of rs-gaap's Default style: each framework line is the style rows listed for it. A total listed here covers every row under it that is not listed on its own. A draft, used to test whether a mapping into the style can stand in for a mapping straight into a framework; not reviewed.",
+  "style": "Default",
+  "income": {
+    "Revenue": ["Revenues"],
+    "CostOfRevenue": ["CostOfRevenue"],
+    "OperatingExpenses": [
+      "GeneralAndAdministrativeExpense",
+      "ProfessionalFees",
+      "SellingAndMarketingExpense",
+      "ResearchAndDevelopmentExpense",
+      "DepreciationDepletionAndAmortization",
+      "ShareBasedCompensation",
+      "OtherCostAndExpenseOperating"
+    ],
+    "OtherOperatingItemsNet": ["RestructuringCharges", "AssetImpairmentCharges"],
+    "NetFinanceCost": ["InterestExpenseNonoperating"],
+    "OtherNonOperatingNet": [
+      "InvestmentIncomeInterest",
+      "GainLossOnSaleOfPropertyPlantEquipment",
+      "GainOrLossOnSaleOfStockInSubsidiary",
+      "OtherNonoperatingIncomeExpense",
+      "ForeignCurrencyTransactionGainLossBeforeTax",
+      "GainsLossesOnExtinguishmentOfDebt"
+    ],
+    "IncomeTax": ["IncomeTaxExpenseBenefit"],
+    "EquityMethodResult": ["IncomeLossFromEquityMethodInvestments"],
+    "NetIncomeToNonControlling": ["NetIncomeLossAttributableToNoncontrollingInterest"]
+  },
+  "balance": {
+    "Cash": ["CashAndCashEquivalentsAtCarryingValue"],
+    "ShortTermInvestments": ["ShortTermInvestments"],
+    "Receivables": ["AccountsReceivableNetCurrent"],
+    "Inventory": ["InventoryNet"],
+    "OtherCurrentAssets": [
+      "OtherReceivablesNetCurrent",
+      "DueFromAffiliateCurrent",
+      "PrepaidExpenseCurrent",
+      "RestrictedCashCurrent",
+      "OtherAssetsCurrent"
+    ],
+    "PropertyPlantEquipment": [
+      "PropertyPlantAndEquipmentNet",
+      "FinanceLeaseRightOfUseAsset",
+      "OperatingLeaseRightOfUseAsset"
+    ],
+    "Goodwill": ["Goodwill"],
+    "Intangibles": ["IntangibleAssetsNetExcludingGoodwill"],
+    "OtherNonCurrentAssets": [
+      "LongTermInvestments",
+      "InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures",
+      "EquityMethodInvestments",
+      "DeferredIncomeTaxAssetsNet",
+      "OtherAssetsNoncurrent"
+    ],
+    "ShortTermDebt": [
+      "DebtCurrent",
+      "LongTermDebtCurrent",
+      "FinanceLeaseLiabilityCurrent",
+      "OperatingLeaseLiabilityCurrent"
+    ],
+    "Payables": ["AccountsPayableCurrent"],
+    "OtherCurrentLiabilities": [
+      "AccruedLiabilitiesCurrent",
+      "DueToAffiliateCurrent",
+      "ContractWithCustomerLiabilityCurrent",
+      "OtherLiabilitiesCurrent"
+    ],
+    "LongTermDebt": [
+      "LongTermDebtNoncurrent",
+      "FinanceLeaseLiabilityNoncurrent",
+      "OperatingLeaseLiabilityNoncurrent"
+    ],
+    "OtherNonCurrentLiabilities": [
+      "DeferredIncomeTaxLiabilitiesNet",
+      "ContractWithCustomerLiabilityNoncurrent",
+      "OtherLiabilitiesNoncurrent"
+    ],
+    "EquityToParent": ["StockholdersEquity"],
+    "NonControllingInterests": ["MinorityInterest"]
+  },
+  "cashflow": {
+    "OperatingCashFlow": ["NetCashProvidedByUsedInOperatingActivities"],
+    "CapitalExpenditure": ["PaymentsToAcquirePropertyPlantAndEquipment"],
+    "DepreciationAmortization": ["DepreciationDepletionAndAmortization"],
+    "InterestPaid": ["InterestPaidNet"],
+    "DividendsPaid": ["PaymentsOfDividends"],
+    "ShareRepurchases": ["PaymentsForRepurchaseOfCommonStock"]
+  }
+}
