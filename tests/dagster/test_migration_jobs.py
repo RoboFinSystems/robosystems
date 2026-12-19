@@ -320,6 +320,35 @@ class TestSyncSemanticMemoryOp:
     with pytest.raises(RuntimeError, match=graph_id):
       self._run(test_db, _memory_client({}))
 
+  def test_a_deprovisioned_graphs_rows_are_removed_not_failed(
+    self, test_db, sample_graph
+  ):
+    """A graph torn down after its memories were copied leaves rows no writer
+    can account for. The sync removes them; it does not fail on them."""
+    from robosystems.models.core.graph.graph import GraphStatus
+
+    graph_id = sample_graph.graph_id
+    self._run(
+      test_db,
+      _memory_client({graph_id: [_memory_row("mem_" + "e" * 32)]}),
+      graph_ids=[graph_id],
+    )
+    sample_graph.status = GraphStatus.DEPROVISIONED.value
+    test_db.commit()
+
+    dry = self._run(test_db, _memory_client({}), dry_run=True)
+    assert [
+      (g["graph_id"], g["status"], g["postgres_rows"]) for g in dry["graphs"]
+    ] == [(graph_id, "differs", 1)]
+    assert self._count(test_db, graph_id) == 1
+
+    result = self._run(test_db, _memory_client({}))
+
+    assert [(g["graph_id"], g["status"], g["deleted"]) for g in result["graphs"]] == [
+      (graph_id, "removed", 1)
+    ]
+    assert self._count(test_db, graph_id) == 0
+
   def test_a_skipped_instance_is_not_read(self, test_db):
     client = _memory_client({})
 

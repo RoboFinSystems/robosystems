@@ -19,7 +19,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from robosystems.db.results import rowcount
-from robosystems.models.core.graph.graph import Graph
+from robosystems.models.core.graph.graph import Graph, GraphStatus
 from robosystems.models.core.memory import EMBEDDING_DIM, SemanticMemory
 
 if TYPE_CHECKING:
@@ -33,6 +33,7 @@ MISMATCH = "mismatch"
 NO_GRAPH = "no_graph"
 IN_SYNC = "in_sync"
 DIFFERS = "differs"
+REMOVED = "removed"
 
 
 @dataclass
@@ -69,6 +70,46 @@ def compare_graph_memories(
     lancedb_rows=lancedb_rows,
     postgres_rows=postgres_rows,
     status=IN_SYNC if postgres_rows == lancedb_rows else DIFFERS,
+  )
+
+
+def remove_departed_graph_memories(
+  session: Session, graph_id: str, *, dry_run: bool = False
+) -> GraphMemorySync | None:
+  """Delete the rows of a graph that has been deprovisioned, and commit.
+
+  For a graph no writer lists any more. Its LanceDB store went with its
+  database, so the rows have nothing to be compared with and nothing can
+  reach them. Returns None when the graph is still live: rows for a live
+  graph that no writer holds are a real difference, for the caller to report.
+  """
+  graph = session.get(Graph, graph_id)
+  if graph is not None and str(graph.status) != GraphStatus.DEPROVISIONED.value:
+    return None
+
+  postgres_rows = _count(session, graph_id)
+  if dry_run:
+    return GraphMemorySync(
+      graph_id=graph_id,
+      lancedb_rows=0,
+      postgres_rows=postgres_rows,
+      status=DIFFERS,
+      detail="the graph is deprovisioned; a sync removes its rows",
+    )
+  deleted = (
+    rowcount(
+      session.execute(delete(SemanticMemory).where(SemanticMemory.graph_id == graph_id))
+    )
+    or 0
+  )
+  session.commit()
+  return GraphMemorySync(
+    graph_id=graph_id,
+    lancedb_rows=0,
+    postgres_rows=0,
+    deleted=deleted,
+    status=REMOVED,
+    detail="the graph is deprovisioned",
   )
 
 

@@ -522,6 +522,7 @@ def sync_semantic_memory(
     GraphMemorySync,
     compare_graph_memories,
     postgres_counts,
+    remove_departed_graph_memories,
     sync_graph_memories,
   )
 
@@ -564,8 +565,14 @@ def sync_semantic_memory(
       seen = {g.graph_id for g in graphs}
       for graph_id, count in sorted(postgres_counts(db).items()):
         if graph_id not in seen:
+          # A deprovisioned graph's rows are removed; a live graph with rows
+          # and no memory table anywhere is a difference to report.
+          departed = remove_departed_graph_memories(
+            db, graph_id, dry_run=config.dry_run
+          )
           graphs.append(
-            GraphMemorySync(
+            departed
+            or GraphMemorySync(
               graph_id=graph_id,
               lancedb_rows=0,
               postgres_rows=count,
