@@ -54,6 +54,8 @@ class Style:
   # (statement, element) -> its anchor: the nearest row, or a section total,
   # for an element no style presents
   anchors: dict[tuple[str, str], str] = field(default_factory=dict)
+  # (statement, total) -> the row that takes what its named rows do not
+  others: dict[tuple[str, str], str] = field(default_factory=dict)
 
   def statement_of(self, row: str) -> str | None:
     for statement, rows in self.rows.items():
@@ -75,15 +77,20 @@ class Style:
     start = f"rs-gaap:{name.rsplit(':', 1)[-1]}"
     if start in rows:
       return start, True
+    anchored: str | None = None
     seen = {start}
     at = start
     while (statement, at) in self.anchors:
       at = self.anchors[(statement, at)]
       if at in rows:
-        return at, False
+        anchored = at
+        break
       if at in seen:
         break
       seen.add(at)
+    if anchored and not self.is_total(anchored, statement):
+      return anchored, False
+    # Anchored to a total, or not anchored: a line it is a kind of is nearer.
     seen = {start}
     level = [start]
     while level:
@@ -91,10 +98,13 @@ class Style:
       found = [q for q in above if q in rows]
       if found:
         # Two rows at the same distance: the name alone does not settle it.
-        return (found[0], False) if len(found) == 1 else None
+        kind = (found[0], False) if len(found) == 1 else None
+        if kind and anchored and self.is_total(kind[0], statement):
+          return anchored, False
+        return kind or ((anchored, False) if anchored else None)
       seen.update(above)
       level = above
-    return None
+    return (anchored, False) if anchored else None
 
 
 def _package(name: str, root: Path):
@@ -125,9 +135,14 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
 
   anchors: dict[tuple[str, str], str] = {}
   placed_in = {calc: statement for statement, calc in _STATEMENTS.values()}
+  others: dict[tuple[str, str], str] = {}
   for arc in _package("rs-gaap-placements", root).associations:
     statement = placed_in.get((arc.role or "").rsplit("/", 1)[-1])
-    if statement:
+    if not statement:
+      continue
+    if (arc.arcrole or "").endswith("/placement-other"):
+      others[(statement, arc.from_qname)] = arc.to_qname
+    else:
       anchors[(statement, arc.to_qname)] = arc.from_qname
 
   rows: dict[str, tuple[str, ...]] = {}
@@ -209,6 +224,7 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     totals=totals,
     kinds_of={k: tuple(v) for k, v in kinds.items()},
     anchors=anchors,
+    others=others,
   )
 
 

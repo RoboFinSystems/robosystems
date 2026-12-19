@@ -32,35 +32,6 @@ OTHER = "other"  # the other row under the total it belongs to
 SUBTOTAL = "subtotal of the report"  # no row of its own; its parts are placed
 UNPLACED = "unplaced"
 
-# The row that takes what a total's named rows do not. A draft: it belongs in
-# the framework once the styles carry it, and each entry is a judgement.
-OTHER_ROW: dict[str, str] = {
-  "rs-gaap:AssetsCurrent": "rs-gaap:OtherAssetsCurrent",
-  "rs-gaap:AssetsNoncurrent": "rs-gaap:OtherAssetsNoncurrent",
-  # A balance sheet with no total for what is not current adds those lines
-  # straight into the statement's total.
-  "rs-gaap:Assets": "rs-gaap:OtherAssetsNoncurrent",
-  "rs-gaap:LiabilitiesCurrent": "rs-gaap:OtherLiabilitiesCurrent",
-  "rs-gaap:LiabilitiesNoncurrent": "rs-gaap:OtherLiabilitiesNoncurrent",
-  "rs-gaap:Liabilities": "rs-gaap:OtherLiabilitiesNoncurrent",
-  "rs-gaap:CostOfRevenue": "rs-gaap:OtherCostOfOperatingRevenue",
-  "rs-gaap:OperatingExpenses": "rs-gaap:OtherCostAndExpenseOperating",
-  "rs-gaap:OperatingIncomeLoss": "rs-gaap:OtherCostAndExpenseOperating",
-  "rs-gaap:NonoperatingIncomeExpense": "rs-gaap:OtherNonoperatingIncomeExpense",
-  "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest": (
-    "rs-gaap:OtherNonoperatingIncomeExpense"
-  ),
-  "rs-gaap:NetCashProvidedByUsedInOperatingActivities": (
-    "rs-gaap:OtherNoncashIncomeExpense"
-  ),
-  "rs-gaap:NetCashProvidedByUsedInInvestingActivities": (
-    "rs-gaap:PaymentsForProceedsFromOtherInvestingActivities"
-  ),
-  "rs-gaap:NetCashProvidedByUsedInFinancingActivities": (
-    "rs-gaap:ProceedsFromPaymentsForOtherFinancingActivities"
-  ),
-}
-
 
 @dataclass(frozen=True)
 class Placement:
@@ -123,8 +94,29 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
       at = by_name[at].calc_parent
     return None, None
 
+  totals = style.totals.get(statement, {})
+  reported = {
+    found[0] for found in named.values() if found and found[1] and is_total(found[0])
+  }
+
   def other_under(total: str | None) -> str | None:
-    return OTHER_ROW.get(total) if total and OTHER_ROW.get(total) in above else None
+    """The row that takes what is left under a total. Where the total has
+    none of its own, the one of the single total beneath it that the filer does
+    not report: a balance sheet with no total for what is not current adds
+    those lines straight into total assets."""
+    seen: set[str] = set()
+    while total and total not in seen:
+      seen.add(total)
+      own = style.others.get((statement, total))
+      if own:
+        return own
+      below = [
+        term
+        for term, _ in totals.get(total, ())
+        if term in totals and term not in reported and (statement, term) in style.others
+      ]
+      total = below[0] if len(below) == 1 else None
+    return None
 
   has_parts = {line.calc_parent for line in lines if line.calc_parent in by_name}
   out: dict[str, Placement] = {}
