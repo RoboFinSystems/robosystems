@@ -1,10 +1,7 @@
-"""Instance-level migration endpoints: the LadybugDB version migration (export
-pre-deploy, import post-deploy), and the read-only export of semantic memory
-that carries it from LanceDB to the platform database."""
+"""Instance-level LadybugDB version-migration endpoints: export pre-deploy,
+import post-deploy."""
 
-import asyncio
-
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Path, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 
 from robosystems.graph_api.core.migration_service import (
   MigrationService,
@@ -12,9 +9,6 @@ from robosystems.graph_api.core.migration_service import (
 )
 from robosystems.graph_api.core.task_manager import migration_task_manager
 from robosystems.graph_api.models.migration import (
-  MemoryGraphCount,
-  MemoryGraphsResponse,
-  MemoryRowsResponse,
   MigrationExportResponse,
   MigrationImportResponse,
   MigrationStatusResponse,
@@ -122,39 +116,3 @@ async def cleanup_pre_migration() -> dict:
     )
 
   return migration_service.cleanup_pre_migration_files()
-
-
-def _memory_store():
-  from robosystems.graph_api.core.lance import LanceMemoryStore
-
-  return LanceMemoryStore()
-
-
-@router.get("/memory")
-async def list_memory_graphs() -> MemoryGraphsResponse:
-  """
-  List the graphs on this instance that have a semantic-memory table.
-
-  Each comes with its row count; a graph whose memories were all forgotten
-  is listed with zero. Read-only.
-  """
-  graphs = await asyncio.to_thread(_memory_store().graphs_with_memory)
-  return MemoryGraphsResponse(graphs=[MemoryGraphCount(**g) for g in graphs])
-
-
-@router.get("/memory/{graph_id}")
-async def export_memory_rows(
-  graph_id: str = Path(..., description="Graph whose memory rows to export"),
-  offset: int = Query(0, ge=0),
-  limit: int = Query(500, ge=1, le=2000),
-) -> MemoryRowsResponse:
-  """
-  Export one page of a graph's semantic-memory rows, vectors included.
-
-  Ordered by id. Read-only: the store is left as it is. The vectors are
-  returned so the copy keeps recall's ranking without re-embedding.
-  """
-  result = await asyncio.to_thread(_memory_store().export_rows, graph_id, limit, offset)
-  return MemoryRowsResponse(
-    graph_id=graph_id, total=result["total"], offset=offset, rows=result["rows"]
-  )

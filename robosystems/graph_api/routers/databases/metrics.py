@@ -118,13 +118,12 @@ async def get_database_storage(
   """
   Get itemized disk usage for a graph and everything it owns.
 
-  Spans all three instance-local roots — the LadybugDB databases (graph,
-  memory, subgraphs, and their write-ahead logs), the LanceDB vector indexes,
-  and the DuckDB staging file — so the total reflects real occupied disk
-  rather than the primary database alone.
+  Spans both instance-local roots — the LadybugDB databases (graph, memory,
+  subgraphs, and their write-ahead logs) and the DuckDB staging file — so the
+  total reflects real occupied disk rather than the primary database alone.
 
   Returns `total_bytes` plus per-item `{type, id, bytes}`, where type is one
-  of graph, memory, subgraph, vectors, staging. S3 backups are off-instance
+  of graph, memory, subgraph, staging. S3 backups are off-instance
   and excluded.
   """
   try:

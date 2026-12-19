@@ -822,9 +822,6 @@ class EnvConfig:
   # Artifact Storage (precomputed Parquet files for enrichment refinement)
   ARTIFACT_PATH = get_str_env("ARTIFACT_PATH", "./data/artifacts")
 
-  # LanceDB Vector Search Index (for MCP element resolution)
-  LANCE_INDEX_PATH = get_str_env("LANCE_INDEX_PATH", "./data/lance")
-
   # LadybugDB Admission Control (SSM: /tuning/lbug_admission/)
   LBUG_ADMISSION_MEMORY_THRESHOLD = get_tuning_float(
     "LBUG_ADMISSION_MEMORY_THRESHOLD",

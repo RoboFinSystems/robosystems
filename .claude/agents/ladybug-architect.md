@@ -47,7 +47,6 @@ Graph API (FastAPI on EC2:8001)
 ├── Core Services
 │   ├── ladybug/ - Database management, connection pooling, query engine
 │   ├── duckdb/ - SQL staging layer for ingestion
-│   ├── lance/ - Vector search index
 │   └── Task SSE - Async task streaming
 ├── Interfaces
 │   └── engine.py - GraphEngineInterface (contract between core and middleware)
@@ -74,7 +73,6 @@ Graph API (FastAPI on EC2:8001)
 - `ladybug/service.py` - High-level service operations
 - `duckdb/manager.py` - SQL staging for bulk ingestion
 - `duckdb/pool.py` - DuckDB connection pooling
-- `lance/manager.py` - LanceDB vector index management
 - `admission_control.py` - CPU/memory-based load shedding
 - `task_manager.py` - Async task orchestration
 - `task_sse.py` - Server-sent events for task progress
@@ -93,8 +91,7 @@ Graph API (FastAPI on EC2:8001)
 - `databases/tables/` - DuckDB staging tables
 - `databases/tables/materialize.py` - Stage to graph ingestion
 - `metrics.py` - Prometheus metrics endpoint
-- `databases/vector_search.py` - LanceDB vector search
-- `databases/semantic_memory.py` - Semantic memory operations
+- `databases/vector_search.py` - HNSW vector index build, metadata and delete (searched in Cypher)
 - `databases/schema.py` - Schema introspection
 - `databases/swap.py` - Blue/green database swap (materialization cutover)
 - `databases/memory.py` - Memory management endpoints

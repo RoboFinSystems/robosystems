@@ -297,7 +297,7 @@ delete the old one.
 
 Semantic memory (`SEMANTIC_MEMORY_ENABLED` plus the sub-gate
 `MCP_SEMANTIC_MEMORY_ENABLED`): `remember`, `recall`, `update-memory`, `forget`
-— a per-graph LanceDB vector store giving an Operator a stateful memory layer,
+— a per-graph vector store in the platform database giving an Operator a stateful memory layer,
 adapting over the `MemoryService` kernel. None of them is offered on a shared
 repository or a subgraph (a subgraph gets no memory store; memory lives on
 the parent). The write

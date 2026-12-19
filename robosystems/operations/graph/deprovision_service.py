@@ -35,6 +35,7 @@ class DeprovisionResult:
   registry_deallocated: bool = False
   records_cleaned: bool = False
   documents_deleted: int = 0
+  memories_deleted: int = 0
   connections_revoked: int = 0
   connections_deleted: int = 0
   oauth_grants_revoked: int = 0
@@ -231,6 +232,7 @@ class GraphDeprovisionService:
         "subgraphs_deleted": result.subgraphs_deleted,
         "database_deleted": result.database_deleted,
         "documents_deleted": result.documents_deleted,
+        "memories_deleted": result.memories_deleted,
         "connections_revoked": result.connections_revoked,
         "connections_deleted": result.connections_deleted,
         "search_purged": result.search_purged,
@@ -835,6 +837,14 @@ class GraphDeprovisionService:
         .delete(synchronize_session=False)
       )
       result.documents_deleted += documents_deleted
+
+      from ...models.core.memory import SemanticMemory
+
+      result.memories_deleted += (
+        session.query(SemanticMemory)
+        .filter(SemanticMemory.graph_id == graph_id)
+        .delete(synchronize_session=False)
+      )
 
       # Connections belong to the graph, so teardown removes them, soft-deleted
       # ones included. Credentials first: connection_credentials.connection_id

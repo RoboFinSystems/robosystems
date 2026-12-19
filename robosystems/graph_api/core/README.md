@@ -8,7 +8,6 @@ instance. Nothing in `core/` opens a socket to another host.
 | --- | --- |
 | [`ladybug/`](ladybug/README.md) | The graph itself: engine, connection pool, database lifecycle, schema application, blue-green swap |
 | [`duckdb/`](duckdb/README.md) | Parquet staging tables and the copy path into the graph |
-| `lance/` | LanceDB vector storage — `memory_store.py` (per-graph semantic memory, row-level CRUD) and `manager.py` (batch IVF-PQ index builder, currently dormant) |
 | `admission_control.py` | `LadybugAdmissionController` — refuses requests before the instance runs out of memory |
 | `memory_manager.py` | Temporarily raises and restores per-database memory budgets around heavy operations |
 | `storage_breakdown.py` | The single source of truth for a graph's disk footprint across all three stores |

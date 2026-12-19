@@ -6,7 +6,6 @@ from fastapi import HTTPException
 
 from robosystems.utils.path_validation import (
   get_duckdb_staging_path,
-  get_lance_index_path,
   get_lbug_database_path,
   validate_graph_id,
   validate_table_name,
@@ -232,54 +231,6 @@ class TestValidateTableName:
       validate_table_name("my-table")
     assert exc_info.value.status_code == 400
     assert "format" in exc_info.value.detail
-
-
-class TestGetLanceIndexPath:
-  def test_graph_only_path(self):
-    with tempfile.TemporaryDirectory() as tmpdir:
-      result = get_lance_index_path("test_graph", base_path=tmpdir)
-      assert result == Path(tmpdir) / "test_graph"
-
-  def test_graph_and_table_path(self):
-    with tempfile.TemporaryDirectory() as tmpdir:
-      result = get_lance_index_path("test_graph", "memory", base_path=tmpdir)
-      assert result == Path(tmpdir) / "test_graph" / "memory"
-
-  def test_path_stays_within_base_directory(self):
-    with tempfile.TemporaryDirectory() as tmpdir:
-      result = get_lance_index_path("kg123_dev", "memory", base_path=tmpdir)
-      resolved = result.resolve()
-      base_resolved = Path(tmpdir).resolve()
-      assert str(resolved).startswith(str(base_resolved))
-
-  def test_subgraph_id_accepted(self):
-    # subgraph ids ({parent}_{name}) contain an underscore and must pass.
-    with tempfile.TemporaryDirectory() as tmpdir:
-      result = get_lance_index_path("kgabc123_dev", base_path=tmpdir)
-      assert result == Path(tmpdir) / "kgabc123_dev"
-
-  def test_invalid_graph_id_raises_error(self):
-    with tempfile.TemporaryDirectory() as tmpdir:
-      with pytest.raises(HTTPException) as exc_info:
-        get_lance_index_path("../etc", "memory", base_path=tmpdir)
-      assert exc_info.value.status_code == 400
-
-  def test_invalid_table_name_raises_error(self):
-    with tempfile.TemporaryDirectory() as tmpdir:
-      with pytest.raises(HTTPException) as exc_info:
-        get_lance_index_path("test_graph", "../../etc", base_path=tmpdir)
-      assert exc_info.value.status_code == 400
-
-  def test_empty_graph_id_raises_error(self):
-    with tempfile.TemporaryDirectory() as tmpdir:
-      with pytest.raises(HTTPException) as exc_info:
-        get_lance_index_path("", base_path=tmpdir)
-      assert exc_info.value.status_code == 400
-
-  def test_uses_env_config_when_no_base_path(self):
-    result = get_lance_index_path("test_graph", "memory")
-    assert "test_graph" in str(result)
-    assert result.name == "memory"
 
 
 class TestPathValidationIntegration:

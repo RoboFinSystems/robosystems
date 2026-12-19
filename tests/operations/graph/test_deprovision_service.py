@@ -862,6 +862,18 @@ class TestDeprovisionService:
       session=db_session,
     )
 
+    from robosystems.models.core import SemanticMemory
+
+    db_session.add(
+      SemanticMemory(
+        id="mem_" + "d" * 32,
+        graph_id=test_graph.graph_id,
+        embedding=[0.0] * 383 + [1.0],
+        text="Bank fees map to 6100",
+      )
+    )
+    db_session.commit()
+
     # An org ADMIN with no GraphUser row: implicit graph admin through the
     # org, so no membership row is deleted for them — their cached decision
     # has to be dropped by name.
@@ -957,6 +969,16 @@ class TestDeprovisionService:
       )
       assert remaining_documents == 0
       assert result.documents_deleted >= 1
+
+      # Nor its memories: the graph row is only soft-deleted, so the foreign
+      # key's cascade never fires.
+      remaining_memories = (
+        db_session.query(SemanticMemory)
+        .filter(SemanticMemory.graph_id == test_graph.graph_id)
+        .count()
+      )
+      assert remaining_memories == 0
+      assert result.memories_deleted == 1
 
       # Neither the connection nor — critically — the encrypted OAuth token
       # behind it may outlive the graph. connection_credentials carries no FK,

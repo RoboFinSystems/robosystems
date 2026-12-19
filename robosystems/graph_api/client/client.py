@@ -10,7 +10,6 @@ import json
 import time
 from collections.abc import AsyncGenerator
 from typing import Any, cast
-from urllib.parse import quote
 
 import httpx
 from httpx_sse import aconnect_sse
@@ -20,7 +19,6 @@ from robosystems.logger import logger
 from .base import BaseGraphClient
 from .config import GraphClientConfig
 from .exceptions import (
-  GraphAPIError,
   GraphTimeoutError,
   GraphTransientError,
 )
@@ -916,198 +914,6 @@ class GraphClient(BaseGraphClient):
 
     return schema_data.get("tables", [])
 
-  async def vector_search(
-    self,
-    graph_id: str,
-    table_name: str,
-    embedding: list[float],
-    limit: int = 20,
-    select: list[str] | None = None,
-  ) -> list[dict[str, Any]]:
-    """Search a table's LanceDB vector index for rows near ``embedding``.
-
-    Serves from master or replica instances. The index must exist already —
-    build it with :meth:`vector_build`. Each result carries the selected
-    columns plus a ``distance``; ``select=None`` returns all columns.
-
-    LanceDB only. An HNSW index built by :meth:`build_vector_index` is
-    searched in Cypher with ``CALL QUERY_VECTOR_INDEX(...)``, not here.
-    """
-    json_data: dict[str, Any] = {"embedding": embedding, "limit": limit}
-    if select is not None:
-      json_data["select"] = select
-    response = await self._request(
-      "POST",
-      f"/databases/{graph_id}/tables/{table_name}/vector/search",
-      json_data=json_data,
-      timeout=10.0,
-    )
-    data = response.json()
-    return data.get("results", [])
-
-  async def vector_build(
-    self,
-    graph_id: str,
-    table_name: str,
-    query: str,
-    memory_limit: str = "8GB",
-    timeout: int = 900,
-  ) -> dict[str, Any]:
-    """Build a LanceDB IVF-PQ index from a DuckDB staging query.
-
-    ``query`` must select a ``vector`` column (e.g.
-    ``embedding::FLOAT[384] AS vector``); every other column it returns
-    becomes searchable metadata on the index. Builds run on the graph instance
-    and can take 10+ minutes, hence the long default ``timeout``.
-
-    Returns row_count, num_partitions, index_size_mb and duration_ms.
-    """
-    response = await self._request(
-      "POST",
-      f"/databases/{graph_id}/tables/{table_name}/vector/build",
-      json_data={"query": query, "memory_limit": memory_limit},
-      timeout=float(timeout),
-    )
-    return response.json()
-
-  async def vector_export(
-    self,
-    graph_id: str,
-    table_name: str,
-    s3_bucket: str | None = None,
-    s3_key: str | None = None,
-    timeout: int = 300,
-  ) -> dict[str, Any]:
-    """Export a vector index as tar.gz, optionally uploading it to S3.
-
-    With ``s3_bucket``/``s3_key`` the graph instance uploads the archive
-    itself, since the caller has no access to the instance filesystem.
-
-    Returns size_mb, duration_ms, and s3_uri when uploaded.
-    """
-    json_data: dict[str, Any] = {}
-    if s3_bucket and s3_key:
-      json_data["s3_bucket"] = s3_bucket
-      json_data["s3_key"] = s3_key
-    response = await self._request(
-      "POST",
-      f"/databases/{graph_id}/tables/{table_name}/vector/export",
-      json_data=json_data if json_data else None,
-      timeout=float(timeout),
-    )
-    return response.json()
-
-  # ---------------------------------------------------------------------------
-  # Semantic memory (per-graph LanceDB "memory" table)
-  # ---------------------------------------------------------------------------
-
-  async def memory_add(
-    self,
-    graph_id: str,
-    records: list[dict[str, Any]],
-    timeout: float = 30.0,
-  ) -> dict[str, Any]:
-    """Add pre-embedded memory rows to the graph's semantic-memory store."""
-    response = await self._request(
-      "POST",
-      f"/databases/{graph_id}/semantic-memory/rows",
-      json_data={"records": records},
-      timeout=timeout,
-    )
-    return response.json()
-
-  async def memory_search(
-    self,
-    graph_id: str,
-    embedding: list[float],
-    limit: int = 10,
-    where: str | None = None,
-    select: list[str] | None = None,
-    timeout: float = 10.0,
-  ) -> list[dict[str, Any]]:
-    """Vector recall (cosine top-k) over the graph's semantic-memory store."""
-    json_data: dict[str, Any] = {"embedding": embedding, "limit": limit}
-    if where is not None:
-      json_data["where"] = where
-    if select is not None:
-      json_data["select_columns"] = select
-    response = await self._request(
-      "POST",
-      f"/databases/{graph_id}/semantic-memory/search",
-      json_data=json_data,
-      timeout=timeout,
-    )
-    return response.json().get("results", [])
-
-  async def memory_list(
-    self,
-    graph_id: str,
-    where: str | None = None,
-    limit: int = 100,
-    offset: int = 0,
-    timeout: float = 10.0,
-  ) -> dict[str, Any]:
-    """List/filter memory rows (metadata scan)."""
-    json_data: dict[str, Any] = {"limit": limit, "offset": offset}
-    if where is not None:
-      json_data["where"] = where
-    response = await self._request(
-      "POST",
-      f"/databases/{graph_id}/semantic-memory/list",
-      json_data=json_data,
-      timeout=timeout,
-    )
-    return response.json()
-
-  async def memory_get(
-    self,
-    graph_id: str,
-    memory_id: str,
-    timeout: float = 10.0,
-  ) -> dict[str, Any] | None:
-    """Get one memory row by id, or None if it does not exist."""
-    try:
-      response = await self._request(
-        "GET",
-        f"/databases/{graph_id}/semantic-memory/rows/{quote(memory_id, safe='')}",
-        timeout=timeout,
-      )
-    except GraphAPIError as e:
-      if getattr(e, "status_code", None) == 404:
-        return None
-      raise
-    return response.json()
-
-  async def memory_update(
-    self,
-    graph_id: str,
-    memory_id: str,
-    row: dict[str, Any],
-    timeout: float = 30.0,
-  ) -> dict[str, Any]:
-    """Full-row upsert on id (caller supplies a re-embedded vector)."""
-    response = await self._request(
-      "PATCH",
-      f"/databases/{graph_id}/semantic-memory/rows/{quote(memory_id, safe='')}",
-      json_data=row,
-      timeout=timeout,
-    )
-    return response.json()
-
-  async def memory_delete(
-    self,
-    graph_id: str,
-    memory_id: str,
-    timeout: float = 30.0,
-  ) -> dict[str, Any]:
-    """Delete a memory row by id."""
-    response = await self._request(
-      "DELETE",
-      f"/databases/{graph_id}/semantic-memory/rows/{quote(memory_id, safe='')}",
-      timeout=timeout,
-    )
-    return response.json()
-
   async def install_schema(
     self,
     graph_id: str,
@@ -1143,9 +949,9 @@ class GraphClient(BaseGraphClient):
   async def get_storage_breakdown(self, graph_id: str) -> dict[str, Any]:
     """Get itemized disk usage for a graph and everything it owns.
 
-    Covers the LadybugDB databases (graph, memory, subgraphs, WALs), the
-    LanceDB vector indexes and the DuckDB staging file, so the total is real
-    occupied disk rather than just the primary database.
+    Covers the LadybugDB databases (graph, memory, subgraphs, WALs) and the
+    DuckDB staging file, so the total is real occupied disk rather than just
+    the primary database.
 
     Returns ``{graph_id, total_bytes, items: [{type, id, bytes}]}``.
     """
@@ -1379,7 +1185,6 @@ class GraphClient(BaseGraphClient):
       "payload_relationship_count": (
         int(payload_rels) if payload_rels is not None else None
       ),
-      "memory": response.headers.get("X-Backup-Memory"),
     }
 
   async def restore_backup(
@@ -1703,20 +1508,13 @@ class GraphClient(BaseGraphClient):
     table_name: str,
     backend: str = "hnsw",
     column: str = "embedding",
-    query: str | None = None,
     timeout: float = 600.0,
   ) -> dict[str, Any]:
     """Build or rebuild a table's vector index.
 
-    ``backend="hnsw"`` indexes ``column`` in place with LadybugDB's HNSW;
-    ``backend="lance"`` builds a LanceDB IVF-PQ index from ``query`` and
-    ignores ``column``.
+    Indexes ``column`` in place with LadybugDB's HNSW.
     """
-    json_data: dict[str, Any] = {"backend": backend}
-    if backend == "hnsw":
-      json_data["column"] = column
-    elif query:
-      json_data["query"] = query
+    json_data: dict[str, Any] = {"backend": backend, "column": column}
 
     response = await self._request(
       "POST",
@@ -1793,25 +1591,4 @@ class GraphClient(BaseGraphClient):
     bytes freed.
     """
     response = await self._request("POST", "/migration/cleanup")
-    return response.json()
-
-  async def migration_memory_graphs(self) -> list[dict[str, Any]]:
-    """The graphs on this instance with a LanceDB memory table, each with its
-    row count (``graph_id``, ``rows``)."""
-    response = await self._request("GET", "/migration/memory")
-    return response.json().get("graphs", [])
-
-  async def migration_memory_rows(
-    self, graph_id: str, offset: int = 0, limit: int = 500, timeout: float = 60.0
-  ) -> dict[str, Any]:
-    """One page of a graph's memory rows, raw vectors included, ordered by id.
-
-    Returns ``rows`` and ``total`` (the table's row count).
-    """
-    response = await self._request(
-      "GET",
-      f"/migration/memory/{quote(graph_id, safe='')}",
-      params={"offset": offset, "limit": limit},
-      timeout=timeout,
-    )
     return response.json()

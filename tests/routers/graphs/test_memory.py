@@ -2,8 +2,7 @@
 
 Covers list / get / recall plus the three gates each handler runs before
 touching a graph: the `SEMANTIC_MEMORY_ENABLED` flag, the shared-repository
-block, and per-graph access enforcement. Also pins the writer-client
-lifecycle -- every handler must close its client even when the body raises.
+block, and per-graph access enforcement.
 """
 
 from datetime import UTC, datetime
@@ -61,15 +60,6 @@ def gates():
 
 
 @pytest.fixture
-def writer_client():
-  """Stub the writer-only graph client and assert it gets closed."""
-  client = MagicMock()
-  client.close = AsyncMock()
-  with patch(f"{MODULE}._get_writer_client", AsyncMock(return_value=client)):
-    yield client
-
-
-@pytest.fixture
 def service():
   svc = MagicMock()
   svc.list_memories = AsyncMock()
@@ -82,9 +72,7 @@ def service():
 @pytest.mark.unit
 class TestListMemories:
   @pytest.mark.asyncio
-  async def test_returns_memories_and_closes_client(
-    self, gates, writer_client, service
-  ):
+  async def test_returns_memories(self, gates, service):
     service.list_memories.return_value = MemoryListResponse(
       total=2, memories=[_record(), _record(id="mem_def456")], graph_id="kg_test"
     )
@@ -93,10 +81,9 @@ class TestListMemories:
 
     assert result.total == 2
     assert result.graph_id == "kg_test"
-    writer_client.close.assert_awaited_once()
 
   @pytest.mark.asyncio
-  async def test_forwards_filters_and_pagination(self, gates, writer_client, service):
+  async def test_forwards_filters_and_pagination(self, gates, service):
     service.list_memories.return_value = MemoryListResponse(
       total=0, memories=[], graph_id="kg_test"
     )
@@ -118,21 +105,11 @@ class TestListMemories:
       offset=50,
     )
 
-  @pytest.mark.asyncio
-  async def test_closes_client_when_service_raises(self, gates, writer_client, service):
-    """A leaked writer client holds a connection against the master node."""
-    service.list_memories.side_effect = RuntimeError("store unavailable")
-
-    with pytest.raises(RuntimeError):
-      await list_memories(graph_id="kg_test", current_user=_mock_user())
-
-    writer_client.close.assert_awaited_once()
-
 
 @pytest.mark.unit
 class TestGetMemory:
   @pytest.mark.asyncio
-  async def test_returns_record(self, gates, writer_client, service):
+  async def test_returns_record(self, gates, service):
     service.get_memory.return_value = _record()
 
     result = await get_memory(
@@ -141,10 +118,9 @@ class TestGetMemory:
 
     assert result.id == "mem_abc123"
     service.get_memory.assert_awaited_once_with("kg_test", "mem_abc123")
-    writer_client.close.assert_awaited_once()
 
   @pytest.mark.asyncio
-  async def test_missing_memory_is_404_not_null(self, gates, writer_client, service):
+  async def test_missing_memory_is_404_not_null(self, gates, service):
     service.get_memory.return_value = None
 
     with pytest.raises(HTTPException) as exc:
@@ -153,13 +129,12 @@ class TestGetMemory:
       )
 
     assert exc.value.status_code == 404
-    writer_client.close.assert_awaited_once(), "client must close on the 404 path"
 
 
 @pytest.mark.unit
 class TestRecallMemory:
   @pytest.mark.asyncio
-  async def test_forwards_request_and_returns_hits(self, gates, writer_client, service):
+  async def test_forwards_request_and_returns_hits(self, gates, service):
     expected = MagicMock()
     service.recall.return_value = expected
     request = MemoryRecallRequest(query="why did close slip", k=5)
@@ -170,27 +145,12 @@ class TestRecallMemory:
 
     assert result is expected
     service.recall.assert_awaited_once_with("kg_test", request)
-    writer_client.close.assert_awaited_once()
-
-  @pytest.mark.asyncio
-  async def test_closes_client_when_recall_raises(self, gates, writer_client, service):
-    service.recall.side_effect = RuntimeError("index missing")
-
-    with pytest.raises(RuntimeError):
-      await recall_memory(
-        graph_id="kg_test",
-        request=MemoryRecallRequest(query="anything"),
-        current_user=_mock_user(),
-      )
-
-    writer_client.close.assert_awaited_once()
 
 
 @pytest.mark.unit
 class TestGates:
-  """Each gate must fire before any graph work happens -- a handler that
-  reached `_get_writer_client` would have already opened a connection to a
-  graph the caller may not be entitled to."""
+  """Each gate must fire before the store is reached, for a graph the caller
+  may not be entitled to."""
 
   @pytest.mark.asyncio
   @pytest.mark.parametrize(
@@ -204,13 +164,13 @@ class TestGates:
   async def test_disabled_flag_returns_503(self, handler, kwargs):
     with (
       patch.object(env_config, "SEMANTIC_MEMORY_ENABLED", False),
-      patch(f"{MODULE}._get_writer_client", AsyncMock()) as mock_client,
+      patch(f"{MODULE}._require_service") as mock_client,
     ):
       with pytest.raises(HTTPException) as exc:
         await handler(graph_id="kg_test", current_user=_mock_user(), **kwargs)
 
     assert exc.value.status_code == 503
-    mock_client.assert_not_awaited()
+    mock_client.assert_not_called()
 
   @pytest.mark.asyncio
   @pytest.mark.parametrize(
@@ -224,13 +184,13 @@ class TestGates:
   async def test_shared_repository_is_forbidden(self, handler, kwargs):
     with (
       patch(f"{MODULE}._require_memory_enabled"),
-      patch(f"{MODULE}._get_writer_client", AsyncMock()) as mock_client,
+      patch(f"{MODULE}._require_service") as mock_client,
     ):
       with pytest.raises(HTTPException) as exc:
         await handler(graph_id="sec", current_user=_mock_user(), **kwargs)
 
     assert exc.value.status_code == 403
-    mock_client.assert_not_awaited()
+    mock_client.assert_not_called()
 
   @pytest.mark.asyncio
   @pytest.mark.parametrize(
@@ -247,13 +207,13 @@ class TestGates:
       patch(f"{MODULE}._require_memory_enabled"),
       patch(f"{MODULE}._block_shared_repository"),
       patch(f"{MODULE}._enforce_graph_access", side_effect=denied),
-      patch(f"{MODULE}._get_writer_client", AsyncMock()) as mock_client,
+      patch(f"{MODULE}._require_service") as mock_client,
     ):
       with pytest.raises(HTTPException) as exc:
         await handler(graph_id="kg_other", current_user=_mock_user(), **kwargs)
 
     assert exc.value.status_code == 403
-    mock_client.assert_not_awaited()
+    mock_client.assert_not_called()
 
 
 @pytest.mark.unit

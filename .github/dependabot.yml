@@ -38,12 +38,11 @@ updates:
         update-types: ["version-update:semver-major"]
       # Graph-engine pins move only with a deliberate engine upgrade: ladybug pairs
       # with LADYBUG_EXT_VERSION in the Dockerfile, duckdb with the Arrow-export
-      # seam, lancedb with an on-disk format check. 0.x minors are not "safe".
+      # seam. 0.x minors are not "safe".
       # DuckDB patches still surface, so its pin can't age out of support unseen
       - dependency-name: "ladybug"
       - dependency-name: "duckdb"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-      - dependency-name: "lancedb"
       # hold: majors on these carry a pyproject `# hold:` comment with the reason
       - dependency-name: "pandas"
         update-types: ["version-update:semver-major"]

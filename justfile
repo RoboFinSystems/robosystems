@@ -55,10 +55,6 @@ upgrade-to tag *flags:
 engine-migration verb="status":
     @bin/tools/migrate-engine.sh {{verb}}
 
-# Semantic memory, LanceDB to the platform database: `status` counts both sides, `sync` copies (LanceDB stays live)
-memory-migration verb="status":
-    @bin/tools/memory-migration.sh {{verb}}
-
 # Settings the .env.example catalog has that this .env lacks (--strict exits 2 when a set key is missing)
 settings-drift env=".env" example=".env.example" flags="":
     @bin/tools/settings-drift.sh {{env}} {{example}} {{flags}}

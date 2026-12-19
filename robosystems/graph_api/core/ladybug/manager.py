@@ -271,10 +271,10 @@ class LadybugDatabaseManager:
   def delete_database(
     self, graph_id: str, preserve_duckdb: bool = False
   ) -> dict[str, Any]:
-    """Delete a database along with its WAL, LanceDB indexes and DuckDB staging.
+    """Delete a database along with its WAL and DuckDB staging.
 
-    ``preserve_duckdb`` keeps the staging database *and* the LanceDB indexes
-    built from it, so LadybugDB can be rebuilt without re-running staging.
+    ``preserve_duckdb`` keeps the staging database, so LadybugDB can be
+    rebuilt without re-running staging.
     Without it the delete is a teardown, and an engine upgrade's leftovers
     for the graph (its ``.pre-migration`` file, its ``exports/`` directory)
     go too.
@@ -311,22 +311,18 @@ class LadybugDatabaseManager:
         if not preserve_duckdb:
           removed.extend(self._remove_migration_files(name))
 
-      # LanceDB indexes are derived from DuckDB staging, so they follow the
-      # same preserve decision.
+      # A graph that had memories before they moved to the platform database
+      # still has their LanceDB files beside the databases. Nothing reads
+      # them, but a teardown leaves nothing named for the graph on the volume.
       if not preserve_duckdb:
+        legacy_memory = self.base_path.parent / "lance" / graph_id
         try:
-          from robosystems.graph_api.core.lance import LanceManager
-
-          lance_mgr = LanceManager()
-          lance_result = lance_mgr.delete(graph_id)
-          if lance_result.get("deleted"):
-            removed.extend(str(path) for path in lance_result["deleted"])
-            logger.info(f"Deleted lance indexes for {graph_id}")
+          if legacy_memory.is_dir():
+            shutil.rmtree(legacy_memory)
+            removed.append(str(legacy_memory))
         except Exception as lance_err:
-          logger.warning(f"Could not delete lance indexes for {graph_id}: {lance_err}")
+          logger.warning(f"Could not delete {legacy_memory}: {lance_err}")
           failed.append(f"lance: {lance_err}")
-      else:
-        logger.info(f"Preserving lance indexes for {graph_id}")
 
       if not preserve_duckdb:
         from robosystems.graph_api.core.duckdb import get_duckdb_pool

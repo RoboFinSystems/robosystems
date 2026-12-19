@@ -182,7 +182,7 @@ Produces a stored dump. **Asynchronous** (202).
 
 There is no customer-facing restore operation, and this is deliberate rather than a gap. Every graph type that has an upstream is recovered by rebuilding from that upstream, not from a snapshot: entity graphs re-materialize from the extensions OLTP database, generic graphs from their staged source files, shared repositories by re-ingesting. Backups exist so you have a retrievable record of what a graph held — see [Downloading and Unpacking a Backup](#downloading-and-unpacking-a-backup).
 
-The two classes with no upstream — entity subgraphs and the semantic memory store — are recovered by downloading the payload and rebuilding, or by an operator-run restore that has no public endpoint.
+The one class with no upstream — entity subgraphs — is recovered by downloading the payload and rebuilding, or by an operator-run restore that has no public endpoint. Semantic memory is not on the graph instance at all: it lives in the platform database and is recovered with it, to a point in time. A backup still carries the graph's memories, as an export: `memory/memories.jsonl` in the zip, one JSON object per memory, written when the graph has any.
 
 ### change-tier
 

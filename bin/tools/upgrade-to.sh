@@ -232,7 +232,7 @@ fi
 mkdir -p "$TOOLS" .local/env-backups
 # Run from the kept copy itself (a rollback does), there is nothing to copy.
 if [ "$HERE" != "$(cd "$TOOLS" && pwd)" ]; then
-  cp "$HERE/upgrade-to.sh" "$HERE/check-release-image.sh" "$HERE/settings-drift.sh" "$HERE/wait-for-version.sh" "$HERE/upgrade.sh" "$HERE/migrate-engine.sh" "$HERE/memory-migration.sh" "$TOOLS/"
+  cp "$HERE/upgrade-to.sh" "$HERE/check-release-image.sh" "$HERE/settings-drift.sh" "$HERE/wait-for-version.sh" "$HERE/upgrade.sh" "$HERE/migrate-engine.sh" "$TOOLS/"
 fi
 BACKUP=".local/env-backups/env-$(date +%Y%m%d-%H%M%S)"
 cp .env "$BACKUP"
@@ -241,7 +241,9 @@ ROLLBACK=$(rollback_hint)
 # Memory is copied first, on the image that can still read LanceDB. A failed
 # sync restarts what it stopped and ends here, with nothing changed.
 if [ -n "$MEMORY_STEP" ]; then
-  PROFILE="$PROFILE" "$TOOLS/memory-migration.sh" "$MEMORY_STEP"
+  # The copy is the tool of the release being left, which still reads LanceDB.
+  [ -x bin/tools/memory-migration.sh ] || die "this checkout has no bin/tools/memory-migration.sh to copy semantic memory with"
+  PROFILE="$PROFILE" bin/tools/memory-migration.sh "$MEMORY_STEP"
 fi
 
 # The graphs move before the checkout does: each of these stops on failure

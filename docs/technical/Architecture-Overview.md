@@ -177,7 +177,7 @@ Unified architecture for the server-side AI Operators:
 ### Semantic Memory
 
 **Kernel**: `/robosystems/operations/memory/`
-**Storage**: `/robosystems/graph_api/core/lance/memory_store.py`
+**Storage**: `/robosystems/operations/memory/store.py` (table `semantic_memories`, model in `/robosystems/models/core/memory/`)
 
 Per-graph semantic memory gives an Operator state that survives a session — a durable place to record what it learned about a book, rather than re-deriving it on every conversation.
 
@@ -187,9 +187,9 @@ The subsystem splits along the usual three lines:
 - **Reads** split in two. `POST /v1/graphs/{g}/memory/recall` is the ranked semantic read; `GET /v1/graphs/{g}/memory` and `GET /v1/graphs/{g}/memory/{memory_id}` are the deterministic governance reads that let a human see and audit what an operator has stored.
 - **MCP tools** (`recall` / `remember` / `update-memory` / `forget`) mirror the same four verbs for AI clients.
 
-All three transports are thin adapters over `MemoryService`, which imports no FastAPI or MCP. The kernel computes embeddings locally (fastembed, 384-dim — the same embedding service document search uses, so no credits are consumed) and delegates persistence to a writer-routed graph client.
+All three transports are thin adapters over `MemoryService`, which imports no FastAPI or MCP. The kernel computes embeddings locally (fastembed, 384-dim — the same embedding service document search uses, so no credits are consumed) and persists them through `PostgresMemoryStore`.
 
-Storage is a single LanceDB `memory` table per graph, living on the graph API instance at `{LANCE_INDEX_PATH}/{graph_id}/memory/`. It is mutated row by row rather than rebuilt, and it is deliberately **not** part of the tar.gz replica-sync pipeline — every memory operation routes to the writer/master instance.
+Storage is one table in the platform database, `semantic_memories`, beside `documents`: a row per memory, keyed by `graph_id`, with the embedding in a pgvector `vector(384)` column. Tenancy is a mandatory filter on every statement, as it is for documents. Recall filters to one graph's rows and orders them by cosine distance, an exact scan with no vector index, so its results are exact. No memory operation reaches a graph instance: memory is recovered with the database (point-in-time recovery), stays available while a graph is being rebuilt, and is deleted with the graph.
 
 This is distinct from a **knowledge subgraph** (see [Subgraphs](#subgraphs-workspaces)), which is a structural knowledge graph of Concept/Observation/Session nodes queried in Cypher. Semantic memory is the vector store: unstructured recollections retrieved by similarity.
 
@@ -315,7 +315,6 @@ FastAPI microservice providing the unified interface to the graph engine:
 - **Engine Abstraction**: Consistent API behind the engine interface
 - **Multi-Database Management**: Multiple databases per instance
 - **Vector Index Management**: Build, inspect, and delete vector indexes (LadybugDB HNSW; searched in Cypher)
-- **Semantic Memory**: Per-graph LanceDB memory table with row-level CRUD
 - **Connection Pooling**: Efficient resource management
 - **Streaming Support**: NDJSON for large query results
 - **Admission Control**: CPU/memory backpressure
@@ -366,17 +365,15 @@ High-performance data ingestion pipeline bridging raw data to LadybugDB:
 
 ### Vector Search
 
-**Location**: `/robosystems/graph_api/routers/databases/vector_search.py`, `/robosystems/graph_api/core/lance/`
+**Location**: `/robosystems/graph_api/routers/databases/vector_search.py`
 
-Vector search runs on the graph API instances themselves — no separate vector cluster. There are two distinct paths, and they should not be confused.
+Graph vector search runs on the graph API instances themselves — no separate vector cluster.
 
-**In-graph HNSW (the live path).** Vector indexes are built on materialized LadybugDB tables and queried *from Cypher* via `CALL QUERY_VECTOR_INDEX`, not through a separate search endpoint. The materialization path builds them; a query joins similarity against the rest of the graph in one statement, which is the point — a vector hit is only useful in a financial graph if you can traverse from it. The Graph API's vector routes manage the index (build, metadata, delete); the search itself lives in the query language.
+**In-graph HNSW.** Vector indexes are built on materialized LadybugDB tables and queried *from Cypher* via `CALL QUERY_VECTOR_INDEX`, not through a separate search endpoint. The materialization path builds them; a query joins similarity against the rest of the graph in one statement, which is the point — a vector hit is only useful in a financial graph if you can traverse from it. The Graph API's vector routes manage the index (build, metadata, delete); the search itself lives in the query language.
 
-**LanceDB (the memory path).** The embedded LanceDB store on each instance backs [Semantic Memory](#semantic-memory) — a per-graph `memory` table under `{LANCE_INDEX_PATH}/{graph_id}/memory/`, mutated row by row and routed to the writer instance. Embeddings are 384-dim, computed locally with BAAI/bge-small-en-v1.5 via fastembed.
+[Semantic Memory](#semantic-memory) is a separate vector path and does not run here: its embeddings are rows in the platform database, searched with pgvector.
 
-Alongside it sits `LanceManager`, a batch IVF-PQ index builder with a DuckDB-staging-to-tar.gz lifecycle. It is **dormant, not dead**: only its `delete` path runs today (tearing down a graph's lance directory when the database is dropped). It is retained as the IVF-PQ foundation for a planned `lance` vector-store subgraph, which — unlike LadybugDB — would expose vector search over the Graph API routes rather than through Cypher.
-
-**What element resolution actually uses.** The MCP `resolve-element` tool maps natural-language financial concepts to XBRL element names using neither of the above: it matches against a small in-memory set of curated canonical-concept embeddings (`adapters/sec/enrichment`) with a text-label fallback. There is no per-element vector index — the SEC corpus carries millions of elements dominated by single-filing filer extensions, and embedding search across all of them returns low-signal noise. The tool is manifest-gated on `has_semantic_enrichment`, which only the SEC repository sets.
+**What element resolution actually uses.** The MCP `resolve-element` tool maps natural-language financial concepts to XBRL element names without a vector index: it matches against a small in-memory set of curated canonical-concept embeddings (`adapters/sec/enrichment`) with a text-label fallback. There is no per-element vector index — the SEC corpus carries millions of elements dominated by single-filing filer extensions, and embedding search across all of them returns low-signal noise. The tool is manifest-gated on `has_semantic_enrichment`, which only the SEC repository sets.
 
 ### Infrastructure Design
 
@@ -459,7 +456,7 @@ Business workflow orchestration and service layer. Two categories of code live h
 - **Data Ingestion**: High-performance bulk data loading using COPY operations
 - **Credit Service**: AI operator usage tracking with token-based consumption
 - **Search Service**: OpenSearch-backed full-text and semantic document search
-- **Memory Service**: Transport-independent semantic memory kernel over the per-graph LanceDB store
+- **Memory Service**: Transport-independent semantic memory kernel over the `semantic_memories` table in the platform database
 - **Materialization**: OLTP → OLAP rebuild of a graph from the extensions database
 - **Connection Service**: Provider-agnostic connection management with encrypted credential storage. Providers register behind their flags: `quickbooks` and `external` (an outside integration claiming a source namespace) on by default; `mercury` and `plaid` bank feeds off by default (`CONNECTION_MERCURY_ENABLED`, `CONNECTION_PLAID_ENABLED`)
 
@@ -714,19 +711,6 @@ The models split across two databases with independent migration histories:
 - **High performance**: Columnar storage, direct S3 access
 - **Default path**: `./data/staging/` (configurable via `DUCKDB_STAGING_PATH`)
 
-### LanceDB
-
-**Purpose**: Semantic memory storage on graph instances
-
-- **Embedded Engine**: Runs alongside LadybugDB on EC2 graph instances (no separate cluster)
-- **Per-Graph Memory Table**: `{LANCE_INDEX_PATH}/{graph_id}/memory/memory.lance/`
-- **Incremental CRUD**: Rows are added, patched, and deleted in place — never rebuilt in bulk
-- **Writer-Routed**: Not part of the replica sync; all memory operations go to the writer/master instance
-- **384-dim Vectors**: Embeddings from BAAI/bge-small-en-v1.5 via fastembed
-- **Default path**: `./data/lance/` (configurable via `LANCE_INDEX_PATH`)
-
-The same directory tree also hosts the dormant IVF-PQ index builder described under [Vector Search](#vector-search); graph-query vector search itself is native to LadybugDB, not LanceDB.
-
 ### OpenSearch
 
 **Purpose**: Unstructured content search with keyword and semantic capabilities, scoped by `graph_id`
@@ -734,7 +718,7 @@ The same directory tree also hosts the dormant IVF-PQ index builder described un
 - **BM25 Keyword Search**: Standard analyzer for natural language queries over document text
 - **Semantic Search**: `knn_vector` field (384-dim HNSW, cosine similarity) for embedding-based retrieval
 - **Multi-Tenant Isolation**: Every query filters by `graph_id` at the client level
-- **Source Types**: SEC content (`narrative_section` for a filing's Item sections, `ixbrl_disclosure` for its iXBRL text-block disclosures) and user documents (`uploaded_doc`). Semantic memory is *not* here — it lives in LanceDB on the graph instance.
+- **Source Types**: SEC content (`narrative_section` for a filing's Item sections, `ixbrl_disclosure` for its iXBRL text-block disclosures) and user documents (`uploaded_doc`). Semantic memory is *not* here — it lives in the platform database.
 - **Externalized Content**: Full text stored in S3/CDN; OpenSearch holds metadata, snippets, and embeddings
 - **Feature-Flag Gated**: `SEMANTIC_SEARCH_ENABLED` (on by default) gates the search service entirely — there is no separate text or embedding toggle, and embedding generation during indexing is unconditional
 
