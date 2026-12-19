@@ -213,6 +213,9 @@ def _model():
       is_nil=False,
     )
 
+  def dim(axis, member):
+    return NS(axis_qname=axis, member_qname=member)
+
   role = "http://example.com/role/BalanceSheets"
   return NS(
     concepts={
@@ -230,7 +233,9 @@ def _model():
       fact("x:Cash", "now", 5_000_000.0),
       fact("x:Cash", "now", 5_100_000.0, decimals="-5"),
       fact("x:Cash", "then", 4_000_000.0),
-      fact("x:Inventory", "now", 2_000_000.0, dims=[NS()]),
+      fact("x:Inventory", "now", 2_000_000.0, dims=[dim("x:SiteAxis", "x:North")]),
+      fact("x:Inventory", "now", 1_000_000.0, dims=[dim("x:SiteAxis", "x:South")]),
+      fact("x:Cash", "now", 9.0, dims=[dim("x:SiteAxis", "x:North")]),
       fact("x:Assets", "now", 9_000_000.0),
       fact("x:Shares", "now", 100.0),
     ],
@@ -261,11 +266,18 @@ class TestFaceLines:
     lines = face_lines(_model(), date(2024, 12, 31))
     assert [(ln.name, ln.value) for ln in lines] == [
       ("x:Cash", 5_000_000.0),
+      ("x:Inventory", 3_000_000.0),
       ("x:Assets", 9_000_000.0),
     ]
 
+  def test_a_line_stated_only_by_member_is_the_sum_over_its_members(self):
+    lines = {ln.name: ln.value for ln in face_lines(_model(), date(2024, 12, 31))}
+    assert lines["x:Inventory"] == 3_000_000.0
+    # A line with a value of its own keeps it; its breakdown is not added.
+    assert lines["x:Cash"] == 5_000_000.0
+
   def test_a_line_carries_its_heading_its_total_and_its_statement(self):
-    cash, assets = face_lines(_model(), date(2024, 12, 31))
+    cash, _, assets = face_lines(_model(), date(2024, 12, 31))
     assert cash.section == "Assets" and cash.calc_parent == "x:Assets"
     assert assets.is_subtotal and not cash.is_subtotal
     assert cash.statement == "balance"

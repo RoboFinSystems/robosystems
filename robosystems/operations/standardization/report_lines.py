@@ -90,11 +90,18 @@ def _values(
   """The consolidated value of each concept for the period: instants at
   ``end``, durations from ``start`` to ``end``. With no ``start``, the span most
   of the statement's lines are stated for, the longer where two are as common
-  (a quarterly report's year to date)."""
+  (a quarterly report's year to date).
+
+  A line the face states only by member (common stock by class, a payable
+  split between related and other parties) has no fact without a dimension;
+  its value is the sum over the members of the one axis it is stated on.
+  """
   periods = {p.id: p for p in model.periods}
   found: dict[str, dict[date | None, Any]] = defaultdict(dict)
+  # concept -> span -> axis -> member -> the fact
+  by_member: dict[str, dict[date | None, dict[str, dict[str, Any]]]] = {}
   for fact in model.facts:
-    if fact.concept_qname not in concepts or fact.dims or fact.is_nil:
+    if fact.concept_qname not in concepts or fact.is_nil:
       continue
     if fact.numeric_value is None or not _is_monetary(model, fact.concept_qname):
       continue
@@ -102,6 +109,18 @@ def _values(
     if period is None or period.end != end:
       continue
     span = None if period.period_type == "instant" else period.start
+    if fact.dims:
+      if len(fact.dims) == 1:
+        dim = fact.dims[0]
+        members = (
+          by_member.setdefault(fact.concept_qname, {})
+          .setdefault(span, {})
+          .setdefault(dim.axis_qname, {})
+        )
+        held = members.get(dim.member_qname)
+        if held is None or _precision(fact) > _precision(held):
+          members[dim.member_qname] = fact
+      continue
     held = found[fact.concept_qname].get(span)
     if held is None or _precision(fact) > _precision(held):
       found[fact.concept_qname][span] = fact
@@ -115,6 +134,13 @@ def _values(
     fact = by.get(start) if start in by else by.get(None)
     if fact is not None:
       out[qname] = float(fact.numeric_value)
+  for qname, by_span in by_member.items():
+    if qname in out:
+      continue
+    axes = by_span.get(start) or by_span.get(None) or {}
+    if len(axes) == 1:
+      (members,) = axes.values()
+      out[qname] = sum(float(fact.numeric_value) for fact in members.values())
   return out
 
 
