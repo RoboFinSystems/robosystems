@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from robosystems.operations.standardization.place import (
   TOTAL,
   Placement,
+  rounding,
   totals_above,
 )
 from robosystems.operations.standardization.styles import Style
@@ -60,20 +61,6 @@ class Rollup:
   values: dict[str, float]  # row -> the standardized value
   made_from: dict[str, tuple[tuple[str, float], ...]]  # row -> [(line, weight)]
   checks: tuple[TotalCheck, ...]
-
-
-def rounding(values: Sequence[float]) -> float:
-  """The unit the values are stated in: the largest power of ten, up to a
-  million, that divides nearly all of them. Nearly, so that one figure stated
-  to the dollar among figures in thousands (a par value) does not set it."""
-  stated = [value for value in values if value]
-  unit = 1_000_000.0
-  while unit > 1.0:
-    fits = sum(1 for value in stated if not abs(value) % unit)
-    if fits >= 0.9 * len(stated):
-      break
-    unit /= 10.0
-  return unit
 
 
 def rollup(

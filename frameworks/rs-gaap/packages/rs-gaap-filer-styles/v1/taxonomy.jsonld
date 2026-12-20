@@ -25665,35 +25665,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-classified-LiabilitiesAndStockholdersEquity-RedeemableNoncontrollingInterestEquityCarryingAmount",
-      "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
-      },
-      "to": {
-        "@id": "rs-gaap:RedeemableNoncontrollingInterestEquityCarryingAmount"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified",
-      "order": 20720.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-classified-LiabilitiesAndStockholdersEquity-RedeemableNoncontrollingInterestEquityCarryingAmount",
-      "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
-      },
-      "to": {
-        "@id": "rs-gaap:RedeemableNoncontrollingInterestEquityCarryingAmount"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-classified",
-      "weight": 1.0,
-      "order": 20720.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-bs-classified-AssetsCurrent-AccountsAndOtherReceivablesNetCurrent",
       "from": {
         "@id": "rs-gaap:AssetsCurrent"
@@ -25703,7 +25674,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified",
-      "order": 20730.0,
+      "order": 20720.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -25714,6 +25685,35 @@
       },
       "to": {
         "@id": "rs-gaap:AccountsAndOtherReceivablesNetCurrent"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-classified",
+      "weight": 1.0,
+      "order": 20720.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-bs-classified-LiabilitiesAndStockholdersEquity-RedeemableNoncontrollingInterestEquityCarryingAmount",
+      "from": {
+        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+      },
+      "to": {
+        "@id": "rs-gaap:RedeemableNoncontrollingInterestEquityCarryingAmount"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified",
+      "order": 20730.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-bs-classified-LiabilitiesAndStockholdersEquity-RedeemableNoncontrollingInterestEquityCarryingAmount",
+      "from": {
+        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+      },
+      "to": {
+        "@id": "rs-gaap:RedeemableNoncontrollingInterestEquityCarryingAmount"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-classified",
@@ -27711,20 +27711,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-multistep-CostOfRevenue-OtherComprehensiveIncomeForeignCurrencyTransactionAndTranslationAdjustmentNetOfTaxPortionAttributableToParent",
-      "from": {
-        "@id": "rs-gaap:CostOfRevenue"
-      },
-      "to": {
-        "@id": "rs-gaap:OtherComprehensiveIncomeForeignCurrencyTransactionAndTranslationAdjustmentNetOfTaxPortionAttributableToParent"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep",
-      "order": 11290.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
       "@id": "_:filer-pres-is-multistep-CostOfRevenue-CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization",
       "from": {
         "@id": "rs-gaap:CostOfRevenue"
@@ -27734,7 +27720,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep",
-      "order": 11300.0,
+      "order": 11290.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -27749,9 +27735,23 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-multistep",
       "weight": 1.0,
-      "order": 11300.0,
+      "order": 11290.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-is-multistep-CostOfRevenue-OtherComprehensiveIncomeForeignCurrencyTransactionAndTranslationAdjustmentNetOfTaxPortionAttributableToParent",
+      "from": {
+        "@id": "rs-gaap:CostOfRevenue"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherComprehensiveIncomeForeignCurrencyTransactionAndTranslationAdjustmentNetOfTaxPortionAttributableToParent"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep",
+      "order": 11300.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
       "@id": "_:filer-pres-is-multistep-NonoperatingIncomeExpense-InterestIncomeExpenseNet",
@@ -27870,20 +27870,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-multistep-CostOfRevenue-OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax",
-      "from": {
-        "@id": "rs-gaap:CostOfRevenue"
-      },
-      "to": {
-        "@id": "rs-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep",
-      "order": 11350.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
       "@id": "_:filer-pres-is-multistep-OperatingExpenses-GainLossOnSaleOfBusiness",
       "from": {
         "@id": "rs-gaap:OperatingExpenses"
@@ -27893,7 +27879,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep",
-      "order": 11360.0,
+      "order": 11350.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -27908,9 +27894,23 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-multistep",
       "weight": -1.0,
-      "order": 11360.0,
+      "order": 11350.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-is-multistep-CostOfRevenue-OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax",
+      "from": {
+        "@id": "rs-gaap:CostOfRevenue"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep",
+      "order": 11360.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
       "@id": "_:filer-pres-is-multistep-NonoperatingIncomeExpense-DerivativeGainLossOnDerivativeNet",
@@ -32104,6 +32104,20 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
+      "@id": "_:filer-pres-cashflow-indirect-SupplementalCashFlowInformationAbstract-RightOfUseAssetObtainedInExchangeForFinanceLeaseLiability",
+      "from": {
+        "@id": "rs-gaap:SupplementalCashFlowInformationAbstract"
+      },
+      "to": {
+        "@id": "rs-gaap:RightOfUseAssetObtainedInExchangeForFinanceLeaseLiability"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect",
+      "order": 31040.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
       "@id": "_:filer-pres-cashflow-indirect-NetCashProvidedByUsedInFinancingActivities-ProceedsFromIssuanceOfWarrants",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
@@ -32113,7 +32127,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect",
-      "order": 31040.0,
+      "order": 31050.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -32128,23 +32142,9 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-indirect",
       "weight": 1.0,
-      "order": 31040.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-indirect-SupplementalCashFlowInformationAbstract-RightOfUseAssetObtainedInExchangeForFinanceLeaseLiability",
-      "from": {
-        "@id": "rs-gaap:SupplementalCashFlowInformationAbstract"
-      },
-      "to": {
-        "@id": "rs-gaap:RightOfUseAssetObtainedInExchangeForFinanceLeaseLiability"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect",
       "order": 31050.0,
       "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
       "@id": "_:filer-pres-cashflow-indirect-NetCashProvidedByUsedInOperatingActivities-UnrealizedGainLossOnInvestments",
@@ -33583,35 +33583,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-bank-Liabilities-OtherLiabilities",
-      "from": {
-        "@id": "rs-gaap:Liabilities"
-      },
-      "to": {
-        "@id": "rs-gaap:OtherLiabilities"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank",
-      "order": 170.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-bank-Liabilities-OtherLiabilities",
-      "from": {
-        "@id": "rs-gaap:Liabilities"
-      },
-      "to": {
-        "@id": "rs-gaap:OtherLiabilities"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-bank",
-      "weight": 1.0,
-      "order": 170.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-bs-bank-StockholdersEquity-AdditionalPaidInCapital",
       "from": {
         "@id": "rs-gaap:StockholdersEquity"
@@ -33621,7 +33592,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank",
-      "order": 180.0,
+      "order": 170.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -33632,6 +33603,35 @@
       },
       "to": {
         "@id": "rs-gaap:AdditionalPaidInCapital"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-bank",
+      "weight": 1.0,
+      "order": 170.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-bs-bank-Liabilities-OtherLiabilities",
+      "from": {
+        "@id": "rs-gaap:Liabilities"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherLiabilities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank",
+      "order": 180.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-bs-bank-Liabilities-OtherLiabilities",
+      "from": {
+        "@id": "rs-gaap:Liabilities"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherLiabilities"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-bank",
@@ -41675,35 +41675,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfEquitySecuritiesFvNi",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromSaleOfEquitySecuritiesFvNi"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 970.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfEquitySecuritiesFvNi",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromSaleOfEquitySecuritiesFvNi"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 970.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-bank-IncomeTaxesPaidNet-IncomeTaxPaidStateAndLocalAfterRefundReceived",
       "from": {
         "@id": "rs-gaap:IncomeTaxesPaidNet"
@@ -41713,7 +41684,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 980.0,
+      "order": 970.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -41728,7 +41699,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
       "weight": 1.0,
-      "order": 980.0,
+      "order": 970.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -41742,7 +41713,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 990.0,
+      "order": 980.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -41757,7 +41728,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
       "weight": -1.0,
-      "order": 990.0,
+      "order": 980.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -41771,7 +41742,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1000.0,
+      "order": 990.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -41786,7 +41757,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
       "weight": -1.0,
-      "order": 1000.0,
+      "order": 990.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -41800,7 +41771,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1010.0,
+      "order": 1000.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -41815,6 +41786,35 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
       "weight": -1.0,
+      "order": 1000.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfEquitySecuritiesFvNi",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfEquitySecuritiesFvNi"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1010.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfEquitySecuritiesFvNi",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfEquitySecuritiesFvNi"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
       "order": 1010.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -41950,35 +41950,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInFinancingActivities-ProceedsFromIssuanceOfSubordinatedLongTermDebt",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromIssuanceOfSubordinatedLongTermDebt"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1070.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInFinancingActivities-ProceedsFromIssuanceOfSubordinatedLongTermDebt",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromIssuanceOfSubordinatedLongTermDebt"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1070.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOperatingLeaseLiability",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -41988,7 +41959,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1080.0,
+      "order": 1070.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -41999,6 +41970,35 @@
       },
       "to": {
         "@id": "rs-gaap:IncreaseDecreaseInOperatingLeaseLiability"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1070.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInFinancingActivities-ProceedsFromIssuanceOfSubordinatedLongTermDebt",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfSubordinatedLongTermDebt"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1080.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInFinancingActivities-ProceedsFromIssuanceOfSubordinatedLongTermDebt",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfSubordinatedLongTermDebt"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
@@ -42066,209 +42066,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleAndMaturityOfHeldToMaturitySecurities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromSaleAndMaturityOfHeldToMaturitySecurities"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1110.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleAndMaturityOfHeldToMaturitySecurities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromSaleAndMaturityOfHeldToMaturitySecurities"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1110.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfFinanceReceivables",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromSaleOfFinanceReceivables"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1120.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfFinanceReceivables",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromSaleOfFinanceReceivables"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1120.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivities"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1130.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivities"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1130.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-AmortizationOfDebtDiscountPremium",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:AmortizationOfDebtDiscountPremium"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1140.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-AmortizationOfDebtDiscountPremium",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:AmortizationOfDebtDiscountPremium"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1140.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-EquitySecuritiesFvNiUnrealizedGainLoss",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:EquitySecuritiesFvNiUnrealizedGainLoss"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1150.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-EquitySecuritiesFvNiUnrealizedGainLoss",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:EquitySecuritiesFvNiUnrealizedGainLoss"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": -1.0,
-      "order": 1150.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInAccountsPayableAndAccruedLiabilities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1160.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInAccountsPayableAndAccruedLiabilities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1160.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1170.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1170.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireEquitySecuritiesFvNi",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
@@ -42278,7 +42075,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1180.0,
+      "order": 1110.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -42293,240 +42090,212 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
       "weight": -1.0,
+      "order": 1110.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleAndMaturityOfHeldToMaturitySecurities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleAndMaturityOfHeldToMaturitySecurities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1120.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleAndMaturityOfHeldToMaturitySecurities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleAndMaturityOfHeldToMaturitySecurities"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1120.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfFinanceReceivables",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfFinanceReceivables"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1130.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfFinanceReceivables",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfFinanceReceivables"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1130.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1140.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:AdjustmentsToReconcileNetIncomeLossToCashProvidedByUsedInOperatingActivities"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1140.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-AmortizationOfDebtDiscountPremium",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:AmortizationOfDebtDiscountPremium"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1150.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-AmortizationOfDebtDiscountPremium",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:AmortizationOfDebtDiscountPremium"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1150.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-EquitySecuritiesFvNiUnrealizedGainLoss",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:EquitySecuritiesFvNiUnrealizedGainLoss"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1160.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-EquitySecuritiesFvNiUnrealizedGainLoss",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:EquitySecuritiesFvNiUnrealizedGainLoss"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": -1.0,
+      "order": 1160.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInAccountsPayableAndAccruedLiabilities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1170.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInAccountsPayableAndAccruedLiabilities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsPayableAndAccruedLiabilities"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1170.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1180.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInOtherAccountsPayableAndAccruedLiabilities"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
       "order": 1180.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireMarketableSecurities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsToAcquireMarketableSecurities"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1190.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireMarketableSecurities",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsToAcquireMarketableSecurities"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": -1.0,
-      "order": 1190.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireProductiveAssets",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsToAcquireProductiveAssets"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1200.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireProductiveAssets",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsToAcquireProductiveAssets"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": -1.0,
-      "order": 1200.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfLoansHeldForInvestment",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromSaleOfLoansHeldForInvestment"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1210.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfLoansHeldForInvestment",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromSaleOfLoansHeldForInvestment"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1210.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-ProvisionForOtherCreditLosses",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProvisionForOtherCreditLosses"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1220.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-ProvisionForOtherCreditLosses",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProvisionForOtherCreditLosses"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1220.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-DeferredIncomeTaxesAndTaxCredits",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:DeferredIncomeTaxesAndTaxCredits"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1230.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-DeferredIncomeTaxesAndTaxCredits",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:DeferredIncomeTaxesAndTaxCredits"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 1230.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-StatementOfCashFlowsAbstract-FairValueOfAssetsAcquired",
-      "from": {
-        "@id": "rs-gaap:StatementOfCashFlowsAbstract"
-      },
-      "to": {
-        "@id": "rs-gaap:FairValueOfAssetsAcquired"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1240.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-GainLossOnSaleOfLoansAndLeases",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:GainLossOnSaleOfLoansAndLeases"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1250.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-GainLossOnSaleOfLoansAndLeases",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:GainLossOnSaleOfLoansAndLeases"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": -1.0,
-      "order": 1250.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-GainLossOnSaleOfOtherAssets",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:GainLossOnSaleOfOtherAssets"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1260.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-GainLossOnSaleOfOtherAssets",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:GainLossOnSaleOfOtherAssets"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": -1.0,
-      "order": 1260.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-bank-StatementOfCashFlowsAbstract-NoncashOrPartNoncashAcquisitionValueOfLiabilitiesAssumed1",
-      "from": {
-        "@id": "rs-gaap:StatementOfCashFlowsAbstract"
-      },
-      "to": {
-        "@id": "rs-gaap:NoncashOrPartNoncashAcquisitionValueOfLiabilitiesAssumed1"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1270.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
       "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInFinancingActivities-PaymentsOfDebtIssuanceCosts",
@@ -42538,7 +42307,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 1280.0,
+      "order": 1190.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -42553,9 +42322,240 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
       "weight": -1.0,
-      "order": 1280.0,
+      "order": 1190.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireMarketableSecurities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireMarketableSecurities"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1200.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireMarketableSecurities",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireMarketableSecurities"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": -1.0,
+      "order": 1200.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireProductiveAssets",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireProductiveAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1210.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireProductiveAssets",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireProductiveAssets"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": -1.0,
+      "order": 1210.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfLoansHeldForInvestment",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfLoansHeldForInvestment"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1220.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-ProceedsFromSaleOfLoansHeldForInvestment",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfLoansHeldForInvestment"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1220.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-ProvisionForOtherCreditLosses",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProvisionForOtherCreditLosses"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1230.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-ProvisionForOtherCreditLosses",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProvisionForOtherCreditLosses"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1230.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-DeferredIncomeTaxesAndTaxCredits",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxesAndTaxCredits"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1240.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-DeferredIncomeTaxesAndTaxCredits",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxesAndTaxCredits"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": 1.0,
+      "order": 1240.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-StatementOfCashFlowsAbstract-FairValueOfAssetsAcquired",
+      "from": {
+        "@id": "rs-gaap:StatementOfCashFlowsAbstract"
+      },
+      "to": {
+        "@id": "rs-gaap:FairValueOfAssetsAcquired"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1250.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-GainLossOnSaleOfLoansAndLeases",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfLoansAndLeases"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1260.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-GainLossOnSaleOfLoansAndLeases",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfLoansAndLeases"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": -1.0,
+      "order": 1260.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-GainLossOnSaleOfOtherAssets",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfOtherAssets"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1270.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-GainLossOnSaleOfOtherAssets",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfOtherAssets"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
+      "weight": -1.0,
+      "order": 1270.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-bank-StatementOfCashFlowsAbstract-NoncashOrPartNoncashAcquisitionValueOfLiabilitiesAssumed1",
+      "from": {
+        "@id": "rs-gaap:StatementOfCashFlowsAbstract"
+      },
+      "to": {
+        "@id": "rs-gaap:NoncashOrPartNoncashAcquisitionValueOfLiabilitiesAssumed1"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
+      "order": 1280.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
       "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireFinanceReceivables",
@@ -43797,35 +43797,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-insurer-Assets-AccruedInvestmentIncomeReceivable",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:AccruedInvestmentIncomeReceivable"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
-      "order": 140.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-insurer-Assets-AccruedInvestmentIncomeReceivable",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:AccruedInvestmentIncomeReceivable"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
-      "weight": 1.0,
-      "order": 140.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-bs-insurer-Liabilities-OtherLiabilities",
       "from": {
         "@id": "rs-gaap:Liabilities"
@@ -43835,7 +43806,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
-      "order": 150.0,
+      "order": 140.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -43846,6 +43817,35 @@
       },
       "to": {
         "@id": "rs-gaap:OtherLiabilities"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
+      "weight": 1.0,
+      "order": 140.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-bs-insurer-Assets-AccruedInvestmentIncomeReceivable",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:AccruedInvestmentIncomeReceivable"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
+      "order": 150.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-bs-insurer-Assets-AccruedInvestmentIncomeReceivable",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:AccruedInvestmentIncomeReceivable"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
@@ -43884,64 +43884,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-insurer-Assets-DeferredIncomeTaxAssetsNet",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
-      "order": 170.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-insurer-Assets-DeferredIncomeTaxAssetsNet",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
-      "weight": 1.0,
-      "order": 170.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-bs-insurer-Investments-OtherInvestments",
-      "from": {
-        "@id": "rs-gaap:Investments"
-      },
-      "to": {
-        "@id": "rs-gaap:OtherInvestments"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
-      "order": 180.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-insurer-Investments-OtherInvestments",
-      "from": {
-        "@id": "rs-gaap:Investments"
-      },
-      "to": {
-        "@id": "rs-gaap:OtherInvestments"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
-      "weight": 1.0,
-      "order": 180.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-bs-insurer-LiabilitiesAndStockholdersEquity-StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
       "from": {
         "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
@@ -43951,7 +43893,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
-      "order": 190.0,
+      "order": 170.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -43966,7 +43908,36 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
       "weight": 1.0,
-      "order": 190.0,
+      "order": 170.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-bs-insurer-Assets-DeferredIncomeTaxAssetsNet",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
+      "order": 180.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-bs-insurer-Assets-DeferredIncomeTaxAssetsNet",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
+      "weight": 1.0,
+      "order": 180.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -43980,7 +43951,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
-      "order": 200.0,
+      "order": 190.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -43991,6 +43962,35 @@
       },
       "to": {
         "@id": "rs-gaap:Goodwill"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
+      "weight": 1.0,
+      "order": 190.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-bs-insurer-Investments-OtherInvestments",
+      "from": {
+        "@id": "rs-gaap:Investments"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherInvestments"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer",
+      "order": 200.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-bs-insurer-Investments-OtherInvestments",
+      "from": {
+        "@id": "rs-gaap:Investments"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherInvestments"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-insurer",
@@ -46916,6 +46916,35 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
+      "@id": "_:filer-pres-is-insurer-BenefitsLossesAndExpenses-LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
+      "from": {
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
+      },
+      "to": {
+        "@id": "rs-gaap:LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
+      "order": 250.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-is-insurer-BenefitsLossesAndExpenses-LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
+      "from": {
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
+      },
+      "to": {
+        "@id": "rs-gaap:LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
+      "weight": 1.0,
+      "order": 250.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
       "@id": "_:filer-pres-is-insurer-BenefitsLossesAndExpenses-MarketRiskBenefitChangeInFairValueGainLoss",
       "from": {
         "@id": "rs-gaap:BenefitsLossesAndExpenses"
@@ -46925,7 +46954,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
-      "order": 250.0,
+      "order": 260.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -46940,7 +46969,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
       "weight": -1.0,
-      "order": 250.0,
+      "order": 260.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -46954,7 +46983,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
-      "order": 260.0,
+      "order": 270.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -46969,7 +46998,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
       "weight": -1.0,
-      "order": 260.0,
+      "order": 270.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -46983,7 +47012,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
-      "order": 270.0,
+      "order": 280.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -46994,35 +47023,6 @@
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromEquityMethodInvestments"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
-      "weight": 1.0,
-      "order": 270.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-is-insurer-BenefitsLossesAndExpenses-LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
-      "from": {
-        "@id": "rs-gaap:BenefitsLossesAndExpenses"
-      },
-      "to": {
-        "@id": "rs-gaap:LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
-      "order": 280.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-is-insurer-BenefitsLossesAndExpenses-LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1",
-      "from": {
-        "@id": "rs-gaap:BenefitsLossesAndExpenses"
-      },
-      "to": {
-        "@id": "rs-gaap:LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
@@ -48503,20 +48503,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-insurer-StatementOfCashFlowsAbstract-IncomeTaxesPaidNet",
-      "from": {
-        "@id": "rs-gaap:StatementOfCashFlowsAbstract"
-      },
-      "to": {
-        "@id": "rs-gaap:IncomeTaxesPaidNet"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 90.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
       "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInDeferredPolicyAcquisitionCosts",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -48526,7 +48512,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 100.0,
+      "order": 90.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -48541,7 +48527,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": -1.0,
-      "order": 100.0,
+      "order": 90.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -48555,7 +48541,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 110.0,
+      "order": 100.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -48570,7 +48556,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": -1.0,
-      "order": 110.0,
+      "order": 100.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -48584,7 +48570,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 120.0,
+      "order": 110.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -48599,9 +48585,23 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 120.0,
+      "order": 110.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-insurer-StatementOfCashFlowsAbstract-IncomeTaxesPaidNet",
+      "from": {
+        "@id": "rs-gaap:StatementOfCashFlowsAbstract"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeTaxesPaidNet"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
+      "order": 120.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
       "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInUnearnedPremiums",
@@ -49271,35 +49271,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInFinancingActivities-PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 360.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-insurer-NetCashProvidedByUsedInFinancingActivities-PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
-      "weight": -1.0,
-      "order": 360.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInFinancingActivities-RepaymentsOfLongTermDebt",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
@@ -49309,7 +49280,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 370.0,
+      "order": 360.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -49320,6 +49291,35 @@
       },
       "to": {
         "@id": "rs-gaap:RepaymentsOfLongTermDebt"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
+      "weight": -1.0,
+      "order": 360.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInFinancingActivities-PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
+      "order": 370.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-insurer-NetCashProvidedByUsedInFinancingActivities-PaymentsRelatedToTaxWithholdingForShareBasedCompensation",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsRelatedToTaxWithholdingForShareBasedCompensation"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
@@ -49358,35 +49358,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireBusinessesNetOfCashAcquired",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 390.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-insurer-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireBusinessesNetOfCashAcquired",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
-      "weight": -1.0,
-      "order": 390.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInFinancingActivities-ProceedsFromIssuanceOfLongTermDebt",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
@@ -49396,7 +49367,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 400.0,
+      "order": 390.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -49411,7 +49382,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 400.0,
+      "order": 390.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -49425,7 +49396,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 410.0,
+      "order": 400.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -49440,6 +49411,35 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
+      "order": 400.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireBusinessesNetOfCashAcquired",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
+      "order": 410.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-insurer-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireBusinessesNetOfCashAcquired",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
+      "weight": -1.0,
       "order": 410.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -50184,6 +50184,35 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
+      "@id": "_:filer-pres-cashflow-insurer-CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents-CashAndCashEquivalentsAtCarryingValue",
+      "from": {
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+      },
+      "to": {
+        "@id": "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
+      "order": 680.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-insurer-CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents-CashAndCashEquivalentsAtCarryingValue",
+      "from": {
+        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+      },
+      "to": {
+        "@id": "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
+      "weight": 1.0,
+      "order": 680.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
       "@id": "_:filer-pres-cashflow-insurer-StatementOfCashFlowsAbstract-CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect",
       "from": {
         "@id": "rs-gaap:StatementOfCashFlowsAbstract"
@@ -50193,7 +50222,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 680.0,
+      "order": 690.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50207,7 +50236,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 690.0,
+      "order": 700.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50222,7 +50251,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 690.0,
+      "order": 700.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50236,7 +50265,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 700.0,
+      "order": 710.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50251,7 +50280,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 700.0,
+      "order": 710.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50265,7 +50294,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 710.0,
+      "order": 720.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50280,7 +50309,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": -1.0,
-      "order": 710.0,
+      "order": 720.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50294,7 +50323,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 720.0,
+      "order": 730.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50305,35 +50334,6 @@
       },
       "to": {
         "@id": "rs-gaap:ProceedsFromSaleAndMaturityOfMarketableSecurities"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
-      "weight": 1.0,
-      "order": 720.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-cashflow-insurer-CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents-CashAndCashEquivalentsAtCarryingValue",
-      "from": {
-        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
-      },
-      "to": {
-        "@id": "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 730.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-insurer-CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents-CashAndCashEquivalentsAtCarryingValue",
-      "from": {
-        "@id": "rs-gaap:CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
-      },
-      "to": {
-        "@id": "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
@@ -50604,35 +50604,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInOperatingActivities-AssetImpairmentCharges",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:AssetImpairmentCharges"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 830.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-insurer-NetCashProvidedByUsedInOperatingActivities-AssetImpairmentCharges",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:AssetImpairmentCharges"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
-      "weight": 1.0,
-      "order": 830.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInInvestingActivities-CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
@@ -50642,7 +50613,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 840.0,
+      "order": 830.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50657,7 +50628,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 840.0,
+      "order": 830.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50671,7 +50642,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 850.0,
+      "order": 840.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50686,7 +50657,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 850.0,
+      "order": 840.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50700,7 +50671,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 860.0,
+      "order": 850.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50715,7 +50686,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 860.0,
+      "order": 850.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50729,7 +50700,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 870.0,
+      "order": 860.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50744,7 +50715,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": -1.0,
-      "order": 870.0,
+      "order": 860.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50758,7 +50729,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 880.0,
+      "order": 870.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50773,7 +50744,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": -1.0,
-      "order": 880.0,
+      "order": 870.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50787,7 +50758,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 890.0,
+      "order": 880.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50802,7 +50773,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 890.0,
+      "order": 880.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50816,7 +50787,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 900.0,
+      "order": 890.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50831,7 +50802,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 900.0,
+      "order": 890.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50845,7 +50816,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 910.0,
+      "order": 900.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50860,7 +50831,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 910.0,
+      "order": 900.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50874,7 +50845,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 920.0,
+      "order": 910.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50889,7 +50860,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 920.0,
+      "order": 910.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50903,7 +50874,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 930.0,
+      "order": 920.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50918,7 +50889,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
       "weight": 1.0,
-      "order": 930.0,
+      "order": 920.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -50932,7 +50903,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 940.0,
+      "order": 930.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50946,7 +50917,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 950.0,
+      "order": 940.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -50957,6 +50928,35 @@
       },
       "to": {
         "@id": "rs-gaap:AmortizationOfDebtDiscountPremium"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
+      "weight": 1.0,
+      "order": 940.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInOperatingActivities-AssetImpairmentCharges",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
+      "order": 950.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-insurer-NetCashProvidedByUsedInOperatingActivities-AssetImpairmentCharges",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
@@ -52731,35 +52731,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-reit-Assets-RestrictedCashAndCashEquivalents",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:RestrictedCashAndCashEquivalents"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 210.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-reit-Assets-RestrictedCashAndCashEquivalents",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:RestrictedCashAndCashEquivalents"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
-      "weight": 1.0,
-      "order": 210.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-bs-reit-Liabilities-OtherLiabilities",
       "from": {
         "@id": "rs-gaap:Liabilities"
@@ -52769,7 +52740,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 220.0,
+      "order": 210.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -52780,6 +52751,35 @@
       },
       "to": {
         "@id": "rs-gaap:OtherLiabilities"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
+      "weight": 1.0,
+      "order": 210.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-bs-reit-Assets-RestrictedCashAndCashEquivalents",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:RestrictedCashAndCashEquivalents"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
+      "order": 220.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-bs-reit-Assets-RestrictedCashAndCashEquivalents",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:RestrictedCashAndCashEquivalents"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
@@ -53050,35 +53050,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-reit-Assets-DeferredRentReceivablesNet",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:DeferredRentReceivablesNet"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 320.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-reit-Assets-DeferredRentReceivablesNet",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:DeferredRentReceivablesNet"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
-      "weight": 1.0,
-      "order": 320.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-bs-reit-Liabilities-LongTermDebt",
       "from": {
         "@id": "rs-gaap:Liabilities"
@@ -53088,7 +53059,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 330.0,
+      "order": 320.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -53099,6 +53070,35 @@
       },
       "to": {
         "@id": "rs-gaap:LongTermDebt"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
+      "weight": 1.0,
+      "order": 320.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-bs-reit-Assets-DeferredRentReceivablesNet",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredRentReceivablesNet"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
+      "order": 330.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-bs-reit-Assets-DeferredRentReceivablesNet",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredRentReceivablesNet"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
@@ -53369,35 +53369,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-reit-Assets-Goodwill",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:Goodwill"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 430.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-reit-Assets-Goodwill",
-      "from": {
-        "@id": "rs-gaap:Assets"
-      },
-      "to": {
-        "@id": "rs-gaap:Goodwill"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
-      "weight": 1.0,
-      "order": 430.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-bs-reit-StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest-MinorityInterestInOperatingPartnerships",
       "from": {
         "@id": "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
@@ -53407,7 +53378,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 440.0,
+      "order": 430.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -53418,6 +53389,35 @@
       },
       "to": {
         "@id": "rs-gaap:MinorityInterestInOperatingPartnerships"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
+      "weight": 1.0,
+      "order": 430.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-bs-reit-Assets-Goodwill",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:Goodwill"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
+      "order": 440.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-bs-reit-Assets-Goodwill",
+      "from": {
+        "@id": "rs-gaap:Assets"
+      },
+      "to": {
+        "@id": "rs-gaap:Goodwill"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
@@ -54123,9 +54123,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-reit-LiabilitiesAndStockholdersEquity-PartnersCapitalAttributableToNoncontrollingInterest",
+      "@id": "_:filer-pres-bs-reit-StatementOfFinancialPositionAbstract-PartnersCapitalAttributableToNoncontrollingInterest",
       "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+        "@id": "rs-gaap:StatementOfFinancialPositionAbstract"
       },
       "to": {
         "@id": "rs-gaap:PartnersCapitalAttributableToNoncontrollingInterest"
@@ -54135,21 +54135,6 @@
       "order": 690.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-reit-LiabilitiesAndStockholdersEquity-PartnersCapitalAttributableToNoncontrollingInterest",
-      "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
-      },
-      "to": {
-        "@id": "rs-gaap:PartnersCapitalAttributableToNoncontrollingInterest"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
-      "weight": 1.0,
-      "order": 690.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
       "@id": "_:filer-pres-bs-reit-RealEstateInvestmentPropertyAtCost-RentalProperties",
@@ -54442,35 +54427,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-reit-LiabilitiesAndStockholdersEquity-PartnersCapitalIncludingPortionAttributableToNoncontrollingInterest",
-      "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
-      },
-      "to": {
-        "@id": "rs-gaap:PartnersCapitalIncludingPortionAttributableToNoncontrollingInterest"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 800.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-bs-reit-LiabilitiesAndStockholdersEquity-PartnersCapitalIncludingPortionAttributableToNoncontrollingInterest",
-      "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
-      },
-      "to": {
-        "@id": "rs-gaap:PartnersCapitalIncludingPortionAttributableToNoncontrollingInterest"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
-      "weight": 1.0,
-      "order": 800.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-bs-reit-Assets-ShortTermInvestments",
       "from": {
         "@id": "rs-gaap:Assets"
@@ -54480,7 +54436,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 810.0,
+      "order": 800.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54495,7 +54451,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 810.0,
+      "order": 800.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54509,7 +54465,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 820.0,
+      "order": 810.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54524,7 +54480,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 820.0,
+      "order": 810.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54538,7 +54494,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 830.0,
+      "order": 820.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54553,7 +54509,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 830.0,
+      "order": 820.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54567,7 +54523,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 840.0,
+      "order": 830.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54582,7 +54538,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 840.0,
+      "order": 830.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54596,7 +54552,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 850.0,
+      "order": 840.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54611,7 +54567,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 850.0,
+      "order": 840.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54625,7 +54581,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 860.0,
+      "order": 850.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54640,7 +54596,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 860.0,
+      "order": 850.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54654,7 +54610,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 870.0,
+      "order": 860.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54669,7 +54625,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 870.0,
+      "order": 860.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54683,7 +54639,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 880.0,
+      "order": 870.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54698,7 +54654,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 880.0,
+      "order": 870.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54712,7 +54668,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 890.0,
+      "order": 880.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54727,7 +54683,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 890.0,
+      "order": 880.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54741,7 +54697,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 900.0,
+      "order": 890.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54756,7 +54712,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 900.0,
+      "order": 890.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54783,7 +54739,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 910.0,
+      "order": 900.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54798,7 +54754,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 910.0,
+      "order": 900.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54838,7 +54794,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 920.0,
+      "order": 910.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54853,7 +54809,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 920.0,
+      "order": 910.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54893,7 +54849,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 930.0,
+      "order": 920.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54908,7 +54864,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 930.0,
+      "order": 920.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -54935,7 +54891,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit",
-      "order": 940.0,
+      "order": 930.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -54950,7 +54906,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/BS-reit",
       "weight": 1.0,
-      "order": 940.0,
+      "order": 930.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -55270,20 +55226,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-reit-IncomeStatementAbstract-NetIncomeLossAvailableToCommonStockholdersBasic",
-      "from": {
-        "@id": "rs-gaap:IncomeStatementAbstract"
-      },
-      "to": {
-        "@id": "rs-gaap:NetIncomeLossAvailableToCommonStockholdersBasic"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit",
-      "order": 90.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
       "@id": "_:filer-pres-is-reit-Revenues-OperatingLeaseLeaseIncome",
       "from": {
         "@id": "rs-gaap:Revenues"
@@ -55293,7 +55235,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit",
-      "order": 100.0,
+      "order": 90.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -55308,9 +55250,23 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-reit",
       "weight": 1.0,
-      "order": 100.0,
+      "order": 90.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-is-reit-IncomeStatementAbstract-NetIncomeLossAvailableToCommonStockholdersBasic",
+      "from": {
+        "@id": "rs-gaap:IncomeStatementAbstract"
+      },
+      "to": {
+        "@id": "rs-gaap:NetIncomeLossAvailableToCommonStockholdersBasic"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit",
+      "order": 100.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
       "@id": "_:filer-pres-is-reit-ProfitLoss-IncomeLossFromEquityMethodInvestments",
@@ -55516,35 +55472,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-reit-ProfitLoss-NonoperatingIncomeExpense",
-      "from": {
-        "@id": "rs-gaap:ProfitLoss"
-      },
-      "to": {
-        "@id": "rs-gaap:NonoperatingIncomeExpense"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit",
-      "order": 180.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-is-reit-ProfitLoss-NonoperatingIncomeExpense",
-      "from": {
-        "@id": "rs-gaap:ProfitLoss"
-      },
-      "to": {
-        "@id": "rs-gaap:NonoperatingIncomeExpense"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-reit",
-      "weight": 1.0,
-      "order": 180.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-is-reit-Revenues-RevenueFromContractWithCustomerExcludingAssessedTax",
       "from": {
         "@id": "rs-gaap:Revenues"
@@ -55554,7 +55481,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit",
-      "order": 190.0,
+      "order": 180.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -55565,6 +55492,35 @@
       },
       "to": {
         "@id": "rs-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-reit",
+      "weight": 1.0,
+      "order": 180.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-is-reit-ProfitLoss-NonoperatingIncomeExpense",
+      "from": {
+        "@id": "rs-gaap:ProfitLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:NonoperatingIncomeExpense"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit",
+      "order": 190.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-is-reit-ProfitLoss-NonoperatingIncomeExpense",
+      "from": {
+        "@id": "rs-gaap:ProfitLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:NonoperatingIncomeExpense"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-reit",
@@ -58325,35 +58281,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-ProceedsFromMinorityShareholders",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromMinorityShareholders"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 300.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-ProceedsFromMinorityShareholders",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:ProceedsFromMinorityShareholders"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
-      "weight": 1.0,
-      "order": 300.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-AmortizationOfAboveAndBelowMarketLeases",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -58363,7 +58290,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 310.0,
+      "order": 300.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -58374,6 +58301,35 @@
       },
       "to": {
         "@id": "rs-gaap:AmortizationOfAboveAndBelowMarketLeases"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
+      "weight": 1.0,
+      "order": 300.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-ProceedsFromMinorityShareholders",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromMinorityShareholders"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
+      "order": 310.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-ProceedsFromMinorityShareholders",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromMinorityShareholders"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
@@ -58412,35 +58368,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInAccountsReceivable",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsReceivable"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 330.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInAccountsReceivable",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInAccountsReceivable"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
-      "weight": -1.0,
-      "order": 330.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOtherOperatingLiabilities",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -58450,7 +58377,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 340.0,
+      "order": 330.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -58465,6 +58392,35 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
+      "order": 330.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInAccountsReceivable",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsReceivable"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
+      "order": 340.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInAccountsReceivable",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccountsReceivable"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
+      "weight": -1.0,
       "order": 340.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -60104,35 +60060,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOperatingLeaseLiability",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInOperatingLeaseLiability"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 960.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOperatingLeaseLiability",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:IncreaseDecreaseInOperatingLeaseLiability"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
-      "weight": 1.0,
-      "order": 960.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOperatingLiabilities",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
@@ -60142,7 +60069,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 970.0,
+      "order": 960.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60157,7 +60084,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
-      "order": 970.0,
+      "order": 960.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60171,7 +60098,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 980.0,
+      "order": 970.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60186,7 +60113,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 980.0,
+      "order": 970.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60200,7 +60127,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 990.0,
+      "order": 980.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60215,7 +60142,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
-      "order": 990.0,
+      "order": 980.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60229,7 +60156,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1000.0,
+      "order": 990.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60244,7 +60171,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
-      "order": 1000.0,
+      "order": 990.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60258,7 +60185,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1010.0,
+      "order": 1000.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60273,7 +60200,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1010.0,
+      "order": 1000.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60287,7 +60214,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1020.0,
+      "order": 1010.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60302,7 +60229,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
-      "order": 1020.0,
+      "order": 1010.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60316,7 +60243,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1030.0,
+      "order": 1020.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60331,6 +60258,35 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
+      "order": 1020.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOperatingLeaseLiability",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInOperatingLeaseLiability"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
+      "order": 1030.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOperatingLeaseLiability",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInOperatingLeaseLiability"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
+      "weight": 1.0,
       "order": 1030.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -60755,35 +60711,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-PaymentsOfCapitalDistribution",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsOfCapitalDistribution"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1200.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-PaymentsOfCapitalDistribution",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:PaymentsOfCapitalDistribution"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
-      "weight": -1.0,
-      "order": 1200.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInInvestingActivities-PaymentsToAcquireInvestments",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
@@ -60793,7 +60720,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1210.0,
+      "order": 1200.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60808,7 +60735,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1210.0,
+      "order": 1200.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60822,7 +60749,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1220.0,
+      "order": 1210.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60837,7 +60764,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1220.0,
+      "order": 1210.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60851,7 +60778,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1230.0,
+      "order": 1220.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60866,7 +60793,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
-      "order": 1230.0,
+      "order": 1220.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60880,7 +60807,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1240.0,
+      "order": 1230.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60895,7 +60822,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
-      "order": 1240.0,
+      "order": 1230.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60909,7 +60836,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1250.0,
+      "order": 1240.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60924,7 +60851,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
-      "order": 1250.0,
+      "order": 1240.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60938,7 +60865,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1260.0,
+      "order": 1250.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60953,7 +60880,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1260.0,
+      "order": 1250.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60967,7 +60894,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1270.0,
+      "order": 1260.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -60982,7 +60909,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1270.0,
+      "order": 1260.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -60996,7 +60923,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1280.0,
+      "order": 1270.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61011,7 +60938,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1280.0,
+      "order": 1270.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -61025,7 +60952,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1290.0,
+      "order": 1280.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61040,7 +60967,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1290.0,
+      "order": 1280.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -61054,7 +60981,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1300.0,
+      "order": 1290.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61069,7 +60996,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1300.0,
+      "order": 1290.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -61083,7 +61010,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1310.0,
+      "order": 1300.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61098,7 +61025,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": 1.0,
-      "order": 1310.0,
+      "order": 1300.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -61112,7 +61039,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1320.0,
+      "order": 1310.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61127,7 +61054,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1320.0,
+      "order": 1310.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -61141,7 +61068,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1330.0,
+      "order": 1320.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61155,7 +61082,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1340.0,
+      "order": 1330.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61169,7 +61096,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1350.0,
+      "order": 1340.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61184,7 +61111,7 @@
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
       "weight": -1.0,
-      "order": 1350.0,
+      "order": 1340.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -61198,7 +61125,7 @@
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 1360.0,
+      "order": 1350.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
@@ -61209,6 +61136,35 @@
       },
       "to": {
         "@id": "rs-gaap:PaymentsForDerivativeInstrumentInvestingActivities"
+      },
+      "associationType": "calculation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
+      "weight": -1.0,
+      "order": 1350.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+    },
+    {
+      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-PaymentsOfCapitalDistribution",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsOfCapitalDistribution"
+      },
+      "associationType": "presentation",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
+      "order": 1360.0,
+      "@type": "rs:Association",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-PaymentsOfCapitalDistribution",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsOfCapitalDistribution"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",

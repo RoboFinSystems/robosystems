@@ -21,11 +21,15 @@ against what the filer reported (``rollup``).
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from robosystems.operations.standardization.styles import Style
-from robosystems.operations.standardization.types import ReportLine
+from robosystems.operations.standardization.types import (
+  Override,
+  ReportLine,
+  rounding,
+)
 
 NAME = "name"  # the row's own name
 TOTAL = "total"  # a total's own name
@@ -34,6 +38,8 @@ PINNED = "pinned"  # anchored to the row, or a kind of it
 OTHER = "other"  # the other row under the total it belongs to
 ANSWERED = "answered"  # moved off that other row, to a row beside it, by an answer
 SUBTOTAL = "subtotal of the report"  # no row of its own; its parts are placed
+SET_ASIDE = "set aside"  # read as carrying nothing, by a mapping fix
+OUTSIDE = "outside the sums"  # stated again beside a total that does not count it
 UNPLACED = "unplaced"
 
 
@@ -47,6 +53,8 @@ class Placement:
   under: str | None = None
   # False where the row is not under that total in the style.
   agrees: bool = True
+  # True where a mapping fix decided how the line is read.
+  overridden: bool = False
 
   @property
   def carries_value(self) -> bool:
@@ -76,8 +84,15 @@ def place(
   lines: Sequence[ReportLine],
   style: Style,
   settled: Mapping[str, str] | None = None,
+  overrides: Iterable[Override] = (),
 ) -> dict[str, Placement]:
   """Place the lines of one statement.
+
+  ``overrides`` are mapping fixes, read before anything else: a line that
+  "is" a row or total is placed as if it carried that name, one that "is not"
+  is placed as a line with no name the style knows, and one with "no value"
+  goes nowhere. A fix naming a line or a row the statement does not have is
+  ignored.
 
   ``settled`` is line -> row for lines an answer has put on a row. It is read
   only for a line code leaves on a total's other row, and only where the row
@@ -89,6 +104,17 @@ def place(
   above = totals_above(style, statement)
   by_name = {line.name: line for line in lines}
   named = {line.name: style.row_for(line.name, statement) for line in lines}
+  fixed: dict[str, Override] = {}
+  for fix in overrides:
+    if fix.line not in by_name:
+      continue
+    if fix.move == "is" and fix.row in style.rows.get(statement, ()):
+      named[fix.line] = (fix.row, True)
+    elif fix.move == "is not":
+      named[fix.line] = None
+    elif fix.move != "no value":
+      continue
+    fixed[fix.line] = fix
 
   def is_total(row: str) -> bool:
     return style.is_total(row, statement)
@@ -170,7 +196,9 @@ def place(
   beside: dict[str, str] = {}
   for line in lines:
     found = named[line.name]
-    if found and stated_beside(line.name):
+    # A line a mapping fix reads as a total is that total, whatever sits
+    # beside it.
+    if found and line.name not in fixed and stated_beside(line.name):
       beside[line.name] = style.others[(statement, found[0])]
   reported = {
     found[0]
@@ -290,16 +318,60 @@ def place(
       return to
     return to if all(into[total] == weight for total, weight in was.items()) else None
 
+  # The style totals the filer states with their parts: sums the filer did.
+  summed = {
+    row: name
+    for name in parts
+    if (row := own_row(name)) and is_total(row) and name not in beside
+  }
+  unit = rounding([line.value for line in lines])
+  # The style totals some line in the filer's sums is a part of.
+  supplied = {
+    total
+    for line in lines
+    if line.calc_parent in by_name and (found := named[line.name])
+    for total in above.get(found[0], {})
+  }
+
+  def foots(name: str) -> bool:
+    """Whether a line of the report is the sum of the parts stated under it."""
+    below = [by_name[part] for part in parts[name]]
+    added = sum(part.value * part.calc_weight for part in below)
+    return abs(added - by_name[name].value) <= unit * len(below)
+
+  def restated(line: ReportLine, found: tuple[str, bool] | None) -> bool:
+    """Whether a line is a figure stated again outside the filer's sums: it
+    adds into nothing and has no parts, and its row sits beneath a total the
+    filer summed without it, and that sum is whole. (Where the filer's parts
+    do not come to its total, a line with no link may be the part left out,
+    so it is kept.) The case this is for: earnings from continuing operations
+    attributable to the parent, printed under net income. Counted as a part
+    it would be counted twice, and taken as a total it would stand in for the
+    filer's own."""
+    if line.calc_parent is not None or line.name in parts or not found:
+      return False
+    without = summed.keys() & above.get(found[0], {}).keys()
+    if not without or not all(foots(summed[row]) for row in without):
+      return False
+    # A total stated this way is still the only statement of it where nothing
+    # the filer summed is a part of it: revenue as one figure above a tree
+    # that starts at the costs.
+    return not is_total(found[0]) or found[0] in supplied
+
   has_parts = {line.calc_parent for line in lines if line.calc_parent in by_name}
   out: dict[str, Placement] = {}
   for line in lines:
     found = named[line.name]
     counted_in, under = in_report(line.name)
     agrees = True
-    if counted_in:
+    if line.name in fixed and fixed[line.name].move == "no value":
+      row, how = None, SET_ASIDE
+    elif counted_in:
       # A line above this one takes its value on a row of its own, so nothing
       # under it is counted again: not its parts, and not a total among them.
       row, how = counted_in, COUNTED
+    elif restated(line, found) and line.name not in fixed:
+      row, how = None, OUTSIDE
     elif line.name in beside:
       row, how = beside[line.name], OTHER
     elif found and found[1] and is_total(found[0]):
@@ -339,5 +411,7 @@ def place(
       how = OTHER if row else UNPLACED
     if how == OTHER and row and (to := answered(line.name, row, under)):
       row, how = to, ANSWERED
-    out[line.name] = Placement(line.name, row, how, under, agrees)
+    out[line.name] = Placement(
+      line.name, row, how, under, agrees, overridden=line.name in fixed
+    )
   return out

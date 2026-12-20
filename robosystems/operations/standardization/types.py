@@ -8,8 +8,30 @@ framework and one of the platform's reporting styles into the same target.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal
+
+
+def rounding(values: Sequence[float]) -> float:
+  """The unit the values are stated in: the largest power of ten, up to a
+  million, that divides nearly all of them. Nearly, so that one figure stated
+  to the dollar among figures in thousands (a par value) does not set it."""
+  stated = [value for value in values if value]
+  unit = 1_000_000.0
+  while unit > 1.0:
+    fits = sum(1 for value in stated if not abs(value) % unit)
+    if fits >= 0.9 * len(stated):
+      break
+    unit /= 10.0
+  return unit
+
+
+# A line the report states only by member, with no figure for the whole: the
+# value is the members summed. Nothing in the report was wrong, so this is no
+# correction: it belongs to the standardized reading, not the corrected one.
+DERIVED = "derived from members"
+
 
 # Where a suggested mapping came from.
 Source = Literal["lookup", "decision_model", "drag", "model", "review"]
@@ -28,6 +50,58 @@ class ReportLine:
   calc_parent: str | None = None  # the line this one adds into, in the report
   calc_weight: float = 1.0  # how it adds into that line: 1 or -1
   is_subtotal: bool = False
+  # The type of the adjustment that restated or added this line, or
+  # ``DERIVED``; None for a line as the report states it.
+  adjusted: str | None = None
+  # For a derived line: the members (``axis=member``) its value is summed from.
+  derived_from: tuple[str, ...] = ()
+
+
+# How a mapping fix reads a line: as a row or total of the target, as not what
+# its name says, or as carrying nothing.
+Move = Literal["is", "is not", "no value"]
+
+
+@dataclass(frozen=True)
+class Override:
+  """A mapping fix for one line of one statement: how the line is read, in
+  place of what code would make of it. It never changes a value."""
+
+  line: str
+  move: Move
+  row: str | None = None  # for "is": the row or total of the target
+
+
+# What an adjustment says was wrong with the report itself.
+AdjustmentType = Literal[
+  "sign", "scale", "missing part", "does not foot", "derived from members"
+]
+# Which reading of a statement each type belongs to.
+READING: dict[str, str] = {
+  DERIVED: "standardized",
+  "sign": "corrected",
+  "scale": "corrected",
+  "missing part": "corrected",
+  "does not foot": "corrected",
+}
+
+
+@dataclass(frozen=True)
+class Adjustment:
+  """A change to what a report states, for a report that is wrong as filed.
+
+  It restates one line (``factor``: -1 for a sign, a power of ten for a
+  scale) or adds a line the report left out (``amount``, adding into
+  ``parent``). The filed line is never changed: the adjusted lines are a
+  second reading, each one marked with the adjustment that made it."""
+
+  type: AdjustmentType
+  line: str  # the line restated, or the name the added line takes
+  factor: float | None = None
+  amount: float | None = None
+  parent: str | None = None  # an added line: the line of the report it adds into
+  # A derived line: the members (``axis=member``) the amount is summed from.
+  sources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

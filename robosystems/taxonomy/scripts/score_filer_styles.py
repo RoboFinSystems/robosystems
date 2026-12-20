@@ -13,6 +13,10 @@ Three measures, printed:
   place under a total and on no row of it. With ``--answers``, the file
   ``ask_leftover_lines`` wrote, the same again with the firm answers applied,
   and the totals scored again to show that none moved
+- with ``--fixes``, the folder of mapping fixes and adjustments
+  (``operations/standardization/layers``): the corporate totals and concepts
+  again with the accepted fixes applied. The batch files are not kept in the
+  repository; ``propose_single_fixes`` writes the first one into the folder
 
 A sector style is scored on the filers it was not derived from. The corpus
 figures quoted for a change to placement, the reader or the styles come from
@@ -20,7 +24,8 @@ this script, before and after.
 
 Usage:
     uv run python -m robosystems.taxonomy.scripts.score_filer_styles \\
-        data/filer-corpus.duckdb [--answers data/leftover-answers.jsonl]
+        data/filer-corpus.duckdb [--answers data/leftover-answers.jsonl] \\
+        [--fixes data/standardization-fixes]
 """
 
 from __future__ import annotations
@@ -31,7 +36,9 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from robosystems.operations.standardization.layers import Fixes, read_fixes
 from robosystems.operations.standardization.leftover import settled
+from robosystems.operations.standardization.overrides import adjusted
 from robosystems.operations.standardization.per_share import MEASURES, per_share
 from robosystems.operations.standardization.place import OTHER, TOTAL, place
 from robosystems.operations.standardization.report_lines import (
@@ -124,8 +131,16 @@ def _local(name: str) -> str:
 Answers = Mapping[int, Mapping[str, Mapping[str, Answer]]]
 
 
+# report by its place in the list -> statement -> the accepted fixes for it
+Fixed = Mapping[int, Mapping[str, Fixes]]
+_NO_FIXES = Fixes()
+
+
 def score_totals(
-  reports: list[list[ReportLine]], style: Style, answers: Answers | None = None
+  reports: list[list[ReportLine]],
+  style: Style,
+  answers: Answers | None = None,
+  fixes: Fixed | None = None,
 ) -> tuple[Counter, int]:
   """Outcomes of every reported total, and the filers with none failing."""
   outcomes: Counter[str] = Counter()
@@ -137,7 +152,10 @@ def score_totals(
       if not stated or not style.rows.get(statement):
         continue
       firm = settled((answers or {}).get(n, {}).get(statement, {}))
-      for check in rollup(stated, place(stated, style, firm), style).checks:
+      fix = (fixes or {}).get(n, {}).get(statement, _NO_FIXES)
+      stated = adjusted(stated, fix.adjustments)
+      placed = place(stated, style, firm, fix.overrides)
+      for check in rollup(stated, placed, style).checks:
         outcomes[check.status] += 1
         ok = ok and check.status != FAILS
     clean += ok
@@ -145,10 +163,10 @@ def score_totals(
 
 
 def score_concepts(
-  reports: list[list[ReportLine]], style: Style
+  reports: list[list[ReportLine]], style: Style, fixes: Fixed | None = None
 ) -> dict[str, Counter[str]]:
   out: dict[str, Counter[str]] = defaultdict(Counter)
-  for lines in reports:
+  for n, lines in enumerate(reports):
     for statement in STATEMENTS:
       asked = [concept for concept in CONCEPTS if concept[0] == statement]
       stated = [line for line in lines if line.statement == statement]
@@ -156,7 +174,9 @@ def score_concepts(
         for _, label, _, _ in asked:
           out[label][UNREAD] += 1
         continue
-      placed = place(stated, style)
+      fix = (fixes or {}).get(n, {}).get(statement, _NO_FIXES)
+      stated = adjusted(stated, fix.adjustments)
+      placed = place(stated, style, overrides=fix.overrides)
       rolled = rollup(stated, placed, style)
       totals = style.totals[statement]
       status = {check.total: check.status for check in rolled.checks}
@@ -223,6 +243,7 @@ def main() -> None:
   parser.add_argument(
     "--answers", type=Path, help="the file ask_leftover_lines wrote, to apply"
   )
+  parser.add_argument("--fixes", type=Path, help="the folder of fix batches, to apply")
   args = parser.parse_args()
   by_shape: dict[str, list[list[ReportLine]]] = defaultdict(list)
   measures: Counter[str] = Counter()
@@ -232,11 +253,23 @@ def main() -> None:
     else {}
   )
   answers: dict[int, dict[str, dict[str, Answer]]] = {}
-  for rep, model, end in Corpus(args.corpus).models():
+  corpus = Corpus(args.corpus)
+  filing = dict(corpus.con.execute("SELECT rep, accession_number FROM rep").fetchall())
+  kept = read_fixes(args.fixes, "CorporateFiler") if args.fixes else {}
+  fixes: dict[int, dict[str, Fixes]] = {}
+  for rep, model, end in corpus.models():
     lines = face_lines(model, end)
     shape = shape_of(lines)
     if shape == "corporate" and rep in asked:
       answers[len(by_shape[shape])] = answers_of(asked[rep])
+    if shape == "corporate":
+      # Keyed by the report's place in ``by_shape["corporate"]``, which it is
+      # appended to just below: the two have to stay in step.
+      for statement in STATEMENTS:
+        if (filing[rep], statement) in kept:
+          fixes.setdefault(len(by_shape[shape]), {})[statement] = kept[
+            (filing[rep], statement)
+          ]
     by_shape[shape].append(lines)
     if shape == "corporate":
       measures.update(list(per_share(per_share_lines(model, end))))
@@ -265,6 +298,21 @@ def main() -> None:
   for _, label, _, _ in CONCEPTS:
     cells = " ".join(f"{scored[label][column] / count:7.1%}" for column in columns)
     print(f"  {label:22s} {cells}")
+
+  if fixes:
+    style = read_style("CorporateFiler")
+    outcomes, clean = score_totals(corporate, style, fixes=fixes)
+    total = sum(outcomes.values()) or 1
+    shares = ", ".join(f"{k} {v / total:.1%}" for k, v in outcomes.most_common())
+    print(
+      f"\nwith the accepted fixes applied ({len(fixes)} filers have one): "
+      f"{shares}; no total failing {clean / count:.0%}"
+    )
+    print("  " + " | ".join(("concept", *columns)))
+    fixed = score_concepts(corporate, style, fixes)
+    for _, label, _, _ in CONCEPTS:
+      cells = " ".join(f"{fixed[label][column] / count:7.1%}" for column in columns)
+      print(f"  {label:22s} {cells}")
 
   print(f"\nper-share measures read, {len(corporate)} corporate filers")
   for measure in MEASURES:
