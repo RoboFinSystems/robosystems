@@ -153,12 +153,44 @@ def test_a_total_reported_with_nothing_under_it_is_given():
   assert out.values == {"rs-gaap:AssetsCurrent": 9_000_000.0} and out.checks == ()
 
 
-def test_a_line_and_its_parts_that_both_have_rows_are_counted_once():
+def test_a_line_whose_parts_all_have_rows_is_their_subtotal():
+  out = rolled(
+    value_line("us-gaap:AssetsCurrent", 9_000_001.0),
+    value_line(
+      "us-gaap:PrepaidExpenseAndOtherAssetsCurrent",
+      4_000_001.0,
+      "us-gaap:AssetsCurrent",
+    ),
+    value_line(
+      "us-gaap:PrepaidExpenseCurrent",
+      1_000_000.0,
+      "us-gaap:PrepaidExpenseAndOtherAssetsCurrent",
+    ),
+    value_line(
+      "us-gaap:OtherAssetsCurrent",
+      3_000_001.0,
+      "us-gaap:PrepaidExpenseAndOtherAssetsCurrent",
+    ),
+    value_line("us-gaap:InventoryNet", 5_000_000.0, "us-gaap:AssetsCurrent"),
+  )
+  assert out.values == {
+    "rs-gaap:PrepaidExpenseCurrent": 1_000_000.0,
+    "rs-gaap:OtherAssetsCurrent": 3_000_001.0,
+    "rs-gaap:InventoryNet": 5_000_000.0,
+  }
+  assert out.checks[0].ok
+
+
+def test_a_line_with_a_part_that_has_no_row_takes_the_value_itself():
   out = rolled(
     value_line("us-gaap:AssetsCurrent", 9_000_001.0),
     value_line("us-gaap:InventoryNet", 4_000_001.0, "us-gaap:AssetsCurrent"),
     value_line("us-gaap:PrepaidExpenseCurrent", 1_000_000.0, "us-gaap:InventoryNet"),
+    value_line("exf:StockAtDepots", 3_000_001.0, "us-gaap:InventoryNet"),
     value_line("us-gaap:OtherAssetsCurrent", 5_000_000.0, "us-gaap:AssetsCurrent"),
   )
-  assert "rs-gaap:PrepaidExpenseCurrent" not in out.values
+  assert out.values == {
+    "rs-gaap:InventoryNet": 4_000_001.0,
+    "rs-gaap:OtherAssetsCurrent": 5_000_000.0,
+  }
   assert out.checks[0].ok

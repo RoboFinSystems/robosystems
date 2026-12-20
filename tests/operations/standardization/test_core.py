@@ -290,3 +290,9 @@ class TestFaceLines:
   def test_given_values_replace_the_reports_facts(self):
     lines = face_lines(_model(), date(2024, 12, 31), values={"x:Inventory": 7.0})
     assert [(ln.name, ln.value) for ln in lines] == [("x:Inventory", 7.0)]
+
+  def test_a_member_that_is_the_sum_of_others_is_not_added_again(self):
+    from robosystems.operations.standardization.report_lines import _leaves
+
+    assert sorted(_leaves([10e6, 4e6, 6e6, 2.5e6])) == [2.5e6, 4e6, 6e6]
+    assert sorted(_leaves([5e6, 7e6])) == [5e6, 7e6]

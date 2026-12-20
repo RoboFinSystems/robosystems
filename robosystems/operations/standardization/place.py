@@ -81,18 +81,40 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
   def is_total(row: str) -> bool:
     return style.is_total(row, statement)
 
+  parts: dict[str, list[str]] = {}
+  for line in lines:
+    if line.calc_parent in by_name and line.calc_parent != line.name:
+      parts.setdefault(line.calc_parent, []).append(line.name)
+
+  def own_row(name: str) -> str | None:
+    found = named[name]
+    return found[0] if found and found[1] else None
+
+  def carries(name: str) -> bool:
+    """Whether a line with a row of its own takes its value there. Not where
+    the report also states its parts and each has a row or is a total: then
+    the parts are placed, and the line is their subtotal."""
+    row = own_row(name)
+    if row is None or is_total(row):
+      return False
+    below = parts.get(name, [])
+    return not below or not all(own_row(part) for part in below)
+
   def in_report(name: str) -> tuple[str | None, str | None]:
-    """Walking up the line's totals in the report: the row of the first that
-    is a line with a row of its own, or else the first style total."""
+    """Walking up the line's totals in the report: the row of a line above it
+    that takes its own value, at any height, and the nearest style total."""
     seen: set[str] = set()
+    under: str | None = None
     at = by_name[name].calc_parent
     while at in by_name and at not in seen:
       seen.add(at)
-      found = named[at]
-      if found and found[1]:
-        return (None, found[0]) if is_total(found[0]) else (found[0], None)
+      row = own_row(at)
+      if row and carries(at):
+        return row, under
+      if row and is_total(row) and under is None:
+        under = row
       at = by_name[at].calc_parent
-    return None, None
+    return None, under
 
   totals = style.totals.get(statement, {})
   reported = {
@@ -124,14 +146,16 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     found = named[line.name]
     counted_in, under = in_report(line.name)
     agrees = True
-    if found and found[1] and is_total(found[0]):
+    if counted_in:
+      # A line above this one takes its value on a row of its own, so nothing
+      # under it is counted again: not its parts, and not a total among them.
+      row, how = counted_in, COUNTED
+    elif found and found[1] and is_total(found[0]):
       row, how = found[0], TOTAL
       if under and row != under:
         agrees = under in above.get(row, {})
-    elif counted_in:
-      # Before the line's own row: where the report states a line and its
-      # parts, and the style has a row for each, only the line is counted.
-      row, how = counted_in, COUNTED
+    elif found and found[1] and not carries(line.name):
+      row, how = None, SUBTOTAL
     elif found and found[1]:
       row, how = found[0], NAME
       if under:

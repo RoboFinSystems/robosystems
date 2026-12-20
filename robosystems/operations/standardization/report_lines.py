@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from datetime import date
+from itertools import combinations
 from typing import Any
 
 from robosystems.operations.standardization.types import ReportLine
@@ -140,8 +141,31 @@ def _values(
     axes = by_span.get(start) or by_span.get(None) or {}
     if len(axes) == 1:
       (members,) = axes.values()
-      out[qname] = sum(float(fact.numeric_value) for fact in members.values())
+      out[qname] = sum(_leaves([float(f.numeric_value) for f in members.values()]))
   return out
+
+
+def _leaves(values: list[float]) -> list[float]:
+  """The member values with any that is the sum of others taken out: a filer
+  states fee income by service line and again for the group the lines belong
+  to, and adding both counts the lines twice."""
+  kept = sorted(values, key=abs, reverse=True)
+  if len(kept) > 14:
+    return kept
+  changed = True
+  while changed and len(kept) > 2:
+    changed = False
+    for i, whole in enumerate(kept):
+      rest = kept[:i] + kept[i + 1 :]
+      if any(
+        abs(sum(combo) - whole) <= max(1.0, abs(whole) * 1e-9)
+        for size in range(2, len(rest) + 1)
+        for combo in combinations(rest, size)
+      ):
+        kept = rest
+        changed = True
+        break
+  return kept
 
 
 def _statement_lines(
