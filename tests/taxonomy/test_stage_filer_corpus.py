@@ -224,3 +224,21 @@ def test_tables_without_units_stage_with_the_unit_empty(layouts, tmp_path):
   (processed / "relationships" / "FACT_HAS_UNIT.parquet").unlink()
   facts = _staged(processed, tmp_path / "n.duckdb")["facts"]
   assert len(facts) == 3 and {(row[6], row[7]) for row in facts} == {(None, None)}
+
+
+def test_the_staging_database_stages_the_same_rows(layouts, tmp_path):
+  # One DuckDB file, a table a node type and a relationship as src and dst.
+  export, processed = layouts
+  staging = tmp_path / "sec.duckdb"
+  con = duckdb.connect(str(staging))
+  for table in (processed / "nodes").glob("*.parquet"):
+    con.execute(f"CREATE TABLE \"{table.stem}\" AS SELECT * FROM '{table}'")
+  for table in (processed / "relationships").glob("*.parquet"):
+    con.execute(
+      f'CREATE TABLE "{table.stem}" AS '
+      f'SELECT "from" AS src, "to" AS dst FROM \'{table}\''
+    )
+  con.close()
+  assert _staged(staging, tmp_path / "s.duckdb") == _staged(
+    export, tmp_path / "e.duckdb"
+  )
