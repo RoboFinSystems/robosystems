@@ -31,6 +31,18 @@ class ReportLine:
 
 
 @dataclass(frozen=True)
+class PerShareLine:
+  """A share count or a per-share amount a statement states. No line of a
+  target and in no total: read beside the face lines, for per-share measures."""
+
+  name: str
+  label: str
+  measure: Literal["shares", "per_share"]
+  value: float
+  statement_name: str = ""
+
+
+@dataclass(frozen=True)
 class TargetLine:
   """A line of the target that a mapping fills."""
 

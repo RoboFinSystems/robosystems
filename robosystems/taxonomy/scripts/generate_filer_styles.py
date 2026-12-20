@@ -211,6 +211,11 @@ class Corpus:
     }
 
   def reports(self) -> Iterator[tuple[int, list[ReportLine]]]:
+    for rep, model, end in self.models():
+      yield rep, face_lines(model, end)
+
+  def models(self) -> Iterator[tuple[int, Any, date]]:
+    """Each report as the reader takes one: its concepts, facts and networks."""
     concepts = {
       q: SimpleNamespace(
         name=local(q),
@@ -311,7 +316,7 @@ class Corpus:
           for (struct, kind), listed in arcs[rep].items()
         ],
       )
-      yield rep, face_lines(model, end)
+      yield rep, model, end
 
 
 class Package:
