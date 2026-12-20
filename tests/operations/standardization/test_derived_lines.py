@@ -2,7 +2,7 @@
 
 import pytest
 
-from robosystems.operations.standardization.report_lines import _derive
+from robosystems.operations.standardization.report_lines import _derive, _readings
 
 pytestmark = pytest.mark.unit
 
@@ -161,3 +161,40 @@ def test_members_that_do_not_make_the_total_whole_change_nothing():
     {PAYABLES: {PARTY: {"x:Trade": 31_376.0, "x:Related": 1_009_483.0}}},
   )
   assert out == {}
+
+
+def test_with_a_part_not_stated_only_the_members_as_a_whole_restate_a_line():
+  parents = {CASH: TOTAL, PAYABLES: TOTAL, "x:Unstated": TOTAL}
+  members = {PAYABLES: {PARTY: {"x:Trade": 31_376.0, "x:Related": 1_009_483.0}}}
+  whole = restate(
+    {TOTAL: 1_101_000.0, CASH: 60_141.0, PAYABLES: 1_000_000.0}, members, parents
+  )
+  assert whole[PAYABLES][0] == 1_040_859.0
+  # One member alone would close this one, and what is left may as well be
+  # the part the filer did not state.
+  one = restate(
+    {TOTAL: 1_069_624.0, CASH: 60_141.0, PAYABLES: 1_000_000.0}, members, parents
+  )
+  assert one == {}
+
+
+def test_an_axis_of_many_members_is_not_searched_for_groups():
+  members = {f"x:M{n}": 1_000.0 * (n + 1) for n in range(11)}
+  readings = _readings({PARTY: members}, every=True)
+  # All summed, and each member alone: no groups.
+  assert len(readings) == 12
+
+
+def test_too_many_readings_to_try_falls_back_to_the_plain_ones():
+  # Three lines of ten members each: every grouping of all three is far
+  # past what is tried, so each is read whole or by its largest member.
+  lines = ["x:A", "x:B", "x:C"]
+  # Doubling, so that no member is the sum of others.
+  members = {f"x:M{n}": 1_000.0 * 2**n for n in range(10)}
+  out = _derive(
+    {TOTAL: 3 * 1_023_000.0},
+    {line: {PARTY: dict(members)} for line in lines},
+    dict.fromkeys(lines, TOTAL),
+    {},
+  )
+  assert {value for value, _ in out.values()} == {1_023_000.0}

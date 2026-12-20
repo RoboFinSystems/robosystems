@@ -301,7 +301,7 @@ def _derive(
         break
     else:
       options = [[choices[0], None] for choices in options]
-    best: tuple[float, int, tuple[_Reading | None, ...]] | None = None
+    best: tuple[int, tuple[_Reading | None, ...]] | None = None
     for picked in product(*options):
       total = sum(
         calc_weight.get(qname, 1.0) * reading[0]
@@ -312,14 +312,14 @@ def _derive(
       unread = sum(1 for reading in picked if reading is None)
       # Of the readings that close the total, the one that reads more lines,
       # and of those the likeliest (the first tried).
-      if left <= allowed and (best is None or unread < best[1]):
-        best = (left, unread, picked)
+      if left <= allowed and (best is None or unread < best[0]):
+        best = (unread, picked)
     if best is None:
       # No reading closes the total, so the total says nothing about these.
       for qname in lines:
         simple(qname)
       continue
-    for qname, reading in zip(sorted(lines), best[2], strict=True):
+    for qname, reading in zip(sorted(lines), best[1], strict=True):
       if reading is not None:
         out[qname] = reading
 
@@ -333,12 +333,16 @@ def _derive(
     )
     if abs(left) <= allowed:
       continue
+    # With a part of the total not stated at all, what is left may be that
+    # part: only a line's members as a whole are then taken for it, not any
+    # one of them or any group that happens to come to the figure.
+    every = all(q in values for q in below)
     closes: dict[str, _Reading] = {}
     for qname in below:
       if qname not in plain or qname not in (beside or {}):
         continue
       weight = calc_weight.get(qname, 1.0)
-      for reading in _readings((beside or {})[qname], every=True):
+      for reading in _readings((beside or {})[qname], every)[: None if every else 1]:
         if abs(left - weight * (reading[0] - plain[qname])) <= allowed:
           closes[qname] = reading
           break
