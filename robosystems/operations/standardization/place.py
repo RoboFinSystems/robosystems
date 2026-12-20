@@ -121,8 +121,9 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     found[0] for found in named.values() if found and found[1] and is_total(found[0])
   }
 
-  def carried_into(name: str, total_row: str) -> float:
-    """The weight a line carries into the line of the report that is a total."""
+  def carried_into(name: str, total_row: str) -> float | None:
+    """The weight a line carries into the line of the report that is a total,
+    or None where the report's tree does not lead there."""
     weight, at, seen = 1.0, name, set()
     while at in by_name and at not in seen:
       seen.add(at)
@@ -133,7 +134,7 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
       at = line.calc_parent
       if at in by_name and own_row(at) == total_row:
         return weight
-    return 1.0
+    return None
 
   def other_under(total: str | None, name: str) -> str | None:
     """The row that takes what is left under a total. Where the total has
@@ -142,7 +143,7 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     lines straight into total assets. Where two such totals are beneath it,
     the one the line adds into the same way: a cost a filer subtracts in
     reaching operating income belongs with the expenses, not the revenue."""
-    sign = carried_into(name, total) if total else 1.0
+    sign = carried_into(name, total) if total else None
     seen: set[str] = set()
     while total and total not in seen:
       seen.add(total)
@@ -155,22 +156,35 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
         if term in totals and term not in reported and has_other(term)
       ]
       if len(below) > 1:
+        # Which side the line is on decides it; where the report's tree does
+        # not say, nothing does, and the line is left for a reader.
+        if sign is None:
+          return None
         below = [(term, weight) for term, weight in below if weight * sign > 0]
       if len(below) != 1:
         return None
       total, weight = below[0]
-      sign *= weight
+      if sign is not None:
+        sign *= weight
     return None
 
+  takes_remainder: dict[str, bool] = {}
+
   def has_other(total: str, path: frozenset[str] = frozenset()) -> bool:
+    """Whether a total has a row for the remainder, its own or one beneath it."""
+    if total in takes_remainder:
+      return takes_remainder[total]
     if (statement, total) in style.others:
-      return True
-    if total in path:
+      found = True
+    elif total in path:
       return False
-    return any(
-      term in totals and term not in reported and has_other(term, path | {total})
-      for term, _ in totals.get(total, ())
-    )
+    else:
+      found = any(
+        term in totals and term not in reported and has_other(term, path | {total})
+        for term, _ in totals.get(total, ())
+      )
+    takes_remainder[total] = found
+    return found
 
   has_parts = {line.calc_parent for line in lines if line.calc_parent in by_name}
   out: dict[str, Placement] = {}

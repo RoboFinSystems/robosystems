@@ -49,6 +49,10 @@ def resolve(
   thresholds: Thresholds = Thresholds(),
 ) -> dict[str, Decision]:
   """Decide each line of one statement, from the top of its tree down."""
+  # A line the model did not answer is unsettled, never an error: a response
+  # can come back short.
+  silent = Answer(choice="", probability=0.0, fits=(thresholds.yes + thresholds.no) / 2)
+  answers = {line.name: answers.get(line.name, silent) for line in lines}
   on_face = {line.name for line in lines}
   parts_of: dict[str, list[str]] = defaultdict(list)
   for line in lines:

@@ -131,3 +131,36 @@ class TestFilerPackageNames:
       for end in ("from", "to")
     }
     assert declared <= used
+
+
+class TestReviewFindings:
+  def test_an_empty_statement_rolls_up_to_nothing(self):
+    assert rollup([], {}, load_style()).checks == ()
+
+  def test_one_figure_stated_to_the_dollar_does_not_set_the_unit(self):
+    from robosystems.operations.standardization.rollup import rounding
+
+    thousands = [float(n) * 1000 for n in range(1, 30)]
+    assert rounding(thousands) == 1000.0
+    assert rounding([*thousands, 1234.0]) == 1000.0
+    assert rounding([1234.0, 5678.0]) == 1.0
+
+  def test_a_line_the_model_did_not_answer_is_unsettled(self):
+    from robosystems.operations.standardization import Answer, resolve
+
+    lines = [
+      ReportLine(name="a", label="a", statement="balance", value=1.0),
+      ReportLine(name="b", label="b", statement="balance", value=1.0),
+    ]
+    out = resolve(lines, {"a": Answer("Cash", 0.9, 0.9)}, additive=True)
+    assert out["a"].target_line == "Cash"
+    assert not out["b"].settled
+
+  def test_the_roll_up_draft_names_only_rows_of_the_default_style(self):
+    path = FRAMEWORKS_DIR.parent / "benchmarks" / "investor" / "default_rollup.json"
+    draft = json.loads(path.read_text())
+    style = load_style()
+    for statement in ("income", "balance", "cashflow"):
+      rows = {row.rsplit(":", 1)[-1] for row in style.rows[statement]}
+      named = {row for listed in draft[statement].values() for row in listed}
+      assert named <= rows, (statement, sorted(named - rows))

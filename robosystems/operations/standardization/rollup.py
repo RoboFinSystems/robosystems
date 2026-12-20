@@ -64,11 +64,15 @@ class Rollup:
 
 def rounding(values: Sequence[float]) -> float:
   """The unit the values are stated in: the largest power of ten, up to a
-  million, that divides every one of them."""
+  million, that divides nearly all of them. Nearly, so that one figure stated
+  to the dollar among figures in thousands (a par value) does not set it."""
+  stated = [value for value in values if value]
   unit = 1_000_000.0
-  for value in values:
-    while unit > 1.0 and abs(value) % unit:
-      unit /= 10.0
+  while unit > 1.0:
+    fits = sum(1 for value in stated if not abs(value) % unit)
+    if fits >= 0.9 * len(stated):
+      break
+    unit /= 10.0
   return unit
 
 
@@ -76,6 +80,8 @@ def rollup(
   lines: Sequence[ReportLine], placed: Mapping[str, Placement], style: Style
 ) -> Rollup:
   """Standardize one statement's placed lines and check the reported totals."""
+  if not lines:
+    return Rollup(values={}, made_from={}, checks=())
   statement = lines[0].statement
   above = totals_above(style, statement)
   by_name = {line.name: line for line in lines}
