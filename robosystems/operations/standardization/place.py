@@ -97,6 +97,8 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
       stands_for.setdefault(total, []).append(name)
   for total, names in stands_for.items():
     if len(names) == 1:
+      # Written over the name's own lookup on purpose: everything below reads
+      # ``named``, and all of it is to see this line as the style's total.
       named[names[0]] = (total, True)
 
   def own_row(name: str) -> str | None:
@@ -135,7 +137,11 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     """Whether a line with a total's name is the rest of that total, not the
     total: it has no parts in the report, and a line beside it sits on a row
     the style counts in the same total. "Other income, net" under the name of
-    total non-operating income, with interest expense on the line above it."""
+    total non-operating income, with interest expense on the line above it.
+
+    The other line need not add into the same line of the report, only into
+    some line of it: a line with no parts of its own cannot be the sum of a
+    line the report adds in elsewhere, wherever that is."""
     found, line = named[name], by_name[name]
     if not (found and found[1] and is_total(found[0])) or name in parts:
       return False

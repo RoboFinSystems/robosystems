@@ -344,3 +344,17 @@ def test_a_kind_the_filer_adds_into_another_total_stays_under_the_filers():
   gain = out[GAAP + "GainLossRelatedToLitigationSettlement"]
   assert (gain.row, gain.how) == ("rs-gaap:OtherNonoperatingIncomeExpense", "other")
   assert checks["rs-gaap:NonoperatingIncomeExpense"] == "holds"
+
+
+def test_a_line_between_two_stated_totals_with_nothing_to_choose_by_is_left():
+  # Added straight into total assets beside both of its totals, and both take
+  # a line the same way: nothing says which one it belongs to.
+  assets = GAAP + "Assets"
+  out, _ = checked(
+    stated("AssetsCurrent", 301.0, assets, statement="balance"),
+    stated("AssetsNoncurrent", 502.0, assets, statement="balance"),
+    stated("exf:AssetsHeldElsewhere", 27.0, assets, statement="balance"),
+    stated("Assets", 830.0, statement="balance"),
+  )
+  left = out["exf:AssetsHeldElsewhere"]
+  assert (left.row, left.how) == (None, "unplaced")

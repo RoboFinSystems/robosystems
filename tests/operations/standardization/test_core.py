@@ -185,6 +185,9 @@ class TestStatementOf:
       ("Consolidated Statements of Net Loss and Comprehensive Loss", "income"),
       ("Consolidated Statements of Comprehensive Loss", "comprehensive"),
       ("Consolidated Statements of Stockholders' Equity (Deficit)", None),
+      ("Consolidated Statements of Allowance for Loan Losses", None),
+      ("Statement of Changes in Loss Reserves", None),
+      ("Consolidated Statements of Credit Losses", None),
       ("Consolidated Statements of Stockholders' Equity", None),
     ],
   )

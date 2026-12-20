@@ -191,6 +191,12 @@ def local(qname: str) -> str:
   return qname.rsplit(":", 1)[-1]
 
 
+def _arc_tag(role: str, up: str, down: str) -> str:
+  """An arc's id from its network and its two ends, so that adding a row
+  leaves every other id as it was."""
+  return f"{role.removeprefix(_PKG).lower()}-{local(up)}-{local(down)}"
+
+
 class Corpus:
   """The staged filings: each report's face lines, and what the filings say
   about the elements on them."""
@@ -444,7 +450,7 @@ class Package:
     weight: float | None,
   ) -> None:
     """One row under its parent, adding into it where ``weight`` is given."""
-    tag = f"{role.removeprefix(_PKG).lower()}-{len(self.nodes)}"
+    tag = _arc_tag(role, parent, child)
     self.rows[role].update((parent, child))
     self.nodes.append(
       {
@@ -476,7 +482,7 @@ class Package:
   def other(self, role: str, total: str, row: str) -> None:
     self.nodes.append(
       {
-        "@id": f"_:filer-other-{role.removeprefix(_PKG).lower()}-{len(self.nodes)}",
+        "@id": f"_:filer-other-{_arc_tag(role, total, row)}",
         "@type": "rs:Association",
         "from": {"@id": total},
         "to": {"@id": row},
@@ -573,7 +579,8 @@ def corporate(package: Package, reports: list[list[ReportLine]]) -> None:
       ):
         package.nodes.append(
           {
-            "@id": f"_:filer-calc-{network.lower()}-{len(package.nodes)}",
+            "@id": "_:filer-calc-"
+            + _arc_tag(role, arc["from"]["@id"], arc["to"]["@id"]),
             "from": arc["from"],
             "to": arc["to"],
             "associationType": "calculation",

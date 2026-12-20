@@ -29,7 +29,19 @@ _TITLES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("income", "operation", "earnings", "profit and loss", "profit or loss", "loss"),
   ),
 )
-_NOT_PRIMARY = ("parenthetical", "equity", "deficit", "capital", "partners")
+# A statement of loss is an income statement; one of loan losses, loss reserves
+# or an allowance is a roll-forward and is not.
+_NOT_PRIMARY = (
+  "parenthetical",
+  "equity",
+  "deficit",
+  "capital",
+  "partners",
+  "allowance",
+  "reserve",
+  "loan loss",
+  "credit loss",
+)
 
 
 def statement_of(definition: str | None) -> str | None:
