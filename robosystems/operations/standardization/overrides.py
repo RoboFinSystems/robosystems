@@ -3,8 +3,9 @@
 Two kinds, and the difference is who was wrong. A **mapping fix**
 (``Override``) corrects how a line was read: the report is right and nothing in
 it changes. An **adjustment** (``Adjustment``) corrects the report: a sign, a
-scale, a part left out of a sum. It adds a marked line beside what was filed
-and never edits a filed one.
+scale, a figure the report itself states differently elsewhere, a part left
+out of a sum. It adds a marked line beside what was filed and never edits a
+filed one.
 
 Whoever proposes a fix (a rule, a model, a person), ``judge`` decides whether
 it is kept, by the one test there is: the totals the filer states. A fix is
@@ -18,7 +19,7 @@ import dataclasses
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from robosystems.operations.standardization.place import place
+from robosystems.operations.standardization.place import TOTAL, place
 from robosystems.operations.standardization.rollup import FAILS, rollup
 from robosystems.operations.standardization.styles import Style
 from robosystems.operations.standardization.types import (
@@ -38,8 +39,8 @@ def adjusted(
   one, an added line just before the line it adds into, where a statement
   lists the parts of a total. Each carries the type of the
   adjustment that made it. An adjustment the statement cannot take (a line it
-  does not have, a parent it does not have, a name already taken) is left
-  out."""
+  does not have, a parent it does not have, a name already taken, a restated
+  figure that cites no fact) is left out."""
   out = list(lines)
   names = {line.name for line in out}
   for adjustment in adjustments:
@@ -63,6 +64,18 @@ def adjusted(
         ),
       )
       names.add(adjustment.line)
+    elif adjustment.type == "restated":
+      if adjustment.amount is None or not adjustment.sources:
+        continue
+      if adjustment.line not in names:
+        continue
+      at = next(i for i, line in enumerate(out) if line.name == adjustment.line)
+      out[at] = dataclasses.replace(
+        out[at],
+        value=adjustment.amount,
+        adjusted=adjustment.type,
+        derived_from=adjustment.sources,
+      )
     elif adjustment.factor is not None and adjustment.line in names:
       at = next(i for i, line in enumerate(out) if line.name == adjustment.line)
       out[at] = dataclasses.replace(
@@ -77,13 +90,18 @@ class Verdict:
 
   fixed: tuple[str, ...]  # failed before, hold now
   broken: tuple[str, ...]  # held before, fail now
-  dropped: tuple[str, ...]  # checked before, not checked now
+  # Checked before and not now, unless its line is read as another total
+  # that is checked and does not fail.
+  dropped: tuple[str, ...]
   failing: tuple[str, ...]  # still failing
 
   @property
   def accepted(self) -> bool:
     """Something was fixed and nothing was paid for it. A fix that stops a
-    total being checked (by reading the line as no total) has not fixed it."""
+    total being checked (by reading the line as no total) has not fixed it.
+    Reading a line as another total is no such fix where that total is then
+    checked and holds: total liabilities filed under the element for
+    noncurrent liabilities."""
     return bool(self.fixed) and not self.broken and not self.dropped
 
   @property
@@ -101,9 +119,24 @@ def statuses(
 ) -> dict[str, str]:
   """total -> how it compares with the filer's, for one statement as read
   with the given fixes."""
+  return _read(lines, style, overrides, adjustments, settled)[0]
+
+
+def _read(
+  lines: Sequence[ReportLine],
+  style: Style,
+  overrides: Iterable[Override],
+  adjustments: Iterable[Adjustment],
+  settled: Mapping[str, str] | None,
+) -> tuple[dict[str, str], dict[str, str]]:
+  """The statuses, and line -> the total it is read as."""
   read = adjusted(lines, adjustments)
   placed = place(read, style, settled, overrides)
-  return {check.total: check.status for check in rollup(read, placed, style).checks}
+  checks = rollup(read, placed, style).checks
+  return (
+    {check.total: check.status for check in checks},
+    {p.line: p.row for p in placed.values() if p.how == TOTAL and p.row},
+  )
 
 
 def judge(
@@ -117,25 +150,33 @@ def judge(
   """Compare the statement read with the proposed fixes against the statement
   read with only the ``standing`` ones (those already accepted)."""
   kept_overrides, kept_adjustments = (list(standing[0]), list(standing[1]))
-  before = statuses(lines, style, kept_overrides, kept_adjustments, settled)
-  after = statuses(
+  before, was = _read(lines, style, kept_overrides, kept_adjustments, settled)
+  after, now = _read(
     lines,
     style,
     [*kept_overrides, *overrides],
     [*kept_adjustments, *adjustments],
     settled,
   )
+  # A total whose line is now read as another total, checked and not failing.
+  read_again = {
+    total
+    for line, total in was.items()
+    if (to := now.get(line)) and to != total and after.get(to, FAILS) != FAILS
+  }
   return Verdict(
     fixed=tuple(
       total
       for total, status in before.items()
-      if status == FAILS and after.get(total, FAILS) != FAILS
+      if status == FAILS and (after.get(total, FAILS) != FAILS or total in read_again)
     ),
     broken=tuple(
       total
       for total, status in after.items()
       if status == FAILS and before.get(total) != FAILS
     ),
-    dropped=tuple(total for total in before if total not in after),
+    dropped=tuple(
+      total for total in before if total not in after and total not in read_again
+    ),
     failing=tuple(total for total, status in after.items() if status == FAILS),
   )
