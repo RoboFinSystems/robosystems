@@ -124,12 +124,18 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     found = named[line.name]
     counted_in, under = in_report(line.name)
     agrees = True
-    if found and found[1]:
-      row, how = found[0], TOTAL if is_total(found[0]) else NAME
+    if found and found[1] and is_total(found[0]):
+      row, how = found[0], TOTAL
       if under and row != under:
         agrees = under in above.get(row, {})
     elif counted_in:
+      # Before the line's own row: where the report states a line and its
+      # parts, and the style has a row for each, only the line is counted.
       row, how = counted_in, COUNTED
+    elif found and found[1]:
+      row, how = found[0], NAME
+      if under:
+        agrees = under in above.get(row, {})
     elif line.name in has_parts:
       row, how = None, SUBTOTAL
     elif found and not is_total(found[0]):

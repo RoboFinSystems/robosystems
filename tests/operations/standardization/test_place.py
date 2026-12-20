@@ -151,3 +151,14 @@ def test_a_line_the_filer_subtracts_changes_sign_on_a_row_the_style_adds():
 def test_a_total_reported_with_nothing_under_it_is_given():
   out = rolled(value_line("us-gaap:AssetsCurrent", 9_000_000.0))
   assert out.values == {"rs-gaap:AssetsCurrent": 9_000_000.0} and out.checks == ()
+
+
+def test_a_line_and_its_parts_that_both_have_rows_are_counted_once():
+  out = rolled(
+    value_line("us-gaap:AssetsCurrent", 9_000_001.0),
+    value_line("us-gaap:InventoryNet", 4_000_001.0, "us-gaap:AssetsCurrent"),
+    value_line("us-gaap:PrepaidExpenseCurrent", 1_000_000.0, "us-gaap:InventoryNet"),
+    value_line("us-gaap:OtherAssetsCurrent", 5_000_000.0, "us-gaap:AssetsCurrent"),
+  )
+  assert "rs-gaap:PrepaidExpenseCurrent" not in out.values
+  assert out.checks[0].ok
