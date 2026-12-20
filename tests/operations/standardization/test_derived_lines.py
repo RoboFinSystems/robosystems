@@ -77,3 +77,87 @@ def test_where_nothing_closes_the_total_it_says_nothing_about_the_line():
     {PAYABLES: {PARTY: {"x:Trade": 30_200.0, "x:Related": 10_100.0}}},
   )
   assert out[PAYABLES][0] == 40_300.0
+
+
+def test_a_member_that_holds_another_is_not_added_to_it():
+  # Related parties, and again one named party among them: the total is
+  # short by the first alone.
+  out = derive(
+    {TOTAL: 100_400.0, CASH: 60_100.0},
+    {PAYABLES: {PARTY: {"x:Related": 40_300.0, "x:NamedParty": 12_500.0}}},
+  )
+  assert out == {PAYABLES: (40_300.0, (f"{PARTY}=x:Related",))}
+
+
+def test_the_smaller_member_alone_can_be_the_line():
+  out = derive(
+    {TOTAL: 72_600.0, CASH: 60_100.0},
+    {PAYABLES: {PARTY: {"x:Related": 40_300.0, "x:NamedParty": 12_500.0}}},
+  )
+  assert out == {PAYABLES: (12_500.0, (f"{PARTY}=x:NamedParty",))}
+
+
+def test_the_members_that_close_the_total_are_read_and_a_notes_members_left():
+  # Four members carry the element; two of them are the face line and two
+  # sit in a note.
+  members = {
+    "x:Term": 170_500.0,
+    "x:Revolver": 597_800.0,
+    "x:NotesA": 291_900.0,
+    "x:NotesB": 446_000.0,
+  }
+  out = derive({TOTAL: 828_400.0, CASH: 60_100.0}, {PAYABLES: {PARTY: members}})
+  assert out == {PAYABLES: (768_300.0, (f"{PARTY}=x:Revolver", f"{PARTY}=x:Term"))}
+
+
+def test_of_two_readings_that_close_the_total_the_likelier_is_kept():
+  # All the members summed closes it, and so would a group of them to
+  # within rounding: the whole is the plainer reading.
+  out = derive(
+    {TOTAL: 100_000.0, CASH: 60_000.0, "x:Other": 0.0},
+    {PAYABLES: {PARTY: {"x:Trade": 30_000.0, "x:Related": 10_000.0}}},
+    parents={CASH: TOTAL, PAYABLES: TOTAL, "x:Other": TOTAL},
+  )
+  assert len(out[PAYABLES][1]) == 2
+
+
+def restate(plain, beside, parents=None):
+  parents = parents or {CASH: TOTAL, PAYABLES: TOTAL}
+  return _derive(plain, {}, parents, {}, beside)
+
+
+def test_a_rounded_copy_gives_way_to_members_that_make_the_total_whole():
+  # 1,000,000 beside members that come to 1,040,859, in a total that only
+  # adds up with the second.
+  out = restate(
+    {TOTAL: 1_101_000.0, CASH: 60_141.0, PAYABLES: 1_000_000.0},
+    {PAYABLES: {PARTY: {"x:Trade": 31_376.0, "x:Related": 1_009_483.0}}},
+  )
+  assert out[PAYABLES][0] == 1_040_859.0
+
+
+def test_a_line_keeps_its_plain_figure_where_the_total_is_whole():
+  out = restate(
+    {TOTAL: 1_060_141.0, CASH: 60_141.0, PAYABLES: 1_000_000.0},
+    {PAYABLES: {PARTY: {"x:Trade": 31_376.0, "x:Related": 1_009_483.0}}},
+  )
+  assert out == {}
+
+
+def test_no_line_is_restated_where_two_could_make_the_total_whole():
+  out = restate(
+    {TOTAL: 1_101_000.0, CASH: 60_141.0, PAYABLES: 1_000_000.0},
+    {
+      PAYABLES: {PARTY: {"x:Trade": 31_376.0, "x:Related": 1_009_483.0}},
+      CASH: {PARTY: {"x:Trade": 101_000.0}},
+    },
+  )
+  assert out == {}
+
+
+def test_members_that_do_not_make_the_total_whole_change_nothing():
+  out = restate(
+    {TOTAL: 1_500_000.0, CASH: 60_141.0, PAYABLES: 1_000_000.0},
+    {PAYABLES: {PARTY: {"x:Trade": 31_376.0, "x:Related": 1_009_483.0}}},
+  )
+  assert out == {}
