@@ -20,17 +20,39 @@ from robosystems.operations.standardization.place import (
 from robosystems.operations.standardization.styles import Style
 from robosystems.operations.standardization.types import ReportLine
 
+HOLDS = "holds"
+RECLASSIFIED = "differs by reclassification"
+FAILS = "fails"
+
 
 @dataclass(frozen=True)
 class TotalCheck:
+  """One total the report states, beside the same total computed from the
+  style's rows.
+
+  The two can differ for a reason that is no error: the filer adds a line into
+  this total and the style's row for it sits under another (a gain on a sale
+  inside operating income), or the reverse. ``reclassified`` names those lines
+  with what each adds to the difference.
+  """
+
   total: str
   reported: float
   computed: float
   allowed: float
+  reclassified: tuple[tuple[str, float], ...] = ()
 
   @property
   def ok(self) -> bool:
     return abs(self.reported - self.computed) <= self.allowed
+
+  @property
+  def status(self) -> str:
+    if self.ok:
+      return HOLDS
+    moved = sum(amount for _, amount in self.reclassified)
+    explained = abs(self.reported - self.computed - moved) <= self.allowed
+    return RECLASSIFIED if self.reclassified and explained else FAILS
 
 
 @dataclass(frozen=True)
@@ -74,6 +96,7 @@ def rollup(
     p.row: by_name[p.line] for p in placed.values() if p.how == TOTAL and p.row
   }
   made: dict[str, list[tuple[str, float]]] = defaultdict(list)
+  weight_of: dict[str, float] = {}
   for line in lines:
     placement = placed[line.name]
     if not placement.carries_value or placement.row is None:
@@ -89,6 +112,7 @@ def rollup(
         # on a row the style adds, changes sign.
         weight = in_report / in_style
     made[placement.row].append((line.name, weight))
+    weight_of[line.name] = weight
   values = {
     row: sum(by_name[name].value * weight for name, weight in parts)
     for row, parts in made.items()
@@ -119,7 +143,17 @@ def rollup(
     if row in values:
       continue
     computed, count = compute(row)
-    checks.append(TotalCheck(row, line.value, computed, unit * max(1, count)))
+    moved: list[tuple[str, float]] = []
+    for name, weight in weight_of.items():
+      placed_row = placed[name].row or ""
+      in_report = carried(name, line.name) or 0.0
+      in_style = weight * above.get(placed_row, {}).get(row, 0.0)
+      # In one total and not the other: the line was moved, not lost.
+      if (in_report != 0.0) != (in_style != 0.0):
+        moved.append((name, (in_report - in_style) * by_name[name].value))
+    checks.append(
+      TotalCheck(row, line.value, computed, unit * max(1, count), tuple(moved))
+    )
   return Rollup(
     values=values,
     made_from={row: tuple(parts) for row, parts in made.items()},
