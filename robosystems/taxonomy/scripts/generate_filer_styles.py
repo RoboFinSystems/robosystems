@@ -182,6 +182,200 @@ _ANCHORS: dict[str, dict[str, tuple[str, ...]]] = {
   },
 }
 
+# Standard names code had left on an "other" row, anchored to the row a
+# decision model put them on when asked which row under the line's own total
+# holds it (``ask_leftover_lines``). Kept only where the answer was the same
+# for at least four in five of the corporate filers stating the name, five
+# filers or more, with no second row answered; read through by hand, and a
+# name that nets two rows (proceeds from and repayments of) left out. An anchor
+# never moves a total: placement keeps a line under the total its filer adds it
+# into wherever the anchored row sits under another.
+_CONSISTENT: dict[str, dict[str, tuple[str, ...]]] = {
+  "balance": {
+    "AccountsPayableAndOtherAccruedLiabilitiesCurrent": (
+      "AccountsPayableAndOtherAccruedLiabilities",
+      "OtherAccountsPayableAndAccruedLiabilities",
+    ),
+    "AccumulatedOtherComprehensiveIncomeLossNetOfTax": (
+      "AociLossCashFlowHedgeCumulativeGainLossAfterTax",
+    ),
+    "AssetRetirementObligationsNoncurrent": (
+      "AssetRetirementObligation",
+      "MineReclamationAndClosingLiabilityNoncurrent",
+    ),
+    "AvailableForSaleSecuritiesDebtSecuritiesCurrent": (
+      "AvailableForSaleSecuritiesDebtSecurities",
+      "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent",
+      "DebtSecuritiesCurrent",
+    ),
+    "ContractWithCustomerAssetNetCurrent": (
+      "ContractWithCustomerAssetNet",
+      "ContractWithCustomerReceivableAfterAllowanceForCreditLossCurrent",
+      "UnbilledContractsReceivable",
+    ),
+    "ContractWithCustomerLiabilityCurrent": ("ContractWithCustomerLiability",),
+    "DeferredIncomeTaxAssetsNet": ("DeferredTaxAssetsDeferredIncome",),
+    "DeferredRevenueCurrent": ("DeferredIncomeCurrent",),
+    "DeferredRevenueNoncurrent": ("DeferredIncomeNoncurrent",),
+    "DepositsAssetsNoncurrent": (
+      "DepositsAssets",
+      "SecurityDeposit",
+    ),
+    "DerivativeLiabilitiesCurrent": ("DerivativeInstrumentsAndHedgesLiabilities",),
+    "IncomeTaxesReceivable": ("IncomeTaxReceivable",),
+    "InventoryNet": (
+      "AirlineRelatedInventoryNet",
+      "FIFOInventoryAmount",
+      "InventoryFinishedGoods",
+      "InventoryFinishedGoodsNetOfReserves",
+      "InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings",
+      "InventoryRawMaterialsAndSupplies",
+      "RetailRelatedInventoryMerchandise",
+    ),
+    "LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent": (
+      "LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation",
+    ),
+    "LongTermDebtNoncurrent": ("OtherLoansPayableLongTerm",),
+    "MinorityInterest": ("NonredeemableNoncontrollingInterest",),
+    "PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent": (
+      "PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesNoncurrent",
+      "PostemploymentBenefitsLiabilityNoncurrent",
+    ),
+    "PrepaidExpenseAndOtherAssetsCurrent": ("PrepaidExpenseAndOtherAssets",),
+    "PropertyPlantAndEquipmentNet": (
+      "PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation",
+      "PropertyPlantAndEquipmentOtherNet",
+    ),
+    "RestrictedCashNoncurrent": ("RestrictedCashAndCashEquivalentsNoncurrent",),
+    "ShortTermInvestments": (
+      "DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent",
+    ),
+    "TemporaryEquityCarryingAmountAttributableToParent": (
+      "TemporaryEquityValueExcludingAdditionalPaidInCapital",
+    ),
+  },
+  "cashflow": {
+    "AssetImpairmentCharges": (
+      "ImpairmentOfOilAndGasProperties",
+      "OtherAssetImpairmentCharges",
+    ),
+    "DeferredIncomeTaxExpenseBenefit": ("DeferredOtherTaxExpenseBenefit",),
+    "DepreciationDepletionAndAmortization": (
+      "CostDepreciationAmortizationAndDepletion",
+      "CostOfGoodsAndServicesSoldDepreciationAndAmortization",
+      "ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion",
+      "ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+    ),
+    "DerivativeGainLossOnDerivativeNet": (
+      "DerivativeInstrumentsNotDesignatedAsHedgingInstrumentsGainLossNet",
+      "GainLossOnDerivativeInstrumentsNetPretax",
+    ),
+    "ForeignCurrencyTransactionGainLossBeforeTax": (
+      "ForeignCurrencyTransactionGainBeforeTax",
+    ),
+    "GainLossOnDispositionOfAssets1": ("GainsLossesOnSalesOfAssets",),
+    "GainLossOnSaleOfPropertyPlantEquipment": (
+      "GainLossOnSaleOfOilAndGasProperty",
+      "GainLossOnSaleOfProperties",
+    ),
+    "GainOrLossOnSaleOfStockInSubsidiary": (
+      "GainLossOnSaleOfStockInSubsidiaryOrEquityMethodInvestee",
+    ),
+    "GainsLossesOnExtinguishmentOfDebt": (
+      "ExtinguishmentOfDebtGainLossNetOfTax",
+      "GainLossOnRepurchaseOfDebtInstrument",
+    ),
+    "IncreaseDecreaseInAccruedIncomeTaxesPayable": (
+      "IncreaseDecreaseInAccruedTaxesPayable",
+    ),
+    "IncreaseDecreaseInDueFromAffiliatesCurrent": (
+      "IncreaseDecreaseInDueFromRelatedPartiesCurrent",
+    ),
+    "IncreaseDecreaseInDueToAffiliatesCurrent": (
+      "IncreaseDecreaseInDueToAffiliates",
+      "IncreaseDecreaseInDueToOtherRelatedParties",
+      "IncreaseDecreaseInDueToRelatedParties",
+    ),
+    "PaymentsForRepurchaseOfPreferredStockAndPreferenceStock": (
+      "PaymentsForRepurchaseOfConvertiblePreferredStock",
+      "PaymentsForRepurchaseOfRedeemablePreferredStock",
+    ),
+    "PaymentsOfDividends": ("DistributionMadeToLimitedPartnerCashDistributionsPaid",),
+    "PaymentsToAcquireBusinessesNetOfCashAcquired": (
+      "CashAcquiredInExcessOfPaymentsToAcquireBusiness",
+      "PaymentsToAcquireBusinessTwoNetOfCashAcquired",
+    ),
+    "PaymentsToAcquireInvestments": ("PaymentsToAcquireEquitySecuritiesFvNi",),
+    "PaymentsToAcquireNotesReceivable": (
+      "OriginationOfNotesReceivableFromRelatedParties",
+    ),
+    "ProceedsFromIssuanceOfPreferredStockAndPreferenceStock": (
+      "ProceedsFromIssuanceOfConvertiblePreferredStock",
+      "ProceedsFromIssuanceOfRedeemablePreferredStock",
+    ),
+    "ProceedsFromSaleOfPropertyPlantAndEquipment": (
+      "ProceedsFromSaleOfOilAndGasPropertyAndEquipment",
+    ),
+    "ProceedsFromShortTermDebt": (
+      "ProceedsFromOtherShortTermDebt",
+      "ProceedsFromShortTermDebtMaturingInMoreThanThreeMonths",
+    ),
+    "RepaymentsOfLongTermDebt": ("MaturitiesOfSeniorDebt",),
+    "RepaymentsOfShortTermDebt": (
+      "RepaymentsOfShortTermDebtMaturingInMoreThanThreeMonths",
+    ),
+    "UnrealizedGainLossOnDerivatives": (
+      "UnrealizedGainLossOnDerivativesAndCommodityContracts",
+    ),
+    "UnrealizedGainLossOnInvestments": (
+      "DebtAndEquitySecuritiesUnrealizedGainLoss",
+      "EquitySecuritiesFvNiUnrealizedGainLoss",
+      "MarketableSecuritiesUnrealizedGainLoss",
+    ),
+  },
+  "income": {
+    "AssetImpairmentCharges": (
+      "ImpairmentOfOilAndGasProperties",
+      "OtherAssetImpairmentCharges",
+    ),
+    "DepreciationDepletionAndAmortization": (
+      "ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+    ),
+    "DerivativeGainLossOnDerivativeNet": (
+      "DerivativeInstrumentsNotDesignatedAsHedgingInstrumentsGainLossNet",
+      "GainLossOnDerivativeInstrumentsNetPretax",
+      "UnrealizedGainLossOnDerivatives",
+    ),
+    "IncomeLossFromDiscontinuedOperationsNetOfTax": (
+      "DiscontinuedOperationTaxEffectOfDiscontinuedOperation",
+    ),
+    "IncomeLossFromEquityMethodInvestments": (
+      "IncomeLossFromEquityMethodInvestmentsNetOfDividendsOrDistributions",
+    ),
+    "IncomeTaxExpenseBenefit": ("DeferredIncomeTaxExpenseBenefit",),
+    "InterestIncomeExpenseNet": (
+      "InterestAndDividendIncomeOperating",
+      "InterestIncomeOperating",
+    ),
+    "InvestmentIncomeInterest": (
+      "InvestmentIncomeInterestAndDividend",
+      "InvestmentIncomeNonoperating",
+    ),
+    "LaborAndRelatedExpense": (
+      "CompensationExpenseExcludingCostOfGoodAndServiceSold",
+      "EmployeeBenefitsAndShareBasedCompensation",
+    ),
+    "NetIncomeLossAttributableToNoncontrollingInterest": (
+      "IncomeLossAttributableToNoncontrollingInterest",
+      "NetIncomeLossAttributableToNonredeemableNoncontrollingInterest",
+    ),
+    "RestructuringCharges": (
+      "RestructuringAndRelatedCostIncurredCost",
+      "RestructuringCosts",
+    ),
+  },
+}
+
 
 def rs(qname: str) -> str:
   return "rs-gaap:" + qname.rsplit(":", 1)[-1]
@@ -493,9 +687,14 @@ class Package:
     )
 
   def anchor(self, role: str, statement: str) -> None:
-    """Anchor the names in ``_ANCHORS`` to the rows this network has."""
+    """Anchor the names in ``_ANCHORS`` and ``_CONSISTENT`` to the rows this
+    network has."""
     rows = self.rows[role]
-    for row, names in _ANCHORS[statement].items():
+    wanted: dict[str, list[str]] = defaultdict(list)
+    for table in (_ANCHORS, _CONSISTENT):
+      for row, names in table.get(statement, {}).items():
+        wanted[row].extend(names)
+    for row, names in wanted.items():
       if rs(row) not in rows:
         continue
       for name in names:

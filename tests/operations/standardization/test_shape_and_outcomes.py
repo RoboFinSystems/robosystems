@@ -183,3 +183,14 @@ class TestReviewFindings:
       rows = {row.rsplit(":", 1)[-1] for row in style.rows[statement]}
       named = {row for listed in draft[statement].values() for row in listed}
       assert named <= rows, (statement, sorted(named - rows))
+
+  def test_a_name_filers_answers_agree_on_is_anchored_to_that_row(self):
+    style = load_style("CorporateFiler")
+    assert style.row_for("us-gaap:RestructuringCosts", "income") == (
+      "rs-gaap:RestructuringCharges",
+      False,
+    )
+    assert style.row_for("us-gaap:DeferredIncomeCurrent", "balance") == (
+      "rs-gaap:DeferredRevenueCurrent",
+      False,
+    )

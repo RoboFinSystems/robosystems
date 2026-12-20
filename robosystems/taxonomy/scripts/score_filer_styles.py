@@ -9,13 +9,18 @@ Three measures, printed:
   up to, no value because the filer states none, no value because it was
   missed, or the statement not read
 - for corporate filers, how often each per-share measure is read
+- for corporate filers, how much sits on an "other" row: the lines code could
+  place under a total and on no row of it. With ``--answers``, the file
+  ``ask_leftover_lines`` wrote, the same again with the firm answers applied,
+  and the totals scored again to show that none moved
 
 A sector style is scored on the filers it was not derived from. The corpus
 figures quoted for a change to placement, the reader or the styles come from
 this script, before and after.
 
 Usage:
-    uv run python -m robosystems.taxonomy.scripts.score_filer_styles data/filer-corpus.duckdb
+    uv run python -m robosystems.taxonomy.scripts.score_filer_styles \\
+        data/filer-corpus.duckdb [--answers data/leftover-answers.jsonl]
 """
 
 from __future__ import annotations
@@ -23,10 +28,12 @@ from __future__ import annotations
 import argparse
 import re
 from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from robosystems.operations.standardization.leftover import settled
 from robosystems.operations.standardization.per_share import MEASURES, per_share
-from robosystems.operations.standardization.place import TOTAL, place
+from robosystems.operations.standardization.place import OTHER, TOTAL, place
 from robosystems.operations.standardization.report_lines import (
   face_lines,
   per_share_lines,
@@ -34,7 +41,8 @@ from robosystems.operations.standardization.report_lines import (
 from robosystems.operations.standardization.rollup import FAILS, rollup
 from robosystems.operations.standardization.shape import shape_of
 from robosystems.operations.standardization.styles import Style, read_style
-from robosystems.operations.standardization.types import ReportLine
+from robosystems.operations.standardization.types import Answer, ReportLine
+from robosystems.taxonomy.scripts.ask_leftover_lines import answers_of, read
 from robosystems.taxonomy.scripts.generate_filer_styles import Corpus
 
 STATEMENTS = ("income", "balance", "cashflow")
@@ -112,17 +120,24 @@ def _local(name: str) -> str:
   return name.rsplit(":", 1)[-1]
 
 
-def score_totals(reports: list[list[ReportLine]], style: Style) -> tuple[Counter, int]:
+# report by its place in the list -> statement -> line -> the answer about it
+Answers = Mapping[int, Mapping[str, Mapping[str, Answer]]]
+
+
+def score_totals(
+  reports: list[list[ReportLine]], style: Style, answers: Answers | None = None
+) -> tuple[Counter, int]:
   """Outcomes of every reported total, and the filers with none failing."""
   outcomes: Counter[str] = Counter()
   clean = 0
-  for lines in reports:
+  for n, lines in enumerate(reports):
     ok = True
     for statement in STATEMENTS:
       stated = [line for line in lines if line.statement == statement]
       if not stated or not style.rows.get(statement):
         continue
-      for check in rollup(stated, place(stated, style), style).checks:
+      firm = settled((answers or {}).get(n, {}).get(statement, {}))
+      for check in rollup(stated, place(stated, style, firm), style).checks:
         outcomes[check.status] += 1
         ok = ok and check.status != FAILS
     clean += ok
@@ -175,15 +190,53 @@ def score_concepts(
   return out
 
 
+def score_left(
+  reports: Sequence[list[ReportLine]], style: Style, answers: Answers | None = None
+) -> dict[str, tuple[int, int, float]]:
+  """statement -> the lines that carry a value to a row, how many of them sit
+  on an other row, and the share of the amount carried that sits there."""
+  out: dict[str, tuple[int, int, float]] = {}
+  for statement in STATEMENTS:
+    carried = left = 0
+    amount = amount_left = 0.0
+    for n, lines in enumerate(reports):
+      stated = [line for line in lines if line.statement == statement]
+      if not stated:
+        continue
+      firm = settled((answers or {}).get(n, {}).get(statement, {}))
+      for name, placement in place(stated, style, firm).items():
+        if not placement.carries_value:
+          continue
+        value = abs(next(line.value for line in stated if line.name == name))
+        carried += 1
+        amount += value
+        if placement.how == OTHER:
+          left += 1
+          amount_left += value
+    out[statement] = (carried, left, amount_left / amount if amount else 0.0)
+  return out
+
+
 def main() -> None:
   parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", 1)[0])
   parser.add_argument("corpus", type=Path, help="the file stage_filer_corpus wrote")
+  parser.add_argument(
+    "--answers", type=Path, help="the file ask_leftover_lines wrote, to apply"
+  )
   args = parser.parse_args()
   by_shape: dict[str, list[list[ReportLine]]] = defaultdict(list)
   measures: Counter[str] = Counter()
-  for _, model, end in Corpus(args.corpus).models():
+  asked = (
+    {record["rep"]: record for record in read(args.answers, "CorporateFiler")}
+    if args.answers
+    else {}
+  )
+  answers: dict[int, dict[str, dict[str, Answer]]] = {}
+  for rep, model, end in Corpus(args.corpus).models():
     lines = face_lines(model, end)
     shape = shape_of(lines)
+    if shape == "corporate" and rep in asked:
+      answers[len(by_shape[shape])] = answers_of(asked[rep])
     by_shape[shape].append(lines)
     if shape == "corporate":
       measures.update(list(per_share(per_share_lines(model, end))))
@@ -216,6 +269,24 @@ def main() -> None:
   print(f"\nper-share measures read, {len(corporate)} corporate filers")
   for measure in MEASURES:
     print(f"  {measure:50s} {measures[measure] / count:6.1%}")
+
+  style = read_style("CorporateFiler")
+  print(f"\nlines left on an other row, {len(corporate)} corporate filers")
+
+  def show(label: str, found: dict[str, tuple[int, int, float]]) -> None:
+    for statement, (carried, left, share) in found.items():
+      print(
+        f"  {label:22s} {statement:9s} {left:6d} of {carried:6d} lines "
+        f"({left / (carried or 1):.1%}), {share:.1%} of the amount"
+      )
+
+  show("as placed by code", score_left(corporate, style))
+  if answers:
+    show("with firm answers", score_left(corporate, style, answers))
+    outcomes, clean = score_totals(corporate, style, answers)
+    total = sum(outcomes.values()) or 1
+    shares = ", ".join(f"{k} {v / total:.1%}" for k, v in outcomes.most_common())
+    print(f"  totals with firm answers: {shares}; no total failing {clean / count:.0%}")
 
 
 if __name__ == "__main__":
