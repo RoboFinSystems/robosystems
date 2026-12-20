@@ -497,7 +497,7 @@ class Corpus:
         continue
       periods: dict[tuple[Any, ...], Any] = {}
       stated: list[Any] = []
-      seen: set[int] = set()
+      seen: set[int | str] = set()  # a row number, or an identifier
       for fact, qname, value, decimals, count, kind, start, finish, fact_id in facts[
         rep
       ]:

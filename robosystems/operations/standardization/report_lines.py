@@ -136,7 +136,7 @@ def _values(
   )
   # concept -> span -> axis -> member -> the fact
   by_member: dict[str, dict[date | None, dict[str, dict[str, Any]]]] = {}
-  plain_ids: dict[tuple[str, date | None, float], str] = {}
+  plain_ids: dict[tuple[str, date | None, float], tuple[Any, str]] = {}
   for fact in model.facts:
     if fact.concept_qname not in concepts or fact.is_nil:
       continue
@@ -160,7 +160,10 @@ def _values(
       continue
     figures[fact.concept_qname][span].add(float(fact.numeric_value))
     if getattr(fact, "id", None) is not None:
-      plain_ids[(fact.concept_qname, span, float(fact.numeric_value))] = str(fact.id)
+      # Of two facts that state the same figure, the more precise one.
+      at = (fact.concept_qname, span, float(fact.numeric_value))
+      if at not in plain_ids or _precision(fact) > plain_ids[at][0]:
+        plain_ids[at] = (_precision(fact), str(fact.id))
     held = found[fact.concept_qname].get(span)
     if held is None or _precision(fact) > _precision(held):
       found[fact.concept_qname][span] = fact
@@ -180,7 +183,7 @@ def _values(
       others = sorted(figures[qname][span] - {out[qname]})
       if others:
         also[qname] = tuple(others)
-  for (qname, span, value), identifier in plain_ids.items():
+  for (qname, span, value), (_, identifier) in plain_ids.items():
     if span == (start if start in found[qname] else None):
       known[qname][value] = identifier
   stated_by_member: dict[str, dict[str, dict[str, float]]] = {}
@@ -498,6 +501,8 @@ def _statement_lines(
     arcs.sort(key=lambda a: a.order or 0.0)
   derived: dict[str, _Reading] = {}
   added: dict[str, _Added] = {}
+  # Values a caller supplies are not read from the report's facts, so their
+  # lines name none.
   known: _Known = {}
   if stated is None:
     stated, by_member, beside, also, known = _values(
