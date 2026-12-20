@@ -297,6 +297,11 @@ def test_a_line_left_unlinked_beneath_a_total_given_as_one_figure_is_kept(style)
     ("GainLossOnDispositionOfAssets", "GainLossOnDispositionOfAssets1"),
     ("OtherOperatingIncome", "OtherOperatingIncomeExpenseNet"),
     (
+      "DisposalGroupNotDiscontinuedOperationGainLossOnDisposal",
+      "GainLossOnSaleOfBusiness",
+    ),
+    ("InterestRevenueExpenseNet", "InterestIncomeExpenseNet"),
+    (
       "RevenueFromCollaborativeArrangementExcludingRevenueFromContractWithCustomer",
       "RevenuesNotSeparatelyReported",
     ),
@@ -304,3 +309,9 @@ def test_a_line_left_unlinked_beneath_a_total_given_as_one_figure_is_kept(style)
 )
 def test_standard_names_that_put_revenue_in_doubt_have_a_row(style, name, row):
   assert style.row_for("us-gaap:" + name, "income") == ("rs-gaap:" + row, False)
+
+
+def test_net_interest_revenue_sits_with_a_banks_interest_not_its_other_income():
+  bank = read_style("BankFiler")
+  found = bank.row_for("us-gaap:InterestRevenueExpenseNet", "income")
+  assert found == ("rs-gaap:InterestIncomeExpenseNet", False)

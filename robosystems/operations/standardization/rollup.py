@@ -242,8 +242,11 @@ def rollup(
     if line.calc_parent in by_name and line.calc_parent != line.name:
       parts_of[line.calc_parent].append(line)
 
-  def foots(name: str) -> bool:
-    """Whether a line of the report is the sum of the parts stated under it."""
+  def adds_up(name: str) -> bool:
+    """Whether a line of the report is the sum of the parts stated under it,
+    to the same allowance placement uses for a filer's own sums: the
+    rounding unit for each part. A part smaller than that cannot be told
+    from rounding, here or anywhere else in the roll-up."""
     below = parts_of.get(name, [])
     added = sum(part.value * part.calc_weight for part in below)
     return bool(below) and abs(added - by_name[name].value) <= unit * len(below)
@@ -274,8 +277,11 @@ def rollup(
     within = next((total for total in higher if total in reported), None)
     head = top(reported[within].name) if within else None
     # That total is whole where the filer's own parts come to it: a line
-    # the filer adds into nothing is then no part of it, or of this one.
-    whole = bool(within) and foots(reported[within].name)
+    # the filer adds into nothing is then no part of it, or of this one,
+    # since every row of this total is beneath that one in the style. (Of
+    # forty filers read whose revenue such a line held back, it was a part
+    # of revenue in none.)
+    whole = bool(within) and adds_up(reported[within].name)
     found: list[str] = []
     for line in lines:
       placement = placed[line.name]
