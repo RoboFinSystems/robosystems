@@ -4,6 +4,18 @@ Each placed line's value lands on its row. A style total the filer also
 reports is then computed from the style's own rows and compared with the
 reported figure, so a placement that drops, doubles or misplaces a line shows
 up as a difference on the total it belongs to.
+
+Every total of the style then gets a standing (``StyleTotal``): the filer's
+own figure where the report states one, the rows added up where it states
+none and the rows can be relied on for it, and no value otherwise. A derived
+total is a figure the report does not contain, so it is always marked, with
+the terms it was added up from.
+
+A total is derived only where no line of unknown place could be a part of
+it. Measured by hiding totals filers do state and deriving them again
+(``score_filer_styles``): with that rule the derived figure is the filer's in
+nearly every case, and with lines of unknown place allowed up to a twentieth
+of the total it is not in about one case in ten.
 """
 
 from __future__ import annotations
@@ -13,7 +25,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from robosystems.operations.standardization.place import (
+  OTHER,
   TOTAL,
+  UNPLACED,
   Placement,
   rounding,
   totals_above,
@@ -56,19 +70,57 @@ class TotalCheck:
     return RECLASSIFIED if self.reclassified and explained else FAILS
 
 
+# How a total of the style stands in one standardized statement.
+STATED = "stated by the filer"
+DERIVED = "derived from the rows"
+NOT_STATED = "the filer states none"
+
+# Why a total the filer does not state is not derived either.
+NOTHING_BENEATH = "no row beneath it has a value"
+ONE_SIDE = "a total it is the difference of has no value"
+MAY_HOLD_MORE = "lines that may belong to it are on no row of it"
+
+
+@dataclass(frozen=True)
+class StyleTotal:
+  """One total of the style, as a standardized statement carries it.
+
+  ``STATED``: the report has a line for it, and ``value`` is that line's (how
+  the style's rows compare with it is the ``TotalCheck`` of the same name).
+  ``DERIVED``: the report has none, and ``value`` is the style's terms added
+  up; a figure of the standardized reading, never of the report. ``NOT_STATED``:
+  the report has none and the rows are not enough to say, for ``reason``.
+  """
+
+  total: str
+  how: str
+  value: float | None = None
+  # A total the filer does not state: each term that has a value, its weight
+  # and that value. A term that is a total the filer states has the filer's
+  # figure. For a total not derived, what is known of it and no more.
+  summed_from: tuple[tuple[str, float, float], ...] = ()
+  # A total the filer does not state: what the lines come to that may be
+  # parts of it and are on no row of it.
+  unsure: float = 0.0
+  reason: str | None = None
+
+
 @dataclass(frozen=True)
 class Rollup:
   values: dict[str, float]  # row -> the standardized value
   made_from: dict[str, tuple[tuple[str, float], ...]]  # row -> [(line, weight)]
   checks: tuple[TotalCheck, ...]
+  # total -> how it stands, every total of the style in the style's order
+  totals: dict[str, StyleTotal]
 
 
 def rollup(
   lines: Sequence[ReportLine], placed: Mapping[str, Placement], style: Style
 ) -> Rollup:
-  """Standardize one statement's placed lines and check the reported totals."""
+  """Standardize one statement's placed lines, check the totals the report
+  states and give every total of the style its standing."""
   if not lines:
-    return Rollup(values={}, made_from={}, checks=())
+    return Rollup(values={}, made_from={}, checks=(), totals={})
   statement = lines[0].statement
   above = totals_above(style, statement)
   by_name = {line.name: line for line in lines}
@@ -147,8 +199,109 @@ def rollup(
     checks.append(
       TotalCheck(row, line.value, computed, unit * max(1, count), tuple(moved))
     )
+  status = {check.total: check.status for check in checks}
+
+  def standing(row: str, path: frozenset[str] = frozenset()) -> float | None:
+    """What a row or total brings to a total derived above it: the filer's
+    own figure for a total the report states, else the rows. Where the
+    filer's total holds a line the style counts elsewhere, the rows: the
+    filer's figure and the row that line sits on would count it twice."""
+    if row in reported and status.get(row) != RECLASSIFIED:
+      return reported[row].value
+    if row in values:
+      return values[row]
+    if row not in totals or row in path:
+      return None
+    found = [
+      weight * part
+      for term, weight in totals[row]
+      if (part := standing(term, path | {row})) is not None
+    ]
+    return sum(found) if found else None
+
+  outside = style.outside.get(statement)
+  # total -> the ways a row beneath it adds into it: 1, -1 or both.
+  ways: dict[str, set[float]] = defaultdict(set)
+  for beneath, higher in above.items():
+    if beneath not in totals:
+      for total, weight in higher.items():
+        ways[total].add(1.0 if weight > 0 else -1.0)
+
+  def top(name: str) -> str:
+    """The line at the head of the sums a line is in."""
+    seen = {name}
+    while (up := by_name[name].calc_parent) in by_name and up not in seen:
+      seen.add(up)
+      name = up
+    return name
+
+  def unsure(row: str) -> float:
+    """What the lines come to that may be parts of an unstated total and are
+    on no row of it: lines code could not name, left on the other row of
+    another total or on no row, that the filer adds into the same total this
+    one sits in. Not a line the filer adds in the other way round from every
+    row of the total: an expense taken off on the way to operating income is
+    no part of revenue."""
+    higher = above.get(row, {})
+    # The nearest total above it that the filer states. A line the filer adds
+    # in higher than that is outside that total, and so outside this one.
+    within = next((total for total in higher if total in reported), None)
+    head = top(reported[within].name) if within else None
+    amount = 0.0
+    for line in lines:
+      placement = placed[line.name]
+      if placement.how not in (OTHER, UNPLACED):
+        continue
+      if outside and placement.row == outside:
+        continue
+      if placement.under is not None and placement.under != within:
+        continue
+      if placement.under is None and top(line.name) == head:
+        # In the same sums as that total and not under it: comprehensive
+        # income, which net income adds into.
+        continue
+      if placement.row and row in above.get(placement.row, {}):
+        continue
+      if placement.under in reported:
+        # How the line adds into the filer's total, as a row of this total
+        # would have to add into this one for that.
+        into = carried(line.name, reported[placement.under].name)
+        way = (into or 0.0) * higher[placement.under]
+        if way and (1.0 if way > 0 else -1.0) not in ways[row]:
+          continue
+      amount += abs(line.value)
+    return amount
+
+  standings: dict[str, StyleTotal] = {}
+  for row in style.rows.get(statement, ()):
+    if row not in totals:
+      continue
+    if row in reported:
+      standings[row] = StyleTotal(row, STATED, reported[row].value)
+      continue
+    terms = tuple(
+      (term, weight, part)
+      for term, weight in totals[row]
+      if (part := standing(term, frozenset({row}))) is not None
+    )
+    if not terms:
+      standings[row] = StyleTotal(row, NOT_STATED, reason=NOTHING_BENEATH)
+      continue
+    doubt = unsure(row)
+    # A total the style reaches by taking one total from another (a margin)
+    # is no figure with one of the two missing.
+    sides = [term for term, _ in totals[row] if term in totals]
+    have = {term for term, _, _ in terms}
+    if any(w < 0 for t, w in totals[row] if t in totals) and set(sides) - have:
+      standings[row] = StyleTotal(row, NOT_STATED, None, terms, doubt, ONE_SIDE)
+    elif doubt:
+      standings[row] = StyleTotal(row, NOT_STATED, None, terms, doubt, MAY_HOLD_MORE)
+    else:
+      value = sum(weight * part for _, weight, part in terms)
+      standings[row] = StyleTotal(row, DERIVED, value, terms)
   return Rollup(
     values=values,
     made_from={row: tuple(parts) for row, parts in made.items()},
     checks=tuple(checks),
+    totals=standings,
   )
