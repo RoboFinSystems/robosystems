@@ -314,7 +314,7 @@
   "namespace_uri": "https://robosystems.ai/taxonomy/rs-gaap/placements/",
   "origin": "native",
   "created_at": "2026-12-01",
-  "description": "Where each rs-gaap concept that no Reporting Style presents would go: one definition arc from its anchor (the nearest Style row, or a section subtotal) to the concept, in a role per statement, the arcrole naming the kind: placement-option (filers present it on the face), placement-breakdown (detail under the anchor row), placement-section (a line with no hierarchy parent, anchored by its activity trait). A fourth arc, placement-other, runs from a total to the Style row that takes what the total's named rows do not, so a line anchored to a total has a row to land on. Not in the rs-gaap manifest, so not seeded: the record later work reads (finer mapping granularity, placing a concept a tenant pulls in). Unplaced, for want of a statement that presents them: AssetsNoncurrentOtherThanNoncurrentInvestmentsAndPropertyPlantAndEquipment, CashAndCashEquivalentsPeriodIncreaseDecrease, CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect, CashPeriodIncreaseDecrease, CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations, ComprehensiveIncomeNetOfTaxAttributableToNoncontrollingInterest, ComprehensiveIncomeNetOfTaxIncludingPortionAttributableToNoncontrollingInterest, CurrentIncomeTaxExpenseBenefit, DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalNetOfTax, DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTax, DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodNetOfTax, DiscontinuedOperationProvisionForLossGainOnDisposalNetOfTax, DueFromRelatedParties, EffectOfExchangeRateOnCash, EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations, EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations, GeneralPartnersCapitalAccount, IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity, IncomeTaxReceivable, IncreaseDecreaseDueFromOfficersAndStockholders, IncreaseDecreaseDueFromOtherRelatedParties, IncreaseDecreaseInInterestAndDividendsReceivable, IncreaseDecreaseInNotesReceivableRelatedParties, IncreaseDecreaseInNotesReceivables, IncreaseDecreaseInSecurityDeposits, LiabilitiesAbstract, LiabilitiesAndPartnersCapital, MinorityInterestDecreaseFromDeconsolidation, NetCashProvidedByUsedInContinuingOperations, NetCashProvidedByUsedInDiscontinuedOperations, NetIncomeLossIncludingPortionAttributableToNonredeemableNoncontrollingInterest, OtherComprehensiveIncomeLossCashFlowHedgeGainLossBeforeReclassificationAfterTax, OtherComprehensiveIncomeLossCashFlowHedgeGainLossBeforeReclassificationAndTax, OtherComprehensiveIncomeLossDerivativeExcludedComponentIncreaseDecreaseBeforeAdjustmentsAndTax, OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToNoncontrollingInterest, OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent, OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodBeforeTax, OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax, PaymentsForProceedsFromTenantAllowance, RevenueFromContractWithCustomerIncludingAssessedTax, StatementOfCashFlowsAbstract, StatementOfOtherComprehensiveIncomeAbstract, StatementOfPartnersCapitalAbstract, StatementOfStockholdersEquityAbstract, UnrealizedGainLossOnDerivatives, UnrealizedGainLossOnDerivativesAndCommodityContracts.",
+  "description": "Where each rs-gaap concept that no Reporting Style presents would go: one definition arc from its anchor (the nearest Style row, or a section subtotal) to the concept, in a role per statement, the arcrole naming the kind: placement-option (filers present it on the face), placement-breakdown (detail under the anchor row), placement-section (a line with no hierarchy parent, anchored by its activity trait). A fourth arc, placement-other, runs from a total to the Style row that takes what the total's named rows do not, so a line anchored to a total has a row to land on. Not in the rs-gaap manifest, so not seeded: the record later work reads (finer mapping granularity, placing a concept a tenant pulls in). Unplaced, for want of a statement that presents them: AssetsNoncurrentOtherThanNoncurrentInvestmentsAndPropertyPlantAndEquipment, CashAndCashEquivalentsPeriodIncreaseDecrease, CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect, CashPeriodIncreaseDecrease, ComprehensiveIncomeNetOfTaxAttributableToNoncontrollingInterest, ComprehensiveIncomeNetOfTaxIncludingPortionAttributableToNoncontrollingInterest, DueFromRelatedParties, GeneralPartnersCapitalAccount, LiabilitiesAbstract, LiabilitiesAndPartnersCapital, MinorityInterestDecreaseFromDeconsolidation, NetCashProvidedByUsedInContinuingOperations, NetCashProvidedByUsedInDiscontinuedOperations, NetIncomeLossIncludingPortionAttributableToNonredeemableNoncontrollingInterest, OtherComprehensiveIncomeLossCashFlowHedgeGainLossBeforeReclassificationAfterTax, OtherComprehensiveIncomeLossCashFlowHedgeGainLossBeforeReclassificationAndTax, OtherComprehensiveIncomeLossDerivativeExcludedComponentIncreaseDecreaseBeforeAdjustmentsAndTax, OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToNoncontrollingInterest, OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent, OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodBeforeTax, OtherComprehensiveIncomeUnrealizedHoldingGainLossOnSecuritiesArisingDuringPeriodNetOfTax, StatementOfCashFlowsAbstract, StatementOfOtherComprehensiveIncomeAbstract, StatementOfPartnersCapitalAbstract, StatementOfStockholdersEquityAbstract.",
   "@graph": [
     {
       "@id": "_:placement-AccountsPayableAndAccruedLiabilitiesCurrentAndNoncurrent",
@@ -9727,6 +9727,279 @@
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+      },
+      "to": {
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+      },
+      "to": {
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-EffectOfExchangeRateOnCash",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents"
+      },
+      "to": {
+        "@id": "rs-gaap:EffectOfExchangeRateOnCash"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-UnrealizedGainLossOnDerivatives",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:UnrealizedGainLossOnDerivatives"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-UnrealizedGainLossOnDerivativesAndCommodityContracts",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:UnrealizedGainLossOnDerivativesAndCommodityContracts"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-IncreaseDecreaseInSecurityDeposits",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInSecurityDeposits"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-IncreaseDecreaseInNotesReceivables",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInNotesReceivables"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-IncreaseDecreaseInInterestAndDividendsReceivable",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInInterestAndDividendsReceivable"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-IncreaseDecreaseInNotesReceivableRelatedParties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInNotesReceivableRelatedParties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-IncreaseDecreaseDueFromOtherRelatedParties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseDueFromOtherRelatedParties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-IncreaseDecreaseDueFromOfficersAndStockholders",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseDueFromOfficersAndStockholders"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-PaymentsForProceedsFromTenantAllowance",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsForProceedsFromTenantAllowance"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-section",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-RevenueFromContractWithCustomerIncludingAssessedTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:Revenues"
+      },
+      "to": {
+        "@id": "rs-gaap:RevenueFromContractWithCustomerIncludingAssessedTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
+    },
+    {
+      "@id": "_:placement-IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
+    },
+    {
+      "@id": "_:placement-DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
+    },
+    {
+      "@id": "_:placement-DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodNetOfTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodNetOfTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
+    },
+    {
+      "@id": "_:placement-DiscontinuedOperationProvisionForLossGainOnDisposalNetOfTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:DiscontinuedOperationProvisionForLossGainOnDisposalNetOfTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
+    },
+    {
+      "@id": "_:placement-DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalNetOfTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalNetOfTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
+    },
+    {
+      "@id": "_:placement-CurrentIncomeTaxExpenseBenefit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:CurrentIncomeTaxExpenseBenefit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/IncomeStatement"
+    },
+    {
+      "@id": "_:placement-IncomeTaxReceivable",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetsCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeTaxReceivable"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/BalanceSheet"
     },
     {
       "@id": "_:placement-other-AssetsCurrent",
