@@ -47,7 +47,7 @@ from robosystems.operations.standardization.standardized import (
   STANDARDIZED,
 )
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 _TEXT = pa.string()
 QUARTERS = pa.schema(
   [
@@ -68,6 +68,7 @@ QUARTERS = pa.schema(
     ("filing", _TEXT),
     ("less_filing", _TEXT),
     ("quarter_inferred", pa.bool_()),
+    ("from_start", pa.date32()),
   ]
 )
 
@@ -241,6 +242,7 @@ def main() -> None:
               "filing": value.filing,
               "less_filing": value.less,
               "quarter_inferred": value.inferred,
+              "from_start": value.from_start,
             }
           )
   print(f"wrote {write(args.out / 'quarters.parquet', rows)}: {len(rows):,} rows")

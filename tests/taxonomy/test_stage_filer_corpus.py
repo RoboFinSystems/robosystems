@@ -217,3 +217,10 @@ def test_a_staged_fact_keeps_its_unit(layouts, tmp_path):
     ("f-assets", "usd", "USD"),
     ("f-m", "usd", "USD"),
   }
+
+
+def test_tables_without_units_stage_with_the_unit_empty(layouts, tmp_path):
+  _, processed = layouts
+  (processed / "relationships" / "FACT_HAS_UNIT.parquet").unlink()
+  facts = _staged(processed, tmp_path / "n.duckdb")["facts"]
+  assert len(facts) == 3 and {(row[6], row[7]) for row in facts} == {(None, None)}
