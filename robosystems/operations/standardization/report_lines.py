@@ -181,6 +181,37 @@ def _values(
   return out, stated_by_member, beside, also
 
 
+_ByMember = Mapping[str, Mapping[str, Mapping[str, float]]]
+
+
+def _face_member(
+  plain: Mapping[str, float], by_member: _ByMember, totals: set[str]
+) -> tuple[str, str] | None:
+  """The member a whole statement is stated under, where there is one: a
+  successor company's column after a reorganization, the figures as reported
+  beside the figures as adjusted, one consolidated entity.
+
+  The sign is the statement's own totals: at least two of them, and at least
+  half of those that have any figure, have none of their own and one under
+  that member, and no other member has as many."""
+  stated = {q for q in totals if q in plain or q in by_member}
+  only: Counter[tuple[str, str]] = Counter()
+  for qname in stated - plain.keys():
+    for axis, members in by_member[qname].items():
+      for member in members:
+        only[(axis, member)] += 1
+  if not only:
+    return None
+  most = max(only.values())
+  if most < 2 or most * 2 < len(stated):
+    return None
+  best = [found for found, count in only.items() if count == most]
+  # Two members that qualify alike are two sets of figures (two registrants
+  # in one filing, the figures as reported and as adjusted): which one the
+  # statement is, the totals decide line by line, not this.
+  return best[0] if len(best) == 1 else None
+
+
 def _leaves(members: Mapping[str, float]) -> dict[str, float]:
   """The members with any whose value is the sum of others taken out: a filer
   states fee income by service line and again for the group the lines belong
@@ -451,8 +482,23 @@ def _statement_lines(
   added: dict[str, _Added] = {}
   if stated is None:
     stated, by_member, beside, also = _values(model, listed, period_end, period_start)
+    # A statement stated under one member is read from it throughout: its
+    # figure for a line before a plain one stated in some other context, and
+    # never its figure added to another member's.
+    face = _face_member(stated, by_member, totals)
+    under: dict[str, _Reading] = {}
+    if face is not None:
+      axis, member = face
+      for qname, axes in (*by_member.items(), *beside.items()):
+        if member in axes.get(axis, {}):
+          under[qname] = (axes[axis][member], (f"{axis}={member}",))
+      stated = {**stated, **{qname: value for qname, (value, _) in under.items()}}
+      by_member = {q: axes for q, axes in by_member.items() if q not in under}
+      beside = {q: axes for q, axes in beside.items() if q not in under}
+      also = {q: others for q, others in also.items() if q not in under}
     derived = _derive(stated, by_member, calc_parent, calc_weight, beside, also, added)
     stated = {**stated, **{qname: value for qname, (value, _) in derived.items()}}
+    derived = {**under, **derived}
   title = (network.definition or "").split(" - ", 2)[-1]
   lines: list[ReportLine] = []
   seen: set[str] = set()

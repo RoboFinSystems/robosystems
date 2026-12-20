@@ -363,6 +363,14 @@ def place(
     for total in above.get(found[0], {})
   }
 
+  # row -> the lines that are on it by anchor, not by its own name, and add
+  # into a line of the report.
+  stands_in: dict[str, set[str]] = {}
+  for line in lines:
+    at = named[line.name]
+    if line.calc_parent in by_name and at and not at[1]:
+      stands_in.setdefault(at[0], set()).add(line.name)
+
   def foots(name: str) -> bool:
     """Whether a line of the report is the sum of the parts stated under it."""
     below = [by_name[part] for part in parts[name]]
@@ -380,6 +388,11 @@ def place(
     filer's own."""
     if line.calc_parent is not None or line.name in parts or not found:
       return False
+    # The row's own name adding into nothing, where the filer's sums carry
+    # another figure for that row: net income printed above a cash flow
+    # statement that starts from income from continuing operations.
+    if found[1] and not is_total(found[0]) and stands_in.get(found[0]):
+      return True
     higher = above.get(found[0], {})
     without = summed.keys() & higher.keys()
     if not without or not all(foots(summed[row]) for row in without):

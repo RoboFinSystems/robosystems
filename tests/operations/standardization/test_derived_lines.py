@@ -2,7 +2,11 @@
 
 import pytest
 
-from robosystems.operations.standardization.report_lines import _derive, _readings
+from robosystems.operations.standardization.report_lines import (
+  _derive,
+  _face_member,
+  _readings,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -295,3 +299,38 @@ def test_two_other_figures_that_would_each_do_change_nothing():
     also={PAYABLES: (202_064.0, 202_065.0)},
   )
   assert out == {}
+
+
+AXIS = "x:CompanyAxis"
+
+
+def test_a_statement_stated_under_one_member_is_found_by_its_totals():
+  plain = {CASH: 60_100.0}
+  by_member = {
+    TOTAL: {AXIS: {"x:Successor": 100_400.0}},
+    "x:Assets": {AXIS: {"x:Successor": 300_000.0}},
+    PAYABLES: {AXIS: {"x:Successor": 40_300.0}},
+  }
+  assert _face_member(plain, by_member, {TOTAL, "x:Assets"}) == (AXIS, "x:Successor")
+
+
+def test_one_total_by_member_is_not_a_statement_stated_under_it():
+  by_member = {TOTAL: {AXIS: {"x:Successor": 100_400.0}}}
+  assert _face_member({CASH: 60_100.0}, by_member, {TOTAL}) is None
+
+
+def test_totals_that_mostly_have_a_figure_of_their_own_are_read_as_they_are():
+  plain = {"x:A": 1.0, "x:B": 2.0, "x:C": 3.0}
+  by_member = {
+    TOTAL: {AXIS: {"x:Segment": 100_400.0}},
+    "x:Assets": {AXIS: {"x:Segment": 300_000.0}},
+  }
+  totals = {TOTAL, "x:Assets", "x:A", "x:B", "x:C"}
+  assert _face_member(plain, by_member, totals) is None
+
+
+def test_two_members_that_qualify_alike_are_left_to_the_totals():
+  # Two registrants in one filing, or the figures as reported and adjusted.
+  both = {"x:Parent": 100_400.0, "x:Subsidiary": 90_000.0}
+  by_member = {TOTAL: {AXIS: dict(both)}, "x:Assets": {AXIS: dict(both)}}
+  assert _face_member({}, by_member, {TOTAL, "x:Assets"}) is None
