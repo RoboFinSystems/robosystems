@@ -121,8 +121,13 @@ class TestFilerPackageNames:
     }
     assert ends <= library | declared
 
-  def test_every_concept_it_declares_is_a_row_of_a_style(self):
+  def test_every_concept_it_declares_is_a_row_or_a_heading_of_a_style(self):
     graph = self._graph("rs-gaap-filer-styles")
     declared = {n["@id"] for n in graph if n.get("@type") == "rs:Element"}
-    rows = {n["to"]["@id"] for n in graph if n.get("associationType") == "presentation"}
-    assert declared <= rows
+    used = {
+      n[end]["@id"]
+      for n in graph
+      if n.get("associationType") == "presentation"
+      for end in ("from", "to")
+    }
+    assert declared <= used

@@ -140,6 +140,7 @@ def _networks(name: str, root: Path) -> tuple[str, str, dict[str, str]]:
 def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
   """Read one style from the packages under ``root``."""
   package, code, networks = _networks(name, root)
+  own_networks = False
   elements = {e.qname: e for e in _package("rs-gaap", root).elements}
   if package == "rs-gaap-reporting-styles":
     presentation = _package("rs-gaap-presentation", root).associations
@@ -149,6 +150,7 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     own = _package(package, root)
     elements |= {e.qname: e for e in own.elements}
     presentation = calculation = own.associations
+    own_networks = True
   kinds: dict[str, list[str]] = defaultdict(list)
   for arc in _package("rs-gaap-type-subtype", root).associations:
     kinds[arc.to_qname].append(arc.from_qname)
@@ -205,10 +207,18 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     stated = [q for q in ordered if not elements[q].is_abstract]
     in_style = set(stated)
     terms: dict[str, list[tuple[str, float]]] = defaultdict(list)
+    # The library's calculations are one network a statement, shared by its
+    # Styles; a filer style has one of its own beside each presentation network.
+    head, _, tail = role.rpartition("/")
+    calc_role = f"{head}/calc/{tail}" if own_networks else None
     for arc in calculation:
       if (
         arc.association_type == "calculation"
-        and (arc.role or "").rsplit("/", 1)[-1] == calc_name
+        and (
+          arc.role == calc_role
+          if calc_role
+          else (arc.role or "").rsplit("/", 1)[-1] == calc_name
+        )
         and arc.from_qname in in_style
         and arc.to_qname in in_style
       ):
@@ -216,6 +226,10 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
         terms[arc.from_qname].append((arc.to_qname, weight))
     rows[statement] = tuple(stated)
     totals[statement] = {q: tuple(terms[q]) for q in stated if q in terms}
+    if own_networks:
+      for arc in presentation:
+        if arc.role == role and (arc.arcrole or "").endswith("/placement-other"):
+          others[(statement, arc.from_qname)] = arc.to_qname
     labels: list[str] = []
     for qname in stated:
       label, definition = _texts(elements[qname])

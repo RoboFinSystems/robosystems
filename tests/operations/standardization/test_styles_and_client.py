@@ -199,3 +199,17 @@ class TestFilerStyle:
       "rs-gaap:SellingGeneralAndAdministrativeExpense" not in default.rows["income"]
     )
     assert default.target.version.startswith("BSC-CORP-IS02-CF1@")
+
+
+class TestSectorFilerStyle:
+  def test_a_filer_style_adds_up_in_its_own_calculation_network(self):
+    corporate, bank = load_style("CorporateFiler"), load_style("BankFiler")
+    assert "rs-gaap:InterestIncomeExpenseNet" in bank.totals["income"]
+    assert "rs-gaap:InterestIncomeExpenseNet" not in corporate.totals["income"]
+    # The two styles share a package and keep their totals apart.
+    assert "rs-gaap:GrossProfit" in corporate.totals["income"]
+    assert "rs-gaap:GrossProfit" not in bank.totals["income"]
+
+  def test_a_filer_style_names_its_own_other_rows(self):
+    bank = load_style("BankFiler")
+    assert any(statement == "income" for statement, _ in bank.others)
