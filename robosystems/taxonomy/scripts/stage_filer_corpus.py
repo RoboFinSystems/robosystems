@@ -6,7 +6,8 @@ dataset) is one Parquet file a node table and, for each relationship, a row
 pointer file and a target file in compressed-sparse-row form: a source node's
 targets are ``indices[indptr[i] : indptr[i + 1]]``, and a node's offset is its
 row number in its table. This reads only what the face statements need: each
-report's statement structures, their presentation and calculation arcs, the
+report's statement structures (every one the filing calls a statement; the
+reader decides from its title which is the income statement), their presentation and calculation arcs, the
 facts in them with their periods and single dimensions, and the labels of the
 elements on them.
 
@@ -23,7 +24,6 @@ from pathlib import Path
 
 import duckdb
 
-STATEMENTS = ("income_statement", "balance_sheet", "cash_flow_statement")
 _LABEL = "http://www.xbrl.org/2003/role/label"
 _DOCUMENTATION = "http://www.xbrl.org/2003/role/documentation"
 
@@ -64,7 +64,6 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
       f"JOIN {idx(edge)} x{alias} ON x{alias}.pos = p{alias}.lo"
     )
 
-  statements = ", ".join(f"'{s}'" for s in STATEMENTS)
   steps: list[tuple[str, str]] = [
     (
       "rep",
@@ -80,7 +79,7 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
       f"""SELECT f.rep, x.struct, x.definition, f.fs
           FROM (SELECT s.rep, i.dst AS fs FROM {many("REPORT_HAS_FACT_SET", "rep", "rep")}) f
           JOIN (SELECT s.off AS struct, s.definition, i.dst AS fs
-                FROM {many("STRUCTURE_HAS_FACT_SET", node("Structure", "definition, canonical_type", f"canonical_type IN ({statements})"), "off")}) x
+                FROM {many("STRUCTURE_HAS_FACT_SET", node("Structure", "definition, type", "type = 'Statement'"), "off")}) x
             USING (fs)""",
     ),
     (
@@ -140,6 +139,7 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
   ]
   counts: dict[str, int] = {}
   with duckdb.connect(str(out)) as con:
+    con.execute("SET preserve_insertion_order = false")
     for name, sql in steps:
       con.execute(f"CREATE OR REPLACE TABLE {name} AS {sql}")
       row = con.execute(f"SELECT count(*) FROM {name}").fetchone()
