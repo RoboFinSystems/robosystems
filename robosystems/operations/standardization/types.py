@@ -78,6 +78,7 @@ class Override:
 # What an adjustment says was wrong with the report itself.
 AdjustmentType = Literal[
   "sign",
+  "weight",
   "scale",
   "restated",
   "missing part",
@@ -88,6 +89,7 @@ AdjustmentType = Literal[
 READING: dict[str, str] = {
   DERIVED: "standardized",
   "sign": "corrected",
+  "weight": "corrected",
   "scale": "corrected",
   "restated": "corrected",
   "missing part": "corrected",
@@ -100,7 +102,9 @@ class Adjustment:
   """A change to what a report states, for a report that is wrong as filed.
 
   It restates one line (``factor``: -1 for a sign, a power of ten for a
-  scale; or, for ``restated``, the ``amount`` another fact of the same report
+  scale; for ``weight``, -1 turns round how the line adds into its total and
+  leaves its value as filed, for a loss a filer's calculation adds where it
+  should take it off; or, for ``restated``, the ``amount`` another fact of the same report
   states for it, named in ``sources``) or adds a line the report left out
   (``amount``, adding into ``parent``). The filed line is never changed: the
   adjusted lines are a second reading, each one marked with the adjustment

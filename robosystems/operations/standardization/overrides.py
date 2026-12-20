@@ -76,6 +76,15 @@ def adjusted(
         adjusted=adjustment.type,
         derived_from=adjustment.sources,
       )
+    elif adjustment.type == "weight":
+      if adjustment.factor is None or adjustment.line not in names:
+        continue
+      at = next(i for i, line in enumerate(out) if line.name == adjustment.line)
+      out[at] = dataclasses.replace(
+        out[at],
+        calc_weight=out[at].calc_weight * adjustment.factor,
+        adjusted=adjustment.type,
+      )
     elif adjustment.factor is not None and adjustment.line in names:
       at = next(i for i, line in enumerate(out) if line.name == adjustment.line)
       out[at] = dataclasses.replace(
@@ -180,3 +189,19 @@ def judge(
     ),
     failing=tuple(total for total, status in after.items() if status == FAILS),
   )
+
+
+def sound(
+  lines: Sequence[ReportLine],
+  style: Style,
+  overrides: Iterable[Override] = (),
+  adjustments: Iterable[Adjustment] = (),
+) -> bool:
+  """Whether fixes that were accepted once can still be applied: read with
+  them, no total that holds without them fails, and none is read away. Fixes
+  are kept as files and the reader and the styles change under them, so a
+  build asks this each time and applies none of a statement's fixes where the
+  answer is no. (A fix the reader has since made needless would count its
+  amount twice.)"""
+  verdict = judge(lines, style, overrides, adjustments)
+  return not verdict.broken and not verdict.dropped

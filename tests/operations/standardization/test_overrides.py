@@ -1,6 +1,7 @@
 """Mapping fixes and adjustments: how a statement is read with them, how the
 totals judge them, and how a batch of them is kept."""
 
+import dataclasses
 from datetime import UTC, datetime
 
 import pytest
@@ -13,7 +14,12 @@ from robosystems.operations.standardization.layers import (
   read_fixes,
   write_batch,
 )
-from robosystems.operations.standardization.overrides import adjusted, judge, statuses
+from robosystems.operations.standardization.overrides import (
+  adjusted,
+  judge,
+  sound,
+  statuses,
+)
 from robosystems.operations.standardization.place import place
 from robosystems.operations.standardization.rollup import FAILS, HOLDS, rollup
 from robosystems.operations.standardization.styles import load_style
@@ -421,3 +427,41 @@ def test_a_total_read_as_no_total_is_still_read_away():
   verdict = judge(lines, style, [Override("us-gaap:LiabilitiesNoncurrent", "is not")])
   assert verdict.dropped == ("rs-gaap:LiabilitiesNoncurrent",)
   assert not verdict.accepted
+
+
+def test_a_weight_adjustment_turns_the_line_round_and_keeps_its_value():
+  style = load_style("CorporateFiler")
+  # The minority share added where the filer's own figures take it off.
+  lines = [
+    dataclasses.replace(found, calc_weight=1.0)
+    if found.name == "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+    else found
+    for found in income()
+  ]
+  fix = Adjustment(
+    "weight",
+    "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest",
+    factor=-1.0,
+  )
+  read = adjusted(lines, [fix])
+  turned = next(found for found in read if found.name == fix.line)
+  assert (turned.value, turned.calc_weight, turned.adjusted) == (14.1, -1.0, "weight")
+  assert statuses(lines, style)["rs-gaap:NetIncomeLoss"] == FAILS
+  assert judge(lines, style, adjustments=[fix]).accepted
+
+
+def test_fixes_are_sound_while_the_totals_still_take_them():
+  style = load_style("CorporateFiler")
+  fix = Adjustment(
+    "restated",
+    "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest",
+    amount=14.1,
+    sources=("us-gaap:NetIncomeLossAttributableToNoncontrollingInterest[a=b]",),
+  )
+  # Needed where the line is filed as 4.1.
+  assert sound(income(minority=4.1), style, adjustments=[fix])
+  # Still harmless where the line already reads 14.1.
+  assert sound(income(), style, adjustments=[fix])
+  # Not where the statement holds and the fix would break it.
+  wrong = dataclasses.replace(fix, amount=4.1)
+  assert not sound(income(), style, adjustments=[wrong])
