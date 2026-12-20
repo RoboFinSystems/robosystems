@@ -9561,6 +9561,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:InsuredEventGainLoss",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Insured Event, Gain (Loss)",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:InsuredEventGainLoss"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:InterestAndDividendIncomeSecurities",
       "@type": "rs:Element",
       "balance": [
@@ -11513,6 +11570,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:InterestReceivableAndOtherAssets"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:InterestRevenueExpenseNet",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "us-gaap_InterestRevenueExpenseNet",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:InterestRevenueExpenseNet"
         }
       ]
     },
@@ -21837,6 +21951,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:RevenueFromCollaborativeArrangementExcludingRevenueFromContractWithCustomer",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Revenue from Collaborative Arrangement, Excluding Revenue from Contract with Customer",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:RevenueFromCollaborativeArrangementExcludingRevenueFromContractWithCustomer"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:RevenuesNotSeparatelyReported",
       "@type": "rs:Element",
       "balance": [
@@ -28232,6 +28403,149 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
     },
     {
+      "@id": "_:filer-anchor-is-multistep-GainLossOnDispositionOfAssets",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-GainLossOnSaleOfOilAndGasProperty",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfOilAndGasProperty"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-GainLossOnSaleOfProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-GainLossOnSalesOfAssetsAndAssetImpairmentCharges",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSalesOfAssetsAndAssetImpairmentCharges"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-DisposalGroupNotDiscontinuedOperationGainLossOnDisposal",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnSaleOfBusiness"
+      },
+      "to": {
+        "@id": "rs-gaap:DisposalGroupNotDiscontinuedOperationGainLossOnDisposal"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-OtherOperatingIncome",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:OtherOperatingIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherOperatingIncome"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-InsuredEventGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:OtherOperatingIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InsuredEventGainLoss"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-InterestRevenueExpenseNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestRevenueExpenseNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-InterestAndDividendIncomeOperating",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestAndDividendIncomeOperating"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-InterestIncomeOperating",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestIncomeOperating"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-RevenueFromCollaborativeArrangementExcludingRevenueFromContractWithCustomer",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RevenuesNotSeparatelyReported"
+      },
+      "to": {
+        "@id": "rs-gaap:RevenueFromCollaborativeArrangementExcludingRevenueFromContractWithCustomer"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
       "@id": "_:filer-anchor-is-multistep-ImpairmentOfOilAndGasProperties",
       "@type": "rs:Association",
       "from": {
@@ -28330,32 +28644,6 @@
       },
       "to": {
         "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
-    },
-    {
-      "@id": "_:filer-anchor-is-multistep-InterestAndDividendIncomeOperating",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:InterestIncomeExpenseNet"
-      },
-      "to": {
-        "@id": "rs-gaap:InterestAndDividendIncomeOperating"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
-    },
-    {
-      "@id": "_:filer-anchor-is-multistep-InterestIncomeOperating",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:InterestIncomeExpenseNet"
-      },
-      "to": {
-        "@id": "rs-gaap:InterestIncomeOperating"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -38973,6 +39261,71 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
     },
     {
+      "@id": "_:filer-anchor-is-bank-GainLossOnDispositionOfAssets",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-GainLossOnSaleOfOilAndGasProperty",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfOilAndGasProperty"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-GainLossOnSaleOfProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-GainLossOnSalesOfAssetsAndAssetImpairmentCharges",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSalesOfAssetsAndAssetImpairmentCharges"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-InterestRevenueExpenseNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestRevenueExpenseNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
       "@id": "_:filer-anchor-is-bank-DeferredIncomeTaxExpenseBenefit",
       "@type": "rs:Association",
       "from": {
@@ -48233,6 +48586,32 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
     },
     {
+      "@id": "_:filer-anchor-is-insurer-OtherOperatingIncome",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:OtherOperatingIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherOperatingIncome"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-is-insurer-InsuredEventGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:OtherOperatingIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InsuredEventGainLoss"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
+    },
+    {
       "@id": "_:filer-anchor-is-insurer-IncomeLossFromEquityMethodInvestmentsNetOfDividendsOrDistributions",
       "@type": "rs:Association",
       "from": {
@@ -57363,6 +57742,84 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
     },
     {
+      "@id": "_:filer-anchor-is-reit-GainLossOnDispositionOfAssets",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-GainLossOnSaleOfOilAndGasProperty",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfOilAndGasProperty"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-GainLossOnSalesOfAssetsAndAssetImpairmentCharges",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSalesOfAssetsAndAssetImpairmentCharges"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-InsuredEventGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:OtherOperatingIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InsuredEventGainLoss"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-InterestRevenueExpenseNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestRevenueExpenseNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-InterestAndDividendIncomeOperating",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestAndDividendIncomeOperating"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
       "@id": "_:filer-anchor-is-reit-ImpairmentOfOilAndGasProperties",
       "@type": "rs:Association",
       "from": {
@@ -57409,19 +57866,6 @@
       },
       "to": {
         "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
-    },
-    {
-      "@id": "_:filer-anchor-is-reit-InterestAndDividendIncomeOperating",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:InterestIncomeExpenseNet"
-      },
-      "to": {
-        "@id": "rs-gaap:InterestAndDividendIncomeOperating"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",

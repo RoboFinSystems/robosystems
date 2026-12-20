@@ -103,6 +103,8 @@ class StyleTotal:
   # parts of it and are on no row of it.
   unsure: float = 0.0
   reason: str | None = None
+  # The lines that amount is made of.
+  in_doubt: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -235,7 +237,31 @@ def rollup(
       name = up
     return name
 
-  def unsure(row: str) -> float:
+  parts_of: dict[str, list[ReportLine]] = defaultdict(list)
+  for line in lines:
+    if line.calc_parent in by_name and line.calc_parent != line.name:
+      parts_of[line.calc_parent].append(line)
+
+  def foots(name: str) -> bool:
+    """Whether a line of the report is the sum of the parts stated under it."""
+    below = parts_of.get(name, [])
+    added = sum(part.value * part.calc_weight for part in below)
+    return bool(below) and abs(added - by_name[name].value) <= unit * len(below)
+
+  def taken_off(name: str, total_line: str, way: float) -> bool:
+    """Whether a line sits in a block of the report that adds into the
+    filer's total the other way round from ``way``: a gain netted inside
+    total costs and expenses is on the cost side, whatever its own sign."""
+    at, seen = by_name[name].calc_parent, {name}
+    while at in by_name and at != total_line and at not in seen:
+      seen.add(at)
+      into = carried(at, total_line)
+      if into and into * way < 0:
+        return True
+      at = by_name[at].calc_parent
+    return False
+
+  def unsure(row: str) -> tuple[str, ...]:
     """What the lines come to that may be parts of an unstated total and are
     on no row of it: lines code could not name, left on the other row of
     another total or on no row, that the filer adds into the same total this
@@ -247,16 +273,19 @@ def rollup(
     # in higher than that is outside that total, and so outside this one.
     within = next((total for total in higher if total in reported), None)
     head = top(reported[within].name) if within else None
-    amount = 0.0
+    # That total is whole where the filer's own parts come to it: a line
+    # the filer adds into nothing is then no part of it, or of this one.
+    whole = bool(within) and foots(reported[within].name)
+    found: list[str] = []
     for line in lines:
       placement = placed[line.name]
-      if placement.how not in (OTHER, UNPLACED):
+      if placement.how not in (OTHER, UNPLACED) or not line.value:
         continue
       if outside and placement.row == outside:
         continue
       if placement.under is not None and placement.under != within:
         continue
-      if placement.under is None and top(line.name) == head:
+      if placement.under is None and (whole or top(line.name) == head):
         # In the same sums as that total and not under it: comprehensive
         # income, which net income adds into.
         continue
@@ -265,12 +294,17 @@ def rollup(
       if placement.under in reported:
         # How the line adds into the filer's total, as a row of this total
         # would have to add into this one for that.
-        into = carried(line.name, reported[placement.under].name)
+        total_line = reported[placement.under].name
+        into = carried(line.name, total_line)
         way = (into or 0.0) * higher[placement.under]
         if way and (1.0 if way > 0 else -1.0) not in ways[row]:
           continue
-      amount += abs(line.value)
-    return amount
+        if len(ways[row]) == 1 and taken_off(
+          line.name, total_line, next(iter(ways[row])) * higher[placement.under]
+        ):
+          continue
+      found.append(line.name)
+    return tuple(found)
 
   standings: dict[str, StyleTotal] = {}
   for row in style.rows.get(statement, ()):
@@ -287,15 +321,20 @@ def rollup(
     if not terms:
       standings[row] = StyleTotal(row, NOT_STATED, reason=NOTHING_BENEATH)
       continue
-    doubt = unsure(row)
+    doubtful = unsure(row)
+    doubt = sum(abs(by_name[name].value) for name in doubtful)
     # A total the style reaches by taking one total from another (a margin)
     # is no figure with one of the two missing.
     sides = [term for term, _ in totals[row] if term in totals]
     have = {term for term, _, _ in terms}
     if any(w < 0 for t, w in totals[row] if t in totals) and set(sides) - have:
-      standings[row] = StyleTotal(row, NOT_STATED, None, terms, doubt, ONE_SIDE)
-    elif doubt:
-      standings[row] = StyleTotal(row, NOT_STATED, None, terms, doubt, MAY_HOLD_MORE)
+      standings[row] = StyleTotal(
+        row, NOT_STATED, None, terms, doubt, ONE_SIDE, doubtful
+      )
+    elif doubtful:
+      standings[row] = StyleTotal(
+        row, NOT_STATED, None, terms, doubt, MAY_HOLD_MORE, doubtful
+      )
     else:
       value = sum(weight * part for _, weight, part in terms)
       standings[row] = StyleTotal(row, DERIVED, value, terms)
