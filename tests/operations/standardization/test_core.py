@@ -180,6 +180,11 @@ class TestStatementOf:
       ("Consolidated Statements of Operations", "income"),
       ("Consolidated Statements of Comprehensive Income", "comprehensive"),
       ("Statements of Operations and Comprehensive Loss", "income"),
+      ("CONSOLIDATED STATEMENTS OF OPERATION", "income"),
+      ("Consolidated Statements of Loss", "income"),
+      ("Consolidated Statements of Net Loss and Comprehensive Loss", "income"),
+      ("Consolidated Statements of Comprehensive Loss", "comprehensive"),
+      ("Consolidated Statements of Stockholders' Equity (Deficit)", None),
       ("Consolidated Statements of Stockholders' Equity", None),
     ],
   )

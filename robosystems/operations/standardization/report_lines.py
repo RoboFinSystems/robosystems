@@ -24,7 +24,9 @@ _TITLES: tuple[tuple[str, tuple[str, ...]], ...] = (
   ("cashflow", ("cash flow",)),
   (
     "income",
-    ("income", "operations", "earnings", "profit and loss", "profit or loss"),
+    # "loss" for a filer with nothing else to call it: statements of loss, of
+    # net loss and comprehensive loss, of comprehensive loss alone.
+    ("income", "operation", "earnings", "profit and loss", "profit or loss", "loss"),
   ),
 )
 _NOT_PRIMARY = ("parenthetical", "equity", "deficit", "capital", "partners")

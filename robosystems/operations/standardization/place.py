@@ -86,6 +86,19 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     if line.calc_parent in by_name and line.calc_parent != line.name:
       parts.setdefault(line.calc_parent, []).append(line.name)
 
+  # A total the report states only under its other name is the style's total:
+  # cash from investing activities of continuing operations, in a report with
+  # no line for cash from investing activities.
+  stated = {found[0] for found in named.values() if found and found[1]}
+  stands_for: dict[str, list[str]] = {}
+  for name in parts:
+    total = style.options.get((statement, f"rs-gaap:{name.rsplit(':', 1)[-1]}"))
+    if total and is_total(total) and total not in stated:
+      stands_for.setdefault(total, []).append(name)
+  for total, names in stands_for.items():
+    if len(names) == 1:
+      named[names[0]] = (total, True)
+
   def own_row(name: str) -> str | None:
     found = named[name]
     return found[0] if found and found[1] else None
@@ -117,8 +130,34 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     return None, under
 
   totals = style.totals.get(statement, {})
+
+  def stated_beside(name: str) -> bool:
+    """Whether a line with a total's name is the rest of that total, not the
+    total: it has no parts in the report, and a line beside it sits on a row
+    the style counts in the same total. "Other income, net" under the name of
+    total non-operating income, with interest expense on the line above it."""
+    found, line = named[name], by_name[name]
+    if not (found and found[1] and is_total(found[0])) or name in parts:
+      return False
+    if (statement, found[0]) not in style.others or line.calc_parent is None:
+      return False
+    for other in lines:
+      row = named[other.name]
+      if other.name == name or not row or is_total(row[0]):
+        continue
+      if found[0] in above.get(row[0], {}) and other.calc_parent in by_name:
+        return True
+    return False
+
+  beside: dict[str, str] = {}
+  for line in lines:
+    found = named[line.name]
+    if found and stated_beside(line.name):
+      beside[line.name] = style.others[(statement, found[0])]
   reported = {
-    found[0] for found in named.values() if found and found[1] and is_total(found[0])
+    found[0]
+    for name, found in named.items()
+    if found and found[1] and is_total(found[0]) and name not in beside
   }
 
   def carried_into(name: str, total_row: str) -> float | None:
@@ -137,6 +176,27 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     return None
 
   def other_under(total: str | None, name: str) -> str | None:
+    """The row for what is left under a total, and where neither the total nor
+    an unstated total beneath it has one, the row of a total beneath it that
+    the report does state: a cost a filer subtracts between its total for
+    operating expenses and operating income is an operating expense, and the
+    filer's own total then differs from the style's by that line."""
+    row = left_under(total, name)
+    if row or not total:
+      return row
+    sign = carried_into(name, total)
+    below = [
+      (term, weight)
+      for term, weight in totals.get(total, ())
+      if (statement, term) in style.others
+    ]
+    if len(below) > 1:
+      if sign is None:
+        return None
+      below = [(term, weight) for term, weight in below if weight * sign > 0]
+    return style.others[(statement, below[0][0])] if len(below) == 1 else None
+
+  def left_under(total: str | None, name: str) -> str | None:
     """The row that takes what is left under a total. Where the total has
     none of its own, the one of a total beneath it that the report does not
     state: a balance sheet with no total for what is not current adds those
@@ -196,6 +256,8 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
       # A line above this one takes its value on a row of its own, so nothing
       # under it is counted again: not its parts, and not a total among them.
       row, how = counted_in, COUNTED
+    elif line.name in beside:
+      row, how = beside[line.name], OTHER
     elif found and found[1] and is_total(found[0]):
       row, how = found[0], TOTAL
       if under and row != under:
@@ -210,8 +272,16 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
       row, how = None, SUBTOTAL
     elif found and not is_total(found[0]):
       row, how = found[0], PINNED
-      if under:
-        agrees = under in above.get(row, {})
+      if under and under not in above.get(row, {}):
+        # The row a line is a kind of sits under another total than the one
+        # the filer adds the line into. Where the filer put it is a fact about
+        # this report and the kind is a default, so the filer's total keeps it
+        # where that total has a row for what is left.
+        left = other_under(under, line.name)
+        if left:
+          row, how = left, OTHER
+        else:
+          agrees = False
     else:
       # The filer's own total first: where the filer put the line is a fact
       # about this report, and the framework's anchor is a default.
