@@ -1059,6 +1059,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:AirlineRelatedInventoryNet",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Airline Related Inventory, Net",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:AirlineRelatedInventoryNet"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:AmortizationOfAboveAndBelowMarketLeases",
       "@type": "rs:Element",
       "balance": [
@@ -1112,6 +1169,120 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:AmortizationOfAboveAndBelowMarketLeases"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:AociLossCashFlowHedgeCumulativeGainLossAfterTax",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "AOCI, Cash Flow Hedge, Cumulative Gain (Loss), after Tax",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:AociLossCashFlowHedgeCumulativeGainLossAfterTax"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:AssetRetirementObligation",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Asset Retirement Obligation",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:AssetRetirementObligation"
         }
       ]
     },
@@ -1568,6 +1739,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:BrokerageCommissionsRevenue"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:CashAcquiredInExcessOfPaymentsToAcquireBusiness",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Cash Acquired in Excess of Payments to Acquire Business",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:CashAcquiredInExcessOfPaymentsToAcquireBusiness"
         }
       ]
     },
@@ -2103,6 +2331,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:CompensationExpenseExcludingCostOfGoodAndServiceSold",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Compensation Expense, Excluding Cost of Good and Service Sold",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:CompensationExpenseExcludingCostOfGoodAndServiceSold"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:ComprehensiveIncomeNetOfTaxNotSeparatelyReported",
       "@type": "rs:Element",
       "balance": [
@@ -2223,6 +2508,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:ContractWithCustomerAssetNet",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Contract with Customer, Asset, after Allowance for Credit Loss",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ContractWithCustomerAssetNet"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:ContractWithCustomerLiability",
       "@type": "rs:Element",
       "balance": [
@@ -2276,6 +2618,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:ContractWithCustomerLiability"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:ContractWithCustomerReceivableAfterAllowanceForCreditLossCurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Contract With Customer Receivable After Allowance For Credit Loss Current",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ContractWithCustomerReceivableAfterAllowanceForCreditLossCurrent"
         }
       ]
     },
@@ -2451,6 +2850,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:CostDepreciationAmortizationAndDepletion",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Depreciation and amortization expense on oil and gas properties",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:CostDepreciationAmortizationAndDepletion"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization",
       "@type": "rs:Element",
       "balance": [
@@ -2622,6 +3078,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:DebtAndEquitySecuritiesUnrealizedGainLoss",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Debt and Equity Securities, Unrealized Gain (Loss)",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DebtAndEquitySecuritiesUnrealizedGainLoss"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:DebtInstrumentCarryingAmount",
       "@type": "rs:Element",
       "balance": [
@@ -2732,6 +3245,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:DebtSecuritiesAvailableForSaleExcludingAccruedInterest"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Debt Securities, Available-for-Sale, Excluding Accrued Interest, Current",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent"
         }
       ]
     },
@@ -2850,6 +3420,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:DebtSecuritiesCurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Current portion of bonds payable, net of bond offering costs",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DebtSecuritiesCurrent"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLoss",
       "@type": "rs:Element",
       "balance": [
@@ -2903,6 +3530,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLoss"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Debt Securities, Held-to-Maturity, Amortized Cost, after Allowance for Credit Loss, Current",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent"
         }
       ]
     },
@@ -3192,6 +3876,177 @@
       ]
     },
     {
+      "@id": "rs-gaap:DeferredIncomeCurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Deferred income",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DeferredIncomeCurrent"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:DeferredIncomeNoncurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Deferred Income, Noncurrent",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DeferredIncomeNoncurrent"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:DeferredOtherTaxExpenseBenefit",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Deferred Other Tax Expense (Benefit)",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DeferredOtherTaxExpenseBenefit"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:DeferredPolicyAcquisitionCostAmortizationExpense",
       "@type": "rs:Element",
       "balance": [
@@ -3477,6 +4332,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:DeferredTaxAssetsDeferredIncome",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Deferred Tax Assets, Deferred Income",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DeferredTaxAssetsDeferredIncome"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:DemandDepositAccounts",
       "@type": "rs:Element",
       "balance": [
@@ -3587,6 +4499,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:Deposits"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:DepositsAssets",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Deposits",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DepositsAssets"
         }
       ]
     },
@@ -3996,6 +4965,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:DiscontinuedOperationTaxEffectOfDiscontinuedOperation",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Discontinued Operation, Tax Effect of Discontinued Operation",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:DiscontinuedOperationTaxEffectOfDiscontinuedOperation"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:DividendsPayableCurrentAndNoncurrent",
       "@type": "rs:Element",
       "balance": [
@@ -4334,6 +5360,120 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:EquitySecuritiesFvNiUnrealizedGainLoss"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:ExtinguishmentOfDebtGainLossNetOfTax",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Gain on the forgiveness of debt",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ExtinguishmentOfDebtGainLossNetOfTax"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:FIFOInventoryAmount",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Inventory",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:FIFOInventoryAmount"
         }
       ]
     },
@@ -5370,6 +6510,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:ForeignCurrencyTransactionGainBeforeTax",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Foreign Currency Transaction Gain, before Tax",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ForeignCurrencyTransactionGainBeforeTax"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:FundsHeldUnderReinsuranceAgreementsLiability",
       "@type": "rs:Element",
       "balance": [
@@ -5651,6 +6848,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:GainLossOnSaleOfMortgageLoans"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:GainLossOnSaleOfOilAndGasProperty",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Gain (Loss) on Disposition of Oil and Gas Property",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:GainLossOnSaleOfOilAndGasProperty"
         }
       ]
     },
@@ -5999,6 +7253,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:HeldToMaturitySecurities"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:ImpairmentOfOilAndGasProperties",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Impairment of oil and gas properties",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ImpairmentOfOilAndGasProperties"
         }
       ]
     },
@@ -7053,6 +8364,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:IncreaseDecreaseInDueFromRelatedPartiesCurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Increase (Decrease) in Due from Related Parties, Current",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:IncreaseDecreaseInDueFromRelatedPartiesCurrent"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:IncreaseDecreaseInDueToAffiliates",
       "@type": "rs:Element",
       "balance": [
@@ -7106,6 +8474,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:IncreaseDecreaseInDueToAffiliates"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:IncreaseDecreaseInDueToOtherRelatedParties",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Increase (Decrease) in Due to Other Related Parties",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:IncreaseDecreaseInDueToOtherRelatedParties"
         }
       ]
     },
@@ -10092,6 +11517,177 @@
       ]
     },
     {
+      "@id": "rs-gaap:InventoryFinishedGoods",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Inventory, Finished Goods, Gross",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:InventoryFinishedGoods"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:InventoryFinishedGoodsNetOfReserves",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Inventory, Finished Goods, Net of Reserves",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:InventoryFinishedGoodsNetOfReserves"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:InventoryRawMaterialsAndSupplies",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Inventory, Raw Materials and Supplies, Gross",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:InventoryRawMaterialsAndSupplies"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:InvestmentBankingAdvisoryBrokerageAndUnderwritingFeesAndCommissions",
       "@type": "rs:Element",
       "balance": [
@@ -11808,6 +13404,177 @@
       ]
     },
     {
+      "@id": "rs-gaap:MarketableSecuritiesUnrealizedGainLoss",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Net unrealized gain (loss) on marketable securities",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:MarketableSecuritiesUnrealizedGainLoss"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:MaturitiesOfSeniorDebt",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Maturities of Senior Debt",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:MaturitiesOfSeniorDebt"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:MineReclamationAndClosingLiabilityNoncurrent",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Mine Reclamation and Closing Liability, Noncurrent",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:MineReclamationAndClosingLiabilityNoncurrent"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:MinorityInterestInOperatingPartnerships",
       "@type": "rs:Element",
       "balance": [
@@ -12732,6 +14499,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:NonredeemableNoncontrollingInterest",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Nonredeemable Noncontrolling Interest",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:NonredeemableNoncontrollingInterest"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:NotesAndLoansPayable",
       "@type": "rs:Element",
       "balance": [
@@ -13485,6 +15309,120 @@
       ]
     },
     {
+      "@id": "rs-gaap:OtherAccountsPayableAndAccruedLiabilities",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Trade and other payables and accrued liabilities",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:OtherAccountsPayableAndAccruedLiabilities"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:OtherAssetImpairmentCharges",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Impairment charges",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:OtherAssetImpairmentCharges"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:OtherBorrowings",
       "@type": "rs:Element",
       "balance": [
@@ -13880,6 +15818,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:OtherInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:OtherLoansPayableLongTerm",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Economic Injury Disaster Loan",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:OtherLoansPayableLongTerm"
         }
       ]
     },
@@ -14849,6 +16844,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:PaymentsForProceedsFromShortTermInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:PaymentsToAcquireBusinessTwoNetOfCashAcquired",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Payments to Acquire Business Two, Net of Cash Acquired",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:PaymentsToAcquireBusinessTwoNetOfCashAcquired"
         }
       ]
     },
@@ -16626,6 +18678,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:ProceedsFromIssuanceOfRedeemablePreferredStock",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Proceeds from Issuance of Redeemable Preferred Stock",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ProceedsFromIssuanceOfRedeemablePreferredStock"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:ProceedsFromIssuanceOfSubordinatedLongTermDebt",
       "@type": "rs:Element",
       "balance": [
@@ -17367,6 +19476,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:ProceedsFromSaleOfOilAndGasPropertyAndEquipment",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Proceeds from sales of properties",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ProceedsFromSaleOfOilAndGasPropertyAndEquipment"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:ProceedsFromSaleOfOtherRealEstate",
       "@type": "rs:Element",
       "balance": [
@@ -17595,6 +19761,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:ProceedsFromShortTermDebtMaturingInMoreThanThreeMonths",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Proceeds from Short-Term Debt, Maturing in More than Three Months",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ProceedsFromShortTermDebtMaturingInMoreThanThreeMonths"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:ProceedsFromUnsecuredNotesPayable",
       "@type": "rs:Element",
       "balance": [
@@ -17768,6 +19991,120 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:PropertyPlantAndEquipmentAndFinanceLeaseRightOfUseAssetAfterAccumulatedDepreciationAndAmortization"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "us-gaap_PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:PropertyPlantAndEquipmentOtherNet",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Property, Plant and Equipment, Other, Net",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:PropertyPlantAndEquipmentOtherNet"
         }
       ]
     },
@@ -18987,6 +21324,63 @@
       ]
     },
     {
+      "@id": "rs-gaap:RepaymentsOfShortTermDebtMaturingInMoreThanThreeMonths",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "credit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Repayments of Short-Term Debt, Maturing in More than Three Months",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:RepaymentsOfShortTermDebtMaturingInMoreThanThreeMonths"
+        }
+      ]
+    },
+    {
       "@id": "rs-gaap:RepaymentsOfSubordinatedDebt",
       "@type": "rs:Element",
       "balance": [
@@ -19211,6 +21605,234 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:RestrictedInvestments"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:RestructuringAndRelatedCostIncurredCost",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Restructuring and Related Cost, Incurred Cost",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:RestructuringAndRelatedCostIncurredCost"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Results of Operations, Depreciation, Depletion, Amortization and Accretion",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "duration"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Depreciation, depletion and amortization",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:RetailRelatedInventoryMerchandise",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Retail Related Inventory, Merchandise",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:RetailRelatedInventoryMerchandise"
         }
       ]
     },
@@ -19502,6 +22124,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:SecuritiesSoldUnderAgreementsToRepurchase"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:SecurityDeposit",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Security Deposit",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:SecurityDeposit"
         }
       ]
     },
@@ -20707,6 +23386,63 @@
       "https://robosystems.ai/vocab/internalId": [
         {
           "@value": "rs-gaap:TransferToOtherRealEstate"
+        }
+      ]
+    },
+    {
+      "@id": "rs-gaap:UnbilledContractsReceivable",
+      "@type": "rs:Element",
+      "balance": [
+        {
+          "@value": "debit"
+        }
+      ],
+      "periodType": [
+        {
+          "@value": "instant"
+        }
+      ],
+      "https://robosystems.ai/vocab/abstract": [
+        {
+          "@type": "xsd:boolean",
+          "@value": false
+        }
+      ],
+      "https://robosystems.ai/vocab/monetary": [
+        {
+          "@type": "xsd:boolean",
+          "@value": true
+        }
+      ],
+      "https://robosystems.ai/vocab/elementType": [
+        {
+          "@value": "concept"
+        }
+      ],
+      "https://robosystems.ai/vocab/itemType": [
+        {
+          "@value": "monetary"
+        }
+      ],
+      "https://robosystems.ai/vocab/substitutionGroup": [
+        {
+          "@id": "xbrli:item"
+        }
+      ],
+      "https://robosystems.ai/vocab/source": [
+        {
+          "@value": "rs-gaap-filer-styles"
+        }
+      ],
+      "rdfs:label": [
+        {
+          "@value": "Unbilled Contracts Receivable",
+          "@language": "en"
+        }
+      ],
+      "https://robosystems.ai/vocab/internalId": [
+        {
+          "@value": "rs-gaap:UnbilledContractsReceivable"
         }
       ]
     },
@@ -23346,6 +26082,487 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
     },
     {
+      "@id": "_:filer-anchor-bs-classified-OtherLoansPayableLongTerm",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LongTermDebtNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherLoansPayableLongTerm"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-AccountsPayableAndOtherAccruedLiabilities",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccountsPayableAndOtherAccruedLiabilitiesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:AccountsPayableAndOtherAccruedLiabilities"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-OtherAccountsPayableAndAccruedLiabilities",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccountsPayableAndOtherAccruedLiabilitiesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherAccountsPayableAndAccruedLiabilities"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-AociLossCashFlowHedgeCumulativeGainLossAfterTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:AociLossCashFlowHedgeCumulativeGainLossAfterTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-AssetRetirementObligation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetRetirementObligationsNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:AssetRetirementObligation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-MineReclamationAndClosingLiabilityNoncurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetRetirementObligationsNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:MineReclamationAndClosingLiabilityNoncurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-AvailableForSaleSecuritiesDebtSecurities",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:AvailableForSaleSecuritiesDebtSecurities"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-DebtSecuritiesCurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:DebtSecuritiesCurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-ContractWithCustomerAssetNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ContractWithCustomerAssetNetCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:ContractWithCustomerAssetNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-ContractWithCustomerReceivableAfterAllowanceForCreditLossCurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ContractWithCustomerAssetNetCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:ContractWithCustomerReceivableAfterAllowanceForCreditLossCurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-UnbilledContractsReceivable",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ContractWithCustomerAssetNetCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:UnbilledContractsReceivable"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-ContractWithCustomerLiability",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ContractWithCustomerLiabilityCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:ContractWithCustomerLiability"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-DeferredTaxAssetsDeferredIncome",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredTaxAssetsDeferredIncome"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-DeferredIncomeCurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredRevenueCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeCurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-DeferredIncomeNoncurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredRevenueNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeNoncurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-DepositsAssets",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepositsAssetsNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:DepositsAssets"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-SecurityDeposit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepositsAssetsNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:SecurityDeposit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-DerivativeInstrumentsAndHedgesLiabilities",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DerivativeLiabilitiesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:DerivativeInstrumentsAndHedgesLiabilities"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-IncomeTaxReceivable",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeTaxesReceivable"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeTaxReceivable"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-AirlineRelatedInventoryNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InventoryNet"
+      },
+      "to": {
+        "@id": "rs-gaap:AirlineRelatedInventoryNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-FIFOInventoryAmount",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InventoryNet"
+      },
+      "to": {
+        "@id": "rs-gaap:FIFOInventoryAmount"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-InventoryFinishedGoods",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InventoryNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InventoryFinishedGoods"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-InventoryFinishedGoodsNetOfReserves",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InventoryNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InventoryFinishedGoodsNetOfReserves"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InventoryNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-InventoryRawMaterialsAndSupplies",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InventoryNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InventoryRawMaterialsAndSupplies"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-RetailRelatedInventoryMerchandise",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InventoryNet"
+      },
+      "to": {
+        "@id": "rs-gaap:RetailRelatedInventoryMerchandise"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LiabilitiesOfDisposalGroupIncludingDiscontinuedOperationCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:LiabilitiesOfDisposalGroupIncludingDiscontinuedOperation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-NonredeemableNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:MinorityInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:NonredeemableNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesNoncurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:PensionAndOtherPostretirementAndPostemploymentBenefitPlansLiabilitiesNoncurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-PostemploymentBenefitsLiabilityNoncurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PensionAndOtherPostretirementDefinedBenefitPlansLiabilitiesNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:PostemploymentBenefitsLiabilityNoncurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-PrepaidExpenseAndOtherAssets",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PrepaidExpenseAndOtherAssetsCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:PrepaidExpenseAndOtherAssets"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentNet"
+      },
+      "to": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-PropertyPlantAndEquipmentOtherNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentNet"
+      },
+      "to": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentOtherNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-RestrictedCashAndCashEquivalentsNoncurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RestrictedCashNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:RestrictedCashAndCashEquivalentsNoncurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ShortTermInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
+      "@id": "_:filer-anchor-bs-classified-TemporaryEquityValueExcludingAdditionalPaidInCapital",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:TemporaryEquityCarryingAmountAttributableToParent"
+      },
+      "to": {
+        "@id": "rs-gaap:TemporaryEquityValueExcludingAdditionalPaidInCapital"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
       "@id": "_:filer-is-multistep",
       "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep",
@@ -24996,6 +28213,253 @@
       },
       "to": {
         "@id": "rs-gaap:DepreciationAmortizationAndAccretionNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-ImpairmentOfOilAndGasProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:ImpairmentOfOilAndGasProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-OtherAssetImpairmentCharges",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherAssetImpairmentCharges"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-DerivativeInstrumentsNotDesignatedAsHedgingInstrumentsGainLossNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DerivativeGainLossOnDerivativeNet"
+      },
+      "to": {
+        "@id": "rs-gaap:DerivativeInstrumentsNotDesignatedAsHedgingInstrumentsGainLossNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-GainLossOnDerivativeInstrumentsNetPretax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DerivativeGainLossOnDerivativeNet"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnDerivativeInstrumentsNetPretax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-UnrealizedGainLossOnDerivatives",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DerivativeGainLossOnDerivativeNet"
+      },
+      "to": {
+        "@id": "rs-gaap:UnrealizedGainLossOnDerivatives"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-DiscontinuedOperationTaxEffectOfDiscontinuedOperation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:DiscontinuedOperationTaxEffectOfDiscontinuedOperation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-IncomeLossFromEquityMethodInvestmentsNetOfDividendsOrDistributions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromEquityMethodInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromEquityMethodInvestmentsNetOfDividendsOrDistributions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-DeferredIncomeTaxExpenseBenefit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-InterestAndDividendIncomeOperating",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestAndDividendIncomeOperating"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-InterestIncomeOperating",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestIncomeOperating"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-InvestmentIncomeInterestAndDividend",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InvestmentIncomeInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:InvestmentIncomeInterestAndDividend"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-InvestmentIncomeNonoperating",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InvestmentIncomeInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:InvestmentIncomeNonoperating"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-CompensationExpenseExcludingCostOfGoodAndServiceSold",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LaborAndRelatedExpense"
+      },
+      "to": {
+        "@id": "rs-gaap:CompensationExpenseExcludingCostOfGoodAndServiceSold"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-EmployeeBenefitsAndShareBasedCompensation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LaborAndRelatedExpense"
+      },
+      "to": {
+        "@id": "rs-gaap:EmployeeBenefitsAndShareBasedCompensation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-IncomeLossAttributableToNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossAttributableToNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-NetIncomeLossAttributableToNonredeemableNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNonredeemableNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-RestructuringAndRelatedCostIncurredCost",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RestructuringCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:RestructuringAndRelatedCostIncurredCost"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-multistep"
+    },
+    {
+      "@id": "_:filer-anchor-is-multistep-RestructuringCosts",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RestructuringCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:RestructuringCosts"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -28823,6 +32287,58 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
     },
     {
+      "@id": "_:filer-anchor-cashflow-indirect-CostDepreciationAmortizationAndDepletion",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:CostDepreciationAmortizationAndDepletion"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-CostOfGoodsAndServicesSoldDepreciationAndAmortization",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:CostOfGoodsAndServicesSoldDepreciationAndAmortization"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
       "@id": "_:filer-anchor-cashflow-indirect-AllocatedShareBasedCompensationExpense",
       "@type": "rs:Association",
       "from": {
@@ -29129,6 +32645,461 @@
       },
       "to": {
         "@id": "rs-gaap:PaymentsForConstructionInProcess"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ImpairmentOfOilAndGasProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:ImpairmentOfOilAndGasProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-OtherAssetImpairmentCharges",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherAssetImpairmentCharges"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-DeferredOtherTaxExpenseBenefit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredOtherTaxExpenseBenefit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-DerivativeInstrumentsNotDesignatedAsHedgingInstrumentsGainLossNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DerivativeGainLossOnDerivativeNet"
+      },
+      "to": {
+        "@id": "rs-gaap:DerivativeInstrumentsNotDesignatedAsHedgingInstrumentsGainLossNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-GainLossOnDerivativeInstrumentsNetPretax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DerivativeGainLossOnDerivativeNet"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnDerivativeInstrumentsNetPretax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ForeignCurrencyTransactionGainBeforeTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ForeignCurrencyTransactionGainLossBeforeTax"
+      },
+      "to": {
+        "@id": "rs-gaap:ForeignCurrencyTransactionGainBeforeTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-GainsLossesOnSalesOfAssets",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainsLossesOnSalesOfAssets"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-GainLossOnSaleOfOilAndGasProperty",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfOilAndGasProperty"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-GainLossOnSaleOfProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-GainLossOnSaleOfStockInSubsidiaryOrEquityMethodInvestee",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainOrLossOnSaleOfStockInSubsidiary"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfStockInSubsidiaryOrEquityMethodInvestee"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ExtinguishmentOfDebtGainLossNetOfTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainsLossesOnExtinguishmentOfDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:ExtinguishmentOfDebtGainLossNetOfTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-GainLossOnRepurchaseOfDebtInstrument",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainsLossesOnExtinguishmentOfDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnRepurchaseOfDebtInstrument"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-IncreaseDecreaseInAccruedTaxesPayable",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccruedIncomeTaxesPayable"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccruedTaxesPayable"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-IncreaseDecreaseInDueFromRelatedPartiesCurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncreaseDecreaseInDueFromAffiliatesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInDueFromRelatedPartiesCurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-IncreaseDecreaseInDueToAffiliates",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncreaseDecreaseInDueToAffiliatesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInDueToAffiliates"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-IncreaseDecreaseInDueToOtherRelatedParties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncreaseDecreaseInDueToAffiliatesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInDueToOtherRelatedParties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-IncreaseDecreaseInDueToRelatedParties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncreaseDecreaseInDueToAffiliatesCurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInDueToRelatedParties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-PaymentsForRepurchaseOfConvertiblePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfConvertiblePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-PaymentsForRepurchaseOfRedeemablePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfRedeemablePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-DistributionMadeToLimitedPartnerCashDistributionsPaid",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsOfDividends"
+      },
+      "to": {
+        "@id": "rs-gaap:DistributionMadeToLimitedPartnerCashDistributionsPaid"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-CashAcquiredInExcessOfPaymentsToAcquireBusiness",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+      },
+      "to": {
+        "@id": "rs-gaap:CashAcquiredInExcessOfPaymentsToAcquireBusiness"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-PaymentsToAcquireBusinessTwoNetOfCashAcquired",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessTwoNetOfCashAcquired"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-PaymentsToAcquireEquitySecuritiesFvNi",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireEquitySecuritiesFvNi"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-OriginationOfNotesReceivableFromRelatedParties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireNotesReceivable"
+      },
+      "to": {
+        "@id": "rs-gaap:OriginationOfNotesReceivableFromRelatedParties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ProceedsFromIssuanceOfConvertiblePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfConvertiblePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ProceedsFromIssuanceOfRedeemablePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfRedeemablePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ProceedsFromSaleOfOilAndGasPropertyAndEquipment",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromSaleOfPropertyPlantAndEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfOilAndGasPropertyAndEquipment"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ProceedsFromOtherShortTermDebt",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromShortTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromOtherShortTermDebt"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-ProceedsFromShortTermDebtMaturingInMoreThanThreeMonths",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromShortTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromShortTermDebtMaturingInMoreThanThreeMonths"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-MaturitiesOfSeniorDebt",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RepaymentsOfLongTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:MaturitiesOfSeniorDebt"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-RepaymentsOfShortTermDebtMaturingInMoreThanThreeMonths",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RepaymentsOfShortTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:RepaymentsOfShortTermDebtMaturingInMoreThanThreeMonths"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-UnrealizedGainLossOnDerivativesAndCommodityContracts",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:UnrealizedGainLossOnDerivatives"
+      },
+      "to": {
+        "@id": "rs-gaap:UnrealizedGainLossOnDerivativesAndCommodityContracts"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-DebtAndEquitySecuritiesUnrealizedGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:UnrealizedGainLossOnInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:DebtAndEquitySecuritiesUnrealizedGainLoss"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-EquitySecuritiesFvNiUnrealizedGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:UnrealizedGainLossOnInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:EquitySecuritiesFvNiUnrealizedGainLoss"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-MarketableSecuritiesUnrealizedGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:UnrealizedGainLossOnInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:MarketableSecuritiesUnrealizedGainLoss"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -32052,6 +36023,71 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank"
     },
     {
+      "@id": "_:filer-anchor-bs-bank-AociLossCashFlowHedgeCumulativeGainLossAfterTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:AociLossCashFlowHedgeCumulativeGainLossAfterTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-bs-bank-DeferredTaxAssetsDeferredIncome",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredTaxAssetsDeferredIncome"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-bs-bank-NonredeemableNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:MinorityInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:NonredeemableNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-bs-bank-PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentNet"
+      },
+      "to": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-bs-bank-PropertyPlantAndEquipmentOtherNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentNet"
+      },
+      "to": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentOtherNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank"
+    },
+    {
       "@id": "_:filer-is-bank",
       "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank",
@@ -34931,6 +38967,71 @@
       },
       "to": {
         "@id": "rs-gaap:InterestExpenseDebtExcludingAmortization"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-DeferredIncomeTaxExpenseBenefit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-CompensationExpenseExcludingCostOfGoodAndServiceSold",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LaborAndRelatedExpense"
+      },
+      "to": {
+        "@id": "rs-gaap:CompensationExpenseExcludingCostOfGoodAndServiceSold"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-EmployeeBenefitsAndShareBasedCompensation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LaborAndRelatedExpense"
+      },
+      "to": {
+        "@id": "rs-gaap:EmployeeBenefitsAndShareBasedCompensation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-IncomeLossAttributableToNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossAttributableToNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-is-bank-NetIncomeLossAttributableToNonredeemableNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNonredeemableNoncontrollingInterest"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -38942,6 +43043,58 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
     },
     {
+      "@id": "_:filer-anchor-cashflow-bank-CostDepreciationAmortizationAndDepletion",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:CostDepreciationAmortizationAndDepletion"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-CostOfGoodsAndServicesSoldDepreciationAndAmortization",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:CostOfGoodsAndServicesSoldDepreciationAndAmortization"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
       "@id": "_:filer-anchor-cashflow-bank-AllocatedShareBasedCompensationExpense",
       "@type": "rs:Association",
       "from": {
@@ -39066,6 +43219,188 @@
       },
       "to": {
         "@id": "rs-gaap:PaymentsForConstructionInProcess"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-DeferredOtherTaxExpenseBenefit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredOtherTaxExpenseBenefit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-GainLossOnSaleOfOilAndGasProperty",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfOilAndGasProperty"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-GainLossOnSaleOfProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-ExtinguishmentOfDebtGainLossNetOfTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainsLossesOnExtinguishmentOfDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:ExtinguishmentOfDebtGainLossNetOfTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-GainLossOnRepurchaseOfDebtInstrument",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainsLossesOnExtinguishmentOfDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnRepurchaseOfDebtInstrument"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-PaymentsForRepurchaseOfConvertiblePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfConvertiblePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-PaymentsForRepurchaseOfRedeemablePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfRedeemablePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-DistributionMadeToLimitedPartnerCashDistributionsPaid",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsOfDividends"
+      },
+      "to": {
+        "@id": "rs-gaap:DistributionMadeToLimitedPartnerCashDistributionsPaid"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-CashAcquiredInExcessOfPaymentsToAcquireBusiness",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+      },
+      "to": {
+        "@id": "rs-gaap:CashAcquiredInExcessOfPaymentsToAcquireBusiness"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-PaymentsToAcquireBusinessTwoNetOfCashAcquired",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessTwoNetOfCashAcquired"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-ProceedsFromIssuanceOfConvertiblePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfConvertiblePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-ProceedsFromIssuanceOfRedeemablePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromIssuanceOfRedeemablePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-ProceedsFromSaleOfOilAndGasPropertyAndEquipment",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromSaleOfPropertyPlantAndEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfOilAndGasPropertyAndEquipment"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-MaturitiesOfSeniorDebt",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RepaymentsOfLongTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:MaturitiesOfSeniorDebt"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -41806,6 +46141,97 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
     },
     {
+      "@id": "_:filer-anchor-bs-insurer-OtherLoansPayableLongTerm",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LongTermDebtNoncurrent"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherLoansPayableLongTerm"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-bs-insurer-AociLossCashFlowHedgeCumulativeGainLossAfterTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:AociLossCashFlowHedgeCumulativeGainLossAfterTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-bs-insurer-DeferredTaxAssetsDeferredIncome",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredTaxAssetsDeferredIncome"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-bs-insurer-NonredeemableNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:MinorityInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:NonredeemableNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-bs-insurer-PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentNet"
+      },
+      "to": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentExcludingLessorAssetUnderOperatingLeaseAfterAccumulatedDepreciation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-bs-insurer-PropertyPlantAndEquipmentOtherNet",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentNet"
+      },
+      "to": {
+        "@id": "rs-gaap:PropertyPlantAndEquipmentOtherNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-bs-insurer-DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ShortTermInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
+    },
+    {
       "@id": "_:filer-is-insurer",
       "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
@@ -43801,6 +48227,71 @@
       },
       "to": {
         "@id": "rs-gaap:InterestExpenseDebtExcludingAmortization"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-is-insurer-IncomeLossFromEquityMethodInvestmentsNetOfDividendsOrDistributions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromEquityMethodInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromEquityMethodInvestmentsNetOfDividendsOrDistributions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-is-insurer-CompensationExpenseExcludingCostOfGoodAndServiceSold",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LaborAndRelatedExpense"
+      },
+      "to": {
+        "@id": "rs-gaap:CompensationExpenseExcludingCostOfGoodAndServiceSold"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-is-insurer-EmployeeBenefitsAndShareBasedCompensation",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:LaborAndRelatedExpense"
+      },
+      "to": {
+        "@id": "rs-gaap:EmployeeBenefitsAndShareBasedCompensation"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-is-insurer-IncomeLossAttributableToNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossAttributableToNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-is-insurer-NetIncomeLossAttributableToNonredeemableNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNonredeemableNoncontrollingInterest"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -47192,6 +51683,58 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
     },
     {
+      "@id": "_:filer-anchor-cashflow-insurer-CostDepreciationAmortizationAndDepletion",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:CostDepreciationAmortizationAndDepletion"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-CostOfGoodsAndServicesSoldDepreciationAndAmortization",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:CostOfGoodsAndServicesSoldDepreciationAndAmortization"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
       "@id": "_:filer-anchor-cashflow-insurer-AllocatedShareBasedCompensationExpense",
       "@type": "rs:Association",
       "from": {
@@ -47394,6 +51937,201 @@
       },
       "to": {
         "@id": "rs-gaap:PaymentsForConstructionInProcess"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-ImpairmentOfOilAndGasProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:ImpairmentOfOilAndGasProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-OtherAssetImpairmentCharges",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherAssetImpairmentCharges"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-DeferredOtherTaxExpenseBenefit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredOtherTaxExpenseBenefit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-GainLossOnSaleOfOilAndGasProperty",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfOilAndGasProperty"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-GainLossOnSaleOfProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnSaleOfPropertyPlantEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnSaleOfProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-ExtinguishmentOfDebtGainLossNetOfTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainsLossesOnExtinguishmentOfDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:ExtinguishmentOfDebtGainLossNetOfTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-GainLossOnRepurchaseOfDebtInstrument",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainsLossesOnExtinguishmentOfDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnRepurchaseOfDebtInstrument"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-IncreaseDecreaseInAccruedTaxesPayable",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccruedIncomeTaxesPayable"
+      },
+      "to": {
+        "@id": "rs-gaap:IncreaseDecreaseInAccruedTaxesPayable"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-DistributionMadeToLimitedPartnerCashDistributionsPaid",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsOfDividends"
+      },
+      "to": {
+        "@id": "rs-gaap:DistributionMadeToLimitedPartnerCashDistributionsPaid"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-CashAcquiredInExcessOfPaymentsToAcquireBusiness",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+      },
+      "to": {
+        "@id": "rs-gaap:CashAcquiredInExcessOfPaymentsToAcquireBusiness"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-PaymentsToAcquireBusinessTwoNetOfCashAcquired",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessesNetOfCashAcquired"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireBusinessTwoNetOfCashAcquired"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-ProceedsFromSaleOfOilAndGasPropertyAndEquipment",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromSaleOfPropertyPlantAndEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfOilAndGasPropertyAndEquipment"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-ProceedsFromOtherShortTermDebt",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromShortTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromOtherShortTermDebt"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-ProceedsFromShortTermDebtMaturingInMoreThanThreeMonths",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromShortTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromShortTermDebtMaturingInMoreThanThreeMonths"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-MaturitiesOfSeniorDebt",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RepaymentsOfLongTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:MaturitiesOfSeniorDebt"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -50230,6 +54968,58 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit"
     },
     {
+      "@id": "_:filer-anchor-bs-reit-AociLossCashFlowHedgeCumulativeGainLossAfterTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccumulatedOtherComprehensiveIncomeLossNetOfTax"
+      },
+      "to": {
+        "@id": "rs-gaap:AociLossCashFlowHedgeCumulativeGainLossAfterTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-bs-reit-DeferredTaxAssetsDeferredIncome",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxAssetsNet"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredTaxAssetsDeferredIncome"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-bs-reit-NonredeemableNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:MinorityInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:NonredeemableNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-bs-reit-DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ShortTermInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:DebtSecuritiesHeldToMaturityAmortizedCostAfterAllowanceForCreditLossCurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-reit"
+    },
+    {
       "@id": "_:filer-is-reit",
       "@type": "rs:Structure",
       "roleUri": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit",
@@ -52598,6 +57388,123 @@
       },
       "to": {
         "@id": "rs-gaap:DepreciationAmortizationAndAccretionNet"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-ImpairmentOfOilAndGasProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:ImpairmentOfOilAndGasProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-OtherAssetImpairmentCharges",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherAssetImpairmentCharges"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-IncomeLossFromEquityMethodInvestmentsNetOfDividendsOrDistributions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeLossFromEquityMethodInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromEquityMethodInvestmentsNetOfDividendsOrDistributions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-DeferredIncomeTaxExpenseBenefit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:IncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-InterestAndDividendIncomeOperating",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InterestIncomeExpenseNet"
+      },
+      "to": {
+        "@id": "rs-gaap:InterestAndDividendIncomeOperating"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-InvestmentIncomeInterestAndDividend",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InvestmentIncomeInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:InvestmentIncomeInterestAndDividend"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-InvestmentIncomeNonoperating",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:InvestmentIncomeInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:InvestmentIncomeNonoperating"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-reit"
+    },
+    {
+      "@id": "_:filer-anchor-is-reit-IncomeLossAttributableToNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossAttributableToNoncontrollingInterest"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
@@ -56650,6 +61557,58 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
     },
     {
+      "@id": "_:filer-anchor-cashflow-reit-CostDepreciationAmortizationAndDepletion",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:CostDepreciationAmortizationAndDepletion"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-CostOfGoodsAndServicesSoldDepreciationAndAmortization",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:CostOfGoodsAndServicesSoldDepreciationAndAmortization"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DepreciationDepletionAndAmortization"
+      },
+      "to": {
+        "@id": "rs-gaap:ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
       "@id": "_:filer-anchor-cashflow-reit-AllocatedShareBasedCompensationExpense",
       "@type": "rs:Association",
       "from": {
@@ -56878,6 +61837,227 @@
       },
       "to": {
         "@id": "rs-gaap:RepaymentsOfCommercialPaper"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-ImpairmentOfOilAndGasProperties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:ImpairmentOfOilAndGasProperties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-OtherAssetImpairmentCharges",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AssetImpairmentCharges"
+      },
+      "to": {
+        "@id": "rs-gaap:OtherAssetImpairmentCharges"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-DeferredOtherTaxExpenseBenefit",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:DeferredIncomeTaxExpenseBenefit"
+      },
+      "to": {
+        "@id": "rs-gaap:DeferredOtherTaxExpenseBenefit"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-GainsLossesOnSalesOfAssets",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainLossOnDispositionOfAssets1"
+      },
+      "to": {
+        "@id": "rs-gaap:GainsLossesOnSalesOfAssets"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-ExtinguishmentOfDebtGainLossNetOfTax",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainsLossesOnExtinguishmentOfDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:ExtinguishmentOfDebtGainLossNetOfTax"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-GainLossOnRepurchaseOfDebtInstrument",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:GainsLossesOnExtinguishmentOfDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:GainLossOnRepurchaseOfDebtInstrument"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-PaymentsForRepurchaseOfConvertiblePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfConvertiblePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-PaymentsForRepurchaseOfRedeemablePreferredStock",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfPreferredStockAndPreferenceStock"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsForRepurchaseOfRedeemablePreferredStock"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-DistributionMadeToLimitedPartnerCashDistributionsPaid",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsOfDividends"
+      },
+      "to": {
+        "@id": "rs-gaap:DistributionMadeToLimitedPartnerCashDistributionsPaid"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-PaymentsToAcquireEquitySecuritiesFvNi",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:PaymentsToAcquireEquitySecuritiesFvNi"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-OriginationOfNotesReceivableFromRelatedParties",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:PaymentsToAcquireNotesReceivable"
+      },
+      "to": {
+        "@id": "rs-gaap:OriginationOfNotesReceivableFromRelatedParties"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-ProceedsFromSaleOfOilAndGasPropertyAndEquipment",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProceedsFromSaleOfPropertyPlantAndEquipment"
+      },
+      "to": {
+        "@id": "rs-gaap:ProceedsFromSaleOfOilAndGasPropertyAndEquipment"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-MaturitiesOfSeniorDebt",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:RepaymentsOfLongTermDebt"
+      },
+      "to": {
+        "@id": "rs-gaap:MaturitiesOfSeniorDebt"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-UnrealizedGainLossOnDerivativesAndCommodityContracts",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:UnrealizedGainLossOnDerivatives"
+      },
+      "to": {
+        "@id": "rs-gaap:UnrealizedGainLossOnDerivativesAndCommodityContracts"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-DebtAndEquitySecuritiesUnrealizedGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:UnrealizedGainLossOnInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:DebtAndEquitySecuritiesUnrealizedGainLoss"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-EquitySecuritiesFvNiUnrealizedGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:UnrealizedGainLossOnInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:EquitySecuritiesFvNiUnrealizedGainLoss"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-MarketableSecuritiesUnrealizedGainLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:UnrealizedGainLossOnInvestments"
+      },
+      "to": {
+        "@id": "rs-gaap:MarketableSecuritiesUnrealizedGainLoss"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",

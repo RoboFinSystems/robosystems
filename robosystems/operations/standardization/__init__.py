@@ -6,6 +6,11 @@ questions is the caller's: the SEC enrichment asks a decision model over public
 filings, and an operator on a tenant graph asks the models registered there.
 """
 
+from robosystems.operations.standardization.leftover import (
+  Leftover,
+  leftovers,
+  settled,
+)
 from robosystems.operations.standardization.per_share import PerShare, per_share
 from robosystems.operations.standardization.questions import (
   QUESTION_VERSION,
@@ -39,6 +44,7 @@ __all__ = [
   "Answer",
   "Candidate",
   "Decision",
+  "Leftover",
   "PerShare",
   "PerShareLine",
   "ReportLine",
@@ -49,10 +55,12 @@ __all__ = [
   "build_state",
   "candidates",
   "face_lines",
+  "leftovers",
   "option_name",
   "per_share",
   "per_share_lines",
   "read_answers",
   "resolve",
+  "settled",
   "statement_of",
 ]

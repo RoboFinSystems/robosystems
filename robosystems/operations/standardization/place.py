@@ -12,13 +12,16 @@ No model is asked. In order:
 - any other line goes to the "other" row under the style total it belongs to:
   the total the filer adds it into, or the one the framework anchors it to.
 
+A line left on an other row can be moved by an answer handed in (``settled``),
+and only to a row under the same total, so no total changes by it.
+
 The report's totals find the style's by name, so what was placed is checked
 against what the filer reported (``rollup``).
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from robosystems.operations.standardization.styles import Style
@@ -29,6 +32,7 @@ TOTAL = "total"  # a total's own name
 COUNTED = "counted in its parent"  # under a line of the report that has a row
 PINNED = "pinned"  # anchored to the row, or a kind of it
 OTHER = "other"  # the other row under the total it belongs to
+ANSWERED = "answered"  # moved off that other row, to a row beside it, by an answer
 SUBTOTAL = "subtotal of the report"  # no row of its own; its parts are placed
 UNPLACED = "unplaced"
 
@@ -47,7 +51,7 @@ class Placement:
   @property
   def carries_value(self) -> bool:
     """Whether the line's value lands on its row."""
-    return self.row is not None and self.how in (NAME, PINNED, OTHER)
+    return self.row is not None and self.how in (NAME, PINNED, OTHER, ANSWERED)
 
 
 def totals_above(style: Style, statement: str) -> dict[str, dict[str, float]]:
@@ -68,8 +72,16 @@ def totals_above(style: Style, statement: str) -> dict[str, dict[str, float]]:
   return out
 
 
-def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
-  """Place the lines of one statement."""
+def place(
+  lines: Sequence[ReportLine],
+  style: Style,
+  settled: Mapping[str, str] | None = None,
+) -> dict[str, Placement]:
+  """Place the lines of one statement.
+
+  ``settled`` is line -> row for lines an answer has put on a row. It is read
+  only for a line code leaves on a total's other row, and only where the row
+  is a line of that same total; any other entry is ignored."""
   statements = {line.statement for line in lines}
   if len(statements) != 1:
     raise ValueError(f"one statement at a time, got {sorted(statements) or 'none'}")
@@ -252,6 +264,32 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     takes_remainder[total] = found
     return found
 
+  left_of = {row: total for (on, total), row in style.others.items() if on == statement}
+
+  def answered(name: str, row: str, under: str | None) -> str | None:
+    """The row an answer moves a line to, off the other row it was left on:
+    a row beneath the same total, and only where no total the filer states
+    would come to something else by it."""
+    to = (settled or {}).get(name)
+    if not to or name in beside or row not in left_of:
+      return None
+    if is_total(to) or to in left_of or to in style.outside.values():
+      return None
+    was, into = above[row], above.get(to, {})
+    if left_of[row] not in into or set(was) - set(into):
+      return None
+    # A total between the two rows that the filer states does not hold this
+    # line in the filer's own sums, or the line would not have been left
+    # above it.
+    if (set(into) - set(was)) & reported:
+      return None
+    # Where the filer's own total sits above both rows, the line's sign is
+    # carried from that total. Anywhere else the two rows have to add up the
+    # same way, or a row the style subtracts would turn the line over.
+    if under in reported and under in into and under in was:
+      return to
+    return to if all(into[total] == weight for total, weight in was.items()) else None
+
   has_parts = {line.calc_parent for line in lines if line.calc_parent in by_name}
   out: dict[str, Placement] = {}
   for line in lines:
@@ -299,5 +337,7 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
         # totals, where the style has one.
         row = style.outside.get(statement)
       how = OTHER if row else UNPLACED
+    if how == OTHER and row and (to := answered(line.name, row, under)):
+      row, how = to, ANSWERED
     out[line.name] = Placement(line.name, row, how, under, agrees)
   return out
