@@ -9,7 +9,7 @@ report a fund received.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date
 from itertools import combinations, product
 from math import prod
@@ -111,16 +111,22 @@ def _values(
   dict[str, float],
   dict[str, dict[str, dict[str, float]]],
   dict[str, dict[str, dict[str, float]]],
+  dict[str, tuple[float, ...]],
 ]:
   """The consolidated value of each concept for the period; for a concept
   with none, what the report states by member (concept -> axis -> member ->
-  value); and the same for a concept that has a consolidated value too.
+  value); the same for a concept that has a consolidated value too; and, for
+  a concept the report states more than once for the period with different
+  figures, the figures not taken.
   Instants at ``end``, durations from ``start`` to ``end``. With no
   ``start``, the span most of the statement's lines are stated for, the longer
   where two are as common (a quarterly report's year to date).
   """
   periods = {p.id: p for p in model.periods}
   found: dict[str, dict[date | None, Any]] = defaultdict(dict)
+  every: dict[str, dict[date | None, set[float]]] = defaultdict(
+    lambda: defaultdict(set)
+  )
   # concept -> span -> axis -> member -> the fact
   by_member: dict[str, dict[date | None, dict[str, dict[str, Any]]]] = {}
   for fact in model.facts:
@@ -144,6 +150,7 @@ def _values(
         if held is None or _precision(fact) > _precision(held):
           members[dim.member_qname] = fact
       continue
+    every[fact.concept_qname][span].add(float(fact.numeric_value))
     held = found[fact.concept_qname].get(span)
     if held is None or _precision(fact) > _precision(held):
       found[fact.concept_qname][span] = fact
@@ -153,10 +160,15 @@ def _values(
       most = max(spans.values())
       start = min(s for s, n in spans.items() if n == most)
   out: dict[str, float] = {}
+  also: dict[str, tuple[float, ...]] = {}
   for qname, by in found.items():
-    fact = by.get(start) if start in by else by.get(None)
+    span = start if start in by else None
+    fact = by.get(span)
     if fact is not None:
       out[qname] = float(fact.numeric_value)
+      others = sorted(every[qname][span] - {out[qname]})
+      if others:
+        also[qname] = tuple(others)
   stated_by_member: dict[str, dict[str, dict[str, float]]] = {}
   beside: dict[str, dict[str, dict[str, float]]] = {}
   for qname, by_span in by_member.items():
@@ -166,7 +178,7 @@ def _values(
         axis: {member: float(fact.numeric_value) for member, fact in members.items()}
         for axis, members in axes.items()
       }
-  return out, stated_by_member, beside
+  return out, stated_by_member, beside, also
 
 
 def _leaves(members: Mapping[str, float]) -> dict[str, float]:
@@ -196,6 +208,13 @@ def _leaves(members: Mapping[str, float]) -> dict[str, float]:
 # members (``axis=member``) it is summed from.
 _Reading = tuple[float, tuple[str, ...]]
 _MOST_READINGS = 4000
+
+
+# A line the reader adds beside the statement's own: its value and the members
+# it is summed from, the line it adds into and how, and the element it is
+# placed by (None for members of the total's own element: its remainder).
+_Added = tuple[float, tuple[str, ...], str, float, str | None]
+TWICE = "stated more than once for the period"
 
 
 # The most members of one axis whose every grouping is tried.
@@ -250,6 +269,8 @@ def _derive(
   calc_parent: Mapping[str, str],
   calc_weight: Mapping[str, float],
   beside: Mapping[str, Mapping[str, Mapping[str, float]]] | None = None,
+  also: Mapping[str, Sequence[float]] | None = None,
+  added: dict[str, _Added] | None = None,
 ) -> dict[str, _Reading]:
   """A value for each line the statement states only by member, where the
   report's own sums say which value it is.
@@ -269,6 +290,15 @@ def _derive(
   do make it whole, the plain figure is a copy of the line stated elsewhere
   at less precision (a note's rounded figure), and the line takes its members.
   Only where exactly one part can do that.
+
+  Three more things can make such a total whole, each tried the same way and
+  taken only where it is the one thing that does. ``also`` is the other
+  figures the report states for a line it states more than once for the
+  period: the line takes the one its total needs. A part's members can be a
+  second line on the same element (payables, and payables to an affiliate
+  under a member): that line is written to ``added``. And the total's own
+  element stated by member can be a part of it (revenue of one business
+  beside the other's lines), written to ``added`` too.
   """
   unit = rounding(list(plain.values()))
   parts: dict[str, list[str]] = defaultdict(list)
@@ -337,17 +367,52 @@ def _derive(
     # part: only a line's members as a whole are then taken for it, not any
     # one of them or any group that happens to come to the figure.
     every = all(q in values for q in below)
-    closes: dict[str, _Reading] = {}
+    stated_beside, twice = beside or {}, also or {}
+    # What would make the total whole: a line restated, or a line added.
+    restated: dict[str, _Reading] = {}
+    more: dict[str, _Added] = {}
     for qname in below:
-      if qname not in plain or qname not in (beside or {}):
+      if qname not in plain:
         continue
       weight = calc_weight.get(qname, 1.0)
-      for reading in _readings((beside or {})[qname], every)[: None if every else 1]:
-        if abs(left - weight * (reading[0] - plain[qname])) <= allowed:
-          closes[qname] = reading
+      for other in twice.get(qname, ()):
+        if abs(left - weight * (other - plain[qname])) <= allowed:
+          restated[qname] = (other, (f"{qname} ({TWICE})",))
           break
-    if len(closes) == 1:
-      out.update(closes)
+      if qname not in stated_beside:
+        continue
+      readings = _readings(stated_beside[qname], every)[: None if every else 1]
+      for reading in readings:
+        if abs(left - weight * (reading[0] - plain[qname])) <= allowed:
+          restated.setdefault(qname, reading)
+          break
+      for value, members in readings:
+        # The same line stated again is not a second one, and a line that
+        # its members restate needs no line beside it for the same amount.
+        if qname in restated or abs(value - plain[qname]) <= allowed:
+          break
+        if abs(left - weight * value) <= allowed:
+          more[f"{qname}[{'+'.join(members)}]"] = (
+            value,
+            members,
+            parent,
+            weight,
+            qname,
+          )
+          break
+    own = _readings(stated_beside.get(parent, {}), every)[: None if every else 1]
+    for value, members in own:
+      # A member that is the whole total (net income, in the column for
+      # retained earnings) is the total stated again, not a part of it.
+      if abs(value - plain[parent]) <= allowed:
+        continue
+      if abs(left - value) <= allowed:
+        more[f"{parent}[{'+'.join(members)}]"] = (value, members, parent, 1.0, None)
+        break
+    if len(restated) + len(more) == 1:
+      out.update(restated)
+      if added is not None:
+        added.update(more)
   return out
 
 
@@ -377,9 +442,10 @@ def _statement_lines(
   for arcs in children.values():
     arcs.sort(key=lambda a: a.order or 0.0)
   derived: dict[str, _Reading] = {}
+  added: dict[str, _Added] = {}
   if stated is None:
-    stated, by_member, beside = _values(model, listed, period_end, period_start)
-    derived = _derive(stated, by_member, calc_parent, calc_weight, beside)
+    stated, by_member, beside, also = _values(model, listed, period_end, period_start)
+    derived = _derive(stated, by_member, calc_parent, calc_weight, beside, also, added)
     stated = {**stated, **{qname: value for qname, (value, _) in derived.items()}}
   title = (network.definition or "").split(" - ", 2)[-1]
   lines: list[ReportLine] = []
@@ -416,6 +482,26 @@ def _statement_lines(
 
   for root in [q for q in children if q not in listed]:
     walk(root, None, None, frozenset())
+  for name, (value, members, parent, weight, element) in added.items():
+    at = next((i for i, line in enumerate(lines) if line.name == parent), None)
+    if at is None:
+      continue
+    lines.insert(
+      at,
+      ReportLine(
+        name=name,
+        label=name.rsplit(":", 1)[-1],
+        statement=statement,
+        value=value,
+        statement_name=title,
+        section=lines[at].section,
+        calc_parent=parent,
+        calc_weight=weight,
+        adjusted=DERIVED,
+        derived_from=members,
+        element=element,
+      ),
+    )
   return lines
 
 

@@ -55,6 +55,9 @@ class ReportLine:
   adjusted: str | None = None
   # For a derived line: the members (``axis=member``) its value is summed from.
   derived_from: tuple[str, ...] = ()
+  # The element a line is placed by, where its name is not one: a second line
+  # on an element the statement already has, stated by member.
+  element: str | None = None
 
 
 # How a mapping fix reads a line: as a row or total of the target, as not what
