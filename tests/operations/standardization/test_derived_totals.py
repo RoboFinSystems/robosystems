@@ -225,3 +225,93 @@ def test_the_scorecard_tells_a_derived_concept_from_a_stated_one(style):
   assert scored["Liabilities"][FROM_ROWS] == 1
   unsure = balance(line("acme:DeferredConsideration", 30.0, BOTH))
   assert score_concepts([unsure], style)["Liabilities"][WITHHELD] == 1
+
+
+def test_the_lines_in_doubt_are_named(style):
+  found = totals(balance(line("acme:DeferredConsideration", 30.0, BOTH)), style)
+  assert found["Liabilities"].in_doubt == ("acme:DeferredConsideration",)
+
+
+def test_a_loose_line_casts_no_doubt_on_a_total_that_is_whole_without_it(style):
+  # A figure the filer adds into nothing, beside an operating income whose
+  # own parts come to it: nothing in operating income is missing, so the
+  # figure is no part of revenue.
+  memo = line("acme:AdjustedEarningsMemo", 9.0, None, "income")
+  assert totals([*income(), memo], style)["Revenues"].how == DERIVED
+
+  # Where those parts do not come to it, the loose figure may be the one
+  # left out.
+  short = [
+    line(found.name, 95.0, found.calc_parent, "income")
+    if found.name == OPERATING
+    else found
+    for found in income()
+  ]
+  revenue = totals([*short, memo], style)["Revenues"]
+  assert (revenue.how, revenue.in_doubt) == (NOT_STATED, (memo.name,))
+
+
+def test_a_line_with_no_value_casts_no_doubt(style):
+  nothing = line("acme:LicenceAndOther", 0.0, OPERATING, "income")
+  assert totals(income(nothing), style)["Revenues"].how == DERIVED
+
+
+def test_a_gain_netted_among_the_costs_is_on_the_cost_side(style):
+  costs = "us-gaap:CostsAndExpenses"
+  lines = [
+    line(REVENUE, 500.0, OPERATING, "income"),
+    line("us-gaap:SellingGeneralAndAdministrativeExpense", 420.0, costs, "income"),
+    # Taken off the costs, so added to operating income, as revenue is: but
+    # it sits in the block the filer subtracts.
+    line("acme:GainOnLeaseTermination", 20.0, costs, "income", -1.0),
+    line(costs, 400.0, OPERATING, "income", -1.0),
+    line(OPERATING, 100.0, NET, "income"),
+    line("us-gaap:IncomeTaxExpenseBenefit", 20.0, NET, "income", -1.0),
+    line(NET, 80.0, None, "income"),
+  ]
+  revenue = totals(lines, style)["Revenues"]
+  assert (revenue.how, revenue.value) == (DERIVED, 500.0)
+
+
+def test_a_line_left_unlinked_beneath_a_total_given_as_one_figure_is_kept(style):
+  # Operating income stated with nothing under it, and revenue adding into
+  # nothing: the revenue is a part the filer did not link, not a figure
+  # stated twice.
+  lines = [
+    line(REVENUE, 500.0, None, "income"),
+    line(OPERATING, 100.0, NET, "income"),
+    line("us-gaap:IncomeTaxExpenseBenefit", 20.0, NET, "income", -1.0),
+    line(NET, 80.0, None, "income"),
+  ]
+  placed = place(lines, style)
+  assert placed[REVENUE].row == "rs-gaap:" + REVENUE.split(":")[1]
+  rolled = rollup(lines, placed, style)
+  assert rolled.totals["rs-gaap:Revenues"].value == 500.0
+  # The given figure is still what the totals above it count.
+  assert all(check.ok for check in rolled.checks)
+
+
+@pytest.mark.parametrize(
+  ("name", "row"),
+  [
+    ("GainLossOnDispositionOfAssets", "GainLossOnDispositionOfAssets1"),
+    ("OtherOperatingIncome", "OtherOperatingIncomeExpenseNet"),
+    (
+      "DisposalGroupNotDiscontinuedOperationGainLossOnDisposal",
+      "GainLossOnSaleOfBusiness",
+    ),
+    ("InterestRevenueExpenseNet", "InterestIncomeExpenseNet"),
+    (
+      "RevenueFromCollaborativeArrangementExcludingRevenueFromContractWithCustomer",
+      "RevenuesNotSeparatelyReported",
+    ),
+  ],
+)
+def test_standard_names_that_put_revenue_in_doubt_have_a_row(style, name, row):
+  assert style.row_for("us-gaap:" + name, "income") == ("rs-gaap:" + row, False)
+
+
+def test_net_interest_revenue_sits_with_a_banks_interest_not_its_other_income():
+  bank = read_style("BankFiler")
+  found = bank.row_for("us-gaap:InterestRevenueExpenseNet", "income")
+  assert found == ("rs-gaap:InterestIncomeExpenseNet", False)

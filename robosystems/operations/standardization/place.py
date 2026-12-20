@@ -324,6 +324,15 @@ def place(
     for name in parts
     if (row := own_row(name)) and is_total(row) and name not in beside
   }
+  # The style totals the filer states as one figure, with no parts under it.
+  given = {
+    row
+    for name in by_name
+    if name not in parts
+    and name not in beside
+    and (row := own_row(name))
+    and is_total(row)
+  }
   unit = rounding([line.value for line in lines])
   # The style totals some line in the filer's sums is a part of.
   supplied = {
@@ -350,8 +359,14 @@ def place(
     filer's own."""
     if line.calc_parent is not None or line.name in parts or not found:
       return False
-    without = summed.keys() & above.get(found[0], {}).keys()
+    higher = above.get(found[0], {})
+    without = summed.keys() & higher.keys()
     if not without or not all(foots(summed[row]) for row in without):
+      return False
+    # Beneath a total the filer states as one figure, with no parts: the line
+    # is a part the filer did not link, and that figure, not the line, is
+    # what the totals above it count.
+    if higher.keys() & given:
       return False
     # A total stated this way is still the only statement of it where nothing
     # the filer summed is a part of it: revenue as one figure above a tree

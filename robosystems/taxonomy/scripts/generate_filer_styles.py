@@ -126,6 +126,22 @@ _ANCHORS: dict[str, dict[str, tuple[str, ...]]] = {
     "DepreciationDepletionAndAmortization": (
       "DepreciationAmortizationAndAccretionNet",
     ),
+    # Gains and other income a filer nets among its costs or adds in beside
+    # revenue. Left unnamed, each one put a filer's revenue in doubt.
+    "GainLossOnDispositionOfAssets1": (
+      "GainLossOnDispositionOfAssets",
+      "GainLossOnSaleOfOilAndGasProperty",
+      "GainLossOnSaleOfProperties",
+      "GainLossOnSalesOfAssetsAndAssetImpairmentCharges",
+    ),
+    "GainLossOnSaleOfBusiness": (
+      "DisposalGroupNotDiscontinuedOperationGainLossOnDisposal",
+    ),
+    "OtherOperatingIncomeExpenseNet": ("OtherOperatingIncome", "InsuredEventGainLoss"),
+    "InterestIncomeExpenseNet": ("InterestRevenueExpenseNet",),
+    "RevenuesNotSeparatelyReported": (
+      "RevenueFromCollaborativeArrangementExcludingRevenueFromContractWithCustomer",
+    ),
   },
   "balance": {
     "AccountsReceivableNetCurrent": ("AccountsReceivableNet",),
