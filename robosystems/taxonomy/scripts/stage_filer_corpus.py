@@ -1,22 +1,26 @@
-"""Stage the face statements of one form and fiscal year from the public SEC
-graph's Parquet export into a DuckDB file.
+"""Stage the face statements of one form and fiscal year from the SEC graph's
+tables, as Parquet, into a DuckDB file.
 
-The export (``icebug-disk/`` on the ``robosystems/sec-xbrl-knowledge-graphs``
-dataset) is one Parquet file a node table and, for each relationship, a row
-pointer file and a target file in compressed-sparse-row form: a source node's
-targets are ``indices[indptr[i] : indptr[i + 1]]``, and a node's offset is its
-row number in its table. This reads only what the face statements need: each
-report's statement structures (every one the filing calls a statement; the
-reader decides from its title which is the income statement), their presentation and calculation arcs, the
-facts in them with their periods and single dimensions, and the labels of the
-elements on them.
+The tables are read in either of two layouts. The export (``icebug-disk/`` on
+the ``robosystems/sec-xbrl-knowledge-graphs`` dataset) is one Parquet file a
+node table and, for each relationship, a row pointer file and a target file in
+compressed-sparse-row form: a source node's targets are ``indices[indptr[i] :
+indptr[i + 1]]``, and a node's offset is its row number in its table. The
+process stage's own output is ``nodes/<Table>`` and ``relationships/<NAME>`` as
+Parquet, one file or a folder of part files, a relationship a row of ``from``
+and ``to`` identifiers. Either way this reads only what the face statements
+need: each report's statement structures (every one the filing calls a
+statement; the reader decides from its title which is the income statement),
+their presentation and calculation arcs, the facts in them with their periods
+and single dimensions, and the labels of the elements on them.
 
     uv run python -m robosystems.taxonomy.scripts.stage_filer_corpus \\
         data/downloads/huggingface/icebug-disk data/filer-corpus.duckdb \\
         [--form 10-Q] [--fiscal-year 2025]
 
 One form and one fiscal year a file. Each report keeps the form, fiscal year
-and fiscal period it names for itself, and the day it was filed.
+and fiscal period it names for itself, the day it was filed, and its own and
+its filer's identifiers in the graph; each fact keeps its identifier too.
 
 Its one reader is ``generate_filer_styles``.
 """
@@ -137,12 +141,13 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
       "rep",
       f"""SELECT r.off AS rep, r.accession_number, r.report_date, e.ticker, e.cik,
                  r.form, r.fiscal_year_focus AS fiscal_year,
-                 r.fiscal_period_focus AS fiscal_period, r.filing_date
-          FROM {node("Report", "accession_number, report_date, filing_date, form, fiscal_year_focus, fiscal_period_focus", f"form = '{form}' AND fiscal_year_focus = {fiscal_year}")} r
+                 r.fiscal_period_focus AS fiscal_period, r.filing_date,
+                 r.identifier AS report_id, e.identifier AS entity_id
+          FROM {node("Report", "identifier, accession_number, report_date, filing_date, form, fiscal_year_focus, fiscal_period_focus", f"form = '{form}' AND fiscal_year_focus = {fiscal_year}")} r
           JOIN (SELECT s.off AS ent, i.dst AS rep
                 FROM {many("ENTITY_HAS_REPORT", node("Entity", "cik"), "off")}) er
             ON er.rep = r.off
-          JOIN {node("Entity", "ticker, cik")} e ON e.off = er.ent""",
+          JOIN {node("Entity", "identifier, ticker, cik")} e ON e.off = er.ent""",
     ),
     (
       "sstruct",

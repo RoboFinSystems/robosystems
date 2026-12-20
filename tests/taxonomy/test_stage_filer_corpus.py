@@ -136,7 +136,7 @@ def _staged(source, out) -> dict[str, list[tuple]]:
   con = duckdb.connect(str(out), read_only=True)
   queries = {
     "rep": "SELECT accession_number, form, fiscal_year, fiscal_period, filing_date, "
-    "report_date, ticker, cik FROM rep",
+    "report_date, ticker, cik, report_id, entity_id FROM rep",
     "sstruct": "SELECT definition FROM sstruct",
     "arcs": "SELECT kind, order_value, weight, from_q, to_q FROM arcs",
     "els": "SELECT qname, is_abstract, item_type, period_type FROM els",
@@ -167,7 +167,18 @@ def test_both_layouts_stage_the_same_rows(layouts, tmp_path):
   from_processed = _staged(processed, tmp_path / "b.duckdb")
   assert from_export == from_processed
   assert from_export["rep"] == [
-    (ACCESSION, "10-Q", 2025, "Q3", "2025-11-04", "2025-09-30", "FCTN", "0000000001")
+    (
+      ACCESSION,
+      "10-Q",
+      2025,
+      "Q3",
+      "2025-11-04",
+      "2025-09-30",
+      "FCTN",
+      "0000000001",
+      "rep",
+      "ent",
+    )
   ]
   assert [row[0] for row in from_export["facts"]] == ["f-assets", "f-cash", "f-m"]
   assert from_export["fdims"] == [("f-m", "x:SiteAxis", "x:North")]
