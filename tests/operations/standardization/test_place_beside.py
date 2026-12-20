@@ -85,3 +85,25 @@ def test_income_from_continuing_operations_starts_the_operating_section(style):
 def test_accruals_with_no_split_have_a_row(style):
   found = style.row_for("us-gaap:AccruedLiabilitiesCurrentAndNoncurrent", "balance")
   assert found == ("rs-gaap:AccruedLiabilitiesAndOtherLiabilities", False)
+
+
+def test_a_second_line_on_an_element_is_placed_by_that_element(style):
+  second = ReportLine(
+    name="us-gaap:AccountsPayableCurrent[x:Axis=x:AffiliateMember]",
+    label="Accounts payable, affiliate",
+    statement="balance",
+    value=5.0,
+    calc_parent="us-gaap:LiabilitiesCurrent",
+    element="us-gaap:AccountsPayableCurrent",
+  )
+  lines = [
+    line("us-gaap:AccountsPayableCurrent", 40.0, "us-gaap:LiabilitiesCurrent"),
+    second,
+    line("us-gaap:LiabilitiesCurrent", 45.0, BOTH),
+    line("us-gaap:CommonStockValue", 5.0, EQUITY),
+    line(EQUITY, 5.0, BOTH),
+    line(BOTH, 50.0),
+  ]
+  placed = place(lines, style)
+  assert placed[second.name].row == "rs-gaap:AccountsPayableCurrent"
+  assert all(check.ok for check in rollup(lines, placed, style).checks)

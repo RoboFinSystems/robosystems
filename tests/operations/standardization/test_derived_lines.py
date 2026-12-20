@@ -198,3 +198,89 @@ def test_too_many_readings_to_try_falls_back_to_the_plain_ones():
     {},
   )
   assert {value for value, _ in out.values()} == {1_023_000.0}
+
+
+def test_a_line_stated_twice_takes_the_figure_its_total_needs():
+  out = _derive(
+    {TOTAL: 262_164.0, CASH: 60_100.0, PAYABLES: 200_000.0},
+    {},
+    {CASH: TOTAL, PAYABLES: TOTAL},
+    {},
+    also={PAYABLES: (202_064.0,)},
+  )
+  assert out[PAYABLES][0] == 202_064.0
+  assert "more than once" in out[PAYABLES][1][0]
+
+
+def test_a_second_figure_is_not_taken_where_the_total_is_whole():
+  out = _derive(
+    {TOTAL: 260_100.0, CASH: 60_100.0, PAYABLES: 200_000.0},
+    {},
+    {CASH: TOTAL, PAYABLES: TOTAL},
+    {},
+    also={PAYABLES: (202_064.0,)},
+  )
+  assert out == {}
+
+
+def add(plain, beside, parents=None):
+  added: dict = {}
+  out = _derive(
+    plain, {}, parents or {CASH: TOTAL, PAYABLES: TOTAL}, {}, beside, None, added
+  )
+  return out, added
+
+
+def test_a_parts_member_can_be_a_second_line_on_the_same_element():
+  # Payables of 30,200, and payables to an affiliate of 5,100 under a
+  # member: the total is short by the second.
+  out, added = add(
+    {TOTAL: 95_400.0, CASH: 60_100.0, PAYABLES: 30_200.0},
+    {PAYABLES: {PARTY: {"x:Affiliate": 5_100.0}}},
+  )
+  assert out == {}
+  name = f"{PAYABLES}[{PARTY}=x:Affiliate]"
+  assert added == {name: (5_100.0, (f"{PARTY}=x:Affiliate",), TOTAL, 1.0, PAYABLES)}
+
+
+def test_the_totals_own_element_by_member_can_be_a_part_of_it():
+  out, added = add(
+    {TOTAL: 95_400.0, CASH: 60_100.0, PAYABLES: 30_200.0},
+    {TOTAL: {PARTY: {"x:OtherBusiness": 5_100.0}}},
+  )
+  assert out == {}
+  assert list(added.values()) == [
+    (5_100.0, (f"{PARTY}=x:OtherBusiness",), TOTAL, 1.0, None)
+  ]
+
+
+def test_a_member_that_is_the_whole_total_is_not_a_part_of_it():
+  # Net income again, in the column for retained earnings.
+  out, added = add(
+    {TOTAL: 95_400.0},
+    {TOTAL: {PARTY: {"x:RetainedEarnings": 95_400.0}}},
+    parents={CASH: TOTAL},
+  )
+  assert (out, added) == ({}, {})
+
+
+def test_members_that_restate_a_line_add_no_second_line_for_the_same_amount():
+  # A rounded 76,600 beside members of 76,599 and 10,487: the members are
+  # the line, and the smaller one is not also a line of its own.
+  out, added = add(
+    {TOTAL: 147_186.0, CASH: 60_100.0, PAYABLES: 76_600.0},
+    {PAYABLES: {PARTY: {"x:Franchise": 76_599.0, "x:Other": 10_487.0}}},
+  )
+  assert out[PAYABLES][0] == 87_086.0
+  assert added == {}
+
+
+def test_two_things_that_could_make_a_total_whole_change_nothing():
+  out, added = add(
+    {TOTAL: 95_400.0, CASH: 60_100.0, PAYABLES: 30_200.0},
+    {
+      PAYABLES: {PARTY: {"x:Affiliate": 5_100.0}},
+      CASH: {PARTY: {"x:Restricted": 5_100.0}},
+    },
+  )
+  assert (out, added) == ({}, {})

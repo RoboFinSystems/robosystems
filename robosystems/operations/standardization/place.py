@@ -103,7 +103,9 @@ def place(
   statement = statements.pop()
   above = totals_above(style, statement)
   by_name = {line.name: line for line in lines}
-  named = {line.name: style.row_for(line.name, statement) for line in lines}
+  named = {
+    line.name: style.row_for(line.element or line.name, statement) for line in lines
+  }
   fixed: dict[str, Override] = {}
   for fix in overrides:
     if fix.line not in by_name:
