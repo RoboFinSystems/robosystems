@@ -1,0 +1,316 @@
+"""Mapping fixes and adjustments: how a statement is read with them, how the
+totals judge them, and how a batch of them is kept."""
+
+from datetime import UTC, datetime
+
+import pytest
+
+from robosystems.operations.standardization import ReportLine
+from robosystems.operations.standardization.layers import (
+  AdjustmentRecord,
+  Fixes,
+  OverrideRecord,
+  read_fixes,
+  write_batch,
+)
+from robosystems.operations.standardization.overrides import adjusted, judge, statuses
+from robosystems.operations.standardization.place import place
+from robosystems.operations.standardization.rollup import FAILS, HOLDS, rollup
+from robosystems.operations.standardization.styles import load_style
+from robosystems.operations.standardization.types import Adjustment, Override
+from robosystems.taxonomy.scripts.propose_single_fixes import propose
+
+pytestmark = pytest.mark.unit
+
+NET = "us-gaap:NetIncomeLoss"
+PROFIT = "us-gaap:ProfitLoss"
+WITH_NCI = (
+  "us-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableTo"
+  "NoncontrollingInterest"
+)
+PRETAX = (
+  "us-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItems"
+  "NoncontrollingInterest"
+)
+DISCONTINUED = "us-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax"
+CONTINUING_TO_PARENT = "us-gaap:IncomeLossFromContinuingOperations"
+DISCONTINUED_TO_PARENT = (
+  "us-gaap:IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity"
+)
+CURRENT = "us-gaap:AssetsCurrent"
+
+
+def line(
+  name: str,
+  value: float,
+  parent: str | None = None,
+  statement: str = "income",
+  weight: float = 1.0,
+) -> ReportLine:
+  return ReportLine(
+    name=name,
+    label=name,
+    statement=statement,
+    value=value,
+    calc_parent=parent,
+    calc_weight=weight,
+  )
+
+
+def income(minority: float = 14.1) -> list[ReportLine]:
+  """Net income summed from its parts, then two of them stated again as the
+  parent's share, adding into nothing."""
+  return [
+    line(PRETAX, 150.4, WITH_NCI),
+    line("us-gaap:IncomeTaxExpenseBenefit", 30.5, WITH_NCI, weight=-1.0),
+    line(WITH_NCI, 119.9, PROFIT),
+    line(DISCONTINUED, -21.2, PROFIT),
+    line(PROFIT, 98.7, NET),
+    line(
+      "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest",
+      minority,
+      NET,
+      weight=-1.0,
+    ),
+    line(NET, 84.6),
+    line(CONTINUING_TO_PARENT, 105.8),
+    line(DISCONTINUED_TO_PARENT, -21.2),
+  ]
+
+
+def current_assets(inventory: float = 10.3) -> list[ReportLine]:
+  return [
+    line(CURRENT, 30.7, statement="balance"),
+    line("us-gaap:InventoryNet", inventory, CURRENT, "balance"),
+    line("us-gaap:PrepaidExpenseCurrent", 20.4, CURRENT, "balance"),
+  ]
+
+
+@pytest.fixture(scope="module")
+def style():
+  return load_style("CorporateFiler")
+
+
+class TestAFigureStatedAgainOutsideTheSums:
+  def test_it_carries_nothing_and_stands_for_no_total(self, style):
+    lines = income()
+    out = place(lines, style)
+    assert out[CONTINUING_TO_PARENT].how == "outside the sums"
+    assert out[DISCONTINUED_TO_PARENT].how == "outside the sums"
+    assert not out[CONTINUING_TO_PARENT].carries_value
+    checks = {c.total: c.status for c in rollup(lines, out, style).checks}
+    assert checks["rs-gaap:NetIncomeLoss"] == HOLDS
+
+  def test_it_is_kept_where_the_filers_own_sum_is_not_whole(self, style):
+    # The parts no longer come to the total: a line with no link may be the
+    # part that was left out, so it is not set aside.
+    out = place(income(minority=4.1), style)
+    assert out[DISCONTINUED_TO_PARENT].how != "outside the sums"
+
+  def test_a_total_nothing_else_supplies_is_still_the_total(self, style):
+    operating = "us-gaap:OperatingIncomeLoss"
+    lines = [
+      line("us-gaap:Revenues", 100.6),
+      line(operating, -40.3),
+      line(
+        "us-gaap:SellingGeneralAndAdministrativeExpense", 40.3, operating, weight=-1.0
+      ),
+    ]
+    out = place(lines, style)
+    assert (out["us-gaap:Revenues"].row, out["us-gaap:Revenues"].how) == (
+      "rs-gaap:Revenues",
+      "total",
+    )
+
+
+class TestMappingFixes:
+  def test_a_line_read_as_carrying_nothing_goes_nowhere(self, style):
+    lines = current_assets()
+    out = place(lines, style, overrides=[Override("us-gaap:InventoryNet", "no value")])
+    inventory = out["us-gaap:InventoryNet"]
+    assert (inventory.row, inventory.how, inventory.overridden) == (
+      None,
+      "set aside",
+      True,
+    )
+
+  def test_a_line_read_as_a_row_is_placed_as_if_it_carried_the_name(self, style):
+    lines = [*current_assets(), line("exf:Depots", 5.5, CURRENT, "balance")]
+    out = place(
+      lines, style, overrides=[Override("exf:Depots", "is", "rs-gaap:InventoryNet")]
+    )
+    assert (out["exf:Depots"].row, out["exf:Depots"].how) == (
+      "rs-gaap:InventoryNet",
+      "name",
+    )
+
+  def test_a_line_read_as_not_what_its_name_says_is_placed_without_it(self, style):
+    lines = current_assets()
+    out = place(lines, style, overrides=[Override("us-gaap:InventoryNet", "is not")])
+    assert (out["us-gaap:InventoryNet"].row, out["us-gaap:InventoryNet"].how) == (
+      "rs-gaap:OtherAssetsCurrent",
+      "other",
+    )
+
+  def test_a_fix_the_statement_cannot_take_is_ignored(self, style):
+    lines = current_assets()
+    plain = place(lines, style)
+    fixes = [
+      Override("exf:NoSuchLine", "no value"),
+      Override("us-gaap:InventoryNet", "is", "rs-gaap:NoSuchRow"),
+    ]
+    assert place(lines, style, overrides=fixes) == plain
+
+
+class TestAdjustments:
+  def test_a_restated_line_replaces_the_filed_one_and_says_so(self):
+    lines = current_assets(inventory=-10.3)
+    out = adjusted(lines, [Adjustment("sign", "us-gaap:InventoryNet", factor=-1.0)])
+    assert [(ln.value, ln.adjusted) for ln in out] == [
+      (30.7, None),
+      (10.3, "sign"),
+      (20.4, None),
+    ]
+    assert lines[1].value == -10.3  # what was filed is untouched
+
+  def test_an_added_line_adds_into_the_line_it_names(self):
+    out = adjusted(
+      current_assets(inventory=4.1),
+      [Adjustment("missing part", "added:Missing", amount=6.2, parent=CURRENT)],
+    )
+    added = next(ln for ln in out if ln.name == "added:Missing")
+    assert (added.value, added.calc_parent, added.adjusted, added.statement) == (
+      6.2,
+      CURRENT,
+      "missing part",
+      "balance",
+    )
+
+  def test_an_adjustment_the_statement_cannot_take_is_left_out(self):
+    lines = current_assets()
+    out = adjusted(
+      lines,
+      [
+        Adjustment("sign", "exf:NoSuchLine", factor=-1.0),
+        Adjustment("missing part", "added:X", amount=1.0, parent="exf:NoSuchLine"),
+        Adjustment("missing part", CURRENT, amount=1.0, parent=CURRENT),
+      ],
+    )
+    assert out == lines
+
+
+class TestTheTotalsJudge:
+  def test_a_sign_that_makes_the_total_hold_is_accepted(self, style):
+    lines = current_assets(inventory=-10.3)
+    assert statuses(lines, style) == {"rs-gaap:AssetsCurrent": FAILS}
+    verdict = judge(
+      lines,
+      style,
+      adjustments=[Adjustment("sign", "us-gaap:InventoryNet", factor=-1.0)],
+    )
+    assert verdict.fixed == ("rs-gaap:AssetsCurrent",) and verdict.clean
+
+  def test_a_fix_that_fixes_nothing_is_not_accepted(self, style):
+    verdict = judge(
+      current_assets(), style, overrides=[Override("us-gaap:InventoryNet", "is not")]
+    )
+    assert not verdict.fixed and not verdict.accepted
+
+  def test_a_fix_that_breaks_a_total_that_held_is_not_accepted(self, style):
+    verdict = judge(
+      current_assets(), style, overrides=[Override("us-gaap:InventoryNet", "no value")]
+    )
+    assert verdict.broken == ("rs-gaap:AssetsCurrent",) and not verdict.accepted
+
+  def test_reading_a_failing_total_as_no_total_does_not_fix_it(self, style):
+    lines = current_assets(inventory=-10.3)
+    verdict = judge(lines, style, overrides=[Override(CURRENT, "no value")])
+    assert verdict.dropped == ("rs-gaap:AssetsCurrent",) and not verdict.accepted
+
+  def test_a_fix_is_judged_on_top_of_the_ones_already_kept(self, style):
+    lines = current_assets(inventory=-10.3)
+    kept = Adjustment("sign", "us-gaap:InventoryNet", factor=-1.0)
+    more = Override("us-gaap:PrepaidExpenseCurrent", "is not")
+    verdict = judge(lines, style, overrides=[more], standing=((), (kept,)))
+    # The total already holds with what was kept, so there is nothing to fix.
+    assert not verdict.fixed and not verdict.failing and not verdict.accepted
+
+
+class TestTheSingleMoveSearch:
+  def test_the_one_move_that_makes_the_statement_add_up_is_proposed(self, style):
+    accepted, rejected = propose(current_assets(inventory=-10.3), style)
+    assert accepted == [Adjustment("sign", "us-gaap:InventoryNet", factor=-1.0)]
+    assert rejected == []
+
+  def test_a_statement_that_adds_up_gets_no_proposal(self, style):
+    assert propose(current_assets(), style) == ([], [])
+
+  def test_two_moves_that_both_work_are_both_left_for_a_reader(self, style):
+    # Either line could be the one stated twice: dropping each makes it foot.
+    lines = [
+      line(CURRENT, 10.3, statement="balance"),
+      line("us-gaap:InventoryNet", 10.3, CURRENT, "balance"),
+      line("us-gaap:PrepaidExpenseCurrent", 10.3, CURRENT, "balance"),
+    ]
+    accepted, rejected = propose(lines, style)
+    assert accepted == [] and len(rejected) == 2
+
+
+class TestBatches:
+  def records(self, move: Override, accepted: bool = True) -> list[OverrideRecord]:
+    return [
+      OverrideRecord("0001-26-000001", "balance", move, "rule:test", accepted=accepted)
+    ]
+
+  def test_a_batch_is_read_back_as_the_fixes_for_each_statement(self, tmp_path):
+    fix = Override("us-gaap:InventoryNet", "is", "rs-gaap:InventoryNet")
+    sign = Adjustment("sign", "us-gaap:InventoryNet", factor=-1.0)
+    written = write_batch(
+      tmp_path,
+      "first",
+      "CorporateFiler",
+      self.records(fix),
+      [AdjustmentRecord("0001-26-000001", "balance", sign, "rule:test")],
+    )
+    assert [path.name for path in written] == ["first.parquet", "first.parquet"]
+    assert read_fixes(tmp_path, "CorporateFiler") == {
+      ("0001-26-000001", "balance"): Fixes((fix,), (sign,))
+    }
+    assert read_fixes(tmp_path, "BankFiler") == {}
+
+  def test_the_later_batch_wins_and_a_rejected_row_is_never_applied(self, tmp_path):
+    early = datetime(2026, 1, 1, tzinfo=UTC)
+    late = datetime(2026, 1, 2, tzinfo=UTC)
+    name = "us-gaap:InventoryNet"
+    write_batch(
+      tmp_path,
+      "a",
+      "CorporateFiler",
+      self.records(Override(name, "no value")),
+      written_at=early,
+    )
+    write_batch(
+      tmp_path,
+      "b",
+      "CorporateFiler",
+      self.records(Override(name, "is not")),
+      written_at=late,
+    )
+    write_batch(
+      tmp_path,
+      "c",
+      "CorporateFiler",
+      self.records(Override(name, "no value"), accepted=False),
+      written_at=datetime(2026, 1, 3, tzinfo=UTC),
+    )
+    fixes = read_fixes(tmp_path, "CorporateFiler")[("0001-26-000001", "balance")]
+    assert fixes.overrides == (Override(name, "is not"),)
+
+  def test_a_batch_is_never_written_over(self, tmp_path):
+    records = self.records(Override("us-gaap:InventoryNet", "no value"))
+    write_batch(tmp_path, "a", "CorporateFiler", records)
+    with pytest.raises(FileExistsError):
+      write_batch(tmp_path, "a", "CorporateFiler", records)
+
+  def test_a_folder_with_no_batches_reads_as_no_fixes(self, tmp_path):
+    assert read_fixes(tmp_path, "CorporateFiler") == {}

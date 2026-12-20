@@ -28,6 +28,44 @@ class ReportLine:
   calc_parent: str | None = None  # the line this one adds into, in the report
   calc_weight: float = 1.0  # how it adds into that line: 1 or -1
   is_subtotal: bool = False
+  # The type of the adjustment that restated or added this line; None for a
+  # line as the report states it.
+  adjusted: str | None = None
+
+
+# How a mapping fix reads a line: as a row or total of the target, as not what
+# its name says, or as carrying nothing.
+Move = Literal["is", "is not", "no value"]
+
+
+@dataclass(frozen=True)
+class Override:
+  """A mapping fix for one line of one statement: how the line is read, in
+  place of what code would make of it. It never changes a value."""
+
+  line: str
+  move: Move
+  row: str | None = None  # for "is": the row or total of the target
+
+
+# What an adjustment says was wrong with the report itself.
+AdjustmentType = Literal["sign", "scale", "missing part", "does not foot"]
+
+
+@dataclass(frozen=True)
+class Adjustment:
+  """A change to what a report states, for a report that is wrong as filed.
+
+  It restates one line (``factor``: -1 for a sign, a power of ten for a
+  scale) or adds a line the report left out (``amount``, adding into
+  ``parent``). The filed line is never changed: the adjusted lines are a
+  second reading, each one marked with the adjustment that made it."""
+
+  type: AdjustmentType
+  line: str  # the line restated, or the name the added line takes
+  factor: float | None = None
+  amount: float | None = None
+  parent: str | None = None  # an added line: the line of the report it adds into
 
 
 @dataclass(frozen=True)
