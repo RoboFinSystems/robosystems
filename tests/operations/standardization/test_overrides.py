@@ -16,6 +16,7 @@ from robosystems.operations.standardization.layers import (
 )
 from robosystems.operations.standardization.overrides import (
   adjusted,
+  carried,
   judge,
   sound,
   statuses,
@@ -24,7 +25,7 @@ from robosystems.operations.standardization.place import place
 from robosystems.operations.standardization.rollup import FAILS, HOLDS, rollup
 from robosystems.operations.standardization.styles import load_style
 from robosystems.operations.standardization.types import Adjustment, Override
-from robosystems.taxonomy.scripts.propose_single_fixes import propose
+from robosystems.taxonomy.scripts.propose_single_fixes import candidates, propose
 
 pytestmark = pytest.mark.unit
 
@@ -465,3 +466,64 @@ def test_fixes_are_sound_while_the_totals_still_take_them():
   # Not where the statement holds and the fix would break it.
   wrong = dataclasses.replace(fix, amount=4.1)
   assert not sound(income(), style, adjustments=[wrong])
+
+
+MINORITY = "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+
+
+def turned_round(lines: list[ReportLine]) -> list[ReportLine]:
+  """The minority share added where the filer's own figures take it off."""
+  return [
+    dataclasses.replace(found, calc_weight=1.0) if found.name == MINORITY else found
+    for found in lines
+  ]
+
+
+def test_a_fix_is_carried_to_another_period_where_its_totals_take_it():
+  style = load_style("CorporateFiler")
+  fix = Adjustment("weight", MINORITY, factor=-1.0)
+  # The same mistake a year earlier, with other figures.
+  earlier = turned_round(income())
+  assert carried(earlier, style, adjustments=[fix]) == ([], [fix])
+
+
+def test_a_fix_is_not_carried_where_the_statement_has_no_need_of_it():
+  style = load_style("CorporateFiler")
+  fix = Adjustment("weight", MINORITY, factor=-1.0)
+  # A year in which the filer had it right: the fix would break the total.
+  assert carried(income(), style, adjustments=[fix]) == ([], [])
+
+
+def test_a_fix_that_carries_an_amount_is_never_carried():
+  style = load_style("CorporateFiler")
+  fix = Adjustment("restated", MINORITY, amount=14.1, sources=(f"{MINORITY}[a=b]",))
+  assert carried(income(minority=4.1), style, adjustments=[fix]) == ([], [])
+
+
+def test_a_fix_for_a_line_the_statement_lacks_is_not_carried():
+  style = load_style("CorporateFiler")
+  fix = Adjustment("weight", "acme:NoSuchLine", factor=-1.0)
+  assert carried(turned_round(income()), style, adjustments=[fix]) == ([], [])
+
+
+def test_of_several_fixes_the_ones_that_apply_are_carried():
+  style = load_style("CorporateFiler")
+  needed = Adjustment("weight", MINORITY, factor=-1.0)
+  # Right for the year it was found in, wrong for this one.
+  harmful = Adjustment("sign", "us-gaap:IncomeTaxExpenseBenefit", factor=-1.0)
+  kept = carried(turned_round(income()), style, adjustments=[needed, harmful])
+  assert kept == ([], [needed])
+
+
+def test_the_search_tries_a_weight_where_a_lines_value_is_stated_elsewhere():
+  lines = turned_round(income())
+  kinds = lambda moves: {  # noqa: E731
+    fix.type for fix in moves if isinstance(fix, Adjustment) and fix.line == MINORITY
+  }
+  # With nothing else to go by, the line's sign is what can be flipped.
+  assert kinds(candidates(lines)) == {"sign"}
+  # Stated with the same value on another statement, its value is right,
+  # so how it adds in is tried too.
+  assert kinds(candidates(lines, {MINORITY: 14.1})) == {"sign", "weight"}
+  # A different value elsewhere says nothing.
+  assert kinds(candidates(lines, {MINORITY: 9.0})) == {"sign"}

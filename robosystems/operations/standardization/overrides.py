@@ -20,7 +20,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from robosystems.operations.standardization.place import TOTAL, place
-from robosystems.operations.standardization.rollup import FAILS, rollup
+from robosystems.operations.standardization.rollup import FAILS, NOT_STATED, rollup
 from robosystems.operations.standardization.styles import Style
 from robosystems.operations.standardization.types import (
   DERIVED,
@@ -205,3 +205,60 @@ def sound(
   amount twice.)"""
   verdict = judge(lines, style, overrides, adjustments)
   return not verdict.broken and not verdict.dropped
+
+
+def _valued(
+  lines: Sequence[ReportLine],
+  style: Style,
+  overrides: Iterable[Override],
+  adjustments: Iterable[Adjustment],
+) -> int:
+  """How many of the style's totals have a value in the statement so read."""
+  read = adjusted(lines, adjustments)
+  totals = rollup(read, place(read, style, overrides=overrides), style).totals
+  return sum(1 for total in totals.values() if total.how != NOT_STATED)
+
+
+def carried(
+  lines: Sequence[ReportLine],
+  style: Style,
+  overrides: Iterable[Override] = (),
+  adjustments: Iterable[Adjustment] = (),
+) -> tuple[list[Override], list[Adjustment]]:
+  """The fixes accepted for one statement that hold for another statement of
+  the same filer: its report for another period.
+
+  A filer names its lines the same way year after year, and makes the same
+  mistakes, so a fix found once is the first thing to try the next time. It
+  is still only a proposal: a fix is carried where the statement has the line
+  it names and this statement's own totals take it (a failing total holds, or
+  a total that had no value has one, and nothing that held fails). A fix that
+  carries an amount is never carried: an amount belongs to its report.
+
+  Tried together first, the way they were accepted; then one at a time, for a
+  statement where only some of them apply."""
+  names = {line.name for line in lines}
+  moves = [fix for fix in overrides if fix.line in names]
+  changes = [
+    fix
+    for fix in adjustments
+    if fix.line in names and fix.amount is None and fix.factor is not None
+  ]
+
+  def worth(some: list[Override], more: list[Adjustment]) -> bool:
+    verdict = judge(lines, style, some, more)
+    if verdict.broken or verdict.dropped:
+      return False
+    return bool(verdict.fixed) or _valued(lines, style, some, more) > _valued(
+      lines, style, (), ()
+    )
+
+  if not moves and not changes:
+    return [], []
+  if worth(moves, changes):
+    return moves, changes
+  kept_moves = [fix for fix in moves if worth([fix], [])]
+  kept_changes = [fix for fix in changes if worth([], [fix])]
+  if (kept_moves or kept_changes) and sound(lines, style, kept_moves, kept_changes):
+    return kept_moves, kept_changes
+  return [], []
