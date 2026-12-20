@@ -243,6 +243,9 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
             outside[statement] = arc.to_qname
           else:
             others[(statement, arc.from_qname)] = arc.to_qname
+        elif arc.role == role and (arc.arcrole or "").endswith("/placement-breakdown"):
+          # The style's own anchor for a name: nearer than the framework's.
+          anchors[(statement, arc.to_qname)] = arc.from_qname
     labels: list[str] = []
     for qname in stated:
       label, definition = _texts(elements[qname])

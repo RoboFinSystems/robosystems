@@ -121,16 +121,35 @@ class TestFilerPackageNames:
     }
     assert ends <= library | declared
 
-  def test_every_concept_it_declares_is_a_row_or_a_heading_of_a_style(self):
+  def test_every_concept_it_declares_is_a_row_a_heading_or_anchored_to_a_row(self):
     graph = self._graph("rs-gaap-filer-styles")
     declared = {n["@id"] for n in graph if n.get("@type") == "rs:Element"}
-    used = {
+    rows = {
       n[end]["@id"]
       for n in graph
       if n.get("associationType") == "presentation"
       for end in ("from", "to")
     }
-    assert declared <= used
+    anchors = [
+      n for n in graph if str(n.get("arcrole", "")).endswith("/placement-breakdown")
+    ]
+    assert anchors and all(n["from"]["@id"] in rows for n in anchors)
+    assert declared <= rows | {n["to"]["@id"] for n in anchors}
+
+  def test_a_name_a_style_anchors_lands_on_the_row_not_in_what_is_left(self):
+    style = load_style("CorporateFiler")
+    assert style.row_for("us-gaap:LongTermDebt", "balance") == (
+      "rs-gaap:LongTermDebtNoncurrent",
+      False,
+    )
+    assert style.row_for("us-gaap:AmortizationOfIntangibleAssets", "income") == (
+      "rs-gaap:DepreciationAndAmortization",
+      False,
+    )
+    assert style.row_for("us-gaap:RepaymentsOfBankDebt", "cashflow") == (
+      "rs-gaap:RepaymentsOfDebt",
+      False,
+    )
 
 
 class TestReviewFindings:
