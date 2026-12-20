@@ -9,7 +9,7 @@ report a fund received.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import date
 from itertools import combinations, product
 from math import prod
@@ -559,19 +559,10 @@ def _statement_lines(
   return lines
 
 
-def face_lines(
-  model: Any,
-  period_end: date,
-  period_start: date | None = None,
-  values: Mapping[str, float] | None = None,
-) -> list[ReportLine]:
-  """Every line on the face of the income statement, the balance sheet and the
-  cash flow statement with a value for the period, in presentation order.
-
-  ``values`` replaces the report's own facts, for a caller that has already
-  chosen them. Where a report has no income statement of its own, its statement
-  of comprehensive income is read as one.
-  """
+def _faces(model: Any) -> dict[str, Any]:
+  """statement -> the presentation network read as it. Where a report has no
+  income statement of its own, its statement of comprehensive income is read
+  as one."""
   taken: dict[str, Any] = {}
   for network in sorted(model.networks, key=lambda n: n.definition or ""):
     if network.kind != "presentation":
@@ -581,13 +572,73 @@ def face_lines(
       taken.setdefault(statement, network)
   if "income" not in taken and "comprehensive" in taken:
     taken["income"] = taken["comprehensive"]
+  return taken
+
+
+def face_lines(
+  model: Any,
+  period_end: date,
+  period_start: date | None = None,
+  values: Mapping[str, float] | None = None,
+  statements: Collection[str] | None = None,
+) -> list[ReportLine]:
+  """Every line on the face of the income statement, the balance sheet and the
+  cash flow statement with a value for the period, in presentation order.
+
+  ``values`` replaces the report's own facts, for a caller that has already
+  chosen them. ``statements`` reads only those named.
+  """
+  taken = _faces(model)
   lines: list[ReportLine] = []
   for statement in ("income", "balance", "cashflow"):
-    if statement in taken:
+    if statement in taken and (statements is None or statement in statements):
       lines += _statement_lines(
         model, taken[statement], statement, values, period_end, period_start
       )
   return lines
+
+
+def face_spans(model: Any, period_end: date) -> dict[str, tuple[date, ...]]:
+  """statement -> the starts of the durations the report states it for, up to
+  ``period_end``: the one ``face_lines`` takes when given no start first, then
+  the others, the longest first.
+
+  A quarterly report states its income statement for the three months and for
+  the year to date, and a reader of quarters wants both. A span counts only
+  where at least half as many lines are stated for it as for the most common
+  one: a cash flow statement for the year to date shares a few elements with
+  the income statement, and their three-month figures do not make it a
+  three-month cash flow statement. The balance sheet has no span and is left
+  out.
+  """
+  periods = {p.id: p for p in model.periods}
+  out: dict[str, tuple[date, ...]] = {}
+  for statement, network in _faces(model).items():
+    if statement not in ("income", "cashflow"):
+      continue
+    listed = {arc.to_qname for arc in network.arcs}
+    stated: dict[date, set[str]] = defaultdict(set)
+    for fact in model.facts:
+      if fact.concept_qname not in listed or fact.is_nil or fact.dims:
+        continue
+      if fact.numeric_value is None or not _is_monetary(model, fact.concept_qname):
+        continue
+      period = periods.get(fact.period_id)
+      if period is None or period.end != period_end:
+        continue
+      if period.period_type != "instant" and period.start is not None:
+        stated[period.start].add(fact.concept_qname)
+    if not stated:
+      continue
+    most = max(len(names) for names in stated.values())
+    first = min(start for start, names in stated.items() if len(names) == most)
+    others = sorted(
+      start
+      for start, names in stated.items()
+      if start != first and 2 * len(names) >= most
+    )
+    out[statement] = (first, *others)
+  return out
 
 
 _PER_SHARE_TYPES = {"sharesItemType": "shares", "perShareItemType": "per_share"}
