@@ -56,6 +56,9 @@ class Style:
   anchors: dict[tuple[str, str], str] = field(default_factory=dict)
   # (statement, total) -> the row that takes what its named rows do not
   others: dict[tuple[str, str], str] = field(default_factory=dict)
+  # (statement, element) -> the row it is another form of: the same line under
+  # a second name, so that where the row is a total the element is that total
+  options: dict[tuple[str, str], str] = field(default_factory=dict)
   # statement -> the row for a line the report adds into no total at all
   # (a cash flow statement's supplemental disclosures)
   outside: dict[str, str] = field(default_factory=dict)
@@ -161,6 +164,7 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
   anchors: dict[tuple[str, str], str] = {}
   placed_in = {calc: statement for statement, calc in _STATEMENTS.values()}
   others: dict[tuple[str, str], str] = {}
+  options: dict[tuple[str, str], str] = {}
   outside: dict[str, str] = {}
   for arc in _package("rs-gaap-placements", root).associations:
     statement = placed_in.get((arc.role or "").rsplit("/", 1)[-1])
@@ -170,6 +174,8 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
       others[(statement, arc.from_qname)] = arc.to_qname
     else:
       anchors[(statement, arc.to_qname)] = arc.from_qname
+      if (arc.arcrole or "").endswith("/placement-option"):
+        options[(statement, arc.to_qname)] = arc.from_qname
 
   rows: dict[str, tuple[str, ...]] = {}
   totals: dict[str, dict[str, tuple[tuple[str, float], ...]]] = {}
@@ -237,6 +243,9 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
             outside[statement] = arc.to_qname
           else:
             others[(statement, arc.from_qname)] = arc.to_qname
+        elif arc.role == role and (arc.arcrole or "").endswith("/placement-breakdown"):
+          # The style's own anchor for a name: nearer than the framework's.
+          anchors[(statement, arc.to_qname)] = arc.from_qname
     labels: list[str] = []
     for qname in stated:
       label, definition = _texts(elements[qname])
@@ -272,6 +281,7 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     kinds_of={k: tuple(v) for k, v in kinds.items()},
     anchors=anchors,
     others=others,
+    options=options,
     outside=outside,
   )
 

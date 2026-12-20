@@ -14,7 +14,7 @@ from datetime import date
 from itertools import combinations
 from typing import Any
 
-from robosystems.operations.standardization.types import ReportLine
+from robosystems.operations.standardization.types import PerShareLine, ReportLine
 
 # What a statement's title says, most specific first: comprehensive income is
 # not the income statement, and "operations" alone is too broad to be one.
@@ -24,10 +24,24 @@ _TITLES: tuple[tuple[str, tuple[str, ...]], ...] = (
   ("cashflow", ("cash flow",)),
   (
     "income",
-    ("income", "operations", "earnings", "profit and loss", "profit or loss"),
+    # "loss" for a filer with nothing else to call it: statements of loss, of
+    # net loss and comprehensive loss, of comprehensive loss alone.
+    ("income", "operation", "earnings", "profit and loss", "profit or loss", "loss"),
   ),
 )
-_NOT_PRIMARY = ("parenthetical", "equity", "deficit", "capital", "partners")
+# A statement of loss is an income statement; one of loan losses, loss reserves
+# or an allowance is a roll-forward and is not.
+_NOT_PRIMARY = (
+  "parenthetical",
+  "equity",
+  "deficit",
+  "capital",
+  "partners",
+  "allowance",
+  "reserve",
+  "loan loss",
+  "credit loss",
+)
 
 
 def statement_of(definition: str | None) -> str | None:
@@ -259,4 +273,86 @@ def face_lines(
       lines += _statement_lines(
         model, taken[statement], statement, values, period_end, period_start
       )
+  return lines
+
+
+_PER_SHARE_TYPES = {"sharesItemType": "shares", "perShareItemType": "per_share"}
+_CLASS_OF_STOCK = "StatementClassOfStockAxis"
+
+
+def per_share_lines(
+  model: Any, period_end: date, period_start: date | None = None
+) -> list[PerShareLine]:
+  """The share counts and per-share amounts the statements state for the
+  period: earnings per share and the weighted shares on the income statement,
+  the shares outstanding on the balance sheet or beside it in parentheses.
+
+  Read from every statement of the report, the parenthetical ones and the
+  statement of equity included, since that is where a filer puts them. The
+  value without a dimension; for a share count stated only by class of stock,
+  the classes added up. A per-share amount by class is no one figure and is
+  left out.
+  """
+  measure_of: dict[str, str] = {}
+  title_of: dict[str, str] = {}
+  for network in sorted(model.networks, key=lambda n: n.definition or ""):
+    definition = network.definition or ""
+    if network.kind != "presentation" or " - statement - " not in definition.lower():
+      continue
+    for arc in network.arcs:
+      concept = model.concepts.get(arc.to_qname)
+      measure = _PER_SHARE_TYPES.get(getattr(concept, "item_type", None) or "")
+      if concept is not None and measure and not concept.is_abstract:
+        measure_of.setdefault(arc.to_qname, measure)
+        title_of.setdefault(arc.to_qname, definition.split(" - ", 2)[-1])
+  periods = {p.id: p for p in model.periods}
+  found: dict[str, dict[date | None, Any]] = defaultdict(dict)
+  by_class: dict[str, dict[date | None, dict[str, Any]]] = {}
+  for fact in model.facts:
+    qname = fact.concept_qname
+    if qname not in measure_of or fact.is_nil or fact.numeric_value is None:
+      continue
+    period = periods.get(fact.period_id)
+    if period is None or period.end != period_end:
+      continue
+    span = None if period.period_type == "instant" else period.start
+    if fact.dims:
+      dim = fact.dims[0]
+      if len(fact.dims) == 1 and dim.axis_qname.endswith(_CLASS_OF_STOCK):
+        classes = by_class.setdefault(qname, {}).setdefault(span, {})
+        held = classes.get(dim.member_qname)
+        if held is None or _precision(fact) > _precision(held):
+          classes[dim.member_qname] = fact
+      continue
+    held = found[qname].get(span)
+    if held is None or _precision(fact) > _precision(held):
+      found[qname][span] = fact
+  if period_start is None:
+    spans = Counter(s for by in found.values() for s in by if s is not None)
+    if spans:
+      most = max(spans.values())
+      period_start = min(s for s, n in spans.items() if n == most)
+  lines: list[PerShareLine] = []
+  for qname, measure in measure_of.items():
+    by = found.get(qname, {})
+    fact = by.get(period_start) if period_start in by else by.get(None)
+    if fact is not None:
+      value = float(fact.numeric_value)
+    elif measure == "shares" and qname in by_class:
+      classes = by_class[qname].get(period_start) or by_class[qname].get(None)
+      if not classes:
+        continue
+      value = sum(float(f.numeric_value) for f in classes.values())
+    else:
+      continue
+    concept = model.concepts[qname]
+    lines.append(
+      PerShareLine(
+        name=qname,
+        label=_label(concept, None),
+        measure="shares" if measure == "shares" else "per_share",
+        value=value,
+        statement_name=title_of[qname],
+      )
+    )
   return lines

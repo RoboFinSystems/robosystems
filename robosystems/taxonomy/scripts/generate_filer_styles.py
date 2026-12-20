@@ -62,6 +62,7 @@ _VOCAB = "https://robosystems.ai/vocab/"
 _PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
 _SUMMATION = "http://www.xbrl.org/2003/arcrole/summation-item"
 _OTHER = "https://robosystems.ai/arcrole/placement-other"
+_BREAKDOWN = "https://robosystems.ai/arcrole/placement-breakdown"
 _LABEL = "http://www.xbrl.org/2003/role/label"
 _DOCUMENTATION = "http://www.xbrl.org/2003/role/documentation"
 
@@ -108,6 +109,78 @@ _CORPORATE_REMAINDERS = {
   ),
 }
 _OUTSIDE = "SupplementalCashFlowInformationNotSeparatelyReported"
+# Standard names with no row in a style and one plain home there, found by
+# reading where the lines that ratios are built from had landed: total debt,
+# depreciation and amortization, share-based compensation, buybacks, capital
+# expenditure. statement -> the row -> the names it takes. A name is anchored
+# in a style only where the style has the row.
+_DEBT_ISSUED = "ProceedsFromIssuanceOfDebt"
+_DEBT_REPAID = "RepaymentsOfDebt"
+_ANCHORS: dict[str, dict[str, tuple[str, ...]]] = {
+  "income": {
+    "InterestExpense": (
+      "InterestAndDebtExpense",
+      "InterestExpenseDebtExcludingAmortization",
+    ),
+    "DepreciationAndAmortization": ("AmortizationOfIntangibleAssets",),
+    "DepreciationDepletionAndAmortization": (
+      "DepreciationAmortizationAndAccretionNet",
+    ),
+  },
+  "balance": {
+    "AccountsReceivableNetCurrent": ("AccountsReceivableNet",),
+    "LongTermDebtNoncurrent": (
+      "LongTermDebt",
+      "NotesPayable",
+      "LineOfCredit",
+      "LoansPayable",
+      "SecuredDebt",
+      "SeniorNotes",
+      "ConvertibleDebt",
+      "ConvertibleNotesPayable",
+      "ConvertibleNotesPayableNoncurrent",
+      "DebtInstrumentCarryingAmount",
+    ),
+  },
+  "cashflow": {
+    "DepreciationDepletionAndAmortization": (
+      "DepreciationAmortizationAndAccretionNet",
+    ),
+    "ShareBasedCompensation": (
+      "AllocatedShareBasedCompensationExpense",
+      "EmployeeBenefitsAndShareBasedCompensation",
+      "EmployeeBenefitsAndShareBasedCompensationNoncash",
+    ),
+    "PaymentsForRepurchaseOfCommonStock": ("PaymentsForRepurchaseOfEquity",),
+    _DEBT_ISSUED: (
+      "ProceedsFromDebtNetOfIssuanceCosts",
+      "ProceedsFromIssuanceOfLongTermDebtAndCapitalSecuritiesNet",
+      "ProceedsFromIssuanceOfMediumTermNotes",
+      "ProceedsFromDebtMaturingInMoreThanThreeMonths",
+      "ProceedsFromIssuanceOfSubordinatedLongTermDebt",
+      "ProceedsFromIssuanceOfCommercialPaper",
+      "ProceedsFromBankDebt",
+      "ProceedsFromOtherDebt",
+      "ProceedsFromConvertibleNotesPayable",
+    ),
+    _DEBT_REPAID: (
+      "RepaymentsOfLongTermDebtAndCapitalSecurities",
+      "RepaymentsOfDebtAndCapitalLeaseObligations",
+      "RepaymentsOfOtherDebt",
+      "RepaymentsOfBankDebt",
+      "RepaymentsOfOtherShortTermDebt",
+      "RepaymentsOfCommercialPaper",
+    ),
+    "PaymentsToAcquireProductiveAssets": (
+      "PaymentsToExploreAndDevelopOilAndGasProperties",
+      "PaymentsToAcquireOilAndGasProperty",
+      "PaymentsToAcquireOilAndGasPropertyAndEquipment",
+      "PaymentsToAcquireOilAndGasEquipment",
+      "PaymentsToAcquireMiningAssets",
+      "PaymentsForConstructionInProcess",
+    ),
+  },
+}
 
 
 def rs(qname: str) -> str:
@@ -116,6 +189,12 @@ def rs(qname: str) -> str:
 
 def local(qname: str) -> str:
   return qname.rsplit(":", 1)[-1]
+
+
+def _arc_tag(role: str, up: str, down: str) -> str:
+  """An arc's id from its network and its two ends, so that adding a row
+  leaves every other id as it was."""
+  return f"{role.removeprefix(_PKG).lower()}-{local(up)}-{local(down)}"
 
 
 class Corpus:
@@ -138,6 +217,11 @@ class Corpus:
     }
 
   def reports(self) -> Iterator[tuple[int, list[ReportLine]]]:
+    for rep, model, end in self.models():
+      yield rep, face_lines(model, end)
+
+  def models(self) -> Iterator[tuple[int, Any, date]]:
+    """Each report as the reader takes one: its concepts, facts and networks."""
     concepts = {
       q: SimpleNamespace(
         name=local(q),
@@ -238,7 +322,7 @@ class Corpus:
           for (struct, kind), listed in arcs[rep].items()
         ],
       )
-      yield rep, face_lines(model, end)
+      yield rep, model, end
 
 
 class Package:
@@ -252,6 +336,7 @@ class Package:
     }
     self.elements: dict[str, dict[str, Any]] = {}
     self.nodes: list[dict[str, Any]] = []
+    self.rows: dict[str, set[str]] = defaultdict(set)  # network role -> its rows
 
   def balance(self, qname: str) -> str | None:
     known = self.library.get(rs(qname))
@@ -365,7 +450,8 @@ class Package:
     weight: float | None,
   ) -> None:
     """One row under its parent, adding into it where ``weight`` is given."""
-    tag = f"{role.removeprefix(_PKG).lower()}-{len(self.nodes)}"
+    tag = _arc_tag(role, parent, child)
+    self.rows[role].update((parent, child))
     self.nodes.append(
       {
         "@id": f"_:filer-pres-{tag}",
@@ -396,7 +482,7 @@ class Package:
   def other(self, role: str, total: str, row: str) -> None:
     self.nodes.append(
       {
-        "@id": f"_:filer-other-{role.removeprefix(_PKG).lower()}-{len(self.nodes)}",
+        "@id": f"_:filer-other-{_arc_tag(role, total, row)}",
         "@type": "rs:Association",
         "from": {"@id": total},
         "to": {"@id": row},
@@ -405,6 +491,28 @@ class Package:
         "role": role,
       }
     )
+
+  def anchor(self, role: str, statement: str) -> None:
+    """Anchor the names in ``_ANCHORS`` to the rows this network has."""
+    rows = self.rows[role]
+    for row, names in _ANCHORS[statement].items():
+      if rs(row) not in rows:
+        continue
+      for name in names:
+        known = "us-gaap:" + name in self.corpus.meta or rs(name) in self.library
+        if not known or rs(name) in rows:
+          continue
+        self.nodes.append(
+          {
+            "@id": f"_:filer-anchor-{role.removeprefix(_PKG).lower()}-{name}",
+            "@type": "rs:Association",
+            "from": {"@id": rs(row)},
+            "to": {"@id": self.use(name)},
+            "associationType": "definition",
+            "arcrole": _BREAKDOWN,
+            "role": role,
+          }
+        )
 
   def style(self, name: str, code: str, networks: dict[str, str]) -> None:
     uri = f"{_ROLES}styles/{name}Filer"
@@ -471,7 +579,8 @@ def corporate(package: Package, reports: list[list[ReportLine]]) -> None:
       ):
         package.nodes.append(
           {
-            "@id": f"_:filer-calc-{network.lower()}-{len(package.nodes)}",
+            "@id": "_:filer-calc-"
+            + _arc_tag(role, arc["from"]["@id"], arc["to"]["@id"]),
             "from": arc["from"],
             "to": arc["to"],
             "associationType": "calculation",
@@ -524,6 +633,7 @@ def corporate(package: Package, reports: list[list[ReportLine]]) -> None:
       )
       package.row(role, calc, heading, row, top + 10.0, None)
       package.other(role, heading, row)
+    package.anchor(role, statement)
   package.style("Corporate", "BSC-CORP-IS02-CF1-FILER", networks)
 
 
@@ -603,6 +713,7 @@ def sector(
         row = package.remainder(total)
         package.row(role, calc, rs(total), row, order, 1.0)
       package.other(role, rs(total), row)
+    package.anchor(role, statement)
   package.style(name, code, networks)
 
 
@@ -640,7 +751,9 @@ def main() -> None:
       "manifest, so not seeded: read from this file by report standardization. "
       "Rows whose standard names rs-gaap does not have are declared here under "
       "those names; a concept named ...NotSeparatelyReported is not a standard "
-      "element and takes what a total's named rows do not. Written by "
+      "element and takes what a total's named rows do not. A placement-breakdown "
+      "arc in a style's network anchors a standard name to the row that takes "
+      "it there. Written by "
       "robosystems.taxonomy.scripts.generate_filer_styles; meant to converge "
       "into rs-gaap-reporting-styles."
     ),

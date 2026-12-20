@@ -5240,7 +5240,7 @@
         "@id": "rs-gaap:LimitedLiabilityCompanyLlcMembersEquityIncludingPortionAttributableToNoncontrollingInterest"
       },
       "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/BalanceSheet"
     },
     {
@@ -6579,7 +6579,7 @@
         "@id": "rs-gaap:PartnersCapitalIncludingPortionAttributableToNoncontrollingInterest"
       },
       "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/BalanceSheet"
     },
     {
@@ -10000,6 +10000,45 @@
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-option",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/BalanceSheet"
+    },
+    {
+      "@id": "_:placement-NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivitiesContinuingOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
+    },
+    {
+      "@id": "_:placement-NetCashProvidedByUsedInFinancingActivitiesContinuingOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivities"
+      },
+      "to": {
+        "@id": "rs-gaap:NetCashProvidedByUsedInFinancingActivitiesContinuingOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-placements/CashFlowStatement"
     },
     {
       "@id": "_:placement-other-AssetsCurrent",

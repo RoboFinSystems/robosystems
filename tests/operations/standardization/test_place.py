@@ -237,3 +237,124 @@ def test_a_cash_flow_line_added_into_nothing_goes_to_the_row_outside_the_totals(
   # The style a ledger renders has no such row, and the line stays unplaced.
   (plain,) = place(lines, load_style()).values()
   assert plain.how == "unplaced"
+
+
+# -- the corporate filer style: what the corpus showed --------------------
+
+GAAP = "us-gaap:"
+PRETAX = (
+  GAAP + "IncomeLossFromContinuingOperationsBeforeIncomeTaxes"
+  "ExtraordinaryItemsNoncontrollingInterest"
+)
+
+
+def stated(
+  name: str,
+  value: float,
+  parent: str | None = None,
+  weight: float = 1.0,
+  statement: str = "income",
+) -> ReportLine:
+  qname = name if ":" in name else GAAP + name
+  return ReportLine(
+    name=qname,
+    label=name,
+    statement=statement,
+    value=value,
+    calc_parent=parent,
+    calc_weight=weight,
+  )
+
+
+def checked(*lines: ReportLine):
+  from robosystems.operations.standardization.rollup import rollup
+
+  style = load_style("CorporateFiler")
+  out = place(list(lines), style)
+  return out, {c.total: c.status for c in rollup(list(lines), out, style).checks}
+
+
+def test_a_totals_name_on_a_line_beside_its_parts_is_what_is_left_of_it():
+  # "Other income, net" under the name of total non-operating income, with
+  # interest expense on its own line beside it.
+  out, checks = checked(
+    stated("OperatingIncomeLoss", 100.0, PRETAX),
+    stated("InterestExpenseNonoperating", 10.0, PRETAX, -1.0),
+    stated("NonoperatingIncomeExpense", 2.0, PRETAX),
+    stated(PRETAX, 92.0),
+  )
+  rest = out[GAAP + "NonoperatingIncomeExpense"]
+  assert (rest.row, rest.how) == ("rs-gaap:OtherNonoperatingIncomeExpense", "other")
+  assert checks["rs-gaap:" + PRETAX.split(":")[1]] == "holds"
+
+
+def test_a_totals_name_on_a_line_with_no_parts_beside_it_is_the_total():
+  out, checks = checked(
+    stated("OperatingIncomeLoss", 100.0, PRETAX),
+    stated("NonoperatingIncomeExpense", -8.0, PRETAX),
+    stated(PRETAX, 92.0),
+  )
+  assert out[GAAP + "NonoperatingIncomeExpense"].how == "total"
+  assert checks["rs-gaap:" + PRETAX.split(":")[1]] == "holds"
+
+
+def test_a_line_between_two_stated_totals_goes_with_the_one_it_adds_like():
+  # A cost subtracted after the filer's total for operating expenses: an
+  # operating expense, and the filer's total then differs by that line.
+  operating = GAAP + "OperatingIncomeLoss"
+  out, checks = checked(
+    stated("GrossProfit", 501.0, operating),
+    stated("SellingGeneralAndAdministrativeExpense", 303.0, GAAP + "OperatingExpenses"),
+    stated("OperatingExpenses", 303.0, operating, -1.0),
+    stated("exf:IntegrationCosts", 27.0, operating, -1.0),
+    stated("OperatingIncomeLoss", 171.0),
+  )
+  cost = out["exf:IntegrationCosts"]
+  assert (cost.row, cost.how) == ("rs-gaap:OtherCostAndExpenseOperating", "other")
+  assert checks["rs-gaap:OperatingIncomeLoss"] == "holds"
+  assert checks["rs-gaap:OperatingExpenses"] == "differs by reclassification"
+
+
+def test_a_total_stated_only_under_its_other_name_is_the_total():
+  investing = GAAP + "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"
+  out, checks = checked(
+    stated(
+      "PaymentsToAcquirePropertyPlantAndEquipment", 40.0, investing, -1.0, "cashflow"
+    ),
+    stated("exf:PaymentsForLicences", 5.0, investing, -1.0, "cashflow"),
+    stated(investing, -45.0, statement="cashflow"),
+  )
+  total = "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+  assert (out[investing].row, out[investing].how) == (total, "total")
+  assert out["exf:PaymentsForLicences"].row == (
+    "rs-gaap:PaymentsForProceedsFromOtherInvestingActivities"
+  )
+  assert checks[total] == "holds"
+
+
+def test_a_kind_the_filer_adds_into_another_total_stays_under_the_filers():
+  # A litigation gain is a kind of operating cost by name; a filer that adds
+  # it into non-operating income has said where it belongs in this report.
+  nonoperating = GAAP + "NonoperatingIncomeExpense"
+  out, checks = checked(
+    stated("InvestmentIncomeInterest", 3.0, nonoperating),
+    stated("GainLossRelatedToLitigationSettlement", 4.0, nonoperating),
+    stated("NonoperatingIncomeExpense", 7.0),
+  )
+  gain = out[GAAP + "GainLossRelatedToLitigationSettlement"]
+  assert (gain.row, gain.how) == ("rs-gaap:OtherNonoperatingIncomeExpense", "other")
+  assert checks["rs-gaap:NonoperatingIncomeExpense"] == "holds"
+
+
+def test_a_line_between_two_stated_totals_with_nothing_to_choose_by_is_left():
+  # Added straight into total assets beside both of its totals, and both take
+  # a line the same way: nothing says which one it belongs to.
+  assets = GAAP + "Assets"
+  out, _ = checked(
+    stated("AssetsCurrent", 301.0, assets, statement="balance"),
+    stated("AssetsNoncurrent", 502.0, assets, statement="balance"),
+    stated("exf:AssetsHeldElsewhere", 27.0, assets, statement="balance"),
+    stated("Assets", 830.0, statement="balance"),
+  )
+  left = out["exf:AssetsHeldElsewhere"]
+  assert (left.row, left.how) == (None, "unplaced")
