@@ -143,7 +143,11 @@ def main() -> None:
   written = write_batch(args.root, args.batch, args.style, overrides, adjustments)
   for label, count in counts.most_common():
     print(f"  {count:5d}  {label}")
-  print("wrote " + ", ".join(str(path) for path in written))
+  print(
+    "wrote " + ", ".join(str(path) for path in written)
+    if written
+    else "nothing proposed, so no batch was written"
+  )
 
 
 if __name__ == "__main__":

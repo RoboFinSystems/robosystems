@@ -15,7 +15,8 @@ Three measures, printed:
   and the totals scored again to show that none moved
 - with ``--fixes``, the folder of mapping fixes and adjustments
   (``operations/standardization/layers``): the corporate totals and concepts
-  again with the accepted fixes applied
+  again with the accepted fixes applied. The batch files are not kept in the
+  repository; ``propose_single_fixes`` writes the first one into the folder
 
 A sector style is scored on the filers it was not derived from. The corpus
 figures quoted for a change to placement, the reader or the styles come from
@@ -262,6 +263,8 @@ def main() -> None:
     if shape == "corporate" and rep in asked:
       answers[len(by_shape[shape])] = answers_of(asked[rep])
     if shape == "corporate":
+      # Keyed by the report's place in ``by_shape["corporate"]``, which it is
+      # appended to just below: the two have to stay in step.
       for statement in STATEMENTS:
         if (filing[rep], statement) in kept:
           fixes.setdefault(len(by_shape[shape]), {})[statement] = kept[

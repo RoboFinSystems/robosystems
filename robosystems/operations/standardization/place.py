@@ -206,7 +206,9 @@ def place(
   beside: dict[str, str] = {}
   for line in lines:
     found = named[line.name]
-    if found and stated_beside(line.name):
+    # A line a mapping fix reads as a total is that total, whatever sits
+    # beside it.
+    if found and line.name not in fixed and stated_beside(line.name):
       beside[line.name] = style.others[(statement, found[0])]
   reported = {
     found[0]
@@ -350,12 +352,12 @@ def place(
   def restated(line: ReportLine, found: tuple[str, bool] | None) -> bool:
     """Whether a line is a figure stated again outside the filer's sums: it
     adds into nothing and has no parts, and its row sits beneath a total the
-    filer summed without it, and that sum is whole: where the filer's parts
-    do not come to its total, a line with no link may be the part left out.
-    Earnings from continuing operations attributable
-    to the parent, printed under net income: counted as a part it would be
-    counted twice, and taken as a total it would stand in for the filer's
-    own."""
+    filer summed without it, and that sum is whole. (Where the filer's parts
+    do not come to its total, a line with no link may be the part left out,
+    so it is kept.) The case this is for: earnings from continuing operations
+    attributable to the parent, printed under net income. Counted as a part
+    it would be counted twice, and taken as a total it would stand in for the
+    filer's own."""
     if line.calc_parent is not None or line.name in parts or not found:
       return False
     without = summed.keys() & above.get(found[0], {}).keys()

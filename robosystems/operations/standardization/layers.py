@@ -7,8 +7,10 @@ glob over the folder, so curating is adding, replacing or deleting files, and a
 batch can be made anywhere that can write the columns below.
 
 Every row says what proposed it and whether the totals accepted it. Rejected
-rows are kept, so a later pass can see what was tried; only accepted rows are
-applied, and where two batches fix the same line the later one wins.
+rows are kept, so a later pass can see what was tried, and are never applied.
+Where two batches hold an accepted fix for the same line, the later one wins.
+A rejected row cancels nothing: an accepted fix is withdrawn by deleting its
+batch, or by a later accepted fix for the same line.
 
 A file is a proposal, not a fact: whatever reads the fixes applies them and
 checks the totals again, since the styles and the code move on after a batch
@@ -17,6 +19,7 @@ is written.
 
 from __future__ import annotations
 
+import glob
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -138,15 +141,22 @@ def write_batch(
       for r in adjustments
     ],
   }
+  # Refused before anything is written, whichever table the name is taken in:
+  # a batch is whole or absent.
+  for kind in tables:
+    if (root / kind / f"{batch}.parquet").exists():
+      raise FileExistsError(f"batch {batch} is already written under {root / kind}")
   written: list[Path] = []
   for kind, rows in tables.items():
     if not rows:
       continue
     path = root / kind / f"{batch}.parquet"
-    if path.exists():
-      raise FileExistsError(f"batch {batch} is already written: {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
-    _write(path, kind, rows)
+    # Written beside its name and moved into place, so a reader's glob never
+    # meets a file half written.
+    partial = path.with_suffix(".partial")
+    _write(partial, kind, rows)
+    partial.rename(path)
     written.append(path)
   return written
 
@@ -164,7 +174,7 @@ def _latest(root: Path, kind: str, style: str, key: str) -> list[dict]:
   same thing."""
   if not any((root / kind).glob("*.parquet")):
     return []
-  files = str(root / kind / "*.parquet")
+  files = str(Path(glob.escape(str(root / kind))) / "*.parquet")
   with duckdb.connect() as con:
     found = con.execute(
       f"""

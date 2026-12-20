@@ -152,6 +152,22 @@ class TestMappingFixes:
       "other",
     )
 
+  def test_a_line_read_as_a_total_is_the_total_whatever_sits_beside_it(self, style):
+    # Code reads a line with a total's name and no parts, beside a line of
+    # that total, as what is left of it. A fix that says it is the total wins.
+    pretax = PRETAX
+    nonoperating = "us-gaap:NonoperatingIncomeExpense"
+    lines = [
+      line("us-gaap:OperatingIncomeLoss", 100.6, pretax),
+      line("us-gaap:InterestExpenseNonoperating", 10.2, pretax, weight=-1.0),
+      line(nonoperating, 2.1, pretax),
+      line(pretax, 92.5),
+    ]
+    assert place(lines, style)[nonoperating].how == "other"
+    fix = Override(nonoperating, "is", "rs-gaap:NonoperatingIncomeExpense")
+    fixed = place(lines, style, overrides=[fix])[nonoperating]
+    assert (fixed.row, fixed.how) == ("rs-gaap:NonoperatingIncomeExpense", "total")
+
   def test_a_fix_the_statement_cannot_take_is_ignored(self, style):
     lines = current_assets()
     plain = place(lines, style)
@@ -311,6 +327,23 @@ class TestBatches:
     write_batch(tmp_path, "a", "CorporateFiler", records)
     with pytest.raises(FileExistsError):
       write_batch(tmp_path, "a", "CorporateFiler", records)
+
+  def test_a_name_taken_in_either_table_is_refused_before_anything_is_written(
+    self, tmp_path
+  ):
+    sign = Adjustment("sign", "us-gaap:InventoryNet", factor=-1.0)
+    adjustment = [AdjustmentRecord("0001-26-000001", "balance", sign, "rule:test")]
+    write_batch(tmp_path, "a", "CorporateFiler", adjustments=adjustment)
+    records = self.records(Override("us-gaap:InventoryNet", "no value"))
+    with pytest.raises(FileExistsError):
+      write_batch(tmp_path, "a", "CorporateFiler", records, adjustment)
+    assert not (tmp_path / "overrides").exists()
+
+  def test_a_folder_whose_name_has_pattern_characters_is_read_as_named(self, tmp_path):
+    root = tmp_path / "fixes [2026]"
+    records = self.records(Override("us-gaap:InventoryNet", "no value"))
+    write_batch(root, "a", "CorporateFiler", records)
+    assert list(read_fixes(root, "CorporateFiler")) == [("0001-26-000001", "balance")]
 
   def test_a_folder_with_no_batches_reads_as_no_fixes(self, tmp_path):
     assert read_fixes(tmp_path, "CorporateFiler") == {}

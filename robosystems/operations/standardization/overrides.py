@@ -34,7 +34,8 @@ def adjusted(
   lines: Sequence[ReportLine], adjustments: Iterable[Adjustment]
 ) -> list[ReportLine]:
   """The statement's lines as adjusted: a restated line in place of the filed
-  one, an added line after the line it adds into. Each carries the type of the
+  one, an added line just before the line it adds into, where a statement
+  lists the parts of a total. Each carries the type of the
   adjustment that made it. An adjustment the statement cannot take (a line it
   does not have, a parent it does not have, a name already taken) is left
   out."""
