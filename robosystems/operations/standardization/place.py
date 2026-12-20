@@ -261,18 +261,37 @@ def place(
         for term, weight in totals.get(total, ())
         if term in totals and term not in reported and has_other(term)
       ]
-      if len(below) > 1:
-        # Which side the line is on decides it; where the report's tree does
-        # not say, nothing does, and the line is left for a reader.
-        if sign is None:
-          return None
-        below = [(term, weight) for term, weight in below if weight * sign > 0]
+      if len(below) > 1 and sign is not None:
+        # Which side the line is on decides it.
+        sided = [(term, weight) for term, weight in below if weight * sign > 0]
+        below = sided if len(sided) == 1 else beside_it(name, sided) or sided
       if len(below) != 1:
+        # Where the report's tree does not say, nothing does, and the line
+        # is left for a reader.
         return None
       total, weight = below[0]
       if sign is not None:
         sign *= weight
     return None
+
+  def beside_it(name: str, among: list[tuple[str, float]]) -> list[tuple[str, float]]:
+    """Of the totals a line could be under, the one every named line beside
+    it is under: on a balance sheet with no total for what is current, a
+    liability of the filer's own among payables and accruals is current.
+    Empty where the lines beside it are under more than one, or none."""
+    parent = by_name[name].calc_parent
+    held = {
+      term
+      for line in lines
+      if line.name != name and line.calc_parent == parent and (row := named[line.name])
+      for term, _ in among
+      if term in above.get(row[0], {})
+    }
+    return (
+      [(term, weight) for term, weight in among if term in held]
+      if len(held) == 1
+      else []
+    )
 
   takes_remainder: dict[str, bool] = {}
 
