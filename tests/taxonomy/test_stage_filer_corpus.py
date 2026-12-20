@@ -1,0 +1,205 @@
+"""The stager reads the graph's tables in either layout and stages the same
+rows from both: the public export's, and the process stage's part files."""
+
+import shutil
+
+import duckdb
+import pytest
+from xbrlkit.serialize.lpg import GraphTables, write_icebug, write_parquet
+
+from robosystems.taxonomy.scripts.stage_filer_corpus import layout_of, stage
+
+pytestmark = pytest.mark.unit
+
+ACCESSION = "0000000000-25-000001"
+SHEET = "0000002 - Statement - Consolidated Balance Sheets"
+
+
+def _tables() -> GraphTables:
+  """One fictional filer's quarterly report: a balance sheet of two lines, one
+  of them also stated by member, and a second report of another form."""
+
+  def element(qname: str, abstract: bool = False) -> dict:
+    return {
+      "identifier": f"el-{qname}",
+      "qname": qname,
+      "name": qname.split(":")[1],
+      "is_abstract": abstract,
+      "item_type": "monetaryItemType",
+      "balance": "debit",
+      "period_type": "instant",
+    }
+
+  def report(identifier: str, accession: str, form: str) -> dict:
+    return {
+      "identifier": identifier,
+      "accession_number": accession,
+      "form": form,
+      "filing_date": "2025-11-04",
+      "report_date": "2025-09-30",
+      "fiscal_year_focus": 2025,
+      "fiscal_period_focus": "Q3",
+    }
+
+  def fact(identifier: str, value: float, dimensions: int = 0) -> dict:
+    return {
+      "identifier": identifier,
+      "numeric_value": value,
+      "decimals": "-3",
+      "dimension_count": dimensions,
+    }
+
+  def arc(identifier: str, kind: str, order: float, weight: float | None) -> dict:
+    return {
+      "identifier": identifier,
+      "association_type": kind,
+      "order_value": order,
+      "weight": weight,
+    }
+
+  def edges(*pairs: tuple[str, str]) -> list[dict]:
+    return [{"from": start, "to": end} for start, end in pairs]
+
+  tables = GraphTables()
+  tables.nodes.update(
+    {
+      "Entity": [{"identifier": "ent", "cik": "0000000001", "ticker": "FCTN"}],
+      "Report": [report("rep", ACCESSION, "10-Q"), report("other", "0-25-2", "8-K")],
+      "Structure": [{"identifier": "st", "definition": SHEET, "type": "Statement"}],
+      "FactSet": [{"identifier": "fs"}],
+      "Element": [
+        element("x:Abstract", abstract=True),
+        element("us-gaap:Cash"),
+        element("us-gaap:Assets"),
+      ],
+      "Period": [
+        {
+          "identifier": "now",
+          "period_type": "instant",
+          "start_date": None,
+          "end_date": "2025-09-30",
+        }
+      ],
+      "Fact": [
+        fact("f-cash", 60_100.0),
+        fact("f-assets", 100_400.0),
+        fact("f-m", 9.0, 1),
+      ],
+      "Dimension": [{"identifier": "dim", "axis": "x:SiteAxis", "member": "x:North"}],
+      "Association": [
+        arc("a1", "Presentation", 1.0, None),
+        arc("a2", "Presentation", 2.0, None),
+        arc("a3", "Calculation", 1.0, 1.0),
+      ],
+      "Label": [
+        {
+          "identifier": "lab",
+          "value": "Cash",
+          "type": "http://www.xbrl.org/2003/role/label",
+        }
+      ],
+    }
+  )
+  tables.relationships.update(
+    {
+      "ENTITY_HAS_REPORT": edges(("ent", "rep"), ("ent", "other")),
+      "REPORT_HAS_FACT_SET": edges(("rep", "fs")),
+      "STRUCTURE_HAS_FACT_SET": edges(("st", "fs")),
+      "STRUCTURE_HAS_ASSOCIATION": edges(("st", "a1"), ("st", "a2"), ("st", "a3")),
+      "ASSOCIATION_HAS_FROM_ELEMENT": edges(
+        ("a1", "el-x:Abstract"), ("a2", "el-x:Abstract"), ("a3", "el-us-gaap:Assets")
+      ),
+      "ASSOCIATION_HAS_TO_ELEMENT": edges(
+        ("a1", "el-us-gaap:Cash"),
+        ("a2", "el-us-gaap:Assets"),
+        ("a3", "el-us-gaap:Cash"),
+      ),
+      "FACT_SET_CONTAINS_FACT": edges(
+        ("fs", "f-cash"), ("fs", "f-assets"), ("fs", "f-m")
+      ),
+      "FACT_HAS_ELEMENT": edges(
+        ("f-cash", "el-us-gaap:Cash"),
+        ("f-assets", "el-us-gaap:Assets"),
+        ("f-m", "el-us-gaap:Cash"),
+      ),
+      "FACT_HAS_PERIOD": edges(("f-cash", "now"), ("f-assets", "now"), ("f-m", "now")),
+      "FACT_HAS_DIMENSION": edges(("f-m", "dim")),
+      "ELEMENT_HAS_LABEL": edges(("el-us-gaap:Cash", "lab")),
+    }
+  )
+  return tables
+
+
+def _staged(source, out) -> dict[str, list[tuple]]:
+  """What was staged, without the keys a layout gives its nodes."""
+  stage(source, out, "10-Q", 2025)
+  con = duckdb.connect(str(out), read_only=True)
+  queries = {
+    "rep": "SELECT accession_number, form, fiscal_year, fiscal_period, filing_date, "
+    "report_date, ticker, cik, report_id, entity_id FROM rep",
+    "sstruct": "SELECT definition FROM sstruct",
+    "arcs": "SELECT kind, order_value, weight, from_q, to_q FROM arcs",
+    "els": "SELECT qname, is_abstract, item_type, period_type FROM els",
+    "facts": "SELECT fact_id, qname, numeric_value, dimension_count, period_type, "
+    "end_date FROM facts",
+    "fdims": "SELECT f.fact_id, d.axis, d.member FROM fdims d JOIN facts f USING (fact)",
+    "texts": "SELECT qname, value FROM texts",
+  }
+  found = {
+    name: sorted(con.execute(sql).fetchall(), key=repr) for name, sql in queries.items()
+  }
+  con.close()
+  return found
+
+
+@pytest.fixture
+def layouts(tmp_path):
+  tables = _tables()
+  export, processed = tmp_path / "export", tmp_path / "processed"
+  write_icebug(tables, export)
+  write_parquet(tables, processed)
+  return export, processed
+
+
+def test_both_layouts_stage_the_same_rows(layouts, tmp_path):
+  export, processed = layouts
+  from_export = _staged(export, tmp_path / "a.duckdb")
+  from_processed = _staged(processed, tmp_path / "b.duckdb")
+  assert from_export == from_processed
+  assert from_export["rep"] == [
+    (
+      ACCESSION,
+      "10-Q",
+      2025,
+      "Q3",
+      "2025-11-04",
+      "2025-09-30",
+      "FCTN",
+      "0000000001",
+      "rep",
+      "ent",
+    )
+  ]
+  assert [row[0] for row in from_export["facts"]] == ["f-assets", "f-cash", "f-m"]
+  assert from_export["fdims"] == [("f-m", "x:SiteAxis", "x:North")]
+
+
+def test_part_files_that_repeat_rows_are_read_once(layouts, tmp_path):
+  # The process stage writes a batch a part file and leaves duplicates to
+  # staging: a shared element, or a filing processed twice.
+  _, processed = layouts
+  parts = tmp_path / "parts"
+  for kind in ("nodes", "relationships"):
+    for table in (processed / kind).glob("*.parquet"):
+      folder = parts / kind / table.stem
+      folder.mkdir(parents=True)
+      shutil.copy(table, folder / "part_a.parquet")
+      shutil.copy(table, folder / "part_b.parquet")
+  assert _staged(parts, tmp_path / "c.duckdb") == _staged(
+    processed, tmp_path / "d.duckdb"
+  )
+
+
+def test_a_folder_that_is_neither_layout_is_refused(tmp_path):
+  with pytest.raises(FileNotFoundError):
+    layout_of(tmp_path)

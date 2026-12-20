@@ -77,6 +77,8 @@ class LineSource:
   derived_from: tuple[str, ...]
   # True where a mapping fix decided how the line is read.
   overridden: bool
+  # The identifiers of the filed facts the value is read from, where known.
+  facts: tuple[str, ...] = ()
 
 
 def standardized(
@@ -164,6 +166,7 @@ def _one(
       adjusted=line.adjusted,
       derived_from=line.derived_from,
       overridden=placement.overridden,
+      facts=line.facts,
     )
     for line in lines
     for placement in (placed[line.name],)

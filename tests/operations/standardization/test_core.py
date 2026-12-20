@@ -291,6 +291,39 @@ class TestFaceLines:
     assert cash.statement == "balance"
     assert cash.statement_name == "Consolidated Balance Sheets"
 
+  def test_a_line_names_the_facts_its_value_is_read_from(self):
+    model = _model()
+    for n, fact in enumerate(model.facts):
+      fact.id = f"fact-{n}"
+    by_value = {
+      (f.concept_qname, f.numeric_value): f.id for f in model.facts if f.dims
+    } | {
+      (f.concept_qname, f.numeric_value, "plain"): f.id
+      for f in model.facts
+      if not f.dims
+    }
+    lines = {ln.name: ln for ln in face_lines(model, date(2024, 12, 31))}
+    # The fact that states the figure taken, not the rounder one beside it.
+    assert lines["x:Cash"].facts == (by_value[("x:Cash", 5_000_000.0, "plain")],)
+    # A line made from its members names each member's fact.
+    assert set(lines["x:Inventory"].facts) == {
+      by_value[("x:Inventory", 2_000_000.0)],
+      by_value[("x:Inventory", 1_000_000.0)],
+    }
+
+  def test_of_two_facts_stating_one_figure_the_more_precise_is_named(self):
+    for order in (1, -1):
+      model = _model()
+      for n, fact in enumerate(model.facts):
+        fact.id = f"fact-{n}"
+      exact = NS(**{**vars(model.facts[0]), "decimals": "0", "id": "exact"})
+      model.facts = [*model.facts, exact][::order]
+      lines = {ln.name: ln for ln in face_lines(model, date(2024, 12, 31))}
+      assert lines["x:Cash"].facts == ("exact",)
+
+  def test_a_report_whose_facts_carry_no_identifier_names_none(self):
+    assert all(ln.facts == () for ln in face_lines(_model(), date(2024, 12, 31)))
+
   def test_another_period_reads_its_own_values(self):
     (cash,) = face_lines(_model(), date(2023, 12, 31))
     assert cash.value == 4_000_000.0
