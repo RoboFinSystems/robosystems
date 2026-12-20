@@ -105,6 +105,11 @@ def _is_monetary(model: Any, qname: str) -> bool:
   return concept is not None and concept.item_type == "monetaryItemType"
 
 
+# concept -> the fact that states each of its figures: a plain figure by its
+# value, a member's by ``axis=member``.
+_Known = dict[str, dict[float | str, str]]
+
+
 def _values(
   model: Any, concepts: set[str], end: date, start: date | None
 ) -> tuple[
@@ -112,12 +117,14 @@ def _values(
   dict[str, dict[str, dict[str, float]]],
   dict[str, dict[str, dict[str, float]]],
   dict[str, tuple[float, ...]],
+  _Known,
 ]:
   """The consolidated value of each concept for the period; for a concept
   with none, what the report states by member (concept -> axis -> member ->
-  value); the same for a concept that has a consolidated value too; and, for
+  value); the same for a concept that has a consolidated value too; for
   a concept the report states more than once for the period with different
-  figures, the figures not taken.
+  figures, the figures not taken; and which fact states each figure, for a
+  model whose facts carry an ``id``.
   Instants at ``end``, durations from ``start`` to ``end``. With no
   ``start``, the span most of the statement's lines are stated for, the longer
   where two are as common (a quarterly report's year to date).
@@ -129,6 +136,7 @@ def _values(
   )
   # concept -> span -> axis -> member -> the fact
   by_member: dict[str, dict[date | None, dict[str, dict[str, Any]]]] = {}
+  plain_ids: dict[tuple[str, date | None, float], str] = {}
   for fact in model.facts:
     if fact.concept_qname not in concepts or fact.is_nil:
       continue
@@ -151,6 +159,8 @@ def _values(
           members[dim.member_qname] = fact
       continue
     figures[fact.concept_qname][span].add(float(fact.numeric_value))
+    if getattr(fact, "id", None) is not None:
+      plain_ids[(fact.concept_qname, span, float(fact.numeric_value))] = str(fact.id)
     held = found[fact.concept_qname].get(span)
     if held is None or _precision(fact) > _precision(held):
       found[fact.concept_qname][span] = fact
@@ -161,6 +171,7 @@ def _values(
       start = min(s for s, n in spans.items() if n == most)
   out: dict[str, float] = {}
   also: dict[str, tuple[float, ...]] = {}
+  known: _Known = defaultdict(dict)
   for qname, by in found.items():
     span = start if start in by else None
     fact = by.get(span)
@@ -169,16 +180,23 @@ def _values(
       others = sorted(figures[qname][span] - {out[qname]})
       if others:
         also[qname] = tuple(others)
+  for (qname, span, value), identifier in plain_ids.items():
+    if span == (start if start in found[qname] else None):
+      known[qname][value] = identifier
   stated_by_member: dict[str, dict[str, dict[str, float]]] = {}
   beside: dict[str, dict[str, dict[str, float]]] = {}
   for qname, by_span in by_member.items():
     axes = by_span.get(start) or by_span.get(None) or {}
+    for axis, members in axes.items():
+      for member, fact in members.items():
+        if getattr(fact, "id", None) is not None:
+          known[qname][f"{axis}={member}"] = str(fact.id)
     if axes:
       (beside if qname in out else stated_by_member)[qname] = {
         axis: {member: float(fact.numeric_value) for member, fact in members.items()}
         for axis, members in axes.items()
       }
-  return out, stated_by_member, beside, also
+  return out, stated_by_member, beside, also, known
 
 
 _ByMember = Mapping[str, Mapping[str, Mapping[str, float]]]
@@ -480,8 +498,11 @@ def _statement_lines(
     arcs.sort(key=lambda a: a.order or 0.0)
   derived: dict[str, _Reading] = {}
   added: dict[str, _Added] = {}
+  known: _Known = {}
   if stated is None:
-    stated, by_member, beside, also = _values(model, listed, period_end, period_start)
+    stated, by_member, beside, also, known = _values(
+      model, listed, period_end, period_start
+    )
     # A statement stated under one member is read from it throughout: its
     # figure for a line before a plain one stated in some other context, and
     # never its figure added to another member's.
@@ -502,6 +523,13 @@ def _statement_lines(
   title = (network.definition or "").split(" - ", 2)[-1]
   lines: list[ReportLine] = []
   seen: set[str] = set()
+
+  def facts_of(qname: str, value: float, members: tuple[str, ...]) -> tuple[str, ...]:
+    """The facts a line's figure is read from: its members' where it is made
+    from them, else the one that states the figure."""
+    stating = known.get(qname, {})
+    keys: tuple[float | str, ...] = members or (value,)
+    return tuple(stating[key] for key in keys if key in stating)
 
   def walk(
     qname: str, heading: str | None, role: str | None, path: frozenset[str]
@@ -527,6 +555,9 @@ def _statement_lines(
           is_subtotal=qname in totals,
           adjusted=DERIVED if qname in derived else None,
           derived_from=derived[qname][1] if qname in derived else (),
+          facts=facts_of(
+            qname, stated[qname], derived[qname][1] if qname in derived else ()
+          ),
         )
       )
     for arc in children.get(qname, []):
@@ -554,6 +585,7 @@ def _statement_lines(
         adjusted=DERIVED,
         derived_from=members,
         element=element,
+        facts=facts_of(element or name, value, members),
       ),
     )
   return lines

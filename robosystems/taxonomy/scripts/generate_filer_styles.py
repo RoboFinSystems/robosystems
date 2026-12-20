@@ -482,9 +482,12 @@ class Corpus:
       ).fetchall()
     }
     facts: dict[int, list[tuple[Any, ...]]] = defaultdict(list)
+    # A corpus staged before the stager kept them has no fact identifiers.
+    staged = {row[0] for row in self.con.execute("DESCRIBE facts").fetchall()}
+    identifier = "fact_id" if "fact_id" in staged else "NULL"
     for row in self.con.execute(
       "SELECT rep, fact, qname, numeric_value, decimals, dimension_count, "
-      "period_type, start_date, end_date FROM facts"
+      f"period_type, start_date, end_date, {identifier} FROM facts"
     ).fetchall():
       facts[row[0]].append(row[1:])
     for rep in sorted(arcs):
@@ -495,7 +498,9 @@ class Corpus:
       periods: dict[tuple[Any, ...], Any] = {}
       stated: list[Any] = []
       seen: set[int] = set()
-      for fact, qname, value, decimals, count, kind, start, finish in facts[rep]:
+      for fact, qname, value, decimals, count, kind, start, finish, fact_id in facts[
+        rep
+      ]:
         if fact in seen:
           continue
         seen.add(fact)
@@ -525,6 +530,7 @@ class Corpus:
             decimals=decimals,
             dims=on,
             is_nil=False,
+            id=fact_id,
           )
         )
       model = SimpleNamespace(

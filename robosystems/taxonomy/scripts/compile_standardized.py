@@ -13,8 +13,9 @@ accepted fixes applied, and written as three tables:
   the corrected one: the value, how it was arrived at, and for a total the
   filer states, how the rows compare with it
 - ``sources``: one row for each line of the report in each reading: its value,
-  the row it went to and the weight it carries there, how it was placed, and
-  whether it is as filed, derived or adjusted
+  the row it went to and the weight it carries there, how it was placed,
+  whether it is as filed, derived or adjusted, and the identifiers of the
+  filed facts the value is read from (a standardized value's way back to them)
 
 Every row of ``values`` and ``sources`` carries the period its statement was
 read for. A quarterly report states its income statement for the three months
@@ -124,6 +125,7 @@ TABLES: dict[str, pa.Schema] = {
       ("adjusted", _TEXT),
       ("derived_from", _TEXTS),
       ("overridden", pa.bool_()),
+      ("facts", _TEXTS),
     ]
   ),
 }
@@ -247,7 +249,11 @@ def main() -> None:
           {
             "filing": filing,
             **period,
-            **{**source.__dict__, "derived_from": list(source.derived_from)},
+            **{
+              **source.__dict__,
+              "derived_from": list(source.derived_from),
+              "facts": list(source.facts),
+            },
           }
           for source in read_lines
         )

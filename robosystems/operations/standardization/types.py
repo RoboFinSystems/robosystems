@@ -58,6 +58,10 @@ class ReportLine:
   # The element a line is placed by, where its name is not one: a second line
   # on an element the statement already has, stated by member.
   element: str | None = None
+  # The identifiers of the facts the value is read from, where the report's
+  # facts carry one: the fact that states it, or the member facts it is made
+  # from. Empty for a line an adjustment added.
+  facts: tuple[str, ...] = ()
 
 
 # How a mapping fix reads a line: as a row or total of the target, as not what

@@ -32,41 +32,105 @@ _LABEL = "http://www.xbrl.org/2003/role/label"
 _DOCUMENTATION = "http://www.xbrl.org/2003/role/documentation"
 
 
-def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, int]:
-  """Build the staged tables in ``out``; returns each table's row count."""
+class _Icebug:
+  """The export's layout: a node's key is its row number in its table, and a
+  relationship is a row-pointer file and a target file."""
 
-  def node(table: str, columns: str, where: str = "true") -> str:
+  def __init__(self, folder: Path) -> None:
+    self.folder = folder
+
+  def node(self, table: str, columns: str, where: str = "true") -> str:
     return (
       f"(SELECT file_row_number AS off, {columns} FROM read_parquet("
-      f"'{parquet}/nodes_{table}.parquet', file_row_number=true) WHERE {where})"
+      f"'{self.folder}/nodes_{table}.parquet', file_row_number=true) WHERE {where})"
     )
 
-  def ptr(edge: str) -> str:
+  def _ptr(self, edge: str) -> str:
     return (
       "(SELECT file_row_number AS src, ptr AS lo, "
       "lead(ptr) OVER (ORDER BY file_row_number) AS hi FROM read_parquet("
-      f"'{parquet}/indptr_{edge}.parquet', file_row_number=true))"
+      f"'{self.folder}/indptr_{edge}.parquet', file_row_number=true))"
     )
 
-  def idx(edge: str) -> str:
+  def _idx(self, edge: str) -> str:
     return (
       "(SELECT file_row_number AS pos, target AS dst FROM read_parquet("
-      f"'{parquet}/indices_{edge}.parquet', file_row_number=true))"
+      f"'{self.folder}/indices_{edge}.parquet', file_row_number=true))"
     )
 
-  def many(edge: str, source: str, key: str) -> str:
-    """Each row of ``source`` joined to every target of its ``key`` node."""
+  def many(self, edge: str, source: str, key: str) -> str:
     return (
-      f"{source} s JOIN {ptr(edge)} p ON p.src = s.{key} "
-      f"JOIN {idx(edge)} i ON i.pos >= p.lo AND i.pos < p.hi"
+      f"{source} s JOIN {self._ptr(edge)} p ON p.src = s.{key} "
+      f"JOIN {self._idx(edge)} i ON i.pos >= p.lo AND i.pos < p.hi"
     )
 
-  def one(edge: str, key: str, alias: str) -> str:
-    """The single target of an edge every source has exactly one of."""
+  def one(self, edge: str, key: str, alias: str) -> str:
     return (
-      f"JOIN {ptr(edge)} p{alias} ON p{alias}.src = {key} "
-      f"JOIN {idx(edge)} x{alias} ON x{alias}.pos = p{alias}.lo"
+      f"JOIN {self._ptr(edge)} p{alias} ON p{alias}.src = {key} "
+      f"JOIN {self._idx(edge)} x{alias} ON x{alias}.pos = p{alias}.lo"
     )
+
+
+class _Tables:
+  """The process stage's layout: ``nodes/<Table>`` and ``relationships/<NAME>``
+  as one Parquet file or a folder of part files, a node keyed by its
+  identifier and a relationship a row of ``from`` and ``to``.
+
+  Part files are written a batch at a time and deduplicated only at staging,
+  so a shared node (an element, a period) and a filing processed twice appear
+  more than once: every node is read once by identifier, every relationship
+  once by its two ends.
+  """
+
+  def __init__(self, folder: Path) -> None:
+    self.folder = folder
+
+  def _files(self, kind: str, name: str) -> str:
+    single = self.folder / kind / f"{name}.parquet"
+    found = [single] if single.exists() else []
+    found += sorted((self.folder / kind / name).glob("*.parquet"))
+    if not found:
+      raise FileNotFoundError(f"no {kind}/{name} table under {self.folder}")
+    listed = ", ".join("'" + str(path).replace("'", "''") + "'" for path in found)
+    return f"read_parquet([{listed}], union_by_name=true)"
+
+  def node(self, table: str, columns: str, where: str = "true") -> str:
+    kept = ", ".join(
+      f"any_value({column.strip()}) AS {column.strip()}"
+      for column in columns.split(",")
+      if column.strip() != "identifier"
+    )
+    return (
+      f"(SELECT * FROM (SELECT identifier AS off, identifier, {kept} "
+      f"FROM {self._files('nodes', table)} GROUP BY identifier) WHERE {where})"
+    )
+
+  def _edge(self, edge: str) -> str:
+    return (
+      '(SELECT DISTINCT "from" AS src, "to" AS dst '
+      f"FROM {self._files('relationships', edge)})"
+    )
+
+  def many(self, edge: str, source: str, key: str) -> str:
+    return f"{source} s JOIN {self._edge(edge)} i ON i.src = s.{key}"
+
+  def one(self, edge: str, key: str, alias: str) -> str:
+    return f"JOIN {self._edge(edge)} x{alias} ON x{alias}.src = {key}"
+
+
+def layout_of(folder: Path) -> _Icebug | _Tables:
+  """Which of the two layouts a folder holds."""
+  if (folder / "nodes_Report.parquet").exists():
+    return _Icebug(folder)
+  if (folder / "nodes").is_dir():
+    return _Tables(folder)
+  raise FileNotFoundError(f"{folder} holds neither layout of the graph's tables")
+
+
+def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, int]:
+  """Build the staged tables in ``out``; returns each table's row count."""
+  source = layout_of(parquet)
+  node, many, one = source.node, source.many, source.one
 
   steps: list[tuple[str, str]] = [
     (
@@ -113,10 +177,11 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
     (
       "facts",
       f"""SELECT sf.rep, sf.struct, sf.fact, el.qname, f.numeric_value, f.decimals,
-                 f.dimension_count, pd.period_type, pd.start_date, pd.end_date
+                 f.dimension_count, pd.period_type, pd.start_date, pd.end_date,
+                 f.identifier AS fact_id
           FROM (SELECT DISTINCT s.rep, s.struct, i.dst AS fact
                 FROM {many("FACT_SET_CONTAINS_FACT", "sstruct", "fs")}) sf
-          JOIN {node("Fact", "numeric_value, decimals, dimension_count")} f
+          JOIN {node("Fact", "identifier, numeric_value, decimals, dimension_count")} f
             ON f.off = sf.fact AND f.numeric_value IS NOT NULL
            AND NOT isnan(f.numeric_value) AND f.dimension_count <= 1
           {one("FACT_HAS_ELEMENT", "sf.fact", "e")}
