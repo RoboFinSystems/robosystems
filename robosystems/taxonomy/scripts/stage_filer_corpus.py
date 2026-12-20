@@ -99,13 +99,13 @@ class _Tables:
     return f"read_parquet([{listed}], union_by_name=true)"
 
   def node(self, table: str, columns: str, where: str = "true") -> str:
-    kept = ", ".join(
-      f"any_value({column.strip()}) AS {column.strip()}"
+    kept = "".join(
+      f", any_value({column.strip()}) AS {column.strip()}"
       for column in columns.split(",")
       if column.strip() != "identifier"
     )
     return (
-      f"(SELECT * FROM (SELECT identifier AS off, identifier, {kept} "
+      f"(SELECT * FROM (SELECT identifier AS off, identifier{kept} "
       f"FROM {self._files('nodes', table)} GROUP BY identifier) WHERE {where})"
     )
 
@@ -182,11 +182,10 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
     (
       "facts",
       f"""SELECT sf.rep, sf.struct, sf.fact, el.qname, f.numeric_value, f.decimals,
-                 f.dimension_count, pd.period_type, pd.start_date, pd.end_date,
-                 f.identifier AS fact_id
+                 f.dimension_count, pd.period_type, pd.start_date, pd.end_date
           FROM (SELECT DISTINCT s.rep, s.struct, i.dst AS fact
                 FROM {many("FACT_SET_CONTAINS_FACT", "sstruct", "fs")}) sf
-          JOIN {node("Fact", "identifier, numeric_value, decimals, dimension_count")} f
+          JOIN {node("Fact", "numeric_value, decimals, dimension_count")} f
             ON f.off = sf.fact AND f.numeric_value IS NOT NULL
            AND NOT isnan(f.numeric_value) AND f.dimension_count <= 1
           {one("FACT_HAS_ELEMENT", "sf.fact", "e")}
@@ -220,6 +219,19 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
       con.execute(f"CREATE OR REPLACE TABLE {name} AS {sql}")
       row = con.execute(f"SELECT count(*) FROM {name}").fetchone()
       counts[name] = int(row[0]) if row else 0
+    # Each staged fact's identifier in the graph, read once the facts are
+    # chosen: a column of strings over every fact of the corpus is costly to
+    # carry through the joins above, and cheap to look up for the few kept.
+    con.execute(
+      f"""CREATE OR REPLACE TEMP TABLE fact_ids AS
+          SELECT n.off AS fact, n.identifier AS fact_id
+          FROM {node("Fact", "identifier")} n
+          WHERE n.off IN (SELECT DISTINCT fact FROM facts)"""
+    )
+    con.execute("ALTER TABLE facts ADD COLUMN fact_id VARCHAR")
+    con.execute(
+      "UPDATE facts SET fact_id = i.fact_id FROM fact_ids i WHERE i.fact = facts.fact"
+    )
   return counts
 
 
