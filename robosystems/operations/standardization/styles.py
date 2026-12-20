@@ -111,24 +111,44 @@ def _package(name: str, root: Path):
   return load_taxonomy_package(root / name / "v1" / "taxonomy.jsonld")
 
 
-def _networks(name: str, root: Path) -> tuple[str, dict[str, str]]:
-  """A style's code and its presentation network per statement type."""
-  path = root / "rs-gaap-reporting-styles" / "v1" / "taxonomy.jsonld"
-  document = json.loads(path.read_text(encoding="utf-8"))
-  for node in document.get("@graph", []):
-    if node.get("roleUri") == _STYLE_ROLE + name:
-      return str(node["reportingStyleCode"]), {
-        n["statementType"]: n["networkRoleUri"] for n in node["reportingStyleNetworks"]
-      }
+# Where a style may be defined. The Styles a ledger renders are seeded with the
+# library; filer styles are files only, in no manifest, until they converge.
+_STYLE_PACKAGES = ("rs-gaap-reporting-styles", "rs-gaap-filer-styles")
+
+
+def _networks(name: str, root: Path) -> tuple[str, str, dict[str, str]]:
+  """The package that defines a style, its code, and its presentation network
+  per statement type."""
+  for package in _STYLE_PACKAGES:
+    path = root / package / "v1" / "taxonomy.jsonld"
+    if not path.exists():
+      continue
+    document = json.loads(path.read_text(encoding="utf-8"))
+    for node in document.get("@graph", []):
+      if node.get("roleUri") == _STYLE_ROLE + name:
+        return (
+          package,
+          str(node["reportingStyleCode"]),
+          {
+            n["statementType"]: n["networkRoleUri"]
+            for n in node["reportingStyleNetworks"]
+          },
+        )
   raise StyleError(f"rs-gaap has no reporting style '{name}'")
 
 
 def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
   """Read one style from the packages under ``root``."""
-  code, networks = _networks(name, root)
+  package, code, networks = _networks(name, root)
   elements = {e.qname: e for e in _package("rs-gaap", root).elements}
-  presentation = _package("rs-gaap-presentation", root).associations
-  calculation = _package("rs-gaap-calculations", root).associations
+  if package == "rs-gaap-reporting-styles":
+    presentation = _package("rs-gaap-presentation", root).associations
+    calculation = _package("rs-gaap-calculations", root).associations
+  else:
+    # A filer style carries its own networks, and any row rs-gaap lacks.
+    own = _package(package, root)
+    elements |= {e.qname: e for e in own.elements}
+    presentation = calculation = own.associations
   kinds: dict[str, list[str]] = defaultdict(list)
   for arc in _package("rs-gaap-type-subtype", root).associations:
     kinds[arc.to_qname].append(arc.from_qname)
@@ -154,7 +174,12 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     if role is None:
       continue
     arcs = sorted(
-      (a for a in presentation if a.role == role), key=lambda a: a.order or 0.0
+      (
+        a
+        for a in presentation
+        if a.role == role and a.association_type == "presentation"
+      ),
+      key=lambda a: a.order or 0.0,
     )
     if not arcs:
       raise StyleError(f"{name}: no presentation rows in {role}")
@@ -182,7 +207,8 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     terms: dict[str, list[tuple[str, float]]] = defaultdict(list)
     for arc in calculation:
       if (
-        (arc.role or "").rsplit("/", 1)[-1] == calc_name
+        arc.association_type == "calculation"
+        and (arc.role or "").rsplit("/", 1)[-1] == calc_name
         and arc.from_qname in in_style
         and arc.to_qname in in_style
       ):

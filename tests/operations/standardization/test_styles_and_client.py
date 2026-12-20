@@ -159,3 +159,43 @@ class TestAsk:
         {},
         {"a": {"type": "noul"}},
       )
+
+
+class TestFilerStyle:
+  """The style SEC filings are standardized into: files only, apart from the
+  Styles a ledger renders until it converges into them."""
+
+  def test_it_never_reaches_a_database(self):
+    from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
+
+    for manifest in FRAMEWORKS_DIR.glob("*/v*.json"):
+      document = json.loads(manifest.read_text())
+      listed = {p["standard"] for p in document.get("packages", [])}
+      assert "rs-gaap-filer-styles" not in listed, manifest
+
+  def test_it_holds_every_row_of_default_as_the_same_kind(self):
+    default, filer = load_style(), load_style("CorporateFiler")
+    for statement, rows in default.rows.items():
+      assert set(rows) <= set(filer.rows[statement])
+      for row in rows:
+        assert filer.is_total(row, statement) == default.is_total(row, statement)
+
+  def test_a_combined_line_filers_report_has_a_row_of_its_own(self):
+    filer = load_style("CorporateFiler")
+    name = "us-gaap:SellingGeneralAndAdministrativeExpense"
+    assert load_style().row_for(name, "income") != (
+      "rs-gaap:SellingGeneralAndAdministrativeExpense",
+      True,
+    )
+    assert filer.row_for(name, "income") == (
+      "rs-gaap:SellingGeneralAndAdministrativeExpense",
+      True,
+    )
+
+  def test_default_is_read_from_the_seeded_packages_alone(self):
+    # Nothing a filer style declares may change the style a ledger renders.
+    default = load_style()
+    assert (
+      "rs-gaap:SellingGeneralAndAdministrativeExpense" not in default.rows["income"]
+    )
+    assert default.target.version.startswith("BSC-CORP-IS02-CF1@")
