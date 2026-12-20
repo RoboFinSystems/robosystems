@@ -56,6 +56,9 @@ class Style:
   anchors: dict[tuple[str, str], str] = field(default_factory=dict)
   # (statement, total) -> the row that takes what its named rows do not
   others: dict[tuple[str, str], str] = field(default_factory=dict)
+  # statement -> the row for a line the report adds into no total at all
+  # (a cash flow statement's supplemental disclosures)
+  outside: dict[str, str] = field(default_factory=dict)
 
   def statement_of(self, row: str) -> str | None:
     for statement, rows in self.rows.items():
@@ -158,6 +161,7 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
   anchors: dict[tuple[str, str], str] = {}
   placed_in = {calc: statement for statement, calc in _STATEMENTS.values()}
   others: dict[tuple[str, str], str] = {}
+  outside: dict[str, str] = {}
   for arc in _package("rs-gaap-placements", root).associations:
     statement = placed_in.get((arc.role or "").rsplit("/", 1)[-1])
     if not statement:
@@ -229,7 +233,10 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     if own_networks:
       for arc in presentation:
         if arc.role == role and (arc.arcrole or "").endswith("/placement-other"):
-          others[(statement, arc.from_qname)] = arc.to_qname
+          if elements[arc.from_qname].is_abstract:
+            outside[statement] = arc.to_qname
+          else:
+            others[(statement, arc.from_qname)] = arc.to_qname
     labels: list[str] = []
     for qname in stated:
       label, definition = _texts(elements[qname])
@@ -265,6 +272,7 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     kinds_of={k: tuple(v) for k, v in kinds.items()},
     anchors=anchors,
     others=others,
+    outside=outside,
   )
 
 

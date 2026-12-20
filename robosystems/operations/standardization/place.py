@@ -121,11 +121,28 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     found[0] for found in named.values() if found and found[1] and is_total(found[0])
   }
 
-  def other_under(total: str | None) -> str | None:
+  def carried_into(name: str, total_row: str) -> float:
+    """The weight a line carries into the line of the report that is a total."""
+    weight, at, seen = 1.0, name, set()
+    while at in by_name and at not in seen:
+      seen.add(at)
+      line = by_name[at]
+      if line.calc_parent is None:
+        break
+      weight *= line.calc_weight
+      at = line.calc_parent
+      if at in by_name and own_row(at) == total_row:
+        return weight
+    return 1.0
+
+  def other_under(total: str | None, name: str) -> str | None:
     """The row that takes what is left under a total. Where the total has
-    none of its own, the one of the single total beneath it that the filer does
-    not report: a balance sheet with no total for what is not current adds
-    those lines straight into total assets."""
+    none of its own, the one of a total beneath it that the report does not
+    state: a balance sheet with no total for what is not current adds those
+    lines straight into total assets. Where two such totals are beneath it,
+    the one the line adds into the same way: a cost a filer subtracts in
+    reaching operating income belongs with the expenses, not the revenue."""
+    sign = carried_into(name, total) if total else 1.0
     seen: set[str] = set()
     while total and total not in seen:
       seen.add(total)
@@ -133,12 +150,27 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
       if own:
         return own
       below = [
-        term
-        for term, _ in totals.get(total, ())
-        if term in totals and term not in reported and (statement, term) in style.others
+        (term, weight)
+        for term, weight in totals.get(total, ())
+        if term in totals and term not in reported and has_other(term)
       ]
-      total = below[0] if len(below) == 1 else None
+      if len(below) > 1:
+        below = [(term, weight) for term, weight in below if weight * sign > 0]
+      if len(below) != 1:
+        return None
+      total, weight = below[0]
+      sign *= weight
     return None
+
+  def has_other(total: str, path: frozenset[str] = frozenset()) -> bool:
+    if (statement, total) in style.others:
+      return True
+    if total in path:
+      return False
+    return any(
+      term in totals and term not in reported and has_other(term, path | {total})
+      for term, _ in totals.get(total, ())
+    )
 
   has_parts = {line.calc_parent for line in lines if line.calc_parent in by_name}
   out: dict[str, Placement] = {}
@@ -169,7 +201,13 @@ def place(lines: Sequence[ReportLine], style: Style) -> dict[str, Placement]:
     else:
       # The filer's own total first: where the filer put the line is a fact
       # about this report, and the framework's anchor is a default.
-      row = other_under(under) or other_under(found[0] if found else None)
+      row = other_under(under, line.name) or other_under(
+        found[0] if found else None, line.name
+      )
+      if row is None and under is None and line.calc_parent is None:
+        # Added into nothing: the statement's row for what sits outside its
+        # totals, where the style has one.
+        row = style.outside.get(statement)
       how = OTHER if row else UNPLACED
     out[line.name] = Placement(line.name, row, how, under, agrees)
   return out

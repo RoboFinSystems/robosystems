@@ -194,3 +194,46 @@ def test_a_line_with_a_part_that_has_no_row_takes_the_value_itself():
     "rs-gaap:OtherAssetsCurrent": 5_000_000.0,
   }
   assert out.checks[0].ok
+
+
+def test_a_line_with_no_row_goes_with_the_side_its_total_takes_it_on():
+  # No gross profit and no total of operating expenses: a cost the filer
+  # subtracts in reaching operating income belongs with the expenses.
+  lines = [
+    ReportLine(
+      name="us-gaap:OperatingIncomeLoss", label="", statement="income", value=1.0
+    ),
+    ReportLine(
+      name="exf:DepotCosts",
+      label="",
+      statement="income",
+      value=1.0,
+      calc_parent="us-gaap:OperatingIncomeLoss",
+      calc_weight=-1.0,
+    ),
+    ReportLine(
+      name="exf:LicenceIncome",
+      label="",
+      statement="income",
+      value=1.0,
+      calc_parent="us-gaap:OperatingIncomeLoss",
+      calc_weight=1.0,
+    ),
+  ]
+  out = place(lines, load_style("CorporateFiler"))
+  assert out["exf:DepotCosts"].row == "rs-gaap:OtherCostAndExpenseOperating"
+  assert out["exf:LicenceIncome"].row == "rs-gaap:GrossProfitNotSeparatelyReported"
+
+
+def test_a_cash_flow_line_added_into_nothing_goes_to_the_row_outside_the_totals():
+  lines = [
+    ReportLine(
+      name="exf:SharesIssuedForDebt", label="", statement="cashflow", value=1.0
+    )
+  ]
+  (only,) = place(lines, load_style("CorporateFiler")).values()
+  assert only.how == "other"
+  assert only.row == "rs-gaap:SupplementalCashFlowInformationNotSeparatelyReported"
+  # The style a ledger renders has no such row, and the line stays unplaced.
+  (plain,) = place(lines, load_style()).values()
+  assert plain.how == "unplaced"
