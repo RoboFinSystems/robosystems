@@ -60,6 +60,7 @@ def test_a_written_table_reads_back(tmp_path):
     "form": "10-Q",
     "fiscal_year": 2025,
     "fiscal_period": "Q3",
+    "filed": date(2026, 2, 1),
     "report_date": date(2026, 2, 1),
     "period_end": date(2025, 12, 31),
     "shape": "corporate",

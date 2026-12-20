@@ -186,3 +186,24 @@ def test_a_balance_on_a_flow_statement_is_the_quarters_and_is_not_differenced():
   ending = by_quarter(found, cash)[4]
   assert (ending.value, ending.how, ending.less) == (320.0, STATED, None)
   assert by_quarter(found)[4].value == 25.0
+
+
+def test_of_two_filings_for_a_span_the_one_filed_later_is_taken_whatever_its_number():
+  # An amendment filed through another agent has a number that sorts first.
+  original = Span("0002-25-000009", JAN, MAR, {REVENUE: 100.0}, filed=date(2025, 5, 1))
+  amended = Span("0001-25-000001", JAN, MAR, {REVENUE: 101.0}, filed=date(2025, 8, 1))
+  (first,) = quarters([amended, original])
+  assert (first.value, first.filing) == (101.0, "0001-25-000001")
+  days = {original.filing: original.filed, amended.filing: amended.filed}
+  read = {(s.filing, s.start, s.end): dict(s.rows) for s in (original, amended)}
+  (again,) = derive(read, {}, filed=days)["standardized"]
+  assert again.value == 101.0
+
+
+def test_a_quarter_no_longer_span_holds_is_taken_as_the_first_and_says_so():
+  (alone,) = quarters([span("q", JUL, SEP, 130.0)])
+  assert (alone.quarter, alone.year_start, alone.inferred) == (1, JUL, True)
+  assert not any(q.inferred for q in quarters(a_year()))
+  # A balance sheet placed by such a quarter carries the same doubt.
+  (sheet,) = balances([Span("q", None, SEP, {"rs-gaap:Assets": 9.0})], [alone])
+  assert sheet.inferred

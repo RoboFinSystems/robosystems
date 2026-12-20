@@ -16,7 +16,7 @@ elements on them.
         [--form 10-Q] [--fiscal-year 2025]
 
 One form and one fiscal year a file. Each report keeps the form, fiscal year
-and fiscal period it names for itself.
+and fiscal period it names for itself, and the day it was filed.
 
 Its one reader is ``generate_filer_styles``.
 """
@@ -73,8 +73,8 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
       "rep",
       f"""SELECT r.off AS rep, r.accession_number, r.report_date, e.ticker, e.cik,
                  r.form, r.fiscal_year_focus AS fiscal_year,
-                 r.fiscal_period_focus AS fiscal_period
-          FROM {node("Report", "accession_number, report_date, form, fiscal_year_focus, fiscal_period_focus", f"form = '{form}' AND fiscal_year_focus = {fiscal_year}")} r
+                 r.fiscal_period_focus AS fiscal_period, r.filing_date
+          FROM {node("Report", "accession_number, report_date, filing_date, form, fiscal_year_focus, fiscal_period_focus", f"form = '{form}' AND fiscal_year_focus = {fiscal_year}")} r
           JOIN (SELECT s.off AS ent, i.dst AS rep
                 FROM {many("ENTITY_HAS_REPORT", node("Entity", "cik"), "off")}) er
             ON er.rep = r.off

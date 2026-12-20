@@ -6,11 +6,12 @@ accepted fixes applied, and written as three tables:
 - ``filings``: one row a filing: its form and the fiscal period it names, its
   shape, the style it was read into (none where its shape has no style yet),
   the statements read, and any statement whose fixes were set aside
-- ``values``: one row for each row or total of the style that has a standing
-  in a statement (and whether it is a balance at the period's end, as the
-  cash a cash flow statement ends on is, or a flow over the period), in the standardized reading and, where the statement has a
-  correcting adjustment, the corrected one: the value, how it was arrived at,
-  and for a total the filer states, how the rows compare with it
+- ``values``: one row for each row or total of the style that has a standing in
+  a statement (and whether it is a balance at the period's end, as the cash a
+  cash flow statement ends on is, or a flow over the period), in the
+  standardized reading and, where the statement has a correcting adjustment,
+  the corrected one: the value, how it was arrived at, and for a total the
+  filer states, how the rows compare with it
 - ``sources``: one row for each line of the report in each reading: its value,
   the row it went to and the weight it carries there, how it was placed, and
   whether it is as filed, derived or adjusted
@@ -81,6 +82,7 @@ TABLES: dict[str, pa.Schema] = {
       ("form", _TEXT),
       ("fiscal_year", pa.int32()),
       ("fiscal_period", _TEXT),
+      ("filed", pa.date32()),
       ("report_date", pa.date32()),
       ("period_end", pa.date32()),
       ("shape", _TEXT),
@@ -165,12 +167,15 @@ def main() -> None:
       "SELECT rep, accession_number, report_date, ticker, cik FROM rep"
     ).fetchall()
   }
-  # A corpus staged before the stager kept them has no form or fiscal period.
-  kept_columns = {row[0] for row in corpus.con.execute("DESCRIBE rep").fetchall()} >= {
-    "form",
-    "fiscal_year",
-    "fiscal_period",
-  }
+  # A corpus staged before the stager kept them has no form or fiscal period,
+  # and one staged before it kept the day a report was filed has no day.
+  staged = {row[0] for row in corpus.con.execute("DESCRIBE rep").fetchall()}
+  kept_columns = staged >= {"form", "fiscal_year", "fiscal_period"}
+  filed: dict[int, object] = (
+    dict(corpus.con.execute("SELECT rep, filing_date FROM rep").fetchall())
+    if "filing_date" in staged
+    else {}
+  )
   fiscal: dict[int, tuple[str | None, int | None, str | None]] = (
     {
       rep: (form, year, period)
@@ -255,6 +260,7 @@ def main() -> None:
         "form": fiscal.get(rep, (None, None, None))[0],
         "fiscal_year": fiscal.get(rep, (None, None, None))[1],
         "fiscal_period": fiscal.get(rep, (None, None, None))[2],
+        "filed": _day(filed.get(rep)),
         "report_date": _day(report_date),
         "period_end": _day(end),
         "shape": shape,
