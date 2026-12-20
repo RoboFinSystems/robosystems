@@ -14,8 +14,9 @@ accepted fixes applied, and written as three tables:
   filer states, how the rows compare with it
 - ``sources``: one row for each line of the report in each reading: its value,
   the row it went to and the weight it carries there, how it was placed,
-  whether it is as filed, derived or adjusted, and the identifiers of the
-  filed facts the value is read from (a standardized value's way back to them)
+  whether it is as filed, derived or adjusted, the identifiers of the filed
+  facts the value is read from (a standardized value's way back to them), and
+  the style total it states where it is one
 
 Every row of ``values`` and ``sources`` carries the period its statement was
 read for. A quarterly report states its income statement for the three months
@@ -44,6 +45,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from collections.abc import Mapping, Sequence
 from datetime import date
 from pathlib import Path
 
@@ -56,11 +58,12 @@ from robosystems.operations.standardization.report_lines import face_lines, face
 from robosystems.operations.standardization.shape import shape_of
 from robosystems.operations.standardization.standardized import standardized
 from robosystems.operations.standardization.styles import read_style
+from robosystems.operations.standardization.types import ReportLine
 from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
 from robosystems.taxonomy.scripts.generate_filer_styles import Corpus
 
 STATEMENTS = ("income", "balance", "cashflow")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 _TEXT, _NUMBER, _TEXTS = pa.string(), pa.float64(), pa.list_(pa.string())
@@ -83,6 +86,8 @@ TABLES: dict[str, pa.Schema] = {
       ("form", _TEXT),
       ("fiscal_year", pa.int32()),
       ("fiscal_period", _TEXT),
+      ("report_id", _TEXT),
+      ("entity_id", _TEXT),
       ("filed", pa.date32()),
       ("report_date", pa.date32()),
       ("period_end", pa.date32()),
@@ -107,6 +112,10 @@ TABLES: dict[str, pa.Schema] = {
       ("reason", _TEXT),
       ("unsure", _NUMBER),
       ("parts", pa.int32()),
+      ("terms", _TEXTS),
+      ("term_weights", pa.list_(pa.float64())),
+      ("unit", _TEXT),
+      ("unit_id", _TEXT),
     ]
   ),
   "sources": pa.schema(
@@ -126,6 +135,7 @@ TABLES: dict[str, pa.Schema] = {
       ("derived_from", _TEXTS),
       ("overridden", pa.bool_()),
       ("facts", _TEXTS),
+      ("total", _TEXT),
     ]
   ),
 }
@@ -135,6 +145,17 @@ def _day(value: object) -> date | None:
   if value is None or isinstance(value, date):
     return value
   return date.fromisoformat(str(value)[:10])
+
+
+def _unit(
+  lines: Sequence[ReportLine], unit_of: Mapping[str, tuple[str, str | None]]
+) -> tuple[str | None, str | None]:
+  """The unit a statement's values are in: the one most of its lines' facts
+  are stated in. None where the facts carry no unit."""
+  found = Counter(
+    unit_of[fact] for line in lines for fact in line.facts if fact in unit_of
+  )
+  return found.most_common(1)[0][0] if found else (None, None)
 
 
 def write(folder: Path, name: str, rows: list[dict]) -> Path:
@@ -178,6 +199,17 @@ def main() -> None:
     if "filing_date" in staged
     else {}
   )
+  # The report's and the filer's identifiers in the graph, where staged.
+  in_graph: dict[int, tuple[str | None, str | None]] = (
+    {
+      rep: (report_id, entity_id)
+      for rep, report_id, entity_id in corpus.con.execute(
+        "SELECT rep, report_id, entity_id FROM rep"
+      ).fetchall()
+    }
+    if "report_id" in staged
+    else {}
+  )
   fiscal: dict[int, tuple[str | None, int | None, str | None]] = (
     {
       rep: (form, year, period)
@@ -195,6 +227,12 @@ def main() -> None:
   for rep, model, end in corpus.models():
     lines = face_lines(model, end)
     spans = face_spans(model, end)
+    # fact -> its unit, for a corpus staged with them
+    unit_of = {
+      fact.id: (fact.unit_id, fact.unit)
+      for fact in model.facts
+      if getattr(fact, "unit_id", None) is not None
+    }
     shape = shape_of(lines)
     name = style_for.get(shape)
     filing, report_date, ticker, cik = about[rep]
@@ -236,12 +274,17 @@ def main() -> None:
           "months": None if start is None else round((end - start).days / 30.44),
         }
         found, read_lines = standardized(read_for, style, with_fixes)
+        unit_id, unit = _unit(read_for, unit_of)
         values.extend(
           {
             "filing": filing,
             **period,
-            **value.__dict__,
+            **{k: v for k, v in value.__dict__.items() if k != "terms"},
             "is_balance": value.row in style.balances,
+            "terms": [term for term, _ in value.terms],
+            "term_weights": [weight for _, weight in value.terms],
+            "unit": unit,
+            "unit_id": unit_id,
           }
           for value in found
         )
@@ -266,6 +309,8 @@ def main() -> None:
         "form": fiscal.get(rep, (None, None, None))[0],
         "fiscal_year": fiscal.get(rep, (None, None, None))[1],
         "fiscal_period": fiscal.get(rep, (None, None, None))[2],
+        "report_id": in_graph.get(rep, (None, None))[0],
+        "entity_id": in_graph.get(rep, (None, None))[1],
         "filed": _day(filed.get(rep)),
         "report_date": _day(report_date),
         "period_end": _day(end),

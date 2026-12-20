@@ -21,8 +21,8 @@ from dataclasses import dataclass
 
 from robosystems.operations.standardization.layers import Fixes
 from robosystems.operations.standardization.overrides import adjusted
-from robosystems.operations.standardization.place import place
-from robosystems.operations.standardization.rollup import STATED, rollup
+from robosystems.operations.standardization.place import TOTAL, place
+from robosystems.operations.standardization.rollup import DERIVED, STATED, rollup
 from robosystems.operations.standardization.styles import Style
 from robosystems.operations.standardization.types import READING, ReportLine
 
@@ -54,6 +54,9 @@ class RowValue:
   unsure: float = 0.0
   # The lines that make a row, or the terms a derived total is added up from.
   parts: int = 0
+  # For a total derived from the rows: each term with a value and the weight
+  # it enters at. Empty for a row and for a total the filer states.
+  terms: tuple[tuple[str, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,8 @@ class LineSource:
   overridden: bool
   # The identifiers of the filed facts the value is read from, where known.
   facts: tuple[str, ...] = ()
+  # The style total this line states, where it is one.
+  total: str | None = None
 
 
 def standardized(
@@ -130,6 +135,9 @@ def _one(
           reason=total.reason,
           unsure=total.unsure,
           parts=len(total.summed_from),
+          terms=tuple((term, weight) for term, weight, _ in total.summed_from)
+          if total.how == DERIVED
+          else (),
         )
       )
     elif row in rolled.values:
@@ -167,6 +175,7 @@ def _one(
       derived_from=line.derived_from,
       overridden=placement.overridden,
       facts=line.facts,
+      total=placement.row if placement.how == TOTAL else None,
     )
     for line in lines
     for placement in (placed[line.name],)

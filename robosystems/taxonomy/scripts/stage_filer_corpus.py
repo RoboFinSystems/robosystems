@@ -20,7 +20,8 @@ and single dimensions, and the labels of the elements on them.
 
 One form and one fiscal year a file. Each report keeps the form, fiscal year
 and fiscal period it names for itself, the day it was filed, and its own and
-its filer's identifiers in the graph; each fact keeps its identifier too.
+its filer's identifiers in the graph; each fact keeps its identifier and its
+unit too.
 
 Its one reader is ``generate_filer_styles``.
 """
@@ -231,6 +232,21 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
     con.execute("ALTER TABLE facts ADD COLUMN fact_id VARCHAR")
     con.execute(
       "UPDATE facts SET fact_id = i.fact_id FROM fact_ids i WHERE i.fact = facts.fact"
+    )
+    # And its unit, the same way: a statement's standardized values are in
+    # the currency its facts are stated in.
+    con.execute(
+      f"""CREATE OR REPLACE TEMP TABLE fact_units AS
+          SELECT f.fact, u.identifier AS unit_id, u.value AS unit
+          FROM (SELECT DISTINCT fact FROM facts) f
+          {one("FACT_HAS_UNIT", "f.fact", "u")}
+          JOIN {node("Unit", "identifier, value")} u ON u.off = xu.dst"""
+    )
+    con.execute("ALTER TABLE facts ADD COLUMN unit_id VARCHAR")
+    con.execute("ALTER TABLE facts ADD COLUMN unit VARCHAR")
+    con.execute(
+      "UPDATE facts SET unit_id = u.unit_id, unit = u.unit "
+      "FROM fact_units u WHERE u.fact = facts.fact"
     )
   return counts
 

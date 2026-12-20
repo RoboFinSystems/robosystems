@@ -53,13 +53,15 @@ def test_columns_that_are_empty_in_a_run_keep_their_types(tmp_path):
 
 def test_a_written_table_reads_back(tmp_path):
   filing = {
-    "schema_version": 2,
+    "schema_version": 3,
     "filing": SOURCE["filing"],
     "cik": "1",
     "ticker": None,
     "form": "10-Q",
     "fiscal_year": 2025,
     "fiscal_period": "Q3",
+    "report_id": "report-1",
+    "entity_id": "entity-1",
     "filed": date(2026, 2, 1),
     "report_date": date(2026, 2, 1),
     "period_end": date(2025, 12, 31),
