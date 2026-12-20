@@ -347,3 +347,77 @@ class TestBatches:
 
   def test_a_folder_with_no_batches_reads_as_no_fixes(self, tmp_path):
     assert read_fixes(tmp_path, "CorporateFiler") == {}
+
+
+def test_a_restated_line_takes_the_figure_another_fact_states():
+  lines = [line("us-gaap:CostOfRevenue", 20_403_246.0), line(NET, 1.0)]
+  fix = Adjustment(
+    "restated",
+    "us-gaap:CostOfRevenue",
+    amount=20_403_346.0,
+    sources=("us-gaap:CostOfRevenue[x:TypeAxis=x:ProductMember]",),
+  )
+  read = adjusted(lines, [fix])
+  assert read[0].value == 20_403_346.0
+  assert read[0].adjusted == "restated"
+  assert read[0].derived_from == fix.sources
+  # The filed line is not changed.
+  assert lines[0].value == 20_403_246.0
+
+
+def test_a_restated_figure_that_cites_no_fact_is_left_out():
+  lines = [line("us-gaap:CostOfRevenue", 20_403_246.0)]
+  typed = Adjustment("restated", "us-gaap:CostOfRevenue", amount=20_403_346.0)
+  assert adjusted(lines, [typed]) == lines
+
+
+def test_the_totals_judge_a_restated_line():
+  style = load_style("CorporateFiler")
+  # Minority interest filed as 4.1; the filing's own breakdown says 14.1.
+  fix = Adjustment(
+    "restated",
+    "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest",
+    amount=14.1,
+    sources=("us-gaap:NetIncomeLossAttributableToNoncontrollingInterest[a=b]",),
+  )
+  verdict = judge(income(minority=4.1), style, adjustments=[fix])
+  assert verdict.accepted and not verdict.failing
+
+
+def sheet_with_a_total_under_the_wrong_name() -> list[ReportLine]:
+  """Total liabilities filed under the element for noncurrent liabilities."""
+  wrong, both = (
+    "us-gaap:LiabilitiesNoncurrent",
+    "us-gaap:LiabilitiesAndStockholdersEquity",
+  )
+  current, equity = "us-gaap:LiabilitiesCurrent", "us-gaap:StockholdersEquity"
+  return [
+    line("us-gaap:AccountsPayableCurrent", 60.0, current, "balance"),
+    line(current, 60.0, wrong, "balance"),
+    line("us-gaap:LongTermDebtNoncurrent", 115.0, wrong, "balance"),
+    line(wrong, 175.0, both, "balance"),
+    line("us-gaap:CommonStockValue", 75.0, equity, "balance"),
+    line(equity, 75.0, both, "balance"),
+    line(both, 250.0, None, "balance"),
+  ]
+
+
+def test_a_total_read_as_another_total_is_not_a_total_read_away():
+  style = load_style("CorporateFiler")
+  lines = sheet_with_a_total_under_the_wrong_name()
+  wrong = "us-gaap:LiabilitiesNoncurrent"
+  assert "rs-gaap:LiabilitiesNoncurrent" in statuses(lines, style)
+  fix = [Override(wrong, "is", "rs-gaap:Liabilities")]
+  after = statuses(lines, style, fix)
+  assert after["rs-gaap:Liabilities"] == HOLDS
+  assert "rs-gaap:LiabilitiesNoncurrent" not in after
+  verdict = judge(lines, style, fix)
+  assert verdict.dropped == () and verdict.broken == ()
+
+
+def test_a_total_read_as_no_total_is_still_read_away():
+  style = load_style("CorporateFiler")
+  lines = sheet_with_a_total_under_the_wrong_name()
+  verdict = judge(lines, style, [Override("us-gaap:LiabilitiesNoncurrent", "is not")])
+  assert verdict.dropped == ("rs-gaap:LiabilitiesNoncurrent",)
+  assert not verdict.accepted

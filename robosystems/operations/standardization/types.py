@@ -74,13 +74,19 @@ class Override:
 
 # What an adjustment says was wrong with the report itself.
 AdjustmentType = Literal[
-  "sign", "scale", "missing part", "does not foot", "derived from members"
+  "sign",
+  "scale",
+  "restated",
+  "missing part",
+  "does not foot",
+  "derived from members",
 ]
 # Which reading of a statement each type belongs to.
 READING: dict[str, str] = {
   DERIVED: "standardized",
   "sign": "corrected",
   "scale": "corrected",
+  "restated": "corrected",
   "missing part": "corrected",
   "does not foot": "corrected",
 }
@@ -91,16 +97,21 @@ class Adjustment:
   """A change to what a report states, for a report that is wrong as filed.
 
   It restates one line (``factor``: -1 for a sign, a power of ten for a
-  scale) or adds a line the report left out (``amount``, adding into
-  ``parent``). The filed line is never changed: the adjusted lines are a
-  second reading, each one marked with the adjustment that made it."""
+  scale; or, for ``restated``, the ``amount`` another fact of the same report
+  states for it, named in ``sources``) or adds a line the report left out
+  (``amount``, adding into ``parent``). The filed line is never changed: the
+  adjusted lines are a second reading, each one marked with the adjustment
+  that made it. An amount is never supplied from outside the report: it is
+  computed from the report's lines or it is a fact the report states."""
 
   type: AdjustmentType
   line: str  # the line restated, or the name the added line takes
   factor: float | None = None
   amount: float | None = None
   parent: str | None = None  # an added line: the line of the report it adds into
-  # A derived line: the members (``axis=member``) the amount is summed from.
+  # Where the amount comes from in the report: for a derived line the members
+  # (``axis=member``) it is summed from; for a restated line or a missing
+  # part taken from a fact, that fact (``element`` or ``element[axis=member]``).
   sources: tuple[str, ...] = ()
 
 
