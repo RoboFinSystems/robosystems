@@ -82,6 +82,7 @@ _COLUMNS = {
     ("factor", "DOUBLE"),
     ("amount", "DOUBLE"),
     ("parent", "VARCHAR"),
+    ("sources", "VARCHAR[]"),
     ("basis", "VARCHAR"),
     *_TAIL,
   ],
@@ -136,6 +137,7 @@ def write_batch(
         "factor": r.fix.factor,
         "amount": r.fix.amount,
         "parent": r.fix.parent,
+        "sources": list(r.fix.sources),
         "basis": r.basis,
       }
       for r in adjustments
@@ -208,6 +210,7 @@ def read_fixes(root: Path, style: str) -> dict[tuple[str, str], Fixes]:
         factor=row["factor"],
         amount=row["amount"],
         parent=row["parent"],
+        sources=tuple(row.get("sources") or ()),
       )
     )
   return {

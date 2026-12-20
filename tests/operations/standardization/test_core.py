@@ -302,5 +302,6 @@ class TestFaceLines:
   def test_a_member_that_is_the_sum_of_others_is_not_added_again(self):
     from robosystems.operations.standardization.report_lines import _leaves
 
-    assert sorted(_leaves([10e6, 4e6, 6e6, 2.5e6])) == [2.5e6, 4e6, 6e6]
-    assert sorted(_leaves([5e6, 7e6])) == [5e6, 7e6]
+    group = {"all": 10e6, "a": 4e6, "b": 6e6, "c": 2.5e6}
+    assert _leaves(group) == {"a": 4e6, "b": 6e6, "c": 2.5e6}
+    assert _leaves({"a": 5e6, "b": 7e6}) == {"a": 5e6, "b": 7e6}

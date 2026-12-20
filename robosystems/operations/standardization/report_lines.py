@@ -11,10 +11,15 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from datetime import date
-from itertools import combinations
+from itertools import combinations, product
 from typing import Any
 
-from robosystems.operations.standardization.types import PerShareLine, ReportLine
+from robosystems.operations.standardization.types import (
+  DERIVED,
+  PerShareLine,
+  ReportLine,
+  rounding,
+)
 
 # What a statement's title says, most specific first: comprehensive income is
 # not the income statement, and "operations" alone is too broad to be one.
@@ -101,15 +106,12 @@ def _is_monetary(model: Any, qname: str) -> bool:
 
 def _values(
   model: Any, concepts: set[str], end: date, start: date | None
-) -> dict[str, float]:
-  """The consolidated value of each concept for the period: instants at
-  ``end``, durations from ``start`` to ``end``. With no ``start``, the span most
-  of the statement's lines are stated for, the longer where two are as common
-  (a quarterly report's year to date).
-
-  A line the face states only by member (common stock by class, a payable
-  split between related and other parties) has no fact without a dimension;
-  its value is the sum over the members of the one axis it is stated on.
+) -> tuple[dict[str, float], dict[str, dict[str, dict[str, float]]]]:
+  """The consolidated value of each concept for the period, and for a concept
+  with none, what the report states by member: concept -> axis -> member ->
+  value. Instants at ``end``, durations from ``start`` to ``end``. With no
+  ``start``, the span most of the statement's lines are stated for, the longer
+  where two are as common (a quarterly report's year to date).
   """
   periods = {p.id: p for p in model.periods}
   found: dict[str, dict[date | None, Any]] = defaultdict(dict)
@@ -149,37 +151,135 @@ def _values(
     fact = by.get(start) if start in by else by.get(None)
     if fact is not None:
       out[qname] = float(fact.numeric_value)
+  stated_by_member: dict[str, dict[str, dict[str, float]]] = {}
   for qname, by_span in by_member.items():
-    if qname in out:
-      continue
     axes = by_span.get(start) or by_span.get(None) or {}
-    if len(axes) == 1:
-      (members,) = axes.values()
-      out[qname] = sum(_leaves([float(f.numeric_value) for f in members.values()]))
-  return out
+    if qname not in out and axes:
+      stated_by_member[qname] = {
+        axis: {member: float(fact.numeric_value) for member, fact in members.items()}
+        for axis, members in axes.items()
+      }
+  return out, stated_by_member
 
 
-def _leaves(values: list[float]) -> list[float]:
-  """The member values with any that is the sum of others taken out: a filer
+def _leaves(members: Mapping[str, float]) -> dict[str, float]:
+  """The members with any whose value is the sum of others taken out: a filer
   states fee income by service line and again for the group the lines belong
   to, and adding both counts the lines twice."""
-  kept = sorted(values, key=abs, reverse=True)
+  kept = sorted(members.items(), key=lambda item: abs(item[1]), reverse=True)
   if len(kept) > 14:
-    return kept
+    return dict(kept)
   changed = True
   while changed and len(kept) > 2:
     changed = False
-    for i, whole in enumerate(kept):
+    for i, (_, whole) in enumerate(kept):
       rest = kept[:i] + kept[i + 1 :]
       if any(
-        abs(sum(combo) - whole) <= max(1.0, abs(whole) * 1e-9)
+        abs(sum(value for _, value in combo) - whole) <= max(1.0, abs(whole) * 1e-9)
         for size in range(2, len(rest) + 1)
         for combo in combinations(rest, size)
       ):
         kept = rest
         changed = True
         break
-  return kept
+  return dict(kept)
+
+
+# One way a line stated by member could come to a figure: the value, and the
+# members (``axis=member``) it is summed from.
+_Reading = tuple[float, tuple[str, ...]]
+_MOST_READINGS = 4000
+
+
+def _readings(axes: Mapping[str, Mapping[str, float]]) -> list[_Reading]:
+  """The figures a line stated by member could stand for, likeliest first:
+  on each axis its members summed, then its largest member alone (the member
+  that is the whole, or one of two that repeat each other)."""
+  sums: list[_Reading] = []
+  alone: list[_Reading] = []
+  for axis, members in sorted(axes.items()):
+    leaves = _leaves(members)
+    sums.append(
+      (sum(leaves.values()), tuple(f"{axis}={member}" for member in sorted(leaves)))
+    )
+    if len(members) > 1:
+      member, value = max(members.items(), key=lambda item: abs(item[1]))
+      alone.append((value, (f"{axis}={member}",)))
+  return sums + alone
+
+
+def _derive(
+  plain: Mapping[str, float],
+  by_member: Mapping[str, Mapping[str, Mapping[str, float]]],
+  calc_parent: Mapping[str, str],
+  calc_weight: Mapping[str, float],
+) -> dict[str, _Reading]:
+  """A value for each line the statement states only by member, where the
+  report's own sums say which value it is.
+
+  The test is the total the line adds into. What that total has left after
+  its plainly stated parts is what its member-stated parts must come to, so
+  each takes the reading (or none) that closes the gap. A line whose members
+  sit in a note and repeat another line closes nothing, and gets no value; a
+  line whose members are the missing part of the total gets their sum.
+
+  A line with no total to test against (it adds into nothing, or into a line
+  with no plain figure) keeps the simple reading: its members summed, where it
+  is stated on one axis alone.
+  """
+  unit = rounding(list(plain.values()))
+  parts: dict[str, list[str]] = defaultdict(list)
+  for child, parent in calc_parent.items():
+    parts[parent].append(child)
+  waiting: dict[str | None, list[str]] = defaultdict(list)
+  for qname in by_member:
+    waiting[calc_parent.get(qname)].append(qname)
+  out: dict[str, _Reading] = {}
+
+  def simple(qname: str) -> None:
+    if len(by_member[qname]) == 1:
+      out[qname] = _readings(by_member[qname])[0]
+
+  for parent, lines in waiting.items():
+    if parent is None or parent not in plain:
+      for qname in lines:
+        simple(qname)
+      continue
+    gap = plain[parent] - sum(
+      calc_weight.get(part, 1.0) * plain[part]
+      for part in parts[parent]
+      if part in plain
+    )
+    allowed = unit * max(1, len(parts[parent]))
+    options: list[list[_Reading | None]] = [
+      [*_readings(by_member[qname]), None] for qname in sorted(lines)
+    ]
+    count = 1
+    for choices in options:
+      count *= len(choices)
+    if count > _MOST_READINGS:
+      options = [[choices[0], None] for choices in options]
+    best: tuple[float, int, tuple[_Reading | None, ...]] | None = None
+    for picked in product(*options):
+      total = sum(
+        calc_weight.get(qname, 1.0) * reading[0]
+        for qname, reading in zip(sorted(lines), picked, strict=True)
+        if reading is not None
+      )
+      left = abs(gap - total)
+      unread = sum(1 for reading in picked if reading is None)
+      # The closest wins; of two as close, the one that reads more lines.
+      if best is None or (left, unread) < (best[0], best[1]):
+        best = (left, unread, picked)
+    if best is None or best[0] > allowed:
+      # No reading closes the total, so the total says nothing about these.
+      for qname in lines:
+        simple(qname)
+      continue
+    for qname, reading in zip(sorted(lines), best[2], strict=True):
+      if reading is not None:
+        out[qname] = reading
+  return out
 
 
 def _statement_lines(
@@ -207,8 +307,11 @@ def _statement_lines(
     listed.add(arc.to_qname)
   for arcs in children.values():
     arcs.sort(key=lambda a: a.order or 0.0)
+  derived: dict[str, _Reading] = {}
   if stated is None:
-    stated = _values(model, listed, period_end, period_start)
+    stated, by_member = _values(model, listed, period_end, period_start)
+    derived = _derive(stated, by_member, calc_parent, calc_weight)
+    stated = {**stated, **{qname: value for qname, (value, _) in derived.items()}}
   title = (network.definition or "").split(" - ", 2)[-1]
   lines: list[ReportLine] = []
   seen: set[str] = set()
@@ -235,6 +338,8 @@ def _statement_lines(
           calc_parent=calc_parent.get(qname),
           calc_weight=calc_weight.get(qname, 1.0),
           is_subtotal=qname in totals,
+          adjusted=DERIVED if qname in derived else None,
+          derived_from=derived[qname][1] if qname in derived else (),
         )
       )
     for arc in children.get(qname, []):

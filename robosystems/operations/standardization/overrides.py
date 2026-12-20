@@ -22,12 +22,13 @@ from robosystems.operations.standardization.place import place
 from robosystems.operations.standardization.rollup import FAILS, rollup
 from robosystems.operations.standardization.styles import Style
 from robosystems.operations.standardization.types import (
+  DERIVED,
   Adjustment,
   Override,
   ReportLine,
 )
 
-ADDS = ("missing part", "does not foot")
+ADDS = ("missing part", "does not foot", DERIVED)
 
 
 def adjusted(
@@ -58,6 +59,7 @@ def adjusted(
           statement_name=out[parent].statement_name,
           calc_parent=adjustment.parent,
           adjusted=adjustment.type,
+          derived_from=adjustment.sources,
         ),
       )
       names.add(adjustment.line)
