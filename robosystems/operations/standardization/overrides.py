@@ -245,16 +245,16 @@ def carried(
     if fix.line in names and fix.amount is None and fix.factor is not None
   ]
 
+  if not moves and not changes:
+    return [], []
+  as_read = _valued(lines, style, (), ())
+
   def worth(some: list[Override], more: list[Adjustment]) -> bool:
     verdict = judge(lines, style, some, more)
     if verdict.broken or verdict.dropped:
       return False
-    return bool(verdict.fixed) or _valued(lines, style, some, more) > _valued(
-      lines, style, (), ()
-    )
+    return bool(verdict.fixed) or _valued(lines, style, some, more) > as_read
 
-  if not moves and not changes:
-    return [], []
   if worth(moves, changes):
     return moves, changes
   kept_moves = [fix for fix in moves if worth([fix], [])]

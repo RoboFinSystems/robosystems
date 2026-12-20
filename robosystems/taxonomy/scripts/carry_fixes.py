@@ -55,7 +55,9 @@ def main() -> None:
   con.close()
   # filer -> statement -> the filing its fixes are for
   have: dict[str, dict[str, str]] = {}
-  for filing, statement in kept:
+  # In the order of the filings' numbers, so that where the source holds two
+  # of a filer's filings the later one is the one carried, every run.
+  for filing, statement in sorted(kept):
     if filing in filer and filer[filing] is not None:
       have.setdefault(str(filer[filing]), {})[statement] = filing
   corpus = Corpus(args.corpus)

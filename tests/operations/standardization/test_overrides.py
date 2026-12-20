@@ -25,7 +25,11 @@ from robosystems.operations.standardization.place import place
 from robosystems.operations.standardization.rollup import FAILS, HOLDS, rollup
 from robosystems.operations.standardization.styles import load_style
 from robosystems.operations.standardization.types import Adjustment, Override
-from robosystems.taxonomy.scripts.propose_single_fixes import candidates, propose
+from robosystems.taxonomy.scripts.propose_single_fixes import (
+  candidates,
+  propose,
+  turned_together,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -524,6 +528,85 @@ def test_the_search_tries_a_weight_where_a_lines_value_is_stated_elsewhere():
   assert kinds(candidates(lines)) == {"sign"}
   # Stated with the same value on another statement, its value is right,
   # so how it adds in is tried too.
-  assert kinds(candidates(lines, {MINORITY: 14.1})) == {"sign", "weight"}
+  assert kinds(candidates(lines, {MINORITY: {14.1}})) == {"sign", "weight"}
   # A different value elsewhere says nothing.
-  assert kinds(candidates(lines, {MINORITY: 9.0})) == {"sign"}
+  assert kinds(candidates(lines, {MINORITY: {9.0}})) == {"sign"}
+
+
+OPERATING_CASH = "us-gaap:NetCashProvidedByUsedInOperatingActivities"
+
+
+def cash(*, prepaid: float, payables: float, total: float) -> list[ReportLine]:
+  """Operating cash from net income and two changes, one the filer subtracts."""
+  changes = "us-gaap:IncreaseDecreaseIn"
+  return [
+    line("us-gaap:NetIncomeLoss", 1_003.0, OPERATING_CASH, "cashflow"),
+    line(changes + "PrepaidExpense", prepaid, OPERATING_CASH, "cashflow", -1.0),
+    line(changes + "AccountsPayable", payables, OPERATING_CASH, "cashflow"),
+    line(OPERATING_CASH, total, None, "cashflow"),
+  ]
+
+
+def test_several_lines_turned_round_together_make_the_sum_whole():
+  # Both changes tagged with the sign printed on the face: the total is off
+  # by exactly twice the two of them, and by twice no other set.
+  lines = cash(prepaid=-71.0, payables=-123.0, total=1_055.0)
+  found = turned_together(lines)
+  assert sorted((fix.type, fix.line.rsplit(":", 1)[-1]) for fix in found) == [
+    ("sign", "IncreaseDecreaseInAccountsPayable"),
+    ("sign", "IncreaseDecreaseInPrepaidExpense"),
+  ]
+  style = load_style("CorporateFiler")
+  accepted, rejected = propose(lines, style)
+  assert len(accepted) == 2 and not rejected
+  assert judge(lines, style, [], accepted).clean
+
+
+def test_a_sum_that_is_whole_turns_nothing_round():
+  assert turned_together(cash(prepaid=71.0, payables=123.0, total=1_055.0)) == []
+
+
+def test_two_sets_that_would_each_do_turn_nothing_round():
+  # Two lines of the same amount: either one explains the total.
+  lines = [
+    line("us-gaap:NetIncomeLoss", 100.0, OPERATING_CASH, "cashflow"),
+    line("us-gaap:IncreaseDecreaseInPrepaidExpense", 7.0, OPERATING_CASH, "cashflow"),
+    line("us-gaap:IncreaseDecreaseInAccountsPayable", 7.0, OPERATING_CASH, "cashflow"),
+    line(OPERATING_CASH, 100.0, None, "cashflow"),
+  ]
+  assert turned_together(lines) == []
+
+
+def test_a_line_turned_round_keeps_its_value_where_it_is_stated_elsewhere():
+  lines = cash(prepaid=-71.0, payables=-123.0, total=1_055.0)
+  found = turned_together(
+    lines, {"us-gaap:IncreaseDecreaseInAccountsPayable": {-123.0}}
+  )
+  kinds = {fix.line.rsplit(":", 1)[-1]: fix.type for fix in found}
+  assert kinds == {
+    "IncreaseDecreaseInAccountsPayable": "weight",
+    "IncreaseDecreaseInPrepaidExpense": "sign",
+  }
+
+
+def test_a_fix_that_gives_a_total_a_value_is_carried():
+  style = load_style("CorporateFiler")
+  # A line of the filer's own beside revenue keeps revenue from being
+  # derived; said to be other operating income, revenue has a value.
+  operating = "us-gaap:OperatingIncomeLoss"
+  lines = [
+    line(
+      "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax", 500.0, operating
+    ),
+    line("acme:LicenceAndOther", 10.0, operating),
+    line(
+      "us-gaap:SellingGeneralAndAdministrativeExpense", 120.0, operating, weight=-1.0
+    ),
+    line(operating, 390.0, NET),
+    line(NET, 390.0),
+  ]
+  fix = Override("acme:LicenceAndOther", "is", "rs-gaap:OtherOperatingIncomeExpenseNet")
+  assert carried(lines, style, [fix]) == ([fix], [])
+  # A fix that changes nothing is not carried.
+  idle = Override("us-gaap:SellingGeneralAndAdministrativeExpense", "is not")
+  assert carried(lines, style, [idle])[0] != [idle]

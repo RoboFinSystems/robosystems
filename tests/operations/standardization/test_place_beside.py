@@ -107,3 +107,25 @@ def test_a_second_line_on_an_element_is_placed_by_that_element(style):
   placed = place(lines, style)
   assert placed[second.name].row == "rs-gaap:AccountsPayableCurrent"
   assert all(check.ok for check in rollup(lines, placed, style).checks)
+
+
+def test_net_income_above_a_start_from_continuing_operations_is_set_outside(style):
+  lines = [
+    # Printed at the head of the statement, adding into nothing.
+    line("us-gaap:NetIncomeLoss", 40.0, None, "cashflow"),
+    line("us-gaap:IncomeLossFromContinuingOperations", 50.0, OPERATING, "cashflow"),
+    line("us-gaap:ShareBasedCompensation", 8.0, OPERATING, "cashflow"),
+    line(OPERATING, 58.0, None, "cashflow"),
+  ]
+  placed = place(lines, style)
+  assert placed["us-gaap:NetIncomeLoss"].how == "outside the sums"
+  assert all(check.ok for check in rollup(lines, placed, style).checks)
+
+
+def test_net_income_that_starts_the_statement_itself_is_kept(style):
+  lines = [
+    line("us-gaap:NetIncomeLoss", 50.0, OPERATING, "cashflow"),
+    line("us-gaap:ShareBasedCompensation", 8.0, OPERATING, "cashflow"),
+    line(OPERATING, 58.0, None, "cashflow"),
+  ]
+  assert place(lines, style)["us-gaap:NetIncomeLoss"].row == "rs-gaap:NetIncomeLoss"
