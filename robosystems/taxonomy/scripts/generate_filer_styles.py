@@ -1,0 +1,659 @@
+"""Generate ``frameworks/rs-gaap/packages/rs-gaap-filer-styles`` from what
+public filers put on the face of their statements.
+
+A filer style is a Reporting Style for statements as filed, kept as files apart
+from the Styles a ledger renders (the package is in no manifest). Two kinds:
+
+- **Corporate**: every row of the Default Style, plus each standard face line
+  that at least ``ROW_SHARE`` of corporate filers report and Default has no row
+  for, under the total those filers add it into.
+- **A sector** (bank, insurer, REIT): derived from the sector's own filers. Its
+  rows are the standard face lines at least ``ROW_SHARE`` of them report; a
+  row's total is the one the largest share of them add it into, in their own
+  calculation trees; a total has to be stated by ``TOTAL_SHARE`` of them, a
+  smaller one being a plain row. Derived on every other filer, so the rest can
+  test it.
+
+Every total gets a row for what its named rows do not take: a standard "other"
+line where filers report one, and otherwise a concept this package declares,
+named ``<Total>NotSeparatelyReported``. A row whose standard name rs-gaap does
+not have is declared here under that name, with its standard label.
+
+Reads the file ``stage_filer_corpus`` writes:
+
+    uv run python -m robosystems.taxonomy.scripts.generate_filer_styles \\
+        data/filer-corpus.duckdb
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from collections import Counter, defaultdict
+from collections.abc import Iterator
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import duckdb
+
+from robosystems.operations.standardization import ReportLine, face_lines
+from robosystems.operations.standardization.place import OTHER, UNPLACED, place
+from robosystems.operations.standardization.shape import shape_of
+from robosystems.operations.standardization.styles import load_style
+from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
+from robosystems.taxonomy.loader import load_taxonomy_package
+
+PACKAGES = FRAMEWORKS_DIR / "rs-gaap" / "packages"
+OUT = PACKAGES / "rs-gaap-filer-styles" / "v1" / "taxonomy.jsonld"
+
+ROW_SHARE = 0.03  # corporate: of some 3,900 filers
+SECTOR_ROW_SHARE = 0.05  # a sector has a few hundred filers at most
+MIN_FILERS = 5
+PARENT_SHARE = 0.2
+TOTAL_SHARE = 0.25
+OTHER_SHARE = 0.10
+
+_ROLES = "https://robosystems.ai/seattle/cm-roles/roles/"
+_PKG = _ROLES + "rs-gaap-filer-styles/"
+_VOCAB = "https://robosystems.ai/vocab/"
+_PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
+_SUMMATION = "http://www.xbrl.org/2003/arcrole/summation-item"
+_OTHER = "https://robosystems.ai/arcrole/placement-other"
+_LABEL = "http://www.xbrl.org/2003/role/label"
+_DOCUMENTATION = "http://www.xbrl.org/2003/role/documentation"
+
+# statement -> (network prefix, block type, the heading its loose rows sit under)
+STATEMENTS: dict[str, tuple[str, str, str]] = {
+  "balance": ("BS", "balance_sheet", "StatementOfFinancialPositionAbstract"),
+  "income": ("IS", "income_statement", "IncomeStatementAbstract"),
+  "cashflow": ("CashFlow", "cash_flow_statement", "StatementOfCashFlowsAbstract"),
+}
+# The Default Style's own networks, which the corporate style starts from.
+DEFAULT_NETWORKS = {
+  "balance": ("BS-classified", "BalanceSheet"),
+  "income": ("IS-multistep", "IncomeStatement"),
+  "cashflow": ("CashFlow-indirect", "CashFlowStatement"),
+}
+SECTORS = (
+  ("bank", "Bank", "BSU-CORP-IS-BANK-CF1-FILER"),
+  ("insurer", "Insurer", "INS-CORP-IS-INS-CF1-FILER"),
+  ("reit", "Reit", "BSU-CORP-IS-REIT-CF1-FILER"),
+)
+# Where corporate filers add a line straight into a total the Default Style
+# builds from two others, the total it belongs under.
+_UNDER = {
+  "Assets": "AssetsNoncurrent",
+  "Liabilities": "LiabilitiesNoncurrent",
+  "OperatingIncomeLoss": "OperatingExpenses",
+  "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest": (
+    "NonoperatingIncomeExpense"
+  ),
+  "GrossProfit": "Revenues",
+}
+# Corporate totals with no row for the remainder and no single total beneath
+# them to take one from.
+_CORPORATE_REMAINDERS = {
+  "balance": ("StockholdersEquity", "LiabilitiesAndStockholdersEquity"),
+  "income": (
+    "Revenues",
+    "GrossProfit",
+    "IncomeLossFromContinuingOperations",
+    "NetIncomeLoss",
+  ),
+  "cashflow": (
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+  ),
+}
+_OUTSIDE = "SupplementalCashFlowInformationNotSeparatelyReported"
+
+
+def rs(qname: str) -> str:
+  return "rs-gaap:" + qname.rsplit(":", 1)[-1]
+
+
+def local(qname: str) -> str:
+  return qname.rsplit(":", 1)[-1]
+
+
+class Corpus:
+  """The staged filings: each report's face lines, and what the filings say
+  about the elements on them."""
+
+  def __init__(self, path: Path) -> None:
+    self.con = duckdb.connect(str(path), read_only=True)
+    self.meta: dict[str, tuple[str | None, str | None, bool]] = {
+      q: (balance, period, bool(abstract))
+      for q, abstract, _, balance, period in self.con.execute(
+        "SELECT qname, is_abstract, item_type, balance, period_type FROM els"
+      ).fetchall()
+    }
+    self.texts: dict[tuple[str, str], str] = {
+      (q, role): value
+      for q, role, value in self.con.execute(
+        "SELECT qname, role, value FROM texts"
+      ).fetchall()
+    }
+
+  def reports(self) -> Iterator[tuple[int, list[ReportLine]]]:
+    concepts = {
+      q: SimpleNamespace(
+        name=local(q),
+        pref_label=local(q),
+        is_abstract=bool(abstract),
+        item_type=(item_type or "").rsplit("#", 1)[-1],
+        labels=[],
+      )
+      for q, abstract, item_type, _, _ in self.con.execute(
+        "SELECT qname, is_abstract, item_type, balance, period_type FROM els"
+      ).fetchall()
+    }
+    ends = dict(self.con.execute("SELECT rep, report_date FROM rep").fetchall())
+    definitions: dict[int, dict[int, str]] = defaultdict(dict)
+    for rep, struct, definition in self.con.execute(
+      "SELECT DISTINCT rep, struct, definition FROM sstruct"
+    ).fetchall():
+      definitions[rep][struct] = definition
+    arcs: dict[int, dict[tuple[int, str], list[Any]]] = defaultdict(
+      lambda: defaultdict(list)
+    )
+    for rep, struct, kind, order, weight, preferred, up, down in self.con.execute(
+      "SELECT rep, struct, kind, order_value, weight, preferred_label, from_q, to_q "
+      "FROM arcs"
+    ).fetchall():
+      arcs[rep][(struct, kind)].append(
+        SimpleNamespace(
+          from_qname=up,
+          to_qname=down,
+          order=order,
+          weight=None if weight is None or weight != weight else weight,
+          preferred_label=preferred,
+        )
+      )
+    dims = {
+      fact: (axis, member)
+      for fact, axis, member in self.con.execute(
+        "SELECT fact, axis, member FROM fdims"
+      ).fetchall()
+    }
+    facts: dict[int, list[tuple[Any, ...]]] = defaultdict(list)
+    for row in self.con.execute(
+      "SELECT rep, fact, qname, numeric_value, decimals, dimension_count, "
+      "period_type, start_date, end_date FROM facts"
+    ).fetchall():
+      facts[row[0]].append(row[1:])
+    for rep in sorted(arcs):
+      try:
+        end = date.fromisoformat(str(ends.get(rep)))
+      except ValueError:
+        continue
+      periods: dict[tuple[Any, ...], Any] = {}
+      stated: list[Any] = []
+      seen: set[int] = set()
+      for fact, qname, value, decimals, count, kind, start, finish in facts[rep]:
+        if fact in seen:
+          continue
+        seen.add(fact)
+        key = (kind, start, finish)
+        if key not in periods:
+          try:
+            periods[key] = SimpleNamespace(
+              id=key,
+              period_type="instant" if kind == "instant" else "duration",
+              start=date.fromisoformat(start) if start and kind != "instant" else None,
+              end=date.fromisoformat(finish),
+            )
+          except TypeError, ValueError:
+            continue
+        if count == 1 and fact in dims:
+          axis, member = dims[fact]
+          on = [SimpleNamespace(axis_qname=axis, member_qname=member)]
+        elif count == 0:
+          on = []
+        else:
+          continue
+        stated.append(
+          SimpleNamespace(
+            concept_qname=qname,
+            period_id=key,
+            numeric_value=value,
+            decimals=decimals,
+            dims=on,
+            is_nil=False,
+          )
+        )
+      model = SimpleNamespace(
+        concepts=concepts,
+        periods=list(periods.values()),
+        facts=stated,
+        networks=[
+          SimpleNamespace(
+            kind=kind.lower(),
+            definition=definitions[rep].get(struct),
+            role_uri=struct,
+            arcs=listed,
+          )
+          for (struct, kind), listed in arcs[rep].items()
+        ],
+      )
+      yield rep, face_lines(model, end)
+
+
+class Package:
+  """The package being written: its nodes, and the concepts it has to declare."""
+
+  def __init__(self, corpus: Corpus) -> None:
+    self.corpus = corpus
+    self.library = {
+      e.qname: e
+      for e in load_taxonomy_package(PACKAGES / "rs-gaap/v1/taxonomy.jsonld").elements
+    }
+    self.elements: dict[str, dict[str, Any]] = {}
+    self.nodes: list[dict[str, Any]] = []
+
+  def balance(self, qname: str) -> str | None:
+    known = self.library.get(rs(qname))
+    if known is not None:
+      return known.balance_type
+    return self.corpus.meta.get("us-gaap:" + local(qname), (None, None, False))[0]
+
+  def label(self, qname: str) -> str:
+    known = self.library.get(rs(qname))
+    if known is not None:
+      return next((t.text for t in known.labels if t.role == "standard"), local(qname))
+    stated = self.corpus.texts.get(("us-gaap:" + local(qname), _LABEL))
+    return stated or re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", local(qname))
+
+  def use(self, qname: str) -> str:
+    """A row's concept: the library's, or one declared here under its
+    standard name."""
+    name = rs(qname)
+    if name in self.library or name in self.elements:
+      return name
+    source = "us-gaap:" + local(qname)
+    balance, period, abstract = self.corpus.meta.get(source, (None, "duration", False))
+    abstract = abstract or name.endswith("Abstract")
+    self._declare(
+      name,
+      None if abstract else balance,
+      period or "duration",
+      self.label(qname),
+      self.corpus.texts.get((source, _DOCUMENTATION)),
+      abstract,
+    )
+    return name
+
+  def remainder(self, total: str, comment: str | None = None) -> str:
+    """The concept for what a total's named rows do not take."""
+    name = rs(total) + "NotSeparatelyReported"
+    if name not in self.elements:
+      known = self.library.get(rs(total))
+      period = (
+        known.period_type
+        if known is not None
+        else self.corpus.meta.get("us-gaap:" + local(total), (None, "duration", False))[
+          1
+        ]
+      )
+      self._declare(
+        name,
+        self.balance(total),
+        period or "duration",
+        f"{self.label(total)}, Not Separately Reported",
+        comment
+        or (
+          "What a report adds into this total on lines the style does not name. "
+          "Not a standard element: declared by the filer styles so the total has "
+          "a row for the remainder."
+        ),
+        False,
+      )
+    return name
+
+  def _declare(
+    self,
+    name: str,
+    balance: str | None,
+    period: str,
+    label: str,
+    comment: str | None,
+    abstract: bool,
+  ) -> None:
+    node: dict[str, Any] = {"@id": name, "@type": "rs:Element"}
+    if balance:
+      node["balance"] = [{"@value": balance}]
+    node["periodType"] = [{"@value": period}]
+    node[_VOCAB + "abstract"] = [{"@type": "xsd:boolean", "@value": abstract}]
+    node[_VOCAB + "monetary"] = [{"@type": "xsd:boolean", "@value": not abstract}]
+    node[_VOCAB + "elementType"] = [{"@value": "abstract" if abstract else "concept"}]
+    node[_VOCAB + "itemType"] = [{"@value": "text" if abstract else "monetary"}]
+    node[_VOCAB + "substitutionGroup"] = [{"@id": "xbrli:item"}]
+    node[_VOCAB + "source"] = [{"@value": "rs-gaap-filer-styles"}]
+    node["rdfs:label"] = [{"@value": label, "@language": "en"}]
+    if comment:
+      node["rdfs:comment"] = [{"@value": comment, "@language": "en"}]
+    node[_VOCAB + "internalId"] = [{"@value": name}]
+    self.elements[name] = node
+
+  def network(self, style: str, network: str, block_type: str) -> tuple[str, str]:
+    """Declare a style's presentation network and the calculation network
+    beside it; returns their roles."""
+    role, calc = _PKG + network, f"{_PKG}calc/{network}"
+    for uri, what in ((role, ""), (calc, " calculation")):
+      self.nodes.append(
+        {
+          "@id": "_:filer-" + uri.removeprefix(_PKG).replace("/", "-").lower(),
+          "@type": "rs:Structure",
+          "roleUri": uri,
+          "structureName": f"rs-gaap filer styles — {style} — {network}{what}",
+          "blockType": block_type,
+          "conceptArrangementPattern": "arithmetic",
+          "internalId": uri,
+        }
+      )
+    return role, calc
+
+  def row(
+    self,
+    role: str,
+    calc: str,
+    parent: str,
+    child: str,
+    order: float,
+    weight: float | None,
+  ) -> None:
+    """One row under its parent, adding into it where ``weight`` is given."""
+    tag = f"{role.removeprefix(_PKG).lower()}-{len(self.nodes)}"
+    self.nodes.append(
+      {
+        "@id": f"_:filer-pres-{tag}",
+        "from": {"@id": parent},
+        "to": {"@id": child},
+        "associationType": "presentation",
+        "role": role,
+        "order": order,
+        "@type": "rs:Association",
+        "arcrole": _PARENT_CHILD,
+      }
+    )
+    if weight is not None:
+      self.nodes.append(
+        {
+          "@id": f"_:filer-calc-{tag}",
+          "from": {"@id": parent},
+          "to": {"@id": child},
+          "associationType": "calculation",
+          "role": calc,
+          "weight": weight,
+          "order": order,
+          "@type": "rs:Association",
+          "arcrole": _SUMMATION,
+        }
+      )
+
+  def other(self, role: str, total: str, row: str) -> None:
+    self.nodes.append(
+      {
+        "@id": f"_:filer-other-{role.removeprefix(_PKG).lower()}-{len(self.nodes)}",
+        "@type": "rs:Association",
+        "from": {"@id": total},
+        "to": {"@id": row},
+        "associationType": "definition",
+        "arcrole": _OTHER,
+        "role": role,
+      }
+    )
+
+  def style(self, name: str, code: str, networks: dict[str, str]) -> None:
+    uri = f"{_ROLES}styles/{name}Filer"
+    self.nodes.append(
+      {
+        "@id": f"_:style-{name.lower()}-filer-structure",
+        "@type": "rs:Structure",
+        "roleUri": uri,
+        "structureName": f"{name} Filer Style — Composition",
+        "blockType": "custom",
+        "conceptArrangementPattern": "set",
+        "reportingStyleCode": code,
+        "retainedEarningsConcept": "rs-gaap:RetainedEarningsAccumulatedDeficit",
+        "reportingStyleNetworks": [
+          {"statementType": STATEMENTS[s][1], "networkRoleUri": _PKG + network}
+          for s, network in networks.items()
+        ],
+        "internalId": uri,
+      }
+    )
+
+
+def corporate(package: Package, reports: list[list[ReportLine]]) -> None:
+  """The Default Style's rows, plus what corporate filers report beside them."""
+  default = load_style()
+  filers: dict[tuple[str, str], set[int]] = defaultdict(set)
+  under: dict[tuple[str, str], Counter[str | None]] = defaultdict(Counter)
+  for n, lines in enumerate(reports):
+    for statement in STATEMENTS:
+      stated = [line for line in lines if line.statement == statement]
+      if not stated:
+        continue
+      for name, placement in place(stated, default).items():
+        if placement.how in (OTHER, UNPLACED) and name.startswith("us-gaap:"):
+          filers[(statement, name)].add(n)
+          under[(statement, name)][placement.under] += 1
+  floor = ROW_SHARE * len(reports)
+  presentation = json.loads(
+    (PACKAGES / "rs-gaap-presentation/v1/taxonomy.jsonld").read_text()
+  )["@graph"]
+  calculation = json.loads(
+    (PACKAGES / "rs-gaap-calculations/v1/taxonomy.jsonld").read_text()
+  )["@graph"]
+  networks: dict[str, str] = {}
+  for statement, (network, calc_name) in DEFAULT_NETWORKS.items():
+    networks[statement] = network
+    role, calc = package.network("Corporate", network, STATEMENTS[statement][1])
+    rows = set(default.rows[statement])
+    totals = default.totals[statement]
+    top = 0.0
+    heading: str | None = None
+    for arc in presentation:
+      if arc.get("role") == f"{_ROLES}rs-gaap-presentation/{network}":
+        order = float(arc.get("order") or 0.0)
+        top = max(top, order)
+        if "Supplemental" in arc["from"]["@id"]:
+          heading = arc["from"]["@id"]
+        package.row(role, calc, arc["from"]["@id"], arc["to"]["@id"], order, None)
+    for arc in calculation:
+      if (
+        arc.get("role") == f"{_ROLES}rs-gaap-calculations/{calc_name}"
+        and arc["from"]["@id"] in rows
+        and arc["to"]["@id"] in rows
+      ):
+        package.nodes.append(
+          {
+            "@id": f"_:filer-calc-{network.lower()}-{len(package.nodes)}",
+            "from": arc["from"],
+            "to": arc["to"],
+            "associationType": "calculation",
+            "role": calc,
+            "weight": arc.get("weight", 1.0),
+            "order": arc.get("order"),
+            "@type": "rs:Association",
+            "arcrole": _SUMMATION,
+          }
+        )
+    root = next(iter(sorted(totals)))
+    added = sorted(
+      (
+        (len(who), name)
+        for (st, name), who in filers.items()
+        if st == statement and len(who) >= floor and rs(name) not in rows
+      ),
+      reverse=True,
+    )
+    for _, name in added:
+      known = "us-gaap:" + local(name) in package.corpus.meta or rs(name) in (
+        package.library
+      )
+      if not known:
+        continue
+      stated_under = under[(statement, name)].most_common(1)[0][0]
+      parent = rs(_UNDER.get(local(stated_under or ""), stated_under or "")) or None
+      if local(name).startswith("CostOfGoodsAndServiceExcluding"):
+        parent = "rs-gaap:CostOfRevenue"
+      if parent not in totals:
+        parent = None
+      top += 10.0
+      weight = None
+      if parent:
+        weight = 1.0 if package.balance(name) == package.balance(parent) else -1.0
+      package.row(role, calc, parent or heading or root, package.use(name), top, weight)
+    for total in _CORPORATE_REMAINDERS[statement]:
+      top += 10.0
+      row = package.remainder(total)
+      package.row(role, calc, rs(total), row, top, 1.0)
+      package.other(role, rs(total), row)
+    if statement == "cashflow" and heading:
+      # What the statement lists outside its totals: non-cash activity and
+      # other supplemental disclosures, which add into nothing.
+      row = package.remainder(
+        "SupplementalCashFlowInformation",
+        "What a cash flow statement lists outside its totals on lines the style "
+        "does not name: non-cash activity and other supplemental disclosures. "
+        "Not a standard element, and not an amount that adds into anything.",
+      )
+      package.row(role, calc, heading, row, top + 10.0, None)
+      package.other(role, heading, row)
+  package.style("Corporate", "BSC-CORP-IS02-CF1-FILER", networks)
+
+
+def sector(
+  package: Package, name: str, code: str, reports: list[list[ReportLine]]
+) -> None:
+  """A style derived from one sector's filers, every other one of them."""
+  sample = reports[0::2]
+  floor = max(MIN_FILERS, SECTOR_ROW_SHARE * len(sample))
+  networks: dict[str, str] = {}
+  for statement, (prefix, block_type, heading) in STATEMENTS.items():
+    count: Counter[str] = Counter()
+    into: dict[str, Counter[tuple[str, float]]] = defaultdict(Counter)
+    for lines in sample:
+      for line in lines:
+        if line.statement != statement or not line.name.startswith("us-gaap:"):
+          continue
+        count[line.name] += 1
+        if line.calc_parent and line.calc_parent.startswith("us-gaap:"):
+          into[line.name][(line.calc_parent, line.calc_weight)] += 1
+    rows = {q for q, n in count.items() if n >= floor}
+    parent: dict[str, tuple[str, float]] = {}
+    for q in rows:
+      options = [(k, n) for k, n in into[q].items() if k[0] in rows and k[0] != q]
+      if options:
+        best, n = max(options, key=lambda option: (option[1], option[0]))
+        if n >= PARENT_SHARE * count[q]:
+          parent[q] = best
+    for q in sorted(parent):  # a loop in the filers' trees has no top
+      seen, at = {q}, q
+      while at in parent:
+        at = parent[at][0]
+        if at in seen:
+          del parent[min(seen, key=lambda one: (count[one], one))]
+          break
+        seen.add(at)
+    while True:  # a total too few state is a plain row; its parts move up
+      weak = {p for p, _ in parent.values() if count[p] < TOTAL_SHARE * len(sample)}
+      if not weak:
+        break
+      for q, (p, weight) in list(parent.items()):
+        if p in weak:
+          if p in parent:
+            parent[q] = (parent[p][0], weight * parent[p][1])
+          else:
+            del parent[q]
+    totals = {p for p, _ in parent.values()}
+    network = f"{prefix}-{name.lower()}"
+    networks[statement] = network
+    role, calc = package.network(name, network, block_type)
+    top = package.use("us-gaap:" + heading)
+    order = 0.0
+    for q in sorted(rows, key=lambda one: (-count[one], one)):
+      order += 10.0
+      above = parent.get(q)
+      package.row(
+        role,
+        calc,
+        package.use(above[0]) if above else top,
+        package.use(q),
+        order,
+        above[1] if above else None,
+      )
+    for total in sorted(totals, key=lambda one: (-count[one], one)):
+      named = [
+        q
+        for q, (p, _) in parent.items()
+        if p == total
+        and "Other" in local(q)
+        and q not in totals
+        and count[q] >= OTHER_SHARE * len(sample)
+      ]
+      if named:
+        row = rs(max(named, key=lambda one: (count[one], one)))
+      else:
+        order += 10.0
+        row = package.remainder(total)
+        package.row(role, calc, rs(total), row, order, 1.0)
+      package.other(role, rs(total), row)
+  package.style(name, code, networks)
+
+
+def main() -> None:
+  parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", 1)[0])
+  parser.add_argument("corpus", type=Path, help="the file stage_filer_corpus wrote")
+  args = parser.parse_args()
+  corpus = Corpus(args.corpus)
+  by_shape: dict[str, list[list[ReportLine]]] = defaultdict(list)
+  for _, lines in corpus.reports():
+    by_shape[shape_of(lines)].append(lines)
+  package = Package(corpus)
+  corporate(package, by_shape["corporate"])
+  for shape, name, code in SECTORS:
+    sector(package, name, code, by_shape[shape])
+  styles = json.loads(
+    (PACKAGES / "rs-gaap-reporting-styles/v1/taxonomy.jsonld").read_text()
+  )
+  document = {
+    "@context": styles["@context"],
+    "standard": "rs-gaap-filer-styles",
+    "version": "v1",
+    "taxonomy_type": "reporting_extension",
+    "namespace_uri": "https://robosystems.ai/taxonomy/rs-gaap/filer-styles/v1/",
+    "origin": "native",
+    "created_at": "2026-12-19",
+    "default_block_type": "custom",
+    "description": (
+      "Reporting Styles for statements as public filers present them, kept apart "
+      "from the Styles a ledger renders until they are proven. The Corporate "
+      "Filer style is the Default Style's rows plus the face lines most filers "
+      "report that Default has no row for; the Bank, Insurer and Reit Filer "
+      "styles are first drafts derived from those filers' own statements. Each "
+      "style adds up in calculation networks of its own. Not in the rs-gaap "
+      "manifest, so not seeded: read from this file by report standardization. "
+      "Rows whose standard names rs-gaap does not have are declared here under "
+      "those names; a concept named ...NotSeparatelyReported is not a standard "
+      "element and takes what a total's named rows do not. Written by "
+      "robosystems.taxonomy.scripts.generate_filer_styles; meant to converge "
+      "into rs-gaap-reporting-styles."
+    ),
+    "@graph": [package.elements[k] for k in sorted(package.elements)] + package.nodes,
+  }
+  OUT.parent.mkdir(parents=True, exist_ok=True)
+  OUT.write_text(json.dumps(document, indent=2) + "\n")
+  print(
+    f"wrote {OUT}: {len(package.elements)} concepts declared, "
+    f"{len(package.nodes)} other nodes; "
+    + ", ".join(f"{shape} {len(found)}" for shape, found in sorted(by_shape.items()))
+  )
+
+
+if __name__ == "__main__":
+  main()

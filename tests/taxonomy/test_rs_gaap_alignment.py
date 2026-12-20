@@ -96,9 +96,19 @@ SECTION_SUBTOTALS = {
 }
 
 
+OTHER_ROW = "https://robosystems.ai/arcrole/placement-other"
+
+
 @pytest.fixture(scope="module")
 def placements() -> list[dict]:
-  return _graph("rs-gaap-placements")
+  """Where each unpresented concept goes: the option, breakdown and section arcs."""
+  return [a for a in _graph("rs-gaap-placements") if a["arcrole"] != OTHER_ROW]
+
+
+@pytest.fixture(scope="module")
+def other_rows() -> list[dict]:
+  """The row that takes what a total's named rows do not."""
+  return [a for a in _graph("rs-gaap-placements") if a["arcrole"] == OTHER_ROW]
 
 
 def test_placements_are_not_seeded() -> None:
@@ -125,3 +135,17 @@ def test_every_anchor_is_a_style_row_or_a_section_subtotal(
 def test_no_style_row_is_also_placed(placements, network_rows) -> None:
   style_rows = set().union(*network_rows.values())
   assert not {_qname(a["to"]) for a in placements} & style_rows
+
+
+def test_a_total_has_at_most_one_other_row(other_rows) -> None:
+  totals = [(a["role"], _qname(a["from"])) for a in other_rows]
+  assert other_rows and len(totals) == len(set(totals))
+  assert {a["associationType"] for a in other_rows} == {"definition"}
+
+
+def test_an_other_row_is_a_row_wherever_its_total_is(other_rows, network_rows) -> None:
+  for arc in other_rows:
+    total, row = _qname(arc["from"]), _qname(arc["to"])
+    with_total = [rows for rows in network_rows.values() if total in rows]
+    assert with_total, total
+    assert all(row in rows for rows in with_total), (total, row)
