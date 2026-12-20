@@ -3,16 +3,24 @@
 Every filing with a filer style is read, placed and rolled up, with the
 accepted fixes applied, and written as three tables:
 
-- ``filings``: one row a filing: its shape, the style it was read into (none
-  where its shape has no style yet), the statements read, and any statement
-  whose fixes were set aside
+- ``filings``: one row a filing: its form and the fiscal period it names, its
+  shape, the style it was read into (none where its shape has no style yet),
+  the statements read, and any statement whose fixes were set aside
 - ``values``: one row for each row or total of the style that has a standing
-  in a statement, in the standardized reading and, where the statement has a
+  in a statement (and whether it is a balance at the period's end, as the
+  cash a cash flow statement ends on is, or a flow over the period), in the standardized reading and, where the statement has a
   correcting adjustment, the corrected one: the value, how it was arrived at,
   and for a total the filer states, how the rows compare with it
 - ``sources``: one row for each line of the report in each reading: its value,
   the row it went to and the weight it carries there, how it was placed, and
   whether it is as filed, derived or adjusted
+
+Every row of ``values`` and ``sources`` carries the period its statement was
+read for. A quarterly report states its income statement for the three months
+and for the year to date, and each is read and written (``months`` tells them
+apart); its cash flow statement is stated for the year to date only. The
+quarters a filer never states are ``derive_quarters``'s to work out, from
+these tables.
 
 The tables have fixed columns and types (``TABLES``), whatever a run
 contains, and read in DuckDB as they are::
@@ -41,8 +49,8 @@ import duckdb
 import pyarrow as pa
 
 from robosystems.operations.standardization.layers import Fixes, read_fixes
-from robosystems.operations.standardization.overrides import sound
-from robosystems.operations.standardization.report_lines import face_lines
+from robosystems.operations.standardization.overrides import carried, sound
+from robosystems.operations.standardization.report_lines import face_lines, face_spans
 from robosystems.operations.standardization.shape import shape_of
 from robosystems.operations.standardization.standardized import standardized
 from robosystems.operations.standardization.styles import read_style
@@ -50,10 +58,18 @@ from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
 from robosystems.taxonomy.scripts.generate_filer_styles import Corpus
 
 STATEMENTS = ("income", "balance", "cashflow")
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 _TEXT, _NUMBER, _TEXTS = pa.string(), pa.float64(), pa.list_(pa.string())
+# The period a statement is read for. A balance sheet has an end only; a
+# quarterly report's income statement is read once for the three months and
+# once for the year to date, so the months tell the two apart.
+_PERIOD = [
+  ("period_start", pa.date32()),
+  ("period_end", pa.date32()),
+  ("months", pa.int32()),
+]
 # table -> its columns in order, with their types.
 TABLES: dict[str, pa.Schema] = {
   "filings": pa.schema(
@@ -62,6 +78,9 @@ TABLES: dict[str, pa.Schema] = {
       ("filing", _TEXT),
       ("cik", _TEXT),
       ("ticker", _TEXT),
+      ("form", _TEXT),
+      ("fiscal_year", pa.int32()),
+      ("fiscal_period", _TEXT),
       ("report_date", pa.date32()),
       ("period_end", pa.date32()),
       ("shape", _TEXT),
@@ -74,9 +93,11 @@ TABLES: dict[str, pa.Schema] = {
     [
       ("filing", _TEXT),
       ("statement", _TEXT),
+      *_PERIOD,
       ("reading", _TEXT),
       ("row", _TEXT),
       ("is_total", pa.bool_()),
+      ("is_balance", pa.bool_()),
       ("value", _NUMBER),
       ("how", _TEXT),
       ("check", _TEXT),
@@ -89,6 +110,7 @@ TABLES: dict[str, pa.Schema] = {
     [
       ("filing", _TEXT),
       ("statement", _TEXT),
+      *_PERIOD,
       ("reading", _TEXT),
       ("line", _TEXT),
       ("label", _TEXT),
@@ -143,12 +165,29 @@ def main() -> None:
       "SELECT rep, accession_number, report_date, ticker, cik FROM rep"
     ).fetchall()
   }
+  # A corpus staged before the stager kept them has no form or fiscal period.
+  kept_columns = {row[0] for row in corpus.con.execute("DESCRIBE rep").fetchall()} >= {
+    "form",
+    "fiscal_year",
+    "fiscal_period",
+  }
+  fiscal: dict[int, tuple[str | None, int | None, str | None]] = (
+    {
+      rep: (form, year, period)
+      for rep, form, year, period in corpus.con.execute(
+        "SELECT rep, form, fiscal_year, fiscal_period FROM rep"
+      ).fetchall()
+    }
+    if kept_columns
+    else {}
+  )
   filings: list[dict] = []
   values: list[dict] = []
   sources: list[dict] = []
   counts: Counter[str] = Counter()
   for rep, model, end in corpus.models():
     lines = face_lines(model, end)
+    spans = face_spans(model, end)
     shape = shape_of(lines)
     name = style_for.get(shape)
     filing, report_date, ticker, cik = about[rep]
@@ -167,21 +206,55 @@ def main() -> None:
         fixes = Fixes()
         set_aside.append(statement)
         counts["statements whose fixes were set aside"] += 1
-      found, read_lines = standardized(stated, style, fixes)
-      values.extend({"filing": filing, **value.__dict__} for value in found)
-      sources.extend(
-        {
-          "filing": filing,
-          **{**source.__dict__, "derived_from": list(source.derived_from)},
+      starts = spans.get(statement, ())
+      readings = [(starts[0] if starts else None, stated, fixes)]
+      # The statement's other spans (a quarterly report's three months beside
+      # its year to date). The fixes were found on the first, so each is tried
+      # on the others as a fix is on a filer's other period.
+      for start in starts[1:]:
+        other = face_lines(model, end, start, statements=(statement,))
+        if not other:
+          continue
+        moves, changes = (
+          carried(other, style, fixes.overrides, fixes.adjustments)
+          if fixes.overrides or fixes.adjustments
+          else ((), ())
+        )
+        readings.append((start, other, Fixes(tuple(moves), tuple(changes))))
+        counts["statements read for a second span"] += 1
+      for start, read_for, with_fixes in readings:
+        period = {
+          "period_start": start,
+          "period_end": end,
+          "months": None if start is None else round((end - start).days / 30.44),
         }
-        for source in read_lines
-      )
+        found, read_lines = standardized(read_for, style, with_fixes)
+        values.extend(
+          {
+            "filing": filing,
+            **period,
+            **value.__dict__,
+            "is_balance": value.row in style.balances,
+          }
+          for value in found
+        )
+        sources.extend(
+          {
+            "filing": filing,
+            **period,
+            **{**source.__dict__, "derived_from": list(source.derived_from)},
+          }
+          for source in read_lines
+        )
     filings.append(
       {
         "schema_version": SCHEMA_VERSION,
         "filing": filing,
         "cik": None if cik is None else str(cik),
         "ticker": ticker,
+        "form": fiscal.get(rep, (None, None, None))[0],
+        "fiscal_year": fiscal.get(rep, (None, None, None))[1],
+        "fiscal_period": fiscal.get(rep, (None, None, None))[2],
         "report_date": _day(report_date),
         "period_end": _day(end),
         "shape": shape,

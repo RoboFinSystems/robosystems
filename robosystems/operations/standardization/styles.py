@@ -62,6 +62,9 @@ class Style:
   # statement -> the row for a line the report adds into no total at all
   # (a cash flow statement's supplemental disclosures)
   outside: dict[str, str] = field(default_factory=dict)
+  # The rows that are a balance at a date and not a flow over a span: every
+  # row of a balance sheet, and the cash balance a cash flow statement ends on
+  balances: frozenset[str] = frozenset()
 
   def statement_of(self, row: str) -> str | None:
     for statement, rows in self.rows.items():
@@ -283,6 +286,12 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
     others=others,
     options=options,
     outside=outside,
+    balances=frozenset(
+      row
+      for stated in rows.values()
+      for row in stated
+      if elements[row].period_type == "instant"
+    ),
   )
 
 

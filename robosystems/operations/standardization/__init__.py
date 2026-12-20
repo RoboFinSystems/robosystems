@@ -22,6 +22,7 @@ from robosystems.operations.standardization.questions import (
 )
 from robosystems.operations.standardization.report_lines import (
   face_lines,
+  face_spans,
   per_share_lines,
   statement_of,
 )
@@ -62,6 +63,7 @@ __all__ = [
   "build_state",
   "candidates",
   "face_lines",
+  "face_spans",
   "judge",
   "leftovers",
   "option_name",

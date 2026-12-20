@@ -12,7 +12,11 @@ facts in them with their periods and single dimensions, and the labels of the
 elements on them.
 
     uv run python -m robosystems.taxonomy.scripts.stage_filer_corpus \\
-        data/downloads/huggingface/icebug-disk data/filer-corpus.duckdb
+        data/downloads/huggingface/icebug-disk data/filer-corpus.duckdb \\
+        [--form 10-Q] [--fiscal-year 2025]
+
+One form and one fiscal year a file. Each report keeps the form, fiscal year
+and fiscal period it names for itself.
 
 Its one reader is ``generate_filer_styles``.
 """
@@ -67,8 +71,10 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
   steps: list[tuple[str, str]] = [
     (
       "rep",
-      f"""SELECT r.off AS rep, r.accession_number, r.report_date, e.ticker, e.cik
-          FROM {node("Report", "accession_number, report_date, form, fiscal_year_focus", f"form = '{form}' AND fiscal_year_focus = {fiscal_year}")} r
+      f"""SELECT r.off AS rep, r.accession_number, r.report_date, e.ticker, e.cik,
+                 r.form, r.fiscal_year_focus AS fiscal_year,
+                 r.fiscal_period_focus AS fiscal_period
+          FROM {node("Report", "accession_number, report_date, form, fiscal_year_focus, fiscal_period_focus", f"form = '{form}' AND fiscal_year_focus = {fiscal_year}")} r
           JOIN (SELECT s.off AS ent, i.dst AS rep
                 FROM {many("ENTITY_HAS_REPORT", node("Entity", "cik"), "off")}) er
             ON er.rep = r.off

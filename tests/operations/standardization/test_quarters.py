@@ -1,0 +1,188 @@
+"""A filer's quarters: the ones it states, and the ones only a difference of
+two longer spans gives."""
+
+from datetime import date
+
+import pytest
+
+from robosystems.operations.standardization.quarters import (
+  DIFFERENCE,
+  STATED,
+  Span,
+  balances,
+  is_quarter,
+  quarters,
+)
+from robosystems.taxonomy.scripts.derive_quarters import derive
+
+pytestmark = pytest.mark.unit
+
+REVENUE, COSTS = "rs-gaap:Revenues", "rs-gaap:CostOfRevenue"
+JAN, APR, JUL, OCT = (
+  date(2025, 1, 1),
+  date(2025, 4, 1),
+  date(2025, 7, 1),
+  date(2025, 10, 1),
+)
+MAR, JUN, SEP, DEC = (
+  date(2025, 3, 31),
+  date(2025, 6, 30),
+  date(2025, 9, 30),
+  date(2025, 12, 31),
+)
+
+
+def span(filing, start, end, revenue, **rows):
+  return Span(filing, start, end, {REVENUE: revenue, **rows})
+
+
+def a_year():
+  """Three quarterly reports and the annual one, the income statement."""
+  return [
+    span("q1", JAN, MAR, 100.0),
+    span("q2", APR, JUN, 120.0),
+    span("q2", JAN, JUN, 220.0),
+    span("q3", JUL, SEP, 130.0),
+    span("q3", JAN, SEP, 350.0),
+    span("k", JAN, DEC, 500.0),
+  ]
+
+
+def by_quarter(found, row=REVENUE):
+  return {q.quarter: q for q in found if q.row == row}
+
+
+def test_the_fourth_quarter_is_the_year_less_the_nine_months():
+  fourth = by_quarter(quarters(a_year()))[4]
+  assert (fourth.start, fourth.end, fourth.value) == (OCT, DEC, 150.0)
+  assert (fourth.how, fourth.filing, fourth.less) == (DIFFERENCE, "k", "q3")
+
+
+def test_a_quarter_the_filer_states_is_taken_as_stated_and_not_derived_too():
+  found = quarters(a_year())
+  assert [(q.quarter, q.value, q.how) for q in found] == [
+    (1, 100.0, STATED),
+    (2, 120.0, STATED),
+    (3, 130.0, STATED),
+    (4, 150.0, DIFFERENCE),
+  ]
+
+
+def test_every_quarter_is_placed_in_the_year_by_the_spans_that_hold_it():
+  assert {q.year_start for q in quarters(a_year())} == {JAN}
+
+
+def test_a_cash_flow_statement_stated_only_to_date_gives_every_quarter():
+  to_date = [
+    span("q1", JAN, MAR, 10.0),
+    span("q2", JAN, JUN, 25.0),
+    span("q3", JAN, SEP, 45.0),
+    span("k", JAN, DEC, 70.0),
+  ]
+  found = by_quarter(quarters(to_date))
+  assert {n: q.value for n, q in found.items()} == {1: 10.0, 2: 15.0, 3: 20.0, 4: 25.0}
+  assert found[1].how == STATED and found[2].how == DIFFERENCE
+  assert (found[2].filing, found[2].less) == ("q2", "q1")
+
+
+def test_with_a_report_missing_the_quarters_it_bounds_are_not_guessed():
+  # No second quarter's report: the six months are unknown, so the second and
+  # third quarters cannot be told apart, and the fourth still can.
+  to_date = [
+    span("q1", JAN, MAR, 10.0),
+    span("q3", JAN, SEP, 45.0),
+    span("k", JAN, DEC, 70.0),
+  ]
+  assert set(by_quarter(quarters(to_date))) == {1, 4}
+
+
+def test_a_row_in_only_one_span_is_read_as_nothing_in_the_other_and_says_so():
+  spans = [
+    span("q3", JAN, SEP, 350.0),
+    span("k", JAN, DEC, 500.0, **{COSTS: 40.0}),
+  ]
+  found = quarters(spans)
+  costs = by_quarter(found, COSTS)[4]
+  assert (costs.value, costs.one_sided) == (40.0, True)
+  assert not by_quarter(found)[4].one_sided
+
+
+def test_a_total_with_no_value_in_one_span_gives_no_quarter():
+  spans = [span("q3", JAN, SEP, None), span("k", JAN, DEC, 500.0)]
+  assert quarters(spans) == []
+
+
+def test_a_fifty_three_week_year_still_has_four_quarters():
+  # A year from 2024-09-29 to 2025-09-27, quarters of thirteen weeks.
+  ends = [date(2024, 12, 28), date(2025, 3, 29), date(2025, 6, 28), date(2025, 9, 27)]
+  start = date(2024, 9, 29)
+  to_date = [span(f"f{n}", start, end, 100.0 * (n + 1)) for n, end in enumerate(ends)]
+  found = by_quarter(quarters(to_date))
+  assert set(found) == {1, 2, 3, 4}
+  assert all(q.year_start == start for q in found.values())
+
+
+def test_the_same_span_from_two_filings_takes_the_later_filing():
+  spans = [
+    span("0001-25-000002", JAN, MAR, 101.0),
+    span("0001-25-000001", JAN, MAR, 100.0),
+  ]
+  (first,) = quarters(spans)
+  assert (first.value, first.filing) == (101.0, "0001-25-000002")
+
+
+def test_a_span_that_is_no_quarter_and_bounds_none_gives_nothing():
+  assert quarters([span("k", JAN, DEC, 500.0)]) == []
+  assert is_quarter(JAN, MAR) and not is_quarter(JAN, JUN)
+
+
+def test_a_balance_sheet_is_placed_by_the_quarter_that_ends_with_it():
+  found = quarters(a_year())
+  sheets = [
+    Span("q3", None, SEP, {"rs-gaap:Assets": 900.0}),
+    Span("k", None, DEC, {"rs-gaap:Assets": 950.0}),
+    Span("old", None, date(2023, 12, 31), {"rs-gaap:Assets": 700.0}),
+  ]
+  placed = balances(sheets, found)
+  assert [(q.quarter, q.end, q.value, q.start) for q in placed] == [
+    (3, SEP, 900.0, None),
+    (4, DEC, 950.0, None),
+  ]
+
+
+def test_a_corrected_quarter_is_written_only_where_a_span_was_corrected():
+  standardized = {
+    ("q1", JAN, MAR): {REVENUE: 100.0},
+    ("q3", JAN, SEP): {REVENUE: 350.0},
+    ("k", JAN, DEC): {REVENUE: 500.0},
+  }
+  corrected = {("k", JAN, DEC): {REVENUE: 520.0}}
+  found = derive(standardized, corrected)
+  assert [(q.quarter, q.value) for q in found["standardized"]] == [
+    (1, 100.0),
+    (4, 150.0),
+  ]
+  # The first quarter was never corrected; the fourth is the corrected year
+  # less the nine months as standardized.
+  assert [(q.quarter, q.value) for q in found["corrected"]] == [(4, 170.0)]
+  assert "corrected" not in derive(standardized, {})
+
+
+def test_a_balance_sheet_takes_its_place_from_the_filers_flow_quarters():
+  income = derive({("q1", JAN, MAR): {REVENUE: 100.0}}, {})["standardized"]
+  sheet = {("q1", None, MAR): {"rs-gaap:Assets": 900.0}}
+  assert derive(sheet, {})["standardized"] == []
+  (assets,) = derive(sheet, {}, income)["standardized"]
+  assert (assets.quarter, assets.year_start, assets.value) == (1, JAN, 900.0)
+
+
+def test_a_balance_on_a_flow_statement_is_the_quarters_and_is_not_differenced():
+  cash = "rs-gaap:Cash"
+  to_date = [
+    Span("q3", JAN, SEP, {REVENUE: 45.0, cash: 300.0}, frozenset({cash})),
+    Span("k", JAN, DEC, {REVENUE: 70.0, cash: 320.0}, frozenset({cash})),
+  ]
+  found = quarters(to_date)
+  ending = by_quarter(found, cash)[4]
+  assert (ending.value, ending.how, ending.less) == (320.0, STATED, None)
+  assert by_quarter(found)[4].value == 25.0

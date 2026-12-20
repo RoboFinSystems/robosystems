@@ -53,10 +53,13 @@ def test_columns_that_are_empty_in_a_run_keep_their_types(tmp_path):
 
 def test_a_written_table_reads_back(tmp_path):
   filing = {
-    "schema_version": 1,
+    "schema_version": 2,
     "filing": SOURCE["filing"],
     "cik": "1",
     "ticker": None,
+    "form": "10-Q",
+    "fiscal_year": 2025,
+    "fiscal_period": "Q3",
     "report_date": date(2026, 2, 1),
     "period_end": date(2025, 12, 31),
     "shape": "corporate",
@@ -73,3 +76,19 @@ def test_a_folder_with_a_quote_in_its_name_is_written_to(tmp_path):
   folder = tmp_path / "it's here"
   folder.mkdir()
   assert write(folder, "values", []).exists()
+
+
+def test_a_row_carries_the_period_it_was_read_for(tmp_path):
+  # A quarterly income statement is two sets of rows, told apart by the months.
+  rows = [
+    {**SOURCE, "period_start": start, "period_end": date(2025, 9, 30), "months": n}
+    for start, n in ((date(2025, 7, 1), 3), (date(2025, 1, 1), 9))
+  ]
+  path = write(tmp_path, "sources", rows)
+  found = duckdb.connect().execute(
+    f"SELECT months, period_start FROM '{path}' ORDER BY months"
+  )
+  assert found.fetchall() == [(3, date(2025, 7, 1)), (9, date(2025, 1, 1))]
+  # A row written without a period (a balance sheet's start) is null there.
+  kinds = described(write(tmp_path, "values", []))
+  assert (kinds["period_start"], kinds["months"]) == ("DATE", "INTEGER")
