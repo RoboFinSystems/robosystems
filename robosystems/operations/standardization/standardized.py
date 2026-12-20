@@ -155,6 +155,7 @@ def _one(
       label=line.label,
       value=line.value,
       row=placement.row if placement.carries_value else None,
+      # A line that carries a value has a row, and its weight there.
       weight=weight_on.get((placement.row or "", line.name))
       if placement.carries_value
       else None,

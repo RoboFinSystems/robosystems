@@ -284,3 +284,14 @@ def test_two_things_that_could_make_a_total_whole_change_nothing():
     },
   )
   assert (out, added) == ({}, {})
+
+
+def test_two_other_figures_that_would_each_do_change_nothing():
+  out = _derive(
+    {TOTAL: 262_164.0, CASH: 60_100.0, PAYABLES: 200_000.0},
+    {},
+    {CASH: TOTAL, PAYABLES: TOTAL},
+    {},
+    also={PAYABLES: (202_064.0, 202_065.0)},
+  )
+  assert out == {}

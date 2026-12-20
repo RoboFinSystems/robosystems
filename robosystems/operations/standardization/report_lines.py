@@ -124,7 +124,7 @@ def _values(
   """
   periods = {p.id: p for p in model.periods}
   found: dict[str, dict[date | None, Any]] = defaultdict(dict)
-  every: dict[str, dict[date | None, set[float]]] = defaultdict(
+  figures: dict[str, dict[date | None, set[float]]] = defaultdict(
     lambda: defaultdict(set)
   )
   # concept -> span -> axis -> member -> the fact
@@ -150,7 +150,7 @@ def _values(
         if held is None or _precision(fact) > _precision(held):
           members[dim.member_qname] = fact
       continue
-    every[fact.concept_qname][span].add(float(fact.numeric_value))
+    figures[fact.concept_qname][span].add(float(fact.numeric_value))
     held = found[fact.concept_qname].get(span)
     if held is None or _precision(fact) > _precision(held):
       found[fact.concept_qname][span] = fact
@@ -166,7 +166,7 @@ def _values(
     fact = by.get(span)
     if fact is not None:
       out[qname] = float(fact.numeric_value)
-      others = sorted(every[qname][span] - {out[qname]})
+      others = sorted(figures[qname][span] - {out[qname]})
       if others:
         also[qname] = tuple(others)
   stated_by_member: dict[str, dict[str, dict[str, float]]] = {}
@@ -375,10 +375,14 @@ def _derive(
       if qname not in plain:
         continue
       weight = calc_weight.get(qname, 1.0)
-      for other in twice.get(qname, ()):
-        if abs(left - weight * (other - plain[qname])) <= allowed:
-          restated[qname] = (other, (f"{qname} ({TWICE})",))
-          break
+      fits = [
+        other
+        for other in twice.get(qname, ())
+        if abs(left - weight * (other - plain[qname])) <= allowed
+      ]
+      # Two other figures that would each do: nothing says which.
+      if len(fits) == 1:
+        restated[qname] = (fits[0], (f"{qname} ({TWICE})",))
       if qname not in stated_beside:
         continue
       readings = _readings(stated_beside[qname], every)[: None if every else 1]
@@ -401,6 +405,8 @@ def _derive(
           )
           break
     own = _readings(stated_beside.get(parent, {}), every)[: None if every else 1]
+    # Weight 1: a member of the total's own element is the total's own kind
+    # of amount, whatever the total's weight into the line above it.
     for value, members in own:
       # A member that is the whole total (net income, in the column for
       # retained earnings) is the total stated again, not a part of it.
@@ -485,6 +491,8 @@ def _statement_lines(
   for name, (value, members, parent, weight, element) in added.items():
     at = next((i for i, line in enumerate(lines) if line.name == parent), None)
     if at is None:
+      # The total has a figure and is in the calculation, and is not a line
+      # of this statement's presentation: nowhere to put a part of it.
       continue
     lines.insert(
       at,
