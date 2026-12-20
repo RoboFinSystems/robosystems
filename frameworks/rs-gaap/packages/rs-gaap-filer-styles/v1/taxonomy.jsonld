@@ -26123,6 +26123,19 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
     },
     {
+      "@id": "_:filer-anchor-bs-classified-AccruedLiabilitiesCurrentAndNoncurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccruedLiabilitiesAndOtherLiabilities"
+      },
+      "to": {
+        "@id": "rs-gaap:AccruedLiabilitiesCurrentAndNoncurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-classified"
+    },
+    {
       "@id": "_:filer-anchor-bs-classified-AccountsReceivableNet",
       "@type": "rs:Association",
       "from": {
@@ -32562,6 +32575,32 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
     },
     {
+      "@id": "_:filer-anchor-cashflow-indirect-IncomeLossFromContinuingOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromContinuingOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
+    },
+    {
       "@id": "_:filer-anchor-cashflow-indirect-DepreciationAmortizationAndAccretionNet",
       "@type": "rs:Association",
       "from": {
@@ -36308,6 +36347,19 @@
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-other",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank"
+    },
+    {
+      "@id": "_:filer-anchor-bs-bank-AccruedLiabilitiesCurrentAndNoncurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccruedLiabilitiesAndOtherLiabilities"
+      },
+      "to": {
+        "@id": "rs-gaap:AccruedLiabilitiesCurrentAndNoncurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-bank"
     },
     {
@@ -43396,6 +43448,32 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
     },
     {
+      "@id": "_:filer-anchor-cashflow-bank-IncomeLossFromContinuingOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromContinuingOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-bank-IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
+    },
+    {
       "@id": "_:filer-anchor-cashflow-bank-CostDepreciationAmortizationAndDepletion",
       "@type": "rs:Association",
       "from": {
@@ -46400,6 +46478,19 @@
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-other",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-bs-insurer-AccruedLiabilitiesCurrentAndNoncurrent",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:AccruedLiabilitiesAndOtherLiabilities"
+      },
+      "to": {
+        "@id": "rs-gaap:AccruedLiabilitiesCurrentAndNoncurrent"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/BS-insurer"
     },
     {
@@ -52059,6 +52150,32 @@
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-other",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-IncomeLossFromContinuingOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromContinuingOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-insurer-IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
     },
     {
@@ -61912,6 +62029,32 @@
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-other",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-IncomeLossFromContinuingOperations",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromContinuingOperations"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-reit-IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
     },
     {

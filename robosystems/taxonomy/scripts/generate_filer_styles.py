@@ -144,6 +144,9 @@ _ANCHORS: dict[str, dict[str, tuple[str, ...]]] = {
     ),
   },
   "balance": {
+    "AccruedLiabilitiesAndOtherLiabilities": (
+      "AccruedLiabilitiesCurrentAndNoncurrent",
+    ),
     "AccountsReceivableNetCurrent": ("AccountsReceivableNet",),
     "LongTermDebtNoncurrent": (
       "LongTermDebt",
@@ -159,6 +162,12 @@ _ANCHORS: dict[str, dict[str, tuple[str, ...]]] = {
     ),
   },
   "cashflow": {
+    # Where income is split into continuing and discontinued operations, the
+    # operating section starts from the continuing part.
+    "NetIncomeLoss": (
+      "IncomeLossFromContinuingOperations",
+      "IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+    ),
     "DepreciationDepletionAndAmortization": (
       "DepreciationAmortizationAndAccretionNet",
     ),
