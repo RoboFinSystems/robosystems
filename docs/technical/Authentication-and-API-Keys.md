@@ -372,7 +372,7 @@ Two anonymous endpoints exist so a registration form can be built correctly befo
 
 `POST /v1/auth/password/check` scores a candidate password against that policy, so a form can give live feedback without attempting a registration.
 
-Email verification, where a deployment enables it, is a two-endpoint pair: `POST /v1/auth/email/verify` consumes the token from the email link (and returns a JWT, so the user lands logged in), and `POST /v1/auth/email/resend` re-sends it for the authenticated user.
+Email verification, where a deployment enables it, is a two-endpoint pair: `POST /v1/auth/email/verify` consumes the token from the email link and returns a renewed JWT. The caller must be signed in to the account being verified; without that session the endpoint returns 403 and the link stays usable, and `POST /v1/auth/email/resend` re-sends it for the authenticated user.
 
 ### Resetting a forgotten password
 
