@@ -142,6 +142,87 @@ def _limit_mb(limit: str | None) -> int | None:
   return int(size * 1024) if text.endswith("GB") else int(size)
 
 
+def _run_tags(context: AssetExecutionContext) -> Any:
+  return context.run.tags
+
+
+def _refuse_outside_its_job(context: AssetExecutionContext, graph_id: str) -> None:
+  """Fail a run that was not launched through the asset's own job.
+
+  The job carries the task size and the one-at-a-time tag. A run started from
+  the asset graph has neither: a default task with a 21 GB disk, beside any
+  other run on the same file.
+  """
+  if shares_the_staging_folder():
+    return
+  if _run_tags(context).get("staging_db") != graph_id:
+    raise Failure(
+      description=(
+        "Launch this through its job (sec_staging_build or sec_staging_restore): "
+        f"the run has no staging_db={graph_id} tag, so it has neither the "
+        "job's task size nor its place in the queue"
+      ),
+      metadata={"graph_id": graph_id},
+    )
+
+
+def _refuse_an_unsafe_build(config: SECStagingBuildConfig) -> None:
+  """Fail a build whose config would publish something not asked for."""
+  problem = ""
+  if not config.duckdb_memory_limit:
+    problem = (
+      "duckdb_memory_limit is required (such as 48GB): without it DuckDB runs "
+      f"at DUCKDB_MEMORY_LIMIT ({env.DUCKDB_MEMORY_LIMIT}), whatever this "
+      "task's memory is"
+    )
+  elif not config.trial and not config.replace_published:
+    problem = (
+      "Name where the file goes: a trial, or replace_published to write over "
+      "the published staging file"
+    )
+  elif not config.trial and config.mode == "full" and config.year:
+    problem = (
+      f"A full build of {config.year} alone would replace the published "
+      "staging file with one year; give it a trial name or drop year"
+    )
+  if problem:
+    raise Failure(
+      description=problem,
+      metadata={"graph_id": config.graph_id, "mode": config.mode},
+    )
+
+
+def _check_built(path: Path, result: Any, mode: str) -> None:
+  """Fail a file that is not fit to publish, though staging reported success.
+
+  A table with no files is passed over as optional. In a full build the file
+  starts empty, so a table passed over is a table missing.
+  """
+  from robosystems.graph_api.core.staging_restore import StagingRestoreService
+
+  skipped = sorted(name for name, info in result.tables.items() if info.skipped)
+  if mode == "full" and skipped:
+    raise Failure(
+      description=(
+        f"The full build found no files for {', '.join(skipped)} and left "
+        "them out; nothing is published"
+      ),
+      metadata={"mode": mode, "tables_skipped": len(skipped)},
+    )
+  try:
+    tables = StagingRestoreService._tables(path)
+  except ValueError as e:
+    raise Failure(description=f"The built file cannot be read back: {e}") from e
+  missing = sorted(set(REQUIRED_TABLES) - set(tables))
+  if missing:
+    raise Failure(
+      description=(
+        f"The built file has no table {', '.join(missing)}; nothing is published"
+      ),
+      metadata={"mode": mode, "table_count": len(tables)},
+    )
+
+
 def _free_gb(path: Path) -> float:
   import shutil
 
@@ -178,6 +259,9 @@ def sec_staging_built(
 
   graph_id = config.graph_id
   in_place = shares_the_staging_folder()
+  _refuse_outside_its_job(context, graph_id)
+  if not in_place:
+    _refuse_an_unsafe_build(config)
   local = LocalStagingClient()
   path = local.database_path(graph_id)
   context.log.info(
@@ -185,11 +269,6 @@ def sec_staging_built(
     f"(mode={config.mode}, {'in place' if in_place else 'fetch and publish'})"
   )
 
-  if not config.duckdb_memory_limit and not in_place:
-    context.log.warning(
-      "No duckdb_memory_limit given: DuckDB runs at DUCKDB_MEMORY_LIMIT "
-      f"({env.DUCKDB_MEMORY_LIMIT}), whatever this task's memory is"
-    )
   memory_mb = _limit_mb(config.duckdb_memory_limit)
   free_gb = {"start": _free_gb(path)}
   context.log.info(f"Free disk at start: {free_gb['start']} GB")
@@ -241,8 +320,23 @@ def sec_staging_built(
 
   processor = XBRLDuckDBGraphProcessor(graph_id=graph_id, staging_client=local)
 
+  async def settings() -> str:
+    """What DuckDB runs at here. Its S3 and memory setup fails soft, so a
+    connection can open without the limit asked for; the log says so."""
+    try:
+      # Asked on the connection the build writes through, which carries them.
+      answer = await local.execute_write(
+        graph_id,
+        "SELECT current_setting('memory_limit') AS memory_limit, "
+        "current_setting('threads') AS threads",
+      )
+      return str(answer.get("rows"))
+    except Exception as e:
+      return f"not read ({e})"
+
   async def build():
     try:
+      context.log.info(f"DuckDB settings in force: {await settings()}")
       if config.mode == "full":
         result = await processor.stage_to_duckdb(
           year=config.year,
@@ -301,6 +395,7 @@ def sec_staging_built(
     "free_disk_gb": free_gb,
   }
   if not in_place:
+    _check_built(path, result, config.mode)
     published = publish_staging_file(
       s3, destination["bucket"], destination["s3_key"], path, config.mode
     )
@@ -339,23 +434,46 @@ def sec_staging_restored(
     return MaterializeResult(
       metadata={"graph_id": graph_id, "status": "skipped", "reason": "shared_folder"}
     )
+  _refuse_outside_its_job(context, graph_id)
+  if config.trial and not config.promote_trial:
+    raise Failure(
+      description=(
+        f"Restoring trial '{config.trial}' makes it the instance's staging "
+        "file, which the next materialization and export use; set "
+        "promote_trial if that is meant"
+      ),
+      metadata={"graph_id": graph_id, "trial": config.trial},
+    )
 
   from robosystems.graph_api.client.factory import get_graph_client_for_sec_ingestion
+  from robosystems.middleware.graph.instance_busy import (
+    OP_KIND_STAGING_RESTORE,
+    begin_destructive_op,
+    end_destructive_op,
+    resolve_instance_id_for_graph,
+  )
 
   destination = _destination(graph_id, config.trial)
   context.log.info(f"Restoring {graph_id} staging from {destination['s3_uri']}")
 
   async def restore() -> dict[str, Any]:
-    client = await get_graph_client_for_sec_ingestion()
+    # The busy lease makes a deploy wait before it cycles the instance: a
+    # container restarted mid-download fails the run and leaves the part.
+    instance_id = await resolve_instance_id_for_graph(graph_id)
+    lease = await begin_destructive_op(instance_id, OP_KIND_STAGING_RESTORE)
     try:
-      return await client.restore_staging_with_sse(
-        graph_id=graph_id,
-        s3_source={"bucket": destination["bucket"], "key": destination["s3_key"]},
-        required_tables=REQUIRED_TABLES,
-        timeout=config.timeout_seconds,
-      )
+      client = await get_graph_client_for_sec_ingestion()
+      try:
+        return await client.restore_staging_with_sse(
+          graph_id=graph_id,
+          s3_source={"bucket": destination["bucket"], "key": destination["s3_key"]},
+          required_tables=REQUIRED_TABLES,
+          timeout=config.timeout_seconds,
+        )
+      finally:
+        await client.close()
     finally:
-      await client.close()
+      await end_destructive_op(instance_id, lease)
 
   outcome = asyncio.run(restore())
   if outcome.get("status") != "completed":

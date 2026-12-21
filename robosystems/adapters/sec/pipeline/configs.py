@@ -134,13 +134,18 @@ class SECStagingBuildConfig(Config):
   rows (``year``/``quarter``, None = current). ``full`` rebuilds it from every
   processed quarter in ``start_year``..``end_year``, or the one ``year``.
   ``duckdb_memory_limit`` (such as ``48GB``) should sit well under the run
-  task's memory; None leaves ``DUCKDB_MEMORY_LIMIT`` in force.
+  task's memory. Outside development it is required: without it DuckDB runs
+  at ``DUCKDB_MEMORY_LIMIT``, whatever the task was given.
 
   ``trial`` publishes under that name in a prefix of its own
   (``shared-repositories/staging-builds/``) and leaves the published staging
   file as it is: for timing a build, or handing one file to
   ``SECStagingRestoreConfig.trial``. An incremental trial still starts from
   the published file. A trial object is not cleaned up.
+
+  A run names where its file goes: a ``trial``, or ``replace_published`` to
+  write over the published staging file. A full build that replaces the
+  published file covers every year, so it takes no single ``year``.
   """
 
   graph_id: str = "sec"
@@ -153,18 +158,22 @@ class SECStagingBuildConfig(Config):
     default=None, pattern=r"^\d+(\.\d+)?\s?(MB|GB)$"
   )
   trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
+  replace_published: bool = False
 
 
 class SECStagingRestoreConfig(Config):
   """Put the published staging database on the graph instance.
 
   ``trial`` restores the file a trial build published under that name
-  instead of the published staging file.
+  instead of the published staging file. The instance then holds the trial
+  as its own staging file: whatever materializes or exports from the
+  instance next uses it. ``promote_trial`` says that is meant.
   """
 
   graph_id: str = "sec"
   timeout_seconds: int = 3600
   trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
+  promote_trial: bool = False
 
 
 class SECMaterializeConfig(Config):

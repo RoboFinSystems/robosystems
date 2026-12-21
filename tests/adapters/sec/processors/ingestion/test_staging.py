@@ -1412,3 +1412,32 @@ class TestStagingClientChoice:
     )()
 
     assert stager._staging_path() == str(tmp_path / "sec.duckdb")
+
+
+@pytest.mark.unit
+class TestYearsWithFiles:
+  """A year with no files is left out of a table's read: DuckDB refuses a
+  list of globs when one of them matches nothing."""
+
+  def _stager(self, holding: set[int]):
+    stager = _make_stager()
+
+    def listed(Bucket, Prefix, MaxKeys):
+      year = int(Prefix.split("filed=")[1][:4])
+      return {"KeyCount": 1 if year in holding and "-Q2/" in Prefix else 0}
+
+    stager.s3_client.s3_client.list_objects_v2.side_effect = listed
+    return stager
+
+  def test_only_years_that_hold_a_file_are_read(self):
+    stager = self._stager({2024, 2026})
+    assert stager._years_with_files("nodes", "Label", 2024, 2026) == [2024, 2026]
+
+  def test_a_table_with_no_files_keeps_the_range(self):
+    stager = self._stager(set())
+    assert stager._years_with_files("nodes", "Label", 2024, 2025) == [2024, 2025]
+
+  def test_a_year_that_cannot_be_listed_is_kept(self):
+    stager = self._stager({2024})
+    stager.s3_client.s3_client.list_objects_v2.side_effect = RuntimeError("denied")
+    assert stager._years_with_files("nodes", "Label", 2024, 2025) == [2024, 2025]

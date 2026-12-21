@@ -142,6 +142,9 @@ sec_stage_job = define_asset_job(
   description="Stage SEC parquet files to DuckDB (full rebuild).",
   selection=AssetSelection.assets(sec_duckdb_staged),
   tags={
+    # One run a staging file (tag_concurrency_limits): a restore that
+    # switches the file under this run would cut its reads short unseen.
+    "staging_db": "sec",
     "pipeline": "sec",
     "phase": "stage",
     "ecs/cpu": "512",
@@ -160,6 +163,9 @@ sec_materialize_job = define_asset_job(
   description="Materialize SEC graph from DuckDB to LadybugDB.",
   selection=AssetSelection.assets(sec_graph_materialized),
   tags={
+    # One run a staging file (tag_concurrency_limits): a restore that
+    # switches the file under this run would cut its reads short unseen.
+    "staging_db": "sec",
     "pipeline": "sec",
     "phase": "materialize",
     # One writer per database (tag_concurrency_limits in dagster_prod.yaml):
@@ -182,6 +188,9 @@ sec_staged_materialize_job = define_asset_job(
   description="Stage and materialize SEC graph (DuckDB + LadybugDB).",
   selection=AssetSelection.assets(sec_duckdb_staged, sec_graph_materialized),
   tags={
+    # One run a staging file (tag_concurrency_limits): a restore that
+    # switches the file under this run would cut its reads short unseen.
+    "staging_db": "sec",
     "pipeline": "sec",
     "phase": "full",
     # One materialization per target database (dagster.yaml), whichever job
@@ -206,6 +215,9 @@ sec_incremental_stage_job = define_asset_job(
   description="Stage current quarter to SEC DuckDB (incremental).",
   selection=AssetSelection.assets(sec_duckdb_incremental_staged),
   tags={
+    # One run a staging file (tag_concurrency_limits): a restore that
+    # switches the file under this run would cut its reads short unseen.
+    "staging_db": "sec",
     "pipeline": "sec",
     "mode": "incremental",
     "ecs/cpu": "512",
@@ -345,6 +357,9 @@ sec_duckdb_s3_publish_job = define_asset_job(
   description="Publish SEC DuckDB staging to S3 (raw .duckdb).",
   selection=AssetSelection.assets(sec_duckdb_s3_published),
   tags={
+    # One run a staging file (tag_concurrency_limits): a restore that
+    # switches the file under this run would cut its reads short unseen.
+    "staging_db": "sec",
     "pipeline": "sec",
     "phase": "duckdb_s3_publish",
     "ecs/cpu": "512",

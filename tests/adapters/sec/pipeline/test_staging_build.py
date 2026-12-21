@@ -114,6 +114,7 @@ class FakeProcessor:
 
   outcome = "success"
   calls: list[str] = []
+  tables: dict = {}
 
   def __init__(self, graph_id, staging_client):
     self.graph_id = graph_id
@@ -127,6 +128,7 @@ class FakeProcessor:
       status=FakeProcessor.outcome,
       error=None if FakeProcessor.outcome == "success" else "Fact failed",
       table_names=["Entity"],
+      tables=dict(FakeProcessor.tables),
       total_rows=2,
       duration_ms=10.0,
     )
@@ -157,6 +159,10 @@ def build(tmp_path, monkeypatch):
   )
   FakeProcessor.outcome = "success"
   FakeProcessor.calls = []
+  FakeProcessor.tables = {}
+  monkeypatch.setattr(staging_build, "REQUIRED_TABLES", ["Entity"])
+  tags = {"staging_db": "sec"}
+  monkeypatch.setattr(staging_build, "_run_tags", lambda context: tags)
   s3 = FakeS3(tmp_path)
   monkeypatch.setattr(staging_build, "_s3_client", lambda: s3)
   monkeypatch.setattr(staging_build, "_destination", _fake_destination)
@@ -167,9 +173,13 @@ def build(tmp_path, monkeypatch):
 
   def run(shared: bool, **config):
     monkeypatch.setattr(staging_build, "shares_the_staging_folder", lambda: shared)
+    if not shared:
+      config.setdefault("duckdb_memory_limit", "1GB")
+      if "trial" not in config:
+        config.setdefault("replace_published", True)
     return sec_staging_built(build_asset_context(), SECStagingBuildConfig(**config))
 
-  return SimpleNamespace(run=run, s3=s3, staging=staging, released=released)
+  return SimpleNamespace(run=run, s3=s3, staging=staging, released=released, tags=tags)
 
 
 @pytest.mark.unit
@@ -240,6 +250,16 @@ def restore(monkeypatch):
     AsyncMock(return_value=client),
   )
   monkeypatch.setattr(staging_build, "_destination", _fake_destination)
+  tags = {"staging_db": "sec"}
+  monkeypatch.setattr(staging_build, "_run_tags", lambda context: tags)
+  busy = "robosystems.middleware.graph.instance_busy."
+  begin = AsyncMock(return_value="lease-1")
+  end = AsyncMock()
+  monkeypatch.setattr(
+    busy + "resolve_instance_id_for_graph", AsyncMock(return_value="i-1")
+  )
+  monkeypatch.setattr(busy + "begin_destructive_op", begin)
+  monkeypatch.setattr(busy + "end_destructive_op", end)
 
   def run(shared: bool, **config):
     monkeypatch.setattr(staging_build, "shares_the_staging_folder", lambda: shared)
@@ -247,7 +267,7 @@ def restore(monkeypatch):
       build_asset_context(), SECStagingRestoreConfig(**config)
     )
 
-  return SimpleNamespace(run=run, client=client)
+  return SimpleNamespace(run=run, client=client, tags=tags, begin=begin, end=end)
 
 
 @pytest.mark.unit
@@ -355,7 +375,7 @@ def test_memory_limits_are_read_in_megabytes():
 
 @pytest.mark.unit
 def test_a_trial_restore_takes_the_trial_file(restore):
-  restore.run(shared=False, trial="fit1")
+  restore.run(shared=False, trial="fit1", promote_trial=True)
 
   _, kwargs = restore.client.restore_staging_with_sse.await_args
   assert kwargs["s3_source"] == {"bucket": "b", "key": TRIAL_KEY}
@@ -398,3 +418,119 @@ def test_build_and_restore_queue_on_the_same_staging_file():
       "limit": 1,
       "value": {"applyLimitPerUniqueValue": True},
     } in limits
+
+
+@pytest.mark.unit
+def test_the_instance_jobs_that_use_the_file_queue_with_a_restore():
+  from robosystems.adapters.sec.pipeline import jobs
+
+  for job in (
+    jobs.sec_stage_job,
+    jobs.sec_incremental_stage_job,
+    jobs.sec_materialize_job,
+    jobs.sec_staged_materialize_job,
+    jobs.sec_duckdb_s3_publish_job,
+  ):
+    assert job.tags["staging_db"] == "sec", job.name
+  assert "staging_db" not in jobs.sec_historical_duckdb_s3_publish_job.tags
+
+
+@pytest.mark.unit
+def test_a_build_started_outside_its_job_is_refused(build):
+  _database(build.s3._path(KEY), 5)
+  build.tags.clear()
+
+  with pytest.raises(Failure, match="Launch this through its job"):
+    build.run(shared=False)
+
+  assert FakeProcessor.calls == [] and build.s3.uploads == []
+
+
+@pytest.mark.unit
+def test_a_build_with_no_memory_limit_is_refused(build):
+  _database(build.s3._path(KEY), 5)
+
+  with pytest.raises(Failure, match="duckdb_memory_limit is required"):
+    build.run(shared=False, duckdb_memory_limit=None)
+
+  assert FakeProcessor.calls == []
+
+
+@pytest.mark.unit
+def test_a_build_that_names_no_destination_is_refused(build):
+  _database(build.s3._path(KEY), 5)
+
+  with pytest.raises(Failure, match="Name where the file goes"):
+    build.run(shared=False, replace_published=False)
+
+  assert FakeProcessor.calls == [] and _rows(build.s3._path(KEY)) == 5
+
+
+@pytest.mark.unit
+def test_one_year_cannot_replace_the_published_file(build):
+  with pytest.raises(Failure, match="one year"):
+    build.run(shared=False, mode="full", year=2025)
+
+  build.run(shared=False, mode="full", year=2025, trial="y2025")
+  assert _rows(build.s3._path(f"{staging_build.TRIAL_PREFIX}sec-y2025.duckdb")) == 9
+
+
+@pytest.mark.unit
+def test_a_full_build_that_passed_a_table_over_publishes_nothing(build):
+  _database(build.s3._path(KEY), 5)
+  FakeProcessor.tables = {"Label": SimpleNamespace(skipped=True)}
+
+  with pytest.raises(Failure, match="no files for Label"):
+    build.run(shared=False, mode="full")
+
+  assert build.s3.uploads == [] and _rows(build.s3._path(KEY)) == 5
+
+
+@pytest.mark.unit
+def test_an_incremental_build_may_pass_a_table_over(build):
+  _database(build.s3._path(KEY), 5)
+  FakeProcessor.tables = {"Label": SimpleNamespace(skipped=True)}
+
+  build.run(shared=False)
+
+  assert _rows(build.s3._path(KEY)) == 7
+
+
+@pytest.mark.unit
+def test_a_built_file_missing_a_needed_table_publishes_nothing(build, monkeypatch):
+  _database(build.s3._path(KEY), 5)
+  monkeypatch.setattr(staging_build, "REQUIRED_TABLES", ["Entity", "Fact"])
+
+  with pytest.raises(Failure, match="no table Fact"):
+    build.run(shared=False)
+
+  assert build.s3.uploads == []
+
+
+@pytest.mark.unit
+def test_a_restore_started_outside_its_job_is_refused(restore):
+  restore.tags.clear()
+
+  with pytest.raises(Failure, match="Launch this through its job"):
+    restore.run(shared=False)
+
+  restore.client.restore_staging_with_sse.assert_not_awaited()
+
+
+@pytest.mark.unit
+def test_a_trial_is_not_restored_unless_that_is_meant(restore):
+  with pytest.raises(Failure, match="promote_trial"):
+    restore.run(shared=False, trial="fit1")
+
+  restore.client.restore_staging_with_sse.assert_not_awaited()
+
+
+@pytest.mark.unit
+def test_the_instance_is_marked_busy_for_the_restore(restore):
+  restore.client.restore_staging_with_sse.side_effect = RuntimeError("cut off")
+
+  with pytest.raises(RuntimeError):
+    restore.run(shared=False)
+
+  restore.begin.assert_awaited_once_with("i-1", "staging_restore")
+  restore.end.assert_awaited_once_with("i-1", "lease-1")
