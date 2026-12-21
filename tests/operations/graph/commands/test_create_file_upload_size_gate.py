@@ -22,8 +22,8 @@ MB = 1024**2
 
 def _request(file_size_bytes: int | None) -> FileUploadRequest:
   return FileUploadRequest(
-    file_name="data.csv",
-    content_type="text/csv",
+    file_name="data.parquet",
+    content_type="application/x-parquet",
     table_name="Entity",
     file_size_bytes=file_size_bytes,
   )
@@ -140,7 +140,7 @@ async def test_declared_size_is_signed_into_the_presigned_put():
   """SigV4 signs Content-Length, so a PUT of any other size fails at S3."""
   params = await _presign_params(12_345)
   assert params["ContentLength"] == 12_345
-  assert params["ContentType"] == "text/csv"
+  assert params["ContentType"] == "application/x-parquet"
 
 
 @pytest.mark.asyncio

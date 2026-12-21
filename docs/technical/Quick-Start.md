@@ -190,7 +190,7 @@ The app's **MCP** page builds a ready-made connector for your graph, and [AI Ope
 
 An empty graph becomes useful once data flows into it. Pick the route that matches your source:
 
-- **Files** — upload Parquet, CSV, or JSON node and relationship data into a custom graph: [File Uploads](File-Uploads.md).
+- **Files** — upload Parquet node and relationship data into a custom graph: [File Uploads](File-Uploads.md).
 - **Documents** — add policies, procedures, and notes as markdown for search and AI retrieval: [Document Management](Document-Management.md).
 - **Accounting data** — connect QuickBooks through [RoboLedger](https://roboledger.ai/docs), or write ledger entries through [RoboLedger Operations](RoboLedger-Operations.md).
 - **Your own systems** — the SDKs, [`robosystems-client`](https://pypi.org/project/robosystems-client/) for Python and [`@robosystems/client`](https://www.npmjs.com/package/@robosystems/client) for TypeScript, and the patterns in [Building Custom Integrations](Building-Custom-Integrations.md).

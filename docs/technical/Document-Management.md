@@ -17,7 +17,7 @@ The document store is a per-graph layer for unstructured, human- and agent-autho
 
 PostgreSQL holds the full document; OpenSearch holds a derived projection used only for search. Create and update write PostgreSQL first, then sync to OpenSearch; delete removes both. This split keeps the canonical record durable while letting the retrieval index be rebuilt at any time.
 
-Documents are the foundation of the retrieval layer your AI agents read from — policies become searchable context an agent can cite. Agent recollections are a **separate** surface: semantic memory is now first-class, with its own per-graph vector store and its own operations (see [Semantic Memory Is a Separate Surface](#semantic-memory-is-a-separate-surface)). For the search and retrieval side, see [Search and AI Retrieval](Search-and-AI-Retrieval.md). For bulk tabular node and relationship data (parquet, CSV, JSON staged into the graph), see [File Uploads](File-Uploads.md).
+Documents are the foundation of the retrieval layer your AI agents read from — policies become searchable context an agent can cite. Agent recollections are a **separate** surface: semantic memory is now first-class, with its own per-graph vector store and its own operations (see [Semantic Memory Is a Separate Surface](#semantic-memory-is-a-separate-surface)). For the search and retrieval side, see [Search and AI Retrieval](Search-and-AI-Retrieval.md). For bulk tabular node and relationship data (parquet staged into the graph), see [File Uploads](File-Uploads.md).
 
 ## Prerequisites
 
@@ -308,7 +308,7 @@ Document search is gated by `SEMANTIC_SEARCH_ENABLED`, and the flag gates both h
 **Guides:**
 
 - **[Search and AI Retrieval](Search-and-AI-Retrieval.md)** - How documents become searchable and how AI agents retrieve them
-- **[File Uploads](File-Uploads.md)** - Bulk tabular node and relationship data (parquet, CSV, JSON), a distinct surface from this markdown document store
+- **[File Uploads](File-Uploads.md)** - Bulk tabular node and relationship data (parquet), a distinct surface from this markdown document store
 - **[Custom Graph Schema](Custom-Graph-Schema.md)** - A custom-graph demo whose Step 6 indexes documents into this store
 
 **Codebase Documentation:**

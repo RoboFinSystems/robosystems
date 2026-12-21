@@ -16,12 +16,11 @@ from sqlalchemy.orm import Session
 
 from robosystems.config import env
 from robosystems.config.constants import (
-  FALLBACK_BYTES_PER_ROW_CSV,
-  FALLBACK_BYTES_PER_ROW_JSON,
   FALLBACK_BYTES_PER_ROW_PARQUET,
   MAX_FILE_SIZE_MB,
   MAX_ROWS_PER_FILE,
   SMALL_FILE_STAGING_THRESHOLD_MB,
+  SUPPORTED_UPLOAD_FORMATS,
 )
 from robosystems.config.graph_tier import GraphTierConfig
 from robosystems.logger import logger
@@ -33,12 +32,6 @@ from robosystems.operations.graph.commands.materialize import acquire_materializ
 
 __all__ = ["ingest_file_cmd"]
 
-_FALLBACK_BYTES_PER_ROW = {
-  "parquet": FALLBACK_BYTES_PER_ROW_PARQUET,
-  "csv": FALLBACK_BYTES_PER_ROW_CSV,
-  "json": FALLBACK_BYTES_PER_ROW_JSON,
-}
-
 # Parquet ends with a 4-byte footer length and the "PAR1" magic. Like pyarrow,
 # read the last 64 KiB first and go back only for a bigger footer.
 _PARQUET_TRAILER_BYTES = 8
@@ -47,12 +40,6 @@ _PARQUET_TAIL_READ_BYTES = 64 * 1024
 # rather than decode it into memory.
 _PARQUET_MAX_FOOTER_BYTES = 16 * 1024 * 1024
 _STREAM_BUFFER_BYTES = 1024 * 1024
-_JSON_WHITESPACE = re.compile(r"[ \t\n\r]*")
-
-
-def _skip_json_whitespace(text: str, index: int) -> int:
-  match = _JSON_WHITESPACE.match(text, index)
-  return match.end() if match else index
 
 
 class _PayloadTooLarge(Exception):
@@ -155,105 +142,28 @@ def _parquet_row_count(
   return metadata.num_rows
 
 
-def _csv_row_count(body: Any, byte_limit: int, row_cap: int) -> int:
-  """Data rows in a CSV, streamed row by row; stops once past ``row_cap``.
-
-  ``csv.reader`` over a text stream handles quoted newlines without holding
-  more than one record, so memory is bounded by the longest record rather than
-  the file. Counting stops one past the cap because the exact figure of a file
-  that is being refused anyway is not worth the rest of the scan.
-  """
-  import csv
-
-  text = io.TextIOWrapper(
-    io.BufferedReader(_BoundedS3Body(body, byte_limit), _STREAM_BUFFER_BYTES),
-    encoding="utf-8",
-    newline="",
-  )
-  records = 0
-  for _ in csv.reader(text):
-    records += 1
-    if records - 1 > row_cap:
-      break
-  return max(records - 1, 0)
-
-
-def _json_row_count(body: Any, byte_limit: int, row_cap: int) -> int:
-  """Elements of a top-level JSON array; anything else stages as one row.
-
-  Walks the array with ``raw_decode`` one element at a time instead of
-  ``json.loads`` on the whole payload: the text is held once (bounded by the
-  size gate) and elements are decoded and dropped in turn, so a 100 MB array
-  no longer expands into gigabytes of Python objects just to be ``len()``'d.
-  """
-  import json
-
-  text = (
-    io.BufferedReader(_BoundedS3Body(body, byte_limit), _STREAM_BUFFER_BYTES)
-    .read()
-    .decode("utf-8")
-  )
-  index = _skip_json_whitespace(text, 0)
-  if index >= len(text) or text[index] != "[":
-    return 1
-
-  decoder = json.JSONDecoder()
-  count = 0
-  index += 1
-  while True:
-    index = _skip_json_whitespace(text, index)
-    if index >= len(text):
-      raise ValueError("unterminated JSON array")
-    if text[index] == "]":
-      return count
-    _, index = decoder.raw_decode(text, index)
-    count += 1
-    if count > row_cap:
-      return count
-    index = _skip_json_whitespace(text, index)
-    if index < len(text) and text[index] == ",":
-      index += 1
-
-
 def _measure_row_count(
   s3: Any,
   bucket: str,
   key: str,
-  file_format: str,
   file_size: int,
-  row_cap: int,
-) -> tuple[int | None, bool]:
+) -> tuple[int, bool]:
   """``(row_count, exact)`` for the object; sync, meant for a worker thread.
 
-  A format that cannot be counted (malformed, unreadable) falls back to the
-  bytes-per-row estimate — same degradation as before — and reports
-  ``exact=False``. Unknown formats yield ``None``. A body that outgrows the
+  A file that cannot be counted (malformed, unreadable) falls back to the
+  bytes-per-row estimate and reports ``exact=False``. A body that outgrows the
   size gate mid-read escapes as ``_PayloadTooLarge`` for the caller.
   """
-  if file_format not in _FALLBACK_BYTES_PER_ROW:
-    return None, False
   byte_limit = MAX_FILE_SIZE_MB * 1024 * 1024
   try:
-    if file_format == "parquet":
-      return _parquet_row_count(s3, bucket, key, file_size, byte_limit), True
-    # Closed on every exit: an early stop at the row cap would otherwise
-    # leave the HTTP connection to S3 open until garbage collection, and a
-    # burst of cap-rejected uploads would drain the client's connection pool.
-    body = s3.get_object(Bucket=bucket, Key=key)["Body"]
-    try:
-      if file_format == "csv":
-        return _csv_row_count(body, byte_limit, row_cap), True
-      return _json_row_count(body, byte_limit, row_cap), True
-    finally:
-      body.close()
+    return _parquet_row_count(s3, bucket, key, file_size, byte_limit), True
   except _PayloadTooLarge, _InvalidColumnName:
     raise
   except Exception as e:
     logger.warning(
-      f"Could not calculate row count for {key} ({file_format}): {e}. "
-      f"Row count will be estimated."
+      f"Could not calculate row count for {key}: {e}. Row count will be estimated."
     )
-    return file_size // _FALLBACK_BYTES_PER_ROW[file_format], False
+    return file_size // FALLBACK_BYTES_PER_ROW_PARQUET, False
 
 
 async def _launch_graph_write(
@@ -298,6 +208,16 @@ async def ingest_file_cmd(
   if not graph_file or graph_file.graph_id != graph_id:
     raise HTTPException(
       status_code=status.HTTP_404_NOT_FOUND, detail=f"File {file_id} not found"
+    )
+
+  # Rows created before the accepted formats narrowed can still be pending.
+  if graph_file.file_format not in SUPPORTED_UPLOAD_FORMATS:
+    raise HTTPException(
+      status_code=status.HTTP_400_BAD_REQUEST,
+      detail=(
+        f"Unsupported file format: {graph_file.file_format}. "
+        f"Allowed: {', '.join(SUPPORTED_UPLOAD_FORMATS)}"
+      ),
     )
 
   # boto3 clients are safe to share across threads; the S3 calls below run in
@@ -376,17 +296,13 @@ async def ingest_file_cmd(
     "max_single_table_rows", 2_500_000
   )
   row_cap = min(MAX_ROWS_PER_FILE, int(tier_row_cap))
-  file_format = str(graph_file.file_format)
-
   try:
     actual_row_count, exact_count = await run_off_loop(
       _measure_row_count,
       s3_client.s3_client,
       bucket,
       graph_file.s3_key,
-      file_format,
       actual_file_size,
-      row_cap,
     )
   except _PayloadTooLarge:
     raise HTTPException(
@@ -403,18 +319,18 @@ async def ingest_file_cmd(
       ),
     )
 
-  if actual_row_count is not None and actual_row_count > row_cap:
+  if actual_row_count > row_cap:
     raise HTTPException(
       status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
       detail=(
-        f"File has {'at least ' if exact_count else 'an estimated '}"
+        f"File has {'' if exact_count else 'an estimated '}"
         f"{actual_row_count:,} rows, exceeding the per-file limit of "
         f"{row_cap:,} rows for tier {graph_tier}"
       ),
     )
   logger.info(
     f"{'Calculated' if exact_count else 'Estimated'} row count for "
-    f"{graph_file.file_name} ({file_format}): {actual_row_count}"
+    f"{graph_file.file_name}: {actual_row_count}"
   )
 
   # Every write into the graph database holds the graph's materialize lock,
