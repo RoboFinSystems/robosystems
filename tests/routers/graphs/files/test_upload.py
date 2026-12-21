@@ -91,64 +91,18 @@ class TestCreateFileUploadFormatValidation:
         assert result.file_id == "file-1"
 
   @pytest.mark.asyncio
-  async def test_accepts_csv_content_type(self):
-    request = _make_upload_request(file_name="data.csv", content_type="text/csv")
-    mock_table = Mock(id="table-1", table_name="Entity")
-    mock_file = Mock(id="file-1")
-
-    with (
-      _patch_require_graph_access(),
-      _patch_universal_repo(),
-      patch.object(
-        upload_module.GraphTable,
-        "get_by_name",
-        return_value=mock_table,
-      ),
-      patch.object(upload_module.GraphFile, "create", return_value=mock_file),
-    ):
-      p, _ = _patch_s3_client()
-      with p:
-        result = await upload_module.create_file_upload_cmd(
-          graph_id="kg01234567890abcdef",
-          request=request,
-          current_user=_make_mock_user(),
-          db=Mock(),
-        )
-        assert result.file_id == "file-1"
-
-  @pytest.mark.asyncio
-  async def test_accepts_json_content_type(self):
+  @pytest.mark.parametrize(
+    ("file_name", "content_type"),
+    [
+      ("data.xlsx", "application/vnd.openxmlformats"),
+      ("data.csv", "text/csv"),
+      ("data.json", "application/json"),
+    ],
+  )
+  async def test_rejects_unsupported_content_type(self, file_name, content_type):
     request = _make_upload_request(
-      file_name="data.json", content_type="application/json"
-    )
-    mock_table = Mock(id="table-1", table_name="Entity")
-    mock_file = Mock(id="file-1")
-
-    with (
-      _patch_require_graph_access(),
-      _patch_universal_repo(),
-      patch.object(
-        upload_module.GraphTable,
-        "get_by_name",
-        return_value=mock_table,
-      ),
-      patch.object(upload_module.GraphFile, "create", return_value=mock_file),
-    ):
-      p, _ = _patch_s3_client()
-      with p:
-        result = await upload_module.create_file_upload_cmd(
-          graph_id="kg01234567890abcdef",
-          request=request,
-          current_user=_make_mock_user(),
-          db=Mock(),
-        )
-        assert result.file_id == "file-1"
-
-  @pytest.mark.asyncio
-  async def test_rejects_unsupported_content_type(self):
-    request = _make_upload_request(
-      file_name="data.xlsx",
-      content_type="application/vnd.openxmlformats",
+      file_name=file_name,
+      content_type=content_type,
     )
     mock_table = Mock(id="table-1", table_name="Entity")
 
@@ -202,30 +156,6 @@ class TestCreateFileUploadExtensionMatching:
       assert exc_info.value.status_code == 400
       assert "does not match content type" in exc_info.value.detail
 
-  @pytest.mark.asyncio
-  async def test_rejects_mismatched_extension_csv(self):
-    request = _make_upload_request(file_name="data.json", content_type="text/csv")
-    mock_table = Mock(id="table-1", table_name="Entity")
-
-    with (
-      _patch_require_graph_access(),
-      _patch_universal_repo(),
-      patch.object(
-        upload_module.GraphTable,
-        "get_by_name",
-        return_value=mock_table,
-      ),
-    ):
-      with pytest.raises(HTTPException) as exc_info:
-        await upload_module.create_file_upload_cmd(
-          graph_id="kg01234567890abcdef",
-          request=request,
-          current_user=_make_mock_user(),
-          db=Mock(),
-        )
-      assert exc_info.value.status_code == 400
-      assert "does not match content type" in exc_info.value.detail
-
 
 @pytest.mark.unit
 class TestCreateFileUploadFileNameValidation:
@@ -233,10 +163,10 @@ class TestCreateFileUploadFileNameValidation:
 
   @pytest.mark.asyncio
   async def test_rejects_path_traversal_double_dot(self):
-    # Use a csv extension so extension check passes, then path traversal fires
+    # Use a parquet extension so extension check passes, then path traversal fires
     request = _make_upload_request(
-      file_name="..data..csv.csv",  # contains ".." but also passes extension
-      content_type="text/csv",
+      file_name="..data..x.parquet",  # contains ".." but also passes extension
+      content_type="application/x-parquet",
     )
     mock_table = Mock(id="table-1", table_name="Entity")
 
@@ -317,10 +247,10 @@ class TestCreateFileUploadFileNameValidation:
 
   @pytest.mark.asyncio
   async def test_rejects_too_long_file_name(self):
-    long_name = "a" * 252 + ".csv"  # 256 chars total
+    long_name = "a" * 248 + ".parquet"  # 256 chars total
     request = _make_upload_request(
       file_name=long_name,
-      content_type="text/csv",
+      content_type="application/x-parquet",
     )
     mock_table = Mock(id="table-1", table_name="Entity")
 

@@ -257,7 +257,7 @@ def _file_facts(
   try:
     # A Parquet footer's count is exact; only an unreadable footer falls
     # back to an estimate, and staging then refuses that file anyway.
-    rows, _exact = _measure_row_count(s3, bucket, key, "parquet", size, row_cap)
+    rows, _exact = _measure_row_count(s3, bucket, key, size)
   except _InvalidColumnName as exc:
     return (
       size,

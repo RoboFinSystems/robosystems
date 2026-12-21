@@ -43,6 +43,7 @@ async def _ingest(
 ):
   graph_file = MagicMock()
   graph_file.graph_id = graph_id
+  graph_file.file_format = "parquet"
   graph_file.upload_status = "pending"
   graph_file.duckdb_status = None
   graph_file.operation_id = None

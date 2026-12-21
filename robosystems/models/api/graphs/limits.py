@@ -213,7 +213,7 @@ class GraphLimitsResponse(BaseModel):
           },
           "copy_operations": {
             "max_file_size_gb": 0.09765625,
-            "supported_formats": ["parquet", "csv", "json"],
+            "supported_formats": ["parquet"],
           },
           "backups": {
             "backup_retention_days": 7,

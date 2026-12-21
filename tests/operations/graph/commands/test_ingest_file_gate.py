@@ -46,7 +46,8 @@ def _gate_mocks(file_size_bytes: int, graph, storage_check: dict | None):
   """Patch everything between the route and the storage gate."""
   graph_file = MagicMock()
   graph_file.graph_id = "kg123"
-  graph_file.s3_key = "uploads/kg123/file.csv"
+  graph_file.s3_key = "uploads/kg123/file.parquet"
+  graph_file.file_format = "parquet"
 
   s3 = MagicMock()
   s3.s3_client.head_object.return_value = {"ContentLength": file_size_bytes}

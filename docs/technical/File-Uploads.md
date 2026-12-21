@@ -1,6 +1,6 @@
 # File Uploads
 
-File uploads load bulk node and relationship data into a **custom (generic) graph**: parquet, CSV or JSON files go straight to S3, are staged, then ingested. Your file bytes never pass through the API server.
+File uploads load bulk node and relationship data into a **custom (generic) graph**: parquet files go straight to S3, are staged, then ingested. Your file bytes never pass through the API server.
 
 The write path is a set of **content operations** at `POST /v1/graphs/{graph_id}/operations/{op_name}` — `create-file-upload`, `ingest-file`, and `delete-file`. Each returns an `OperationEnvelope` and accepts an `Idempotency-Key`. Reads stay on the files router at `GET /v1/graphs/{graph_id}/files`.
 
@@ -233,13 +233,11 @@ The `materialize` operation rebuilds the LadybugDB graph from the staging tables
 
 ## Supported Formats and Limits
 
-Three file formats are supported. The file extension must match the content type.
+Parquet is the only supported format; convert CSV or JSON before uploading. The file extension must match the content type.
 
 | Content type | Format | Extension |
 | --- | --- | --- |
 | `application/x-parquet` | parquet | `.parquet` |
-| `text/csv` | csv | `.csv` |
-| `application/json` | json | `.json` |
 
 Key constraints:
 
@@ -249,7 +247,7 @@ Key constraints:
 - **Rows per file:** capped by tier, at the tier's `max_single_table_rows` — `GET /v1/graphs/{graph_id}/limits` reports it. A file over the cap is refused by `ingest-file` with **413**, since it could never materialize.
 - **Filename safety:** `file_name` is a plain name of 1–255 characters: no `/` or `\`, no leading dot, no double quote and no control characters. Anything else is a 400.
 - **Table name pattern:** `table_name` must match `^[A-Za-z_][A-Za-z0-9_]*$`.
-- **Column names** become staging identifiers, so they follow the same rule: a letter or underscore first, then letters, digits and underscores, up to 128 characters. A parquet file with any other column name is refused by `ingest-file` with **400** (it reads the names from the file footer); for CSV and JSON the staging step refuses it.
+- **Column names** become staging identifiers, so they follow the same rule: a letter or underscore first, then letters, digits and underscores, up to 128 characters. A parquet file with any other column name is refused by `ingest-file` with **400** (it reads the names from the file footer).
 
 ## Inspecting and Managing Files
 

@@ -134,12 +134,12 @@ class FileUploadRequest(BaseModel):
   file_name: str = Field(
     ...,
     description="File name to upload",
-    examples=["entities.parquet", "transactions.csv", "data.json"],
+    examples=["entities.parquet", "transactions.parquet"],
   )
   content_type: str = Field(
     default="application/x-parquet",
     description="File MIME type",
-    examples=["application/x-parquet", "text/csv", "application/json"],
+    examples=["application/x-parquet"],
   )
   table_name: str | None = Field(
     default=None,
@@ -169,8 +169,8 @@ class FileUploadRequest(BaseModel):
           "table_name": "Entity",
         },
         {
-          "file_name": "transactions.csv",
-          "content_type": "text/csv",
+          "file_name": "transactions.parquet",
+          "content_type": "application/x-parquet",
           "table_name": "Fact",
         },
       ]
@@ -240,7 +240,7 @@ class BulkIngestResponse(BaseModel):
 class FileInfo(BaseModel):
   file_id: str = Field(..., description="Unique file identifier")
   file_name: str = Field(..., description="Original file name")
-  file_format: str = Field(..., description="File format (parquet, csv, etc.)")
+  file_format: str = Field(..., description="File format (parquet)")
   size_bytes: int = Field(..., description="File size in bytes")
   row_count: int | None = Field(default=None, description="Estimated row count")
   upload_status: str = Field(..., description="Current upload status")
@@ -287,7 +287,7 @@ class GetFileInfoResponse(BaseModel):
   table_id: str = Field(..., description="Table identifier")
   table_name: str | None = Field(default=None, description="Table name")
   file_name: str = Field(..., description="Original file name")
-  file_format: str = Field(..., description="File format (parquet, csv, etc.)")
+  file_format: str = Field(..., description="File format (parquet)")
   size_bytes: int = Field(..., description="File size in bytes")
   row_count: int | None = Field(default=None, description="Estimated row count")
   upload_status: str = Field(..., description="Current upload status")

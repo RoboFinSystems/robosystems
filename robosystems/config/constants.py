@@ -36,11 +36,10 @@ MAX_FILES_PER_TASK = 1000
 MAX_FILE_SIZE_MB = 100
 
 # Upload content types and the file format each one is. `/limits` publishes
-# the formats, so the list is what create-file-upload accepts.
+# the formats, so the list is what create-file-upload accepts. Staging reads
+# Parquet only.
 UPLOAD_CONTENT_TYPES = {
   "application/x-parquet": "parquet",
-  "text/csv": "csv",
-  "application/json": "json",
 }
 SUPPORTED_UPLOAD_FORMATS = tuple(UPLOAD_CONTENT_TYPES.values())
 
@@ -75,10 +74,8 @@ SMALL_FILE_STAGING_THRESHOLD_MB = 50
 # footer declaring an absurd row count.
 MAX_ROWS_PER_FILE = 100_000_000
 
-# Row Count Estimation Fallback (bytes per row for different formats)
+# Row count estimate when a file's footer cannot be read
 FALLBACK_BYTES_PER_ROW_PARQUET = 50
-FALLBACK_BYTES_PER_ROW_CSV = 200
-FALLBACK_BYTES_PER_ROW_JSON = 300
 
 # Concurrent Operations (fixed limits)
 MAX_CONCURRENT_DOWNLOADS = 5
