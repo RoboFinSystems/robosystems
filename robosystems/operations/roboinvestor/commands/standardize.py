@@ -376,7 +376,9 @@ def _target(session: Session, taxonomy: Taxonomy) -> _Target:
       session.execute(
         select(Association)
         .where(Association.structure_id == structure.id)
-        .order_by(Association.order_value)
+        # A framework need not number a total's terms. Ids sort as written, so
+        # terms that tie keep the order the framework gives them.
+        .order_by(Association.order_value, Association.id)
       )
       .scalars()
       .all()
