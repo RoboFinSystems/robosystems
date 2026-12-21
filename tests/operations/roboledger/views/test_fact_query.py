@@ -14,6 +14,7 @@ Covers LadybugDB-specific behaviors:
   silently return zero results in LadybugDB).
 """
 
+import json
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -25,6 +26,8 @@ from robosystems.operations.roboledger.views.fact_query import (
   _is_ticker,
   _safe_str,
   _with_renamed_filers,
+  elements_not_found,
+  fiscal_year_note,
   period_scope_hint,
   query_fact_grid,
   shared_only_selectors,
@@ -1000,3 +1003,192 @@ class TestFactGridValuesFromText:
     assert "f.value as raw_value" in query
     assert [fact["value"] for fact in facts] == [119509000000.0]
     assert all("raw_value" not in fact for fact in facts)
+
+
+def _standardized_row(value: float, statement: str, **over) -> dict:
+  """One standardized fact as the graph returns it, in the filer's series."""
+  scope = {"filing": over.pop("filing"), "scope": "filing"} if "filing" in over else {}
+  return {
+    "element_id": "rs-gaap:NetIncomeLoss",
+    "element_name": "NetIncomeLoss",
+    "period_start": "2024-02-01",
+    "period_end": "2025-01-31",
+    "period_type": "duration",
+    "value": value,
+    "unit": "USD",
+    "entity_ticker": "AAA",
+    "fact_id": f"{statement}-{value}-{scope.get('filing')}",
+    "provenance": json.dumps({"statement": statement, "scope": "entity", **scope}),
+    **over,
+  }
+
+
+class TestStandardizedRows:
+  """`rs-gaap` elements on a shared repository: facts no report links."""
+
+  @pytest.fixture(autouse=True)
+  def no_renamed_filers(self):
+    with patch(
+      "robosystems.adapters.sec.mcp.report_resolver.renamed_filer_cik",
+      AsyncMock(return_value=None),
+    ):
+      yield
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_fiscal_filter_reads_the_facts_own_label(self, mock_repository):
+    with patch(PATCH_REPO, return_value=mock_repository):
+      await query_fact_grid(
+        "sec",
+        elements=["rs-gaap:Revenues"],
+        entities=["AAA", "BBB"],
+        fiscal_year=2025,
+        fiscal_period="FY",
+      )
+    mock_repository.execute_query.assert_awaited_once()
+    query, params = mock_repository.execute_query.call_args[0]
+    assert "REPORT_HAS_FACT" not in query
+    assert "f.fiscal_year = $fiscal_year" in query
+    assert "f.fiscal_period = $fiscal_period" in query
+    assert "fs.factset_type = 'standardized'" in query
+    # Deferred, or the planner may start from every fact with that label.
+    assert query.index("WITH") < query.index("f.fiscal_year = $fiscal_year")
+    assert params["fiscal_year"] == 2025
+    assert params["elements"] == ["rs-gaap:Revenues"]
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  @pytest.mark.parametrize("period, year_end", [("Q4", True), ("Q3", False)])
+  async def test_q4_takes_the_year_end_balance_sheet(
+    self, mock_repository, period, year_end
+  ):
+    with patch(PATCH_REPO, return_value=mock_repository):
+      await query_fact_grid(
+        "sec",
+        elements=["rs-gaap:Assets"],
+        entities=["AAA", "BBB"],
+        fiscal_year=2025,
+        fiscal_period=period,
+      )
+    query = mock_repository.execute_query.call_args[0][0]
+    also = "f.fiscal_period = 'FY' AND p.period_type = 'instant'"
+    assert (also in query) is year_end
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_filed_and_standardized_elements_are_read_apart(self, mock_repository):
+    with patch(PATCH_REPO, return_value=mock_repository):
+      await query_fact_grid(
+        "sec",
+        elements=["rs-gaap:Revenues", "us-gaap:NetIncomeLoss"],
+        entities=["AAA", "BBB"],
+        fiscal_year=2025,
+      )
+    (filed, filed_params), (standardized, standardized_params) = [
+      call.args for call in mock_repository.execute_query.call_args_list
+    ]
+    assert "REPORT_HAS_FACT" in filed
+    assert filed_params["elements"] == ["us-gaap:NetIncomeLoss"]
+    assert "REPORT_HAS_FACT" not in standardized
+    assert standardized_params["elements"] == ["rs-gaap:Revenues"]
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_form_keeps_the_values_of_its_filings(self, mock_repository):
+    mock_repository.execute_query.side_effect = [
+      [{"accession": "0001-25-000001"}],
+      [
+        _standardized_row(10.0, "income", filing="0001-25-000001"),
+        _standardized_row(
+          3.0, "income", filing="0001-25-000002", period_end="2025-04-30"
+        ),
+        _standardized_row(10.0, "income"),
+      ],
+    ]
+    with patch(PATCH_REPO, return_value=mock_repository):
+      rows, _ = await query_fact_grid(
+        "sec",
+        elements=["rs-gaap:NetIncomeLoss"],
+        entities=["AAA", "BBB"],
+        form="10-K",
+        fiscal_year=2025,
+      )
+    filings, facts = [c.args for c in mock_repository.execute_query.call_args_list]
+    assert "ENTITY_HAS_REPORT" in filings[0]
+    assert filings[1]["form"] == "10-K"
+    assert filings[1]["fiscal_year"] == 2025
+    # A fact in a filing's own set carries no fiscal label to filter on.
+    assert "f.fiscal_year" not in facts[0]
+    assert [row["period_end"] for row in rows] == ["2025-01-31"]
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_form_with_no_filing_reads_no_facts(self, mock_repository):
+    with patch(PATCH_REPO, return_value=mock_repository):
+      rows, truncated = await query_fact_grid(
+        "sec", elements=["rs-gaap:Assets"], entity="AAA", form="10-K", periods=["x"]
+      )
+    mock_repository.execute_query.assert_awaited_once()
+    assert (rows, truncated) == ([], False)
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  @pytest.mark.parametrize("reverse", [False, True])
+  async def test_the_income_statements_value_stands(self, mock_repository, reverse):
+    """The cash flow opens on net income before noncontrolling interests."""
+    rows = [
+      _standardized_row(20.0, "cashflow"),
+      _standardized_row(19.0, "income"),
+      _standardized_row(20.0, "cashflow", filing="0001-25-000001"),
+    ]
+    mock_repository.execute_query.return_value = rows[::-1] if reverse else rows
+    with patch(PATCH_REPO, return_value=mock_repository):
+      result, _ = await query_fact_grid(
+        "sec",
+        elements=["rs-gaap:NetIncomeLoss"],
+        entities=["AAA", "BBB"],
+        period_type="annual",
+      )
+    assert [row["value"] for row in result] == [19.0]
+    assert not {"provenance", "reading_rank", "fact_id"} & result[0].keys()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_a_ledgers_own_rows_are_not_standardized_ones(self, mock_repository):
+    with patch(PATCH_REPO, return_value=mock_repository):
+      await query_fact_grid(
+        MOCK_GRAPH_ID, elements=["rs-gaap:Assets"], period_type="instant"
+      )
+    assert "FactSet" not in mock_repository.execute_query.call_args[0][0]
+
+
+class TestFiscalYearNote:
+  @pytest.mark.unit
+  @pytest.mark.parametrize(
+    "graph_id, elements, form, fiscal_year, noted",
+    [
+      ("sec", ["rs-gaap:Assets", "us-gaap:Assets"], None, 2025, True),
+      ("sec", ["rs-gaap:Assets"], "10-K", 2025, False),
+      ("sec", ["rs-gaap:Assets"], None, None, False),
+      ("sec", ["us-gaap:Assets"], None, 2025, False),
+      (MOCK_GRAPH_ID, ["rs-gaap:Assets"], None, 2025, False),
+    ],
+  )
+  def test_said_only_where_the_years_can_differ(
+    self, graph_id, elements, form, fiscal_year, noted
+  ):
+    note = fiscal_year_note(graph_id, elements, form=form, fiscal_year=fiscal_year)
+    assert (note is not None) is noted
+
+
+class TestElementsNotFound:
+  @pytest.mark.unit
+  def test_names_what_came_back_with_nothing(self):
+    facts = [{"element_id": "us-gaap:Assets"}]
+    asked = ["us-gaap:Assets", "rs-gaap:Revenues", "rs-gaap:Revenues"]
+    assert elements_not_found(asked, facts, truncated=False) == ["rs-gaap:Revenues"]
+    assert elements_not_found(None, facts, truncated=False) == []
+
+  @pytest.mark.unit
+  def test_a_truncated_result_cannot_say(self):
+    assert elements_not_found(["us-gaap:Assets"], [], truncated=True) == []

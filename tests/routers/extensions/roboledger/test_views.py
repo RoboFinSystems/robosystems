@@ -148,6 +148,7 @@ class TestBuildFactGridOperation:
     assert envelope.status == "completed"
     assert envelope.result is not None
     assert envelope.result["metadata"]["facts_processed"] == 3
+    assert envelope.result["metadata"]["elements_not_found"] == []
     assert len(envelope.result["facts"]) == 3
     assert envelope.result["facts"][0]["element_id"] == "us-gaap:Assets"
     assert envelope.result["facts"][0]["value"] == 1000.0

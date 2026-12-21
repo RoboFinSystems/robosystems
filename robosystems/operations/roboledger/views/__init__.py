@@ -15,6 +15,8 @@ from robosystems.operations.roboledger.views.fact_grid_builder import (
 )
 from robosystems.operations.roboledger.views.fact_query import (
   FactGridTooBroadError,
+  elements_not_found,
+  fiscal_year_note,
   period_scope_hint,
   query_fact_grid,
   shared_only_selectors,
@@ -56,7 +58,9 @@ __all__ = [
   "ReportSelectorError",
   "ReportTooLargeError",
   "deduplicate_facts",
+  "elements_not_found",
   "filing_info",
+  "fiscal_year_note",
   "mixed_units_note",
   "period_scope_hint",
   "query_describe_filing",

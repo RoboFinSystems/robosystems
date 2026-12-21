@@ -112,11 +112,16 @@ class CreateViewRequest(BaseModel):
   )
   form: str | None = Field(
     default=None,
-    description="Filter by SEC filing form type (e.g., '10-K', '10-Q'). Shared repositories only.",
+    description="Filter by SEC filing form type (e.g., '10-K', '10-Q'). A standardized (`rs-gaap`) value is matched by the filing it was read from. Shared repositories only.",
   )
   fiscal_year: int | None = Field(
     default=None,
-    description="Filter by fiscal year (e.g., 2024). Shared repositories only.",
+    description=(
+      "Filter by fiscal year (e.g., 2024): the year the filing gives itself. A "
+      "standardized (`rs-gaap`) value asked for without `form` uses the calendar "
+      "year its fiscal year ends in, which can be one later than the filer's own "
+      "name for it when the year ends in January or February. Shared repositories only."
+    ),
   )
   fiscal_period: str | None = Field(
     default=None,

@@ -13,6 +13,7 @@ sorts every match, which times out on large anchored patterns).
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, NamedTuple
 
@@ -31,6 +32,37 @@ from robosystems.operations.roboledger.views.fact_dedup import (
 from robosystems.operations.roboledger.views.fact_value import fact_number
 
 _INVALID_SCHEMA_NAME = "3F000"
+
+# On a shared repository these elements are the standardized rows; every
+# filed fact is on another namespace.
+_STANDARDIZED_PREFIX = "rs-gaap:"
+
+# Which statement's value stands when two share a row and disagree: the cash
+# flow opens on net income before noncontrolling interests, under the same row
+# as the income statement's net income.
+_STATEMENT_RANK = {"income": 2, "balance": 1}
+
+# No DISTINCT / ORDER BY / LIMIT: dedup and sort run in Python (see module
+# docstring). Every materialized Fact has a FACT_HAS_ENTITY edge, report-owned
+# or not, so the entity join drops nothing. period_start is projected because
+# the dedup key needs it.
+_RETURN_CLAUSE = (
+  "\n      RETURN\n"
+  "        el.qname as element_id,\n"
+  "        el.name as element_name,\n"
+  "        p.start_date as period_start,\n"
+  "        p.end_date as period_end,\n"
+  "        p.duration_type as duration_type,\n"
+  "        p.period_type as period_type,\n"
+  "        f.numeric_value as value,\n"
+  "        f.value as raw_value,\n"
+  "        f.decimals as decimals,\n"
+  "        u.value as unit,\n"
+  "        ent.ticker as entity_ticker,\n"
+  "        ent.name as entity_name,\n"
+  "        ent.identifier as entity_identifier,\n"
+  "        f.identifier as fact_id"
+)
 
 # The Graph API's buffered-result cap (``MAX_BUFFERED_ROWS``). A result this
 # long is an arbitrary slice of the matches, cut before dedup and sort.
@@ -326,12 +358,13 @@ def _deduplicate_fact_rows(
   translation into another currency both survive. The most precise fact
   wins, unless ``standing`` (a tenant's report state per fact) says which
   report is of record: that decides first, and precision only breaks its ties.
+  A standardized row carries its own ``reading_rank``, decided the same way.
   """
 
   def rank(row: dict[str, Any]) -> tuple:
     precision = precision_rank(row.get("decimals"))
     if standing is None:
-      return (precision,)
+      return (row.get("reading_rank", (0, 0)), precision)
     fact_id = row.get("fact_id")
     entry = standing.get(fact_id) if fact_id is not None else None
     if entry is None:
@@ -351,6 +384,228 @@ def _deduplicate_fact_rows(
   )
   deduped.sort(key=lambda r: r.get("period_end", "") or "", reverse=True)
   return deduped
+
+
+def _fact_match(
+  entity_filter: str | None, element_pattern: str
+) -> tuple[list[str], list[str]]:
+  """The MATCH parts every read of the grid shares, and the names they bind."""
+  if entity_filter:
+    lead = f"{entity_filter}<-[:FACT_HAS_ENTITY]-(f:Fact)-[:FACT_HAS_ELEMENT]->{element_pattern}"
+  else:
+    lead = f"{element_pattern}<-[:FACT_HAS_ELEMENT]-(f:Fact)-[:FACT_HAS_ENTITY]->(ent:Entity)"
+  return [
+    lead,
+    "(f)-[:FACT_HAS_PERIOD]->(p:Period)",
+    "(f)-[:FACT_HAS_UNIT]->(u:Unit)",
+  ], ["el", "p", "f", "u", "ent"]
+
+
+def _period_predicates(
+  periods: list[str] | None, period_type: str | None, parameters: dict[str, Any]
+) -> list[str]:
+  predicates = []
+  if periods:
+    predicates.append("p.end_date IN $periods")
+    parameters["periods"] = periods
+  if period_type == "instant":
+    predicates.append("p.period_type = 'instant'")
+  elif period_type == "annual":
+    predicates.append("p.duration_type = 'annual'")
+  elif period_type == "quarterly":
+    predicates.append("p.duration_type = 'quarterly'")
+  return predicates
+
+
+def _fact_query(
+  match_parts: list[str],
+  carried: list[str],
+  fact_where: list[str],
+  dimension_where: list[str],
+  *,
+  defer: bool,
+  extra_columns: str = "",
+) -> str:
+  """Assemble a grid read.
+
+  The planner orders joins by its own estimates, not by the order written: a
+  filtered Element, Period or Report inside the MATCH can be joined by
+  scanning its edges backwards across every filer. With an entity filter
+  (``defer``) those predicates wait until after the MATCH, so each edge
+  extends from that entity's facts.
+  """
+  query = "MATCH " + ", ".join(match_parts)
+  if defer and dimension_where:
+    query += "\nWHERE " + "\n  AND ".join(fact_where)
+    query += f"\nWITH {', '.join(carried)}"
+    query += "\nWHERE " + "\n  AND ".join(dimension_where)
+  else:
+    query += "\nWHERE " + "\n  AND ".join([*fact_where, *dimension_where])
+  return query + _RETURN_CLAUSE + extra_columns
+
+
+def _provenance(value: Any) -> dict[str, Any]:
+  try:
+    parsed = json.loads(value) if value else {}
+  except TypeError, ValueError:
+    return {}
+  return parsed if isinstance(parsed, dict) else {}
+
+
+async def _filings_of(
+  repository: Any,
+  entity_filter: str | None,
+  entity_where: list[str],
+  entity_parameters: dict[str, Any],
+  *,
+  form: str,
+  fiscal_year: int | None,
+  fiscal_period: str | None,
+) -> set[str]:
+  """Accession numbers of the entities' filings that fit the report filters."""
+  parameters: dict[str, Any] = {**entity_parameters, "form": form}
+  where = [*entity_where, "r.form = $form"]
+  if fiscal_year is not None:
+    where.append("r.fiscal_year_focus = $fiscal_year")
+    parameters["fiscal_year"] = fiscal_year
+  if fiscal_period:
+    where.append("r.fiscal_period_focus = $fiscal_period")
+    parameters["fiscal_period"] = fiscal_period
+  rows = await repository.execute_query(
+    f"MATCH {entity_filter or '(ent:Entity)'}-[:ENTITY_HAS_REPORT]->(r:Report)"
+    "\nWHERE " + "\n  AND ".join(where) + "\nRETURN r.accession_number as accession",
+    parameters,
+  )
+  if len(rows or []) >= ENGINE_ROW_CAP:
+    raise FactGridTooBroadError
+  return {row["accession"] for row in rows or [] if row.get("accession")}
+
+
+async def _standardized_rows(
+  repository: Any,
+  elements: list[str],
+  entity_filter: str | None,
+  entity_where: list[str],
+  entity_parameters: dict[str, Any],
+  *,
+  periods: list[str] | None,
+  period_type: str | None,
+  form: str | None,
+  fiscal_year: int | None,
+  fiscal_period: str | None,
+) -> list[dict[str, Any]]:
+  """The standardized facts of a shared repository, each with its rank.
+
+  They are not on ``REPORT_HAS_FACT``, so the report filters reach them another
+  way. A value is held twice: in its filing's own set, which names the filing
+  and carries no fiscal label, and in the filer's series, which carries the
+  label and no filing. So ``form`` selects by filing, and a fiscal filter
+  without it reads the label on the fact.
+
+  ``form`` is resolved in a query of its own: joining the reports into the
+  read of the facts times out on the full repository.
+  """
+  parameters = dict(entity_parameters)
+  element_pattern, element_where = _build_element_match(
+    elements, None, parameters, inline=entity_filter is None
+  )
+  match_parts, carried = _fact_match(entity_filter, element_pattern)
+  match_parts.append("(fs:FactSet)-[:FACT_SET_CONTAINS_FACT]->(f)")
+  carried.append("fs")
+
+  fact_where = ["f.has_dimensions = false", *entity_where]
+  label_where: list[str] = []
+  accessions: set[str] | None = None
+  if form:
+    accessions = await _filings_of(
+      repository,
+      entity_filter,
+      entity_where,
+      entity_parameters,
+      form=form,
+      fiscal_year=fiscal_year,
+      fiscal_period=fiscal_period,
+    )
+    if not accessions:
+      return []
+  else:
+    if fiscal_year is not None:
+      label_where.append("f.fiscal_year = $fiscal_year")
+      parameters["fiscal_year"] = fiscal_year
+    if fiscal_period:
+      label = "f.fiscal_period = $fiscal_period"
+      if fiscal_period == "Q4":
+        # The balance sheet a year ends on is labelled the year's, never Q4's.
+        label = f"({label} OR (f.fiscal_period = 'FY' AND p.period_type = 'instant'))"
+      label_where.append(label)
+      parameters["fiscal_period"] = fiscal_period
+
+  query = _fact_query(
+    match_parts,
+    carried,
+    fact_where,
+    [
+      *element_where,
+      # A corrected series is another reading of the same rows.
+      "fs.factset_type = 'standardized'",
+      # After the MATCH like the rest: the label is on every fact in the graph.
+      *label_where,
+      *_period_predicates(periods, period_type, parameters),
+    ],
+    defer=entity_filter is not None,
+    extra_columns=",\n        fs.provenance as provenance",
+  )
+  rows = await repository.execute_query(query, parameters) or []
+  if len(rows) >= ENGINE_ROW_CAP:
+    raise FactGridTooBroadError
+
+  kept = []
+  for row in rows:
+    said = _provenance(row.pop("provenance", None))
+    if accessions is not None and said.get("filing") not in accessions:
+      continue
+    row["reading_rank"] = (
+      _STATEMENT_RANK.get(str(said.get("statement")), 0),
+      1 if said.get("scope") == "entity" else 0,
+    )
+    kept.append(row)
+  return kept
+
+
+def fiscal_year_note(
+  graph_id: str,
+  elements: list[str] | None,
+  *,
+  form: str | None,
+  fiscal_year: int | None,
+) -> str | None:
+  """What ``fiscal_year`` meant for the standardized rows, where it can differ
+  from the year the filing gives itself."""
+  if (
+    fiscal_year is None
+    or form
+    or not is_shared_repository_or_subgraph(graph_id)
+    or not any(e.startswith(_STANDARDIZED_PREFIX) for e in elements or [])
+  ):
+    return None
+  return (
+    f"For rs-gaap elements, fiscal_year {fiscal_year} is the fiscal year that "
+    f"ends in calendar {fiscal_year}. A filer whose year ends early in the "
+    "calendar year may call it the year before, and a filed element is matched "
+    "by the filer's own name for it, so the two can be a year apart: compare "
+    "period_end. With form, both use the filer's own name."
+  )
+
+
+def elements_not_found(
+  elements: list[str] | None, facts: list[dict[str, Any]], *, truncated: bool
+) -> list[str]:
+  """The elements asked for that no returned fact is on. A truncated result
+  cannot say: the facts it dropped may have been on them."""
+  if truncated:
+    return []
+  found = {fact.get("element_id") for fact in facts}
+  return [element for element in dict.fromkeys(elements or []) if element not in found]
 
 
 async def query_fact_grid(
@@ -373,6 +628,8 @@ async def query_fact_grid(
   ``entity`` accepts a ticker / CIK / name while ``entities`` takes tickers,
   and ``period_type`` is ``annual`` / ``quarterly`` / ``instant``. ``limit``
   applies after dedup + sort, so truncation keeps the most recent periods.
+  On a shared repository ``rs-gaap`` elements are the standardized rows and
+  are read by :func:`_standardized_rows`, beside any filed elements.
 
   Returns ``(facts, truncated)``. Each fact carries ``element_id``,
   ``element_name``, ``period_end``, ``value``, ``unit``, ``entity_ticker``
@@ -396,25 +653,24 @@ async def query_fact_grid(
   entity_filter, entity_where = _build_entity_match(
     _with_group_totals(entity_list, labels or {}), parameters, tenant=tenant
   )
-  element_pattern, element_where = _build_element_match(
-    elements, canonical_concepts, parameters, inline=entity_filter is None
+  entity_parameters = dict(parameters)
+  standardized = (
+    [e for e in elements or [] if e.startswith(_STANDARDIZED_PREFIX)]
+    if is_shared_repository_or_subgraph(graph_id)
+    else []
   )
-
-  if entity_filter:
-    lead = f"{entity_filter}<-[:FACT_HAS_ENTITY]-(f:Fact)-[:FACT_HAS_ELEMENT]->{element_pattern}"
-  else:
-    lead = f"{element_pattern}<-[:FACT_HAS_ELEMENT]-(f:Fact)-[:FACT_HAS_ENTITY]->(ent:Entity)"
-
-  match_parts = [
-    lead,
-    "(f)-[:FACT_HAS_PERIOD]->(p:Period)",
-    "(f)-[:FACT_HAS_UNIT]->(u:Unit)",
-  ]
-  carried = ["el", "p", "f", "u", "ent"]
+  filed = [e for e in elements or [] if e not in standardized]
+  element_pattern, element_where = _build_element_match(
+    filed, canonical_concepts, parameters, inline=entity_filter is None
+  )
+  match_parts, carried = _fact_match(entity_filter, element_pattern)
 
   fact_where = ["f.has_dimensions = false", *entity_where]
   # Predicates on the nodes around the fact: its element, period and report.
-  dimension_where = [*element_where]
+  dimension_where = [
+    *element_where,
+    *_period_predicates(periods, period_type, parameters),
+  ]
 
   if ledger:
     fact_where.append(_NOT_A_SCHEDULE_FACT)
@@ -425,17 +681,6 @@ async def query_fact_grid(
       if outside:
         fact_where.append("NOT ent.identifier IN $outside_entities")
         parameters["outside_entities"] = outside
-
-  if periods:
-    dimension_where.append("p.end_date IN $periods")
-    parameters["periods"] = periods
-
-  if period_type == "instant":
-    dimension_where.append("p.period_type = 'instant'")
-  elif period_type == "annual":
-    dimension_where.append("p.duration_type = 'annual'")
-  elif period_type == "quarterly":
-    dimension_where.append("p.duration_type = 'quarterly'")
 
   if form or fiscal_year is not None or fiscal_period:
     match_parts.append("(r:Report)-[:REPORT_HAS_FACT]->(f)")
@@ -450,50 +695,39 @@ async def query_fact_grid(
       dimension_where.append("r.fiscal_period_focus = $fiscal_period")
       parameters["fiscal_period"] = fiscal_period
 
-  # No DISTINCT / ORDER BY / LIMIT: dedup and sort run in Python (see module
-  # docstring). Every materialized Fact has a FACT_HAS_ENTITY edge, report-owned
-  # or not, so the entity join drops nothing. period_start is projected because
-  # the dedup key needs it.
-  return_clause = (
-    "\n      RETURN\n"
-    "        el.qname as element_id,\n"
-    "        el.name as element_name,\n"
-    "        p.start_date as period_start,\n"
-    "        p.end_date as period_end,\n"
-    "        p.duration_type as duration_type,\n"
-    "        p.period_type as period_type,\n"
-    "        f.numeric_value as value,\n"
-    "        f.value as raw_value,\n"
-    "        f.decimals as decimals,\n"
-    "        u.value as unit,\n"
-    "        ent.ticker as entity_ticker,\n"
-    "        ent.name as entity_name,\n"
-    "        ent.identifier as entity_identifier,\n"
-    "        f.identifier as fact_id\n      "
-  )
-
-  # The planner orders joins by its own estimates, not by the order written: a
-  # filtered Element, Period or Report inside the MATCH can be joined by
-  # scanning its edges backwards across every filer. With an entity filter
-  # those predicates wait until after the MATCH, so each edge extends from
-  # that entity's facts.
-  query = "MATCH " + ", ".join(match_parts)
-  if entity_filter and dimension_where:
-    query += "\nWHERE " + "\n  AND ".join(fact_where)
-    query += f"\nWITH {', '.join(carried)}"
-    query += "\nWHERE " + "\n  AND ".join(dimension_where)
-  else:
-    query += "\nWHERE " + "\n  AND ".join([*fact_where, *dimension_where])
-  query += return_clause
-
   # "read" routes shared repos (SEC) to the replicas; tenant graphs ignore it.
   repository = await get_universal_repository(graph_id, operation_type="read")
-  results = await repository.execute_query(query, parameters)
+  results: list[dict[str, Any]] = []
+  if filed or canonical_concepts or not standardized:
+    query = _fact_query(
+      match_parts,
+      carried,
+      fact_where,
+      dimension_where,
+      defer=entity_filter is not None,
+    )
+    results = await repository.execute_query(query, parameters) or []
+    if len(results) >= ENGINE_ROW_CAP:
+      raise FactGridTooBroadError
+  if standardized:
+    results = [
+      *results,
+      *await _standardized_rows(
+        repository,
+        standardized,
+        entity_filter,
+        entity_where,
+        entity_parameters,
+        periods=periods,
+        period_type=period_type,
+        form=form,
+        fiscal_year=fiscal_year,
+        fiscal_period=fiscal_period,
+      ),
+    ]
 
   if not results:
     return [], False
-  if len(results) >= ENGINE_ROW_CAP:
-    raise FactGridTooBroadError
   if labels is None:
     labels = await run_off_loop(_group_labels, graph_id) if ledger else {}
   for row in results:
@@ -519,6 +753,7 @@ async def query_fact_grid(
       logger.warning(f"No ledger schema for {graph_id}; report standing skipped")
   deduped = _deduplicate_fact_rows(results, standing)
   for row in deduped:
+    row.pop("reading_rank", None)
     entry = (standing or {}).get(row.pop("fact_id", None))
     if entry is not None and entry.stamped_at:
       row["presentation"] = "as_closed"

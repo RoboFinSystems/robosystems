@@ -62,6 +62,21 @@ class TestBuildFactGridTool:
     assert result["dimension_count"] == 2
     assert result["data"] == facts
     assert result["truncated"] is False
+    assert "elements_not_found" not in result
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
+  async def test_an_element_with_no_facts_is_named(self, mock_graph_client):
+    tool = BuildFactGridTool(mock_graph_client)
+    with patch(
+      "robosystems.middleware.mcp.tools.fact_grid_tool.query_fact_grid",
+      new_callable=AsyncMock,
+      return_value=([], False),
+    ):
+      result = await tool.execute(
+        {"elements": ["us-gaap:Assets"], "periods": ["2023-12-31"]}
+      )
+    assert result["elements_not_found"] == ["us-gaap:Assets"]
 
   @pytest.mark.asyncio
   @pytest.mark.unit

@@ -189,6 +189,10 @@ Other optional fields scope the query further: `entity`, `entities[]`, `form`, `
 
 `canonical_concepts`, `form`, `fiscal_year` and `fiscal_period` are written by the shared-repository pipeline, so they exist on the SEC repository only. A ledger's graph has no canonical concepts, forms or fiscal periods, and a tenant query that uses any of them returns `400` naming the field, rather than an empty grid that reads as "no data". On a ledger's graph, select by `elements` with `periods` or `period_type`.
 
+On SEC, `rs-gaap` elements are the standardized rows: one element per concept, whichever tag each filer used. Not every filer has them. With `form`, a standardized value is matched by the filing it was read from. Without it, `fiscal_year` is the calendar year the fiscal year ends in, so read `period_end` for a filer whose year ends in January or February. Where the income statement and the cash flow statement put different values on one row, as net income before and after noncontrolling interests, the income statement's is returned.
+
+`metadata.elements_not_found` lists the requested elements that no returned fact is on.
+
 ## Worked Example: build-fact-grid
 
 A balance-sheet rollup against a tenant graph, scoped to three concepts at one instant:
