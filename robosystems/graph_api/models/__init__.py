@@ -22,6 +22,7 @@ from .database import (
   RestoreResponse,
   SchemaInstallRequest,
   SchemaInstallResponse,
+  StagingRestoreRequest,
 )
 from .fork import (
   ForkFromParentRequest,
@@ -61,6 +62,7 @@ __all__ = [
   "RestoreResponse",
   "SchemaInstallRequest",
   "SchemaInstallResponse",
+  "StagingRestoreRequest",
   "TableCreateRequest",
   "TableCreateResponse",
   # Table models

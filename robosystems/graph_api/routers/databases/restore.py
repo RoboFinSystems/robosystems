@@ -1,4 +1,5 @@
-"""Restore LadybugDB databases from S3 backups.
+"""Restore LadybugDB databases from S3 backups, and replace a DuckDB staging
+database with one built off the instance.
 
 Restores run as background tasks; progress is monitored through the generic
 ``GET /tasks/{task_id}/monitor`` SSE endpoint in
@@ -14,6 +15,7 @@ from fastapi import (
   BackgroundTasks,
   Depends,
   Form,
+  Header,
   HTTPException,
   Path,
   Response,
@@ -24,7 +26,14 @@ from robosystems.config.storage.graph import graph_db_filename
 from robosystems.graph_api.core.ladybug import get_ladybug_service
 from robosystems.graph_api.core.task_manager import restore_task_manager
 from robosystems.graph_api.core.utils import validate_database_name
-from robosystems.graph_api.models.database import RestoreResponse
+from robosystems.graph_api.models.database import (
+  RestoreResponse,
+  StagingRestoreRequest,
+)
+from robosystems.graph_api.routers.databases.lock_guard import (
+  HeldLock,
+  take_materialization_lock,
+)
 from robosystems.logger import logger
 from robosystems.operations.graph.engine.backup_manager import (
   BackupFormat,
@@ -227,6 +236,130 @@ async def restore_database(
     database=graph_id,
     monitor_url=f"/tasks/{task_id}/monitor",
     system_backup_created=create_system_backup and database_exists,
+  )
+
+
+async def perform_staging_restore(
+  task_id: str,
+  graph_id: str,
+  s3_source: dict[str, str],
+  required_tables: list[str],
+  held: HeldLock,
+  duckdb_pool,
+) -> None:
+  """Run the staging restore in the background, under the request's lock.
+
+  The lock is released here only when the request acquired it; a caller that
+  passed its own token keeps it for the materialization that follows.
+  """
+  from robosystems.graph_api.core.staging_restore import StagingRestoreService
+
+  try:
+    service = StagingRestoreService(
+      duckdb_pool=duckdb_pool, task_manager=restore_task_manager
+    )
+    result = await service.execute_restore(
+      task_id=task_id,
+      graph_id=graph_id,
+      s3_source=s3_source,
+      required_tables=required_tables,
+      lock=held.lock,
+    )
+    await restore_task_manager.complete_task(task_id, result=result)
+  except Exception as e:
+    logger.error(f"[Task {task_id}] Staging restore failed: {e!s}")
+    await restore_task_manager.fail_task(task_id, str(e))
+  finally:
+    await held.done()
+
+
+@router.post("/{graph_id}/staging-restore", response_model=RestoreResponse)
+async def restore_staging_database(
+  request: StagingRestoreRequest,
+  background_tasks: BackgroundTasks,
+  graph_id: str = Path(..., description="Graph database identifier"),
+  x_materialization_lock_token: str | None = Header(
+    default=None,
+    description="Lock token from the materialization caller. "
+    "If provided, it must be the current holder's token and the caller keeps "
+    "the lock. If not provided, the restore acquires its own lock and "
+    "releases it when it ends.",
+  ),
+  ladybug_service=Depends(get_ladybug_service),
+) -> RestoreResponse:
+  """
+  Replace a graph's DuckDB staging database with a file from S3.
+
+  The staging database is built off the instance and published to S3. This
+  fetches it beside the file in place, checks that DuckDB reads it and that it
+  holds ``required_tables``, then switches it in with one rename. Any failure
+  before the switch leaves the file in place untouched.
+
+  Runs as a background task under the graph's materialization lock, so a
+  build cannot read the staging database while it is switched: 409 when
+  another run holds the lock, 503 when the lock service is unreachable.
+  """
+  if ladybug_service.read_only:
+    raise HTTPException(
+      status_code=http_status.HTTP_403_FORBIDDEN,
+      detail="Restore operations not allowed on read-only nodes",
+    )
+
+  from robosystems.graph_api.core.duckdb import get_duckdb_pool
+  from robosystems.utils.path_validation import get_duckdb_staging_path
+
+  duckdb_pool = get_duckdb_pool()
+  # Validates graph_id: the path must stay inside the staging directory.
+  get_duckdb_staging_path(graph_id, base_path=str(duckdb_pool.base_path))
+
+  if not request.s3_source.key.endswith(".duckdb"):
+    raise HTTPException(
+      status_code=http_status.HTTP_400_BAD_REQUEST,
+      detail="s3_source.key must name a .duckdb file",
+    )
+
+  held = await take_materialization_lock(
+    graph_id,
+    x_materialization_lock_token,
+    conflict_detail="A materialization is in progress for this graph; its "
+    "staging database cannot be replaced while a build may be reading it.",
+  )
+
+  try:
+    task_id = await restore_task_manager.create_task(
+      task_type="staging_restore",
+      metadata={
+        "database": graph_id,
+        "s3_bucket": request.s3_source.bucket,
+        "s3_key": request.s3_source.key,
+      },
+    )
+  except Exception:
+    await held.done()
+    raise
+
+  background_tasks.add_task(
+    perform_staging_restore,
+    task_id=task_id,
+    graph_id=graph_id,
+    s3_source={"bucket": request.s3_source.bucket, "key": request.s3_source.key},
+    required_tables=request.required_tables,
+    held=held,
+    duckdb_pool=duckdb_pool,
+  )
+
+  logger.info(
+    f"Staging restore initiated for {graph_id} with task ID: {task_id} "
+    f"(s3://{request.s3_source.bucket}/{request.s3_source.key})"
+  )
+
+  return RestoreResponse(
+    task_id=task_id,
+    status="initiated",
+    message=f"Staging restore task started for database {graph_id}",
+    database=graph_id,
+    monitor_url=f"/tasks/{task_id}/monitor",
+    system_backup_created=False,
   )
 
 
