@@ -117,14 +117,17 @@ class LocalStagingClient:
         timeout_seconds=timeout,
         **{name: value for name, value in fields.items() if value is not None},
       )
-      try:
-        result = await asyncio.wait_for(
-          asyncio.to_thread(getattr(self.tables, method), request), timeout=timeout
-        )
-      except TimeoutError:
-        # The worker thread outlives wait_for; stop its query.
+      work = asyncio.create_task(
+        asyncio.to_thread(getattr(self.tables, method), request)
+      )
+      done, _ = await asyncio.wait({work}, timeout=timeout)
+      if not done:
+        # Stop the query, then wait for its thread to let go of the table:
+        # the caller's next step may drop or recreate it.
         self.pool.interrupt_connections(graph_id)
+        await asyncio.wait({work}, timeout=60)
         raise TimeoutError(f"{method} on {table_name} timed out after {timeout}s")
+      result = work.result()
     except Exception as e:
       error = str(getattr(e, "detail", None) or e)
       if "No files found" not in error:
@@ -209,6 +212,8 @@ class LocalStagingClient:
     """
     from robosystems.graph_api.core.memory_manager import ensure_duckdb_memory_boosted
 
+    if target != "duckdb":
+      logger.warning(f"Local staging boosts DuckDB only; asked for {target}")
     boosted = ensure_duckdb_memory_boosted(graph_id)
     return {"graph_id": graph_id, "duckdb_boosted": bool(boosted)}
 

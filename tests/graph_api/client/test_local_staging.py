@@ -173,3 +173,31 @@ async def test_a_source_that_is_not_on_s3_is_refused(tmp_path, monkeypatch):
 
   assert result["status"] == "failed" and "s3://" in result["error"]
   client.pool.close_all_connections()
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_load_that_runs_past_its_time_is_stopped_and_reported(
+  local, monkeypatch
+):
+  import threading
+
+  stopped = threading.Event()
+  interrupted: list[str] = []
+
+  def slow(request):
+    stopped.wait(5)
+    raise RuntimeError("interrupted")
+
+  def interrupt(graph_id):
+    interrupted.append(graph_id)
+    stopped.set()
+    return 1
+
+  monkeypatch.setattr(local.tables, "create_table", slow)
+  monkeypatch.setattr(local.pool, "interrupt_connections", interrupt)
+
+  result = await local.create_table("sec", "Entity", "s3://b/x/*.parquet", timeout=0)
+
+  assert result["status"] == "failed" and "timed out" in result["error"]
+  assert interrupted == ["sec"] and stopped.is_set()
