@@ -329,17 +329,19 @@ Resources:
                   - !Sub "${UserDataBucketArn}/*"
               - Effect: Allow
                 Action:
-                  - ec2:CreateSnapshot
-                  - ec2:CreateTags
-                  - ec2:DescribeSnapshots
                   - ec2:DescribeVolumes
                   - ec2:DescribeVolumeStatus
                   - ec2:DescribeInstances
                   - ec2:DescribeTags
-                  - ec2:AttachVolume
-                  - ec2:DetachVolume
-                  - ec2:ModifyVolume
                 Resource: "*"
+              # Userdata tags the root and data volumes at boot. The volume
+              # manager does everything else to a volume.
+              - Effect: Allow
+                Action: ec2:CreateTags
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*"
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Environment: !Ref Environment
               - Effect: Allow
                 Action:
                   - cloudformation:DescribeStacks

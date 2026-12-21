@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CFN_DIR = REPO_ROOT / "cloudformation"
@@ -430,3 +431,64 @@ class TestDeployRoleTrustNamesItsWorkflows:
       and "configure-aws-credentials" not in w.read_text()
     ]
     assert admitted_without_need == []
+
+
+def _statements(node) -> list[dict]:
+  """Every IAM policy statement in a parsed template."""
+  if isinstance(node, list):
+    return [s for item in node for s in _statements(item)]
+  if not isinstance(node, dict):
+    return []
+  own = [node] if "Effect" in node and "Action" in node else []
+  return own + [s for value in node.values() for s in _statements(value)]
+
+
+class _TemplateLoader(yaml.SafeLoader):
+  """YAML with CloudFormation's short tags read as their plain values."""
+
+
+def _plain(loader: yaml.SafeLoader, _suffix: str, node: yaml.Node):
+  if isinstance(node, yaml.MappingNode):
+    return loader.construct_mapping(node, deep=True)
+  if isinstance(node, yaml.SequenceNode):
+    return loader.construct_sequence(node, deep=True)
+  return node.value
+
+
+_TemplateLoader.add_multi_constructor("!", _plain)
+
+
+def _template_statements(stem: str) -> list[dict]:
+  text = (CFN_DIR / f"{stem}.yaml").read_text()
+  # A SafeLoader subclass over our own templates.
+  return _statements(yaml.load(text, Loader=_TemplateLoader))  # noqa: S506
+
+
+def _actions(statement: dict) -> set[str]:
+  actions = statement["Action"]
+  return {actions} if isinstance(actions, str) else set(actions)
+
+
+@pytest.mark.unit
+class TestGraphFleetPermissions:
+  """Shell commands and volume changes stay within the graph fleet."""
+
+  @pytest.mark.parametrize("stem", ["graph-volumes", "graph-infra"])
+  def test_shell_commands_are_scoped(self, stem):
+    sends = [s for s in _template_statements(stem) if "ssm:SendCommand" in _actions(s)]
+    assert sends
+    for statement in sends:
+      resource = str(statement["Resource"])
+      assert "document/" in resource or (
+        "instance/*" in resource
+        and "ssm:resourceTag/Environment" in statement["Condition"]["StringEquals"]
+      )
+
+  def test_writers_only_tag_volumes(self):
+    changes = {
+      action
+      for s in _template_statements("graph-ladybug")
+      for action in _actions(s)
+      if action.startswith("ec2:") and not action.startswith("ec2:Describe")
+    }
+    assert changes == {"ec2:CreateTags"}

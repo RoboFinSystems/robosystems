@@ -21,7 +21,15 @@ from botocore.exceptions import ClientError
 # ---------------------------------------------------------------------------
 
 
-def _create_test_instance() -> str:
+WRITER_TAGS = {"Environment": "test", "LadybugRole": "writer"}
+DATA_VOLUME_TAGS = {"Environment": "test", "VolumeType": "GraphData"}
+
+
+def _tag_list(tags: dict[str, str]) -> list[dict[str, str]]:
+  return [{"Key": k, "Value": v} for k, v in tags.items()]
+
+
+def _create_test_instance(tags: dict[str, str] | None = None) -> str:
   """Spin up a moto EC2 instance and return its id (us-east-1c, m7g.large)."""
   ec2 = boto3.client("ec2", region_name="us-east-1")
   # moto auto-creates an AMI; just pass a known one.
@@ -33,11 +41,17 @@ def _create_test_instance() -> str:
     MaxCount=1,
     InstanceType="m7g.large",
     Placement={"AvailabilityZone": "us-east-1c"},
+    TagSpecifications=[
+      {
+        "ResourceType": "instance",
+        "Tags": _tag_list(WRITER_TAGS if tags is None else tags),
+      }
+    ],
   )
   return resp["Instances"][0]["InstanceId"]
 
 
-def _create_test_volume(size: int = 50) -> str:
+def _create_test_volume(size: int = 50, tags: dict[str, str] | None = None) -> str:
   ec2 = boto3.client("ec2", region_name="us-east-1")
   resp = ec2.create_volume(
     AvailabilityZone="us-east-1c",
@@ -46,6 +60,9 @@ def _create_test_volume(size: int = 50) -> str:
     Iops=3000,
     Throughput=125,
     Encrypted=True,
+    TagSpecifications=[
+      {"ResourceType": "volume", "Tags": _tag_list(tags or DATA_VOLUME_TAGS)}
+    ],
   )
   return resp["VolumeId"]
 
@@ -225,37 +242,16 @@ def test_attach_adopts_caller_databases_when_registry_empty(gvm):
   assert item["databases"] == ["sec"]
 
 
-def test_attach_signals_instance_with_preserved_databases(gvm):
-  """The SSM signal to the instance must include the preserved databases list.
-
-  Without this, the OS-side /tmp/databases.json gets the caller's [] on every
-  replacement — re-introducing the same orphaning bug at the OS level even
-  though the registry write now preserves the list correctly.
-  """
+def test_attach_returns_the_preserved_databases(gvm):
+  """Userdata registers the instance's database count from this response, so it
+  carries the volume's own list, not the caller's empty one."""
   instance_id = _create_test_instance()
   volume_id = _create_test_volume()
-  preserved = ["kgexistinggraph123"]
-  _seed_registry("test-volume-registry", volume_id, preserved)
+  _seed_registry("test-volume-registry", volume_id, ["kgexistinggraph123"])
 
-  with patch.object(gvm.ssm, "send_command") as mock_send:
-    result = gvm.attach_and_register_volume(volume_id, instance_id, [])
+  result = gvm.attach_and_register_volume(volume_id, instance_id, [])
 
-  assert mock_send.called, "ssm.send_command should be invoked to signal the instance"
-  call_kwargs = mock_send.call_args.kwargs
-  commands = call_kwargs["Parameters"]["commands"]
-  # commands[1] is the databases.json write
-  assert "kgexistinggraph123" in commands[1], (
-    "SSM signal must contain preserved databases, not the caller's empty list"
-  )
-  assert "[]" not in commands[1], (
-    "SSM signal must NOT contain the empty caller list when registry has data"
-  )
-
-  # Function return value must also reflect the preserved list (callers may
-  # parse it to register graphs).
-  assert result["databases"] == preserved, (
-    "Return value must use preserved databases list"
-  )
+  assert result["databases"] == ["kgexistinggraph123"]
 
 
 def test_attach_reroutes_graph_registry_using_preserved_databases(gvm):
@@ -1004,6 +1000,7 @@ def _create_test_volume_with_perf(iops: int, throughput: int) -> str:
     Iops=iops,
     Throughput=throughput,
     Encrypted=True,
+    TagSpecifications=[{"ResourceType": "volume", "Tags": _tag_list(DATA_VOLUME_TAGS)}],
   )
   return resp["VolumeId"]
 
@@ -1342,3 +1339,119 @@ def test_new_writer_volume_stays_at_baseline(gvm):
 
   assert result["statusCode"] == 200
   assert _volume_perf(result["volume_id"]) == (3000, 125)
+
+
+# ---------------------------------------------------------------------------
+# What an event may name
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+  "tags",
+  [
+    {"Environment": "test", "Service": "RoboSystems"},
+    {"Environment": "test", "LadybugRole": "replica"},
+    {"Environment": "other", "LadybugRole": "writer"},
+  ],
+)
+@pytest.mark.parametrize("action", ["instance_launch", "attach_volume"])
+def test_only_this_environments_writers_are_served(gvm, tags, action):
+  instance_id = _create_test_instance(tags)
+  volume_id = _create_test_volume()
+  _seed_registry("test-volume-registry", volume_id, ["kg1"])
+  event = {"action": action, "instance_id": instance_id, "node_type": "writer"}
+  if action == "attach_volume":
+    event["volume_id"] = volume_id
+
+  assert gvm.handler(event, None)["statusCode"] == 403
+
+  volume = boto3.client("ec2", region_name="us-east-1").describe_volumes(
+    VolumeIds=[volume_id]
+  )["Volumes"][0]
+  assert volume["Attachments"] == []
+  assert _registry_item(volume_id)["status"] == "available"
+
+
+@pytest.mark.parametrize(
+  "tags",
+  [
+    {"Environment": "test", "VolumeType": "RootVolume"},
+    {"Environment": "test"},
+    {"Environment": "other", "VolumeType": "LadybugData"},
+  ],
+)
+@pytest.mark.parametrize(
+  "action",
+  ["attach_volume", "detach_volume", "expand_volume", "register_volume"],
+)
+def test_only_this_environments_data_volumes_are_touched(gvm, tags, action):
+  volume_id = _create_test_volume(tags=tags)
+  event = {
+    "action": action,
+    "volume_id": volume_id,
+    "instance_id": _create_test_instance(),
+    "new_size": 100,
+  }
+
+  assert gvm.handler(event, None)["statusCode"] == 403
+
+  volume = boto3.client("ec2", region_name="us-east-1").describe_volumes(
+    VolumeIds=[volume_id]
+  )["Volumes"][0]
+  assert (volume["Attachments"], volume["Size"]) == ([], 50)
+  table = boto3.resource("dynamodb", region_name="us-east-1").Table(
+    "test-volume-registry"
+  )
+  assert "Item" not in table.get_item(Key={"volume_id": volume_id})
+
+
+@pytest.mark.parametrize("databases", [["kg1 x"], ["a'b"], [""], [1], "sec"])
+def test_malformed_database_ids_are_refused(gvm, databases):
+  event = {
+    "action": "instance_launch",
+    "instance_id": _create_test_instance(),
+    "node_type": "writer",
+    "databases": databases,
+  }
+  assert gvm.handler(event, None)["statusCode"] == 403
+
+
+@pytest.mark.parametrize("volume_type", ["GraphData", "LadybugData"])
+def test_a_writers_launch_and_termination_still_work(gvm, volume_type):
+  """The event userdata sends, then the one the termination hook sends."""
+  instance_id = _create_test_instance()
+  volume_id = _create_test_volume(
+    tags={"Environment": "test", "VolumeType": volume_type}
+  )
+  _seed_registry("test-volume-registry", volume_id, ["kg1", "kg1_dev"])
+
+  launched = gvm.handler(
+    {
+      "action": "instance_launch",
+      "instance_id": instance_id,
+      "node_type": "writer",
+      "tier": "ladybug-standard",
+      "availability_zone": "us-east-1c",
+      "databases": [],
+    },
+    None,
+  )
+  assert (launched["statusCode"], launched["volume_id"]) == (200, volume_id)
+
+  detach = {"action": "detach_volume", "volume_id": volume_id, "force": False}
+  with _moto_safe_detach_volume(gvm):
+    assert gvm.handler(detach, None)["statusCode"] == 200
+
+
+def test_a_volume_restored_from_a_snapshot_is_a_data_volume(gvm):
+  ec2 = boto3.client("ec2", region_name="us-east-1")
+  snapshot_id = ec2.create_snapshot(VolumeId=_create_test_volume())["SnapshotId"]
+  restored = gvm.handler(
+    {
+      "action": "restore_from_snapshot",
+      "snapshot_id": snapshot_id,
+      "availability_zone": "us-east-1c",
+    },
+    None,
+  )
+  assert gvm.refusal_reason({"volume_id": restored["volume_id"]}) is None

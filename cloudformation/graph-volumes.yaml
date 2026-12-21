@@ -172,12 +172,6 @@ Resources:
                 Resource: "*"
               - Effect: Allow
                 Action:
-                  - ssm:SendCommand
-                  - ssm:GetCommandInvocation
-                  - ssm:DescribeInstanceInformation
-                Resource: "*"
-              - Effect: Allow
-                Action:
                   - logs:CreateLogGroup
                   - logs:CreateLogStream
                   - logs:PutLogEvents
@@ -326,9 +320,19 @@ Resources:
                   - dynamodb:Scan
                   - dynamodb:DeleteItem
                 Resource: !Sub "arn:${AWS::Partition}:dynamodb:${AWS::Region}:${AWS::AccountId}:table/robosystems-graph-${Environment}-instance-registry"
+              # Shell commands reach this environment's graph writers only.
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript"
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/Environment: !Ref Environment
+                    ssm:resourceTag/LadybugRole: writer
               - Effect: Allow
                 Action:
-                  - ssm:SendCommand
                   - ssm:GetCommandInvocation
                   - ssm:DescribeInstanceInformation
                 Resource: "*"
@@ -965,9 +969,19 @@ Resources:
                   - ec2:DescribeInstances
                   - ec2:DescribeVolumes
                 Resource: "*"
+              # Shell commands reach this environment's graph writers only.
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript"
+              - Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub "arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*"
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/Environment: !Ref Environment
+                    ssm:resourceTag/LadybugRole: writer
               - Effect: Allow
                 Action:
-                  - ssm:SendCommand
                   - ssm:GetCommandInvocation
                 Resource: "*"
               # Sweep instance-registry entries for terminating instances so

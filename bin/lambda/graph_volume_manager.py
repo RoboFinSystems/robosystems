@@ -20,6 +20,7 @@ Dispatch is by `action` on the event; see `handler`.
 import json
 import logging
 import os
+import re
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -36,7 +37,6 @@ ec2 = boto3.client("ec2")
 dynamodb: Any = boto3.resource("dynamodb")
 sns = boto3.client("sns")
 cloudwatch = boto3.client("cloudwatch")
-ssm = boto3.client("ssm")
 
 # Environment variables
 ENVIRONMENT = os.environ["ENVIRONMENT"]
@@ -101,11 +101,57 @@ table = dynamodb.Table(TABLE_NAME)  # Volume registry
 graph_table = dynamodb.Table(GRAPH_REGISTRY_TABLE)  # Graph registry
 
 
+# VolumeType tag of a graph data volume: as this function creates it, then as the
+# writer's userdata retags it at boot.
+DATA_VOLUME_TYPES = {"GraphData", "LadybugData"}
+
+DATABASE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
+
+
+def _tags(resource: dict[str, Any]) -> dict[str, str]:
+  return {tag["Key"]: tag["Value"] for tag in resource.get("Tags", [])}
+
+
+def refusal_reason(event: dict[str, Any]) -> str | None:
+  """Why this event must not run, or None.
+
+  Every action works on this environment's graph writers and their data volumes;
+  an event naming anything else is refused before it reaches one.
+  """
+  databases = event.get("databases") or []
+  if not isinstance(databases, list) or not all(
+    isinstance(db, str) and DATABASE_ID.fullmatch(db) for db in databases
+  ):
+    return "databases must be a list of database ids"
+
+  if instance_id := event.get("instance_id"):
+    reservations = ec2.describe_instances(InstanceIds=[instance_id])["Reservations"]
+    tags = _tags(reservations[0]["Instances"][0]) if reservations else {}
+    if tags.get("Environment") != ENVIRONMENT or tags.get("LadybugRole") != "writer":
+      return f"Instance {instance_id} is not a {ENVIRONMENT} graph writer"
+
+  if volume_id := event.get("volume_id"):
+    volumes = ec2.describe_volumes(VolumeIds=[volume_id])["Volumes"]
+    tags = _tags(volumes[0]) if volumes else {}
+    if (
+      tags.get("Environment") != ENVIRONMENT
+      or tags.get("VolumeType") not in DATA_VOLUME_TYPES
+    ):
+      return f"Volume {volume_id} is not a {ENVIRONMENT} graph data volume"
+
+  return None
+
+
 def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
   """Dispatch on `event["action"]` to the matching volume operation."""
   action = event.get("action")
 
   try:
+    if reason := refusal_reason(event):
+      logger.error(f"Refused {action}: {reason}")
+      send_alert("Volume Manager Refused", f"Action: {action}\nReason: {reason}")
+      return {"statusCode": 403, "error": reason}
+
     if action == "instance_launch":
       return handle_instance_launch(event)
     elif action == "get_or_create_volume":
@@ -915,23 +961,6 @@ def attach_and_register_volume(
   graph_update_result = update_graph_registry_for_instance(instance_id, final_dbs)
   logger.info(f"Graph registry update result: {graph_update_result}")
 
-  # Signal the instance that the volume is ready. Use final_dbs (preserved
-  # list), not the caller-provided databases — otherwise the OS-side
-  # databases.json reintroduces the orphaning the registry write just avoided.
-  try:
-    ssm.send_command(
-      InstanceIds=[instance_id],
-      DocumentName="AWS-RunShellScript",
-      Parameters={
-        "commands": [
-          "echo 'VOLUME_READY' > /tmp/volume_status",
-          f"echo '{json.dumps(final_dbs)}' > /tmp/databases.json",
-        ]
-      },
-    )
-  except Exception as e:
-    logger.warning(f"Failed to signal instance: {e}")
-
   return {
     "statusCode": 200,
     "volume_id": volume_id,
@@ -1441,6 +1470,7 @@ def restore_from_snapshot(event: dict[str, Any]) -> dict[str, Any]:
         "Tags": [
           {"Key": "Name", "Value": f"restored-from-{snapshot_id}"},
           {"Key": "Environment", "Value": ENVIRONMENT},
+          {"Key": "VolumeType", "Value": "GraphData"},
           {"Key": "RestoredFrom", "Value": snapshot_id},
           {"Key": "Databases", "Value": json.dumps(databases)},
         ],
