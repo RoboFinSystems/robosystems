@@ -20,9 +20,11 @@ from robosystems.models.core import (
   OrgRole,
   OrgType,
   OrgUser,
+  User,
 )
 
 pytestmark = pytest.mark.asyncio
+
 
 DISPATCH = "robosystems.routers.orgs.invitations.deliver_email"
 
@@ -85,6 +87,24 @@ class TestCreateInvitation:
     assert email_config["org_name"] == org.name
     assert email_config["inviter_name"] == test_user.name
     assert email_config["token"]
+
+  async def test_unverified_owner_cannot_invite(self, async_client, test_db, test_user):
+    org = _make_org(test_db, test_user.id, OrgRole.OWNER)
+    async_client.mock_user.email_verified = False
+
+    with (
+      patch.object(env, "ORG_MEMBER_INVITATIONS_ENABLED", True),
+      patch.object(env, "EMAIL_VERIFICATION_ENABLED", True),
+      patch(DISPATCH) as mock_dispatch,
+    ):
+      response = await async_client.post(
+        f"/v1/orgs/{org.id}/invitations",
+        json={"email": "newuser@example.com"},
+      )
+
+    assert response.status_code == 403
+    assert "Verify your email" in response.json()["detail"]
+    mock_dispatch.assert_not_called()
 
   async def test_member_cannot_invite(self, async_client, test_db, test_user):
     org = _make_org(test_db, test_user.id, OrgRole.MEMBER)
@@ -251,6 +271,37 @@ class TestResendInvitation:
     assert invitation.token_hash != old_hash
     assert OrgInvitation.get_valid_by_token(old_token, test_db) is None
     assert mock_dispatch.call_count == 1
+
+  async def test_resend_replaces_a_departed_inviter(
+    self, async_client, test_db, test_user
+  ):
+    org = _make_org(test_db, test_user.id, OrgRole.OWNER)
+    former = User(
+      email=f"former-{uuid4().hex[:8]}@example.com", name="Former", password_hash="x"
+    )
+    test_db.add(former)
+    test_db.commit()
+    invitation, old_token = OrgInvitation.create_invitation(
+      org_id=org.id,
+      email="handover@example.com",
+      role=OrgRole.MEMBER,
+      invited_by=former.id,
+      session=test_db,
+    )
+    assert OrgInvitation.get_valid_by_token(old_token, test_db) is None
+
+    with (
+      patch.object(env, "ORG_MEMBER_INVITATIONS_ENABLED", True),
+      patch(DISPATCH) as mock_dispatch,
+    ):
+      response = await async_client.post(
+        f"/v1/orgs/{org.id}/invitations/{invitation.id}/resend"
+      )
+
+    assert response.status_code == 200
+    assert response.json()["invited_by_user_id"] == test_user.id
+    new_token = mock_dispatch.call_args.kwargs["token"]
+    assert OrgInvitation.get_valid_by_token(new_token, test_db) is not None
 
 
 class TestInvitationPreview:

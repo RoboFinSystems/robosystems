@@ -13,7 +13,7 @@ People work on graphs through an **organization**. You invite someone into the o
 2. Choose **Invite Member**, enter their email, and pick **Member** or **Admin**.
 3. They get an email with a link to create their account. It expires after seven days. Pending invitations are listed on the same page, where you can resend or revoke them.
 
-Owners and admins can invite. **Invitations are for people who don't have an account yet.** Each account belongs to one organization, so someone who already has an account, in your organization or another, can't be invited.
+Owners and admins can invite, once their own email address is verified. If the person who sent an invitation leaves or stops being an admin, its link stops working until another admin resends it. **Invitations are for people who don't have an account yet.** Each account belongs to one organization, so someone who already has an account, in your organization or another, can't be invited.
 
 An invitation gives no graph access by itself. Admins see every graph; a member sees only the graphs you add them to.
 
