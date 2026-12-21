@@ -1086,21 +1086,22 @@ class DuckDBStager:
             graph_id=self.graph_id,
             sql=(
               "SELECT column_name, data_type FROM information_schema.columns "
-              f"WHERE table_name = '{temp_name}' ORDER BY ordinal_position"
+              f"WHERE table_schema = 'main' AND table_name = '{temp_name}' "
+              "ORDER BY ordinal_position"
             ),
             timeout=30.0,
           )
+          for name, kind in described.get("rows", []):
+            if name not in columns:
+              await graph_client.execute_write(
+                graph_id=self.graph_id,
+                sql=f'ALTER TABLE "{accumulator_name}" ADD COLUMN "{name}" {kind}',
+                timeout=30.0,
+              )
+              columns.append(name)
         except Exception as e:
           await self._cleanup_temp_tables(graph_client, [accumulator_name, temp_name])
-          return False, None, f"{table_name} {year_val}-Q{q} schema probe failed: {e}"
-        for name, kind in described.get("rows", []):
-          if name not in columns:
-            await graph_client.execute_write(
-              graph_id=self.graph_id,
-              sql=f'ALTER TABLE "{accumulator_name}" ADD COLUMN "{name}" {kind}',
-              timeout=30.0,
-            )
-            columns.append(name)
+          return False, None, f"{table_name} {year_val}-Q{q} columns not taken: {e}"
 
         insert_sql = (
           f'INSERT INTO "{accumulator_name}" BY NAME '

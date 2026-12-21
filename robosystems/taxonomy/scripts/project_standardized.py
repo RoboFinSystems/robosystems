@@ -394,6 +394,16 @@ def project(
     [files["sources"]],
   )
   _series(con, quarters)
+  # Every fact says how its value was arrived at. One that does not was
+  # compiled with a way this does not know, and would pass for a filed fact.
+  unsaid = con.execute(
+    "SELECT fact_key FROM facts WHERE basis IS NULL ORDER BY fact_key LIMIT 3"
+  ).fetchall()
+  if unsaid:
+    raise ValueError(
+      "Facts with no basis, so nothing is written: "
+      + ", ".join(row[0] for row in unsaid)
+    )
   repeated = con.execute(
     "SELECT fact_key FROM facts GROUP BY fact_key HAVING count(*) > 1 LIMIT 3"
   ).fetchall()
@@ -531,10 +541,14 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
       INSERT INTO series_rows
       SELECT q.cik, q.style, q.statement, q.reading, q."row", q.period_start,
              q.period_end, q.value, q.how, q.filing, q.less_filing, q.from_start,
-             CASE WHEN q.quarter IS NULL OR q.quarter_inferred THEN NULL
+             -- A year and a period together or neither: a period with no
+             -- year to be in names nothing.
+             CASE WHEN q.quarter IS NULL OR q.quarter_inferred
+                    OR q.year_start IS NULL THEN NULL
                   ELSE {year} END,
              -- The balance sheet a year ends on is the year's.
-             CASE WHEN q.quarter IS NULL OR q.quarter_inferred THEN NULL
+             CASE WHEN q.quarter IS NULL OR q.quarter_inferred
+                    OR q.year_start IS NULL THEN NULL
                   WHEN q.period_start IS NULL AND q.quarter = 4 THEN 'FY'
                   ELSE 'Q' || q.quarter END
       FROM read_parquet(?) q
@@ -702,6 +716,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
            CASE WHEN q.how = 'difference' THEN NULL ELSE s.check_status END,
            q.fiscal_year, q.fiscal_period
     FROM series_facts q
+    -- One row a fact: a fact taken as stated has the one source, at 1.
     LEFT JOIN series_sources s ON s.fact_id = q.fact_id AND s.weight = 1.0
       AND q.how <> 'difference'
     """
