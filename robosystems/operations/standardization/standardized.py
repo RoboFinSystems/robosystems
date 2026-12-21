@@ -20,11 +20,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from robosystems.operations.standardization.layers import Fixes
-from robosystems.operations.standardization.overrides import adjusted
-from robosystems.operations.standardization.place import TOTAL, place
+from robosystems.operations.standardization.overrides import adjusted, judge
+from robosystems.operations.standardization.place import TOTAL, place, totals_above
 from robosystems.operations.standardization.rollup import DERIVED, STATED, rollup
 from robosystems.operations.standardization.styles import Style
-from robosystems.operations.standardization.types import READING, ReportLine
+from robosystems.operations.standardization.types import (
+  DERIVED as FROM_MEMBERS,
+)
+from robosystems.operations.standardization.types import (
+  READING,
+  ReportLine,
+)
+
+# An amount added for no reason but that the filer's own total needs it.
+TO_FOOT = "does not foot"
 
 STANDARDIZED = "standardized"
 CORRECTED = "corrected"
@@ -57,6 +66,12 @@ class RowValue:
   # For a total derived from the rows: each term with a value and the weight
   # it enters at. Empty for a row and for a total the filer states.
   terms: tuple[tuple[str, float], ...] = ()
+  # How many lines on the row, or beneath the total, a fix placed or changed.
+  fix_lines: int = 0
+  # What the lines on the row, or beneath the total, come to that were added
+  # only so that a total of the filer's foots. A check that holds over such
+  # an amount holds because the amount was sized to make it.
+  added_to_foot: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -105,7 +120,14 @@ def standardized(
       for fix in fixes.adjustments
       if reading == CORRECTED or READING.get(fix.type) == STANDARDIZED
     ]
-    found = _one(adjusted(lines, applied), style, fixes, reading)
+    read = adjusted(lines, applied)
+    with_fixes = fixes
+    if reading == STANDARDIZED and len(readings) > 1 and fixes.overrides:
+      # The mapping fixes were accepted together with the corrections. On
+      # their own they stay only where no total is the worse for them.
+      if not judge(read, style, fixes.overrides).harmless:
+        with_fixes = Fixes(adjustments=fixes.adjustments)
+    found = _one(read, style, with_fixes, reading)
     rows.extend(found[0])
     sources.extend(found[1])
   return rows, sources
@@ -118,6 +140,22 @@ def _one(
   placed = place(lines, style, overrides=fixes.overrides)
   rolled = rollup(lines, placed, style)
   status = {check.total: check.status for check in rolled.checks}
+  above = totals_above(style, statement)
+  fix_lines: dict[str, int] = {}
+  to_foot: dict[str, float] = {}
+  for line in lines:
+    placement = placed[line.name]
+    changed = placement.overridden or line.adjusted not in (None, FROM_MEMBERS)
+    if not changed:
+      continue
+    # The row or total the line is on, else the total the filer adds it into.
+    at = placement.row if placement.row else placement.under
+    if at is None:
+      continue
+    for row in (at, *above.get(at, {})):
+      fix_lines[row] = fix_lines.get(row, 0) + 1
+      if line.adjusted == TO_FOOT:
+        to_foot[row] = to_foot.get(row, 0.0) + abs(line.value)
   rows: list[RowValue] = []
   for row in style.rows.get(statement, ()):
     total = rolled.totals.get(row)
@@ -138,6 +176,8 @@ def _one(
           terms=tuple((term, weight) for term, weight, _ in total.summed_from)
           if total.how == DERIVED
           else (),
+          fix_lines=fix_lines.get(row, 0),
+          added_to_foot=to_foot.get(row, 0.0),
         )
       )
     elif row in rolled.values:
@@ -150,6 +190,8 @@ def _one(
           value=rolled.values[row],
           how=PLACED,
           parts=len(rolled.made_from.get(row, ())),
+          fix_lines=fix_lines.get(row, 0),
+          added_to_foot=to_foot.get(row, 0.0),
         )
       )
   weight_on = {

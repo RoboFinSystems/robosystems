@@ -20,7 +20,13 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from robosystems.operations.standardization.place import TOTAL, place
-from robosystems.operations.standardization.rollup import FAILS, NOT_STATED, rollup
+from robosystems.operations.standardization.rollup import (
+  FAILS,
+  HOLDS,
+  NOT_STATED,
+  RECLASSIFIED,
+  rollup,
+)
 from robosystems.operations.standardization.styles import Style
 from robosystems.operations.standardization.types import (
   DERIVED,
@@ -103,15 +109,24 @@ class Verdict:
   # that is checked and does not fail.
   dropped: tuple[str, ...]
   failing: tuple[str, ...]  # still failing
+  # Held before, and now differ from the filer's by a line moved out of them
+  # or into them: one total made to hold with a line taken from another.
+  loosened: tuple[str, ...] = ()
+
+  @property
+  def harmless(self) -> bool:
+    """No total the filer states is worse for the fixes."""
+    return not self.broken and not self.dropped and not self.loosened
 
   @property
   def accepted(self) -> bool:
     """Something was fixed and nothing was paid for it. A fix that stops a
-    total being checked (by reading the line as no total) has not fixed it.
-    Reading a line as another total is no such fix where that total is then
-    checked and holds: total liabilities filed under the element for
-    noncurrent liabilities."""
-    return bool(self.fixed) and not self.broken and not self.dropped
+    total being checked (by reading the line as no total) has not fixed it,
+    and neither has one that takes a line from a total that held. Reading a
+    line as another total is no such fix where that total is then checked
+    and holds: total liabilities filed under the element for noncurrent
+    liabilities."""
+    return bool(self.fixed) and self.harmless
 
   @property
   def clean(self) -> bool:
@@ -188,7 +203,44 @@ def judge(
       total for total in before if total not in after and total not in read_again
     ),
     failing=tuple(total for total, status in after.items() if status == FAILS),
+    loosened=tuple(
+      total
+      for total, status in after.items()
+      if status == RECLASSIFIED and before.get(total) == HOLDS
+    ),
   )
+
+
+def applies(
+  lines: Sequence[ReportLine],
+  style: Style,
+  overrides: Iterable[Override] = (),
+  adjustments: Iterable[Adjustment] = (),
+) -> bool:
+  """Whether the statement can take every one of the fixes: each names a
+  line it has (or, to add one, a parent it has and a name it does not), and a
+  row the style has. ``place`` and ``adjusted`` pass over a fix that does
+  not, which would leave part of a set applied without the rest."""
+  if not lines:
+    return False
+  names = {line.name for line in lines}
+  rows = style.rows.get(lines[0].statement, ())
+  for fix in overrides:
+    if fix.line not in names or (fix.move == "is" and fix.row not in rows):
+      return False
+  for fix in adjustments:
+    if fix.type in ADDS:
+      if fix.amount is None or fix.parent not in names or fix.line in names:
+        return False
+      names.add(fix.line)
+    elif fix.line not in names:
+      return False
+    elif fix.type == "restated":
+      if fix.amount is None or not fix.sources:
+        return False
+    elif fix.factor is None:
+      return False
+  return True
 
 
 def sound(
@@ -197,14 +249,22 @@ def sound(
   overrides: Iterable[Override] = (),
   adjustments: Iterable[Adjustment] = (),
 ) -> bool:
-  """Whether fixes that were accepted once can still be applied: read with
-  them, no total that holds without them fails, and none is read away. Fixes
-  are kept as files and the reader and the styles change under them, so a
-  build asks this each time and applies none of a statement's fixes where the
-  answer is no. (A fix the reader has since made needless would count its
-  amount twice.)"""
+  """Whether fixes that were accepted once still earn their place: the
+  statement can take every one of them, no total is worse for them, and they
+  still do what a fix is accepted for (a failing total holds, or a total
+  that had no value has one). Fixes are kept as files and the reader and the
+  styles change under them, so a build asks this each time and applies none
+  of a statement's fixes where the answer is no: a fix the reader has since
+  made needless, an added amount sized for a gap that has since narrowed, or
+  half of a set whose other half no longer has its line."""
+  if not applies(lines, style, overrides, adjustments):
+    return False
   verdict = judge(lines, style, overrides, adjustments)
-  return not verdict.broken and not verdict.dropped
+  if not verdict.harmless:
+    return False
+  return bool(verdict.fixed) or _valued(lines, style, overrides, adjustments) > _valued(
+    lines, style, (), ()
+  )
 
 
 def _valued(
@@ -251,7 +311,7 @@ def carried(
 
   def worth(some: list[Override], more: list[Adjustment]) -> bool:
     verdict = judge(lines, style, some, more)
-    if verdict.broken or verdict.dropped:
+    if not verdict.harmless:
       return False
     return bool(verdict.fixed) or _valued(lines, style, some, more) > as_read
 

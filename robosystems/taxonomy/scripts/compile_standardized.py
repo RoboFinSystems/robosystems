@@ -63,7 +63,7 @@ from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
 from robosystems.taxonomy.scripts.generate_filer_styles import Corpus
 
 STATEMENTS = ("income", "balance", "cashflow")
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 _TEXT, _NUMBER, _TEXTS = pa.string(), pa.float64(), pa.list_(pa.string())
@@ -114,6 +114,8 @@ TABLES: dict[str, pa.Schema] = {
       ("parts", pa.int32()),
       ("terms", _TEXTS),
       ("term_weights", pa.list_(pa.float64())),
+      ("fix_lines", pa.int32()),
+      ("added_to_foot", _NUMBER),
       ("unit", _TEXT),
       ("unit_id", _TEXT),
     ]
@@ -182,7 +184,13 @@ def main() -> None:
   args.out.mkdir(parents=True, exist_ok=True)
   style_for = {shape: name for name, shape in SHAPES.items()}
   styles = {name: read_style(name) for name in SHAPES}
+  if args.fixes and not args.fixes.is_dir():
+    parser.error(f"--fixes: {args.fixes} is not a folder")
   kept = {name: read_fixes(args.fixes, name) for name in SHAPES} if args.fixes else {}
+  if args.fixes and not any(kept.values()):
+    # A folder that holds no accepted fix is a wrong folder far more often
+    # than a corpus nobody has fixed, and the tables would not say which.
+    parser.error(f"--fixes: no accepted fix found under {args.fixes}")
   corpus = Corpus(args.corpus)
   about = {
     rep: (accession, report_date, ticker, cik)
@@ -251,6 +259,8 @@ def main() -> None:
         fixes = Fixes()
         set_aside.append(statement)
         counts["statements whose fixes were set aside"] += 1
+      elif fixes.overrides or fixes.adjustments:
+        counts["statements with fixes applied"] += 1
       starts = spans.get(statement, ())
       readings = [(starts[0] if starts else None, stated, fixes)]
       # The statement's other spans (a quarterly report's three months beside
