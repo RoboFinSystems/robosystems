@@ -10,11 +10,11 @@ process stage's own output is ``nodes/<Table>`` and ``relationships/<NAME>`` as
 Parquet, one file or a folder of part files, a relationship a row of ``from``
 and ``to`` identifiers. The pipeline's staging database is one DuckDB file, a
 table a node type and a table a relationship, already deduplicated: what a run
-inside the pipeline reads. Whichever it is, this reads only what the face statements
-need: each report's statement structures (every one the filing calls a
-statement; the reader decides from its title which is the income statement),
-their presentation and calculation arcs, the facts in them with their periods
-and single dimensions, and the labels of the elements on them.
+inside the pipeline reads. Whichever it is, this reads only what the face
+statements need: each report's statement structures (every one the filing
+calls a statement; the reader decides from its title which is the income
+statement), their presentation and calculation arcs, the facts in them with
+their periods and single dimensions, and the labels of the elements on them.
 
     uv run python -m robosystems.taxonomy.scripts.stage_filer_corpus \\
         data/downloads/huggingface/icebug-disk data/filer-corpus.duckdb \\
@@ -145,22 +145,66 @@ class _Staging:
   is written every day and published inside the system, so it is what a run
   in the pipeline reads."""
 
+  # Every table the stager reads but the units, which a file may lack.
+  REQUIRED = frozenset(
+    {
+      "Association",
+      "Dimension",
+      "Element",
+      "Entity",
+      "Fact",
+      "Label",
+      "Period",
+      "Report",
+      "Structure",
+      "ASSOCIATION_HAS_FROM_ELEMENT",
+      "ASSOCIATION_HAS_TO_ELEMENT",
+      "ELEMENT_HAS_LABEL",
+      "ENTITY_HAS_REPORT",
+      "FACT_HAS_DIMENSION",
+      "FACT_HAS_ELEMENT",
+      "FACT_HAS_PERIOD",
+      "FACT_SET_CONTAINS_FACT",
+      "REPORT_HAS_FACT_SET",
+      "STRUCTURE_HAS_ASSOCIATION",
+      "STRUCTURE_HAS_FACT_SET",
+    }
+  )
+
   def __init__(self, path: Path) -> None:
     self.path = path
     self.tables: set[str] = set()
 
   def prepare(self, con: duckdb.DuckDBPyConnection) -> None:
     at = str(self.path).replace("'", "''")
-    con.execute(f"ATTACH '{at}' AS graph (READ_ONLY)")
+    try:
+      con.execute(f"ATTACH '{at}' AS graph (READ_ONLY)")
+    except duckdb.Error as error:
+      raise FileNotFoundError(
+        f"{self.path} is not a staging database this DuckDB can read: {error}"
+      ) from error
     self.tables = {
       row[0]
       for row in con.execute(
         "SELECT table_name FROM information_schema.tables WHERE table_catalog = 'graph'"
       ).fetchall()
     }
+    missing = sorted(self.REQUIRED - self.tables)
+    if missing:
+      raise FileNotFoundError(f"{self.path} has no table {', '.join(missing)}")
+    # The joins take a node's identifier as its key, so a report or a filer
+    # held twice would count its facts twice.
+    for table in ("Report", "Entity"):
+      rows, distinct = con.execute(
+        f'SELECT count(*), count(DISTINCT identifier) FROM graph."{table}"'
+      ).fetchone() or (0, 0)
+      if rows != distinct:
+        raise ValueError(
+          f"{self.path} holds {rows - distinct} repeated {table} identifiers"
+        )
 
   def has(self, edge: str) -> bool:
-    return edge in self.tables
+    return edge in self.tables and (edge != "FACT_HAS_UNIT" or "Unit" in self.tables)
 
   def node(self, table: str, columns: str, where: str = "true") -> str:
     return (
