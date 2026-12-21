@@ -64,6 +64,14 @@ def _rows(path):
 
 
 KEY = "shared-repositories/databases/sec.duckdb"
+TRIAL_KEY = "shared-repositories/staging-builds/sec-fit1.duckdb"
+
+
+def _fake_destination(graph_id, trial=None):
+  key = (
+    f"shared-repositories/staging-builds/{graph_id}-{trial}.duckdb" if trial else KEY
+  )
+  return {"bucket": "b", "s3_key": key, "s3_uri": f"s3://b/{key}"}
 
 
 @pytest.mark.unit
@@ -151,12 +159,8 @@ def build(tmp_path, monkeypatch):
   FakeProcessor.calls = []
   s3 = FakeS3(tmp_path)
   monkeypatch.setattr(staging_build, "_s3_client", lambda: s3)
-  monkeypatch.setattr(
-    staging_build,
-    "_destination",
-    lambda graph_id: {"bucket": "b", "s3_key": KEY, "s3_uri": f"s3://b/{KEY}"},
-  )
-  released = AsyncMock(return_value={"message": "released"})
+  monkeypatch.setattr(staging_build, "_destination", _fake_destination)
+  released = AsyncMock(return_value={"message": "released", "duckdb_released": True})
   monkeypatch.setattr(
     "robosystems.graph_api.client.factory.release_graph_memory", released
   )
@@ -235,15 +239,13 @@ def restore(monkeypatch):
     "robosystems.graph_api.client.factory.get_graph_client_for_sec_ingestion",
     AsyncMock(return_value=client),
   )
-  monkeypatch.setattr(
-    staging_build,
-    "_destination",
-    lambda graph_id: {"bucket": "b", "s3_key": KEY, "s3_uri": f"s3://b/{KEY}"},
-  )
+  monkeypatch.setattr(staging_build, "_destination", _fake_destination)
 
-  def run(shared: bool):
+  def run(shared: bool, **config):
     monkeypatch.setattr(staging_build, "shares_the_staging_folder", lambda: shared)
-    return sec_staging_restored(build_asset_context(), SECStagingRestoreConfig())
+    return sec_staging_restored(
+      build_asset_context(), SECStagingRestoreConfig(**config)
+    )
 
   return SimpleNamespace(run=run, client=client)
 
@@ -282,3 +284,117 @@ def test_a_shared_folder_needs_no_restore(restore):
 
   assert result.metadata["status"] == "skipped"
   restore.client.restore_staging_with_sse.assert_not_awaited()
+
+
+@pytest.mark.unit
+def test_a_shared_file_the_graph_api_keeps_is_not_written(build):
+  build.staging.mkdir()
+  _database(build.staging / "sec.duckdb", 5)
+  build.released.return_value = {"duckdb_released": False, "message": "Release failed"}
+
+  with pytest.raises(Failure, match="did not release the staging file"):
+    build.run(shared=True)
+
+  assert FakeProcessor.calls == [] and _rows(build.staging / "sec.duckdb") == 5
+
+
+@pytest.mark.unit
+def test_a_trial_build_leaves_the_published_file_alone(build):
+  _database(build.s3._path(KEY), 5)
+
+  result = build.run(shared=False, trial="fit1")
+
+  assert _rows(build.s3._path(KEY)) == 5
+  assert _rows(build.s3._path(TRIAL_KEY)) == 7
+  assert result.metadata["s3_key"] == TRIAL_KEY and result.metadata["trial"] == "fit1"
+
+
+@pytest.mark.unit
+def test_the_memory_limit_in_force_before_the_build_is_put_back(build):
+  from robosystems.graph_api.core.duckdb.pool import (
+    get_duckdb_memory_override,
+    set_duckdb_memory_override,
+  )
+
+  _database(build.s3._path(KEY), 5)
+  set_duckdb_memory_override("3GB", "sec")
+  try:
+    build.run(shared=False, duckdb_memory_limit="48GB")
+    assert get_duckdb_memory_override("sec") == "3GB"
+  finally:
+    set_duckdb_memory_override(None, "sec")
+
+
+@pytest.mark.unit
+def test_a_build_reports_the_free_disk_it_saw(build):
+  _database(build.s3._path(KEY), 5)
+
+  result = build.run(shared=False)
+
+  assert set(result.metadata["free_disk_gb"]) == {
+    "start",
+    "after_fetch",
+    "after_staging",
+    "after_checkpoint",
+  }
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("limit", ["48G", "lots", "2TB"])
+def test_a_memory_limit_duckdb_sizing_cannot_read_is_refused(limit):
+  with pytest.raises(ValueError):
+    SECStagingBuildConfig(duckdb_memory_limit=limit)
+
+
+@pytest.mark.unit
+def test_memory_limits_are_read_in_megabytes():
+  assert staging_build._limit_mb("48GB") == 48 * 1024
+  assert staging_build._limit_mb("512MB") == 512
+  assert staging_build._limit_mb(None) is None
+
+
+@pytest.mark.unit
+def test_a_trial_restore_takes_the_trial_file(restore):
+  restore.run(shared=False, trial="fit1")
+
+  _, kwargs = restore.client.restore_staging_with_sse.await_args
+  assert kwargs["s3_source"] == {"bucket": "b", "key": TRIAL_KEY}
+
+
+@pytest.mark.unit
+def test_a_trial_sits_under_its_own_prefix(monkeypatch):
+  monkeypatch.setattr(
+    "robosystems.dagster.assets.shared_repositories.publish"
+    "._build_duckdb_s3_destination",
+    lambda graph_id: {"bucket": "b", "s3_key": KEY, "s3_uri": f"s3://b/{KEY}"},
+  )
+
+  assert staging_build._destination("sec")["s3_key"] == KEY
+  assert staging_build._destination("sec", "fit1") == {
+    "bucket": "b",
+    "s3_key": TRIAL_KEY,
+    "s3_uri": f"s3://b/{TRIAL_KEY}",
+  }
+
+
+@pytest.mark.unit
+def test_build_and_restore_queue_on_the_same_staging_file():
+  from pathlib import Path
+
+  import yaml
+
+  from robosystems.adapters.sec.pipeline.jobs import (
+    sec_staging_build_job,
+    sec_staging_restore_job,
+  )
+
+  assert sec_staging_build_job.tags["staging_db"] == "sec"
+  assert sec_staging_restore_job.tags["staging_db"] == "sec"
+  for name in ("dagster.yaml", "dagster_prod.yaml"):
+    config = yaml.safe_load((Path("dagster_home") / name).read_text())
+    limits = config["run_coordinator"]["config"]["tag_concurrency_limits"]
+    assert {
+      "key": "staging_db",
+      "limit": 1,
+      "value": {"applyLimitPerUniqueValue": True},
+    } in limits

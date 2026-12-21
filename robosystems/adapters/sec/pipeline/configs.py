@@ -135,6 +135,12 @@ class SECStagingBuildConfig(Config):
   processed quarter in ``start_year``..``end_year``, or the one ``year``.
   ``duckdb_memory_limit`` (such as ``48GB``) should sit well under the run
   task's memory; None leaves ``DUCKDB_MEMORY_LIMIT`` in force.
+
+  ``trial`` publishes under that name in a prefix of its own
+  (``shared-repositories/staging-builds/``) and leaves the published staging
+  file as it is: for timing a build, or handing one file to
+  ``SECStagingRestoreConfig.trial``. An incremental trial still starts from
+  the published file. A trial object is not cleaned up.
   """
 
   graph_id: str = "sec"
@@ -143,14 +149,22 @@ class SECStagingBuildConfig(Config):
   quarter: int | None = Field(default=None, ge=1, le=4)
   start_year: int | None = SEC_PRIMARY_START_YEAR
   end_year: int | None = None
-  duckdb_memory_limit: str | None = None
+  duckdb_memory_limit: str | None = Field(
+    default=None, pattern=r"^\d+(\.\d+)?\s?(MB|GB)$"
+  )
+  trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
 
 
 class SECStagingRestoreConfig(Config):
-  """Put the published staging database on the graph instance."""
+  """Put the published staging database on the graph instance.
+
+  ``trial`` restores the file a trial build published under that name
+  instead of the published staging file.
+  """
 
   graph_id: str = "sec"
   timeout_seconds: int = 3600
+  trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
 
 
 class SECMaterializeConfig(Config):

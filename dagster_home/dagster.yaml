@@ -83,6 +83,14 @@ run_coordinator:
         limit: 1
         value:
           applyLimitPerUniqueValue: true
+      # One run per staging database. sec_staging_build fetches the published
+      # staging file, stages into it and writes it back whole, so two builds at
+      # once would lose one run's rows without an error; sec_staging_restore
+      # carries the same tag, so the instance never takes a file mid-publish.
+      - key: "staging_db"
+        limit: 1
+        value:
+          applyLimitPerUniqueValue: true
       # Parity with dagster_prod.yaml: one EDGAR pull at a time.
       - key: "edgar"
         limit: 1

@@ -100,12 +100,28 @@ def publish_staging_file(
   }
 
 
-def _destination(graph_id: str) -> dict[str, str]:
+TRIAL_PREFIX = "shared-repositories/staging-builds/"
+
+
+def _destination(graph_id: str, trial: str | None = None) -> dict[str, str]:
+  """Where a graph's staging file is published, or a trial build of it.
+
+  A trial sits under a prefix of its own, away from the files the instance
+  and the replicas read.
+  """
   from robosystems.dagster.assets.shared_repositories.publish import (
     _build_duckdb_s3_destination,
   )
 
-  return _build_duckdb_s3_destination(graph_id)
+  destination = _build_duckdb_s3_destination(graph_id)
+  if trial:
+    key = f"{TRIAL_PREFIX}{graph_id}-{trial}.duckdb"
+    destination = {
+      "bucket": destination["bucket"],
+      "s3_key": key,
+      "s3_uri": f"s3://{destination['bucket']}/{key}",
+    }
+  return destination
 
 
 def _s3_client() -> Any:
@@ -114,17 +130,24 @@ def _s3_client() -> Any:
   return boto3.client("s3", region_name=env.AWS_REGION)
 
 
-def _limit_mb(limit: str) -> int | None:
-  """A DuckDB memory limit such as ``48GB`` in megabytes, for chunk sizing."""
-  text = limit.strip().upper()
-  try:
-    if text.endswith("GB"):
-      return int(float(text[:-2]) * 1024)
-    if text.endswith("MB"):
-      return int(float(text[:-2]))
-  except ValueError:
+def _limit_mb(limit: str | None) -> int | None:
+  """A DuckDB memory limit such as ``48GB`` in megabytes, for chunk sizing.
+
+  The config accepts ``MB`` and ``GB`` only, so nothing else reaches here.
+  """
+  if not limit:
     return None
-  return None
+  text = limit.strip()
+  size = float(text[:-2])
+  return int(size * 1024) if text.endswith("GB") else int(size)
+
+
+def _free_gb(path: Path) -> float:
+  import shutil
+
+  folder = path.parent
+  folder.mkdir(parents=True, exist_ok=True)
+  return round(shutil.disk_usage(folder).free / (1024**3), 1)
 
 
 @asset(
@@ -162,32 +185,59 @@ def sec_staging_built(
     f"(mode={config.mode}, {'in place' if in_place else 'fetch and publish'})"
   )
 
-  if config.duckdb_memory_limit:
-    set_duckdb_memory_override(config.duckdb_memory_limit, graph_id)
-  memory_mb = _limit_mb(config.duckdb_memory_limit or "")
+  if not config.duckdb_memory_limit and not in_place:
+    context.log.warning(
+      "No duckdb_memory_limit given: DuckDB runs at DUCKDB_MEMORY_LIMIT "
+      f"({env.DUCKDB_MEMORY_LIMIT}), whatever this task's memory is"
+    )
+  memory_mb = _limit_mb(config.duckdb_memory_limit)
+  free_gb = {"start": _free_gb(path)}
+  context.log.info(f"Free disk at start: {free_gb['start']} GB")
 
   destination: dict[str, str] = {}
   s3: Any = None
   if in_place:
-    # One writing process a file: the Graph API lets go of it first.
+    # One writing process a file: the Graph API lets go of it first. Its
+    # release call never raises, so the answer is read.
     from robosystems.graph_api.client.factory import release_graph_memory
 
     released = asyncio.run(release_graph_memory(graph_id, target="duckdb"))
+    if not released.get("duckdb_released"):
+      raise Failure(
+        description=(
+          "The Graph API did not release the staging file, so it cannot be "
+          f"written here: {released.get('message', 'no answer')}"
+        ),
+        metadata={"graph_id": graph_id, "mode": config.mode},
+      )
     context.log.info(f"Graph API released staging: {released.get('message', 'done')}")
   else:
-    destination = _destination(graph_id)
+    destination = _destination(graph_id, config.trial)
     s3 = _s3_client()
     if config.mode == "incremental":
-      size = fetch_staging_file(s3, destination["bucket"], destination["s3_key"], path)
+      # A trial too starts from the published file; only its result goes
+      # elsewhere.
+      source = _destination(graph_id)
+      size = fetch_staging_file(s3, source["bucket"], source["s3_key"], path)
       if size is None:
         raise Failure(
           description=(
-            f"No staging file is published at {destination['s3_uri']}; "
+            f"No staging file is published at {source['s3_uri']}; "
             "run a full build first"
           ),
           metadata={"graph_id": graph_id, "mode": config.mode},
         )
-      context.log.info(f"Fetched {destination['s3_uri']} ({size / (1024**3):.2f} GB)")
+      free_gb["after_fetch"] = _free_gb(path)
+      context.log.info(
+        f"Fetched {source['s3_uri']} ({size / (1024**3):.2f} GB); "
+        f"free disk {free_gb['after_fetch']} GB"
+      )
+
+  # Set before any connection opens: the override reaches only connections
+  # opened after it. What was in force is put back when the build ends.
+  previous_limit: str | None = None
+  if config.duckdb_memory_limit:
+    previous_limit = set_duckdb_memory_override(config.duckdb_memory_limit, graph_id)
 
   processor = XBRLDuckDBGraphProcessor(graph_id=graph_id, staging_client=local)
 
@@ -208,8 +258,10 @@ def sec_staging_built(
           quarter=config.quarter,
           progress_callback=context.log.info,
         )
+      free_gb["after_staging"] = _free_gb(path)
       if result.status == "success":
         await local.checkpoint(graph_id)
+        free_gb["after_checkpoint"] = _free_gb(path)
       return result
     finally:
       await local.close()
@@ -218,7 +270,8 @@ def sec_staging_built(
     result = asyncio.run(build())
   finally:
     if config.duckdb_memory_limit:
-      set_duckdb_memory_override(None, graph_id)
+      set_duckdb_memory_override(previous_limit, graph_id)
+    context.log.info(f"Free disk (GB): {free_gb}")
 
   if result.status != "success":
     raise Failure(
@@ -244,6 +297,8 @@ def sec_staging_built(
     "duckdb_path": str(path),
     "duration_ms": result.duration_ms,
     "published": not in_place,
+    "trial": config.trial or "",
+    "free_disk_gb": free_gb,
   }
   if not in_place:
     published = publish_staging_file(
@@ -287,7 +342,7 @@ def sec_staging_restored(
 
   from robosystems.graph_api.client.factory import get_graph_client_for_sec_ingestion
 
-  destination = _destination(graph_id)
+  destination = _destination(graph_id, config.trial)
   context.log.info(f"Restoring {graph_id} staging from {destination['s3_uri']}")
 
   async def restore() -> dict[str, Any]:

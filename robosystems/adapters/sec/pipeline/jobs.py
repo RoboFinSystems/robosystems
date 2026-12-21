@@ -232,6 +232,10 @@ sec_staging_build_job = define_asset_job(
   tags={
     "pipeline": "sec",
     "mode": "off-instance",
+    # One build a staging file at a time (tag_concurrency_limits): each run
+    # fetches the published file and writes it back whole, so two at once
+    # would lose one run's rows without an error.
+    "staging_db": "sec",
     "ecs/cpu": "8192",
     "ecs/memory": "61440",
     "ecs/ephemeral_storage": "200",
@@ -247,6 +251,8 @@ sec_staging_restore_job = define_asset_job(
   tags={
     "pipeline": "sec",
     "mode": "off-instance",
+    # Queued behind a build of the same file, never beside it.
+    "staging_db": "sec",
     "ecs/cpu": "512",
     "ecs/memory": "2048",
     "ecs/ephemeral_storage": "21",

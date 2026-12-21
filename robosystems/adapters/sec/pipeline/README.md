@@ -112,7 +112,12 @@ replace its staging file with the published one (the Graph API's staging
 restore). In development the orchestrator and the Graph API share the staging
 folder, so the file is built in place and neither S3 nor the restore is used.
 
-Neither is on the nightly path yet: no sensor requests them.
+Neither is on the nightly path yet: no sensor requests them. They are two
+jobs (`sec_staging_build_job`, then `sec_staging_restore_job`), and the run
+queue admits one at a time for a staging database (the `staging_db` tag). A
+`trial` name on either config sends the build to, or takes the restore from, a
+scratch object under `shared-repositories/staging-builds/`, leaving the
+published file alone.
 
 ```bash
 uv run dagster asset materialize -m robosystems.dagster --select sec_staging_built
@@ -382,8 +387,8 @@ All in `configs.py`:
 | `SECStageConfig` | `sec_duckdb_staged` | `reset_staging`, `year`, `start_year`/`end_year` |
 | `SECIncrementalStageConfig` | `sec_duckdb_incremental_staged` | `year`, `quarter` |
 | `SECHistoricalStageConfig` | historical staging | year range |
-| `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit` |
-| `SECStagingRestoreConfig` | `sec_staging_restored` | `timeout_seconds` |
+| `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit`, `trial` |
+| `SECStagingRestoreConfig` | `sec_staging_restored` | `timeout_seconds`, `trial` |
 | `SECMaterializeConfig` | `sec_graph_materialized` | `rebuild_graph`, `batch_materialization`, `materialization_batch_size` |
 | `SECArtifactConfig` | `sec_knowledge_artifacts` | artifact build options |
 | `SECNarrativeIndexConfig` | `sec_narratives_indexed` | `graph_id`, `part_size`, `form_types`, `force_reindex`, `skip_embeddings` |
