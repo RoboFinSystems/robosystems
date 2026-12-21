@@ -58,6 +58,20 @@ def test_stopping_waits_for_the_process_to_end(server):
     [sys.executable, "-c", "import time; time.sleep(60)"]
   )
   server._process = process
-  server.stop()
+  assert server.stop() is True
   assert process.poll() is not None
-  server.stop()  # and once stopped, again is nothing
+  assert server.stop() is True  # and once stopped, again is nothing
+
+
+def test_a_server_that_was_killed_or_had_died_did_not_stop_cleanly(server, monkeypatch):
+  monkeypatch.setattr(local_server, "STOP_TIMEOUT_SECONDS", 0.5)
+  deaf = "import signal, time; signal.signal(15, signal.SIG_IGN); print(1, flush=True); time.sleep(60)"
+  server._process = local_server.subprocess.Popen(
+    [sys.executable, "-c", deaf], stdout=local_server.subprocess.PIPE
+  )
+  server._process.stdout.readline()  # it is ignoring the signal by now
+  assert server.stop() is False
+
+  server._process = local_server.subprocess.Popen([sys.executable, "-c", "exit(9)"])
+  server._process.wait()
+  assert server.stop() is False

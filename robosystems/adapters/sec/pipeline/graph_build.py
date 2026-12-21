@@ -29,6 +29,8 @@ from .staging_build import (
 )
 
 GRAPH_TRIAL_PREFIX = "shared-repositories/graph-builds/"
+# To fold a log in and count rows, once the server and its pool are gone.
+COUNTING_BUFFER_POOL = 4 * 1024**3
 
 
 def _graph_destination(graph_id: str, trial: str | None = None) -> dict[str, str]:
@@ -75,7 +77,7 @@ def close_and_count(path: Path) -> dict[str, int]:
   """
   import ladybug as lbug
 
-  db = lbug.Database(str(path), buffer_pool_size=4 * 1024**3)
+  db = lbug.Database(str(path), buffer_pool_size=COUNTING_BUFFER_POOL)
   con = lbug.Connection(db)
   try:
     con.execute("CHECKPOINT")
@@ -118,6 +120,8 @@ def _refuse(context: AssetExecutionContext, config: SECGraphBuildConfig) -> None
       "Name where the graph goes: a trial, or replace_published to write over "
       "the file the replicas boot from"
     )
+  elif config.trial and config.replace_published:
+    problem = "A build is a trial or it replaces the published graph, not both"
   elif config.staging_trial and not config.trial:
     problem = (
       f"The staging file is trial '{config.staging_trial}', so the graph built "
@@ -163,6 +167,15 @@ def sec_graph_built(
   staging = Path(env.DUCKDB_STAGING_PATH).resolve()
   graphs = Path(env.LBUG_DATABASE_PATH).resolve()
   staged_file = staging / f"{graph_id}.duckdb"
+  server = LocalGraphServer(
+    graphs=graphs, staging=staging, ladybug_memory_mb=config.ladybug_memory_mb
+  )
+  path = server.database_path(graph_id)
+  if path.exists():
+    raise Failure(
+      description=f"A graph is already at {path}; a build starts on an empty folder",
+      metadata={"graph_id": graph_id},
+    )
   source = _destination(graph_id, config.staging_trial)
   s3 = _s3_client()
   free_gb = {"start": _free_gb(staged_file)}
@@ -180,16 +193,8 @@ def sec_graph_built(
   staged = staged_counts(staged_file)
   context.log.info(f"Staged: {len(staged)} tables, {sum(staged.values()):,} rows")
 
-  server = LocalGraphServer(
-    graphs=graphs, staging=staging, ladybug_memory_mb=config.ladybug_memory_mb
-  )
-  path = server.database_path(graph_id)
-  if path.exists():
-    raise Failure(
-      description=f"A graph is already at {path}; a build starts on an empty folder",
-      metadata={"graph_id": graph_id},
-    )
   processor = XBRLDuckDBGraphProcessor(graph_id=graph_id)
+  stopped = False
 
   async def build():
     client = await server.start()
@@ -205,7 +210,7 @@ def sec_graph_built(
     with usage:
       result = asyncio.run(build())
   finally:
-    server.stop()
+    stopped = server.stop()
     context.log.info(f"Used while loading: {usage.summary()}")
   if result.status != "success":
     failed = [table.get("table_name") for table in result.failed_tables or []]
@@ -217,6 +222,14 @@ def sec_graph_built(
       metadata={"graph_id": graph_id, "status": result.status, "failed": str(failed)},
     )
 
+  if not stopped:
+    raise Failure(
+      description=(
+        "The graph server did not stop when asked, so the file is not known to "
+        f"be whole; nothing is published\n{server.log_tail()}"
+      ),
+      metadata={"graph_id": graph_id},
+    )
   built = close_and_count(path)
   if server.wal_path(graph_id).exists():
     raise Failure(
