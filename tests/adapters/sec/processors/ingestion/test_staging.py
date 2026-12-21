@@ -1366,3 +1366,49 @@ class TestStampEntityIndustry:
     stager = _make_stager()
     assert await stager.stamp_entity_industry(_DuckClient(conn)) == (1, 1)
     assert await stager.stamp_entity_industry(_DuckClient(conn)) == (1, 0)
+
+
+@pytest.mark.unit
+class TestStagingClientChoice:
+  """A stager given a staging client never reaches for the graph instance."""
+
+  @pytest.mark.asyncio
+  async def test_a_given_client_takes_every_step(self):
+    stager = _make_stager()
+    local = AsyncMock()
+    local.list_tables.return_value = []
+    stager.staging_client = local
+
+    with patch(
+      "robosystems.adapters.sec.processors.ingestion.staging.get_graph_client",
+      AsyncMock(side_effect=AssertionError("the graph instance was asked")),
+    ):
+      result = await stager.stage_incremental_to_duckdb(year=2026, quarter=4)
+
+    local.list_tables.assert_awaited_once_with("sec")
+    assert result.status == "error" and "No existing DuckDB tables" in result.error
+
+  @pytest.mark.asyncio
+  async def test_without_one_the_graph_instance_is_used(self):
+    stager = _make_stager()
+    remote = AsyncMock()
+    remote.list_tables.return_value = []
+
+    with patch(
+      "robosystems.adapters.sec.processors.ingestion.staging.get_graph_client",
+      AsyncMock(return_value=remote),
+    ) as factory:
+      await stager.stage_incremental_to_duckdb(year=2026, quarter=4)
+
+    factory.assert_awaited_once_with(graph_id="sec", operation_type="write")
+    remote.list_tables.assert_awaited_once_with("sec")
+
+  def test_the_result_names_the_local_file(self, tmp_path):
+    stager = _make_stager()
+    stager.staging_client = type(
+      "Local",
+      (),
+      {"database_path": lambda self, graph_id: tmp_path / f"{graph_id}.duckdb"},
+    )()
+
+    assert stager._staging_path() == str(tmp_path / "sec.duckdb")

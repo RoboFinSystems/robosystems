@@ -3,6 +3,8 @@ into persistent DuckDB tables, and ``LadybugMaterializer`` copies them into
 LadybugDB. Staging persists, so a failed materialization retries alone.
 """
 
+from typing import TYPE_CHECKING
+
 from .materialization import LadybugMaterializer
 from .models import (
   CHUNKED_MATERIALIZATION_TIMEOUT,
@@ -28,6 +30,9 @@ from .models import (
 )
 from .staging import DuckDBStager
 
+if TYPE_CHECKING:
+  from .staging import StagingClient
+
 # Underscore-prefixed aliases: tests import the timeout helpers by these names.
 _get_staging_timeout = get_staging_timeout
 _get_materialization_timeout = get_materialization_timeout
@@ -36,9 +41,23 @@ _get_materialization_timeout = get_materialization_timeout
 class XBRLDuckDBGraphProcessor(DuckDBStager, LadybugMaterializer):
   """Both ingestion stages on one object, for callers that run them together."""
 
-  def __init__(self, graph_id: str = "sec", source_prefix: str | None = None):
-    """Init both stages against the same graph (`source_prefix`: "sec/processed")."""
-    DuckDBStager.__init__(self, graph_id=graph_id, source_prefix=source_prefix)
+  def __init__(
+    self,
+    graph_id: str = "sec",
+    source_prefix: str | None = None,
+    staging_client: StagingClient | None = None,
+  ):
+    """Init both stages against the same graph (`source_prefix`: "sec/processed").
+
+    `staging_client` moves the staging stage only; materialization always
+    goes to the graph instance.
+    """
+    DuckDBStager.__init__(
+      self,
+      graph_id=graph_id,
+      source_prefix=source_prefix,
+      staging_client=staging_client,
+    )
     LadybugMaterializer.__init__(self, graph_id=graph_id, source_prefix=source_prefix)
 
 

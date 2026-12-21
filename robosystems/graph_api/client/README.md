@@ -9,6 +9,7 @@ retrying, and gives up quickly on what is not.
 | --- | --- |
 | `factory.py` | `GraphClientFactory` and the `get_graph_client*` helpers; routing, discovery, caching, shared-master circuit breaker |
 | `client.py` | `GraphClient` — the async HTTP client and every endpoint method |
+| `local_staging.py` | `LocalStagingClient` — the staging calls of `GraphClient` run in this process on a local DuckDB file, for building a staging database off the instance |
 | `base.py` | `BaseGraphClient` — URL building, retry classification, per-client circuit breaker |
 | `config.py` | `GraphClientConfig` — timeouts, retries, pool sizes, circuit-breaker thresholds |
 | `exceptions.py` | The error hierarchy |
