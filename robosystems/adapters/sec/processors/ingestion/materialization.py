@@ -36,33 +36,24 @@ class LadybugMaterializer:
   async def materialize_from_duckdb(
     self,
     table_names: list[str] | None = None,
-    rebuild: bool = False,
     batch_materialization: bool = True,
     batch_size: int = MATERIALIZATION_BATCH_SIZE,
     progress_callback: ProgressCallback | None = None,
-    materialize_mode: str = "full",
     graph_client: GraphClient | None = None,
   ) -> MaterializeResult:
-    """Materialize the graph from existing DuckDB staging (tables default to the schema's).
+    """Build the graph whole from existing DuckDB staging (tables default to the
+    schema's).
 
-    "full" mode COPYs every table assuming an empty target (pair it with
-    `rebuild=True`); "incremental" never rebuilds and COPYs only rows not
-    already present, via a keyset anti-join in the Graph API.
-    `batch_materialization` splits tables over `batch_size` rows into hash
-    batches to stay under the OOM ceiling. `graph_client` builds a new graph on
-    the server it is on, in place of the instance the graph is served from; such
-    a build is whole or of no use, so it stops at the first table that fails.
+    The target starts empty: the graph served by the instance is deleted and
+    created again, or, with `graph_client`, a new one is created on the server
+    that client is on. Such a build is whole or of no use, so it stops at the
+    first table that fails. `batch_materialization` splits tables over
+    `batch_size` rows into hash batches to stay under the OOM ceiling.
     """
     start_time = time.time()
     log_progress = make_progress_logger(progress_callback)
 
-    incremental = materialize_mode == "incremental"
-    do_rebuild = rebuild and not incremental
-
-    log_progress(
-      f"Starting materialization from DuckDB for graph {self.graph_id} "
-      f"(mode={materialize_mode})"
-    )
+    log_progress(f"Starting materialization from DuckDB for graph {self.graph_id}")
 
     try:
       if table_names is None:
@@ -108,26 +99,11 @@ class LadybugMaterializer:
         if not boost.get("ladybug_boosted"):
           raise RuntimeError(f"The engine was not given its memory: {boost}")
         log_progress(f"Memory: {boost.get('message')}")
-      elif do_rebuild:
+      else:
         logger.info(
           "Step 3: Rebuilding LadybugDB database (DuckDB staging preserved)..."
         )
-        await self._rebuild_ladybug_database(client, reset_staging=False)
-        logger.info("LadybugDB database rebuilt with roboledger SEC schema")
-      else:
-        logger.info("Step 3: Ensuring LadybugDB database exists with schema...")
-        from robosystems.operations.graph.shared_repository_service import (
-          ensure_shared_repository_exists,
-        )
-
-        repo_result = await ensure_shared_repository_exists(
-          repository_name=self.graph_id,
-          created_by="system",
-          instance_id="local-dev"
-          if env.STACK_ENVIRONMENT == "dev"
-          else "ladybug-shared-prod",
-        )
-        logger.info(f"Repository ensure result: {repo_result.get('status', 'unknown')}")
+        await self._rebuild_ladybug_database(client)
 
       log_progress(f"Step 4: Materializing {len(table_names)} tables to LadybugDB...")
       ingestion_results = await self._trigger_ingestion(
@@ -136,7 +112,6 @@ class LadybugMaterializer:
         batch_materialization=batch_materialization,
         batch_size=batch_size,
         progress_callback=log_progress,
-        incremental=incremental,
         stop_at_failure=graph_client is not None,
       )
 
@@ -169,60 +144,18 @@ class LadybugMaterializer:
         error=str(e),
       )
 
-  async def _rebuild_ladybug_database(
-    self, client: GraphClient, reset_staging: bool = False
-  ) -> None:
-    """Delete the LadybugDB database and recreate it with the same schema.
-
-    `reset_staging=True` also drops the DuckDB staging tables.
-    """
-    from robosystems.database import SessionFactory
+  async def _rebuild_ladybug_database(self, client: GraphClient) -> None:
+    """Delete the LadybugDB database, keeping its staging, and create it empty."""
     from robosystems.graph_api.client.exceptions import GraphClientError
-    from robosystems.models.core import GraphSchema
 
-    logger.info(
-      f"Rebuild requested - regenerating entire LadybugDB database for {self.graph_id}"
-    )
-
-    db = SessionFactory()
     try:
-      preserve_duckdb = not reset_staging
-      try:
-        await client.delete_database(self.graph_id, preserve_duckdb=preserve_duckdb)
-        if reset_staging:
-          logger.info(
-            f"Deleted LadybugDB and DuckDB staging: {self.graph_id} (fresh start)"
-          )
-        else:
-          logger.info(
-            f"Deleted LadybugDB database: {self.graph_id} (DuckDB staging preserved)"
-          )
-      except GraphClientError as e:
-        if "not found" in str(e).lower():
-          logger.info(f"Database {self.graph_id} does not exist, will create fresh")
-        else:
-          raise
-
-      schema_ddl = self._schema_ddl()
-      schema_type = "shared"
-
-      existing_schema = GraphSchema.get_active_schema(self.graph_id, db)
-      if existing_schema:
-        existing_schema.schema_ddl = schema_ddl
-        db.commit()
-        logger.info(f"Updated stored GraphSchema for {self.graph_id}")
-      else:
-        GraphSchema.create(
-          graph_id=self.graph_id,
-          schema_type=schema_type,
-          schema_ddl=schema_ddl,
-          session=db,
-        )
-        logger.info(f"Created new GraphSchema record for {self.graph_id}")
-
-      await self.create_graph(client, schema_ddl)
-    finally:
-      db.close()
+      await client.delete_database(self.graph_id, preserve_duckdb=True)
+      logger.info(f"Deleted LadybugDB database: {self.graph_id}")
+    except GraphClientError as e:
+      if "not found" not in str(e).lower():
+        raise
+      logger.info(f"Database {self.graph_id} does not exist, will create fresh")
+    await self.create_graph(client)
 
   def _schema_ddl(self) -> str:
     """The graph's schema compiled from code; the stored one can be stale."""
@@ -238,9 +171,7 @@ class LadybugMaterializer:
     )
     return compiled.to_cypher()
 
-  async def create_graph(
-    self, client: GraphClient, schema_ddl: str | None = None
-  ) -> None:
+  async def create_graph(self, client: GraphClient) -> None:
     """Create the empty graph with its schema on the server ``client`` is on."""
     from robosystems.middleware.graph.utils.subgraph import is_subgraph
 
@@ -252,7 +183,7 @@ class LadybugMaterializer:
     )
     # create_database skips schema for subgraphs, so install it explicitly.
     result = await client.install_schema(
-      graph_id=self.graph_id, custom_ddl=schema_ddl or self._schema_ddl()
+      graph_id=self.graph_id, custom_ddl=self._schema_ddl()
     )
     logger.info(f"Created graph {self.graph_id}; schema installed: {result}")
 
@@ -263,12 +194,11 @@ class LadybugMaterializer:
     batch_materialization: bool = True,
     batch_size: int = MATERIALIZATION_BATCH_SIZE,
     progress_callback: ProgressCallback | None = None,
-    incremental: bool = False,
     stop_at_failure: bool = False,
   ) -> dict[str, Any]:
-    """Materialize each table via the Graph API; large tables over `batch_size`
-    rows go in hash batches. `incremental` anti-joins against the existing graph.
-    `stop_at_failure` leaves the tables after a failed one unloaded."""
+    """Materialize each table via the Graph API, a large table over `batch_size`
+    rows in hash batches. `stop_at_failure` leaves the tables after a failed one
+    unloaded."""
     log_progress = make_progress_logger(progress_callback)
 
     total_rows = 0
@@ -315,7 +245,6 @@ class LadybugMaterializer:
               batch_num=batch_num,
               num_batches=num_batches,
               timeout=CHUNKED_MATERIALIZATION_TIMEOUT,
-              incremental=incremental,
             )
 
             batch_rows = response.get("rows_ingested", 0)
@@ -353,7 +282,6 @@ class LadybugMaterializer:
             graph_id=self.graph_id,
             table_name=table_name,
             timeout=timeout,
-            incremental=incremental,
           )
 
           rows_ingested = response.get("rows_ingested", 0)

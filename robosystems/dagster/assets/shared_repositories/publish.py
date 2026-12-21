@@ -1,7 +1,8 @@
-"""Publish helpers that per-repository assets delegate to.
+"""Where a shared repository's files are published, and the R2 snapshot.
 
-S3 holds the .lbdb/.duckdb the replica fleet pulls on boot; R2 holds the .lbdb
-for subscriber downloads (zero egress).
+S3 holds the .lbdb the replica fleet pulls on boot and the .duckdb it was built
+from, both written by the repository's own build asset; R2 holds the .lbdb for
+subscriber downloads (zero egress).
 """
 
 import asyncio
@@ -37,135 +38,6 @@ def _validate_shared_graph_id(graph_id: str) -> None:
     raise ValueError(f"{graph_id} is not a shared repository or subgraph of one")
 
 
-def publish_to_s3(
-  context: AssetExecutionContext,
-  graph_id: str,
-) -> MaterializeResult:
-  """Publish a shared repository database (e.g. "sec") to S3 for replicas.
-
-  Calls the backup endpoint on the shared master via the Graph Client Factory,
-  which handles auth, routing, and circuit breakers. The backup runs entirely
-  on-instance (CHECKPOINT + S3 multipart upload), so this only orchestrates and
-  monitors via SSE. Returns the S3 URI and upload statistics as metadata.
-  """
-  context.log.info(f"Publishing {graph_id} database to S3 for replica cluster")
-
-  if env.STACK_ENVIRONMENT == "dev":
-    context.log.info("Skipping S3 publish in dev environment")
-    return MaterializeResult(
-      metadata={
-        "status": "skipped",
-        "reason": "dev_environment",
-        "graph_id": graph_id,
-      }
-    )
-
-  import boto3
-
-  _validate_shared_graph_id(graph_id)
-
-  s3_info = _build_s3_destination(graph_id)
-  bucket = s3_info["bucket"]
-  s3_key = s3_info["s3_key"]
-  s3_uri = s3_info["s3_uri"]
-
-  context.log.info(f"Target: {s3_uri}")
-
-  result = _run_backup(graph_id, bucket, s3_key)
-
-  if result.get("status") != "completed":
-    error = result.get("error", "Unknown error")
-    raise RuntimeError(f"S3 publish failed for {graph_id}: {error}")
-
-  # head_object confirms the upload landed before reporting success
-  s3 = boto3.client("s3", region_name=env.AWS_REGION)
-  head = s3.head_object(Bucket=bucket, Key=s3_key)
-  file_size = head["ContentLength"]
-  last_modified = head["LastModified"]
-
-  context.log.info(
-    f"Database published to S3: {s3_uri} "
-    f"(size: {file_size / (1024**3):.2f}GB, modified: {last_modified})"
-  )
-
-  return MaterializeResult(
-    metadata={
-      "s3_uri": s3_uri,
-      "s3_bucket": bucket,
-      "s3_key": s3_key,
-      "file_size_bytes": file_size,
-      "file_size_gb": round(file_size / (1024**3), 2),
-      "last_modified": last_modified.isoformat(),
-      "graph_id": graph_id,
-      "published_at": datetime.now(UTC).isoformat(),
-    }
-  )
-
-
-def publish_duckdb_to_s3(
-  context: AssetExecutionContext,
-  graph_id: str,
-) -> MaterializeResult:
-  """Publish a DuckDB staging database (e.g. "sec_historical") to S3.
-
-  Same on-instance backup pattern as publish_to_s3(): the shared master runs
-  DuckDB CHECKPOINT + S3 multipart upload, and this only orchestrates and
-  monitors via SSE.
-  """
-  context.log.info(f"Publishing {graph_id} DuckDB staging to S3")
-
-  if env.STACK_ENVIRONMENT == "dev":
-    context.log.info("Skipping DuckDB S3 publish in dev environment")
-    return MaterializeResult(
-      metadata={
-        "status": "skipped",
-        "reason": "dev_environment",
-        "graph_id": graph_id,
-      }
-    )
-
-  import boto3
-
-  _validate_shared_graph_id(graph_id)
-
-  # .duckdb extension instead of .lbdb
-  s3_info = _build_duckdb_s3_destination(graph_id)
-  bucket = s3_info["bucket"]
-  s3_key = s3_info["s3_key"]
-  s3_uri = s3_info["s3_uri"]
-
-  context.log.info(f"Target: {s3_uri}")
-
-  result = _run_duckdb_backup(graph_id, bucket, s3_key)
-
-  if result.get("status") != "completed":
-    error = result.get("error", "Unknown error")
-    raise RuntimeError(f"DuckDB S3 publish failed for {graph_id}: {error}")
-
-  s3 = boto3.client("s3", region_name=env.AWS_REGION)
-  head = s3.head_object(Bucket=bucket, Key=s3_key)
-  file_size = head["ContentLength"]
-  last_modified = head["LastModified"]
-
-  context.log.info(
-    f"DuckDB published to S3: {s3_uri} "
-    f"(size: {file_size / (1024**3):.2f}GB, modified: {last_modified})"
-  )
-
-  return MaterializeResult(
-    metadata={
-      "s3_uri": s3_uri,
-      "s3_bucket": bucket,
-      "s3_key": s3_key,
-      "file_size_bytes": file_size,
-      "file_size_gb": round(file_size / (1024**3), 2),
-      "last_modified": last_modified.isoformat(),
-      "graph_id": graph_id,
-      "published_at": datetime.now(UTC).isoformat(),
-    }
-  )
-
-
 def _build_duckdb_s3_destination(graph_id: str) -> dict[str, str]:
   """Build S3 bucket/key/uri for a DuckDB staging database."""
   import boto3
@@ -178,28 +50,6 @@ def _build_duckdb_s3_destination(graph_id: str) -> dict[str, str]:
   return {"bucket": bucket, "s3_key": s3_key, "s3_uri": s3_uri}
 
 
-def _run_duckdb_backup(graph_id: str, bucket: str, s3_key: str) -> dict[str, Any]:
-  """Run the DuckDB backup via Graph Client Factory."""
-  from robosystems.graph_api.client.factory import get_graph_client_for_sec_ingestion
-
-  async def _execute():
-    client = await get_graph_client_for_sec_ingestion()
-    try:
-      return await client.backup_with_sse(
-        graph_id=graph_id,
-        backup_type="duckdb_staging",
-        s3_destination={"bucket": bucket, "key": s3_key},
-        compression=False,
-        checkpoint=True,
-        vacuum=True,
-        timeout=TASK_TIME_LIMIT,
-      )
-    finally:
-      await client.close()
-
-  return asyncio.run(_execute())
-
-
 def _build_s3_destination(graph_id: str) -> dict[str, str]:
   """Build S3 bucket/key/uri for a shared repository."""
   import boto3
@@ -210,27 +60,6 @@ def _build_s3_destination(graph_id: str) -> dict[str, str]:
   s3_key = get_shared_repo_database_key(graph_id, GRAPH_DB_SUFFIX)
   s3_uri = f"s3://{bucket}/{s3_key}"
   return {"bucket": bucket, "s3_key": s3_key, "s3_uri": s3_uri}
-
-
-def _run_backup(graph_id: str, bucket: str, s3_key: str) -> dict[str, Any]:
-  """Run the backup via Graph Client Factory."""
-  from robosystems.graph_api.client.factory import get_graph_client_for_sec_ingestion
-
-  async def _execute():
-    client = await get_graph_client_for_sec_ingestion()
-    try:
-      return await client.backup_with_sse(
-        graph_id=graph_id,
-        backup_type="replica",
-        s3_destination={"bucket": bucket, "key": s3_key},
-        compression=False,
-        checkpoint=True,
-        timeout=TASK_TIME_LIMIT,
-      )
-    finally:
-      await client.close()
-
-  return asyncio.run(_execute())
 
 
 # =============================================================================
@@ -246,8 +75,8 @@ def publish_to_r2(
 ) -> MaterializeResult:
   """Publish a shared repository .lbdb to R2 for subscriber downloads.
 
-  Same on-instance backup pattern as publish_to_s3(), but uploads to
-  Cloudflare R2 instead of AWS S3. Creates/updates a GraphBackup record
+  The backup runs on the shared master (CHECKPOINT + multipart upload) and this
+  only orchestrates it over SSE. Creates/updates a GraphBackup record
   (via ``db_resource``) so the file appears in the backup list and can be
   downloaded via presigned URL with zero egress fees.
 

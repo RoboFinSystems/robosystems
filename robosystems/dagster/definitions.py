@@ -210,7 +210,7 @@ all_assets = [
   shared_master_awake,
   shared_master_asleep,
   shared_replicas_refreshed,
-  # Adapter: SEC pipeline (includes sec_lbug_s3_published)
+  # Adapter: SEC pipeline
   *sec["assets"],
   # Adapter: QuickBooks pipeline
   *qb["assets"],

@@ -1,7 +1,7 @@
 """The staging calls of ``GraphClient``, run in this process on a local file.
 
-A staging database is built off the graph instance and handed to it whole (the
-Graph API's staging restore), so the builder needs no instance to talk to.
+A shared repository's staging database is built off any graph instance and
+published as a file, so the builder needs no instance to talk to.
 This runs the same table manager the Graph API's table routes run, against a
 DuckDB file under a local folder, and answers in the shapes ``GraphClient``
 returns, so a caller written for one works with the other.

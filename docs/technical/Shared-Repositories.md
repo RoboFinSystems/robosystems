@@ -24,7 +24,7 @@ A shared repository is a **public dataset modeled as a graph** that the platform
 | Data | Your private data | Public data, identical for everyone |
 | Access | Owner + granted users | Any user with a subscription |
 | Writes | Read + write | **Read-only** |
-| Infrastructure | Dedicated per-customer instance | Shared master + read-only replica fleet |
+| Infrastructure | Dedicated per-customer instance | Built off to the side, served by a read-only replica fleet |
 | Scaling | Vertical (bigger instance) | Horizontal (more replicas) |
 | Billing | Per-graph subscription | Per-subscriber repository plan |
 
@@ -34,7 +34,7 @@ Because it is just a graph, you query a shared repository through the **same sur
 
 Shared repositories run on a dedicated infrastructure tier, `ladybug-shared`, separate from the per-customer dedicated tiers:
 
-- A **shared master** instance owns the build path — the ingestion pipeline materializes the graph here.
+- A **build task** owns the build path: the ingestion pipeline builds the whole graph file there and publishes it to S3. It exists only while a build runs.
 - A **read-only replica fleet** serves queries. Replicas download the materialized `.lbdb` / `.duckdb` / vector artifacts from S3 on boot and sit behind a load balancer, so read volume scales by adding replicas rather than by resizing one instance.
 - On robosystems.ai this tier serves the SEC repository; for a self-hosted deployment it is **opt-in** (`LBUG_SHARED_ENABLED`), since the replica fleet is separate infrastructure.
 

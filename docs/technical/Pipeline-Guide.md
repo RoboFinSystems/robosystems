@@ -111,64 +111,63 @@ The trees inside each package change often, so they are documented beside the co
 
 ## Dagster Architecture
 
-Dagster runs on ECS Fargate (orchestration only). Heavy compute happens on the shared master via Graph API.
+Dagster runs on ECS Fargate. Most runs orchestrate and call the Graph API; the SEC repository is built in a Fargate task of its own, and the finished file is published for the replicas.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
-│  DAGSTER (ECS Fargate) - Orchestration                       │
+│  DAGSTER (ECS Fargate)                                       │
 │  ├── Daemon: 1024 CPU / 2048 MB (singleton, runs migrations) │
 │  ├── Webserver: 512 CPU / 1024 MB (desired count 0 by        │
 │  │     default; scaled to 1 on demand for tunnel access)     │
-│  ├── Capacity: 80% SPOT + 20% On-Demand                      │
-│  └── Jobs: Download, process Arelle, call Graph API          │
-├──────────────────────────────────────────────────────────────┤
-│  SHARED MASTER (graph-ladybug.yaml) - Heavy Compute          │
-│  ├── Memory-optimized EC2 + dynamic EBS (Volume Mgr Lambda)  │
-│  ├── DuckDB staging + LadybugDB materialization              │
-│  ├── node_type: shared_master (in DynamoDB registry)         │
-│  └── Single source of truth for shared repositories          │
+│  ├── Jobs: download, process, index, call Graph API          │
+│  └── SEC graph build: one task sized for the work, with an   │
+│        EBS volume that lives as long as the task             │
+│        ├── DuckDB staging, then standardized statements      │
+│        ├── LadybugDB load on a Graph API inside the task     │
+│        └── Publishes .duckdb + .lbdb to S3                   │
 ├──────────────────────────────────────────────────────────────┤
 │  SHARED REPLICAS (graph-ladybug-replicas.yaml)               │
 │  ├── ASG: sized by SHARED_REPLICAS_* variables; target       │
 │  │     tracking on CPU and memory                            │
 │  ├── S3 download: Pull .lbdb + .duckdb from S3 on boot       │
-│  ├── Read-only; sized below the master (no DuckDB staging)   │
+│  ├── Read-only                                               │
 │  └── ALB on port 8001, health check /health                  │
 └──────────────────────────────────────────────────────────────┘
 ```
 
-**Key insight**: Dagster orchestrates (lightweight), Graph API computes (heavy). This keeps Dagster simple and reuses existing graph infrastructure.
+**Key insight**: a shared repository is a file. It is built whole, off to the side, and replaced in one step, so no serving instance ever does build work.
 
 Instance types and replica counts are deliberately omitted above. Replica counts come from the `SHARED_REPLICAS_*` GitHub variables (`SHARED_REPLICAS_MIN_INSTANCES_*`, `SHARED_REPLICAS_MAX_INSTANCES_*`, `SHARED_REPLICAS_DESIRED_CAPACITY_*`); instance types live in
 [`.github/configs/graph.yml`](https://github.com/RoboFinSystems/robosystems/blob/main/.github/configs/graph.yml),
 which the GHA deployment layer provisions from directly. The diagram carries the shape; the config
 carries the sizes, and it has been resized more than once.
 
-### What Dagster Does vs What Graph API Does
+### Where the Work Happens
 
-| Task                      | Dagster (Fargate)  | Graph API (Shared Master) |
-| ------------------------- | ------------------ | ------------------------- |
-| Download XBRL             | ✅ Orchestrates    | -                         |
-| Process with Arelle       | ✅ Runs on Fargate | -                         |
-| Parquet to S3             | ✅ Handles         | -                         |
-| DuckDB staging            | -                  | ✅ Graph API handles      |
-| LadybugDB materialization | -                  | ✅ Graph API handles      |
-| S3 publish (.lbdb/.duckdb)| ✅ Orchestrates    | ✅ Uploads files          |
-| Replica refresh           | ✅ AWS API calls   | -                         |
+| Task                        | Where                                          |
+| --------------------------- | ---------------------------------------------- |
+| Download XBRL               | Dagster run                                    |
+| Process XBRL → Parquet      | Dagster run                                    |
+| DuckDB staging (SEC)        | The build run's own task                       |
+| LadybugDB load (SEC)        | The build run's own task                       |
+| Publish .lbdb/.duckdb to S3 | The build run's own task                       |
+| Replica refresh             | Dagster run, through AWS API calls             |
+| Company graph rebuilds      | The graph's own instance, through the Graph API |
 
-### S3 Publish → Replica Refresh Flow
+### Build → Replica Refresh Flow
 
 ```
-1. Dagster sensor: sec_post_materialize_publish_sensor (after sec_materialize)
-   ├── sec_lbug_s3_publish: .lbdb to S3 (LadybugDB graph database)
-   └── then sec_duckdb_s3_publish: .duckdb to S3 (DuckDB with embeddings for vector search)
+1. sec_graph_build, one run of two steps
+   ├── sec_staging_built: stage every processed filing, publish .duckdb to S3
+   └── sec_graph_built: standardize, load, compare row counts with staging,
+       publish .lbdb to S3 only when they agree
 
-2. The same sensor, after the DuckDB publish: shared_replicas_refresh
-   (and shared_master_sleep beside it)
-   └── Rolling ASG instance refresh (min_healthy=100%, max_healthy=200%)
+2. Dagster sensor: sec_graph_refresh_sensor (after a nightly build)
+   └── shared_replicas_refresh: rolling ASG instance refresh
+       (min_healthy=100%, max_healthy=200%)
 
 3. New replicas boot alongside old ones
-   ├── Download .lbdb + .duckdb from S3 (~6 min for ~85GB at launch throughput)
+   ├── Download .lbdb + .duckdb from S3
    ├── Start Graph API; warm the working set the tools read (a budgeted
    │   warmup, 5 min by default) before the health check passes
    ├── Lower the root volume to the gp3 baseline
@@ -261,7 +260,7 @@ All pipelines use DuckDB staging regardless of source. Parquet in S3 — the SEC
 
 | Aspect        | Shared Repos (SEC)       | Company Graphs (ledger, QuickBooks, bank feeds) |
 | ------------- | ------------------------ | ----------------------------------------------- |
-| Write pattern | Nightly incremental + rebuild | On-demand connector syncs and ledger writes into PostgreSQL; the graph is rebuilt blue-green, batched by the stale-graph sensor |
+| Write pattern | Nightly full rebuild     | On-demand connector syncs and ledger writes into PostgreSQL; the graph is rebuilt blue-green, batched by the stale-graph sensor |
 | Read pattern  | High volume, cacheable   | Low volume, fresh           |
 | Scaling       | Horizontal (replicas)    | Vertical (bigger instance)  |
 | Data size     | 1TB+                     | 1-100GB                     |
@@ -273,26 +272,26 @@ All pipelines use DuckDB staging regardless of source. Parquet in S3 — the SEC
 
 | Component                  | Approach      | EBS Pattern           | Reason                                              |
 | -------------------------- | ------------- | --------------------- | --------------------------------------------------- |
-| **Dagster (all jobs)**     | ECS Fargate   | None (ephemeral)      | Orchestration only. Heavy compute via Graph API.    |
-| **Shared master**          | Raw EC2 + ASG | Dynamic (Vol Manager) | Graph API handles DuckDB + LadybugDB.               |
+| **Dagster (most jobs)**    | ECS Fargate   | None (ephemeral)      | Orchestration, download and processing.             |
+| **SEC graph build**        | ECS Fargate   | A volume per run      | Paid for only while a build runs.                   |
 | **Customer graph writers** | Raw EC2 + ASG | Dynamic per-customer  | Volume Manager assigns EBS per customer allocation. |
 | **Shared replicas**        | Raw EC2 + ASG | S3 download at boot   | All replicas identical. Download .lbdb/.duckdb from S3.|
 
 ### Why Fargate for Dagster
 
-**Dagster's role is orchestration, not compute:**
+**Each run is a task sized for its own work:**
 
-- Download XBRL files (small, fits in Fargate's 200GB ephemeral)
-- Process with Arelle → parquet (CPU-bound, Fargate handles)
-- Upload parquet to S3 (network I/O)
-- Call Graph API for materialization (HTTP call, master does work)
+- Download XBRL files (small, network-bound)
+- Process XBRL → Parquet (CPU-bound, small batches)
+- Build the SEC graph (memory- and disk-bound; one large task with its own volume)
+- Rebuild a company graph (an HTTP call, its instance does the work)
 - AWS API calls for replica refresh (lightweight)
 
 **Benefits:**
 - Simpler infrastructure (no EC2 capacity provider)
-- No EBS management for Dagster
+- A build's volume is made and deleted with its task
 - Scale to zero automatically
-- Cost efficient (pay only for orchestration time)
+- Cost efficient (pay only while a run is working)
 
 ### Why Raw EC2 for Graph Instances
 

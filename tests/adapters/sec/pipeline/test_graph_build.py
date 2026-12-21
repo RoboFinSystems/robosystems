@@ -9,7 +9,7 @@ import duckdb
 import pytest
 from dagster import Failure, build_asset_context
 
-from robosystems.adapters.sec.pipeline import graph_build
+from robosystems.adapters.sec.pipeline import graph_build, staging_build
 from robosystems.adapters.sec.pipeline.configs import SECGraphBuildConfig
 from robosystems.adapters.sec.pipeline.graph_build import differences, sec_graph_built
 
@@ -50,15 +50,28 @@ def build(tmp_path, monkeypatch):
     tags={"graph_build": "sec"},
     built={"Entity": 3},
     result=SimpleNamespace(
-      status="success", error=None, failed_tables=[], duration_ms=1000.0
+      status="success",
+      error=None,
+      failed_tables=[],
+      table_names=["Entity"],
+      total_rows=3,
+      duration_ms=1000.0,
     ),
     clients=[],
     stopped=0,
     clean=True,
+    registered=[],
+    local_loads=[],
   )
   monkeypatch.setattr(graph_build, "shares_the_staging_folder", lambda: False)
+  monkeypatch.setattr(staging_build, "shares_the_staging_folder", lambda: False)
+  monkeypatch.setattr(
+    "robosystems.operations.graph.shared_repository_service.register_shared_repository",
+    state.registered.append,
+  )
   monkeypatch.setattr(graph_build, "_s3_client", lambda: s3)
-  monkeypatch.setattr(graph_build, "_run_tags", lambda context: state.tags)
+  monkeypatch.setattr(staging_build, "_run_tags", lambda context: state.tags)
+  monkeypatch.setattr(staging_build, "_given_config", lambda context: {})
   monkeypatch.setattr(
     graph_build,
     "_destination",
@@ -117,7 +130,10 @@ def build(tmp_path, monkeypatch):
     def __init__(self, graph_id):
       self.graph_id = graph_id
 
-    async def materialize_from_duckdb(self, progress_callback, graph_client):
+    async def materialize_from_duckdb(self, progress_callback, graph_client=None):
+      if graph_client is None:
+        state.local_loads.append(self.graph_id)
+        return state.result
       assert graph_client is state.clients[-1]
       (tmp_path / "graphs" / f"{self.graph_id}.lbdb").write_bytes(b"graph")
       return state.result
@@ -165,6 +181,40 @@ def test_the_fetched_copy_is_standardized_before_it_is_loaded(build, tmp_path):
 
   # Only the graph is published: the staging file on S3 stays as filed.
   assert [key for key, _ in build.s3.uploads] == ["t.lbdb"]
+
+
+def test_replacing_the_graph_in_use_records_the_repository(build):
+  build.run(replace_published=True)
+  assert build.registered == ["sec"]
+  assert [key for key, _ in build.s3.uploads] == ["published.lbdb"]
+
+
+@pytest.mark.parametrize(
+  "config",
+  [{"trial": "t"}, {"graph_id": "sec_banks", "replace_published": True}],
+)
+def test_a_trial_and_a_graph_of_its_own_record_nothing(build, config):
+  build.run(**config)
+  assert build.registered == [] and len(build.s3.uploads) == 1
+
+
+def test_in_development_the_local_graph_api_loads_the_graph(build, monkeypatch):
+  monkeypatch.setattr(graph_build, "shares_the_staging_folder", lambda: True)
+  build.tags = {}
+
+  result = build.run()
+
+  assert build.local_loads == ["sec"] and build.registered == ["sec"]
+  assert result.metadata["published"] is False
+  assert build.clients == [] and build.s3.uploads == [] and build.standardized == []
+
+
+def test_a_local_load_that_lost_a_table_fails(build, monkeypatch):
+  monkeypatch.setattr(graph_build, "shares_the_staging_folder", lambda: True)
+  build.result.status = "partial"
+  build.result.failed_tables = [{"table_name": "Fact"}]
+  with pytest.raises(Failure, match="Fact"):
+    build.run()
 
 
 def test_a_graph_can_be_built_of_what_was_filed_alone(build):
@@ -260,8 +310,9 @@ def test_the_job_carries_the_task_size_and_its_own_place_in_the_queue():
 
   tags = sec_graph_build_job.tags
   assert tags["graph_build"] == "sec" and tags["ecs/cpu"] == "8192"
-  # It holds none of the shared master's queues.
-  assert "staging_db" not in tags and "materialize_db" not in tags
+  # A run that never started is retried; a step that failed is not.
+  assert tags["dagster/max_retries"] == "1"
+  assert tags["dagster/retry_on_asset_or_op_failure"] == "false"
   for name in ("dagster.yaml", "dagster_prod.yaml"):
     config = yaml.safe_load((Path("dagster_home") / name).read_text())
     limits = config["run_coordinator"]["config"]["tag_concurrency_limits"]
@@ -283,3 +334,31 @@ def test_a_graph_left_on_the_disk_is_found_before_anything_is_fetched(build, tmp
   with pytest.raises(Failure, match="already at"):
     build.run(trial="t")
   assert not (tmp_path / "staging" / "sec.duckdb").exists()
+
+
+def test_the_job_opens_on_the_nightly_build_and_takes_another():
+  from dagster import validate_run_config
+
+  from robosystems.dagster.definitions import defs
+
+  job = defs.resolve_job_def("sec_graph_build")
+  ops = validate_run_config(job)["ops"]
+  staging, graph = ops["sec_staging_built"]["config"], ops["sec_graph_built"]["config"]
+  assert staging["replace_published"] and graph["replace_published"]
+  assert staging["graph_id"] == graph["graph_id"] == "sec"
+  assert staging["start_year"] == 2024 and staging["duckdb_memory_limit"] == "48GB"
+
+  # A step given a config takes nothing from its default.
+  own = {
+    "sec_staging_built": {"config": {"graph_id": "sec_banks", "start_year": 2015}},
+    "sec_graph_built": {"config": {"graph_id": "sec_banks"}},
+  }
+  ops = validate_run_config(job, {"ops": own})["ops"]
+  assert ops["sec_staging_built"]["config"]["start_year"] == 2015
+  assert not any(op["config"]["replace_published"] for op in ops.values())
+
+
+def test_staging_comes_before_the_graph():
+  from robosystems.adapters.sec.pipeline.staging_build import sec_staging_built
+
+  assert sec_staging_built.key in sec_graph_built.asset_deps[sec_graph_built.key]

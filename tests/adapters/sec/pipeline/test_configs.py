@@ -6,19 +6,14 @@ import pytest
 
 from robosystems.adapters.sec.pipeline.configs import (
   SEC_FORM_TYPE_BATCHES,
-  SEC_HISTORICAL_END_YEAR,
   SEC_HISTORICAL_FORM_TYPES,
   SEC_PRIMARY_START_YEAR,
   SEC_QUARTERS,
   SEC_START_YEAR,
   SECDownloadConfig,
-  SECHistoricalStageConfig,
-  SECIncrementalStageConfig,
   SECiXBRLIndexConfig,
-  SECMaterializeConfig,
   SECNarrativeIndexConfig,
   SECProcessConfig,
-  SECStageConfig,
   sec_quarter_partitions,
 )
 from robosystems.config.constants import SEC_PROCESS_BATCH_SIZE
@@ -35,10 +30,6 @@ class TestSECConstants:
   def test_sec_primary_start_year(self):
     """Test SEC primary graph starts at 2024."""
     assert SEC_PRIMARY_START_YEAR == 2024
-
-  def test_sec_historical_end_year(self):
-    """Test SEC historical graph ends at 2023."""
-    assert SEC_HISTORICAL_END_YEAR == 2023
 
   def test_historical_form_types(self):
     """Test historical form types include annual reports only."""
@@ -190,111 +181,6 @@ class TestSECProcessConfig:
     """Test stop on error configuration."""
     config = SECProcessConfig(continue_on_error=False)
     assert config.continue_on_error is False
-
-
-@pytest.mark.unit
-class TestSECStageConfig:
-  """Tests for SECStageConfig."""
-
-  def test_default_values(self):
-    """Test default configuration values."""
-    config = SECStageConfig()
-    assert config.graph_id == "sec"
-    assert config.year is None
-    assert config.start_year == SEC_PRIMARY_START_YEAR
-    assert config.end_year is None
-    assert config.reset_staging is False
-
-  def test_year_filter(self):
-    """Test single year filter."""
-    config = SECStageConfig(year=2024)
-    assert config.year == 2024
-
-  def test_year_range(self):
-    """Test year range configuration."""
-    config = SECStageConfig(start_year=2020, end_year=2023)
-    assert config.start_year == 2020
-    assert config.end_year == 2023
-
-  def test_reset_staging(self):
-    """Test reset staging flag."""
-    config = SECStageConfig(reset_staging=True)
-    assert config.reset_staging is True
-
-
-@pytest.mark.unit
-class TestSECHistoricalStageConfig:
-  """Tests for SECHistoricalStageConfig."""
-
-  def test_default_values(self):
-    """Test default configuration values."""
-    config = SECHistoricalStageConfig()
-    assert config.graph_id == "sec_historical"
-    assert config.start_year == SEC_START_YEAR
-    assert config.end_year == SEC_HISTORICAL_END_YEAR
-    assert config.reset_staging is False
-
-  def test_custom_year_range(self):
-    """Test custom year range."""
-    config = SECHistoricalStageConfig(start_year=2015, end_year=2020)
-    assert config.start_year == 2015
-    assert config.end_year == 2020
-
-
-@pytest.mark.unit
-class TestSECIncrementalStageConfig:
-  """Tests for SECIncrementalStageConfig."""
-
-  def test_default_values(self):
-    """Test default configuration values."""
-    config = SECIncrementalStageConfig()
-    assert config.graph_id == "sec"
-    assert config.year is None
-    assert config.quarter is None
-
-  def test_specific_quarter(self):
-    """Test specific quarter configuration."""
-    config = SECIncrementalStageConfig(year=2024, quarter=2)
-    assert config.year == 2024
-    assert config.quarter == 2
-
-  def test_quarter_validation_min(self):
-    """Test quarter validation - minimum is 1."""
-    with pytest.raises(Exception):
-      SECIncrementalStageConfig(quarter=0)
-
-  def test_quarter_validation_max(self):
-    """Test quarter validation - maximum is 4."""
-    with pytest.raises(Exception):
-      SECIncrementalStageConfig(quarter=5)
-
-
-@pytest.mark.unit
-class TestSECMaterializeConfig:
-  """Tests for SECMaterializeConfig."""
-
-  def test_default_values(self):
-    """Test default configuration values."""
-    config = SECMaterializeConfig()
-    assert config.graph_id == "sec"
-    assert config.rebuild_graph is True
-    assert config.batch_materialization is True
-    assert config.materialization_batch_size == 20_000_000
-
-  def test_no_rebuild(self):
-    """Test configuration without rebuild."""
-    config = SECMaterializeConfig(rebuild_graph=False)
-    assert config.rebuild_graph is False
-
-  def test_custom_batch_size(self):
-    """Test custom batch size."""
-    config = SECMaterializeConfig(materialization_batch_size=5_000_000)
-    assert config.materialization_batch_size == 5_000_000
-
-  def test_batch_size_minimum(self):
-    """Test batch size minimum validation (1,000,000)."""
-    with pytest.raises(Exception):
-      SECMaterializeConfig(materialization_batch_size=500_000)
 
 
 @pytest.mark.unit

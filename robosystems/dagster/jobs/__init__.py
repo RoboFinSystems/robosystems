@@ -14,8 +14,8 @@ observability.
 SEC pipeline jobs live in robosystems.adapters.sec.pipeline.jobs and are
 collected via get_dagster_components() in definitions.py.
 
-Shared repository S3 publish and replica refresh are handled by asset lineage:
-  sec_graph_materialized -> sec_lbug_s3_published -> shared_replicas_refreshed
+A shared repository's graph build and replica refresh are in one asset lineage:
+  sec_graph_built -> shared_replicas_refreshed
 """
 
 from robosystems.dagster.jobs.backup_cleanup import (

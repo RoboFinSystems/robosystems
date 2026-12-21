@@ -1,12 +1,11 @@
-"""Build the SEC staging database on the orchestrator, off the graph instance.
+"""Build the SEC staging database on the orchestrator.
 
-The staging database is a DuckDB file. Built here, it needs no graph instance
-awake: the run fetches the published file, stages into it in its own process
-and publishes it back, and the instance takes it whole afterwards
-(``sec_staging_restored``) before it materializes.
+The staging database is a DuckDB file. The run stages every processed quarter
+into a new one in its own process and publishes it to S3, where the graph build
+(``sec_graph_built``) and the knowledge artifacts read it.
 
 In development the orchestrator and the Graph API share the staging folder, so
-the file is built in place and nothing is fetched, published or restored.
+the file is built in place and nothing is published.
 """
 
 import asyncio
@@ -20,16 +19,16 @@ from dagster import AssetExecutionContext, Failure, MaterializeResult, asset
 from robosystems.config import env
 from robosystems.logger import logger
 
-from .configs import SECStagingBuildConfig, SECStagingRestoreConfig
+from .configs import SEC_PRIMARY_START_YEAR, SECStagingBuildConfig
 
 S3_MULTIPART_CHUNKSIZE = 100 * 1024 * 1024  # 100 MB
-# The file is fetched and published whole on every build, so the transfer is
-# a fixed cost of each run. Parts in flight are bounded by this, not by the
+# The files are moved whole on every build, so the transfer is a fixed cost of
+# each run. Parts in flight are bounded by this, not by the
 # task's CPUs: eight took just under four minutes for 64 GB.
 S3_MAX_CONCURRENCY = 32
 
-# The tables a restored file must hold for the instance to take it: without
-# them a materialization would build an empty graph.
+# The tables a published file must hold: without them a build would make an
+# empty graph.
 REQUIRED_TABLES = ["Entity", "Report", "Fact", "Element"]
 
 
@@ -154,7 +153,6 @@ def publish_staging_file(
   bucket: str,
   key: str,
   path: Path,
-  mode: str,
   kind: str = "duckdb_staging",
 ) -> dict[str, Any]:
   """Upload a finished database file and return what was published."""
@@ -168,7 +166,6 @@ def publish_staging_file(
       "Metadata": {
         "backup_type": kind,
         "built_by": "orchestrator",
-        "build_mode": mode,
         "created_at": datetime.now(UTC).isoformat(),
         "original_size": str(size),
       },
@@ -197,8 +194,8 @@ TRIAL_PREFIX = "shared-repositories/staging-builds/"
 def _destination(graph_id: str, trial: str | None = None) -> dict[str, str]:
   """Where a graph's staging file is published, or a trial build of it.
 
-  A trial sits under a prefix of its own, away from the files the instance
-  and the replicas read.
+  A trial sits under a prefix of its own, away from the files the replicas
+  and the nightly build read.
   """
   from robosystems.dagster.assets.shared_repositories.publish import (
     _build_duckdb_s3_destination,
@@ -237,24 +234,54 @@ def _run_tags(context: AssetExecutionContext) -> Any:
   return context.run.tags
 
 
-def _refuse_outside_its_job(context: AssetExecutionContext, graph_id: str) -> None:
-  """Fail a run that was not launched through the asset's own job.
+def _given_config(context: AssetExecutionContext) -> dict[str, dict[str, Any]]:
+  """step -> the config this run was launched with, for a run of both steps."""
+  if context.run.asset_selection and len(context.run.asset_selection) < 2:
+    return {}
+  config: Any = context.run.run_config or {}
+  ops = config.get("ops") or {}
+  return {name: (op or {}).get("config") or {} for name, op in ops.items()}
+
+
+def _two_builds_in_one(given: dict[str, dict[str, Any]]) -> str:
+  """What is wrong with a run whose steps would build two different things.
+
+  The job's default config fills in a step the launch leaves out, so a run that
+  names only its staging step would go on to rebuild the published sec graph.
+  """
+  if not given:
+    return ""
+  staging, graph = given.get("sec_staging_built"), given.get("sec_graph_built")
+  if staging is None or graph is None:
+    return "Give both steps their config or neither: one left out builds the sec graph"
+  if staging.get("graph_id", "sec") != graph.get("graph_id", "sec"):
+    return "The two steps name different graphs"
+  if staging.get("trial") != graph.get("staging_trial"):
+    return "The graph step's staging_trial is not the trial its staging step builds"
+  return ""
+
+
+def refuse_outside_its_job(context: AssetExecutionContext, graph_id: str) -> None:
+  """Fail a run that was not launched through ``sec_graph_build``, or whose two
+  steps do not build the same graph.
 
   The job carries the task size and the one-at-a-time tag. A run started from
   the asset graph has neither: a default task with a 21 GB disk, beside any
-  other run on the same file.
+  other build.
   """
   if shares_the_staging_folder():
     return
-  if _run_tags(context).get("staging_db") != graph_id:
+  if not _run_tags(context).get("graph_build"):
     raise Failure(
       description=(
-        "Launch this through its job (sec_staging_build or sec_staging_restore): "
-        f"the run has no staging_db={graph_id} tag, so it has neither the "
-        "job's task size nor its place in the queue"
+        "Launch this through its job (sec_graph_build): the run has no "
+        "graph_build tag, so it has neither the job's task size nor its place "
+        "in the queue"
       ),
       metadata={"graph_id": graph_id},
     )
+  if problem := _two_builds_in_one(_given_config(context)):
+    raise Failure(description=problem, metadata={"graph_id": graph_id})
 
 
 def _refuse_an_unsafe_build(config: SECStagingBuildConfig) -> None:
@@ -271,50 +298,72 @@ def _refuse_an_unsafe_build(config: SECStagingBuildConfig) -> None:
       "Name where the file goes: a trial, or replace_published to write over "
       "the published staging file"
     )
-  elif not config.trial and config.mode == "full" and config.year:
+  elif config.trial and config.replace_published:
+    problem = "A build is a trial or it replaces the published file, not both"
+  elif (
+    config.graph_id == "sec"
+    and config.replace_published
+    and (config.start_year != SEC_PRIMARY_START_YEAR or config.end_year is not None)
+  ):
     problem = (
-      f"A full build of {config.year} alone would replace the published "
-      "staging file with one year; give it a trial name or drop year"
+      f"The sec graph holds {SEC_PRIMARY_START_YEAR} on, and this build covers "
+      f"{config.start_year} to {config.end_year or 'now'}; give it a trial name "
+      "or a graph_id of its own"
     )
   if problem:
-    raise Failure(
-      description=problem,
-      metadata={"graph_id": config.graph_id, "mode": config.mode},
-    )
+    raise Failure(description=problem, metadata={"graph_id": config.graph_id})
 
 
-def _check_built(path: Path, result: Any, mode: str) -> None:
+def staged_counts(path: Path) -> dict[str, int]:
+  """table -> its rows, for every table of a staging file."""
+  import duckdb
+
+  con = duckdb.connect(str(path), read_only=True)
+  try:
+    tables = con.execute(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
+    ).fetchall()
+    counts = {}
+    for (table,) in tables:
+      row = con.execute(f'SELECT count(*) FROM "{table}"').fetchone()
+      counts[table] = int(row[0]) if row else 0
+    return counts
+  finally:
+    con.close()
+
+
+def _check_built(path: Path, result: Any) -> None:
   """Fail a file that is not fit to publish, though staging reported success.
 
-  A table with no files is passed over as optional. In a full build the file
-  starts empty, so a table passed over is a table missing.
+  Staging passes over a table with no files as optional. The file started
+  empty, so here a table passed over is a table missing.
   """
-  from robosystems.graph_api.core.staging_restore import staging_tables
+  import duckdb
 
   skipped = sorted(
     name
     for name, info in result.tables.items()
     if info.skipped and name not in MAY_BE_EMPTY
   )
-  if mode == "full" and skipped:
+  if skipped:
     raise Failure(
       description=(
-        f"The full build found no files for {', '.join(skipped)} and left "
-        "them out; nothing is published"
+        f"The build found no files for {', '.join(skipped)} and left them out; "
+        "nothing is published"
       ),
-      metadata={"mode": mode, "tables_skipped": len(skipped)},
+      metadata={"tables_skipped": len(skipped)},
     )
   try:
-    tables = staging_tables(path)
-  except ValueError as e:
+    counts = staged_counts(path)
+  except duckdb.Error as e:
     raise Failure(description=f"The built file cannot be read back: {e}") from e
-  missing = sorted(set(REQUIRED_TABLES) - set(tables))
+  missing = [table for table in REQUIRED_TABLES if not counts.get(table)]
   if missing:
     raise Failure(
       description=(
-        f"The built file has no table {', '.join(missing)}; nothing is published"
+        f"The built file has no rows in {', '.join(missing)}; nothing is published"
       ),
-      metadata={"mode": mode, "table_count": len(tables)},
+      metadata={"table_count": len(counts)},
     )
 
 
@@ -330,23 +379,21 @@ def _free_gb(path: Path) -> float:
   group_name="sec_pipeline",
   description="Build the SEC staging database on the orchestrator and publish it",
   kinds={"duckdb"},
+  deps=["sec_processed_filings"],
   metadata={
     "pipeline": "sec",
     "graph_id": "sec",
     "stage": "stage",
-    "mode": "off-instance",
   },
 )
 def sec_staging_built(
   context: AssetExecutionContext,
   config: SECStagingBuildConfig,
 ) -> MaterializeResult:
-  """Stage processed Parquet into the SEC staging file, in this process.
+  """Stage processed Parquet into a new SEC staging file, in this process.
 
-  ``incremental`` adds one quarter's net-new rows to the published file;
-  ``full`` rebuilds the file from every processed quarter. Either way the
-  result replaces the published file only after staging succeeded whole: an
-  error or a partial result fails the run and publishes nothing.
+  The file is published only after staging succeeded whole: an error or a
+  partial result fails the run and leaves the published file as it is.
   """
   from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
   from robosystems.graph_api.client.local_staging import LocalStagingClient
@@ -357,14 +404,15 @@ def sec_staging_built(
 
   graph_id = config.graph_id
   in_place = shares_the_staging_folder()
-  _refuse_outside_its_job(context, graph_id)
+  refuse_outside_its_job(context, graph_id)
   if not in_place:
     _refuse_an_unsafe_build(config)
   local = LocalStagingClient()
   path = local.database_path(graph_id)
   context.log.info(
     f"Building {graph_id} staging at {path} "
-    f"(mode={config.mode}, {'in place' if in_place else 'fetch and publish'})"
+    f"({config.start_year} to {config.end_year or 'now'}, "
+    f"{'in place' if in_place else 'to publish'})"
   )
 
   memory_mb = _limit_mb(config.duckdb_memory_limit)
@@ -385,30 +433,12 @@ def sec_staging_built(
           "The Graph API did not release the staging file, so it cannot be "
           f"written here: {released.get('message', 'no answer')}"
         ),
-        metadata={"graph_id": graph_id, "mode": config.mode},
+        metadata={"graph_id": graph_id},
       )
     context.log.info(f"Graph API released staging: {released.get('message', 'done')}")
   else:
     destination = _destination(graph_id, config.trial)
     s3 = _s3_client()
-    if config.mode == "incremental":
-      # A trial too starts from the published file; only its result goes
-      # elsewhere.
-      source = _destination(graph_id)
-      size = fetch_staging_file(s3, source["bucket"], source["s3_key"], path)
-      if size is None:
-        raise Failure(
-          description=(
-            f"No staging file is published at {source['s3_uri']}; "
-            "run a full build first"
-          ),
-          metadata={"graph_id": graph_id, "mode": config.mode},
-        )
-      free_gb["after_fetch"] = _free_gb(path)
-      context.log.info(
-        f"Fetched {source['s3_uri']} ({size / (1024**3):.2f} GB); "
-        f"free disk {free_gb['after_fetch']} GB"
-      )
 
   # Set before any connection opens: the override reaches only connections
   # opened after it. What was in force is put back when the build ends.
@@ -440,21 +470,13 @@ def sec_staging_built(
   async def build():
     try:
       context.log.info(f"DuckDB settings in force: {await settings()}")
-      if config.mode == "full":
-        result = await processor.stage_to_duckdb(
-          year=config.year,
-          start_year=config.start_year,
-          end_year=config.end_year,
-          reset_staging=True,
-          duckdb_memory_mb=memory_mb,
-          progress_callback=context.log.info,
-        )
-      else:
-        result = await processor.stage_incremental_to_duckdb(
-          year=config.year,
-          quarter=config.quarter,
-          progress_callback=context.log.info,
-        )
+      result = await processor.stage_to_duckdb(
+        start_year=config.start_year,
+        end_year=config.end_year,
+        reset_staging=True,
+        duckdb_memory_mb=memory_mb,
+        progress_callback=context.log.info,
+      )
       free_gb["after_staging"] = _free_gb(path)
       if result.status == "success":
         await local.checkpoint(graph_id)
@@ -482,7 +504,6 @@ def sec_staging_built(
       ),
       metadata={
         "graph_id": graph_id,
-        "mode": config.mode,
         "status": result.status,
         "tables_staged": len(result.table_names),
         "error": result.error or "",
@@ -492,7 +513,7 @@ def sec_staging_built(
 
   metadata: dict[str, Any] = {
     "graph_id": graph_id,
-    "mode": config.mode,
+    "years": f"{config.start_year}-{config.end_year or 'now'}",
     "status": result.status,
     "tables_staged": len(result.table_names),
     "total_rows": result.total_rows,
@@ -504,9 +525,9 @@ def sec_staging_built(
     "usage": usage.summary(),
   }
   if not in_place:
-    _check_built(path, result, config.mode)
+    _check_built(path, result)
     published = publish_staging_file(
-      s3, destination["bucket"], destination["s3_key"], path, config.mode
+      s3, destination["bucket"], destination["s3_key"], path
     )
     context.log.info(
       f"Published {published['s3_uri']} ({published['file_size_gb']} GB)"
@@ -514,92 +535,3 @@ def sec_staging_built(
     metadata.update(published)
 
   return MaterializeResult(metadata=metadata)
-
-
-@asset(
-  group_name="sec_pipeline",
-  description="Put the published SEC staging database on the graph instance",
-  kinds={"duckdb"},
-  deps=["sec_staging_built"],
-  metadata={
-    "pipeline": "sec",
-    "graph_id": "sec",
-    "stage": "stage",
-    "mode": "restore",
-  },
-)
-def sec_staging_restored(
-  context: AssetExecutionContext,
-  config: SECStagingRestoreConfig,
-) -> MaterializeResult:
-  """Have the shared master replace its staging file with the published one.
-
-  The instance downloads the file beside its own, checks it and switches it
-  in; a file it refuses leaves the one in place untouched and fails the run.
-  """
-  graph_id = config.graph_id
-  if shares_the_staging_folder():
-    context.log.info("The Graph API shares the staging folder; nothing to restore")
-    return MaterializeResult(
-      metadata={"graph_id": graph_id, "status": "skipped", "reason": "shared_folder"}
-    )
-  _refuse_outside_its_job(context, graph_id)
-  if config.trial and not config.promote_trial:
-    raise Failure(
-      description=(
-        f"Restoring trial '{config.trial}' makes it the instance's staging "
-        "file, which the next materialization and export use; set "
-        "promote_trial if that is meant"
-      ),
-      metadata={"graph_id": graph_id, "trial": config.trial},
-    )
-
-  from robosystems.graph_api.client.factory import get_graph_client_for_sec_ingestion
-  from robosystems.middleware.graph.instance_busy import (
-    OP_KIND_STAGING_RESTORE,
-    begin_destructive_op,
-    end_destructive_op,
-    resolve_instance_id_for_graph,
-  )
-
-  destination = _destination(graph_id, config.trial)
-  context.log.info(f"Restoring {graph_id} staging from {destination['s3_uri']}")
-
-  async def restore() -> dict[str, Any]:
-    # The busy lease makes a deploy wait before it cycles the instance: a
-    # container restarted mid-download fails the run and leaves the part.
-    instance_id = await resolve_instance_id_for_graph(graph_id)
-    lease = await begin_destructive_op(instance_id, OP_KIND_STAGING_RESTORE)
-    try:
-      client = await get_graph_client_for_sec_ingestion()
-      try:
-        return await client.restore_staging_with_sse(
-          graph_id=graph_id,
-          s3_source={"bucket": destination["bucket"], "key": destination["s3_key"]},
-          required_tables=REQUIRED_TABLES,
-          timeout=config.timeout_seconds,
-        )
-      finally:
-        await client.close()
-    finally:
-      await end_destructive_op(instance_id, lease)
-
-  outcome = asyncio.run(restore())
-  if outcome.get("status") != "completed":
-    raise Failure(
-      description=f"Staging restore failed: {outcome.get('error', 'unknown error')}",
-      metadata={"graph_id": graph_id, "s3_uri": destination["s3_uri"]},
-    )
-
-  result = outcome.get("result") or {}
-  return MaterializeResult(
-    metadata={
-      "graph_id": graph_id,
-      "status": "restored",
-      "s3_uri": destination["s3_uri"],
-      "size_bytes": result.get("size_bytes", 0),
-      "table_count": result.get("table_count", 0),
-      "source_etag": result.get("source_etag", ""),
-      "duration_seconds": result.get("duration_seconds", 0),
-    }
-  )

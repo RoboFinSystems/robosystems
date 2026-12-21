@@ -565,14 +565,12 @@ adapters/
 │       ├── configs.py      # Run configurations + quarter partitions
 │       ├── download.py     # sec_raw_filings asset
 │       ├── process.py      # sec_processed_filings asset
-│       ├── stage.py        # DuckDB staging assets
-│       ├── materialize.py  # LadybugDB materialization assets
+│       ├── staging_build.py # Builds the DuckDB staging file and publishes it to S3
+│       ├── graph_build.py  # Builds the LadybugDB graph file and publishes it to S3
 │       ├── artifact.py     # Precomputed Parquet artifacts from DuckDB staging
 │       ├── catalog.py      # Per-filer catalog on the public CDN
 │       ├── documents.py    # 8-K earnings releases + pre-iXBRL primary documents
 │       ├── text_index.py   # OpenSearch text indexing (narrative sections, iXBRL disclosures)
-│       ├── s3_publish.py   # Publish the .lbdb repository database to S3
-│       ├── duckdb_s3_publish.py # Publish the .duckdb staging database to S3
 │       ├── r2_publish.py   # Publish the .lbdb database to Cloudflare R2
 │       ├── hf_publish.py   # Copy the R2 snapshot to Hugging Face (manual only)
 │       ├── dataset_card.py # Snapshot statistics + the dataset README
@@ -1035,8 +1033,8 @@ See individual app repositories for specific deployment workflows.
 
 - XBRL filing downloads via Dagster pipeline (quarterly partitions)
 - XBRL parsing on xbrlkit (Arelle underneath) with fastembed enrichment
-- Nightly incremental chain on weekdays (download → process → wake the parked shared master → stage → materialize → publish → replica refresh); the master sleeps again once everything is published
-- Same-day pickups through the day that refresh the per-filer catalog only, without waking the master or touching the graph
+- Nightly chain on weekdays (download → process → build the staging and graph files in one task → replica refresh), with text indexing and the filer catalog beside the build
+- Same-day pickups through the day that refresh the per-filer catalog only, without touching the graph
 - 8-K earnings releases and their exhibits captured every half hour during EDGAR's business hours, kept with each filing's documents and read whole through the filing-text views
 - Schedules ship stopped; a deployment turns them on in the Dagster UI
 - Curated canonical-concept resolution mapping natural language to XBRL element names via the `resolve-element` MCP tool

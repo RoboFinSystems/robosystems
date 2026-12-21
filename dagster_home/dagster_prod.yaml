@@ -53,15 +53,14 @@ schedule_storage:
         env: DAGSTER_POSTGRES_DB
 
 # Run launcher - ECS Fargate for production
-# Runs are launched on Fargate tasks. Heavy compute (DuckDB + LadybugDB)
-# is delegated to the shared master via Graph API.
+# Each run is a Fargate task, sized by its job's ecs/* tags.
 # Note: Network configuration (subnets, security groups) is inherited from the
 # ECS cluster configuration. The EcsRunLauncher will use the same network
 # settings as the daemon/webserver services.
 #
 # Capacity provider strategy is NOT set here - controlled by job tags instead.
 # Jobs specify ecs/run_task_kwargs with their preferred strategy:
-# - Long-running jobs (SEC staging): On-demand only to avoid Spot interruptions
+# - Long-running jobs (the SEC graph build): On-demand only to avoid Spot interruptions
 # - Short jobs: Spot-preferred for cost savings
 # If no job tag is specified, ECS uses the cluster's default capacity provider.
 run_launcher:
@@ -107,31 +106,19 @@ run_coordinator:
         limit: 1
         value:
           applyLimitPerUniqueValue: true
-      # One materialization per target graph database. sec_materialize carries
-      # materialize_db as a job-level tag, so sensor-fired and manually launched
-      # runs are both covered. Two materialize runs COPYing into the same
-      # LadybugDB database interleave writes, and rel tables have no primary
-      # key — duplicate edges land silently and would publish to replicas as
-      # corrupt data. The stage→materialize sensor's own STARTED/QUEUED guard is
-      # check-then-act and cannot close this race (observed 2026-08-13: a
-      # sensor backlog tick fired 17s behind a manual launch). Queuing the
-      # duplicate makes the worst case a redundant run, never corruption.
+      # One materialization per target graph database, for the jobs that load a
+      # graph on its instance; whoever launches one tags the run with the graph.
+      # Two runs COPYing into the same LadybugDB database interleave writes, and
+      # rel tables have no primary key: duplicate edges land silently. A sensor's
+      # own STARTED/QUEUED guard is check-then-act and cannot close this race;
+      # queuing the duplicate makes the worst case a redundant run, never
+      # corruption.
       - key: "materialize_db"
         limit: 1
         value:
           applyLimitPerUniqueValue: true
-      # One run per staging database. sec_staging_build fetches the published
-      # staging file, stages into it and writes it back whole, so two builds at
-      # once would lose one run's rows without an error; sec_staging_restore
-      # carries the same tag, so the instance never takes a file mid-publish.
-      # The instance's own stage, materialize and staging export jobs for sec
-      # carry it too: a restore switches the file they read and write.
-      - key: "staging_db"
-        limit: 1
-        value:
-          applyLimitPerUniqueValue: true
-      # One graph build at a time: it writes one file, the one the replicas
-      # boot from, or a trial of it.
+      # One graph build at a time, whichever graph it is of: a build writes the
+      # published staging file, then the graph file the replicas boot from.
       - key: "graph_build"
         limit: 1
         value:

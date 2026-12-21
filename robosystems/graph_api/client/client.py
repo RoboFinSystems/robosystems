@@ -1153,65 +1153,6 @@ class GraphClient(BaseGraphClient):
       logger.error(f"Failed to start/monitor backup: {e}")
       return {"status": "failed", "error": str(e)}
 
-  async def restore_staging(
-    self,
-    graph_id: str,
-    s3_source: dict[str, str],
-    required_tables: list[str] | None = None,
-    lock_token: str | None = None,
-  ) -> dict[str, Any]:
-    """Start a task that replaces a graph's DuckDB staging database from S3.
-
-    ``s3_source`` carries ``bucket`` and ``key``. The file in place is kept
-    until the new one is downloaded and checked, ``required_tables`` among the
-    checks. Pass ``lock_token`` when the caller holds the materialization
-    lock and goes on to materialize; without it the restore takes the lock
-    itself, and 409s while a build holds it.
-    """
-    headers = dict(self.config.headers)
-    if lock_token:
-      headers["X-Materialization-Lock-Token"] = lock_token
-    response = await self._post(
-      f"/databases/{graph_id}/staging-restore",
-      json={"s3_source": s3_source, "required_tables": required_tables or []},
-      headers=headers,
-    )
-    response.raise_for_status()
-    return response.json()
-
-  async def restore_staging_with_sse(
-    self,
-    graph_id: str,
-    s3_source: dict[str, str],
-    required_tables: list[str] | None = None,
-    lock_token: str | None = None,
-    timeout: int = 3600,
-  ) -> dict[str, Any]:
-    """Replace the staging database and block until it is in place.
-
-    Takes the same arguments as :meth:`restore_staging`. Never raises:
-    failures come back as ``{"status": "failed", "error": ...}``.
-    """
-    try:
-      start_response = await self.restore_staging(
-        graph_id=graph_id,
-        s3_source=s3_source,
-        required_tables=required_tables,
-        lock_token=lock_token,
-      )
-      task_id = start_response["task_id"]
-      monitor_url = start_response.get("monitor_url") or f"/tasks/{task_id}/monitor"
-      logger.info(f"Started staging restore task {task_id}, monitoring via SSE...")
-      return await self._monitor_task_sse(
-        sse_path=monitor_url,
-        task_id=task_id,
-        task_type="staging_restore",
-        timeout=timeout,
-      )
-    except Exception as e:
-      logger.error(f"Failed to start/monitor staging restore: {e}")
-      return {"status": "failed", "error": str(e)}
-
   async def download_backup(
     self,
     graph_id: str,

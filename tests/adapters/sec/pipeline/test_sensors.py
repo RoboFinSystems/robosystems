@@ -2,8 +2,8 @@
 
 The sec_processing_sensor is covered in test_sec.py.
 This file covers the incremental pipeline chain sensors:
-- sec_incremental_pipeline_sensor (download → process loop → stage)
-- sec_stage_to_materialize_sensor
+- sec_incremental_pipeline_sensor (download → process loop → graph build, indexes)
+- sec_graph_refresh_sensor (graph build → replica refresh)
 - sec_incremental_download_schedule
 """
 
@@ -27,14 +27,10 @@ from robosystems.adapters.sec.pipeline.sensors import (
   _get_quarters_to_scan,
   sec_current_reports_intraday_schedule,
   sec_current_reports_sensor,
+  sec_graph_refresh_sensor,
   sec_incremental_download_schedule,
   sec_incremental_pipeline_sensor,
   sec_intraday_download_schedule,
-  sec_master_sleep_on_failure_sensor,
-  sec_post_materialize_publish_sensor,
-  sec_post_stage_index_sensor,
-  sec_stage_to_materialize_sensor,
-  sec_wake_to_stage_sensor,
 )
 
 
@@ -198,10 +194,7 @@ class TestSecIncrementalPipelineSensor:
     mock_session = MagicMock()
     mock_query = MagicMock()
     mock_query.filter.return_value = mock_query
-    mock_query.all.return_value = [
-      ("2025-Q1_0001234567_0001234567-25-000001",),
-      ("2025-Q1_0001234567_0001234567-25-000002",),
-    ]
+    mock_query.count.return_value = 2
     mock_session.query.return_value = mock_query
     mock_session_factory.return_value = mock_session
 
@@ -231,134 +224,6 @@ class TestSecIncrementalPipelineSensor:
 
   @patch("robosystems.database.session")
   @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_process_triggers_master_wake_when_queue_drained(
-    self, mock_env, mock_session_factory
-  ):
-    """Test process success wakes the shared master when no pending files remain.
-
-    Parking design: the drained-queue branch triggers the master wake
-    (shared_master_wake); staging is then chained by sec_wake_to_stage_sensor.
-    """
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    # Mock SourceFile query returning no pending files
-    mock_session = MagicMock()
-    mock_query = MagicMock()
-    mock_query.filter.return_value = mock_query
-    mock_query.all.return_value = []  # No pending files
-    mock_session.query.return_value = mock_query
-    mock_session_factory.return_value = mock_session
-
-    from dagster import DagsterInstance
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_incremental_pipeline_sensor",
-        job_name="sec_process",
-        run_id="run-proc-final",
-        tags={
-          "mode": "incremental",
-          "dagster/partition": "2025-Q1",
-          "quarter": "2025-Q1",
-          "batch_id": "20250225-21",
-        },
-        instance=instance,
-        get_runs_return=[],
-      )
-
-      result = list(sec_incremental_pipeline_sensor(context))
-
-    assert len(result) == 1
-    assert isinstance(result[0], RunRequest)
-    assert result[0].job_name == "shared_master_wake"
-    assert result[0].tags["phase"] == "master_wake"
-    assert result[0].tags["mode"] == "incremental"
-    # The downloaded quarter rides down the chain to stage and index.
-    assert result[0].tags["quarter"] == "2025-Q1"
-
-  @patch("robosystems.database.session")
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_waits_for_other_partitions_before_staging(
-    self, mock_env, mock_session_factory
-  ):
-    """Test sensor waits when this partition is done but others still have pending files."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    # This partition (2025-Q1) is drained, but 2024-Q4 still has pending files
-    mock_session = MagicMock()
-    mock_query = MagicMock()
-    mock_query.filter.return_value = mock_query
-    mock_query.all.return_value = [
-      ("2024-Q4_0001234567_0001234567-24-000001",),
-      ("2024-Q4_0001234567_0001234567-24-000002",),
-    ]
-    mock_session.query.return_value = mock_query
-    mock_session_factory.return_value = mock_session
-
-    # Another partition's nightly process run is still draining them.
-    in_flight = MagicMock()
-    in_flight.run_id = "run-proc-q4-draining"
-    in_flight.tags = {"mode": "incremental", "dagster/partition": "2024-Q4"}
-    context = _build_run_status_context(
-      sensor_name="sec_incremental_pipeline_sensor",
-      job_name="sec_process",
-      run_id="run-proc-q1-done",
-      tags={
-        "mode": "incremental",
-        "dagster/partition": "2025-Q1",
-        "quarter": "2025-Q1",
-        "batch_id": "20250401-21",
-      },
-      get_runs_return=[in_flight],
-    )
-
-    result = list(sec_incremental_pipeline_sensor(context))
-
-    # Should not trigger stage or another process run
-    assert len(result) == 0
-
-  @patch("robosystems.database.session")
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_stage_when_stage_already_running(self, mock_env, mock_session_factory):
-    """Test sensor skips staging when stage job is already running."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    # Mock no pending files
-    mock_session = MagicMock()
-    mock_query = MagicMock()
-    mock_query.filter.return_value = mock_query
-    mock_query.all.return_value = []
-    mock_session.query.return_value = mock_query
-    mock_session_factory.return_value = mock_session
-
-    from dagster import DagsterInstance
-
-    active_run = MagicMock()
-    active_run.run_id = "active-stage-run"
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_incremental_pipeline_sensor",
-        job_name="sec_process",
-        run_id="run-proc-final",
-        tags={
-          "mode": "incremental",
-          "dagster/partition": "2025-Q1",
-          "quarter": "2025-Q1",
-        },
-        instance=instance,
-        get_runs_return=[active_run],
-      )
-
-      result = list(sec_incremental_pipeline_sensor(context))
-
-    assert len(result) == 0
-
-  @patch("robosystems.database.session")
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
   def test_handles_database_error(self, mock_env, mock_session_factory):
     """Test sensor handles database errors gracefully on process completion."""
     mock_env.ENVIRONMENT = "prod"
@@ -380,239 +245,120 @@ class TestSecIncrementalPipelineSensor:
     assert len(result) == 0  # Returns nothing on DB error
 
 
-@pytest.mark.unit
-class TestSecStageToMaterializeSensor:
-  """Tests for sec_stage_to_materialize_sensor."""
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_in_dev_environment(self, mock_env):
-    """Test sensor skips in dev environment."""
-    mock_env.ENVIRONMENT = "dev"
-    mock_env.STACK_ENVIRONMENT = "dev"
-
-    context = _build_run_status_context(
-      sensor_name="sec_stage_to_materialize_sensor",
-      job_name="sec_incremental_stage",
-      tags={"mode": "incremental"},
-    )
-
-    result = list(sec_stage_to_materialize_sensor(context))
-    assert len(result) == 0  # Info log only
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_non_incremental_runs(self, mock_env):
-    """Test sensor skips non-incremental runs."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    context = _build_run_status_context(
-      sensor_name="sec_stage_to_materialize_sensor",
-      job_name="sec_incremental_stage",
-      tags={"mode": "full"},  # Not incremental
-    )
-
-    result = list(sec_stage_to_materialize_sensor(context))
-    assert len(result) == 0
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_yields_run_request_after_incremental_stage(self, mock_env):
-    """Test sensor yields RunRequest after incremental staging."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_stage_to_materialize_sensor",
-        job_name="sec_incremental_stage",
-        run_id="run-stage-001",
-        tags={"mode": "incremental"},
-        instance=instance,
-        get_runs_return=[],
-      )
-
-      result = list(sec_stage_to_materialize_sensor(context))
-
-    assert len(result) == 1
-    assert isinstance(result[0], RunRequest)
-    assert result[0].tags["mode"] == "incremental"
-    assert result[0].tags["phase"] == "materialize"
-    # Incremental materialize_mode is parked — every nightly run is a full
-    # rebuild (see sec_stage_to_materialize_sensor docstring).
-    assert result[0].tags["materialize_mode"] == "full"
-    assert (
-      result[0].run_config["ops"]["sec_graph_materialized"]["config"][
-        "materialize_mode"
-      ]
-      == "full"
-    )
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_when_materialize_already_running(self, mock_env):
-    """Test sensor skips when materialize job is already running."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    active_run = MagicMock()
-    active_run.run_id = "active-mat-run"
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_stage_to_materialize_sensor",
-        job_name="sec_incremental_stage",
-        run_id="run-stage-001",
-        tags={"mode": "incremental"},
-        instance=instance,
-        get_runs_return=[active_run],
-      )
-
-      result = list(sec_stage_to_materialize_sensor(context))
-
-    assert len(result) == 0
+NIGHTLY_TAGS = {
+  "mode": "incremental",
+  "dagster/partition": "2025-Q1",
+  "quarter": "2025-Q1",
+  "batch_id": "20250225-21",
+}
 
 
 @pytest.mark.unit
-class TestSecPostMaterializePublishSensor:
-  """Tests for sec_post_materialize_publish_sensor.
+class TestNightlyFanOut:
+  """A drained partition starts the graph build, the two text indexes and the
+  filer catalog side by side."""
 
-  This sensor orchestrates: materialize → lbug S3 publish → duckdb S3 publish → replica refresh.
-  """
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_in_dev_environment(self, mock_env):
-    """Test sensor skips in dev environment."""
-    mock_env.ENVIRONMENT = "dev"
-    mock_env.STACK_ENVIRONMENT = "dev"
-
-    context = _build_run_status_context(
-      sensor_name="sec_post_materialize_publish_sensor",
-      job_name="sec_materialize",
-      tags={"mode": "incremental"},
-    )
-
-    result = list(sec_post_materialize_publish_sensor(context))
-    assert len(result) == 0
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_non_incremental_runs(self, mock_env):
-    """Test sensor skips non-incremental runs."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    context = _build_run_status_context(
-      sensor_name="sec_post_materialize_publish_sensor",
-      job_name="sec_materialize",
-      tags={"mode": "full"},
-    )
-
-    result = list(sec_post_materialize_publish_sensor(context))
-    assert len(result) == 0
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_materialize_triggers_lbug_publish(self, mock_env):
-    """Test materialize success triggers lbug S3 publish."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
+  def _drained(self, get_runs=lambda **kwargs: []):
     from dagster import DagsterInstance
 
-    with DagsterInstance.ephemeral() as instance:
+    with (
+      patch("robosystems.adapters.sec.pipeline.sensors.env") as mock_env,
+      patch("robosystems.database.session") as session,
+      DagsterInstance.ephemeral() as instance,
+    ):
+      mock_env.STACK_ENVIRONMENT = "prod"
+      _pending(session, count=0)
       context = _build_run_status_context(
-        sensor_name="sec_post_materialize_publish_sensor",
-        job_name="sec_materialize",
-        run_id="run-mat-001",
-        tags={"mode": "incremental"},
+        sensor_name="sec_incremental_pipeline_sensor",
+        job_name="sec_process",
+        run_id="run-proc-final",
+        tags=NIGHTLY_TAGS,
         instance=instance,
         get_runs_return=[],
       )
+      instance.get_runs = get_runs
+      return {r.job_name: r for r in sec_incremental_pipeline_sensor(context)}
 
-      result = list(sec_post_materialize_publish_sensor(context))
+  def test_everything_that_reads_the_processed_filings_starts(self):
+    from robosystems.adapters.sec.pipeline.jobs import published_build_config
 
-    assert len(result) == 1
-    assert isinstance(result[0], RunRequest)
-    assert result[0].job_name == "sec_lbug_s3_publish"
-    assert result[0].tags["phase"] == "lbug_s3_publish"
+    requests = self._drained()
 
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_lbug_publish_triggers_duckdb_publish(self, mock_env):
-    """Test lbug publish success triggers duckdb S3 publish."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
+    assert set(requests) == {
+      "sec_graph_build",
+      "sec_catalog",
+      "sec_narratives_index",
+      "sec_ixbrl_index",
+    }
+    build = requests.pop("sec_graph_build")
+    assert build.run_config == published_build_config()
+    assert build.partition_key is None
+    # The `quarter` run-queue limit would hold the quarter's process runs
+    # behind the build.
+    assert "quarter" not in build.tags
+    for request in requests.values():
+      assert request.partition_key == "2025-Q1"
+      ((_, op),) = request.run_config["ops"].items()
+      assert op == {"config": {"graph_id": "sec"}}
+    assert build.tags["mode"] == "incremental"
+    assert all(r.tags["batch_id"] == "20250225-21" for r in requests.values())
 
-    from dagster import DagsterInstance
+  def test_the_requests_do_not_share_run_keys(self):
+    keys = [r.run_key for r in self._drained().values()]
+    assert len(keys) == len(set(keys)) == 4
 
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_post_materialize_publish_sensor",
-        job_name="sec_lbug_s3_publish",
-        run_id="run-lbug-001",
-        tags={"mode": "incremental"},
-        instance=instance,
-        get_runs_return=[],
-      )
+  def test_one_already_running_does_not_hold_the_others(self):
+    def get_runs(filters=None, **kwargs):
+      return [MagicMock()] if filters.job_name == "sec_ixbrl_index" else []
 
-      result = list(sec_post_materialize_publish_sensor(context))
-
-    assert len(result) == 1
-    assert isinstance(result[0], RunRequest)
-    assert result[0].job_name == "sec_duckdb_s3_publish"
-    assert result[0].tags["phase"] == "duckdb_s3_publish"
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_duckdb_publish_triggers_replica_refresh(self, mock_env):
-    """Test duckdb publish success triggers replica refresh."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_post_materialize_publish_sensor",
-        job_name="sec_duckdb_s3_publish",
-        run_id="run-duckdb-001",
-        tags={"mode": "incremental"},
-        instance=instance,
-        get_runs_return=[],
-      )
-
-      result = list(sec_post_materialize_publish_sensor(context))
-
-    # DuckDB publish is the terminal publish — it fans out directly to the
-    # replica refresh and the master sleep (the vector S3 publish was removed).
-    assert all(isinstance(r, RunRequest) for r in result)
-    assert {r.job_name for r in result} == {
-      "shared_replicas_refresh",
-      "shared_master_sleep",
+    assert set(self._drained(get_runs)) == {
+      "sec_graph_build",
+      "sec_catalog",
+      "sec_narratives_index",
     }
 
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_when_next_job_already_running(self, mock_env):
-    """Test sensor skips when next job is already running."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
+  def test_only_a_nightly_build_still_queued_stands_in_for_this_one(self):
+    asked = []
 
-    from dagster import DagsterInstance
+    def get_runs(filters=None, **kwargs):
+      if filters.job_name != "sec_graph_build":
+        return []
+      asked.append((filters.statuses, filters.tags))
+      return [MagicMock()]
 
-    active_run = MagicMock()
-    active_run.run_id = "active-publish-run"
+    assert "sec_graph_build" not in self._drained(get_runs)
+    # One already started read the filings before this night's were there, and
+    # one launched by hand carries no mode.
+    assert asked == [([DagsterRunStatus.QUEUED], {"mode": "incremental"})]
 
-    with DagsterInstance.ephemeral() as instance:
+
+@pytest.mark.unit
+class TestSecGraphRefreshSensor:
+  def _run(self, tags, environment="prod", active=()):
+    with patch("robosystems.adapters.sec.pipeline.sensors.env") as mock_env:
+      mock_env.STACK_ENVIRONMENT = environment
       context = _build_run_status_context(
-        sensor_name="sec_post_materialize_publish_sensor",
-        job_name="sec_materialize",
-        run_id="run-mat-001",
-        tags={"mode": "incremental"},
-        instance=instance,
-        get_runs_return=[active_run],
+        sensor_name="sec_graph_refresh_sensor",
+        job_name="sec_graph_build",
+        run_id="run-build-1",
+        tags=tags,
+        get_runs_return=list(active),
       )
+      return list(sec_graph_refresh_sensor(context))
 
-      result = list(sec_post_materialize_publish_sensor(context))
+  def test_a_nightly_build_refreshes_the_replicas(self):
+    [request] = self._run({"mode": "incremental", "batch_id": "b"})
+    assert request.tags["phase"] == "replica_refresh"
+    assert request.tags["batch_id"] == "b"
 
-    assert len(result) == 0
+  def test_a_build_launched_by_hand_does_not(self):
+    assert self._run({"graph_build": "sec"}) == []
+
+  def test_a_refresh_under_way_is_not_doubled(self):
+    assert self._run({"mode": "incremental"}, active=[MagicMock()]) == []
+
+  def test_nothing_is_refreshed_in_development(self):
+    assert self._run({"mode": "incremental"}, environment="dev") == []
 
 
 @pytest.mark.unit
@@ -742,379 +488,25 @@ class TestQuarterSelectionEasternHardCutover:
 
 
 @pytest.mark.unit
-class TestSecPostStageIndexSensor:
-  """Tests for sec_post_stage_index_sensor.
-
-  This sensor orchestrates: stage → text search indexing (textblocks + narratives).
-  Both index jobs fire in parallel after staging completes.
-  """
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_in_dev_environment(self, mock_env):
-    """Test sensor skips in dev environment."""
-    mock_env.ENVIRONMENT = "dev"
-    mock_env.STACK_ENVIRONMENT = "dev"
-
-    context = _build_run_status_context(
-      sensor_name="sec_post_stage_index_sensor",
-      job_name="sec_incremental_stage",
-      tags={"mode": "incremental"},
-    )
-
-    result = list(sec_post_stage_index_sensor(context))
-    assert len(result) == 0
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_non_incremental_runs(self, mock_env):
-    """Test sensor skips non-incremental runs."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    context = _build_run_status_context(
-      sensor_name="sec_post_stage_index_sensor",
-      job_name="sec_incremental_stage",
-      tags={"mode": "full"},
-    )
-
-    result = list(sec_post_stage_index_sensor(context))
-    assert len(result) == 0
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_yields_run_requests_for_all_index_jobs(self, mock_env):
-    """Test sensor yields RunRequests for narratives, iXBRL, and the filer catalog."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_post_stage_index_sensor",
-        job_name="sec_incremental_stage",
-        run_id="run-stage-001",
-        tags={"mode": "incremental"},
-        instance=instance,
-        get_runs_return=[],
-      )
-
-      result = list(sec_post_stage_index_sensor(context))
-
-    assert len(result) == 3
-    job_names = {r.job_name for r in result}
-    assert job_names == {
-      "sec_narratives_index",
-      "sec_ixbrl_index",
-      "sec_catalog",
-    }
-
-    for r in result:
-      assert isinstance(r, RunRequest)
-      assert r.tags["phase"] == "text_index"
-      assert r.tags["mode"] == "incremental"
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_indexes_the_staged_quarter(self, mock_env):
-    """The index/catalog partition is the quarter staged, not today's in UTC."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_post_stage_index_sensor",
-        job_name="sec_incremental_stage",
-        run_id="run-stage-q4",
-        tags={"mode": "incremental", "quarter": "2025-Q4"},
-        instance=instance,
-        get_runs_return=[],
-      )
-      result = list(sec_post_stage_index_sensor(context))
-
-    assert {r.partition_key for r in result} == {"2025-Q4"}
-
-  @patch("robosystems.adapters.sec.get_current_quarter", return_value=(2024, 1))
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_untagged_run_falls_back_to_eastern_quarter(self, mock_env, _quarter):
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_post_stage_index_sensor",
-        job_name="sec_incremental_stage",
-        run_id="run-stage-manual",
-        tags={"mode": "incremental"},
-        instance=instance,
-        get_runs_return=[],
-      )
-      result = list(sec_post_stage_index_sensor(context))
-
-    assert {r.partition_key for r in result} == {"2024-Q1"}
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_passes_graph_id_in_config(self, mock_env):
-    """Test sensor passes graph_id through run config."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_post_stage_index_sensor",
-        job_name="sec_incremental_stage",
-        run_id="run-stage-001",
-        tags={"mode": "incremental", "graph_id": "sec"},
-        instance=instance,
-        get_runs_return=[],
-      )
-
-      result = list(sec_post_stage_index_sensor(context))
-
-    # Verify config includes graph_id for all jobs
-    for r in result:
-      # Find the asset op name in the run config
-      ops = r.run_config["ops"]
-      assert len(ops) == 1
-      config = next(iter(ops.values()))["config"]
-      assert config["graph_id"] == "sec"
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_defaults_graph_id_to_sec(self, mock_env):
-    """Test sensor defaults graph_id to 'sec' when not in tags."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_post_stage_index_sensor",
-        job_name="sec_incremental_stage",
-        run_id="run-stage-001",
-        tags={"mode": "incremental"},  # No graph_id tag
-        instance=instance,
-        get_runs_return=[],
-      )
-
-      result = list(sec_post_stage_index_sensor(context))
-
-    config = result[0].run_config["ops"]["sec_narratives_indexed"]["config"]
-    assert config["graph_id"] == "sec"
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_job_when_already_running(self, mock_env):
-    """Test sensor skips a job when it's already running."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    from dagster import DagsterInstance
-
-    active_run = MagicMock()
-    active_run.run_id = "active-index-run"
-
-    with DagsterInstance.ephemeral() as instance:
-      context = _build_run_status_context(
-        sensor_name="sec_post_stage_index_sensor",
-        job_name="sec_incremental_stage",
-        run_id="run-stage-001",
-        tags={"mode": "incremental"},
-        instance=instance,
-        get_runs_return=[active_run],  # Both jobs appear running
-      )
-
-      result = list(sec_post_stage_index_sensor(context))
-
-    # Both jobs skipped because get_runs returns active run for each check
-    assert len(result) == 0
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_when_no_mode_tag(self, mock_env):
-    """Test sensor skips when mode tag is missing entirely."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-
-    context = _build_run_status_context(
-      sensor_name="sec_post_stage_index_sensor",
-      job_name="sec_incremental_stage",
-      tags={},  # No mode tag
-    )
-
-    result = list(sec_post_stage_index_sensor(context))
-    assert len(result) == 0
-
-
-@pytest.mark.unit
-class TestSecWakeToStageSensor:
-  """Tests for sec_wake_to_stage_sensor (master wake success -> DuckDB staging)."""
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_triggers_stage_on_wake_success(self, mock_env):
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    context = _build_run_status_context(
-      sensor_name="sec_wake_to_stage_sensor",
-      job_name="shared_master_wake",
-      tags={"mode": "incremental", "batch_id": "20260701-21"},
-    )
-    result = list(sec_wake_to_stage_sensor(context))
-    assert len(result) == 1
-    config = result[0].run_config["ops"]["sec_duckdb_incremental_staged"]["config"]
-    assert config["graph_id"] == "sec"
-    assert result[0].tags["mode"] == "incremental"
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_stages_the_quarter_that_was_downloaded(self, mock_env):
-    """Staging after midnight on a quarter's last day must still stage that
-    quarter, not re-derive the new one from the clock."""
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    context = _build_run_status_context(
-      sensor_name="sec_wake_to_stage_sensor",
-      job_name="shared_master_wake",
-      tags={"mode": "incremental", "batch_id": "20260930-21", "quarter": "2026-Q3"},
-    )
-    result = list(sec_wake_to_stage_sensor(context))
-    config = result[0].run_config["ops"]["sec_duckdb_incremental_staged"]["config"]
-    assert (config["year"], config["quarter"]) == (2026, 3)
-    assert result[0].tags["quarter"] == "2026-Q3"
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_non_incremental(self, mock_env):
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    context = _build_run_status_context(
-      sensor_name="sec_wake_to_stage_sensor",
-      job_name="shared_master_wake",
-      tags={"mode": "backfill"},
-    )
-    assert list(sec_wake_to_stage_sensor(context)) == []
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_when_stage_already_running(self, mock_env):
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    context = _build_run_status_context(
-      sensor_name="sec_wake_to_stage_sensor",
-      job_name="shared_master_wake",
-      tags={"mode": "incremental"},
-      get_runs_return=[MagicMock()],
-    )
-    assert list(sec_wake_to_stage_sensor(context)) == []
-
-
-@pytest.mark.unit
-class TestSecMasterSleepOnFailureSensor:
-  """Tests for sec_master_sleep_on_failure_sensor (never strand master awake)."""
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_sleeps_on_incremental_failure(self, mock_env):
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    context = _build_run_status_context(
-      sensor_name="sec_master_sleep_on_failure_sensor",
-      job_name="sec_materialize",
-      tags={"mode": "incremental"},
-    )
-    result = list(sec_master_sleep_on_failure_sensor(context))
-    assert len(result) == 1
-    assert result[0].tags["phase"] == "master_sleep"
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_non_incremental(self, mock_env):
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    context = _build_run_status_context(
-      sensor_name="sec_master_sleep_on_failure_sensor",
-      job_name="sec_materialize",
-      tags={"mode": "backfill"},
-    )
-    assert list(sec_master_sleep_on_failure_sensor(context)) == []
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_skips_when_sleep_already_running(self, mock_env):
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    context = _build_run_status_context(
-      sensor_name="sec_master_sleep_on_failure_sensor",
-      job_name="sec_materialize",
-      tags={"mode": "incremental"},
-      get_runs_return=[MagicMock()],
-    )
-    assert list(sec_master_sleep_on_failure_sensor(context)) == []
-
-
-@pytest.mark.unit
-class TestPublishSensorSleepsMaster:
-  """The publish sensor sleeps the master alongside the replica refresh."""
-
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_duckdb_publish_triggers_refresh_and_sleep(self, mock_env):
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    context = _build_run_status_context(
-      sensor_name="sec_post_materialize_publish_sensor",
-      job_name="sec_duckdb_s3_publish",
-      tags={"mode": "incremental"},
-    )
-    result = list(sec_post_materialize_publish_sensor(context))
-    assert {r.job_name for r in result} == {
-      "shared_replicas_refresh",
-      "shared_master_sleep",
-    }
-
-
-@pytest.mark.unit
 class TestSensorRequestJobsDeclared:
   """Every job a sensor yields must be declared in its ``request_jobs``, or
   Dagster rejects the RunRequest at tick time. Calling the sensor function
   directly (as the other tests do) does NOT exercise that validation, so these
-  assert the declaration explicitly — the gap that shipped the shared_master_wake
-  "Expected one of [...]" prod error.
+  assert the declaration explicitly.
   """
 
-  def test_pipeline_sensor_declares_wake(self):
-    names = {j.name for j in sec_incremental_pipeline_sensor.jobs}
-    assert "shared_master_wake" in names  # drained-queue branch yields this
-    assert "sec_process" in names
-    assert "sec_catalog" in names  # where an intraday pass ends
+  def test_pipeline_sensor_declares_all_it_yields(self):
+    assert {j.name for j in sec_incremental_pipeline_sensor.jobs} == {
+      "sec_process",
+      "sec_graph_build",
+      "sec_catalog",
+      "sec_narratives_index",
+      "sec_ixbrl_index",
+    }
 
-  def test_wake_to_stage_declares_stage(self):
-    assert "sec_incremental_stage" in {j.name for j in sec_wake_to_stage_sensor.jobs}
-
-  def test_publish_sensor_declares_sleep_and_refresh(self):
-    names = {j.name for j in sec_post_materialize_publish_sensor.jobs}
-    assert {"shared_master_sleep", "shared_replicas_refresh"} <= names
-
-  def test_failure_sensor_declares_sleep(self):
-    names = {j.name for j in sec_master_sleep_on_failure_sensor.jobs}
-    assert "shared_master_sleep" in names
-
-
-@pytest.mark.unit
-def test_every_job_that_materializes_a_sec_graph_is_serialized():
-  """dagster.yaml runs one materialize_db value at a time. A job that writes
-  a sec graph without the tag (a runbook launch) could copy alongside the
-  nightly run and duplicate edges."""
-  from robosystems.adapters.sec.pipeline import jobs
-
-  materializers = {
-    "sec_materialize": "sec",
-    "sec_staged_materialize": "sec",
-    "sec_historical_materialize": "sec_historical",
-    "sec_historical_staged_materialize": "sec_historical",
-  }
-  defined = {
-    job.name: job
-    for job in vars(jobs).values()
-    if getattr(job, "name", None) in materializers
-  }
-  assert set(defined) == set(materializers)
-  for name, db in materializers.items():
-    assert defined[name].tags.get("materialize_db") == db, name
+  def test_refresh_sensor_declares_the_refresh(self):
+    names = {j.name for j in sec_graph_refresh_sensor.jobs}
+    assert names == {"shared_replicas_refresh"}
 
 
 @pytest.mark.unit
@@ -1199,15 +591,13 @@ class TestSecCurrentReportsSensor:
     assert self._run("sec_download") == []
 
 
-def _pending(session_factory, *, rows=None, count=None, raises=None):
-  """The SourceFile query the chain sensor runs: ``all()`` after a process
-  batch, ``count()`` after an intraday download."""
+def _pending(session_factory, *, count=None, raises=None):
+  """How many files the chain sensor finds pending in the run's partition."""
   if raises is not None:
     session_factory.side_effect = raises
     return
   query = MagicMock()
   query.filter.return_value = query
-  query.all.return_value = rows or []
   query.count.return_value = count
   session = MagicMock()
   session.query.return_value = query
@@ -1216,7 +606,7 @@ def _pending(session_factory, *, rows=None, count=None, raises=None):
 
 @pytest.mark.unit
 class TestIntradayChain:
-  """mode=intraday: download → process → filer catalog, and never the master."""
+  """mode=intraday: download → process → filer catalog, and never the graph."""
 
   TAGS = {"mode": "intraday", "dagster/partition": "2026-Q4", "batch_id": "b-0930"}
 
@@ -1269,10 +659,10 @@ class TestIntradayChain:
 
   @patch("robosystems.database.session")
   @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_a_drained_pass_ends_at_the_catalog_not_the_master(self, mock_env, session):
+  def test_a_drained_pass_ends_at_the_catalog_alone(self, mock_env, session):
     mock_env.ENVIRONMENT = "prod"
     mock_env.STACK_ENVIRONMENT = "prod"
-    _pending(session, rows=[])
+    _pending(session, count=0)
     [request] = self._run("sec_process")
     assert request.job_name == "sec_catalog"
     assert request.partition_key == "2026-Q4"
@@ -1286,7 +676,7 @@ class TestIntradayChain:
   def test_files_still_pending_get_another_batch(self, mock_env, session):
     mock_env.ENVIRONMENT = "prod"
     mock_env.STACK_ENVIRONMENT = "prod"
-    _pending(session, rows=[("2026-Q4_0000000001_0000000001-26-000001",)])
+    _pending(session, count=1)
     [request] = self._run("sec_process")
     assert request.job_name == "sec_process"
     assert request.tags["mode"] == "intraday"
@@ -1296,7 +686,7 @@ class TestIntradayChain:
   def test_a_catalog_already_running_is_not_doubled(self, mock_env, session):
     mock_env.ENVIRONMENT = "prod"
     mock_env.STACK_ENVIRONMENT = "prod"
-    _pending(session, rows=[])
+    _pending(session, count=0)
     assert self._run("sec_process", get_runs=lambda **kwargs: [MagicMock()]) == []
 
   @patch("robosystems.database.session")
@@ -1304,7 +694,7 @@ class TestIntradayChain:
   def test_an_intraday_process_does_not_stand_in_for_the_nightly_one(
     self, mock_env, session
   ):
-    # Its success would end at the catalog, and the night's staging would
+    # Its success would end at the catalog, and the night's graph build would
     # never start. The nightly download asks for its own run, which the
     # `quarter` run-queue limit holds behind the intraday one.
     mock_env.ENVIRONMENT = "prod"
@@ -1322,33 +712,6 @@ class TestIntradayChain:
     )
     assert request.job_name == "sec_process"
     assert request.tags["mode"] == "incremental"
-
-  @pytest.mark.parametrize("intraday_quarter", ["2026-Q4", "2026-Q3"])
-  @patch("robosystems.database.session")
-  @patch("robosystems.adapters.sec.pipeline.sensors.env")
-  def test_an_intraday_run_never_holds_the_nightly_wake(
-    self, mock_env, session, intraday_quarter
-  ):
-    # Files pending on another quarter hold the nightly wake only while a
-    # nightly run drains them. An intraday run's success ends at the catalog,
-    # on the nightly quarter or (across a quarter's end) on the one where the
-    # files are pending; waiting on it would wait for a wake that never comes.
-    mock_env.ENVIRONMENT = "prod"
-    mock_env.STACK_ENVIRONMENT = "prod"
-    _pending(session, rows=[("2026-Q3_0000000001_0000000001-26-000001",)])
-    intraday = MagicMock()
-    intraday.run_id = "run-intraday-live"
-    intraday.tags = {"dagster/partition": intraday_quarter, "mode": "intraday"}
-
-    def get_runs(filters=None, **kwargs):
-      return [intraday] if filters.job_name == "sec_process" else []
-
-    [request] = self._run(
-      "sec_process",
-      get_runs=get_runs,
-      tags={"mode": "incremental", "dagster/partition": "2026-Q4", "batch_id": "n"},
-    )
-    assert request.job_name == "shared_master_wake"
 
 
 @pytest.mark.unit

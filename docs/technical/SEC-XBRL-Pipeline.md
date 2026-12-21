@@ -121,7 +121,7 @@ just sec-pipeline 10 2025    # download → process → stage → materialize, t
 just sec-index 2025-Q1       # index one quarter's narratives and iXBRL disclosures into OpenSearch
 ```
 
-The phases also run one at a time — `sec-download`, `sec-process`, `sec-stage`, `sec-materialize-graph` — which is how you resume after a failure without starting over: staging is kept, so a failed materialize reruns with `just sec-materialize-graph`.
+The phases also run one at a time — `sec-download`, `sec-process`, `sec-stage`, `sec-materialize-graph` — which is how you resume after a failure without starting over: staging is kept, so a failed materialize reruns with `just sec-materialize-graph`. Both rebuild whole: staging reads every processed filing, and the graph is loaded from staging. They refuse to run over a downloaded dump, which has no staging behind it.
 
 The health check shows:
 
@@ -563,7 +563,7 @@ The hosted `sec` repository moves on three schedules, all on business days, East
 |---|---|---|
 | 8-K capture | Every 30 minutes, 06:00–20:30 | 8-K earnings releases (items 2.02 / 7.01) with their EX-99 exhibits, readable through the filing-text tools |
 | Intraday XBRL | 09:45, 13:45, 17:45 | Downloads and processes the day's filings and refreshes the filer catalog. It stops short of the graph |
-| Nightly | 21:00 | Download → process → stage → full graph rebuild → replicas refreshed; text indexing and the filer catalog branch off it, and the 8-K capture runs after it |
+| Nightly | 21:00 | Download → process → full graph build → replicas refreshed; text indexing and the filer catalog start beside the build, and the 8-K capture runs after it |
 
 So the tools that read one filing from its published folder — `describe-filing`, `search-text`, `read-text`, `disclosures`, `information-block` — find a filing the day it is filed, because they look the ticker up in the catalog first. Everything that reads the graph or the search index — Cypher, `financial-statement-analysis`, `build-fact-grid`, `search-documents` — sees it after that night's rebuild.
 

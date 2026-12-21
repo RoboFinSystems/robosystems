@@ -1,10 +1,11 @@
 """Tests for DuckDB staging operations.
 
-Tests DuckDBStager initialization, stage_to_duckdb, stage_incremental_to_duckdb,
-retry logic, and error handling.
+Tests DuckDBStager initialization, stage_to_duckdb, retry logic, and error
+handling.
 """
 
 import json
+from contextlib import contextmanager
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -42,6 +43,24 @@ def _make_stager():
 
     stager = DuckDBStager(graph_id="sec", source_prefix="sec/processed")
   return stager
+
+
+@contextmanager
+def _one_table_staged(stager, table):
+  """The stage with the reading of files stood in for: one table, one row."""
+  with (
+    patch(
+      "robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext"
+    ) as context,
+    patch.object(stager, "_staging_path", lambda: "sec.duckdb"),
+    patch.object(
+      stager,
+      "_create_tables_with_glob",
+      AsyncMock(return_value=([table], {table: TableInfo(table, 1, 1, "2026-01-01")})),
+    ) as read,
+  ):
+    context.get_all_table_names_for_context.return_value = {table: "nodes"}
+    yield read
 
 
 @pytest.mark.unit
@@ -129,6 +148,7 @@ class TestStageToDuckDBGlobMode:
 
     # Graph client mock
     mock_client = AsyncMock()
+    mock_client.execute_write.return_value = {"rows": [[1]]}
     mock_get_client.return_value = mock_client
 
     # create_table returns success for each table
@@ -175,6 +195,7 @@ class TestStageToDuckDBGlobMode:
     mock_context.SEC_REPOSITORY = "sec"
 
     mock_client = AsyncMock()
+    mock_client.execute_write.return_value = {"rows": [[1]]}
     mock_get_client.return_value = mock_client
     mock_client.create_table.return_value = {
       "status": "failed",
@@ -215,6 +236,7 @@ class TestStageToDuckDBGlobMode:
     mock_context.SEC_REPOSITORY = "sec"
 
     mock_client = AsyncMock()
+    mock_client.execute_write.return_value = {"rows": [[1]]}
     mock_get_client.return_value = mock_client
     mock_client.create_table.return_value = {
       "status": "success",
@@ -377,375 +399,6 @@ class TestStageTableWithRetry:
 
     assert success is True
     mock_sleep.assert_not_called()
-
-
-@pytest.mark.unit
-class TestStageIncrementalToDuckDB:
-  """Tests for stage_incremental_to_duckdb."""
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_no_existing_tables_returns_error(
-    self, mock_env, mock_s3_client, mock_get_client
-  ):
-    """Returns error when no DuckDB tables exist for incremental staging."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = []
-    mock_get_client.return_value = mock_client
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    result = await stager.stage_incremental_to_duckdb(year=2024, quarter=1)
-
-    assert result.status == "error"
-    assert "No existing DuckDB tables" in result.error
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.asyncio.sleep")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_incremental_insert_success(
-    self,
-    mock_env,
-    mock_s3_client,
-    mock_get_client,
-    mock_context,
-    mock_patterns,
-    mock_sleep,
-  ):
-    """Successful incremental Entity upsert uses DELETE+INSERT strategy."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-
-    mock_context.get_all_table_names_for_context.return_value = {
-      "Entity": "nodes",
-    }
-    mock_context.SEC_REPOSITORY = "sec"
-
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Entity"}]
-    mock_client.create_table.return_value = {
-      "status": "success",
-      "result": {"row_count": 50},
-    }
-    mock_client.query_table.return_value = {"rows": [[50]]}
-    mock_client.delete_table.return_value = None
-    mock_get_client.return_value = mock_client
-
-    mock_patterns.return_value = [
-      "s3://test-bucket/sec/processed/filed=2024-Q1/nodes/Entity/*.parquet"
-    ]
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    result = await stager.stage_incremental_to_duckdb(year=2024, quarter=1)
-
-    assert result.status == "success"
-    assert "Entity" in result.table_names
-    assert result.total_rows == 50
-
-    # Entity should use create_table (temp), execute_write (DELETE+INSERT),
-    # query_table (COUNT), and delete_table (cleanup) — NOT insert_into_table.
-    # DELETE/INSERT go through the write endpoint; the hardened read-only
-    # query_table only carries the COUNT.
-    mock_client.create_table.assert_called_once()
-    mock_client.insert_into_table.assert_not_called()
-    assert mock_client.execute_write.call_count == 2  # DELETE, INSERT
-    assert mock_client.query_table.call_count == 1  # COUNT
-    # Columns are matched by name: the temp table takes the upload's order.
-    insert_sql = mock_client.execute_write.call_args_list[1].kwargs["sql"]
-    assert 'INSERT INTO "Entity" BY NAME SELECT' in insert_sql
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.asyncio.sleep")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_incremental_no_files_for_table(
-    self,
-    mock_env,
-    mock_s3_client,
-    mock_get_client,
-    mock_context,
-    mock_patterns,
-    mock_sleep,
-  ):
-    """Table with no S3 files is skipped successfully."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-
-    mock_context.get_all_table_names_for_context.return_value = {
-      "Entity": "nodes",
-    }
-    mock_context.SEC_REPOSITORY = "sec"
-
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Entity"}]
-    mock_get_client.return_value = mock_client
-
-    # No S3 patterns found
-    mock_patterns.return_value = []
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    with patch(
-      "robosystems.adapters.sec.processors.ingestion.staging.logger"
-    ) as mock_logger:
-      result = await stager.stage_incremental_to_duckdb(year=2024, quarter=1)
-
-    assert result.status == "success"
-    assert "Entity" in result.table_names
-    assert result.tables["Entity"].skipped is True
-    # An empty quarter is not silent.
-    warning = mock_logger.warning.call_args.args[0]
-    assert "no files for 2024-Q1" in warning
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.asyncio.sleep")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_incremental_skips_nonexistent_tables(
-    self,
-    mock_env,
-    mock_s3_client,
-    mock_get_client,
-    mock_context,
-    mock_patterns,
-    mock_sleep,
-  ):
-    """Tables not in DuckDB are skipped with zero rows."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-
-    mock_context.get_all_table_names_for_context.return_value = {
-      "Entity": "nodes",
-      "NewTable": "nodes",
-    }
-    mock_context.SEC_REPOSITORY = "sec"
-
-    mock_client = AsyncMock()
-    # Only Entity exists in DuckDB
-    mock_client.list_tables.return_value = [{"table_name": "Entity"}]
-    mock_client.create_table.return_value = {
-      "status": "success",
-      "result": {"row_count": 10},
-    }
-    mock_client.query_table.return_value = {"rows": [[10]]}
-    mock_client.delete_table.return_value = None
-    mock_get_client.return_value = mock_client
-
-    mock_patterns.return_value = [
-      "s3://test-bucket/sec/processed/filed=2024-Q1/nodes/Entity/*.parquet"
-    ]
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    result = await stager.stage_incremental_to_duckdb(year=2024, quarter=1)
-
-    assert result.status == "success"
-    assert "Entity" in result.table_names
-    assert "NewTable" in result.table_names
-    assert result.tables["NewTable"].skipped is True
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.asyncio.sleep")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_entity_upsert_no_files_skips(
-    self,
-    mock_env,
-    mock_s3_client,
-    mock_get_client,
-    mock_context,
-    mock_patterns,
-    mock_sleep,
-  ):
-    """Entity upsert with no files found is skipped."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-    mock_context.get_all_table_names_for_context.return_value = {"Entity": "nodes"}
-    mock_context.SEC_REPOSITORY = "sec"
-
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Entity"}]
-    mock_client.create_table.return_value = {
-      "status": "failed",
-      "error": "No files found",
-    }
-    mock_get_client.return_value = mock_client
-
-    mock_patterns.return_value = [
-      "s3://test-bucket/sec/processed/filed=2024-Q1/nodes/Entity/*.parquet"
-    ]
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    result = await stager.stage_incremental_to_duckdb(year=2024, quarter=1)
-
-    assert result.status == "success"
-    assert result.tables["Entity"].skipped is True
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.asyncio.sleep")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_entity_upsert_cleanup_on_error(
-    self,
-    mock_env,
-    mock_s3_client,
-    mock_get_client,
-    mock_context,
-    mock_patterns,
-    mock_sleep,
-  ):
-    """Entity upsert cleans up temp table on error."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-    mock_context.get_all_table_names_for_context.return_value = {"Entity": "nodes"}
-    mock_context.SEC_REPOSITORY = "sec"
-
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Entity"}]
-    mock_client.create_table.return_value = {
-      "status": "success",
-      "result": {"row_count": 50},
-    }
-    # DELETE query fails
-    mock_client.query_table.side_effect = Exception("DuckDB connection error")
-    mock_client.delete_table.return_value = None
-    mock_get_client.return_value = mock_client
-
-    mock_patterns.return_value = [
-      "s3://test-bucket/sec/processed/filed=2024-Q1/nodes/Entity/*.parquet"
-    ]
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    result = await stager.stage_incremental_to_duckdb(year=2024, quarter=1)
-
-    # Should fail but temp table should be cleaned up
-    assert result.status == "partial"
-    assert result.error is not None
-    assert "Entity" in result.error
-    # delete_table is called at least once for temp cleanup
-    mock_client.delete_table.assert_called()
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.asyncio.sleep")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_non_entity_uses_insert_into_table(
-    self,
-    mock_env,
-    mock_s3_client,
-    mock_get_client,
-    mock_context,
-    mock_patterns,
-    mock_sleep,
-  ):
-    """Non-Entity tables still use insert_into_table (not upsert)."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-    mock_context.get_all_table_names_for_context.return_value = {"Fact": "nodes"}
-    mock_context.SEC_REPOSITORY = "sec"
-
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Fact"}]
-    mock_client.insert_into_table.return_value = {
-      "status": "success",
-      "result": {"row_count": 100},
-      "duration_seconds": 1.0,
-    }
-    mock_get_client.return_value = mock_client
-
-    mock_patterns.return_value = [
-      "s3://test-bucket/sec/processed/filed=2024-Q1/nodes/Fact/*.parquet"
-    ]
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    result = await stager.stage_incremental_to_duckdb(year=2024, quarter=1)
-
-    assert result.status == "success"
-    assert result.total_rows == 100
-    mock_client.insert_into_table.assert_called_once()
-    mock_client.create_table.assert_not_called()
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.asyncio.sleep")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_entity_retry_does_not_drop_entity_table(
-    self,
-    mock_env,
-    mock_s3_client,
-    mock_get_client,
-    mock_context,
-    mock_patterns,
-    mock_sleep,
-  ):
-    """On retry, Entity table is NOT dropped (drop_on_retry=False)."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-    mock_context.get_all_table_names_for_context.return_value = {"Entity": "nodes"}
-    mock_context.SEC_REPOSITORY = "sec"
-
-    call_count = 0
-
-    async def create_table_side_effect(**kwargs):
-      nonlocal call_count
-      call_count += 1
-      if call_count == 1:
-        return {"status": "failed", "error": "Timeout error"}
-      return {"status": "success", "result": {"row_count": 50}}
-
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Entity"}]
-    mock_client.create_table.side_effect = create_table_side_effect
-    mock_client.query_table.return_value = {"rows": [[50]]}
-    mock_client.delete_table.return_value = None
-    mock_client.boost_memory.return_value = None
-    mock_get_client.return_value = mock_client
-
-    mock_patterns.return_value = [
-      "s3://test-bucket/sec/processed/filed=2024-Q1/nodes/Entity/*.parquet"
-    ]
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    result = await stager.stage_incremental_to_duckdb(year=2024, quarter=1)
-
-    assert result.status == "success"
-    # delete_table should only be called for temp cleanup, never for "Entity" itself
-    for call in mock_client.delete_table.call_args_list:
-      args, kwargs = call
-      table_arg = args[1] if len(args) > 1 else kwargs.get("table_name")
-      assert table_arg != "Entity", "Entity table should never be dropped on retry"
 
 
 @pytest.mark.unit
@@ -1097,104 +750,43 @@ class TestStampCanonicalConcepts:
     client.execute_write.assert_not_called()
 
   @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_incremental_stamps_entity_after_the_upsert(
-    self, mock_env, mock_s3_client, mock_get_client, mock_context, mock_patterns
-  ):
-    """The upsert writes back the rows' frozen tickers, so the stamp follows it."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-    mock_context.get_all_table_names_for_context.return_value = {"Entity": "nodes"}
-    mock_context.SEC_REPOSITORY = "sec"
-    mock_patterns.return_value = ["s3://test-bucket/Entity/*.parquet"]
-    order: list[str] = []
+  async def test_entity_is_stamped_after_its_latest_rows_are_kept(self):
+    """Those rows carry the tickers of their filing, so the stamp follows."""
+    stager, order = _make_stager(), []
+    stager.staging_client = AsyncMock()
 
-    async def write(**kwargs):
-      order.append(kwargs["sql"].split()[0])
-      return {"rows": []}
+    def step(name, returned):
+      async def run(*_, **__):
+        order.append(name)
+        return returned
 
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Entity"}]
-    mock_client.create_table.return_value = {"status": "created"}
-    mock_client.query_table.return_value = {"rows": [[1]]}
-    mock_client.execute_write.side_effect = write
-    mock_get_client.return_value = mock_client
+      return run
 
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-
-    async def stamp(*_):
-      order.append("stamp")
-      return 0
-
-    with patch.object(stager, "stamp_entity_identity", stamp):
-      await stager.stage_incremental_to_duckdb(year=2026, quarter=4)
-
-    assert order[-3:] == ["DELETE", "INSERT", "stamp"]
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_incremental_stamps_even_when_the_quarter_has_no_files(
-    self, mock_env, mock_s3_client, mock_get_client, mock_context, mock_patterns
-  ):
-    """A table edit reaches existing rows on the next nightly run."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-    mock_context.get_all_table_names_for_context.return_value = {"Element": "nodes"}
-    mock_context.SEC_REPOSITORY = "sec"
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Element"}]
-    mock_get_client.return_value = mock_client
-    mock_patterns.return_value = []
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    with patch.object(
-      stager, "stamp_canonical_concepts", AsyncMock(return_value=(0, 0))
-    ) as stamp:
-      result = await stager.stage_incremental_to_duckdb(year=2026, quarter=4)
-
-    assert result.status == "success"
-    stamp.assert_awaited_once()
-
-  @pytest.mark.asyncio
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.s3_get_table_patterns")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_a_failed_stamp_fails_incremental_staging(
-    self, mock_env, mock_s3_client, mock_get_client, mock_context, mock_patterns
-  ):
-    """Materialization never proceeds on labels the stamp did not write."""
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-    mock_context.get_all_table_names_for_context.return_value = {"Element": "nodes"}
-    mock_context.SEC_REPOSITORY = "sec"
-    mock_client = AsyncMock()
-    mock_client.list_tables.return_value = [{"table_name": "Element"}]
-    mock_get_client.return_value = mock_client
-    mock_patterns.return_value = []
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    with patch.object(
-      stager,
-      "stamp_canonical_concepts",
-      AsyncMock(side_effect=RuntimeError("Write failed")),
+    with (
+      _one_table_staged(stager, "Entity"),
+      patch.object(stager, "keep_latest_entities", step("latest", 1)),
+      patch.object(stager, "stamp_entity_identity", step("stamp", 0)),
     ):
-      result = await stager.stage_incremental_to_duckdb(year=2026, quarter=4)
+      result = await stager.stage_to_duckdb(start_year=2024)
 
-    assert result.status == "error"
-    assert "Write failed" in result.error
+    assert result.status == "success" and order == ["latest", "stamp"]
+
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize(
+    ("table", "step"),
+    [("Element", "stamp_canonical_concepts"), ("Entity", "keep_latest_entities")],
+  )
+  async def test_a_failed_step_fails_the_stage(self, table, step):
+    """A graph is never built on rows a later step did not write."""
+    stager = _make_stager()
+    stager.staging_client = AsyncMock()
+    with (
+      _one_table_staged(stager, table),
+      patch.object(stager, step, AsyncMock(side_effect=RuntimeError("Write failed"))),
+    ):
+      result = await stager.stage_to_duckdb(start_year=2024)
+
+    assert result.status == "error" and "Write failed" in result.error
 
 
 class _DuckClient:
@@ -1375,33 +967,33 @@ class TestStagingClientChoice:
   @pytest.mark.asyncio
   async def test_a_given_client_takes_every_step(self):
     stager = _make_stager()
-    local = AsyncMock()
-    local.list_tables.return_value = []
-    stager.staging_client = local
-
-    with patch(
-      "robosystems.adapters.sec.processors.ingestion.staging.get_graph_client",
-      AsyncMock(side_effect=AssertionError("the graph instance was asked")),
+    local = stager.staging_client = AsyncMock()
+    with (
+      _one_table_staged(stager, "Report") as read,
+      patch(
+        "robosystems.adapters.sec.processors.ingestion.staging.get_graph_client",
+        AsyncMock(side_effect=AssertionError("the graph instance was asked")),
+      ),
     ):
-      result = await stager.stage_incremental_to_duckdb(year=2026, quarter=4)
+      result = await stager.stage_to_duckdb(start_year=2024)
 
-    local.list_tables.assert_awaited_once_with("sec")
-    assert result.status == "error" and "No existing DuckDB tables" in result.error
+    assert result.status == "success"
+    assert read.await_args.args[1] is local
 
   @pytest.mark.asyncio
   async def test_without_one_the_graph_instance_is_used(self):
-    stager = _make_stager()
-    remote = AsyncMock()
-    remote.list_tables.return_value = []
+    stager, remote = _make_stager(), AsyncMock()
+    with (
+      _one_table_staged(stager, "Report") as read,
+      patch(
+        "robosystems.adapters.sec.processors.ingestion.staging.get_graph_client",
+        AsyncMock(return_value=remote),
+      ) as factory,
+    ):
+      await stager.stage_to_duckdb(start_year=2024)
 
-    with patch(
-      "robosystems.adapters.sec.processors.ingestion.staging.get_graph_client",
-      AsyncMock(return_value=remote),
-    ) as factory:
-      await stager.stage_incremental_to_duckdb(year=2026, quarter=4)
-
-    factory.assert_awaited_once_with(graph_id="sec", operation_type="write")
-    remote.list_tables.assert_awaited_once_with("sec")
+    factory.assert_awaited_with(graph_id="sec", operation_type="write")
+    assert read.await_args.args[1] is remote
 
   def test_the_result_names_the_local_file(self, tmp_path):
     stager = _make_stager()
@@ -1524,3 +1116,51 @@ async def test_a_quarter_with_columns_an_earlier_one_lacks_is_staged_by_name(tmp
   # The fact both quarters hold is kept once, as first staged; the new one
   # has its figures under their own names.
   assert staged == [("a", 1.0, None, None), ("b", 2.0, "placed", 2025)]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_filer_keeps_the_row_of_the_last_quarter_it_filed_in(tmp_path):
+  import duckdb
+
+  def quarter(name, select):
+    folder = tmp_path / "sec/processed" / f"filed={name}" / "nodes" / "Entity"
+    folder.mkdir(parents=True)
+    duckdb.connect().execute(
+      f"COPY ({select}) TO '{folder}/part.parquet' (FORMAT parquet)"
+    )
+
+  quarter(
+    "2024-Q4",
+    "SELECT * FROM (VALUES ('a', 'Old Name'), ('b', 'Only Name')) t(identifier, name)",
+  )
+  # A column the earlier files lack, and the columns in another order.
+  quarter("2025-Q1", "SELECT 'NV' AS state, 'New Name' AS name, 'a' AS identifier")
+
+  class Local(_DuckDBClient):
+    async def execute_write(self, graph_id, sql, parameters=None, timeout=None):
+      local = sql.replace("s3://test-bucket", str(self.folder))
+      return {"rows": [list(row) for row in self.con.execute(local).fetchall()]}
+
+  client = Local(tmp_path)
+  client.con.execute(
+    'CREATE TABLE "Entity" (identifier VARCHAR, name VARCHAR, state VARCHAR)'
+  )
+  client.con.execute("INSERT INTO \"Entity\" VALUES ('a', 'Old Name', NULL)")
+  stager = _make_stager()
+
+  with patch.object(
+    stager,
+    "_table_patterns",
+    lambda *_: [
+      f"s3://test-bucket/sec/processed/filed={year}-Q*/nodes/Entity/*.parquet"
+      for year in (2024, 2025)
+    ],
+  ):
+    kept = await stager.keep_latest_entities(client, start_year=2024)
+
+  assert kept == 2
+  assert client.con.execute('SELECT * FROM "Entity" ORDER BY 1').fetchall() == [
+    ("a", "New Name", "NV"),
+    ("b", "Only Name", None),
+  ]

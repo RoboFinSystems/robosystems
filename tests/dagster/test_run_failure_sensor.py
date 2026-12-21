@@ -58,10 +58,10 @@ def test_registered_running_and_watching_every_job():
 
 @pytest.mark.unit
 def test_alarm_point_is_dimensionless_and_triage_point_names_the_job():
-  points = run_failure_metric_data("sec_materialize")
+  points = run_failure_metric_data("sec_graph_build")
 
   assert points[0] == {"MetricName": METRIC_NAME, "Value": 1, "Unit": "Count"}
-  assert points[1]["Dimensions"] == [{"Name": "Job", "Value": "sec_materialize"}]
+  assert points[1]["Dimensions"] == [{"Name": "Job", "Value": "sec_graph_build"}]
   assert points[1]["Value"] == 1
 
 
