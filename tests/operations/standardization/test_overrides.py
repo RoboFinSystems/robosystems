@@ -16,6 +16,7 @@ from robosystems.operations.standardization.layers import (
 )
 from robosystems.operations.standardization.overrides import (
   adjusted,
+  applies,
   carried,
   judge,
   sound,
@@ -34,6 +35,7 @@ from robosystems.taxonomy.scripts.propose_single_fixes import (
 pytestmark = pytest.mark.unit
 
 NET = "us-gaap:NetIncomeLoss"
+MINORITY = "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
 PROFIT = "us-gaap:ProfitLoss"
 WITH_NCI = (
   "us-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableTo"
@@ -465,14 +467,55 @@ def test_fixes_are_sound_while_the_totals_still_take_them():
   )
   # Needed where the line is filed as 4.1.
   assert sound(income(minority=4.1), style, adjustments=[fix])
-  # Still harmless where the line already reads 14.1.
-  assert sound(income(), style, adjustments=[fix])
+  # Not where the line already reads 14.1: the fix has nothing left to do,
+  # and a statement nobody has to correct has no corrected reading.
+  assert not sound(income(), style, adjustments=[fix])
   # Not where the statement holds and the fix would break it.
   wrong = dataclasses.replace(fix, amount=4.1)
   assert not sound(income(), style, adjustments=[wrong])
 
 
-MINORITY = "us-gaap:NetIncomeLossAttributableToNoncontrollingInterest"
+def test_an_added_amount_sized_for_a_gap_that_has_narrowed_is_set_aside():
+  style = load_style("CorporateFiler")
+  # Net income 10 short of its parts, and an amount added to close it.
+  plug = Adjustment("does not foot", "x:NotFooting", amount=-10.0, parent=NET)
+  assert sound(income(minority=4.1), style, adjustments=[plug])
+  # The reader now finds half of it: the same amount would overshoot.
+  assert not sound(income(minority=9.1), style, adjustments=[plug])
+
+
+def test_half_of_a_set_is_not_applied_without_the_other_half():
+  style = load_style("CorporateFiler")
+  needed = Adjustment("restated", MINORITY, amount=14.1, sources=(f"{MINORITY}[a=b]",))
+  gone = Adjustment("sign", "us-gaap:ALineTheReportNoLongerHas", factor=-1.0)
+  lines = income(minority=4.1)
+  assert sound(lines, style, adjustments=[needed])
+  assert not applies(lines, style, adjustments=[needed, gone])
+  assert not sound(lines, style, adjustments=[needed, gone])
+  # A row the style does not have is the same.
+  nowhere = Override(MINORITY, "is", "rs-gaap:NoSuchRow")
+  assert not applies(lines, style, [nowhere])
+
+
+def test_a_total_made_to_hold_with_a_line_from_one_that_held_is_not_accepted():
+  style = load_style("CorporateFiler")
+  current, later = "us-gaap:LiabilitiesCurrent", "us-gaap:LiabilitiesNoncurrent"
+  lines = [
+    line("us-gaap:AccountsPayableCurrent", 40.0, current, "balance"),
+    line("us-gaap:AccruedLiabilitiesCurrent", 20.0, current, "balance"),
+    line(current, 60.0, "us-gaap:Liabilities", "balance"),
+    line("us-gaap:LongTermDebtNoncurrent", 100.0, later, "balance"),
+    # 20 more than its one part: the accrual would fill it exactly.
+    line(later, 120.0, "us-gaap:Liabilities", "balance"),
+    line("us-gaap:Liabilities", 180.0, statement="balance"),
+  ]
+  move = Override(
+    "us-gaap:AccruedLiabilitiesCurrent", "is", "rs-gaap:OtherLiabilitiesNoncurrent"
+  )
+  verdict = judge(lines, style, [move])
+  assert verdict.fixed == ("rs-gaap:LiabilitiesNoncurrent",)
+  assert verdict.loosened == ("rs-gaap:LiabilitiesCurrent",)
+  assert not verdict.accepted and not sound(lines, style, [move])
 
 
 def turned_round(lines: list[ReportLine]) -> list[ReportLine]:

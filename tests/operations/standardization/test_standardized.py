@@ -119,5 +119,49 @@ def test_a_correction_is_a_second_reading_and_leaves_the_first_as_filed(style):
   assert restated[0].derived_from == fix.sources
 
 
+def test_an_amount_added_to_make_a_total_foot_marks_what_rests_on_it(style):
+  # Payables filed as 4 and nothing in the report says what they are: an
+  # amount is added so the filer's own total foots.
+  plug = Adjustment("does not foot", "x:NotFooting", amount=36.0, parent=CURRENT)
+  rows, _ = standardized(sheet(payable=4.0), style, Fixes(adjustments=(plug,)))
+  filed, corrected = by_row(rows), by_row(rows, CORRECTED)
+
+  assert corrected["LiabilitiesCurrent"].check == HOLDS
+  assert corrected["LiabilitiesCurrent"].added_to_foot == 36.0
+  assert corrected["LiabilitiesCurrent"].fix_lines == 1
+  # A row the amount is not on is not marked, nor anything as filed.
+  assert corrected["AccountsPayableCurrent"].added_to_foot == 0.0
+  assert all(row.added_to_foot == 0.0 and row.fix_lines == 0 for row in filed.values())
+
+
+def test_a_mapping_fix_that_harms_a_total_alone_stays_out_of_the_reading_as_filed(
+  style,
+):
+  current, later, both = CURRENT, "us-gaap:LiabilitiesNoncurrent", "us-gaap:Liabilities"
+  accrued = "us-gaap:AccruedLiabilitiesCurrent"
+  debt = "us-gaap:LongTermDebtNoncurrent"
+  lines = [
+    line(PAYABLE, 40.0, current),
+    line(accrued, 20.0, current),
+    line(current, 60.0, both),
+    line(debt, -100.0, later),
+    line(later, 120.0, both),
+    line(both, 180.0),
+  ]
+  # Read together, the debt's sign and the accrual moved beside it come to
+  # the long-term total. Alone, the move only takes a line from current
+  # liabilities, which held.
+  fixes = Fixes(
+    overrides=(Override(accrued, "is", "rs-gaap:OtherLiabilitiesNoncurrent"),),
+    adjustments=(Adjustment("sign", debt, factor=-1.0),),
+  )
+  _, sources = standardized(lines, style, fixes)
+  moved = {
+    source.reading: source.overridden for source in sources if source.line == accrued
+  }
+
+  assert moved == {STANDARDIZED: False, CORRECTED: True}
+
+
 def test_an_empty_statement_has_nothing(style):
   assert standardized([], style) == ([], [])
