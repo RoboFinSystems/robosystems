@@ -9,6 +9,7 @@ from robosystems.models.core import (
   InvitationStatus,
   OrgInvitation,
   OrgRole,
+  OrgUser,
 )
 
 
@@ -75,6 +76,31 @@ class TestOrgInvitationModel:
     assert invitation.is_expired
     assert OrgInvitation.get_valid_by_token(raw_token, test_db) is None
 
+  @pytest.mark.parametrize("change", ["demoted", "removed", "deactivated"])
+  def test_token_needs_a_current_admin_inviter(
+    self, test_db, test_user, test_org, change
+  ):
+    _, raw_token = OrgInvitation.create_invitation(
+      org_id=test_org.id,
+      email=f"{change}@example.com",
+      role=OrgRole.MEMBER,
+      invited_by=test_user.id,
+      session=test_db,
+    )
+    assert OrgInvitation.get_valid_by_token(raw_token, test_db) is not None
+
+    membership = OrgUser.get_by_org_and_user(test_org.id, test_user.id, test_db)
+    assert membership is not None
+    if change == "demoted":
+      membership.update_role(OrgRole.MEMBER, test_db)
+    elif change == "removed":
+      membership.delete(test_db)
+    else:
+      test_user.is_active = False
+      test_db.commit()
+
+    assert OrgInvitation.get_valid_by_token(raw_token, test_db) is None
+
   def test_mark_accepted_records_user(self, test_db, test_user, test_org):
     invitation, _ = OrgInvitation.create_invitation(
       org_id=test_org.id,
@@ -100,7 +126,7 @@ class TestOrgInvitationModel:
     )
     old_expiry = invitation.expires_at
 
-    new_token = invitation.rotate_token(test_db)
+    new_token = invitation.rotate_token(test_db, invited_by=test_user.id)
 
     assert new_token != old_token
     assert OrgInvitation.get_valid_by_token(old_token, test_db) is None

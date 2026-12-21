@@ -26,7 +26,7 @@ from robosystems.database import Model
 from robosystems.logger import logger
 from robosystems.utils.ulid import generate_prefixed_ulid
 
-from .org_user import OrgRole
+from .org_user import OrgRole, OrgUser
 
 
 class InvitationStatus(str, Enum):
@@ -150,8 +150,9 @@ class OrgInvitation(Model):
 
   @classmethod
   def get_valid_by_token(cls, raw_token: str, session: Session) -> OrgInvitation | None:
-    """Look up a pending, unexpired invitation by its raw token."""
-    return (
+    """Look up a pending, unexpired invitation by its raw token, whose inviter
+    is still an active admin or owner of the org."""
+    invitation = (
       session.query(cls)
       .filter(
         cls.token_hash == cls._hash_token(raw_token),
@@ -160,6 +161,18 @@ class OrgInvitation(Model):
       )
       .first()
     )
+    if invitation is None:
+      return None
+
+    inviter = OrgUser.get_by_org_and_user(
+      invitation.org_id, invitation.invited_by, session
+    )
+    if (
+      inviter is None or not inviter.can_manage_members() or not inviter.user.is_active
+    ):
+      logger.info(f"Org invitation {invitation.id} refused: its inviter has left")
+      return None
+    return invitation
 
   @classmethod
   def get_pending_for_org(
@@ -214,9 +227,11 @@ class OrgInvitation(Model):
       session.rollback()
       raise
 
-  def rotate_token(self, session: Session) -> str:
-    """Issue a fresh token and expiry for a pending invitation (resend)."""
+  def rotate_token(self, session: Session, invited_by: str) -> str:
+    """Issue a fresh token and expiry for a pending invitation (resend). The
+    resender becomes its inviter."""
     raw_token = secrets.token_urlsafe(32)
+    self.invited_by = invited_by
     self.token_hash = self._hash_token(raw_token)
     self.expires_at = datetime.now(UTC) + timedelta(days=ORG_INVITATION_EXPIRY_DAYS)
 

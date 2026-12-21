@@ -281,7 +281,9 @@ Adding someone to an org is an invitation, not a direct write — there is no en
 2. **Preview** — the registration page calls `GET /v1/auth/invitations/{token}` (anonymous) to show what is being joined: org name, invited email, role, and expiry. Unknown, expired, revoked, and already-accepted tokens all return 404.
 3. **Accept** — the invitee registers with `POST /v1/auth/register` carrying `invite_token`. They join the inviting org at the invited role instead of receiving a personal org, and the token itself proves control of the mailbox, so the account skips separate email verification. The email in the registration must match the one that was invited.
 
-Admins and owners can also list pending invitations (`GET /v1/orgs/{org_id}/invitations`), revoke a pending one (`DELETE .../invitations/{invitation_id}`), and resend (`POST .../invitations/{invitation_id}/resend` — this rotates the token, extends the expiry, and sends a fresh email).
+Admins and owners can also list pending invitations (`GET /v1/orgs/{org_id}/invitations`), revoke a pending one (`DELETE .../invitations/{invitation_id}`), and resend (`POST .../invitations/{invitation_id}/resend` — this rotates the token, extends the expiry, sends a fresh email, and makes the resender the inviter).
+
+The inviter needs a verified email address, and an invitation stays valid only while its inviter is an active admin or owner of the org. If they leave or change role, another admin can resend it.
 
 Invitations are gated by the `ORG_MEMBER_INVITATIONS_ENABLED` feature flag. With the flag off, sending an invitation and resending one return `501 Not Implemented`; listing, revoking and previewing still answer, and simply find nothing to act on.
 

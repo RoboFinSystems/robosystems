@@ -59,6 +59,14 @@ def _require_org_admin(org_id: str, user: User, db: Session) -> OrgUser:
   return membership
 
 
+def _require_verified_email(user: User) -> None:
+  if env.EMAIL_VERIFICATION_ENABLED and not user.email_verified:
+    raise HTTPException(
+      status_code=status.HTTP_403_FORBIDDEN,
+      detail="Verify your email address before inviting members",
+    )
+
+
 def _invitation_response(invitation: OrgInvitation) -> OrgInvitationResponse:
   invited_by_user = invitation.invited_by_user
   return OrgInvitationResponse(
@@ -138,6 +146,7 @@ async def create_invitation(
 
   try:
     _require_org_admin(org_id, current_user, db)
+    _require_verified_email(current_user)
 
     org = Org.get_by_id(org_id, db)
     if org is None:
@@ -305,6 +314,7 @@ async def resend_invitation(
 
   try:
     _require_org_admin(org_id, current_user, db)
+    _require_verified_email(current_user)
 
     invitation = OrgInvitation.get_by_id(invitation_id, db)
     if invitation is None or invitation.org_id != org_id:
@@ -325,7 +335,7 @@ async def resend_invitation(
         detail="Organization not found",
       )
 
-    raw_token = invitation.rotate_token(db)
+    raw_token = invitation.rotate_token(db, invited_by=current_user.id)
     _queue_invitation_email(
       background_tasks, fastapi_request, invitation, org.name, current_user, raw_token
     )
