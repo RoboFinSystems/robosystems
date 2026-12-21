@@ -262,7 +262,11 @@ class DuckDBConnectionPool:
         )
 
       conn = duckdb.connect(str(db_path))
-      self._configure_connection(conn, graph_id)
+      try:
+        self._configure_connection(conn, graph_id)
+      except Exception:
+        conn.close()
+        raise
       is_healthy = self._test_new_connection(conn)
 
       now = datetime.now(UTC)
@@ -362,84 +366,79 @@ class DuckDBConnectionPool:
   def _configure_connection(
     self, conn: duckdb.DuckDBPyConnection, graph_id: str = "sec"
   ):
-    """Load extensions, S3 credentials, and resource caps on a read-write conn.
+    """Set resource caps, extensions and S3 credentials on a read-write conn.
+
+    Raises when any of it fails, so an uncapped or half-configured connection
+    is never pooled. The caps come first: the rest runs under them.
 
     httpfs and postgres_scanner are loaded here and NOWHERE on the read-only
     tenant connection — that asymmetry is the sandbox.
     """
     from robosystems.config import env
 
-    try:
-      conn.execute("INSTALL httpfs")
-      conn.execute("LOAD httpfs")
-      conn.execute("INSTALL parquet")
-      conn.execute("LOAD parquet")
-      conn.execute("INSTALL postgres_scanner")
-      conn.execute("LOAD postgres_scanner")
+    max_threads = self._get_duckdb_max_threads()
+    conn.execute(f"SET threads TO {max_threads}")
 
-      if env.ENVIRONMENT in ["prod", "staging"]:
-        # Production/Staging: always use IAM roles (ECS task roles)
-        try:
-          conn.execute("CALL load_aws_credentials()")
-          conn.execute("SET s3_region=?", [env.AWS_DEFAULT_REGION])
-          logger.debug("Loaded AWS credentials from IAM role (production)")
-        except Exception as cred_err:
-          logger.error(f"Failed to load IAM role credentials in production: {cred_err}")
-          raise  # In production, credential failures should fail hard
-      elif env.AWS_S3_ACCESS_KEY_ID and env.AWS_S3_SECRET_ACCESS_KEY:
-        # Development: Use explicit credentials if provided
-        conn.execute("SET s3_access_key_id=?", [env.AWS_S3_ACCESS_KEY_ID])
-        conn.execute("SET s3_secret_access_key=?", [env.AWS_S3_SECRET_ACCESS_KEY])
+    memory_limit = self._get_duckdb_memory_limit(graph_id)
+    conn.execute(f"SET memory_limit='{memory_limit}'")
+
+    # Insertion order is irrelevant for staging and preserving it costs a lot
+    # of memory on multi-million-row tables (e.g. the SEC Element table).
+    conn.execute("SET preserve_insertion_order=false")
+
+    # Spill larger-than-memory operations to the EBS-backed staging volume,
+    # not /tmp on the small root volume. DUCKDB_STAGING_PATH is
+    # /app/data/staging in the container, mapped to /mnt/ladybug-data/staging
+    # on the host.
+    spill_dir = f"{env.DUCKDB_STAGING_PATH}/duckdb_spill"
+    conn.execute(f"SET temp_directory='{spill_dir}'")
+
+    conn.execute("INSTALL httpfs")
+    conn.execute("LOAD httpfs")
+    conn.execute("INSTALL parquet")
+    conn.execute("LOAD parquet")
+    conn.execute("INSTALL postgres_scanner")
+    conn.execute("LOAD postgres_scanner")
+
+    if env.ENVIRONMENT in ["prod", "staging"]:
+      # Production/Staging: always use IAM roles (ECS task roles)
+      try:
+        conn.execute("CALL load_aws_credentials()")
         conn.execute("SET s3_region=?", [env.AWS_DEFAULT_REGION])
-        logger.debug("Using explicit S3 credentials (development)")
-      else:
-        # Development fallback: Try credential provider chain
-        try:
-          conn.execute("CALL load_aws_credentials()")
-          conn.execute("SET s3_region=?", [env.AWS_DEFAULT_REGION])
-          logger.debug("Loaded AWS credentials from credential provider chain")
-        except Exception as cred_err:
-          logger.debug(
-            f"Could not load AWS credentials from provider chain: {cred_err}"
-          )
+        logger.debug("Loaded AWS credentials from IAM role (production)")
+      except Exception as cred_err:
+        logger.error(f"Failed to load IAM role credentials in production: {cred_err}")
+        raise  # In production, credential failures should fail hard
+    elif env.AWS_S3_ACCESS_KEY_ID and env.AWS_S3_SECRET_ACCESS_KEY:
+      # Development: Use explicit credentials if provided
+      conn.execute("SET s3_access_key_id=?", [env.AWS_S3_ACCESS_KEY_ID])
+      conn.execute("SET s3_secret_access_key=?", [env.AWS_S3_SECRET_ACCESS_KEY])
+      conn.execute("SET s3_region=?", [env.AWS_DEFAULT_REGION])
+      logger.debug("Using explicit S3 credentials (development)")
+    else:
+      # Development fallback: Try credential provider chain
+      try:
+        conn.execute("CALL load_aws_credentials()")
+        conn.execute("SET s3_region=?", [env.AWS_DEFAULT_REGION])
+        logger.debug("Loaded AWS credentials from credential provider chain")
+      except Exception as cred_err:
+        logger.debug(f"Could not load AWS credentials from provider chain: {cred_err}")
 
-      if env.AWS_ENDPOINT_URL_S3:
-        # DuckDB takes the endpoint without a scheme ("seaweedfs:8333"); the
-        # dev stack's S3 server is plain HTTP and addressed path-style.
-        endpoint = env.AWS_ENDPOINT_URL_S3.replace("http://", "").replace(
-          "https://", ""
-        )
-        conn.execute("SET s3_endpoint=?", [endpoint])
-        conn.execute("SET s3_url_style='path'")
-        conn.execute("SET s3_use_ssl=false")
-        logger.debug(
-          f"Configured DuckDB to use S3 endpoint: {endpoint} (from {env.AWS_ENDPOINT_URL_S3})"
-        )
-
-      max_threads = self._get_duckdb_max_threads()
-      conn.execute(f"SET threads TO {max_threads}")
-
-      memory_limit = self._get_duckdb_memory_limit(graph_id)
-      conn.execute(f"SET memory_limit='{memory_limit}'")
-
-      # Insertion order is irrelevant for staging and preserving it costs a lot
-      # of memory on multi-million-row tables (e.g. the SEC Element table).
-      conn.execute("SET preserve_insertion_order=false")
-
-      # Spill larger-than-memory operations to the EBS-backed staging volume,
-      # not /tmp on the small root volume. DUCKDB_STAGING_PATH is
-      # /app/data/staging in the container, mapped to /mnt/ladybug-data/staging
-      # on the host.
-      spill_dir = f"{env.DUCKDB_STAGING_PATH}/duckdb_spill"
-      conn.execute(f"SET temp_directory='{spill_dir}'")
-
+    if env.AWS_ENDPOINT_URL_S3:
+      # DuckDB takes the endpoint without a scheme ("seaweedfs:8333"); the
+      # dev stack's S3 server is plain HTTP and addressed path-style.
+      endpoint = env.AWS_ENDPOINT_URL_S3.replace("http://", "").replace("https://", "")
+      conn.execute("SET s3_endpoint=?", [endpoint])
+      conn.execute("SET s3_url_style='path'")
+      conn.execute("SET s3_use_ssl=false")
       logger.debug(
-        f"Configured DuckDB connection with S3 access, extensions, "
-        f"threads={max_threads}, memory_limit={memory_limit}, spill={spill_dir}"
+        f"Configured DuckDB to use S3 endpoint: {endpoint} (from {env.AWS_ENDPOINT_URL_S3})"
       )
 
-    except Exception as e:
-      logger.warning(f"Could not fully configure DuckDB connection: {e}")
+    logger.debug(
+      f"Configured DuckDB connection with S3 access, extensions, "
+      f"threads={max_threads}, memory_limit={memory_limit}, spill={spill_dir}"
+    )
 
   def _test_new_connection(self, conn: duckdb.DuckDBPyConnection) -> bool:
     """Test if a new connection is healthy."""
