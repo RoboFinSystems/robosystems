@@ -1197,6 +1197,26 @@ def test_a_disposition_is_on_a_check_that_fails(tenant):
 # ── several periods ──────────────────────────────────────────────────────
 
 
+def test_a_totals_terms_keep_the_order_the_framework_gives_them(tenant):
+  received = _received(tenant, prior=True)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  # The database returns rows that tie in the order it stores them, and a
+  # rewritten row is stored last: here the first of the total's two terms.
+  tenant.execute(
+    text(
+      "UPDATE associations SET weight = weight WHERE association_type = 'calculation' "
+      "AND to_element_id = (SELECT id FROM elements WHERE qname = 'fw:Cash')"
+    )
+  )
+  tenant.expire_all()
+
+  result = _standardize(tenant, received, mapping.mapping_id, all_periods=True)
+  (earlier,) = result.periods
+  status = {line["element"]: line["status"] for line in earlier["lines"]}
+  assert status["fw:Assets"] == "not available: needs fw:Cash, fw:OtherAssets"
+
+
 def test_every_period_the_report_states_is_standardized_into_one_report(tenant):
   received = _received(tenant, prior=True)
   taxonomy_id, metric_block = _framework(tenant)
