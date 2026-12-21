@@ -107,6 +107,7 @@ tuning/
   load_shedding/     # START_PRESSURE, STOP_PRESSURE
   mcp/               # MAX_RESULT_ROWS, MAX_RESULT_SIZE_MB
   materialization/   # Rebuild cadence + per-table timeouts (MIN_STALE_AGE, COPY_TIMEOUT, ...)
+  graph_build/       # Disk of a graph build that runs in its own task (VOLUME_GB)
   graph/             # Engine settings read per connection or at boot (ENGINE_PLAN_CACHE_MODE,
                      #   REPLICA_WARMUP_BUDGET_SECONDS, REPLICA_WARMUP_TICKERS)
 ```

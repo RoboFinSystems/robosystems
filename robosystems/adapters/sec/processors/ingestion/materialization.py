@@ -50,7 +50,8 @@ class LadybugMaterializer:
     already present, via a keyset anti-join in the Graph API.
     `batch_materialization` splits tables over `batch_size` rows into hash
     batches to stay under the OOM ceiling. `graph_client` builds a new graph on
-    the server it is on, in place of the instance the graph is served from.
+    the server it is on, in place of the instance the graph is served from; such
+    a build is whole or of no use, so it stops at the first table that fails.
     """
     start_time = time.time()
     log_progress = make_progress_logger(progress_callback)
@@ -136,6 +137,7 @@ class LadybugMaterializer:
         batch_size=batch_size,
         progress_callback=log_progress,
         incremental=incremental,
+        stop_at_failure=graph_client is not None,
       )
 
       duration = time.time() - start_time
@@ -262,9 +264,11 @@ class LadybugMaterializer:
     batch_size: int = MATERIALIZATION_BATCH_SIZE,
     progress_callback: ProgressCallback | None = None,
     incremental: bool = False,
+    stop_at_failure: bool = False,
   ) -> dict[str, Any]:
     """Materialize each table via the Graph API; large tables over `batch_size`
-    rows go in hash batches. `incremental` anti-joins against the existing graph."""
+    rows go in hash batches. `incremental` anti-joins against the existing graph.
+    `stop_at_failure` leaves the tables after a failed one unloaded."""
     log_progress = make_progress_logger(progress_callback)
 
     total_rows = 0
@@ -371,14 +375,19 @@ class LadybugMaterializer:
           )
 
       except Exception as e:
-        log_progress(f"[{i}/{total_tables}] FAILED {table_name}: {e}")
+        # A timeout's own message is empty: say what kind of error it was.
+        reason = str(e) or type(e).__name__
+        log_progress(f"[{i}/{total_tables}] FAILED {table_name}: {reason}")
         results.append(
           {
             "table_name": table_name,
             "status": "error",
-            "error": str(e),
+            "error": reason,
           }
         )
+        if stop_at_failure:
+          log_progress(f"Stopping: {total_tables - i} tables left unloaded")
+          break
 
     failed = [r for r in results if r.get("status") == "error"]
     succeeded = [r for r in results if r.get("status") != "error"]

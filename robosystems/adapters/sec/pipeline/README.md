@@ -149,9 +149,20 @@ replicas boot from. The shared master is not used and need not be awake.
   `replace_published` run; a trial is published with the differences recorded.
 - `ladybug_memory_mb` is the engine's buffer pool for the load, 44 GB by
   default in a 60 GB task.
-- The staging file and the graph file are on the task's disk together, and
-  Fargate's ceiling is 200 GB. A longer history needs an attached volume.
-
+- The first table that fails ends the build.
+- The staging file and the graph file are on one disk together. The job asks
+  ECS for an EBS volume (`build_disk_tags`), made when the task starts and
+  deleted when it stops; the Dagster stack's `BuildJobTaskDefinition` mounts it
+  and points `DUCKDB_STAGING_PATH` and `LBUG_DATABASE_PATH` at it. Its size is
+  the tuning parameter `graph_build/VOLUME_GB` (300): raise it for a longer
+  history with `just ssm-set <env> tuning/graph_build/VOLUME_GB 600`, then
+  restart the Dagster daemon and webserver, which read it at boot. Where the
+  stack offers none, the build uses the task's own disk, which stops at 200 GB
+  and is too slow for a load of the whole graph. AWS attaches no volume to a
+  Fargate task in the zone `use1-az3`, so the Dagster stack's subnets must not
+  include it.
+- `sec_graph_build_disk_test` measures that disk, and the task's own beside it,
+  in a few minutes. Run it before trusting a build to a disk that is new.
 - `standardize` (on by default) reads every 10-K and 10-Q in the staging file
   into its filer's reporting style, applies the fix batches under
   `sec/standardization/fixes/` in the processed bucket, derives each filer's

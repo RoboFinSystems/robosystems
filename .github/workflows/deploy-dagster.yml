@@ -306,6 +306,24 @@ jobs:
           echo "❌ Timed out waiting for API Security Group after 3 minutes"
           exit 1
 
+      # Deployed from S3: dagster.yaml exceeds the inline --template-body limit
+      # (51,200 bytes). Keyed by commit SHA, as deploy-api.yml does with its own.
+      - name: Upload Dagster template to S3
+        id: upload-template
+        run: |
+          # arn:aws:s3:::robosystems-deployment-<env> -> robosystems-deployment-<env>
+          BUCKET_ARN="${{ inputs.deployment_bucket_arn }}"
+          BUCKET="${BUCKET_ARN##*:}"
+          if [ -z "$BUCKET" ]; then
+            echo "ERROR: could not derive a bucket name from deployment_bucket_arn='${BUCKET_ARN}'"
+            exit 1
+          fi
+          KEY="cloudformation/${{ github.sha }}/dagster.yaml"
+          aws s3 cp cloudformation/dagster.yaml "s3://${BUCKET}/${KEY}" \
+            --region "${{ inputs.aws_region }}"
+          echo "template_url=https://${BUCKET}.s3.${{ inputs.aws_region }}.amazonaws.com/${KEY}" >> $GITHUB_OUTPUT
+          echo "Template uploaded: s3://${BUCKET}/${KEY}"
+
       - name: Deploy Dagster CloudFormation Stack
         id: deploy-stack
         run: |
@@ -370,7 +388,7 @@ jobs:
           if [ "$STACK_ACTION" = "create-stack" ]; then
             aws cloudformation $STACK_ACTION \
               --stack-name ${{ inputs.stack_name }} \
-              --template-body file://cloudformation/dagster.yaml \
+              --template-url ${{ steps.upload-template.outputs.template_url }} \
               --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
               --parameters $STACK_PARAMS \
               --tags \
@@ -382,7 +400,7 @@ jobs:
           else
             UPDATE_OUTPUT=$(aws cloudformation $STACK_ACTION \
               --stack-name ${{ inputs.stack_name }} \
-              --template-body file://cloudformation/dagster.yaml \
+              --template-url ${{ steps.upload-template.outputs.template_url }} \
               --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM \
               --parameters $STACK_PARAMS \
               --tags \
