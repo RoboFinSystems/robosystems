@@ -33,6 +33,7 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Iterator
 from datetime import date
+from functools import cached_property
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -421,14 +422,30 @@ class Corpus:
   about the elements on them."""
 
   def __init__(self, path: Path) -> None:
-    self.con = duckdb.connect(str(path), read_only=True)
-    self.meta: dict[str, tuple[str | None, str | None, bool]] = {
+    if path.is_dir():
+      # A part of a corpus (``stage_filer_corpus.split``), a folder a table.
+      self.con = duckdb.connect()
+      for table in sorted(folder for folder in path.iterdir() if folder.is_dir()):
+        at = (table / "*.parquet").as_posix().replace("'", "''")
+        self.con.execute(
+          f"CREATE VIEW {table.name} AS SELECT * FROM "
+          f"read_parquet('{at}', hive_partitioning = false)"
+        )
+    else:
+      self.con = duckdb.connect(str(path), read_only=True)
+
+  @cached_property
+  def meta(self) -> dict[str, tuple[str | None, str | None, bool]]:
+    return {
       q: (balance, period, bool(abstract))
       for q, abstract, _, balance, period in self.con.execute(
         "SELECT qname, is_abstract, item_type, balance, period_type FROM els"
       ).fetchall()
     }
-    self.texts: dict[tuple[str, str], str] = {
+
+  @cached_property
+  def texts(self) -> dict[tuple[str, str], str]:
+    return {
       (q, role): value
       for q, role, value in self.con.execute(
         "SELECT qname, role, value FROM texts"
@@ -449,8 +466,8 @@ class Corpus:
         item_type=(item_type or "").rsplit("#", 1)[-1],
         labels=[],
       )
-      for q, abstract, item_type, _, _ in self.con.execute(
-        "SELECT qname, is_abstract, item_type, balance, period_type FROM els"
+      for q, abstract, item_type in self.con.execute(
+        "SELECT qname, is_abstract, item_type FROM els"
       ).fetchall()
     }
     ends = dict(self.con.execute("SELECT rep, report_date FROM rep").fetchall())
@@ -466,7 +483,8 @@ class Corpus:
       "SELECT rep, struct, kind, order_value, weight, preferred_label, from_q, to_q "
       # In one order every time: where two arcs tie (a line with two parents
       # in one role, two children at one place) the reader takes the first.
-      "FROM arcs ORDER BY rep, struct, kind, order_value, from_q, to_q"
+      "FROM arcs ORDER BY rep, struct, kind, order_value, from_q, to_q, "
+      "weight, preferred_label"
     ).fetchall():
       arcs[rep][(struct, kind)].append(
         SimpleNamespace(

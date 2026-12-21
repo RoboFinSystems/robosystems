@@ -46,6 +46,7 @@ def build(tmp_path, monkeypatch):
     con.close()
   state = SimpleNamespace(
     s3=s3,
+    standardized=[],
     tags={"graph_build": "sec"},
     built={"Entity": 3},
     result=SimpleNamespace(
@@ -79,6 +80,15 @@ def build(tmp_path, monkeypatch):
   monkeypatch.setattr(graph_build.env, "DUCKDB_STAGING_PATH", str(tmp_path / "staging"))
   monkeypatch.setattr(graph_build.env, "LBUG_DATABASE_PATH", str(tmp_path / "graphs"))
   monkeypatch.setattr(graph_build, "close_and_count", lambda path: state.built)
+
+  def standardize(context, s3, staged_file):
+    # Before the server is up: nothing else has the file open.
+    assert state.clients == []
+    state.standardized.append(staged_file)
+    return {"filings": 2}
+
+  state.standardize = graph_build.standardize
+  monkeypatch.setattr(graph_build, "standardize", standardize)
 
   class Server:
     def __init__(self, graphs, staging, ladybug_memory_mb):
@@ -146,6 +156,57 @@ def test_a_build_that_does_not_say_what_it_replaces_is_refused(build, config, sa
     build.run(**config)
 
   assert build.clients == [] and build.s3.uploads == []
+
+
+def test_the_fetched_copy_is_standardized_before_it_is_loaded(build, tmp_path):
+  result = build.run(trial="t")
+  assert build.standardized == [tmp_path / "staging" / "sec.duckdb"]
+  assert result.metadata["standardized"] == {"filings": 2}
+
+  # Only the graph is published: the staging file on S3 stays as filed.
+  assert [key for key, _ in build.s3.uploads] == ["t.lbdb"]
+
+
+def test_a_graph_can_be_built_of_what_was_filed_alone(build):
+  result = build.run(trial="t", standardize=False)
+  assert build.standardized == []
+  assert result.metadata["standardized"] == {}
+
+
+class Batches:
+  """A bucket holding fix batches, listed a page at a time."""
+
+  def __init__(self, *keys):
+    self.keys = keys
+
+  def get_paginator(self, name):
+    return self
+
+  def paginate(self, Bucket, Prefix):
+    for key in self.keys:
+      yield {"Contents": [{"Key": Prefix + key, "ETag": f'"tag-{key}"'}]}
+    yield {}
+
+  def download_file(self, bucket, key, path):
+    with open(path, "w") as out:
+      out.write(key)
+
+
+def test_every_fix_batch_is_fetched_and_named(tmp_path):
+  s3 = Batches("overrides/a.parquet", "adjustments/b.parquet", "notes.txt")
+  found = graph_build.fetch_fixes(s3, "b", "fixes/", tmp_path)
+
+  assert found == {
+    "overrides/a.parquet": "tag-overrides/a.parquet",
+    "adjustments/b.parquet": "tag-adjustments/b.parquet",
+  }
+  assert (tmp_path / "overrides" / "a.parquet").exists()
+  assert not (tmp_path / "notes.txt").exists()
+
+
+def test_a_build_with_no_fix_batches_is_stopped(build, tmp_path):
+  with pytest.raises(Failure, match="No fix batches"):
+    build.standardize(build_asset_context(), Batches(), tmp_path / "sec.duckdb")
 
 
 def test_a_run_outside_its_job_is_refused(build):

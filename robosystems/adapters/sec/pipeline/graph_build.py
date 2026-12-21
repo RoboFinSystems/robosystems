@@ -1,8 +1,9 @@
 """Build the SEC graph file on the orchestrator, with no graph instance awake.
 
 The replicas boot from a graph file on S3 and do not care what wrote it. This
-fetches the staging file, starts a Graph API beside the run, materializes on
-it as the shared master would, checks what came out and publishes the file.
+fetches the staging file, adds the standardized statements to that copy,
+starts a Graph API beside the run, materializes on it as the shared master
+would, checks what came out and publishes the file.
 
 The graph stays small enough for one task's disk only while the corpus does:
 the staging file and the graph file are both on it for the whole load.
@@ -49,6 +50,67 @@ def _graph_destination(graph_id: str, trial: str | None = None) -> dict[str, str
       "s3_uri": f"s3://{destination['bucket']}/{key}",
     }
   return destination
+
+
+# DuckDB's share of the task while it standardizes. The engine that loads the
+# graph is not up yet, and the workers that read the filings need the rest.
+STANDARDIZE_MEMORY = "24GB"
+
+
+def fetch_fixes(s3: Any, bucket: str, prefix: str, folder: Path) -> dict[str, str]:
+  """Download the fix batches; each one's name and the tag of its contents, so
+  a run says which fixes it was built with."""
+  found: dict[str, str] = {}
+  for page in s3.get_paginator("list_objects_v2").paginate(
+    Bucket=bucket, Prefix=prefix
+  ):
+    for item in page.get("Contents", []):
+      name = item["Key"].removeprefix(prefix)
+      if not name.endswith(".parquet"):
+        continue
+      path = folder / name
+      path.parent.mkdir(parents=True, exist_ok=True)
+      s3.download_file(bucket, item["Key"], str(path))
+      found[name] = str(item["ETag"]).strip('"')
+  return found
+
+
+def standardize(
+  context: AssetExecutionContext, s3: Any, staged_file: Path
+) -> dict[str, Any]:
+  """Add the standardized statements to the fetched staging file, in place."""
+  from robosystems.adapters.sec.processors.ingestion.standardization import (
+    standardize_staging,
+  )
+  from robosystems.config.storage.shared import get_standardization_fixes_prefix
+
+  bucket, prefix = env.SHARED_PROCESSED_BUCKET, get_standardization_fixes_prefix()
+  fixes = staged_file.parent / "standardization-fixes"
+  batches = fetch_fixes(s3, bucket, prefix, fixes)
+  if not batches:
+    raise Failure(
+      description=(
+        f"No fix batches at s3://{bucket}/{prefix}: the statements would be "
+        "standardized without them, and nothing in the graph would say so"
+      )
+    )
+  context.log.info(f"Standardizing with {len(batches)} fix batches")
+  outcome = standardize_staging(
+    staged_file,
+    staged_file.parent / "standardizing",
+    fixes,
+    memory_limit=STANDARDIZE_MEMORY,
+    log=context.log.info,
+  )
+  context.log.info(f"Standardized: {outcome.counts}")
+  return {
+    "filings": outcome.filings,
+    "totals": outcome.checks,
+    "rows_added": {name: str(rows) for name, rows in outcome.rows.items()},
+    "counts": outcome.counts,
+    "seconds": outcome.seconds,
+    "fix_batches": batches,
+  }
 
 
 def staged_counts(path: Path) -> dict[str, int]:
@@ -190,6 +252,15 @@ def sec_graph_built(
     f"Fetched {source['s3_uri']} ({size / (1024**3):.2f} GB); "
     f"free disk {free_gb['after_fetch']} GB"
   )
+  standardized: dict[str, Any] = {}
+  if config.standardize:
+    with Usage(folder=staging) as reading:
+      standardized = standardize(context, s3, staged_file)
+    free_gb["after_standardizing"] = _free_gb(staged_file)
+    context.log.info(
+      f"Used while standardizing: {reading.summary()}; "
+      f"free disk {free_gb['after_standardizing']} GB"
+    )
   staged = staged_counts(staged_file)
   context.log.info(f"Staged: {len(staged)} tables, {sum(staged.values()):,} rows")
 
@@ -267,6 +338,7 @@ def sec_graph_built(
       "total_rows": str(sum(built.values())),
       "tables": len(built),
       "differences": differ,
+      "standardized": standardized,
       "load_seconds": round(result.duration_ms / 1000),
       "free_disk_gb": free_gb,
       "usage": usage.summary(),

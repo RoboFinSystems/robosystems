@@ -303,10 +303,25 @@ _SPAN = "coalesce(CAST({start} AS VARCHAR), '') || '/' || CAST({end} AS VARCHAR)
 
 
 def project(
-  out: Path, compiled: Sequence[Path], quarters: Path | None = None
+  out: Path,
+  compiled: Sequence[Path],
+  quarters: Path | None = None,
+  *,
+  memory_limit: str | None = None,
+  threads: int | None = None,
 ) -> dict[str, int]:
-  """Write the graph tables under ``out``; returns each table's row count."""
-  con = duckdb.connect()
+  """Write the graph tables under ``out``; returns each table's row count.
+
+  ``quarters`` is the file ``derive_quarters`` wrote, or a folder of them."""
+  if quarters is not None and quarters.is_dir():
+    quarters = quarters / "*.parquet"
+  out.mkdir(parents=True, exist_ok=True)
+  spill = (out / "spill").as_posix()
+  con = duckdb.connect(config={"temp_directory": spill})
+  if memory_limit:
+    con.execute(f"SET memory_limit = '{memory_limit}'")
+  if threads:
+    con.execute(f"SET threads = {int(threads)}")
   con.create_function("graph_id", graph_id, ["VARCHAR", "VARCHAR"], "VARCHAR")
   styles = style_rows(sorted(SHAPES))
   for name, rows in styles.items():
@@ -646,7 +661,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
            k.set_key || '#' || {span} || '#' || q."row" AS fact_key,
            graph_id('fact', k.set_key || '#' || {span} || '#' || q."row") AS fact_id
     FROM series_rows q
-    JOIN (SELECT cik, any_value(entity_id) AS entity_id FROM stated GROUP BY cik) e
+    JOIN (SELECT cik, min(entity_id) AS entity_id FROM stated GROUP BY cik) e
       USING (cik)
     LEFT JOIN (SELECT filing, statement, any_value(unit_id) AS unit_id
                FROM stated GROUP BY ALL) u

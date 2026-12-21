@@ -187,6 +187,10 @@ class SECGraphBuildConfig(Config):
   its file goes: a ``trial``, or ``replace_published`` to write over the file
   the replicas boot from.
 
+  ``standardize`` adds the filings' standardized statements and the filers'
+  series to the fetched copy before it is loaded, with the fix batches on S3
+  applied. The staging file on S3 is not written: it holds what was filed.
+
   ``ladybug_memory_mb`` is the buffer pool the engine gets while it loads. The
   run, DuckDB and the engine share the task's memory, so it sits well under it.
   """
@@ -195,6 +199,7 @@ class SECGraphBuildConfig(Config):
   staging_trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
   trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
   replace_published: bool = False
+  standardize: bool = True
   ladybug_memory_mb: int = Field(default=44 * 1024, ge=1024)
 
 
