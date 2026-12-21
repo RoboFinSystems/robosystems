@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import HTTPException, status
 
 from robosystems.graph_api.core.duckdb.pool import get_duckdb_pool
+from robosystems.graph_api.core.result_size import ResultSizeLimit
 from robosystems.graph_api.models.tables import (
   TableCreateRequest,
   TableCreateResponse,
@@ -795,7 +796,7 @@ class DuckDBTableManager:
     a ``threading`` lock released on a different thread than acquired it raises
     and wedges the lock permanently, and the streaming response driver resumes
     generators on arbitrary worker threads. Buffering is bounded by
-    MAX_QUERY_ROWS, so it is safe.
+    MAX_QUERY_ROWS and by the result size limit.
     """
     validate_read_only_sql(request.sql)
     pool = get_duckdb_pool()
@@ -807,8 +808,12 @@ class DuckDBTableManager:
             cursor = conn.execute(request.sql, request.parameters)
           else:
             cursor = conn.execute(request.sql)
+          result: list[tuple] = []
+          size = ResultSizeLimit()
           # One past the cap, so truncation is detectable.
-          result = cursor.fetchmany(MAX_QUERY_ROWS + 1)
+          while len(result) <= MAX_QUERY_ROWS and (row := cursor.fetchone()):
+            size.add(row)
+            result.append(row)
         description = cursor.description
 
       columns = [desc[0] for desc in description] if description else []
