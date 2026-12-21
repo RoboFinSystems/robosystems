@@ -464,7 +464,9 @@ class Corpus:
     )
     for rep, struct, kind, order, weight, preferred, up, down in self.con.execute(
       "SELECT rep, struct, kind, order_value, weight, preferred_label, from_q, to_q "
-      "FROM arcs"
+      # In one order every time: where two arcs tie (a line with two parents
+      # in one role, two children at one place) the reader takes the first.
+      "FROM arcs ORDER BY rep, struct, kind, order_value, from_q, to_q"
     ).fetchall():
       arcs[rep][(struct, kind)].append(
         SimpleNamespace(
@@ -488,7 +490,8 @@ class Corpus:
     unit = "unit_id, unit" if "unit_id" in staged else "NULL, NULL"
     for row in self.con.execute(
       "SELECT rep, fact, qname, numeric_value, decimals, dimension_count, "
-      f"period_type, start_date, end_date, {identifier}, {unit} FROM facts"
+      f"period_type, start_date, end_date, {identifier}, {unit} FROM facts "
+      "ORDER BY rep, qname, end_date, start_date, fact"
     ).fetchall():
       facts[row[0]].append(row[1:])
     for rep in sorted(arcs):

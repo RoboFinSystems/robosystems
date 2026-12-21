@@ -106,6 +106,21 @@ def _is_monetary(model: Any, qname: str) -> bool:
   return concept is not None and concept.item_type == "monetaryItemType"
 
 
+def _unit(fact: Any) -> str | None:
+  """The unit a fact is stated in, where the model's facts carry one."""
+  return getattr(fact, "unit", None) or getattr(fact, "unit_id", None)
+
+
+def _better(fact: Any, held: Any) -> bool:
+  """Whether a fact is taken over the one held for the same figure: the more
+  precise, and of two as precise the one whose identifier sorts first, so the
+  choice does not rest on the order the facts arrive in."""
+  ours, theirs = _precision(fact), _precision(held)
+  if ours != theirs:
+    return ours > theirs
+  return str(getattr(fact, "id", "") or "") < str(getattr(held, "id", "") or "")
+
+
 # concept -> the fact that states each of its figures: a plain figure by its
 # value, a member's by ``axis=member``.
 _Known = dict[str, dict[float | str, str]]
@@ -138,14 +153,26 @@ def _values(
   # concept -> span -> axis -> member -> the fact
   by_member: dict[str, dict[date | None, dict[str, dict[str, Any]]]] = {}
   plain_ids: dict[tuple[str, date | None, float], tuple[Any, str]] = {}
-  for fact in model.facts:
-    if fact.concept_qname not in concepts or fact.is_nil:
+  mine = [
+    fact
+    for fact in model.facts
+    if fact.concept_qname in concepts
+    and not fact.is_nil
+    and fact.numeric_value is not None
+    and _is_monetary(model, fact.concept_qname)
+    and (period := periods.get(fact.period_id)) is not None
+    and period.end == end
+  ]
+  # A statement is in one currency. A filer that states its figures again in
+  # another (a convenience translation) tags each line twice for the period:
+  # the currency most of the plain figures are in is the statement's, and a
+  # figure in any other is not read.
+  units = Counter(unit for fact in mine if not fact.dims and (unit := _unit(fact)))
+  main = min(units, key=lambda unit: (-units[unit], unit)) if units else None
+  for fact in mine:
+    if main is not None and _unit(fact) not in (None, main):
       continue
-    if fact.numeric_value is None or not _is_monetary(model, fact.concept_qname):
-      continue
-    period = periods.get(fact.period_id)
-    if period is None or period.end != end:
-      continue
+    period = periods[fact.period_id]
     span = None if period.period_type == "instant" else period.start
     if fact.dims:
       if len(fact.dims) == 1:
@@ -156,7 +183,7 @@ def _values(
           .setdefault(dim.axis_qname, {})
         )
         held = members.get(dim.member_qname)
-        if held is None or _precision(fact) > _precision(held):
+        if held is None or _better(fact, held):
           members[dim.member_qname] = fact
       continue
     figures[fact.concept_qname][span].add(float(fact.numeric_value))
@@ -166,7 +193,7 @@ def _values(
       if at not in plain_ids or _precision(fact) > plain_ids[at][0]:
         plain_ids[at] = (_precision(fact), str(fact.id))
     held = found[fact.concept_qname].get(span)
-    if held is None or _precision(fact) > _precision(held):
+    if held is None or _better(fact, held):
       found[fact.concept_qname][span] = fact
   if start is None:
     spans = Counter(s for by in found.values() for s in by if s is not None)
