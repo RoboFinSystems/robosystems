@@ -31,6 +31,11 @@ from robosystems.exceptions import (
   ConfigurationError,
 )
 from robosystems.graph_api.core.metrics_collector import LadybugMetricsCollector
+from robosystems.graph_api.core.result_size import (
+  MAX_BUFFERED_RESULT_BYTES,
+  ResultSizeLimit,
+  approximate_size,
+)
 from robosystems.graph_api.core.utils import (
   validate_database_name,
   validate_query_parameters,
@@ -484,6 +489,7 @@ class LadybugService:
         chunk_index = 0
         total_rows_sent = 0
         rows_buffer = []
+        buffered_bytes = 0
         truncated = False
 
         while query_result.has_next():
@@ -504,8 +510,12 @@ class LadybugService:
               columns = list(row_dict.keys())
 
           rows_buffer.append(row_dict)
+          buffered_bytes += approximate_size(row_dict)
 
-          if len(rows_buffer) >= chunk_size:
+          if (
+            len(rows_buffer) >= chunk_size
+            or buffered_bytes >= MAX_BUFFERED_RESULT_BYTES
+          ):
             chunk_data = {
               "chunk_index": chunk_index,
               "data": rows_buffer,
@@ -519,6 +529,7 @@ class LadybugService:
             chunk_index += 1
             total_rows_sent += len(rows_buffer)
             rows_buffer = []
+            buffered_bytes = 0
 
         # Always send at least one chunk, and always send a closing chunk when
         # truncated — otherwise a cap that lands exactly on a chunk boundary
@@ -722,8 +733,9 @@ class LadybugService:
             if extracted_aliases:
               columns = extracted_aliases
 
-          # Non-streaming results are fully buffered, so the row cap is what
-          # keeps a broad query from exhausting the instance's memory.
+          # Non-streaming results are fully buffered, so the row and size caps
+          # are what keep a broad query from exhausting the instance's memory.
+          size = ResultSizeLimit()
           while query_result.has_next() and len(rows) < MAX_BUFFERED_ROWS:
             row = integral_decimals_as_int(list(query_result.get_next()))
             if columns:
@@ -736,6 +748,12 @@ class LadybugService:
               rows.append(row_dict)
               if not columns:
                 columns = list(row_dict.keys())
+            try:
+              size.add(row_dict)
+            except HTTPException:
+              if hasattr(query_result, "close"):
+                query_result.close()
+              raise
 
           # Abandoning a partially consumed result keeps its Arrow buffers
           # alive; closing releases them.

@@ -183,7 +183,7 @@ class TestDuckDBTableManager:
     mock_pool = MagicMock()
     mock_conn = MagicMock()
     mock_cursor = mock_conn.execute.return_value
-    mock_cursor.fetchmany.return_value = [("Alice", 30), ("Bob", 25)]
+    mock_cursor.fetchone.side_effect = [("Alice", 30), ("Bob", 25), None]
     mock_cursor.description = [("name", None), ("age", None)]
     mock_pool.get_readonly_connection.return_value.__enter__.return_value = mock_conn
     mock_get_pool.return_value = mock_pool
@@ -204,7 +204,7 @@ class TestDuckDBTableManager:
     mock_pool = MagicMock()
     mock_conn = MagicMock()
     mock_cursor = mock_conn.execute.return_value
-    mock_cursor.fetchmany.return_value = []
+    mock_cursor.fetchone.side_effect = [None]
     mock_cursor.description = [("name", None), ("age", None)]
     mock_pool.get_readonly_connection.return_value.__enter__.return_value = mock_conn
     mock_get_pool.return_value = mock_pool
@@ -245,8 +245,11 @@ class TestDuckDBTableManager:
 
     mock_cursor = MagicMock()
     mock_cursor.description = [("id", None), ("name", None)]
-    # Buffered fetch: one fetchmany returns all rows, then chunked in-memory.
-    mock_cursor.fetchmany.return_value = [(1, "Alice"), (2, "Bob"), (3, "Charlie")]
+    # Buffered fetch: all rows are read first, then chunked in memory.
+    mock_cursor.fetchone.side_effect = [
+      *[(1, "Alice"), (2, "Bob"), (3, "Charlie")],
+      None,
+    ]
     mock_conn.execute.return_value = mock_cursor
 
     request = TableQueryRequest(graph_id="test_graph", sql="SELECT * FROM customers")
@@ -276,7 +279,7 @@ class TestDuckDBTableManager:
 
     mock_cursor = MagicMock()
     mock_cursor.description = [("id", None)]
-    mock_cursor.fetchmany.return_value = []
+    mock_cursor.fetchone.side_effect = [None]
     mock_conn.execute.return_value = mock_cursor
 
     request = TableQueryRequest(
