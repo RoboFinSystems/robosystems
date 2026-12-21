@@ -71,7 +71,9 @@ from robosystems.operations.roboledger.views import (
   ReportSelectorError,
   ReportTooLargeError,
   deduplicate_facts,
+  elements_not_found,
   filing_info,
+  fiscal_year_note,
   period_scope_hint,
   query_describe_filing,
   query_disclosures,
@@ -218,6 +220,12 @@ async def build_fact_grid_op(
       construction_time_ms=construction_time_ms,
       source="fact_grid",
       truncated=truncated,
+      elements_not_found=elements_not_found(
+        body.elements, fact_data, truncated=truncated
+      ),
+      fiscal_year_note=fiscal_year_note(
+        graph_id, body.elements, form=body.form, fiscal_year=body.fiscal_year
+      ),
       graph_freshness=await run_off_loop(graph_freshness, graph_id),
     )
 

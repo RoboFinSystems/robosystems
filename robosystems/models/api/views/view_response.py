@@ -115,6 +115,21 @@ class ViewMetadata(BaseModel):
       "see the rest."
     ),
   )
+  elements_not_found: list[str] = Field(
+    default_factory=list,
+    description=(
+      "Requested elements that no returned fact is on, for any entity or "
+      "period asked for. Empty when the result was truncated, since the facts "
+      "left out may have been on them."
+    ),
+  )
+  fiscal_year_note: str | None = Field(
+    default=None,
+    description=(
+      "How `fiscal_year` was read for standardized (`rs-gaap`) elements, when "
+      "that can differ from the year the filing gives itself."
+    ),
+  )
   graph_freshness: GraphFreshness | None = Field(
     default=None,
     description=(

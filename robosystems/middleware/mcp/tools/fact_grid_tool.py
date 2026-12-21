@@ -16,6 +16,8 @@ from robosystems.models.api.views.view_config import (
 from robosystems.operations.roboledger.views import (
   FactGridBuilder,
   FactGridTooBroadError,
+  elements_not_found,
+  fiscal_year_note,
   mixed_units_note,
   period_scope_hint,
   query_fact_grid,
@@ -45,10 +47,11 @@ class BuildFactGridTool:
       filters = """- entity/entities: Filter by ticker, CIK, or name. Use 'entities' array for multi-company.
 - period_type: 'annual', 'quarterly', or 'instant'. Important for duration elements (revenue, net income).
 - form: SEC filing type ('10-K', '10-Q')
-- fiscal_year/fiscal_period: Filter by report fiscal context"""
+- fiscal_year/fiscal_period: Filter by report fiscal context
+- Standardized rows: 'rs-gaap:' elements (e.g., 'rs-gaap:Revenues', 'rs-gaap:OperatingIncomeLoss') are one row per concept across US GAAP filers, whatever tag each used. Not every filer has them. Without form, their fiscal_year is the calendar year the fiscal year ENDS in, and fiscal_period also takes 'Q4'; a filer whose year ends in January or February may call that year one lower, so read period_end"""
       stamped = ""
       notes = """entity or entities is REQUIRED: this graph hosts thousands of filers, so an unscoped query returns an arbitrary slice of arbitrary companies.
-For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types. Companies may tag the same concept differently: for a cross-company comparison, run resolve-element per company (with its ticker), check the labels, and pass each company's qnames as elements."""
+For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types. Companies may tag the same concept differently: for a cross-company comparison, ask for the rs-gaap row first, and for a company it returns nothing for, run resolve-element (with its ticker), check the labels, and pass its qnames as elements."""
     else:
       differs = """**HOW IT DIFFERS FROM financial-statement-analysis / live-financial-statement:**
 - financial-statement-analysis returns ALL line items of one report from the graph-backed XBRL hypercube
@@ -101,11 +104,11 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       }
       properties["fiscal_year"] = {
         "type": "integer",
-        "description": "Filter by fiscal year (e.g., 2024). Uses Report.fiscal_year_focus.",
+        "description": "Filter by fiscal year (e.g., 2024). Uses Report.fiscal_year_focus; for rs-gaap elements without form, the calendar year the fiscal year ends in.",
       }
       properties["fiscal_period"] = {
         "type": "string",
-        "description": "Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Uses Report.fiscal_period_focus.",
+        "description": "Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Uses Report.fiscal_period_focus; for rs-gaap elements without form, the fact's own period, 'Q4' included.",
       }
     properties.update(
       {
@@ -158,6 +161,7 @@ Select by `elements` with `periods` or `period_type`. For income statement items
 - Deduplicated facts with element qnames, names, values, periods, units, and entity ticker/name — one record per fact, not a pivot table
 - Only consolidated totals (dimensional breakdowns excluded)
 - `truncated: true` when more facts matched than `limit` allowed; the ones returned are the most recent by period
+- `elements_not_found` names requested elements that no returned fact is on
 - A figure reported in two units (its own currency and a US-dollar translation) comes back once per unit, and `units_note` says so — never put two units in one series{stamped}
 
 **NOTES:**
@@ -308,6 +312,14 @@ Select by `elements` with `periods` or `period_type`. For income statement items
         )
       ),
     }
+
+    if not_found := elements_not_found(elements, fact_data, truncated=truncated):
+      response["elements_not_found"] = not_found
+
+    if year_note := fiscal_year_note(
+      self.client.graph_id, elements, form=form, fiscal_year=fiscal_year
+    ):
+      response["fiscal_year_note"] = year_note
 
     if mixed_units := units_reported_together(
       fact_grid.facts,
