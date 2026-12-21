@@ -408,7 +408,7 @@ All in `configs.py`:
 | `SECStageConfig` | `sec_duckdb_staged` | `reset_staging`, `year`, `start_year`/`end_year` |
 | `SECIncrementalStageConfig` | `sec_duckdb_incremental_staged` | `year`, `quarter` |
 | `SECHistoricalStageConfig` | historical staging | year range |
-| `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit`, `trial`, `replace_published` |
+| `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit`, `duckdb_threads`, `trial`, `replace_published` |
 | `SECStagingRestoreConfig` | `sec_staging_restored` | `timeout_seconds`, `trial`, `promote_trial` |
 | `SECMaterializeConfig` | `sec_graph_materialized` | `rebuild_graph`, `batch_materialization`, `materialization_batch_size` |
 | `SECArtifactConfig` | `sec_knowledge_artifacts` | artifact build options |
