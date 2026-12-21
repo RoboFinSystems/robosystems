@@ -275,3 +275,49 @@ class TestVectorOperations:
     method, path, _ = _call(request_mock)
     assert method == "POST"
     assert "Fact" in path
+
+
+@pytest.mark.unit
+class TestRestoreStaging:
+  @pytest.fixture
+  def post_mock(self, client):
+    response = MagicMock()
+    response.json.return_value = {"task_id": "restore_1", "status": "initiated"}
+    mock = AsyncMock(return_value=response)
+    client._post = mock
+    return mock
+
+  @pytest.mark.asyncio
+  async def test_posts_the_source_and_the_required_tables(self, client, post_mock):
+    result = await client.restore_staging(
+      "sec", {"bucket": "b", "key": "k/sec.duckdb"}, required_tables=["Fact"]
+    )
+
+    args, kwargs = post_mock.call_args
+    assert args[0] == "/databases/sec/staging-restore"
+    assert kwargs["json"] == {
+      "s3_source": {"bucket": "b", "key": "k/sec.duckdb"},
+      "required_tables": ["Fact"],
+    }
+    assert "X-Materialization-Lock-Token" not in kwargs["headers"]
+    assert result["task_id"] == "restore_1"
+
+  @pytest.mark.asyncio
+  async def test_forwards_a_held_lock_token(self, client, post_mock):
+    await client.restore_staging(
+      "sec", {"bucket": "b", "key": "k/sec.duckdb"}, lock_token="tok-9"
+    )
+
+    _, kwargs = post_mock.call_args
+    assert kwargs["headers"]["X-Materialization-Lock-Token"] == "tok-9"
+    assert "X-Materialization-Lock-Token" not in client.config.headers
+
+  @pytest.mark.asyncio
+  async def test_waiting_for_it_reports_a_failed_start(self, client):
+    client._post = AsyncMock(side_effect=RuntimeError("no writer"))
+
+    result = await client.restore_staging_with_sse(
+      "sec", {"bucket": "b", "key": "k/sec.duckdb"}
+    )
+
+    assert result == {"status": "failed", "error": "no writer"}

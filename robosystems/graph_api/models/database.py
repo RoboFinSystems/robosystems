@@ -212,6 +212,19 @@ class NodeDatabasesHealthResponse(BaseModel):
   databases: list[DatabaseInfo] = Field(..., description="Database health details")
 
 
+class StagingRestoreRequest(BaseModel):
+  """Request to replace a graph's DuckDB staging database from S3."""
+
+  s3_source: S3Destination = Field(
+    ..., description="S3 location of the staging database file (a .duckdb object)"
+  )
+  required_tables: list[str] = Field(
+    default_factory=list,
+    description="Tables the file must hold; one missing leaves the file in "
+    "place untouched",
+  )
+
+
 class RestoreResponse(BaseModel):
   """Response from restore operation."""
 

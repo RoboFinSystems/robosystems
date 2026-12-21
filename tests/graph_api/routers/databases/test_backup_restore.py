@@ -426,3 +426,191 @@ def test_r2_backup_hands_the_request_credentials_to_the_task_only(backup_client)
     "aws_secret_access_key": "r2-secret-access-key",
     "region_name": "auto",
   }
+
+
+class FakeHeld:
+  """A held lock that records whether its hold was ended."""
+
+  def __init__(self, owned=True):
+    self.lock = object()
+    self.owned = owned
+    self.ended = False
+
+  async def done(self):
+    self.ended = True
+
+
+@pytest.fixture
+def staging_client(monkeypatch, tmp_path):
+  """The restore router with the lock, the pool and the task stubbed."""
+  app = FastAPI()
+  app.include_router(restore_module.router)
+
+  task_manager = SimpleNamespace(
+    create_task=AsyncMock(return_value="task-789"),
+    fail_task=AsyncMock(),
+    update_task=AsyncMock(),
+    complete_task=AsyncMock(),
+  )
+  monkeypatch.setattr(restore_module, "restore_task_manager", task_manager)
+  perform = AsyncMock()
+  monkeypatch.setattr(restore_module, "perform_staging_restore", perform)
+
+  held = FakeHeld()
+  taken: list[tuple[str, str | None]] = []
+
+  async def take(graph_id, token, conflict_detail):
+    taken.append((graph_id, token))
+    held.owned = token is None
+    return held
+
+  monkeypatch.setattr(restore_module, "take_materialization_lock", take)
+  monkeypatch.setattr(
+    "robosystems.graph_api.core.duckdb.get_duckdb_pool",
+    lambda: SimpleNamespace(base_path=tmp_path),
+  )
+
+  def _factory(cluster_service):
+    app.dependency_overrides[get_ladybug_service] = lambda: cluster_service
+    client = TestClient(app)
+    client.task_manager = task_manager
+    client.perform = perform
+    client.held = held
+    client.taken = taken
+    return client
+
+  return _factory
+
+
+STAGING_BODY = {
+  "s3_source": {"bucket": "b", "key": "shared-repositories/databases/sec.duckdb"},
+  "required_tables": ["Fact"],
+}
+
+
+def test_staging_restore_starts_a_task_under_its_own_lock(staging_client):
+  client = staging_client(FakeClusterService(read_only=False))
+
+  response = client.post("/databases/sec/staging-restore", json=STAGING_BODY)
+
+  assert response.status_code == 200
+  payload = response.json()
+  assert payload["task_id"] == "task-789" and payload["database"] == "sec"
+  assert payload["system_backup_created"] is False
+  assert client.taken == [("sec", None)]
+  _, kwargs = client.perform.call_args
+  assert kwargs["s3_source"] == STAGING_BODY["s3_source"]
+  assert kwargs["required_tables"] == ["Fact"]
+  assert kwargs["held"] is client.held and client.held.owned
+  assert not client.held.ended  # the task ends the hold, not the request
+
+
+def test_staging_restore_keeps_a_lock_the_caller_holds(staging_client):
+  client = staging_client(FakeClusterService(read_only=False))
+
+  response = client.post(
+    "/databases/sec/staging-restore",
+    json=STAGING_BODY,
+    headers={"X-Materialization-Lock-Token": "tok-1"},
+  )
+
+  assert response.status_code == 200
+  assert client.taken == [("sec", "tok-1")]
+  _, kwargs = client.perform.call_args
+  assert kwargs["held"].owned is False
+
+
+def test_staging_restore_is_refused_on_a_read_only_node(staging_client):
+  client = staging_client(FakeClusterService(read_only=True))
+
+  response = client.post("/databases/sec/staging-restore", json=STAGING_BODY)
+
+  assert response.status_code == 403
+  assert client.taken == []
+
+
+def test_staging_restore_refuses_a_key_that_is_not_a_duckdb_file(staging_client):
+  client = staging_client(FakeClusterService(read_only=False))
+
+  response = client.post(
+    "/databases/sec/staging-restore",
+    json={"s3_source": {"bucket": "b", "key": "databases/sec.lbdb"}},
+  )
+
+  assert response.status_code == 400
+  assert client.taken == []
+
+
+def test_staging_restore_refuses_a_graph_id_outside_the_staging_folder(
+  staging_client,
+):
+  client = staging_client(FakeClusterService(read_only=False))
+
+  response = client.post("/databases/..%2Fsec/staging-restore", json=STAGING_BODY)
+
+  assert response.status_code in (400, 404)
+  assert client.taken == []
+
+
+def test_staging_restore_gives_the_lock_back_when_no_task_starts(staging_client):
+  client = staging_client(FakeClusterService(read_only=False))
+  client.task_manager.create_task.side_effect = RuntimeError("valkey down")
+
+  with pytest.raises(RuntimeError):
+    client.post("/databases/sec/staging-restore", json=STAGING_BODY)
+
+  assert client.held.ended
+  client.perform.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_the_staging_task_ends_its_hold_on_the_lock(monkeypatch):
+  task_manager = SimpleNamespace(complete_task=AsyncMock(), fail_task=AsyncMock())
+  monkeypatch.setattr(restore_module, "restore_task_manager", task_manager)
+  service = SimpleNamespace(execute_restore=AsyncMock(return_value={"status": "ok"}))
+  monkeypatch.setattr(
+    "robosystems.graph_api.core.staging_restore.StagingRestoreService",
+    lambda **_: service,
+  )
+
+  held = FakeHeld()
+  await restore_module.perform_staging_restore(
+    task_id="t",
+    graph_id="sec",
+    s3_source=STAGING_BODY["s3_source"],
+    required_tables=[],
+    held=held,
+    duckdb_pool=None,
+  )
+
+  assert held.ended
+  _, kwargs = service.execute_restore.call_args
+  assert kwargs["lock"] is held.lock
+  task_manager.complete_task.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_staging_task_is_recorded_and_frees_the_lock(monkeypatch):
+  task_manager = SimpleNamespace(complete_task=AsyncMock(), fail_task=AsyncMock())
+  monkeypatch.setattr(restore_module, "restore_task_manager", task_manager)
+  service = SimpleNamespace(
+    execute_restore=AsyncMock(side_effect=ValueError("holds no tables"))
+  )
+  monkeypatch.setattr(
+    "robosystems.graph_api.core.staging_restore.StagingRestoreService",
+    lambda **_: service,
+  )
+  held = FakeHeld()
+
+  await restore_module.perform_staging_restore(
+    task_id="t",
+    graph_id="sec",
+    s3_source=STAGING_BODY["s3_source"],
+    required_tables=[],
+    held=held,
+    duckdb_pool=None,
+  )
+
+  task_manager.fail_task.assert_awaited_once_with("t", "holds no tables")
+  task_manager.complete_task.assert_not_awaited()
+  assert held.ended

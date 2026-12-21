@@ -68,6 +68,7 @@ credentials on an `r2_download` backup.
 | POST | `/databases/{graph_id}/swap` | Promote `{graph_id}-wip` to active |
 | POST | `/databases/{graph_id}/backup` | Starts a task, returns `task_id` |
 | POST | `/databases/{graph_id}/restore` | Starts a task, returns `task_id` |
+| POST | `/databases/{graph_id}/staging-restore` | Replace the DuckDB staging database with a file from S3, under the materialization lock; starts a task |
 | POST | `/databases/{graph_id}/backup-download` | Stream a stored backup |
 
 ### Staging tables
