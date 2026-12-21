@@ -2,12 +2,16 @@
 series are in its own tables afterwards, and nothing filed is touched."""
 
 import shutil
+import subprocess
+import sys
 from datetime import date
+from pathlib import Path
 
 import duckdb
 import pytest
 from xbrlkit.serialize.lpg import ISO_8601_URI, graph_id
 
+import robosystems
 from robosystems.adapters.sec.processors.ingestion.standardization import (
   add_tables,
   standardize_staging,
@@ -306,3 +310,25 @@ def test_a_table_the_file_lacks_is_made_as_the_engine_loads_it(tmp_path):
   assert _rows(staging, "SELECT src, dst, weight FROM FACT_DERIVED_FROM_FACT") == [
     ("a", "b", 1.0)
   ]
+
+
+def test_the_workers_can_import_the_package_when_only_the_loader_could():
+  """Dagster takes the package's folder off the search path once the code is
+  loaded. ``-S`` leaves out what an installed copy would add to it."""
+  root = str(Path(robosystems.__file__).parent.parent)
+  packages = [path for path in sys.path if path.endswith("site-packages")]
+  code = f"""
+import os, sys
+sys.path += {packages!r}
+sys.path.insert(0, {root!r})
+from robosystems.adapters.sec.processors.ingestion import standardization
+sys.path.remove({root!r})
+before = list(sys.path)
+with standardization._workers(1, initializer=standardization._open_worker, initargs=(None,)) as pool:
+  assert pool.submit(os.getpid).result() != os.getpid()
+assert sys.path == before
+"""
+  ran = subprocess.run(
+    [sys.executable, "-S", "-c", code], cwd="/", capture_output=True, text=True
+  )
+  assert ran.returncode == 0, ran.stderr[-2000:]

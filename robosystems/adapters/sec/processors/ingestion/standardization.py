@@ -25,15 +25,19 @@ from __future__ import annotations
 import multiprocessing
 import os
 import shutil
+import sys
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import duckdb
+
+import robosystems
 
 FORMS = ("10-K", "10-Q")
 # The reports a worker holds at once.
@@ -62,6 +66,28 @@ class Standardized:
 
 # What a worker process reads with: opened once a process, not once a part.
 _worker: dict[str, Any] = {}
+
+
+@contextmanager
+def _workers(count: int, **settings: Any) -> Iterator[ProcessPoolExecutor]:
+  """A pool of processes started fresh, that can import this package.
+
+  Fresh, because one forked from this would inherit DuckDB's threads, which a
+  fork does not carry over. A fresh process imports by this one's search path,
+  and Dagster has the package on that only while it loads the code.
+  """
+  root = str(Path(robosystems.__file__).parent.parent)
+  missing = root not in sys.path
+  if missing:
+    sys.path.append(root)
+  try:
+    with ProcessPoolExecutor(
+      count, mp_context=multiprocessing.get_context("spawn"), **settings
+    ) as pool:
+      yield pool
+  finally:
+    if missing:
+      sys.path.remove(root)
 
 
 def _open_worker(fixes: str | None) -> None:
@@ -173,13 +199,9 @@ def standardize_staging(
     corpus.unlink()
     done("split", f"split them into {len(parts)} parts")
 
-    # Processes started fresh: one forked from this would inherit DuckDB's
-    # threads, which a fork does not carry over.
-    context = multiprocessing.get_context("spawn")
     compiled: list[Path] = []
-    with ProcessPoolExecutor(
+    with _workers(
       workers,
-      mp_context=context,
       initializer=_open_worker,
       initargs=(str(fixes) if fixes else None,),
     ) as pool:
@@ -198,7 +220,7 @@ def standardize_staging(
 
     quarters = work / "quarters"
     quarters.mkdir()
-    with ProcessPoolExecutor(workers, mp_context=context) as pool:
+    with _workers(workers) as pool:
       folders = [str(folder) for folder in compiled]
       for job in as_completed(
         [
