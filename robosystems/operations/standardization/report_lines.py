@@ -19,6 +19,7 @@ from robosystems.operations.standardization.types import (
   DERIVED,
   PerShareLine,
   ReportLine,
+  allowance,
   rounding,
 )
 
@@ -237,9 +238,16 @@ def _leaves(members: Mapping[str, float]) -> dict[str, float]:
   """The members with any whose value is the sum of others taken out: a filer
   states fee income by service line and again for the group the lines belong
   to, and adding both counts the lines twice."""
-  kept = sorted(members.items(), key=lambda item: abs(item[1]), reverse=True)
+  # A member with no amount adds nothing and proves nothing: left in the
+  # sums below, it would make either of two equal members the sum of the
+  # other and it.
+  empty = {member: value for member, value in members.items() if not value}
+  kept = sorted(
+    ((member, value) for member, value in members.items() if value),
+    key=lambda item: (-abs(item[1]), item[0]),
+  )
   if len(kept) > 14:
-    return dict(kept)
+    return dict(members)
   changed = True
   while changed and len(kept) > 2:
     changed = False
@@ -253,7 +261,7 @@ def _leaves(members: Mapping[str, float]) -> dict[str, float]:
         kept = rest
         changed = True
         break
-  return dict(kept)
+  return {**dict(kept), **empty}
 
 
 # One way a line stated by member could come to a figure: the value, and the
@@ -295,6 +303,16 @@ def _readings(
     sums.append(
       (sum(leaves.values()), tuple(f"{axis}={member}" for member in sorted(leaves)))
     )
+    if len(leaves) < len(members):
+      # A member taken out as the sum of others may be one more part that
+      # happens to equal them: every member summed is the other reading, for
+      # a total to choose between.
+      sums.append(
+        (
+          sum(members.values()),
+          tuple(f"{axis}={member}" for member in sorted(members)),
+        )
+      )
     if len(members) < 2:
       continue
     ranked = sorted(members.items(), key=lambda item: (-abs(item[1]), item[0]))
@@ -375,7 +393,7 @@ def _derive(
       for part in parts[parent]
       if part in plain
     )
-    allowed = unit * max(1, len(parts[parent]))
+    allowed = allowance(unit, len(parts[parent]))
     options: list[list[_Reading | None]] = []
     for every in (True, False):
       options = [[*_readings(by_member[qname], every), None] for qname in sorted(lines)]
@@ -409,7 +427,7 @@ def _derive(
   for parent, below in parts.items():
     if parent not in plain:
       continue
-    allowed = unit * len(below)
+    allowed = allowance(unit, len(below))
     left = plain[parent] - sum(
       calc_weight.get(q, 1.0) * values[q] for q in below if q in values
     )

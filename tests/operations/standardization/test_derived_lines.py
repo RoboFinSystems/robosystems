@@ -185,8 +185,10 @@ def test_with_a_part_not_stated_only_the_members_as_a_whole_restate_a_line():
 def test_an_axis_of_many_members_is_not_searched_for_groups():
   members = {f"x:M{n}": 1_000.0 * (n + 1) for n in range(11)}
   readings = _readings({PARTY: members}, every=True)
-  # All summed, and each member alone: no groups.
-  assert len(readings) == 12
+  # The members left once those that equal a sum of others are taken out,
+  # every member summed, and each member alone: no groups.
+  assert len(readings) == 13
+  assert readings[1][0] == sum(members.values())
 
 
 def test_too_many_readings_to_try_falls_back_to_the_plain_ones():

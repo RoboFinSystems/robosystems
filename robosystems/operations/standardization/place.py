@@ -28,6 +28,7 @@ from robosystems.operations.standardization.styles import Style
 from robosystems.operations.standardization.types import (
   Override,
   ReportLine,
+  allowance,
   rounding,
 )
 
@@ -106,6 +107,13 @@ def place(
   named = {
     line.name: style.row_for(line.element or line.name, statement) for line in lines
   }
+  # A second line on an element (its members, read beside the plain figure)
+  # is a part stated beside that line. On a total's element it is not the
+  # total stated again: placed as one it would take the total's place.
+  for line in lines:
+    found = named[line.name]
+    if line.element and found and found[1] and style.is_total(found[0], statement):
+      named[line.name] = (found[0], False)
   fixed: dict[str, Override] = {}
   for fix in overrides:
     if fix.line not in by_name:
@@ -375,7 +383,7 @@ def place(
     """Whether a line of the report is the sum of the parts stated under it."""
     below = [by_name[part] for part in parts[name]]
     added = sum(part.value * part.calc_weight for part in below)
-    return abs(added - by_name[name].value) <= unit * len(below)
+    return abs(added - by_name[name].value) <= allowance(unit, len(below))
 
   def restated(line: ReportLine, found: tuple[str, bool] | None) -> bool:
     """Whether a line is a figure stated again outside the filer's sums: it
