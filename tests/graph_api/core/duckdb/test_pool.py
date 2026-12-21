@@ -599,6 +599,77 @@ class TestDuckDBMemoryOverrides:
 
 
 @pytest.mark.unit
+class TestConnectionSetup:
+  """A read-write connection is pooled fully configured or not at all."""
+
+  @staticmethod
+  def _connect(fail_on: str, opened: list):
+    """A real connection on which one setup statement fails."""
+    import duckdb
+
+    real_connect = duckdb.connect
+
+    class _Failing:
+      def __init__(self, path):
+        self.inner = real_connect(path)
+        self.statements: list[str] = []
+        self.closed = False
+        opened.append(self)
+
+      def execute(self, sql, *args):
+        self.statements.append(sql)
+        if fail_on in sql:
+          raise RuntimeError(f"{fail_on} unavailable")
+        if sql.startswith(("INSTALL", "LOAD", "CALL", "SET s3_")):
+          return self.inner
+        return self.inner.execute(sql, *args)
+
+      def close(self):
+        self.closed = True
+        self.inner.close()
+
+    return _Failing
+
+  @pytest.mark.parametrize(
+    "fail_on",
+    ["LOAD httpfs", "INSTALL postgres_scanner", "load_aws_credentials", "SET threads"],
+  )
+  def test_failed_setup_is_not_pooled(self, tmp_path, fail_on):
+    from robosystems.config import env
+
+    pool = _make_pool(tmp_path)
+    opened: list = []
+    with (
+      patch.object(env, "ENVIRONMENT", "prod"),
+      patch("duckdb.connect", self._connect(fail_on, opened)),
+      pytest.raises(RuntimeError, match="unavailable"),
+    ):
+      with pool.get_connection("kgsetup"):
+        pass
+
+    assert [c.closed for c in opened] == [True]
+    assert not pool._pools.get("kgsetup")
+
+  def test_caps_are_set_before_anything_that_can_fail(self, tmp_path):
+    from robosystems.config import env
+
+    pool = _make_pool(tmp_path)
+    opened: list = []
+    with (
+      patch.object(env, "ENVIRONMENT", "prod"),
+      patch("duckdb.connect", self._connect("nothing fails", opened)),
+      pool.get_connection("kgsetup"),
+    ):
+      pass
+
+    statements = opened[0].statements
+    first_install = next(i for i, q in enumerate(statements) if "INSTALL" in q)
+    before = " ".join(statements[:first_install])
+    for cap in ("threads", "memory_limit", "temp_directory"):
+      assert cap in before
+
+
+@pytest.mark.unit
 class TestReadOnlySandbox:
   """The hardened read-only tenant connection (P0 security fix)."""
 
