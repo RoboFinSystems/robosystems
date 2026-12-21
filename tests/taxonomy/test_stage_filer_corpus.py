@@ -224,3 +224,59 @@ def test_tables_without_units_stage_with_the_unit_empty(layouts, tmp_path):
   (processed / "relationships" / "FACT_HAS_UNIT.parquet").unlink()
   facts = _staged(processed, tmp_path / "n.duckdb")["facts"]
   assert len(facts) == 3 and {(row[6], row[7]) for row in facts} == {(None, None)}
+
+
+def _staging(processed, path, statements=()):
+  # One DuckDB file, a table a node type and a relationship as src and dst.
+  con = duckdb.connect(str(path))
+  for table in (processed / "nodes").glob("*.parquet"):
+    con.execute(f"CREATE TABLE \"{table.stem}\" AS SELECT * FROM '{table}'")
+  for table in (processed / "relationships").glob("*.parquet"):
+    con.execute(
+      f'CREATE TABLE "{table.stem}" AS '
+      f'SELECT "from" AS src, "to" AS dst FROM \'{table}\''
+    )
+  for statement in statements:
+    con.execute(statement)
+  con.close()
+  return path
+
+
+def test_the_staging_database_stages_the_same_rows(layouts, tmp_path):
+  export, processed = layouts
+  staging = _staging(processed, tmp_path / "sec.duckdb")
+  assert _staged(staging, tmp_path / "s.duckdb") == _staged(
+    export, tmp_path / "e.duckdb"
+  )
+
+
+def test_a_staging_database_without_units_stages_with_the_unit_empty(layouts, tmp_path):
+  _, processed = layouts
+  staging = _staging(processed, tmp_path / "sec.duckdb", ['DROP TABLE "FACT_HAS_UNIT"'])
+  facts = _staged(staging, tmp_path / "s.duckdb")["facts"]
+  assert len(facts) == 3 and {(row[6], row[7]) for row in facts} == {(None, None)}
+
+
+def test_a_staging_database_missing_a_table_is_refused_by_name(layouts, tmp_path):
+  _, processed = layouts
+  staging = _staging(processed, tmp_path / "sec.duckdb", ['DROP TABLE "Period"'])
+  with pytest.raises(FileNotFoundError, match="Period"):
+    _staged(staging, tmp_path / "s.duckdb")
+
+
+def test_a_staging_database_holding_a_report_twice_is_refused(layouts, tmp_path):
+  _, processed = layouts
+  staging = _staging(
+    processed,
+    tmp_path / "sec.duckdb",
+    ['INSERT INTO "Report" SELECT * FROM "Report" LIMIT 1'],
+  )
+  with pytest.raises(ValueError, match="repeated Report"):
+    _staged(staging, tmp_path / "s.duckdb")
+
+
+def test_a_file_that_is_no_database_is_refused(tmp_path):
+  other = tmp_path / "notes.txt"
+  other.write_text("not a database")
+  with pytest.raises(FileNotFoundError, match="not a staging database"):
+    _staged(other, tmp_path / "s.duckdb")

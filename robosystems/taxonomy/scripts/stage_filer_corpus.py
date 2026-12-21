@@ -1,18 +1,20 @@
 """Stage the face statements of one form and fiscal year from the SEC graph's
 tables, as Parquet, into a DuckDB file.
 
-The tables are read in either of two layouts. The export (``icebug-disk/`` on
+The tables are read in any of three layouts. The export (``icebug-disk/`` on
 the ``robosystems/sec-xbrl-knowledge-graphs`` dataset) is one Parquet file a
 node table and, for each relationship, a row pointer file and a target file in
 compressed-sparse-row form: a source node's targets are ``indices[indptr[i] :
 indptr[i + 1]]``, and a node's offset is its row number in its table. The
 process stage's own output is ``nodes/<Table>`` and ``relationships/<NAME>`` as
 Parquet, one file or a folder of part files, a relationship a row of ``from``
-and ``to`` identifiers. Either way this reads only what the face statements
-need: each report's statement structures (every one the filing calls a
-statement; the reader decides from its title which is the income statement),
-their presentation and calculation arcs, the facts in them with their periods
-and single dimensions, and the labels of the elements on them.
+and ``to`` identifiers. The pipeline's staging database is one DuckDB file, a
+table a node type and a table a relationship, already deduplicated: what a run
+inside the pipeline reads. Whichever it is, this reads only what the face
+statements need: each report's statement structures (every one the filing
+calls a statement; the reader decides from its title which is the income
+statement), their presentation and calculation arcs, the facts in them with
+their periods and single dimensions, and the labels of the elements on them.
 
     uv run python -m robosystems.taxonomy.scripts.stage_filer_corpus \\
         data/downloads/huggingface/icebug-disk data/filer-corpus.duckdb \\
@@ -137,13 +139,95 @@ class _Tables:
     return f"JOIN {self._edge(edge)} x{alias} ON x{alias}.src = {key}"
 
 
-def layout_of(folder: Path) -> _Icebug | _Tables:
-  """Which of the two layouts a folder holds."""
+class _Staging:
+  """The pipeline's staging database: one DuckDB file, a table a node type
+  and a table a relationship (``src`` and ``dst``), already deduplicated. It
+  is written every day and published inside the system, so it is what a run
+  in the pipeline reads."""
+
+  # Every table the stager reads but the units, which a file may lack.
+  REQUIRED = frozenset(
+    {
+      "Association",
+      "Dimension",
+      "Element",
+      "Entity",
+      "Fact",
+      "Label",
+      "Period",
+      "Report",
+      "Structure",
+      "ASSOCIATION_HAS_FROM_ELEMENT",
+      "ASSOCIATION_HAS_TO_ELEMENT",
+      "ELEMENT_HAS_LABEL",
+      "ENTITY_HAS_REPORT",
+      "FACT_HAS_DIMENSION",
+      "FACT_HAS_ELEMENT",
+      "FACT_HAS_PERIOD",
+      "FACT_SET_CONTAINS_FACT",
+      "REPORT_HAS_FACT_SET",
+      "STRUCTURE_HAS_ASSOCIATION",
+      "STRUCTURE_HAS_FACT_SET",
+    }
+  )
+
+  def __init__(self, path: Path) -> None:
+    self.path = path
+    self.tables: set[str] = set()
+
+  def prepare(self, con: duckdb.DuckDBPyConnection) -> None:
+    at = str(self.path).replace("'", "''")
+    try:
+      con.execute(f"ATTACH '{at}' AS graph (READ_ONLY)")
+    except duckdb.Error as error:
+      raise FileNotFoundError(
+        f"{self.path} is not a staging database this DuckDB can read: {error}"
+      ) from error
+    self.tables = {
+      row[0]
+      for row in con.execute(
+        "SELECT table_name FROM information_schema.tables WHERE table_catalog = 'graph'"
+      ).fetchall()
+    }
+    missing = sorted(self.REQUIRED - self.tables)
+    if missing:
+      raise FileNotFoundError(f"{self.path} has no table {', '.join(missing)}")
+    # The joins take a node's identifier as its key, so a report or a filer
+    # held twice would count its facts twice.
+    for table in ("Report", "Entity"):
+      rows, distinct = con.execute(
+        f'SELECT count(*), count(DISTINCT identifier) FROM graph."{table}"'
+      ).fetchone() or (0, 0)
+      if rows != distinct:
+        raise ValueError(
+          f"{self.path} holds {rows - distinct} repeated {table} identifiers"
+        )
+
+  def has(self, edge: str) -> bool:
+    return edge in self.tables and (edge != "FACT_HAS_UNIT" or "Unit" in self.tables)
+
+  def node(self, table: str, columns: str, where: str = "true") -> str:
+    return (
+      f'(SELECT * FROM (SELECT identifier AS off, {columns} FROM graph."{table}") '
+      f"WHERE {where})"
+    )
+
+  def many(self, edge: str, source: str, key: str) -> str:
+    return f'{source} s JOIN graph."{edge}" i ON i.src = s.{key}'
+
+  def one(self, edge: str, key: str, alias: str) -> str:
+    return f'JOIN graph."{edge}" x{alias} ON x{alias}.src = {key}'
+
+
+def layout_of(folder: Path) -> _Icebug | _Tables | _Staging:
+  """Which of the three layouts a path holds."""
+  if folder.is_file():
+    return _Staging(folder)
   if (folder / "nodes_Report.parquet").exists():
     return _Icebug(folder)
   if (folder / "nodes").is_dir():
     return _Tables(folder)
-  raise FileNotFoundError(f"{folder} holds neither layout of the graph's tables")
+  raise FileNotFoundError(f"{folder} holds no layout of the graph's tables")
 
 
 def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, int]:
@@ -230,6 +314,8 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
   counts: dict[str, int] = {}
   with duckdb.connect(str(out)) as con:
     con.execute("SET preserve_insertion_order = false")
+    if isinstance(source, _Staging):
+      source.prepare(con)
     for name, sql in steps:
       con.execute(f"CREATE OR REPLACE TABLE {name} AS {sql}")
       row = con.execute(f"SELECT count(*) FROM {name}").fetchone()
@@ -269,7 +355,12 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
 
 def main() -> None:
   parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", 1)[0])
-  parser.add_argument("parquet", type=Path, help="the export's icebug-disk folder")
+  parser.add_argument(
+    "parquet",
+    type=Path,
+    help="the export's icebug-disk folder, the process stage's folder, "
+    "or the staging DuckDB file",
+  )
   parser.add_argument("out", type=Path, help="the DuckDB file to write")
   parser.add_argument("--form", default="10-K")
   parser.add_argument("--fiscal-year", type=int, default=2025)
