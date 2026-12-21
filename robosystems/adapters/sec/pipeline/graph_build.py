@@ -5,8 +5,8 @@ fetches the staging file, adds the standardized statements to that copy,
 starts a Graph API beside the run, materializes on it as the shared master
 would, checks what came out and publishes the file.
 
-The graph stays small enough for one task's disk only while the corpus does:
-the staging file and the graph file are both on it for the whole load.
+The staging file and the graph file are both on the run's disk for the whole
+load: a volume attached to the task, where the stack offers one.
 """
 
 import asyncio

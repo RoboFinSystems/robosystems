@@ -7,14 +7,20 @@ jobs so a failed materialize re-runs without re-staging. Local recipes:
 ``just sec-download``, ``just sec-materialize``, ``just sec-load``.
 """
 
+from typing import Any
+
 from dagster import (
   AssetSelection,
   define_asset_job,
+  job,
 )
+
+from robosystems.config import env
 
 from .artifact import sec_knowledge_artifacts
 from .catalog import sec_filing_catalog
 from .configs import sec_quarter_partitions
+from .disk_test import measure_build_disks
 from .documents import sec_current_reports, sec_filing_documents
 from .download import sec_raw_filings
 from .duckdb_s3_publish import (
@@ -274,10 +280,51 @@ sec_staging_restore_job = define_asset_job(
 )
 
 
+def build_disk_tags(task_definition: str, volume_role: str) -> dict[str, Any]:
+  """The tags that give a build its disk: an EBS volume, made when the task
+  starts and deleted when it stops.
+
+  A task's own disk stops at 200 GB, and a load of the whole graph spent most
+  of its time waiting on it; how fast it is cannot be asked for. Where the stack
+  offers no volume, that disk is still what is used.
+  """
+  if not (task_definition and volume_role):
+    return {
+      "ecs/ephemeral_storage": "200",
+      "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
+    }
+  return {
+    "ecs/ephemeral_storage": "21",
+    "ecs/run_task_kwargs": {
+      **ON_DEMAND_RUN_TASK_KWARGS,
+      "taskDefinition": task_definition,
+      "volumeConfigurations": [
+        {
+          "name": "build",
+          "managedEBSVolume": {
+            "roleArn": volume_role,
+            "volumeType": "gp3",
+            "sizeInGiB": 500,
+            # What an 8 vCPU task can sustain; the throughput is above its
+            # 250 MiB/s, which it may exceed for a while.
+            "iops": 10000,
+            "throughput": 500,
+            "encrypted": True,
+            "filesystemType": "ext4",
+            "terminationPolicy": {"deleteOnTermination": True},
+            "tagSpecifications": [
+              {"resourceType": "volume", "propagateTags": "TASK_DEFINITION"}
+            ],
+          },
+        }
+      ],
+    },
+  }
+
+
 # The graph file built in the run's own task, from the staging file on S3. Both
-# files are on the task's disk at once, at Fargate's 200 GB ceiling. Nothing
-# the shared master holds is read or written, so it needs no place in the
-# master's queues, only one of its own.
+# files are on the task's disk at once. Nothing the shared master holds is read
+# or written, so it needs no place in the master's queues, only one of its own.
 sec_graph_build_job = define_asset_job(
   name="sec_graph_build",
   description="Build the SEC graph file on the orchestrator and publish it.",
@@ -288,10 +335,27 @@ sec_graph_build_job = define_asset_job(
     "graph_build": "sec",
     "ecs/cpu": "8192",
     "ecs/memory": "61440",
-    "ecs/ephemeral_storage": "200",
-    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
+    **build_disk_tags(
+      env.DAGSTER_ECS_BUILD_TASK_DEFINITION, env.DAGSTER_ECS_BUILD_VOLUME_ROLE
+    ),
   },
 )
+
+
+# The graph build's own task, to measure its disk in: what a disk sustains goes
+# by the size of the task as well.
+@job(
+  name="sec_graph_build_disk_test",
+  description="Measure the disk a graph build would run on (a few minutes).",
+  tags={
+    key: value
+    for key, value in (sec_graph_build_job.tags or {}).items()
+    if key.startswith("ecs/")
+  }
+  | {"pipeline": "sec", "phase": "disk_test"},
+)
+def sec_graph_build_disk_test_job():
+  measure_build_disks()
 
 
 sec_historical_stage_job = define_asset_job(

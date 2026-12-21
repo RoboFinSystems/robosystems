@@ -369,3 +369,22 @@ async def test_a_load_that_was_not_given_its_memory_does_not_start():
 
   assert result.status == "error" and "not given its memory" in result.error
   client.materialize_table.assert_not_awaited()
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_build_of_a_new_graph_ends_at_the_first_table_that_fails():
+  from robosystems.adapters.sec.processors.ingestion import XBRLDuckDBGraphProcessor
+
+  client = _own_server(boosted=True)
+  client.materialize_table.side_effect = TimeoutError()
+  result = await XBRLDuckDBGraphProcessor("sec").materialize_from_duckdb(
+    table_names=["Entity", "Report", "Fact"], graph_client=client
+  )
+
+  assert result.status == "partial"
+  assert client.materialize_table.await_count == 1
+  # The error had no message of its own.
+  assert [(f["table_name"], f["error"]) for f in result.failed_tables] == [
+    ("Entity", "TimeoutError")
+  ]

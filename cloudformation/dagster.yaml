@@ -545,6 +545,15 @@ Resources:
                 Condition:
                   StringEquals:
                     "iam:PassedToService": "ecs-tasks.amazonaws.com"
+              # Handed to ECS itself, which makes and deletes a build's volume
+              - Effect: Allow
+                Action:
+                  - iam:PassRole
+                Resource:
+                  - !GetAtt DagsterVolumeRole.Arn
+                Condition:
+                  StringEquals:
+                    "iam:PassedToService": "ecs.amazonaws.com"
               # CloudWatch Logs
               - Effect: Allow
                 Action:
@@ -590,6 +599,30 @@ Resources:
           Value: !Ref ServiceTag
         - Key: Component
           Value: !Ref ComponentTag
+
+  # What ECS uses to create, attach and delete the volume of a build task.
+  DagsterVolumeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub robosystems-dagster-volume-role-${Environment}
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AmazonECSInfrastructureRolePolicyForVolumes
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Service
+          Value: !Ref ServiceTag
+        - Key: Component
+          Value: !Ref ComponentTag
+        - Key: CreatedBy
+          Value: CloudFormation
 
   DagsterTaskExecutionRole:
     Type: AWS::IAM::Role
@@ -705,6 +738,10 @@ Resources:
             # Jobs override resources via ecs/cpu, ecs/memory, ecs/ephemeral_storage tags
             - Name: DAGSTER_ECS_RUN_TASK_DEFINITION
               Value: !GetAtt RunJobTaskDefinition.TaskDefinitionArn
+            - Name: DAGSTER_ECS_BUILD_TASK_DEFINITION
+              Value: !Ref BuildJobTaskDefinition
+            - Name: DAGSTER_ECS_BUILD_VOLUME_ROLE
+              Value: !GetAtt DagsterVolumeRole.Arn
             - Name: DAGSTER_ECS_CLUSTER
               Value: !Ref DagsterCluster
             - Name: DAGSTER_ECS_LAUNCH_TYPE
@@ -816,6 +853,10 @@ Resources:
             # Jobs override resources via ecs/cpu, ecs/memory, ecs/ephemeral_storage tags
             - Name: DAGSTER_ECS_RUN_TASK_DEFINITION
               Value: !GetAtt RunJobTaskDefinition.TaskDefinitionArn
+            - Name: DAGSTER_ECS_BUILD_TASK_DEFINITION
+              Value: !Ref BuildJobTaskDefinition
+            - Name: DAGSTER_ECS_BUILD_VOLUME_ROLE
+              Value: !GetAtt DagsterVolumeRole.Arn
             - Name: DAGSTER_ECS_CLUSTER
               Value: !Ref DagsterCluster
             - Name: DAGSTER_ECS_LAUNCH_TYPE
@@ -861,7 +902,7 @@ Resources:
   # ========================================
   # RUN JOB TASK DEFINITION
   # ========================================
-  # Single default task definition. Jobs override resources via Dagster tags:
+  # One default task definition. Jobs override resources via Dagster tags:
   #   ecs/cpu, ecs/memory, ecs/ephemeral_storage, ecs/run_task_kwargs
   # See robosystems/dagster/jobs/*.py for job-specific configurations.
 
@@ -901,6 +942,127 @@ Resources:
               awslogs-region: !Ref AWS::Region
               awslogs-stream-prefix: run
           Environment:
+            - Name: ENVIRONMENT
+              Value: !Ref Environment
+            # Database Configuration (URL constructed at runtime from components + secret)
+            - Name: DATABASE_ENDPOINT
+              Value: !Ref DatabaseEndpoint
+            - Name: DATABASE_PORT
+              Value: !Ref DatabasePort
+            - Name: DAGSTER_HOME
+              Value: /app/dagster_home
+            # Address of the Dagster webserver's GraphQL API, for a run that
+            # submits other runs (the scheduled connection sweep dispatches each
+            # sync through the same path the API uses). Without these the run
+            # falls back to env.py's compose default ("dagster-webserver").
+            - Name: DAGSTER_HOST
+              Value: !Sub webserver.dagster.${Environment}.robosystems.local
+            - Name: DAGSTER_PORT
+              Value: "3000"
+            - Name: DAGSTER_POSTGRES_HOST
+              Value: !Ref DatabaseEndpoint
+            - Name: DAGSTER_POSTGRES_PORT
+              Value: !Ref DatabasePort
+            - Name: DAGSTER_POSTGRES_USER
+              Value: "postgres"
+            - Name: DAGSTER_POSTGRES_DB
+              Value: dagster
+            - Name: VALKEY_URL
+              Value: !Ref ValkeyUrl
+            - !If
+              - HasOpenSearch
+              - Name: OPENSEARCH_URL
+                Value: !Ref OpenSearchEndpoint
+              - !Ref "AWS::NoValue"
+            - Name: AWS_REGION
+              Value: !Ref AWS::Region
+            - Name: SHARED_RAW_BUCKET
+              Value: !Select [5, !Split [":", !Ref SharedRawBucketArn]]
+            - Name: SHARED_PROCESSED_BUCKET
+              Value: !Select [5, !Split [":", !Ref SharedProcessedBucketArn]]
+            - Name: USER_DATA_BUCKET
+              Value: !Select [5, !Split [":", !Ref UserDataBucketArn]]
+            - Name: PUBLIC_DATA_BUCKET
+              Value: !Select [5, !Split [":", !Ref PublicDataBucketArn]]
+            - Name: DEPLOYMENT_BUCKET
+              Value: !Select [5, !Split [":", !Ref DeploymentBucketArn]]
+            - Name: LOGS_BUCKET
+              Value: !Select [5, !Split [":", !Ref LogsBucketArn]]
+            - Name: DAGSTER_COMPUTE_LOGS_BUCKET
+              Value: !Select [5, !Split [":", !Ref LogsBucketArn]]
+            - Name: PUBLIC_DATA_CDN_URL
+              Value: !Ref PublicDataCDNURL
+            - Name: DAGSTER_MAX_CONCURRENT_RUNS
+              Value: !Ref MaxConcurrentRuns
+            - Name: EMAIL_FROM_ADDRESS
+              Value: !Ref EmailFromAddress
+            # Frontend URLs (for transactional email links)
+            - Name: ROBOSYSTEMS_URL
+              Value: !Ref RoboSystemsAppUrl
+            - Name: ROBOLEDGER_URL
+              Value: !Ref RoboLedgerAppUrl
+            - Name: ROBOINVESTOR_URL
+              Value: !Ref RoboInvestorAppUrl
+          Secrets:
+            - Name: POSTGRES_PASSWORD
+              ValueFrom: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:robosystems/${Environment}/postgres:POSTGRES_PASSWORD::"
+            - Name: DAGSTER_POSTGRES_PASSWORD
+              ValueFrom: !Sub "arn:${AWS::Partition}:secretsmanager:${AWS::Region}:${AWS::AccountId}:secret:robosystems/${Environment}/postgres:POSTGRES_PASSWORD::"
+
+  # The same task with an EBS volume for a job that builds a database on its own
+  # disk. The volume has to be configured by whoever launches the task, so it
+  # cannot be on the default definition: every job would need one. A job asks for
+  # this one in its ecs/run_task_kwargs tag. Keep its environment and secrets the
+  # same as the default's (tests/infrastructure/test_dagster_build_volume.py).
+  BuildJobTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub robosystems-dagster-build-${Environment}
+      Cpu: !Ref RunJobCpu
+      Memory: !Ref RunJobMemory
+      NetworkMode: awsvpc
+      RequiresCompatibilities:
+        - FARGATE
+      RuntimePlatform:
+        CpuArchitecture: ARM64
+        OperatingSystemFamily: LINUX
+      ExecutionRoleArn: !GetAtt DagsterTaskExecutionRole.Arn
+      TaskRoleArn: !GetAtt DagsterTaskRole.Arn
+      Volumes:
+        - Name: build
+          ConfiguredAtLaunch: true
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Service
+          Value: !Ref ServiceTag
+        - Key: Component
+          Value: !Ref ComponentTag
+        - Key: CreatedBy
+          Value: CloudFormation
+      ContainerDefinitions:
+        - Name: dagster-run
+          Image: !Sub ${ECRRepositoryUrl}:${ECRImageTag}
+          Essential: true
+          # The image's own user, named here because ECS gives a non-root user
+          # write access to the volume only when the definition names it.
+          User: appuser
+          MountPoints:
+            - SourceVolume: build
+              ContainerPath: /app/data/build
+              ReadOnly: false
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref DagsterLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: build
+          Environment:
+            # Both databases, and what they spill, go on the volume.
+            - Name: DUCKDB_STAGING_PATH
+              Value: /app/data/build/staging
+            - Name: LBUG_DATABASE_PATH
+              Value: /app/data/build/lbug-dbs
             - Name: ENVIRONMENT
               Value: !Ref Environment
             # Database Configuration (URL constructed at runtime from components + secret)

@@ -259,7 +259,7 @@ def test_the_job_carries_the_task_size_and_its_own_place_in_the_queue():
   from robosystems.adapters.sec.pipeline.jobs import sec_graph_build_job
 
   tags = sec_graph_build_job.tags
-  assert tags["graph_build"] == "sec" and tags["ecs/ephemeral_storage"] == "200"
+  assert tags["graph_build"] == "sec" and tags["ecs/cpu"] == "8192"
   # It holds none of the shared master's queues.
   assert "staging_db" not in tags and "materialize_db" not in tags
   for name in ("dagster.yaml", "dagster_prod.yaml"):
