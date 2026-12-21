@@ -46,6 +46,7 @@ def build(tmp_path, monkeypatch):
     con.close()
   state = SimpleNamespace(
     s3=s3,
+    standardized=[],
     tags={"graph_build": "sec"},
     built={"Entity": 3},
     result=SimpleNamespace(
@@ -53,7 +54,6 @@ def build(tmp_path, monkeypatch):
     ),
     clients=[],
     stopped=0,
-    standardized=[],
   )
   monkeypatch.setattr(graph_build, "shares_the_staging_folder", lambda: False)
   monkeypatch.setattr(graph_build, "_s3_client", lambda: s3)
