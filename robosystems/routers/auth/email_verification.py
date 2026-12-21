@@ -145,11 +145,19 @@ async def resend_verification_email(
   return {"message": "Verification email sent. Please check your inbox."}
 
 
+async def _signed_in_as(request: Request, session: Session, user_id: str) -> bool:
+  try:
+    user = await get_current_user_for_email_verification(request, session)
+  except HTTPException:
+    return False
+  return str(user.id) == user_id
+
+
 @router.post(
   "/email/verify",
   response_model=AuthResponse,
   summary="Verify Email",
-  description="Verify email address with token from email link. Returns JWT for auto-login.",
+  description="Verify email address with token from email link, while signed in to the account. Without a session for that account it returns 403 and the token stays usable. Returns a renewed JWT.",
   operation_id="verifyEmail",
   responses={**COMMON_ERROR_RESPONSES},
 )
@@ -159,7 +167,19 @@ async def verify_email(
   background_tasks: BackgroundTasks,
   session: Session = Depends(get_async_db_session),
 ) -> AuthResponse:
-  user_id = UserToken.verify_token(
+  # The link shows control of the mailbox; the session shows the same person
+  # holds the account. Checked before the token is consumed.
+  user_id = UserToken.validate_token(request.token, "email_verification", session)
+  if user_id and not await _signed_in_as(fastapi_request, session, user_id):
+    raise HTTPException(
+      status_code=status.HTTP_403_FORBIDDEN,
+      detail=(
+        "Sign in to your account, then open this link again. "
+        "If you can't sign in, reset your password first."
+      ),
+    )
+
+  user_id = user_id and UserToken.verify_token(
     raw_token=request.token,
     token_type="email_verification",
     session=session,

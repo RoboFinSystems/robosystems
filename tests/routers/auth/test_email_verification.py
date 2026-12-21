@@ -1,10 +1,67 @@
 """Tests for email verification endpoints."""
 
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
 from robosystems.models.core import User, UserToken
+
+
+@pytest.fixture
+def signed_in():
+  """A live token whose account holds the session."""
+  with (
+    patch.object(UserToken, "validate_token", return_value="user"),
+    patch(
+      "robosystems.routers.auth.email_verification._signed_in_as",
+      AsyncMock(return_value=True),
+    ),
+  ):
+    yield
+
+
+class TestVerificationNeedsTheAccountSession:
+  """Real tokens and rows; only the session check's JWT is stood in for."""
+
+  def _verify(self, client, test_db, test_user, session_user_id):
+    test_user.email_verified = False
+    test_db.commit()
+    token = UserToken.create_token(
+      user_id=test_user.id, token_type="email_verification", hours=1, session=test_db
+    )
+    headers = {"Authorization": "Bearer jwt"} if session_user_id else {}
+    with (
+      patch("robosystems.routers.auth.email_verification.deliver_email"),
+      patch(
+        "robosystems.routers.auth.email_verification.verify_jwt_claims",
+        return_value=(session_user_id, test_user.session_version),
+      ),
+    ):
+      response = client.post(
+        "/v1/auth/email/verify", json={"token": token}, headers=headers
+      )
+    test_db.expire_all()
+    live = UserToken.validate_token(token, "email_verification", test_db)
+    return response.status_code, test_user.email_verified, live is not None
+
+  def test_own_session_verifies(self, client, test_db, test_user):
+    result = self._verify(client, test_db, test_user, test_user.id)
+    assert result == (200, True, False)
+
+  def test_no_session_is_refused_and_the_link_survives(
+    self, client, test_db, test_user
+  ):
+    result = self._verify(client, test_db, test_user, None)
+    assert result == (403, False, True)
+
+  def test_another_accounts_session_is_refused(self, client, test_db, test_user):
+    other = User(
+      email=f"other-{test_user.id}@example.com", name="Other", password_hash="x"
+    )
+    test_db.add(other)
+    test_db.commit()
+    result = self._verify(client, test_db, test_user, other.id)
+    assert result == (403, False, True)
 
 
 class TestEmailVerificationEndpoints:
@@ -95,6 +152,7 @@ class TestEmailVerificationEndpoints:
     data = response.json()
     assert "Authentication required" in data["detail"]
 
+  @pytest.mark.usefixtures("signed_in")
   @pytest.mark.asyncio
   @patch("robosystems.routers.auth.email_verification.deliver_email")
   @patch.object(UserToken, "verify_token")
@@ -164,6 +222,7 @@ class TestEmailVerificationEndpoints:
     data = response.json()
     assert data["detail"] == "Invalid or expired verification token"
 
+  @pytest.mark.usefixtures("signed_in")
   @pytest.mark.asyncio
   @patch.object(UserToken, "verify_token")
   @patch.object(User, "get_by_id")
@@ -183,6 +242,7 @@ class TestEmailVerificationEndpoints:
     data = response.json()
     assert data["detail"] == "User not found"
 
+  @pytest.mark.usefixtures("signed_in")
   @pytest.mark.asyncio
   @patch("robosystems.routers.auth.email_verification.deliver_email")
   @patch.object(UserToken, "verify_token")
@@ -274,6 +334,7 @@ class TestEmailVerificationEndpoints:
     config_args = mock_deliver_email.call_args
     assert config_args.kwargs["app"] == "roboinvestor"
 
+  @pytest.mark.usefixtures("signed_in")
   @pytest.mark.asyncio
   @patch("robosystems.routers.auth.email_verification.deliver_email")
   @patch("robosystems.routers.auth.email_verification.SecurityAuditLogger")
@@ -360,6 +421,7 @@ class TestEmailVerificationEndpoints:
 
 
 class TestVerifySessionIssuance:
+  @pytest.mark.usefixtures("signed_in")
   @pytest.mark.asyncio
   @patch(
     "robosystems.routers.auth.email_verification.may_issue_session_without_login",

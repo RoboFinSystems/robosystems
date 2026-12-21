@@ -374,7 +374,7 @@ Two anonymous endpoints exist so a registration form can be built correctly befo
 
 `POST /v1/auth/password/check` scores a candidate password against that policy, so a form can give live feedback without attempting a registration.
 
-Email verification, where a deployment enables it, is a two-endpoint pair: `POST /v1/auth/email/verify` consumes the token from the email link (and returns a JWT, so the user lands logged in), and `POST /v1/auth/email/resend` re-sends it for the authenticated user.
+Email verification, where a deployment enables it, is a two-endpoint pair: `POST /v1/auth/email/verify` consumes the token from the email link and returns a renewed JWT. The caller must be signed in to the account being verified; without that session the endpoint returns 403 and the link stays usable, and `POST /v1/auth/email/resend` re-sends it for the authenticated user.
 
 ### Resetting a forgotten password
 
@@ -388,7 +388,7 @@ The reset flow is anonymous end to end, because by definition the user cannot au
 
 An authenticated user changes their own password with `PUT /v1/user/password`, supplying `current_password`, `new_password`, and `confirm_password`. The current password is re-verified; the endpoint is unavailable to SSO-only accounts.
 
-**A password change invalidates every JWT that user holds and revokes their OAuth tokens, but leaves their API keys working.** Changing the password bumps the user's `session_version`, and any token minted before the bump stops authenticating — so every open browser session is signed out, including the one that made the change, and every MCP client connected over OAuth has to sign in again. API keys are a separate credential family and are untouched: a script or CI job running on `X-API-Key` keeps working straight through a password change. The same applies to a password *reset*, which invalidates sessions the same way.
+**A password change invalidates every JWT that user holds and revokes their OAuth tokens, but leaves their API keys working.** Changing the password bumps the user's `session_version`, and any token minted before the bump stops authenticating — so every open browser session is signed out, including the one that made the change, and every MCP client connected over OAuth has to sign in again. API keys are a separate credential family and are untouched: a script or CI job running on `X-API-Key` keeps working straight through a password change. The same applies to a password *reset* on an account whose email address is verified. On an account whose address is not verified, a reset also removes its API keys, passkeys, recovery codes and pending organization invitations.
 
 The practical consequence: **rotating a password is not a way to cut off programmatic access.** If a key may be compromised, revoke the key (`DELETE /v1/user/api-keys/{id}`) — changing the password will not do it for you.
 

@@ -4,7 +4,15 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
-from robosystems.models.core import User, UserToken
+from robosystems.models.core import (
+  OrgInvitation,
+  OrgRole,
+  User,
+  UserAPIKey,
+  UserMfaRecoveryCode,
+  UserPasskey,
+  UserToken,
+)
 
 
 class TestPasswordResetEndpoints:
@@ -611,3 +619,53 @@ class TestMayIssueSessionWithoutLogin:
     ):
       env.PASSKEYS_ENABLED = True
       assert may_issue_session_without_login(Mock(), self._user()) is True
+
+
+class TestResetDropsUnprovenCredentials:
+  """Which credentials survive a reset, against real rows."""
+
+  def _reset(self, client, test_db, test_user, test_org, *, verified: bool):
+    test_user.email_verified = verified
+    test_user.password_hash = "old-hash"
+    key, _ = UserAPIKey.create(test_user.id, "early key", session=test_db)
+    UserPasskey.create(test_user.id, f"cred-{test_user.id}", b"pk", test_db)
+    UserMfaRecoveryCode.create_set(test_user.id, test_db)
+    invitation, _ = OrgInvitation.create_invitation(
+      org_id=test_org.id,
+      email=f"second-{test_user.id}@example.com".lower(),
+      role=OrgRole.ADMIN,
+      invited_by=test_user.id,
+      session=test_db,
+    )
+    token = UserToken.create_token(
+      user_id=test_user.id, token_type="password_reset", hours=1, session=test_db
+    )
+    with patch(
+      "robosystems.routers.auth.password_reset.hash_password_async",
+      AsyncMock(return_value="new-hash"),
+    ):
+      response = client.post(
+        "/v1/auth/password/reset",
+        json={"token": token, "new_password": "N3w!Str0ng#Passw0rd"},
+      )
+    assert response.status_code == 200, response.text
+    test_db.expire_all()
+    assert test_user.password_hash == "new-hash"
+    return (
+      key.is_active,
+      UserPasskey.count_for_user(test_user.id, test_db),
+      UserMfaRecoveryCode.remaining_count(test_user.id, test_db),
+      invitation.status,
+    )
+
+  def test_unverified_account_keeps_only_the_new_password(
+    self, client, test_db, test_user, test_org
+  ):
+    state = self._reset(client, test_db, test_user, test_org, verified=False)
+    assert state == (False, 0, 0, "revoked")
+
+  def test_verified_account_keeps_its_credentials(
+    self, client, test_db, test_user, test_org
+  ):
+    state = self._reset(client, test_db, test_user, test_org, verified=True)
+    assert state == (True, 1, 10, "pending")

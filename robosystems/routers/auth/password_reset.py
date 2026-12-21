@@ -245,8 +245,13 @@ async def reset_password(
   # One commit carries the redeemed token, the new hash and the bumped
   # session_version (which invalidates every existing JWT and OAuth token), so
   # a reset never lands with the old sessions still live.
+  # Until an address is verified, nothing shows its owner made the account's
+  # other credentials, so those go in the same commit.
   user.update(session, auto_commit=False, password_hash=password_hash)
+  dropped_keys = []
   try:
+    if not user.email_verified:
+      dropped_keys = user.drop_credentials(session)
     user.invalidate_sessions(session)
   except Exception as reset_err:
     session.rollback()
@@ -255,6 +260,13 @@ async def reset_password(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
       detail="Password reset failed. Please try again.",
     ) from reset_err
+
+  uncleared = [key.id for key in dropped_keys if not key.invalidate_cache()]
+  if uncleared:
+    logger.error(
+      f"CRITICAL: API keys {uncleared} were dropped by a password reset but "
+      "their cached validations were not cleared; they may work until the TTL."
+    )
 
   client_ip = fastapi_request.client.host if fastapi_request.client else None
   user_agent = fastapi_request.headers.get("user-agent")
@@ -265,7 +277,7 @@ async def reset_password(
     ip_address=client_ip,
     user_agent=user_agent,
     endpoint="/v1/auth/password/reset",
-    details={},
+    details={"api_keys_dropped": len(dropped_keys)},
     risk_level="high",
   )
 

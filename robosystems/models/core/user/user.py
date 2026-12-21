@@ -4,6 +4,7 @@ import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, DateTime, Integer, String
 from sqlalchemy.exc import SQLAlchemyError
@@ -12,6 +13,9 @@ from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 from robosystems.database import Model
 from robosystems.logger import logger
 from robosystems.utils.ulid import generate_prefixed_ulid
+
+if TYPE_CHECKING:
+  from .user_api_key import UserAPIKey
 
 
 @dataclass(frozen=True)
@@ -248,6 +252,28 @@ class User(Model):
       logger.error(f"OAuth tokens revoked; clearing their cache failed: {e}")
     if revoked:
       logger.info(f"Revoked {len(revoked)} OAuth tokens (sessions_invalidated)")
+
+  def drop_credentials(self, session: Session) -> list[UserAPIKey]:
+    """Stage removal of every credential but the password, and of the pending
+    invitations this user sent. The caller commits, then clears the returned
+    API keys' cached validations."""
+    from ..org.org_invitation import InvitationStatus, OrgInvitation
+    from .user_api_key import UserAPIKey
+    from .user_mfa_recovery_code import UserMfaRecoveryCode
+    from .user_passkey import UserPasskey
+
+    now = datetime.now(UTC)
+    keys = list(UserAPIKey.get_active_by_user_id(str(self.id), session))
+    for key in keys:
+      key.is_active = False
+      key.updated_at = now
+    for model in (UserPasskey, UserMfaRecoveryCode):
+      session.query(model).filter(model.user_id == self.id).delete()
+    session.query(OrgInvitation).filter(
+      OrgInvitation.invited_by == self.id,
+      OrgInvitation.status == InvitationStatus.PENDING.value,
+    ).update({"status": InvitationStatus.REVOKED.value, "revoked_at": now})
+    return keys
 
   def _revoke_oauth_tokens(self, session: Session, *, reason: str) -> int:
     """Revoke every OAuth token for this user. Best-effort: failures are
