@@ -132,6 +132,11 @@ def get_processed_key(source: DataSourceType, *parts: str) -> str:
   return config.processed_prefix.rstrip("/")
 
 
+def get_standardization_fixes_prefix() -> str:
+  """Where the corpus's fix batches are kept, in the processed bucket."""
+  return get_processed_key(DataSourceType.SEC, "standardization", "fixes") + "/"
+
+
 def get_cache_key(source: DataSourceType, partition: str, source_file_id: str) -> str:
   """Build an S3 key for a processing cache entry.
 

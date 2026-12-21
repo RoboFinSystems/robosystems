@@ -7,7 +7,7 @@ import duckdb
 import pytest
 from xbrlkit.serialize.lpg import GraphTables, write_icebug, write_parquet
 
-from robosystems.taxonomy.scripts.stage_filer_corpus import layout_of, stage
+from robosystems.taxonomy.scripts.stage_filer_corpus import layout_of, split, stage
 
 pytestmark = pytest.mark.unit
 
@@ -301,3 +301,93 @@ def test_a_file_that_is_no_database_is_refused(tmp_path):
   other.write_text("not a database")
   with pytest.raises(FileNotFoundError, match="not a staging database"):
     _staged(other, tmp_path / "s.duckdb")
+
+
+def test_a_corpus_split_into_parts_reads_as_the_whole(layouts, tmp_path):
+  from robosystems.taxonomy.scripts.generate_filer_styles import Corpus
+
+  _, processed = layouts
+  # A second report of the form, on the same elements, with a fact of its own.
+  staging = _staging(
+    processed,
+    tmp_path / "sec.duckdb",
+    [
+      "INSERT INTO Report BY NAME SELECT * REPLACE ('rep-2' AS identifier, "
+      "'0000000000-25-000009' AS accession_number) FROM Report "
+      "WHERE identifier = 'rep'",
+      "INSERT INTO ENTITY_HAS_REPORT VALUES ('ent', 'rep-2')",
+      "INSERT INTO REPORT_HAS_FACT_SET VALUES ('rep-2', 'fs-2')",
+      "INSERT INTO FactSet BY NAME SELECT 'fs-2' AS identifier, "
+      "'report' AS factset_type",
+      "INSERT INTO STRUCTURE_HAS_FACT_SET VALUES ('st', 'fs-2')",
+      "INSERT INTO Fact BY NAME SELECT * REPLACE ('f-2' AS identifier) "
+      "FROM Fact WHERE identifier = 'f-cash'",
+      "INSERT INTO FACT_SET_CONTAINS_FACT VALUES ('fs-2', 'f-2')",
+      "INSERT INTO FACT_HAS_ELEMENT VALUES ('f-2', 'el-us-gaap:Cash')",
+      "INSERT INTO FACT_HAS_PERIOD VALUES ('f-2', 'now')",
+    ],
+  )
+  corpus = tmp_path / "corpus.duckdb"
+  stage(staging, corpus, ["10-Q", "10-K"])
+
+  def read(path) -> dict:
+    return {
+      rep: (end, sorted(fact.id for fact in model.facts), model)
+      for rep, model, end in Corpus(path).models()
+    }
+
+  whole = read(corpus)
+  folders = split(corpus, tmp_path / "parts", 1)
+  parts = [read(folder) for folder in folders]
+
+  assert [sorted(part) for part in parts] == [["rep"], ["rep-2"]]
+  for part in parts:
+    for rep, (end, facts, model) in part.items():
+      assert (end, facts) == whole[rep][:2]
+      assert model.networks == whole[rep][2].networks
+      assert model.concepts.keys() == whole[rep][2].concepts.keys()
+      members = [fact.dims for fact in model.facts if fact.dims]
+      assert members == [fact.dims for fact in whole[rep][2].facts if fact.dims]
+
+
+def test_a_year_left_out_stages_every_report_of_the_forms(layouts, tmp_path):
+  _, processed = layouts
+  staging = _staging(
+    processed,
+    tmp_path / "sec.duckdb",
+    ["UPDATE Report SET fiscal_year_focus = NULL WHERE identifier = 'rep'"],
+  )
+  assert stage(staging, tmp_path / "all.duckdb", ("10-K", "10-Q"))["rep"] == 1
+  assert stage(staging, tmp_path / "one.duckdb", "10-Q", 2025)["rep"] == 0
+
+
+@pytest.mark.parametrize("other_first", [True, False])
+def test_an_element_defined_two_ways_is_an_amount_every_time(
+  layouts, tmp_path, other_first
+):
+  # A filer's own element, a text in one year's report and an amount in the
+  # next: which is met first must not decide whether its line is read.
+  _, processed = layouts
+  kinds = ["stringItemType", "xbrli:monetaryItemType"]
+  if not other_first:
+    kinds.reverse()
+  staging = _staging(
+    processed,
+    tmp_path / "sec.duckdb",
+    [
+      "DELETE FROM Element WHERE qname = 'us-gaap:Cash'",
+      *(
+        "INSERT INTO Element BY NAME SELECT "
+        f"'{identifier}' AS identifier, 'us-gaap:Cash' AS qname, "
+        f"false AS is_abstract, '{kind}' AS item_type"
+        for identifier, kind in zip(("el-us-gaap:Cash", "el-again"), kinds, strict=True)
+      ),
+    ],
+  )
+  stage(staging, tmp_path / "corpus.duckdb", "10-Q", 2025)
+  con = duckdb.connect(str(tmp_path / "corpus.duckdb"), read_only=True)
+  found = con.execute(
+    "SELECT item_type FROM els WHERE qname = 'us-gaap:Cash'"
+  ).fetchall()
+  con.close()
+  assert found == [("xbrli:monetaryItemType",)]

@@ -137,8 +137,8 @@ otherwise:
 ### The graph, built off the instance
 
 `sec_graph_built` (`sec_graph_build_job`) builds the graph file in its own
-task. It fetches a staging file from S3, starts a Graph API beside itself on
-the loopback address, materializes on it as the shared master would, compares
+task. It fetches a staging file from S3, adds the standardized statements to
+that copy, starts a Graph API beside itself on the loopback address, materializes on it as the shared master would, compares
 every table's row count with what was staged, and publishes the file the
 replicas boot from. The shared master is not used and need not be awake.
 
@@ -152,7 +152,17 @@ replicas boot from. The shared master is not used and need not be awake.
 - The staging file and the graph file are on the task's disk together, and
   Fargate's ceiling is 200 GB. A longer history needs an attached volume.
 
-Nothing requests it: the nightly chain still materializes on the shared master.
+- `standardize` (on by default) reads every 10-K and 10-Q in the staging file
+  into its filer's reporting style, applies the fix batches under
+  `sec/standardization/fixes/` in the processed bucket, derives each filer's
+  quarters, and adds the statements, the filers' series and their lineage to
+  the fetched copy. Every filing is computed on every build, so a changed rule
+  or fix reaches all of them and nothing is kept between runs. The staging
+  file on S3 is not written: it holds only what was filed. A build that finds
+  no fix batches stops, and the run records the ones it used.
+
+Nothing requests it: the nightly chain still materializes on the shared master,
+whose graph has no standardized statements.
 
 The instance's own `sec` stage, materialize and staging export jobs carry the
 same `staging_db` tag, so a restore waits for them and they for it. The

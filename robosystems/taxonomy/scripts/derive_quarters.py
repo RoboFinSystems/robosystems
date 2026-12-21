@@ -128,17 +128,18 @@ def write(path: Path, rows: list[dict]) -> Path:
   return path
 
 
-def main() -> None:
-  parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", 1)[0])
-  parser.add_argument("out", type=Path, help="the folder to write quarters into")
-  parser.add_argument(
-    "compiled", type=Path, nargs="+", help="folders compile_standardized wrote"
-  )
-  args = parser.parse_args()
-  args.out.mkdir(parents=True, exist_ok=True)
+def derive_folders(
+  compiled: Sequence[Path], part: int = 0, parts: int = 1
+) -> tuple[list[dict], Counter[str]]:
+  """The quarters' rows for every filer in the folders given, and what was met
+  on the way.
+
+  With ``parts``, for one share of the filers: a filer's quarters need every
+  one of its filings and nobody else's, so the shares can be derived apart, in
+  any order, and together are the whole."""
   con = duckdb.connect()
-  filings = [str(folder / "filings.parquet") for folder in args.compiled]
-  values = [str(folder / "values.parquet") for folder in args.compiled]
+  filings = [str(folder / "filings.parquet") for folder in compiled]
+  values = [str(folder / "values.parquet") for folder in compiled]
   # Tables compiled from a corpus staged before it kept the day have none.
   described = con.execute(
     "DESCRIBE SELECT * FROM read_parquet(?, union_by_name = true)", [filings]
@@ -152,8 +153,9 @@ def main() -> None:
     FROM read_parquet(?, union_by_name = true) v
     JOIN read_parquet(?, union_by_name = true) f USING (filing)
     WHERE f.cik IS NOT NULL AND f.style IS NOT NULL AND v.period_end IS NOT NULL
+      AND hash(f.cik) % ? = ?
     """,
-    [values, filings],
+    [values, filings, parts, part],
   )
   # (cik, style) -> statement -> reading -> span -> row -> value
   read: dict[tuple[str, str], dict[str, dict[str, _Read]]] = defaultdict(
@@ -254,6 +256,19 @@ def main() -> None:
               "year_gap": value.year_gap,
             }
           )
+  con.close()
+  return rows, counts
+
+
+def main() -> None:
+  parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", 1)[0])
+  parser.add_argument("out", type=Path, help="the folder to write quarters into")
+  parser.add_argument(
+    "compiled", type=Path, nargs="+", help="folders compile_standardized wrote"
+  )
+  args = parser.parse_args()
+  args.out.mkdir(parents=True, exist_ok=True)
+  rows, counts = derive_folders(args.compiled)
   print(f"wrote {write(args.out / 'quarters.parquet', rows)}: {len(rows):,} rows")
   for label, count in sorted(counts.items()):
     print(f"  {count:6d}  {label}")

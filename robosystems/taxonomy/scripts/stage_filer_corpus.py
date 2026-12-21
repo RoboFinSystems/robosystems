@@ -31,6 +31,8 @@ Its one reader is ``generate_filer_styles``.
 from __future__ import annotations
 
 import argparse
+import shutil
+from collections.abc import Sequence
 from pathlib import Path
 
 import duckdb
@@ -231,9 +233,25 @@ def layout_of(folder: Path) -> _Icebug | _Tables | _Staging:
   raise FileNotFoundError(f"{folder} holds no layout of the graph's tables")
 
 
-def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, int]:
-  """Build the staged tables in ``out``; returns each table's row count."""
+def stage(
+  parquet: Path,
+  out: Path,
+  form: str | Sequence[str],
+  fiscal_year: int | None = None,
+  *,
+  memory_limit: str | None = None,
+  threads: int | None = None,
+) -> dict[str, int]:
+  """Build the staged tables in ``out``; returns each table's row count.
+
+  One form or several, and one fiscal year or, with none given, every report
+  of those forms whatever year it names for itself (or names none)."""
   source = layout_of(parquet)
+  forms = [form] if isinstance(form, str) else list(form)
+  listed = ", ".join("'" + name.replace("'", "''") + "'" for name in forms)
+  wanted = f"form IN ({listed})"
+  if fiscal_year is not None:
+    wanted += f" AND fiscal_year_focus = {int(fiscal_year)}"
   node, many, one = source.node, source.many, source.one
 
   steps: list[tuple[str, str]] = [
@@ -243,7 +261,7 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
                  r.form, r.fiscal_year_focus AS fiscal_year,
                  r.fiscal_period_focus AS fiscal_period, r.filing_date,
                  r.identifier AS report_id, e.identifier AS entity_id
-          FROM {node("Report", "identifier, accession_number, report_date, filing_date, form, fiscal_year_focus, fiscal_period_focus", f"form = '{form}' AND fiscal_year_focus = {fiscal_year}")} r
+          FROM {node("Report", "identifier, accession_number, report_date, filing_date, form, fiscal_year_focus, fiscal_period_focus", wanted)} r
           JOIN (SELECT s.off AS ent, i.dst AS rep
                 FROM {many("ENTITY_HAS_REPORT", node("Entity", "cik"), "off")}) er
             ON er.rep = r.off
@@ -277,9 +295,13 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
     ),
     (
       "els",
+      # A filer can define an element of its own one way in one report and
+      # another in the next. One definition is kept, the same one every time;
+      # an amount in either is an amount, or the line would be dropped.
       f"""SELECT e.qname, bool_or(e.is_abstract) AS is_abstract,
-                 any_value(e.item_type) AS item_type, any_value(e.balance) AS balance,
-                 any_value(e.period_type) AS period_type
+                 coalesce(max(e.item_type) FILTER (e.item_type LIKE '%monetaryItemType'),
+                          max(e.item_type)) AS item_type,
+                 max(e.balance) AS balance, max(e.period_type) AS period_type
           FROM {node("Element", "qname, is_abstract, item_type, balance, period_type")} e
           WHERE e.qname IN (SELECT from_q FROM arcs UNION SELECT to_q FROM arcs)
           GROUP BY e.qname""",
@@ -320,6 +342,10 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
   counts: dict[str, int] = {}
   with duckdb.connect(str(out)) as con:
     con.execute("SET preserve_insertion_order = false")
+    if memory_limit:
+      con.execute(f"SET memory_limit = '{memory_limit}'")
+    if threads:
+      con.execute(f"SET threads = {int(threads)}")
     if isinstance(source, _Staging):
       source.prepare(con)
     for name, sql in steps:
@@ -357,6 +383,78 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
         "FROM fact_units u WHERE u.fact = facts.fact"
       )
   return counts
+
+
+# A corpus's tables and what says which part a row of each is in: its report,
+# or for a table of elements and members, whatever names them there.
+_SPLIT = {
+  "rep": "SELECT t.*, p.part FROM rep t JOIN parts p USING (rep)",
+  "sstruct": "SELECT t.*, p.part FROM sstruct t JOIN parts p USING (rep)",
+  "arcs": "SELECT t.*, p.part FROM arcs t JOIN parts p USING (rep)",
+  "facts": "SELECT t.*, p.part FROM facts t JOIN parts p USING (rep)",
+  "fdims": """SELECT t.*, f.part FROM fdims t JOIN (
+                SELECT DISTINCT f.fact, p.part FROM facts f JOIN parts p USING (rep)
+                WHERE f.dimension_count = 1) f USING (fact)""",
+  "els": """SELECT t.*, a.part FROM els t JOIN (
+              SELECT from_q AS qname, p.part FROM arcs a JOIN parts p USING (rep)
+              UNION SELECT to_q, p.part FROM arcs a JOIN parts p USING (rep)
+            ) a USING (qname)""",
+}
+
+
+def split(
+  corpus: Path,
+  out: Path,
+  size: int,
+  *,
+  memory_limit: str | None = None,
+  threads: int | None = None,
+) -> list[Path]:
+  """A staged corpus as folders of at most ``size`` reports each, which
+  ``Corpus`` reads as it reads the whole. Each part holds what its reports
+  need and nothing else, so a reader of one does not search the rest. The
+  documentation texts, which only the style generator reads, are left out."""
+  con = duckdb.connect(str(corpus))
+  try:
+    con.execute("SET preserve_insertion_order = false")
+    if memory_limit:
+      con.execute(f"SET memory_limit = '{memory_limit}'")
+    if threads:
+      con.execute(f"SET threads = {int(threads)}")
+    con.execute(
+      "CREATE OR REPLACE TEMP TABLE parts AS SELECT rep, "
+      f"CAST((row_number() OVER (ORDER BY rep) - 1) // {int(size)} AS INTEGER) AS part "
+      "FROM rep"
+    )
+    parts = [
+      row[0]
+      for row in con.execute("SELECT DISTINCT part FROM parts ORDER BY 1").fetchall()
+    ]
+    folders = [out / f"{part:04d}" for part in parts]
+    for folder in folders:
+      folder.mkdir(parents=True)
+    for table, sql in _SPLIT.items():
+      # Written to every part in one pass, a folder a part, and each folder
+      # then moved to its part: nothing is sorted and nothing read twice.
+      whole = out / table
+      at = whole.as_posix().replace("'", "''")
+      con.execute(f"COPY ({sql}) TO '{at}' (FORMAT parquet, PARTITION_BY (part))")
+      for part, folder in zip(parts, folders, strict=True):
+        written = whole / f"part={part}"
+        if written.is_dir():
+          written.rename(folder / table)
+          continue
+        # No row of this table is this part's: the table is still there.
+        (folder / table).mkdir()
+        empty = (folder / table / "none.parquet").as_posix().replace("'", "''")
+        con.execute(
+          f"COPY (SELECT * EXCLUDE (part) FROM ({sql}) LIMIT 0) "
+          f"TO '{empty}' (FORMAT parquet)"
+        )
+      shutil.rmtree(whole, ignore_errors=True)
+    return folders
+  finally:
+    con.close()
 
 
 def main() -> None:

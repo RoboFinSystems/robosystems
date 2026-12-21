@@ -57,7 +57,7 @@ from robosystems.operations.standardization.overrides import carried, sound
 from robosystems.operations.standardization.report_lines import face_lines, face_spans
 from robosystems.operations.standardization.shape import shape_of
 from robosystems.operations.standardization.standardized import standardized
-from robosystems.operations.standardization.styles import read_style
+from robosystems.operations.standardization.styles import Style, read_style
 from robosystems.operations.standardization.types import ReportLine
 from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
 from robosystems.taxonomy.scripts.generate_filer_styles import Corpus
@@ -175,23 +175,27 @@ def write(folder: Path, name: str, rows: list[dict]) -> Path:
   return path
 
 
-def main() -> None:
-  parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", 1)[0])
-  parser.add_argument("corpus", type=Path, help="the file stage_filer_corpus wrote")
-  parser.add_argument("out", type=Path, help="the folder to write the tables into")
-  parser.add_argument("--fixes", type=Path, help="the folder of fix batches, to apply")
-  args = parser.parse_args()
-  args.out.mkdir(parents=True, exist_ok=True)
+def read_kept(fixes: Path | None) -> dict[str, dict[tuple[str, str], Fixes]]:
+  """style -> its accepted fixes, by filing and statement, from a folder of
+  batches. A folder that holds no accepted fix is a wrong folder far more often
+  than a corpus nobody has fixed, and the tables would not say which."""
+  if fixes is None:
+    return {}
+  if not fixes.is_dir():
+    raise ValueError(f"{fixes} is not a folder")
+  kept = {name: read_fixes(fixes, name) for name in SHAPES}
+  if not any(kept.values()):
+    raise ValueError(f"no accepted fix found under {fixes}")
+  return kept
+
+
+def compile_reports(
+  corpus: Corpus,
+  styles: Mapping[str, Style],
+  kept: Mapping[str, Mapping[tuple[str, str], Fixes]],
+) -> tuple[dict[str, list[dict]], Counter[str]]:
+  """The three tables' rows for a corpus, and what was met on the way."""
   style_for = {shape: name for name, shape in SHAPES.items()}
-  styles = {name: read_style(name) for name in SHAPES}
-  if args.fixes and not args.fixes.is_dir():
-    parser.error(f"--fixes: {args.fixes} is not a folder")
-  kept = {name: read_fixes(args.fixes, name) for name in SHAPES} if args.fixes else {}
-  if args.fixes and not any(kept.values()):
-    # A folder that holds no accepted fix is a wrong folder far more often
-    # than a corpus nobody has fixed, and the tables would not say which.
-    parser.error(f"--fixes: no accepted fix found under {args.fixes}")
-  corpus = Corpus(args.corpus)
   about = {
     rep: (accession, report_date, ticker, cik)
     for rep, accession, report_date, ticker, cik in corpus.con.execute(
@@ -330,7 +334,23 @@ def main() -> None:
         "fixes_set_aside": set_aside,
       }
     )
-  for label, table in (("filings", filings), ("values", values), ("sources", sources)):
+  return {"filings": filings, "values": values, "sources": sources}, counts
+
+
+def main() -> None:
+  parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", 1)[0])
+  parser.add_argument("corpus", type=Path, help="the file stage_filer_corpus wrote")
+  parser.add_argument("out", type=Path, help="the folder to write the tables into")
+  parser.add_argument("--fixes", type=Path, help="the folder of fix batches, to apply")
+  args = parser.parse_args()
+  args.out.mkdir(parents=True, exist_ok=True)
+  try:
+    kept = read_kept(args.fixes)
+  except ValueError as error:
+    parser.error(f"--fixes: {error}")
+  styles = {name: read_style(name) for name in SHAPES}
+  tables, counts = compile_reports(Corpus(args.corpus), styles, kept)
+  for label, table in tables.items():
     print(f"wrote {write(args.out, label, table)}: {len(table):,} rows")
   for label, count in sorted(counts.items()):
     print(f"  {count:5d}  {label}")
