@@ -53,6 +53,7 @@ def build(tmp_path, monkeypatch):
     ),
     clients=[],
     stopped=0,
+    clean=True,
   )
   monkeypatch.setattr(graph_build, "shares_the_staging_folder", lambda: False)
   monkeypatch.setattr(graph_build, "_s3_client", lambda: s3)
@@ -97,6 +98,7 @@ def build(tmp_path, monkeypatch):
 
     def stop(self):
       state.stopped += 1
+      return state.clean
 
     def log_tail(self):
       return "the server's last words"
@@ -136,6 +138,7 @@ def test_a_trial_is_built_from_a_trial_and_published_beside_the_file_in_use(buil
   [
     ({}, "Name where the graph goes"),
     ({"staging_trial": "fit1", "replace_published": True}, "is a trial too"),
+    ({"trial": "t", "replace_published": True}, "not both"),
   ],
 )
 def test_a_build_that_does_not_say_what_it_replaces_is_refused(build, config, said):
@@ -204,3 +207,18 @@ def test_the_job_carries_the_task_size_and_its_own_place_in_the_queue():
     assert any(
       limit["key"] == "graph_build" and limit["limit"] == 1 for limit in limits
     )
+
+
+def test_a_file_from_a_server_that_had_to_be_killed_is_not_published(build):
+  build.clean = False
+  with pytest.raises(Failure, match="did not stop when asked"):
+    build.run(trial="t")
+  assert build.s3.uploads == []
+
+
+def test_a_graph_left_on_the_disk_is_found_before_anything_is_fetched(build, tmp_path):
+  (tmp_path / "graphs").mkdir()
+  (tmp_path / "graphs" / "sec.lbdb").write_bytes(b"an earlier run's")
+  with pytest.raises(Failure, match="already at"):
+    build.run(trial="t")
+  assert not (tmp_path / "staging" / "sec.duckdb").exists()

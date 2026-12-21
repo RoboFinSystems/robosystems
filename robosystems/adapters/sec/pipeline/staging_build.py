@@ -18,6 +18,7 @@ from typing import Any
 from dagster import AssetExecutionContext, Failure, MaterializeResult, asset
 
 from robosystems.config import env
+from robosystems.logger import logger
 
 from .configs import SECStagingBuildConfig, SECStagingRestoreConfig
 
@@ -69,19 +70,24 @@ class Usage:
 
     psutil.cpu_percent(interval=None)
     while not self._stop.wait(self.seconds):
-      try:
-        memory = psutil.virtual_memory()
-        used = (memory.total - memory.available) / (1024**3)
-        self.peak_memory_gb = max(self.peak_memory_gb, used)
-        cpu = psutil.cpu_percent(interval=None)
-        self._cpu.append(cpu)
-        self.peak_cpu_percent = max(self.peak_cpu_percent, cpu)
-        if self.folder is not None:
-          free = psutil.disk_usage(str(self.folder)).free / (1024**3)
-          least = self.least_free_disk_gb
-          self.least_free_disk_gb = free if least is None else min(least, free)
-      except Exception:
-        return
+      self._sample()
+
+  def _sample(self) -> None:
+    import psutil
+
+    try:
+      memory = psutil.virtual_memory()
+      used = (memory.total - memory.available) / (1024**3)
+      self.peak_memory_gb = max(self.peak_memory_gb, used)
+      cpu = psutil.cpu_percent(interval=None)
+      self._cpu.append(cpu)
+      self.peak_cpu_percent = max(self.peak_cpu_percent, cpu)
+      if self.folder is not None:
+        free = psutil.disk_usage(str(self.folder)).free / (1024**3)
+        least = self.least_free_disk_gb
+        self.least_free_disk_gb = free if least is None else min(least, free)
+    except Exception as e:
+      logger.warning(f"Usage not sampled: {e}")
 
   def __enter__(self) -> Usage:
     self._thread.start()
@@ -90,10 +96,10 @@ class Usage:
   def __exit__(self, *_: object) -> None:
     self._stop.set()
     self._thread.join(timeout=5)
+    # Once more at the end: a run shorter than the interval has no sample yet.
+    self._sample()
 
   def summary(self) -> dict[str, float]:
-    import os
-
     mean = sum(self._cpu) / len(self._cpu) if self._cpu else 0.0
     summary = {
       "cpus": float(os.cpu_count() or 0),

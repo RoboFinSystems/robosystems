@@ -125,18 +125,27 @@ class LocalGraphServer:
           ) from e
       await asyncio.sleep(1)
 
-  def stop(self) -> None:
-    """Stop the server and wait for it: its files are not whole before that."""
+  def stop(self) -> bool:
+    """Stop the server and wait for it: its files are not whole before that.
+
+    False where it did not end by being asked to: it had died already, or had
+    to be killed. What it was writing then is not known to be whole.
+    """
     process, self._process = self._process, None
-    if process is None or process.poll() is not None:
-      return
+    if process is None:
+      return True
+    if process.poll() is not None:
+      logger.error(f"The local Graph API had ended by itself ({process.returncode})")
+      return False
     process.send_signal(signal.SIGTERM)
     try:
       process.wait(timeout=STOP_TIMEOUT_SECONDS)
+      return True
     except subprocess.TimeoutExpired:
       logger.error("The local Graph API did not stop when asked; killing it")
       process.kill()
       process.wait()
+      return False
 
   def log_tail(self, lines: int = 40) -> str:
     """The end of the server's own log, for a failure's message."""
