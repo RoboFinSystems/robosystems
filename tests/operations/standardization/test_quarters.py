@@ -213,3 +213,76 @@ def test_a_quarter_names_the_span_of_its_filing_it_was_read_from():
   found = by_quarter(quarters(a_year()))
   assert found[3].from_start == JUL  # stated: its own span
   assert found[4].from_start == JAN  # the year, less the nine months from JAN
+
+
+def test_four_quarters_that_do_not_come_to_the_year_say_by_how_much():
+  # The nine months were recast after the second quarter was filed: the
+  # quarters as stated come to 350 and the filer now says 330.
+  year = a_year()
+  year[4] = span("q3", JAN, SEP, 330.0)
+  found = by_quarter(quarters(year))
+
+  assert found[4].value == 170.0  # the year less the nine months as recast
+  assert {q.year_gap for q in found.values()} == {20.0}
+  assert {q.year_gap for q in by_quarter(quarters(a_year())).values()} == {0.0}
+
+
+def test_a_year_short_a_quarter_has_no_gap_to_state():
+  short = [found for found in a_year() if found.filing != "q2"]
+  assert {q.year_gap for q in quarters(short)} == {None}
+
+
+def test_a_quarter_stated_from_a_day_off_is_not_derived_as_well():
+  # A year of weeks: the third quarter stated from a Monday, the six months
+  # ending the Saturday two days before.
+  spans = [
+    span("q2", JAN, date(2025, 6, 28), 220.0),
+    span("q3", date(2025, 7, 1), SEP, 130.0),
+    span("q3", JAN, SEP, 350.0),
+  ]
+  third = [q for q in quarters(spans) if q.end == SEP]
+  assert [(q.how, q.start) for q in third] == [(STATED, date(2025, 7, 1))]
+
+
+def test_a_year_of_twelve_week_quarters_and_one_of_sixteen_has_four():
+  # 16, 12, 12 and 12 weeks.
+  first, half, nine = date(2025, 4, 22), date(2025, 7, 15), date(2025, 10, 7)
+  year_end = date(2025, 12, 30)
+  spans = [
+    span("q1", JAN, first, 160.0),
+    span("q2", JAN, half, 280.0),
+    span("q3", JAN, nine, 400.0),
+    span("k", JAN, year_end, 520.0),
+  ]
+  found = by_quarter(quarters(spans))
+  assert {place: q.value for place, q in found.items()} == {
+    1: 160.0,
+    2: 120.0,
+    3: 120.0,
+    4: 120.0,
+  }
+  assert found[1].how == STATED
+
+
+def test_a_corrected_quarter_keeps_the_cash_it_ends_on():
+  cash = "rs-gaap:Cash"
+  standardized = {
+    ("q3", JAN, SEP): {REVENUE: 45.0, cash: 300.0},
+    ("k", JAN, DEC): {REVENUE: 70.0, cash: 320.0},
+  }
+  # Only the nine months were corrected; the cash is the year's, as filed.
+  corrected = {("q3", JAN, SEP): {REVENUE: 40.0, cash: 300.0}}
+  found = derive(standardized, corrected, balance_rows=frozenset({cash}))
+  fourth = {q.row: q.value for q in found["corrected"] if q.quarter == 4}
+
+  assert fourth == {REVENUE: 30.0, cash: 320.0}
+
+
+def test_of_a_quarter_and_the_span_since_a_filer_began_the_quarter_is_the_quarter():
+  began = date(2025, 6, 5)
+  spans = [span("q3", JUL, SEP, 30.0), span("q3", began, SEP, 36.0)]
+  found = quarters(spans)
+
+  assert [(q.start, q.value) for q in found] == [(JUL, 30.0)]
+  # The longer span holds the quarter, so its year opens the day it began.
+  assert found[0].year_start == began and not found[0].inferred
