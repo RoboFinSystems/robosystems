@@ -33,7 +33,7 @@ from robosystems.operations.standardization.place import (
   totals_above,
 )
 from robosystems.operations.standardization.styles import Style
-from robosystems.operations.standardization.types import ReportLine
+from robosystems.operations.standardization.types import ReportLine, allowance
 
 HOLDS = "holds"
 RECLASSIFIED = "differs by reclassification"
@@ -79,6 +79,9 @@ NOT_STATED = "the filer states none"
 NOTHING_BENEATH = "no row beneath it has a value"
 ONE_SIDE = "a total it is the difference of has no value"
 MAY_HOLD_MORE = "lines that may belong to it are on no row of it"
+TOTAL_BENEATH_FAILS = (
+  "a total beneath it holds a line counted elsewhere, and its rows do not add up"
+)
 
 
 @dataclass(frozen=True)
@@ -199,16 +202,28 @@ def rollup(
       if (in_report != 0.0) != (in_style != 0.0):
         moved.append((name, (in_report - in_style) * by_name[name].value))
     checks.append(
-      TotalCheck(row, line.value, computed, unit * max(1, count), tuple(moved))
+      TotalCheck(row, line.value, computed, allowance(unit, count), tuple(moved))
     )
   status = {check.total: check.status for check in checks}
+  # The totals the filer states whose own sum and the style's do not hold the
+  # same lines.
+  moved_in = {check.total for check in checks if check.reclassified}
+  # Among them, those the style's rows do not come to either: neither the
+  # filer's figure (it holds a line the style counts elsewhere) nor the rows
+  # can be added into a total above.
+  no_figure = {total for total in moved_in if status[total] == FAILS}
+  met: set[str] = set()
 
   def standing(row: str, path: frozenset[str] = frozenset()) -> float | None:
     """What a row or total brings to a total derived above it: the filer's
     own figure for a total the report states, else the rows. Where the
     filer's total holds a line the style counts elsewhere, the rows: the
-    filer's figure and the row that line sits on would count it twice."""
-    if row in reported and status.get(row) != RECLASSIFIED:
+    filer's figure and the row that line sits on would count it twice.
+    Where the rows do not come to that total either, it is noted in ``met``
+    and nothing derived above it is a figure."""
+    if row in no_figure:
+      met.add(row)
+    if row in reported and row not in moved_in:
       return reported[row].value
     if row in values:
       return values[row]
@@ -244,12 +259,12 @@ def rollup(
 
   def adds_up(name: str) -> bool:
     """Whether a line of the report is the sum of the parts stated under it,
-    to the same allowance placement uses for a filer's own sums: the
-    rounding unit for each part. A part smaller than that cannot be told
-    from rounding, here or anywhere else in the roll-up."""
+    to the same allowance placement uses for a filer's own sums."""
     below = parts_of.get(name, [])
     added = sum(part.value * part.calc_weight for part in below)
-    return bool(below) and abs(added - by_name[name].value) <= unit * len(below)
+    return bool(below) and abs(added - by_name[name].value) <= allowance(
+      unit, len(below)
+    )
 
   def taken_off(name: str, total_line: str, way: float) -> bool:
     """Whether a line sits in a block of the report that adds into the
@@ -319,11 +334,13 @@ def rollup(
     if row in reported:
       standings[row] = StyleTotal(row, STATED, reported[row].value)
       continue
+    met.clear()
     terms = tuple(
       (term, weight, part)
       for term, weight in totals[row]
       if (part := standing(term, frozenset({row}))) is not None
     )
+    beneath = tuple(sorted(met))
     if not terms:
       standings[row] = StyleTotal(row, NOT_STATED, reason=NOTHING_BENEATH)
       continue
@@ -336,6 +353,10 @@ def rollup(
     if any(w < 0 for t, w in totals[row] if t in totals) and set(sides) - have:
       standings[row] = StyleTotal(
         row, NOT_STATED, None, terms, doubt, ONE_SIDE, doubtful
+      )
+    elif beneath:
+      standings[row] = StyleTotal(
+        row, NOT_STATED, None, terms, doubt, TOTAL_BENEATH_FAILS, beneath
       )
     elif doubtful:
       standings[row] = StyleTotal(

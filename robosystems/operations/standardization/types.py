@@ -27,6 +27,15 @@ def rounding(values: Sequence[float]) -> float:
   return unit
 
 
+def allowance(unit: float, parts: int) -> float:
+  """How far a total may sit from its parts added up and still be their sum.
+
+  Each figure is rounded to the unit, so it is off by half a unit at most:
+  ``parts`` figures and their total, by half a unit each. Anything wider
+  would pass a missing line the size of the unit as rounding."""
+  return unit * (max(1, parts) + 1) / 2
+
+
 # A line the report states only by member, with no figure for the whole: the
 # value is the members summed. Nothing in the report was wrong, so this is no
 # correction: it belongs to the standardized reading, not the corrected one.
