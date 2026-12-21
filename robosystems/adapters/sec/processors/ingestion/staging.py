@@ -12,6 +12,9 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
   from robosystems.graph_api.client.client import GraphClient
+  from robosystems.graph_api.client.local_staging import LocalStagingClient
+
+  StagingClient = GraphClient | LocalStagingClient
 
 from robosystems.config import env
 from robosystems.config.storage.shared import (
@@ -64,15 +67,40 @@ def entity_identities(
 
 
 class DuckDBStager:
-  """Stages S3 Parquet into DuckDB through the Graph API, which owns the DuckDB pool."""
+  """Stages S3 Parquet into DuckDB.
 
-  def __init__(self, graph_id: str = "sec", source_prefix: str | None = None):
+  By default through the Graph API, which owns the instance's DuckDB pool.
+  Given a ``staging_client`` it stages into that client's file instead: a
+  ``LocalStagingClient`` builds the staging database in this process, with no
+  graph instance involved.
+  """
+
+  def __init__(
+    self,
+    graph_id: str = "sec",
+    source_prefix: str | None = None,
+    staging_client: StagingClient | None = None,
+  ):
     """`source_prefix` is the S3 prefix for source files ("sec/processed")."""
     self.graph_id = graph_id
     self.s3_client = S3Client()
     self.bucket = env.SHARED_PROCESSED_BUCKET
     # Layout: {source_prefix}/filed=YYYY-QN/nodes/TABLE/*.parquet
     self.source_prefix = source_prefix or "sec/processed"
+    self.staging_client = staging_client
+
+  async def _staging_client(self) -> StagingClient:
+    """The client every staging step goes through."""
+    if self.staging_client is not None:
+      return self.staging_client
+    return await get_graph_client(graph_id=self.graph_id, operation_type="write")
+
+  def _staging_path(self) -> str:
+    """Where the staging database is: this client's file, or the instance's."""
+    database_path = getattr(self.staging_client, "database_path", None)
+    if database_path is not None:
+      return str(database_path(self.graph_id))
+    return get_staging_duckdb_path(self.graph_id)
 
   async def stage_to_duckdb(
     self,
@@ -103,11 +131,11 @@ class DuckDBStager:
       f"(filed={date_filter}, reset_staging={reset_staging})"
     )
 
-    duckdb_path = get_staging_duckdb_path(self.graph_id)
+    duckdb_path = self._staging_path()
 
     try:
       try:
-        client = await get_graph_client(graph_id=self.graph_id, operation_type="write")
+        client = await self._staging_client()
       except Exception as client_err:
         logger.error(
           f"Failed to initialize graph client for {self.graph_id}: {client_err}",
@@ -131,7 +159,7 @@ class DuckDBStager:
           log_progress(f"Reset skipped (staging may not exist): {reset_err}")
 
       try:
-        client = await get_graph_client(graph_id=self.graph_id, operation_type="write")
+        client = await self._staging_client()
       except Exception as client_err:
         logger.error(
           f"Failed to initialize graph client for {self.graph_id}: {client_err}",
@@ -234,7 +262,7 @@ class DuckDBStager:
     )
 
     try:
-      client = await get_graph_client(graph_id=self.graph_id, operation_type="write")
+      client = await self._staging_client()
 
       existing_tables = await client.list_tables(self.graph_id)
       if not existing_tables:
@@ -541,7 +569,7 @@ class DuckDBStager:
         tables=table_infos,
         total_rows=total_rows,
         duration_ms=duration * 1000,
-        duckdb_path=get_staging_duckdb_path(self.graph_id),
+        duckdb_path=self._staging_path(),
         error=f"failed tables: {failed_tables}" if failed_tables else None,
       )
 
@@ -556,7 +584,7 @@ class DuckDBStager:
 
   async def stamp_canonical_concepts(
     self,
-    client: GraphClient,
+    client: StagingClient,
     log_progress: ProgressCallback | None = None,
   ) -> tuple[int, int]:
     """Set Element.canonical_concept from the curated qname table, every row.
@@ -618,7 +646,7 @@ class DuckDBStager:
 
   async def stamp_entity_identity(
     self,
-    client: GraphClient,
+    client: StagingClient,
     log_progress: ProgressCallback | None = None,
   ) -> int:
     """Set each listed filer's ticker and name on Entity from the catalog index.
@@ -695,7 +723,7 @@ class DuckDBStager:
 
   async def stamp_entity_industry(
     self,
-    client: GraphClient,
+    client: StagingClient,
     log_progress: ProgressCallback | None = None,
   ) -> tuple[int, int]:
     """Place the filers in the industry classification, from its curated tables.
@@ -854,7 +882,7 @@ class DuckDBStager:
     self,
     table_name: str,
     stage_fn,
-    graph_client: GraphClient,
+    graph_client: StagingClient,
     log_progress: ProgressCallback,
     table_index: int,
     total_tables: int,
@@ -914,7 +942,7 @@ class DuckDBStager:
     entity_type: str,
     chunk_start_year: int,
     chunk_end_year: int,
-    graph_client: GraphClient,
+    graph_client: StagingClient,
     log_progress: ProgressCallback | None = None,
     table_index: int = 0,
     total_tables: int = 0,
@@ -1103,7 +1131,7 @@ class DuckDBStager:
       return False, None, f"{table_name} failed: {e}"
 
   async def _cleanup_temp_tables(
-    self, graph_client: GraphClient, temp_tables: list[str]
+    self, graph_client: StagingClient, temp_tables: list[str]
   ) -> None:
     for temp_name in temp_tables:
       try:
@@ -1114,7 +1142,7 @@ class DuckDBStager:
   async def _create_tables_with_glob(
     self,
     tables: dict[str, str],
-    graph_client: GraphClient,
+    graph_client: StagingClient,
     year: int | None = None,
     start_year: int | None = None,
     end_year: int | None = None,
