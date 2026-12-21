@@ -179,6 +179,25 @@ class SECStagingRestoreConfig(Config):
   promote_trial: bool = False
 
 
+class SECGraphBuildConfig(Config):
+  """Build the graph file on the orchestrator from a staging file on S3.
+
+  Reads the published staging file, or with ``staging_trial`` the one a trial
+  build published under that name. As a staging build does, a run names where
+  its file goes: a ``trial``, or ``replace_published`` to write over the file
+  the replicas boot from.
+
+  ``ladybug_memory_mb`` is the buffer pool the engine gets while it loads. The
+  run, DuckDB and the engine share the task's memory, so it sits well under it.
+  """
+
+  graph_id: str = "sec"
+  staging_trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
+  trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
+  replace_published: bool = False
+  ladybug_memory_mb: int = Field(default=44 * 1024, ge=1024)
+
+
 class SECMaterializeConfig(Config):
   """DuckDB staging to LadybugDB materialization.
 

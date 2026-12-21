@@ -48,13 +48,13 @@ class TestGetDagsterComponents:
     # 2 text index (narratives + ixbrl disclosures), filer catalog,
     # 8-K capture, pre-inline documents
     # (shared_master wake/sleep now live in the shared_repositories layer)
-    assert len(components["assets"]) == 21
+    assert len(components["assets"]) == 22
 
   def test_expected_number_of_jobs(self):
     """Test that the expected number of jobs are registered."""
     components = get_dagster_components()
     # (shared_master wake/sleep jobs now live in the shared_repositories layer)
-    assert len(components["jobs"]) == 23
+    assert len(components["jobs"]) == 24
 
   def test_expected_number_of_sensors(self):
     """Test that the expected number of sensors are registered."""

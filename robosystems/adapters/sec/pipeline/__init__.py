@@ -40,6 +40,7 @@ from robosystems.adapters.sec.pipeline.duckdb_s3_publish import (
   sec_duckdb_s3_published,
   sec_historical_duckdb_s3_published,
 )
+from robosystems.adapters.sec.pipeline.graph_build import sec_graph_built
 from robosystems.adapters.sec.pipeline.hf_publish import sec_lbug_hf_published
 from robosystems.adapters.sec.pipeline.jobs import (
   sec_artifact_generation_job,
@@ -48,6 +49,7 @@ from robosystems.adapters.sec.pipeline.jobs import (
   sec_duckdb_s3_publish_job,
   sec_filing_catalog_job,
   sec_filing_documents_job,
+  sec_graph_build_job,
   sec_historical_duckdb_s3_publish_job,
   sec_historical_lbug_s3_publish_job,
   sec_historical_materialize_job,
@@ -119,6 +121,7 @@ def get_dagster_components():
       sec_historical_duckdb_staged,
       sec_duckdb_incremental_staged,
       sec_staging_built,
+      sec_graph_built,
       sec_staging_restored,
       sec_graph_materialized,
       sec_historical_materialized,
@@ -145,6 +148,7 @@ def get_dagster_components():
       sec_historical_materialize_job,
       sec_historical_staged_materialize_job,
       sec_incremental_stage_job,
+      sec_graph_build_job,
       sec_staging_build_job,
       sec_staging_restore_job,
       sec_lbug_s3_publish_job,
@@ -211,6 +215,8 @@ __all__ = [
   "sec_filing_catalog_job",
   "sec_filing_documents",
   "sec_filing_documents_job",
+  "sec_graph_build_job",
+  "sec_graph_built",
   "sec_graph_materialized",
   "sec_historical_duckdb_s3_publish_job",
   "sec_historical_duckdb_s3_published",

@@ -319,3 +319,53 @@ class TestTriggerIngestion:
     assert len(result["tables"]) == 1
     assert result["tables"][0]["status"] == "error"
     assert "OOM" in result["tables"][0]["error"]
+
+
+def _own_server(boosted: bool):
+  client = AsyncMock()
+  client.boost_memory.return_value = {"ladybug_boosted": boosted, "message": "44 GB"}
+  client.query_table.return_value = {"rows": [[1]]}
+  client.materialize_table.return_value = {
+    "rows_ingested": 1,
+    "execution_time_ms": 1.0,
+    "status": "success",
+  }
+  return client
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_graph_built_on_a_given_server_touches_nothing_else():
+  from robosystems.adapters.sec.processors.ingestion import XBRLDuckDBGraphProcessor
+
+  client = _own_server(boosted=True)
+  module = "robosystems.adapters.sec.processors.ingestion.materialization"
+  with (
+    patch(f"{module}.get_graph_client", side_effect=AssertionError("routed")),
+    patch("robosystems.database.SessionFactory", side_effect=AssertionError("db")),
+  ):
+    result = await XBRLDuckDBGraphProcessor("sec").materialize_from_duckdb(
+      table_names=["Entity"], graph_client=client
+    )
+
+  assert result.status == "success"
+  client.create_database.assert_awaited_once()
+  client.delete_database.assert_not_awaited()
+  # Given its memory after the graph exists and before anything is loaded.
+  calls = [name for name, _, _ in client.method_calls]
+  assert calls.index("create_database") < calls.index("boost_memory")
+  assert calls.index("boost_memory") < calls.index("materialize_table")
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_load_that_was_not_given_its_memory_does_not_start():
+  from robosystems.adapters.sec.processors.ingestion import XBRLDuckDBGraphProcessor
+
+  client = _own_server(boosted=False)
+  result = await XBRLDuckDBGraphProcessor("sec").materialize_from_duckdb(
+    table_names=["Entity"], graph_client=client
+  )
+
+  assert result.status == "error" and "not given its memory" in result.error
+  client.materialize_table.assert_not_awaited()

@@ -93,6 +93,12 @@ run_coordinator:
         limit: 1
         value:
           applyLimitPerUniqueValue: true
+      # One graph build at a time: it writes one file, the one the replicas
+      # boot from, or a trial of it.
+      - key: "graph_build"
+        limit: 1
+        value:
+          applyLimitPerUniqueValue: true
       # Parity with dagster_prod.yaml: one EDGAR pull at a time.
       - key: "edgar"
         limit: 1

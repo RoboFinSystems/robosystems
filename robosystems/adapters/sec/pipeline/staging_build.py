@@ -51,10 +51,13 @@ class Usage:
   """What a build used of its task, sampled while it runs: the cluster keeps
   no per-task series for a run, so the run says it itself."""
 
-  def __init__(self, seconds: float = 15.0):
+  def __init__(self, seconds: float = 15.0, folder: Path | None = None):
     import threading
 
     self.seconds = seconds
+    # The least free disk seen on the volume of this folder.
+    self.folder = folder
+    self.least_free_disk_gb: float | None = None
     self.peak_memory_gb = 0.0
     self.peak_cpu_percent = 0.0
     self._cpu: list[float] = []
@@ -73,6 +76,10 @@ class Usage:
         cpu = psutil.cpu_percent(interval=None)
         self._cpu.append(cpu)
         self.peak_cpu_percent = max(self.peak_cpu_percent, cpu)
+        if self.folder is not None:
+          free = psutil.disk_usage(str(self.folder)).free / (1024**3)
+          least = self.least_free_disk_gb
+          self.least_free_disk_gb = free if least is None else min(least, free)
       except Exception:
         return
 
@@ -88,12 +95,15 @@ class Usage:
     import os
 
     mean = sum(self._cpu) / len(self._cpu) if self._cpu else 0.0
-    return {
+    summary = {
       "cpus": float(os.cpu_count() or 0),
       "peak_memory_gb": round(self.peak_memory_gb, 1),
       "peak_cpu_percent": round(self.peak_cpu_percent, 1),
       "mean_cpu_percent": round(mean, 1),
     }
+    if self.least_free_disk_gb is not None:
+      summary["least_free_disk_gb"] = round(self.least_free_disk_gb, 1)
+    return summary
 
 
 def shares_the_staging_folder() -> bool:
@@ -134,9 +144,14 @@ def fetch_staging_file(s3: Any, bucket: str, key: str, path: Path) -> int | None
 
 
 def publish_staging_file(
-  s3: Any, bucket: str, key: str, path: Path, mode: str
+  s3: Any,
+  bucket: str,
+  key: str,
+  path: Path,
+  mode: str,
+  kind: str = "duckdb_staging",
 ) -> dict[str, Any]:
-  """Upload a checkpointed staging file and return what was published."""
+  """Upload a finished database file and return what was published."""
   size = path.stat().st_size
   s3.upload_file(
     str(path),
@@ -145,7 +160,7 @@ def publish_staging_file(
     Config=_transfer_config(),
     ExtraArgs={
       "Metadata": {
-        "backup_type": "duckdb_staging",
+        "backup_type": kind,
         "built_by": "orchestrator",
         "build_mode": mode,
         "created_at": datetime.now(UTC).isoformat(),

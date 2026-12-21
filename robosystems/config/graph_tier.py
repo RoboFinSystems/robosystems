@@ -194,8 +194,13 @@ class GraphTierConfig:
 
     During LadybugDB materialization (COPY FROM DuckDB), memory needs are high
     for the buffer pool. Returns the boosted limit in MB, or None when the tier
-    does not configure one.
+    does not configure one. ``LBUG_MEMORY_BOOST_MB`` stands in for the tier's
+    figure where it is set.
     """
+    from robosystems.config import env
+
+    if env.LBUG_MEMORY_BOOST_MB:
+      return env.LBUG_MEMORY_BOOST_MB
     tier_config = cls.get_tier_config(tier, environment)
     instance_config = tier_config.get("instance", {})
     return instance_config.get("ladybug_memory_boost_mb")
