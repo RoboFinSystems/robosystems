@@ -8,8 +8,13 @@ and that one graph never sees another's memories.
 import uuid
 
 import pytest
+from pydantic import ValidationError
 
+from robosystems.models.api.graphs.operations import RememberOp, UpdateMemoryOp
 from robosystems.models.api.memory import (
+  MAX_MEMORY_PROVENANCE_CHARS,
+  MAX_MEMORY_TAG_CHARS,
+  MAX_MEMORY_TAGS,
   MemoryCreateRequest,
   MemoryRecallRequest,
   MemoryUpdateRequest,
@@ -68,6 +73,40 @@ def other_graph_id(test_db, test_org):
 
 def _create(text: str, **fields) -> MemoryCreateRequest:
   return MemoryCreateRequest(text=text, **fields)
+
+
+_REMEMBER = {"text": "t"}
+_UPDATE = {"memory_id": "mem_" + "0" * 32}
+
+
+@pytest.mark.parametrize(
+  ("model", "base"),
+  [
+    (MemoryCreateRequest, _REMEMBER),
+    (RememberOp, _REMEMBER),
+    (MemoryUpdateRequest, {}),
+    (UpdateMemoryOp, _UPDATE),
+  ],
+)
+class TestFieldLimits:
+  def test_ordinary_values_pass(self, model, base):
+    request = model(**base, tags=["bank", "fees"], provenance={"run": {"id": 1}})
+    assert request.tags == ["bank", "fees"]
+    assert request.provenance == {"run": {"id": 1}}
+    assert model(**base, tags=None, provenance=None).provenance is None
+
+  @pytest.mark.parametrize(
+    "fields",
+    [
+      {"tags": ["t"] * (MAX_MEMORY_TAGS + 1)},
+      {"tags": ["t" * (MAX_MEMORY_TAG_CHARS + 1)]},
+      {"provenance": {"note": "x" * MAX_MEMORY_PROVENANCE_CHARS}},
+      {"provenance": {"items": [{}] * MAX_MEMORY_PROVENANCE_CHARS}},
+    ],
+  )
+  def test_oversized_values_are_refused(self, model, base, fields):
+    with pytest.raises(ValidationError):
+      model(**base, **fields)
 
 
 @pytest.mark.integration

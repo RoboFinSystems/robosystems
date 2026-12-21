@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from robosystems.config.constants import MAX_DOCUMENT_FILE_MB
+from robosystems.models.api.memory import MemoryProvenance, MemoryTags
 
 
 class DeleteSubgraphOp(BaseModel):
@@ -217,11 +218,11 @@ class RememberOp(BaseModel):
   memory_type: str = Field(
     default="note", max_length=64, description="Freeform classifier"
   )
-  tags: list[str] | None = Field(default=None, description="Optional labels")
+  tags: MemoryTags | None = Field(default=None, description="Optional labels")
   source_ref: str | None = Field(
     default=None, max_length=2048, description="Optional external reference/URI"
   )
-  provenance: dict | None = Field(
+  provenance: MemoryProvenance | None = Field(
     default=None, description="Opaque provenance metadata"
   )
 
@@ -254,11 +255,11 @@ class UpdateMemoryOp(BaseModel):
   memory_type: str | None = Field(
     default=None, max_length=64, description="Freeform classifier"
   )
-  tags: list[str] | None = Field(default=None, description="Optional labels")
+  tags: MemoryTags | None = Field(default=None, description="Optional labels")
   source_ref: str | None = Field(
     default=None, max_length=2048, description="Optional external reference/URI"
   )
-  provenance: dict | None = Field(
+  provenance: MemoryProvenance | None = Field(
     default=None, description="Opaque provenance metadata"
   )
 

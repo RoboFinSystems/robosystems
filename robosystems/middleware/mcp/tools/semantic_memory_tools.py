@@ -5,6 +5,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from robosystems.logger import logger
+from robosystems.models.api.memory import MAX_MEMORY_TAG_CHARS, MAX_MEMORY_TAGS
 
 from ..exceptions import GraphAPIError
 from .base_tool import BaseTool
@@ -92,7 +93,8 @@ class SemanticRememberTool(_SemanticMemoryToolMixin, BaseTool):
           },
           "tags": {
             "type": "array",
-            "items": {"type": "string"},
+            "items": {"type": "string", "maxLength": MAX_MEMORY_TAG_CHARS},
+            "maxItems": MAX_MEMORY_TAGS,
             "description": "Optional labels.",
           },
         },
@@ -230,7 +232,8 @@ class SemanticUpdateMemoryTool(_SemanticMemoryToolMixin, BaseTool):
           },
           "tags": {
             "type": "array",
-            "items": {"type": "string"},
+            "items": {"type": "string", "maxLength": MAX_MEMORY_TAG_CHARS},
+            "maxItems": MAX_MEMORY_TAGS,
             "description": "New labels (omit to keep current).",
           },
         },
