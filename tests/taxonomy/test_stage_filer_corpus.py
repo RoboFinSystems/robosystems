@@ -379,7 +379,9 @@ def test_an_element_defined_two_ways_is_an_amount_every_time(
       *(
         "INSERT INTO Element BY NAME SELECT "
         f"'{identifier}' AS identifier, 'us-gaap:Cash' AS qname, "
-        f"false AS is_abstract, '{kind}' AS item_type"
+        f"false AS is_abstract, '{kind}' AS item_type, "
+        # Each with a balance of its own; the text's sorts last.
+        f"'{'credit' if 'monetary' in kind else 'debit'}' AS balance"
         for identifier, kind in zip(("el-us-gaap:Cash", "el-again"), kinds, strict=True)
       ),
     ],
@@ -387,7 +389,7 @@ def test_an_element_defined_two_ways_is_an_amount_every_time(
   stage(staging, tmp_path / "corpus.duckdb", "10-Q", 2025)
   con = duckdb.connect(str(tmp_path / "corpus.duckdb"), read_only=True)
   found = con.execute(
-    "SELECT item_type FROM els WHERE qname = 'us-gaap:Cash'"
+    "SELECT item_type, balance FROM els WHERE qname = 'us-gaap:Cash'"
   ).fetchall()
   con.close()
-  assert found == [("xbrli:monetaryItemType",)]
+  assert found == [("xbrli:monetaryItemType", "credit")]

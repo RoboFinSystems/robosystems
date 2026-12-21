@@ -296,15 +296,20 @@ def stage(
     (
       "els",
       # A filer can define an element of its own one way in one report and
-      # another in the next. One definition is kept, the same one every time;
-      # an amount in either is an amount, or the line would be dropped.
-      f"""SELECT e.qname, bool_or(e.is_abstract) AS is_abstract,
-                 coalesce(max(e.item_type) FILTER (e.item_type LIKE '%monetaryItemType'),
-                          max(e.item_type)) AS item_type,
-                 max(e.balance) AS balance, max(e.period_type) AS period_type
+      # another in the next. One definition is taken whole, the same one every
+      # time; one that is an amount first, or the line would be dropped.
+      f"""SELECT qname, is_abstract, d.item_type, d.balance, d.period_type FROM (
+          SELECT e.qname, bool_or(e.is_abstract) AS is_abstract,
+                 arg_max(
+                   struct_pack(item_type := e.item_type, balance := e.balance,
+                               period_type := e.period_type),
+                   struct_pack(
+                     a := coalesce(e.item_type LIKE '%monetaryItemType', false),
+                     b := coalesce(e.item_type, ''), c := coalesce(e.balance, ''),
+                     d := coalesce(e.period_type, ''))) AS d
           FROM {node("Element", "qname, is_abstract, item_type, balance, period_type")} e
           WHERE e.qname IN (SELECT from_q FROM arcs UNION SELECT to_q FROM arcs)
-          GROUP BY e.qname""",
+          GROUP BY e.qname)""",
     ),
     (
       "facts",
