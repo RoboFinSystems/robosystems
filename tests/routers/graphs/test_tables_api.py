@@ -198,4 +198,4 @@ async def test_get_upload_url_success(monkeypatch):
   )
 
   assert result.upload_url.startswith("https://")
-  assert result.s3_key.endswith("data.parquet")
+  assert result.s3_key == "user-staging/user-1/graph-123/Entity/uuid-1/uuid-1.parquet"

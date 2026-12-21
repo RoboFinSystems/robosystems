@@ -792,6 +792,14 @@ class TestInsertIntoTable:
 
 
 class TestTableRequestModels:
+  @pytest.mark.parametrize(
+    "pattern",
+    ["s3://bucket/a.parquet?x=1", ["s3://bucket/a.parquet", "s3://bucket/b?.parquet"]],
+  )
+  def test_s3_pattern_refuses_a_question_mark(self, pattern):
+    with pytest.raises(ValidationError, match="cannot contain"):
+      TableCreateRequest(graph_id="kg1", table_name="Entity", s3_pattern=pattern)
+
   def test_table_create_request_valid(self):
     request = TableCreateRequest(
       graph_id="test_graph",
