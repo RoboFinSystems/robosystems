@@ -74,6 +74,7 @@ from .defaults import (
   AdmissionDefaults,
   CacheDefaults,
   CircuitBreakerDefaults,
+  GraphBuildDefaults,
   LimitsDefaults,
   LoadSheddingDefaults,
   MCPDefaults,
@@ -906,6 +907,13 @@ class EnvConfig:
     "DAGSTER_ECS_BUILD_TASK_DEFINITION", ""
   )
   DAGSTER_ECS_BUILD_VOLUME_ROLE = get_str_env("DAGSTER_ECS_BUILD_VOLUME_ROLE", "")
+  # SSM: /tuning/graph_build/. Part of a job's definition, so a change lands
+  # when the Dagster services restart, with no deploy.
+  GRAPH_BUILD_VOLUME_GB = get_tuning_int(
+    "GRAPH_BUILD_VOLUME_GB",
+    "graph_build/VOLUME_GB",
+    GraphBuildDefaults.VOLUME_GB,
+  )
 
   # ==========================================================================
   # 7. AWS CONFIGURATION

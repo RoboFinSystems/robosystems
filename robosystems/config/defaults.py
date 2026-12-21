@@ -169,6 +169,14 @@ class MaterializationDefaults:
   ENGINE_COPY_TIMEOUT = 3600  # Per table: LadybugDB's own ceiling on that COPY
 
 
+class GraphBuildDefaults:
+  """The disk of a graph build that runs in its own task."""
+
+  # GiB of the volume made for the run. It holds the staging file, the graph
+  # file and what both engines spill, so it grows with the years loaded.
+  VOLUME_GB = 300
+
+
 class ReplicaWarmupDefaults:
   """What a shared replica reads before its health check opens.
 
@@ -235,6 +243,7 @@ SSM_TUNING_PATHS = {
   # Limits
   "limits/ORG_GRAPHS_DEFAULT": LimitsDefaults.ORG_GRAPHS_DEFAULT,
   # Materialization cadence
+  "graph_build/VOLUME_GB": GraphBuildDefaults.VOLUME_GB,
   "materialization/MIN_STALE_AGE": MaterializationDefaults.MIN_STALE_AGE,
   "materialization/MAX_STALE_WAIT": MaterializationDefaults.MAX_STALE_WAIT,
   "materialization/STAGE_TIMEOUT": MaterializationDefaults.STAGE_TIMEOUT,

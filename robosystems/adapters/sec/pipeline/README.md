@@ -153,7 +153,10 @@ replicas boot from. The shared master is not used and need not be awake.
 - The staging file and the graph file are on one disk together. The job asks
   ECS for an EBS volume (`build_disk_tags`), made when the task starts and
   deleted when it stops; the Dagster stack's `BuildJobTaskDefinition` mounts it
-  and points `DUCKDB_STAGING_PATH` and `LBUG_DATABASE_PATH` at it. Where the
+  and points `DUCKDB_STAGING_PATH` and `LBUG_DATABASE_PATH` at it. Its size is
+  the tuning parameter `graph_build/VOLUME_GB` (300): raise it for a longer
+  history with `just ssm-set <env> tuning/graph_build/VOLUME_GB 600`, then
+  restart the Dagster daemon and webserver, which read it at boot. Where the
   stack offers none, the build uses the task's own disk, which stops at 200 GB
   and is too slow for a load of the whole graph. AWS attaches no volume to a
   Fargate task in the zone `use1-az3`, so the Dagster stack's subnets must not

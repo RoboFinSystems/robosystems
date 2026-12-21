@@ -280,7 +280,9 @@ sec_staging_restore_job = define_asset_job(
 )
 
 
-def build_disk_tags(task_definition: str, volume_role: str) -> dict[str, Any]:
+def build_disk_tags(
+  task_definition: str, volume_role: str, volume_gb: int
+) -> dict[str, Any]:
   """The tags that give a build its disk: an EBS volume, made when the task
   starts and deleted when it stops.
 
@@ -304,7 +306,7 @@ def build_disk_tags(task_definition: str, volume_role: str) -> dict[str, Any]:
           "managedEBSVolume": {
             "roleArn": volume_role,
             "volumeType": "gp3",
-            "sizeInGiB": 500,
+            "sizeInGiB": volume_gb,
             # What an 8 vCPU task can sustain; the throughput is above its
             # 250 MiB/s, which it may exceed for a while.
             "iops": 10000,
@@ -336,7 +338,9 @@ sec_graph_build_job = define_asset_job(
     "ecs/cpu": "8192",
     "ecs/memory": "61440",
     **build_disk_tags(
-      env.DAGSTER_ECS_BUILD_TASK_DEFINITION, env.DAGSTER_ECS_BUILD_VOLUME_ROLE
+      env.DAGSTER_ECS_BUILD_TASK_DEFINITION,
+      env.DAGSTER_ECS_BUILD_VOLUME_ROLE,
+      env.GRAPH_BUILD_VOLUME_GB,
     ),
   },
 )

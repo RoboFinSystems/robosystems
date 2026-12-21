@@ -278,6 +278,7 @@ Feature flags and tuning parameters. Uses SSM for cost efficiency (FREE tier vs 
     sse/              # Server-sent events (MAX_CONNECTIONS_PER_USER, QUEUE_SIZE)
     limits/           # Org limits (ORG_GRAPHS_DEFAULT)
     materialization/  # Rematerialization cadence and timeouts (MIN_STALE_AGE, MAX_STALE_WAIT, STAGE_TIMEOUT, COPY_TIMEOUT, ENGINE_COPY_TIMEOUT)
+    graph_build/      # Disk of a graph build that runs in its own task (VOLUME_GB)
 ```
 
 **Managing parameters:**

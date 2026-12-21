@@ -400,6 +400,9 @@ function create_ssm_tuning_parameters() {
         "materialization/COPY_TIMEOUT=300"
         "materialization/ENGINE_COPY_TIMEOUT=3600"
 
+        # Volume of a graph build in its own task (GiB) - raised for more history
+        "graph_build/VOLUME_GB=300"
+
         # Database Connection Pool
         "database/POOL_SIZE=5"
         "database/MAX_OVERFLOW=10"

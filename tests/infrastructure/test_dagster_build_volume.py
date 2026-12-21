@@ -66,9 +66,10 @@ def test_the_job_configures_the_volume_the_definition_mounts(resources):
   # Without a user in the definition the volume is writable by root alone.
   assert container["User"] == "appuser"
 
-  tags = build_disk_tags("task-definition", "role")
+  tags = build_disk_tags("task-definition", "role", 300)
   (configured,) = tags["ecs/run_task_kwargs"]["volumeConfigurations"]
   assert configured["name"] == volume["Name"]
+  assert configured["managedEBSVolume"]["sizeInGiB"] == 300
 
 
 def test_both_databases_are_kept_on_the_volume(resources):
@@ -118,7 +119,7 @@ def test_the_launcher_may_hand_the_volume_role_to_ecs_and_nothing_else(resources
 
 @pytest.mark.parametrize("given", [("", ""), ("task-definition", ""), ("", "role")])
 def test_without_both_a_build_uses_the_tasks_own_disk(given):
-  tags = build_disk_tags(*given)
+  tags = build_disk_tags(*given, 300)
   assert tags["ecs/ephemeral_storage"] == "200"
   assert set(tags["ecs/run_task_kwargs"]) == {"capacityProviderStrategy"}
 
@@ -131,6 +132,18 @@ def test_ecs_accepts_what_the_job_asks_for():
   model = boto3.client("ecs", region_name="us-east-1").meta.service_model
   request = {
     "cluster": "c",
-    **build_disk_tags("task-definition", "role")["ecs/run_task_kwargs"],
+    **build_disk_tags("task-definition", "role", 300)["ecs/run_task_kwargs"],
   }
   validate_parameters(request, model.shape_for("RunTaskRequest"))
+
+
+def test_the_volumes_size_is_set_without_a_deploy(monkeypatch):
+  from robosystems.config.defaults import SSM_TUNING_PATHS
+  from robosystems.config.env import get_tuning_int
+
+  path = "graph_build/VOLUME_GB"
+  monkeypatch.setenv("TUNING_GRAPH_BUILD_VOLUME_GB", "600")
+  size = get_tuning_int("GRAPH_BUILD_VOLUME_GB", path, SSM_TUNING_PATHS[path])
+  tags = build_disk_tags("task-definition", "role", size)
+  (configured,) = tags["ecs/run_task_kwargs"]["volumeConfigurations"]
+  assert configured["managedEBSVolume"]["sizeInGiB"] == 600
