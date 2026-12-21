@@ -11,14 +11,25 @@ What goes into the graph, beside the filings already there:
   (``REPORT_HAS_FACT_SET``) and off the style's structure
   (``STRUCTURE_HAS_FACT_SET``), and one ``Fact`` for each row or total with a
   value, on the style's element, the period, the filer and the unit.
-- **A filer's quarters.** The same, for each quarter ``derive_quarters`` found,
-  in a fact set that belongs to no report and hangs off the filer
-  (``ENTITY_HAS_FACT_SET``).
+- **A filer's series.** One ``FactSet`` for each statement and reading of a
+  filer, hung off the filer (``ENTITY_HAS_FACT_SET``) and off the style's
+  structure, holding every period of that statement: each fiscal year an
+  annual report states, each quarter ``derive_quarters`` found, and the
+  balance sheet at each of their ends. One period, one filing: every row of
+  a period comes from the same statement, so the column adds up as that
+  filing's does. Where two annual reports state the same period the one
+  filed first is taken (as first reported; an annual report's comparative
+  columns are not compiled, so nothing restated is on hand to prefer). A
+  corrected series is written for a statement with a correction in any
+  period, and is whole: a period with no correction takes the standardized
+  figures. Where a filer has no corrected series its standardized one is
+  the corrected one.
 - **The way back.** ``FACT_DERIVED_FROM_FACT`` from every standardized fact to
   what it was made from, with the weight it entered at: the filed facts placed
   on a row, the filed fact a stated total is, the rows a derived total sums,
-  and for a quarter the one or two statement facts it was read from. Followed
-  repeatedly it ends at facts a filing states.
+  and for a fact of a series the one statement fact it was taken from, or the
+  two a quarter is the difference of. Followed repeatedly it ends at facts a
+  filing states.
 
 Nothing filed is rewritten: no ``Fact`` a report states is touched, and the
 standardized facts are not linked by ``REPORT_HAS_FACT``, so a count of what a
@@ -38,6 +49,9 @@ Usage:
     uv run python -m robosystems.taxonomy.scripts.project_standardized \\
         data/standardized-graph data/standardized data/standardized-10q-fy2025 \\
         [--quarters data/standardized-quarters/quarters.parquet]
+
+Every filing a quarter was read from has to be among the compiled folders
+given, or that quarter's way back is cut short.
 """
 
 from __future__ import annotations
@@ -297,7 +311,7 @@ def project(
   con.execute(
     f"""
     CREATE TABLE stated AS
-    SELECT v.*, f.report_id, f.entity_id, f.cik, f.style,
+    SELECT v.*, f.report_id, f.entity_id, f.cik, f.style, f.form, f.filed,
            'standardized:' || v.filing || '#' || v.statement || '#' || {span}
              || '#' || v.reading AS set_key
     FROM read_parquet(?, union_by_name = true) v
@@ -312,7 +326,8 @@ def project(
     SELECT set_key, graph_id('factset', set_key) AS set_id, any_value(reading) AS reading,
            any_value(style) AS style, any_value(statement) AS statement,
            any_value(filing) AS filing, any_value(report_id) AS report_id,
-           any_value(entity_id) AS entity_id, CAST(NULL AS VARCHAR) AS scope_entity
+           any_value(entity_id) AS entity_id, CAST(NULL AS VARCHAR) AS scope_entity,
+           CAST(NULL AS VARCHAR) AS policy
     FROM stated GROUP BY set_key
     """
   )
@@ -358,8 +373,15 @@ def project(
     """,
     [files["sources"]],
   )
-  if quarters is not None:
-    _quarters(con, quarters)
+  _series(con, quarters)
+  repeated = con.execute(
+    "SELECT fact_key FROM facts GROUP BY fact_key HAVING count(*) > 1 LIMIT 3"
+  ).fetchall()
+  if repeated:
+    raise ValueError(
+      "More than one value for the same fact, so nothing is written: "
+      + ", ".join(row[0] for row in repeated)
+    )
   # Periods: every one a fact is on, the quarters no filing states included.
   periods = con.execute(
     "SELECT DISTINCT period_start, period_end FROM facts"
@@ -384,7 +406,8 @@ def project(
     "FactSet": """SELECT set_id AS identifier, reading AS factset_type,
                          to_json(struct_pack(style := style, statement := statement,
                            filing := filing, scope := CASE WHEN scope_entity IS NULL
-                             THEN 'filing' ELSE 'entity' END)) AS provenance
+                             THEN 'filing' ELSE 'entity' END,
+                           policy := policy)) AS provenance
                   FROM sets""",
     "REPORT_HAS_FACT_SET": """SELECT report_id AS "from", set_id AS "to" FROM sets
                               WHERE scope_entity IS NULL""",
@@ -439,49 +462,127 @@ def project(
   return counts
 
 
-def _quarters(con: duckdb.DuckDBPyConnection, quarters: Path) -> None:
-  """Add each filer's quarters to ``sets``, ``facts`` and ``lineage``.
+AS_FIRST_REPORTED = "as first reported"
+_SERIES_COLUMNS = (
+  'cik VARCHAR, style VARCHAR, statement VARCHAR, reading VARCHAR, "row" VARCHAR, '
+  "period_start DATE, period_end DATE, value DOUBLE, how VARCHAR, filing VARCHAR, "
+  "less_filing VARCHAR, from_start DATE"
+)
+_UNIT = "cik, style, statement, period_start, period_end"
 
-  A quarter's facts are their own, in a set that hangs off the filer: one the
-  filer states is a copy of the filing's fact, at weight 1, and a difference
-  is the longer span's fact less the shorter span's. Where the reading is the
-  corrected one, each side is the filing's corrected fact where it has one.
+
+def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
+  """Add each filer's series to ``sets``, ``facts`` and ``lineage``.
+
+  A series fact is its own, in a set that hangs off the filer. One a filing
+  states is a copy of the filing's fact, at weight 1, and a quarter that is a
+  difference is the longer span's fact less the shorter span's. In the
+  corrected series each side is the filing's corrected fact where it has one.
   """
+  con.execute(f"CREATE TABLE series_rows ({_SERIES_COLUMNS})")
+  if quarters is not None:
+    have = {
+      row[0]
+      for row in con.execute(
+        "DESCRIBE SELECT * FROM read_parquet(?)", [str(quarters)]
+      ).fetchall()
+    }
+    if "from_start" not in have:
+      raise ValueError(
+        f"{quarters} was written before a quarter named the start of the span "
+        "it was read from; run derive_quarters again"
+      )
+    con.execute(
+      """
+      INSERT INTO series_rows
+      SELECT q.cik, q.style, q.statement, q.reading, q."row", q.period_start,
+             q.period_end, q.value, q.how, q.filing, q.less_filing, q.from_start
+      FROM read_parquet(?) q
+      WHERE q.value IS NOT NULL AND q.cik IN (SELECT cik FROM stated)
+      """,
+      [str(quarters)],
+    )
+  # The periods an annual report states that the quarters do not already
+  # hold (its year-end balance sheet is the fourth quarter's): each from the
+  # report filed first.
+  con.execute(
+    f"""
+    INSERT INTO series_rows
+    WITH held AS (SELECT DISTINCT {_UNIT} FROM series_rows),
+    first AS (
+      SELECT {_UNIT}, filing FROM (
+        SELECT DISTINCT {_UNIT}, filing, filed FROM stated
+        WHERE form = '10-K' AND reading = 'standardized'
+      )
+      QUALIFY row_number() OVER (
+        PARTITION BY {_UNIT} ORDER BY filed NULLS LAST, filing
+      ) = 1
+    )
+    SELECT s.cik, s.style, s.statement, s.reading, s."row", s.period_start,
+           s.period_end, s.value, 'stated', s.filing, NULL, s.period_start
+    FROM stated s
+    JOIN first f ON f.filing = s.filing AND f.statement = s.statement
+      AND f.period_end = s.period_end
+      AND f.period_start IS NOT DISTINCT FROM s.period_start
+    WHERE NOT EXISTS (
+      SELECT 1 FROM held h
+      WHERE h.cik = s.cik AND h.style = s.style AND h.statement = s.statement
+        AND h.period_end = s.period_end
+        AND h.period_start IS NOT DISTINCT FROM s.period_start
+    )
+    """
+  )
+  # A corrected series is whole: a period with no correction takes the
+  # standardized rows.
+  con.execute(
+    f"""
+    INSERT INTO series_rows
+    WITH corrected AS (
+      SELECT DISTINCT {_UNIT} FROM series_rows WHERE reading = 'corrected'
+    ),
+    series AS (SELECT DISTINCT cik, style, statement FROM corrected)
+    SELECT s.cik, s.style, s.statement, 'corrected', s."row", s.period_start,
+           s.period_end, s.value, s.how, s.filing, s.less_filing, s.from_start
+    FROM series_rows s
+    JOIN series y USING (cik, style, statement)
+    WHERE s.reading = 'standardized' AND NOT EXISTS (
+      SELECT 1 FROM corrected c
+      WHERE c.cik = s.cik AND c.style = s.style AND c.statement = s.statement
+        AND c.period_end = s.period_end
+        AND c.period_start IS NOT DISTINCT FROM s.period_start
+    )
+    """
+  )
   span = _SPAN.format(start="q.period_start", end="q.period_end")
   con.execute(
     f"""
-    CREATE TABLE quarter_values AS
-    SELECT q.*, e.entity_id, u.unit_id,
-           'quarters:' || q.cik || '#' || q.style || '#' || q.statement || '#' || {span}
-             || '#' || q.reading AS set_key
-    FROM read_parquet(?) q
+    CREATE TABLE series_facts AS
+    SELECT q.*, e.entity_id, u.unit_id, k.set_key,
+           graph_id('factset', k.set_key) AS set_id,
+           k.set_key || '#' || {span} || '#' || q."row" AS fact_key,
+           graph_id('fact', k.set_key || '#' || {span} || '#' || q."row") AS fact_id
+    FROM series_rows q
     JOIN (SELECT cik, any_value(entity_id) AS entity_id FROM stated GROUP BY cik) e
       USING (cik)
     LEFT JOIN (SELECT filing, statement, any_value(unit_id) AS unit_id
                FROM stated GROUP BY ALL) u
-      ON u.filing = q.filing AND u.statement = q.statement
-    """,
-    [str(quarters)],
+      ON u.filing = q.filing AND u.statement = q.statement,
+    LATERAL (SELECT 'series:' || q.cik || '#' || q.style || '#' || q.statement
+                      || '#' || q.reading AS set_key) k
+    """
   )
   con.execute(
-    """
+    f"""
     INSERT INTO sets
-    SELECT set_key, graph_id('factset', set_key), any_value(reading), any_value(style),
-           any_value(statement), NULL, NULL, any_value(entity_id), any_value(entity_id)
-    FROM quarter_values GROUP BY set_key
-    """
-  )
-  con.execute(
-    """
-    CREATE TABLE quarter_facts AS
-    SELECT q.*, t.set_id, q.set_key || '#' || q."row" AS fact_key,
-           graph_id('fact', q.set_key || '#' || q."row") AS fact_id
-    FROM quarter_values q JOIN sets t USING (set_key)
+    SELECT set_key, any_value(set_id), any_value(reading), any_value(style),
+           any_value(statement), NULL, NULL, any_value(entity_id),
+           any_value(entity_id), '{AS_FIRST_REPORTED}'
+    FROM series_facts GROUP BY set_key
     """
   )
 
   def source(filing: str, start: str, end: str) -> str:
-    """The key of the filing's fact a quarter's value was read from, less its
+    """The key of the filing's fact a series value was read from, less its
     reading."""
     at = _SPAN.format(start=start, end=end)
     return f"'standardized:' || {filing} || '#' || q.statement || '#' || {at}"
@@ -492,7 +593,7 @@ def _quarters(con: duckdb.DuckDBPyConnection, quarters: Path) -> None:
     "CAST(q.period_start - INTERVAL 1 DAY AS VARCHAR)",
     "CAST(CAST(q.period_start - INTERVAL 1 DAY AS DATE) AS VARCHAR)",
   )
-  # The filing's fact in the quarter's own reading where it has one, else its
+  # The filing's fact in the series' own reading where it has one, else its
   # standardized fact (a corrected quarter may have one side uncorrected).
   con.execute(
     f"""
@@ -501,10 +602,10 @@ def _quarters(con: duckdb.DuckDBPyConnection, quarters: Path) -> None:
       SELECT q.fact_id, q.reading, q."row", {whole} AS at, 1.0 AS weight,
              CASE WHEN q.how = 'difference' THEN 'difference of spans'
                   ELSE 'as stated' END AS computation
-      FROM quarter_facts q
+      FROM series_facts q
       UNION ALL
       SELECT q.fact_id, q.reading, q."row", {part}, -1.0, 'difference of spans'
-      FROM quarter_facts q WHERE q.less_filing IS NOT NULL
+      FROM series_facts q WHERE q.less_filing IS NOT NULL
     )
     SELECT s.fact_id, coalesce(own.fact_id, plain.fact_id), s.weight, s.computation
     FROM sides s
@@ -518,7 +619,7 @@ def _quarters(con: duckdb.DuckDBPyConnection, quarters: Path) -> None:
     INSERT INTO facts
     SELECT set_key, set_id, fact_key, fact_id, "row", value, period_start, period_end,
            entity_id, unit_id, filing, statement, reading, NULL, NULL
-    FROM quarter_facts
+    FROM series_facts
     """
   )
 

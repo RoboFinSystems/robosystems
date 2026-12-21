@@ -218,24 +218,155 @@ def test_every_fact_names_what_it_was_made_from(projected):
   assert lineage[(gross, _fact(YEAR, DEC, COSTS))] == (-1.0, "sum of rows")
 
 
-def test_a_quarter_hangs_off_the_filer_and_is_the_difference_of_two_facts(projected):
-  key = f"quarters:0000000001#CorporateFiler#income#{OCT}/{DEC}#standardized"
-  quarter_set, quarter = graph_id("factset", key), graph_id("fact", f"{key}#{REVENUE}")
-  assert _read(projected, "ENTITY_HAS_FACT_SET") == [
-    {"from": "entity-1", "to": quarter_set}
-  ]
-  assert quarter_set not in {
-    row["to"] for row in _read(projected, "REPORT_HAS_FACT_SET")
+SERIES = "series:0000000001#CorporateFiler#income#standardized"
+
+
+def _in_series(start: date, end: date, row: str, series: str = SERIES) -> str:
+  return graph_id("fact", f"{series}#{start}/{end}#{row}")
+
+
+def test_a_filers_series_is_one_set_holding_its_year_and_its_quarters(projected):
+  series = graph_id("factset", SERIES)
+  assert _read(projected, "ENTITY_HAS_FACT_SET") == [{"from": "entity-1", "to": series}]
+  assert series not in {row["to"] for row in _read(projected, "REPORT_HAS_FACT_SET")}
+  held = {
+    row["to"]
+    for row in _read(projected, "FACT_SET_CONTAINS_FACT")
+    if row["from"] == series
   }
+  # The year the annual report states, every row of it, and the quarter.
+  assert held == {
+    _in_series(JAN, DEC, REVENUE),
+    _in_series(JAN, DEC, COSTS),
+    _in_series(JAN, DEC, GROSS),
+    _in_series(OCT, DEC, REVENUE),
+  }
+  # The nine months are a span, not a period of the series.
+  assert _in_series(JAN, SEP, REVENUE) not in held
+  (described,) = [r for r in _read(projected, "FactSet") if r["identifier"] == series]
+  assert '"scope":"entity"' in described["provenance"]
+  assert '"policy":"as first reported"' in described["provenance"]
+
+
+def test_a_year_in_the_series_is_the_filings_fact_and_a_quarter_a_difference(projected):
   facts = {row["identifier"]: row for row in _read(projected, "Fact")}
+  year, quarter = _in_series(JAN, DEC, REVENUE), _in_series(OCT, DEC, REVENUE)
+  assert facts[year]["numeric_value"] == 500.0
   assert facts[quarter]["numeric_value"] == 150.0
   made_from = {
-    row["to"]: row["weight"]
+    (row["from"], row["to"]): (row["weight"], row["computation"])
     for row in _read(projected, "FACT_DERIVED_FROM_FACT")
-    if row["from"] == quarter
+    if row["from"] in (year, quarter)
   }
-  assert made_from == {_fact(YEAR, DEC, REVENUE): 1.0, _fact(NINE, SEP, REVENUE): -1.0}
+  assert made_from == {
+    (year, _fact(YEAR, DEC, REVENUE)): (1.0, "as stated"),
+    (quarter, _fact(YEAR, DEC, REVENUE)): (1.0, "difference of spans"),
+    (quarter, _fact(NINE, SEP, REVENUE)): (-1.0, "difference of spans"),
+  }
   assert {"from": quarter, "to": "unit-usd"} in _read(projected, "FACT_HAS_UNIT")
+  assert {"from": year, "to": "entity-1"} in _read(projected, "FACT_HAS_ENTITY")
+
+
+def _folder(tmp_path, filings: list[dict], values: list[dict]):
+  folder = tmp_path / "compiled"
+  folder.mkdir()
+  write(folder, "filings", filings)
+  write(folder, "values", values)
+  write(folder, "sources", [])
+  return folder
+
+
+def _series_values(out, series: str = SERIES) -> dict[tuple[str, str], float]:
+  """(period end, row) -> value, for the facts of one series."""
+  con = duckdb.connect()
+  rows = con.execute(
+    f"""
+    SELECT p.end_date, f.uri, f.numeric_value
+    FROM '{out}/relationships/FACT_SET_CONTAINS_FACT.parquet' c
+    JOIN '{out}/nodes/Fact.parquet' f ON f.identifier = c."to"
+    JOIN '{out}/relationships/FACT_HAS_PERIOD.parquet' h ON h."from" = f.identifier
+    JOIN '{out}/nodes/Period.parquet' p ON p.identifier = h."to"
+    WHERE c."from" = ?
+    """,
+    [graph_id("factset", series)],
+  ).fetchall()
+  return {(end, uri.rsplit("#", 1)[-1]): value for end, uri, value in rows}
+
+
+def test_a_series_needs_no_quarters(tmp_path):
+  folder = _folder(
+    tmp_path, [_filing(YEAR, "10-K")], [_value(YEAR, DEC, REVENUE, 500.0)]
+  )
+  project(tmp_path / "out", [folder])
+
+  assert _series_values(tmp_path / "out") == {("2025-12-31", REVENUE): 500.0}
+
+
+def test_a_period_two_annual_reports_state_comes_whole_from_the_first_filed(tmp_path):
+  first = {**_filing("k-first", "10-K"), "filed": date(2026, 2, 1)}
+  again = {**_filing("k-again", "10-K"), "filed": date(2026, 6, 1)}
+  folder = _folder(
+    tmp_path,
+    [again, first],
+    [
+      _value("k-again", DEC, REVENUE, 480.0),
+      _value("k-again", DEC, COSTS, 290.0),
+      _value("k-first", DEC, REVENUE, 500.0),
+    ],
+  )
+  project(tmp_path / "out", [folder])
+
+  # No row of the later report is mixed in, though the first states fewer.
+  assert _series_values(tmp_path / "out") == {("2025-12-31", REVENUE): 500.0}
+
+
+def test_a_corrected_series_is_whole(tmp_path):
+  earlier = date(2024, 12, 31)
+  folder = _folder(
+    tmp_path,
+    [_filing(YEAR, "10-K"), _filing("k-24", "10-K")],
+    [
+      _value(YEAR, DEC, REVENUE, 500.0),
+      _value(YEAR, DEC, REVENUE, 510.0, reading="corrected"),
+      {**_value("k-24", earlier, REVENUE, 400.0), "period_start": date(2024, 1, 1)},
+    ],
+  )
+  out = tmp_path / "out"
+  project(out, [folder])
+
+  corrected = "series:0000000001#CorporateFiler#income#corrected"
+  assert _series_values(out) == {
+    ("2025-12-31", REVENUE): 500.0,
+    ("2024-12-31", REVENUE): 400.0,
+  }
+  assert _series_values(out, corrected) == {
+    ("2025-12-31", REVENUE): 510.0,
+    ("2024-12-31", REVENUE): 400.0,
+  }
+  # The year with no correction goes back to its standardized fact.
+  taken = graph_id("fact", f"{corrected}#2024-01-01/2024-12-31#{REVENUE}")
+  plain = graph_id(
+    "fact", f"standardized:k-24#income#2024-01-01/2024-12-31#standardized#{REVENUE}"
+  )
+  assert {"from": taken, "to": plain, "weight": 1.0} in [
+    {key: row[key] for key in ("from", "to", "weight")}
+    for row in _read(out, "FACT_DERIVED_FROM_FACT")
+  ]
+  assert {row["factset_type"] for row in _read(out, "FactSet")} == {
+    "standardized",
+    "corrected",
+  }
+
+
+def test_quarters_written_before_they_named_their_span_are_refused(compiled, tmp_path):
+  folder, quarters = compiled
+  old = tmp_path / "old.parquet"
+  duckdb.connect().execute(
+    f"COPY (SELECT * EXCLUDE (from_start) FROM '{quarters}') TO '{old}' (FORMAT parquet)"
+  )
+
+  with pytest.raises(ValueError, match="run derive_quarters again"):
+    project(tmp_path / "out", [folder], old)
 
 
 def test_a_quarter_no_filing_states_has_its_period_whole(projected):
