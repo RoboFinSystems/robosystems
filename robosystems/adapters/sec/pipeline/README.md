@@ -134,6 +134,26 @@ otherwise:
   carries neither the job's task size nor its `staging_db` tag, and fails at
   once.
 
+### The graph, built off the instance
+
+`sec_graph_built` (`sec_graph_build_job`) builds the graph file in its own
+task. It fetches a staging file from S3, starts a Graph API beside itself on
+the loopback address, materializes on it as the shared master would, compares
+every table's row count with what was staged, and publishes the file the
+replicas boot from. The shared master is not used and need not be awake.
+
+- A run names where its file goes: a `trial` (under
+  `shared-repositories/graph-builds/`), or `replace_published`. A graph built
+  from a `staging_trial` can only be a trial.
+- A table that fails to load publishes nothing. Row counts that differ stop a
+  `replace_published` run; a trial is published with the differences recorded.
+- `ladybug_memory_mb` is the engine's buffer pool for the load, 44 GB by
+  default in a 60 GB task.
+- The staging file and the graph file are on the task's disk together, and
+  Fargate's ceiling is 200 GB. A longer history needs an attached volume.
+
+Nothing requests it: the nightly chain still materializes on the shared master.
+
 The instance's own `sec` stage, materialize and staging export jobs carry the
 same `staging_db` tag, so a restore waits for them and they for it. The
 restore marks the instance busy while it runs, as the stage and materialize
@@ -409,6 +429,7 @@ All in `configs.py`:
 | `SECIncrementalStageConfig` | `sec_duckdb_incremental_staged` | `year`, `quarter` |
 | `SECHistoricalStageConfig` | historical staging | year range |
 | `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit`, `duckdb_threads`, `trial`, `replace_published` |
+| `SECGraphBuildConfig` | `sec_graph_built` | `staging_trial`, `trial`, `replace_published`, `ladybug_memory_mb` |
 | `SECStagingRestoreConfig` | `sec_staging_restored` | `timeout_seconds`, `trial`, `promote_trial` |
 | `SECMaterializeConfig` | `sec_graph_materialized` | `rebuild_graph`, `batch_materialization`, `materialization_batch_size` |
 | `SECArtifactConfig` | `sec_knowledge_artifacts` | artifact build options |

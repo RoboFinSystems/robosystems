@@ -809,6 +809,9 @@ class EnvConfig:
   # LADYBUGDB CONFIGURATION
   # ===========================================================================
   LBUG_DATABASE_PATH = get_str_env("LBUG_DATABASE_PATH", "./data/lbug-dbs")
+  # The buffer pool a materialization is boosted to, in place of the tier's own
+  # figure. For a Graph API that runs somewhere its tier was not sized to.
+  LBUG_MEMORY_BOOST_MB = get_int_env("LBUG_MEMORY_BOOST_MB", 0)
   LBUG_ACCESS_PATTERN = get_str_env("LBUG_ACCESS_PATTERN", "api_auto")
   LBUG_NODE_TYPE = get_str_env("LBUG_NODE_TYPE", "writer")
 

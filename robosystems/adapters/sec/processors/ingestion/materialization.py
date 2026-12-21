@@ -41,6 +41,7 @@ class LadybugMaterializer:
     batch_size: int = MATERIALIZATION_BATCH_SIZE,
     progress_callback: ProgressCallback | None = None,
     materialize_mode: str = "full",
+    graph_client: GraphClient | None = None,
   ) -> MaterializeResult:
     """Materialize the graph from existing DuckDB staging (tables default to the schema's).
 
@@ -48,7 +49,8 @@ class LadybugMaterializer:
     `rebuild=True`); "incremental" never rebuilds and COPYs only rows not
     already present, via a keyset anti-join in the Graph API.
     `batch_materialization` splits tables over `batch_size` rows into hash
-    batches to stay under the OOM ceiling.
+    batches to stay under the OOM ceiling. `graph_client` builds a new graph on
+    the server it is on, in place of the instance the graph is served from.
     """
     start_time = time.time()
     log_progress = make_progress_logger(progress_callback)
@@ -80,7 +82,9 @@ class LadybugMaterializer:
       logger.info(f"Materializing {len(table_names)} tables...")
 
       try:
-        client = await get_graph_client(graph_id=self.graph_id, operation_type="write")
+        client = graph_client or await get_graph_client(
+          graph_id=self.graph_id, operation_type="write"
+        )
       except Exception as client_err:
         logger.error(
           f"Failed to initialize graph client for {self.graph_id}: {client_err}",
@@ -91,7 +95,19 @@ class LadybugMaterializer:
           error=f"Graph client initialization failed: {client_err!s}",
         )
 
-      if do_rebuild:
+      if graph_client is not None:
+        # A server of the caller's own, on an empty folder: there is no graph
+        # to delete, and what the platform records of the graph in service is
+        # not this one's to change.
+        logger.info("Step 3: Creating the graph on the given server...")
+        await self.create_graph(client)
+        # A load at the serving size runs for hours and may not finish, so one
+        # that was not given its memory does not start.
+        boost = await client.boost_memory(self.graph_id, target="ladybug")
+        if not boost.get("ladybug_boosted"):
+          raise RuntimeError(f"The engine was not given its memory: {boost}")
+        log_progress(f"Memory: {boost.get('message')}")
+      elif do_rebuild:
         logger.info(
           "Step 3: Rebuilding LadybugDB database (DuckDB staging preserved)..."
         )
@@ -160,10 +176,6 @@ class LadybugMaterializer:
     """
     from robosystems.database import SessionFactory
     from robosystems.graph_api.client.exceptions import GraphClientError
-    from robosystems.middleware.graph.utils.subgraph import (
-      is_subgraph,
-      parse_subgraph_id,
-    )
     from robosystems.models.core import GraphSchema
 
     logger.info(
@@ -189,19 +201,8 @@ class LadybugMaterializer:
         else:
           raise
 
-      # Compile the schema from code; the stored GraphSchema can be stale.
-      from robosystems.schemas.loader import compile_repository_schema
-
-      subgraph_info = parse_subgraph_id(self.graph_id)
-      repo_name = subgraph_info.parent_graph_id if subgraph_info else self.graph_id
-
-      compiled = compile_repository_schema(repo_name)
-      schema_ddl = compiled.to_cypher()
+      schema_ddl = self._schema_ddl()
       schema_type = "shared"
-      logger.info(
-        f"Rebuild: loaded schema from codebase for {self.graph_id} "
-        f"({len(compiled.nodes)} nodes, {len(compiled.relationships)} relationships)"
-      )
 
       existing_schema = GraphSchema.get_active_schema(self.graph_id, db)
       if existing_schema:
@@ -217,25 +218,41 @@ class LadybugMaterializer:
         )
         logger.info(f"Created new GraphSchema record for {self.graph_id}")
 
-      create_db_kwargs: dict[str, Any] = {
-        "graph_id": self.graph_id,
-        "schema_type": schema_type,
-        "is_subgraph": is_subgraph(self.graph_id),
-      }
-
-      if schema_type == "shared":
-        create_db_kwargs["repository_name"] = self.graph_id
-
-      await client.create_database(**create_db_kwargs)
-      logger.info(f"Recreated LadybugDB database with schema type: {schema_type}")
-
-      # create_database skips schema for subgraphs, so install it explicitly.
-      result = await client.install_schema(
-        graph_id=self.graph_id, custom_ddl=schema_ddl
-      )
-      logger.info(f"Schema installed: {result}")
+      await self.create_graph(client, schema_ddl)
     finally:
       db.close()
+
+  def _schema_ddl(self) -> str:
+    """The graph's schema compiled from code; the stored one can be stale."""
+    from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
+    from robosystems.schemas.loader import compile_repository_schema
+
+    subgraph_info = parse_subgraph_id(self.graph_id)
+    repo_name = subgraph_info.parent_graph_id if subgraph_info else self.graph_id
+    compiled = compile_repository_schema(repo_name)
+    logger.info(
+      f"Loaded schema from codebase for {self.graph_id} "
+      f"({len(compiled.nodes)} nodes, {len(compiled.relationships)} relationships)"
+    )
+    return compiled.to_cypher()
+
+  async def create_graph(
+    self, client: GraphClient, schema_ddl: str | None = None
+  ) -> None:
+    """Create the empty graph with its schema on the server ``client`` is on."""
+    from robosystems.middleware.graph.utils.subgraph import is_subgraph
+
+    await client.create_database(
+      graph_id=self.graph_id,
+      schema_type="shared",
+      is_subgraph=is_subgraph(self.graph_id),
+      repository_name=self.graph_id,
+    )
+    # create_database skips schema for subgraphs, so install it explicitly.
+    result = await client.install_schema(
+      graph_id=self.graph_id, custom_ddl=schema_ddl or self._schema_ddl()
+    )
+    logger.info(f"Created graph {self.graph_id}; schema installed: {result}")
 
   async def _trigger_ingestion(
     self,

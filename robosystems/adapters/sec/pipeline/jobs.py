@@ -21,6 +21,7 @@ from .duckdb_s3_publish import (
   sec_duckdb_s3_published,
   sec_historical_duckdb_s3_published,
 )
+from .graph_build import sec_graph_built
 from .hf_publish import sec_lbug_hf_published
 from .materialize import (
   sec_graph_materialized,
@@ -268,6 +269,26 @@ sec_staging_restore_job = define_asset_job(
     "ecs/cpu": "512",
     "ecs/memory": "2048",
     "ecs/ephemeral_storage": "21",
+    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
+  },
+)
+
+
+# The graph file built in the run's own task, from the staging file on S3. Both
+# files are on the task's disk at once, at Fargate's 200 GB ceiling. Nothing
+# the shared master holds is read or written, so it needs no place in the
+# master's queues, only one of its own.
+sec_graph_build_job = define_asset_job(
+  name="sec_graph_build",
+  description="Build the SEC graph file on the orchestrator and publish it.",
+  selection=AssetSelection.assets(sec_graph_built),
+  tags={
+    "pipeline": "sec",
+    "mode": "off-instance",
+    "graph_build": "sec",
+    "ecs/cpu": "8192",
+    "ecs/memory": "61440",
+    "ecs/ephemeral_storage": "200",
     "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
   },
 )
