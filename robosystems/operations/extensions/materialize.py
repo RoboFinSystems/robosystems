@@ -279,6 +279,8 @@ _UNMATERIALIZED_TABLES: frozenset[str] = frozenset(
     "TAXONOMY_HAS_LABEL",
     "TAXONOMY_HAS_REFERENCE",
     "ASSOCIATION_HAS_CLASSIFICATION",
+    # Written only by the SEC corpus's standardization: a filer's series
+    "ENTITY_HAS_FACT_SET",
     # roboinvestor schema-declared, OLTP not yet wired
     "Trade",
     "Benchmark",

@@ -139,6 +139,36 @@ REPORTING_RELATIONSHIPS = [
     description="Report contains FactSets (one per statement Structure)",
     properties=xbrl_relationship_properties("REPORT_HAS_FACT_SET"),
   ),
+  # Entity → FactSet: a fact set that belongs to a filer and no one report,
+  # its standardized series across its filings.
+  Relationship(
+    name="ENTITY_HAS_FACT_SET",
+    from_node="Entity",
+    to_node="FactSet",
+    description="Entity has FactSets that belong to no one report: a filer's "
+    "series of standardized facts, one set a statement and reading, holding "
+    "every fiscal year, quarter and balance date",
+    properties=[],
+  ),
+  # Declared with the reporting tables since the SEC repository holds derived
+  # facts too: standardized lines, and the quarters no filing states.
+  Relationship(
+    name="FACT_DERIVED_FROM_FACT",
+    from_node="Fact",
+    to_node="Fact",
+    description="The fact was made from this other fact: a standardized line "
+    "from the facts summed into it, a total from its terms, a quarter from the "
+    "two spans it is the difference of, a metric from its inputs. weight is "
+    "the sign or factor it entered a sum at (null for a formula's input); "
+    "computation names what made it; formula is the expression, repeated on "
+    "each of the fact's edges. Follow it repeatedly to reach the facts a "
+    "report states.",
+    properties=[
+      Property(name="weight", type="DOUBLE"),
+      Property(name="computation", type="STRING"),
+      Property(name="formula", type="STRING"),
+    ],
+  ),
   Relationship(
     name="REPORT_USES_TAXONOMY",
     from_node="Report",
@@ -324,10 +354,10 @@ TRANSACTION_RELATIONSHIPS = [
 
 # ============================================================================
 # LINEAGE SECTION (where a fact came from)
-# Used by: Entity graphs. A fact a tenant holds was read from a document, or
-# made from other facts; both are edges, so a ratio walks back to the place on
-# the page each of its inputs was read. The SEC repository's facts come from
-# the filing itself and carry neither.
+# Used by: Entity graphs. A fact a tenant holds was read from a document, and
+# that is an edge, so a ratio walks back to the place on the page each of its
+# inputs was read. (What a fact was made from is FACT_DERIVED_FROM_FACT, in
+# the reporting section: the SEC repository holds derived facts as well.)
 # ============================================================================
 
 LINEAGE_NODES = [
@@ -359,22 +389,6 @@ LINEAGE_RELATIONSHIPS = [
       Property(name="x1", type="DOUBLE"),
       Property(name="y1", type="DOUBLE"),
       Property(name="locator", type="STRING"),
-    ],
-  ),
-  Relationship(
-    name="FACT_DERIVED_FROM_FACT",
-    from_node="Fact",
-    to_node="Fact",
-    description="The fact was made from this other fact: a standardized line "
-    "from the received facts summed into it, a total from its terms, a metric "
-    "from its inputs. weight is the sign or factor it entered a sum at (null "
-    "for a formula's input); computation names what made it; formula is the "
-    "expression, repeated on each of the fact's edges. Follow it repeatedly "
-    "to reach the facts that were read from a document.",
-    properties=[
-      Property(name="weight", type="DOUBLE"),
-      Property(name="computation", type="STRING"),
-      Property(name="formula", type="STRING"),
     ],
   ),
 ]

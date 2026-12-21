@@ -221,19 +221,30 @@ def _with_year_gaps(
   }
   # (year start, row) -> the values of its quarters, by place in the year
   in_year: dict[tuple[date, str], dict[int, QuarterValue]] = defaultdict(dict)
+  # A row with two values for one place in the year: which of them the year's
+  # quarters are is not known, so no gap is stated for it.
+  twice: set[tuple[date, str]] = set()
   for value in found:
     if value.year_start is None or value.quarter is None or value.inferred:
       continue
-    in_year[(value.year_start, value.row)][value.quarter] = value
+    at = (value.year_start, value.row)
+    if value.quarter in in_year[at]:
+      twice.add(at)
+    in_year[at][value.quarter] = value
   gaps: dict[tuple[date, str], float] = {}
   for (year_start, row), placed in in_year.items():
     year = years.get(year_start)
     stated = year.rows.get(row) if year is not None else None
     if stated is None or year is None or row in year.balances or len(placed) != 4:
       continue
+    if (year_start, row) in twice:
+      continue
     if max(value.end for value in placed.values()) != year.end:
       continue
-    gaps[(year_start, row)] = sum(value.value for value in placed.values()) - stated
+    # To the cent: figures on one basis come to nothing, not to what is left
+    # of adding and subtracting them as floats.
+    gap = sum(value.value for value in placed.values()) - stated
+    gaps[(year_start, row)] = round(gap, 2) + 0.0
   return [
     dataclasses.replace(value, year_gap=gaps[(value.year_start, value.row)])
     if value.year_start is not None and (value.year_start, value.row) in gaps

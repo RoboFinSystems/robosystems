@@ -286,3 +286,39 @@ def test_of_a_quarter_and_the_span_since_a_filer_began_the_quarter_is_the_quarte
   assert [(q.start, q.value) for q in found] == [(JUL, 30.0)]
   # The longer span holds the quarter, so its year opens the day it began.
   assert found[0].year_start == began and not found[0].inferred
+
+
+def test_figures_on_one_basis_come_to_no_gap_whatever_floats_make_of_them():
+  tenths = [
+    span("q1", JAN, MAR, 0.1),
+    span("q2", APR, JUN, 0.2),
+    span("q3", JUL, SEP, 0.3),
+    span("q3", JAN, SEP, 0.1 + 0.2 + 0.3),
+    span("k", JAN, DEC, 1.0),
+  ]
+  assert {q.year_gap for q in quarters(tenths)} == {0.0}
+
+
+def test_a_year_with_two_values_for_one_quarter_states_no_gap():
+  # A third quarter stated from July, and one derived from a half year that
+  # ended ten days before it: nothing says which the year's third quarter is.
+  spans = [
+    span("q1", JAN, MAR, 100.0),
+    span("q2", JAN, date(2025, 6, 20), 210.0),
+    span("q3", JUL, SEP, 130.0),
+    span("q3", JAN, SEP, 350.0),
+    span("k", JAN, DEC, 500.0),
+  ]
+  found = quarters(spans)
+
+  assert sorted(q.quarter for q in found) == [1, 2, 3, 3, 4]
+  assert {q.year_gap for q in found} == {None}
+
+
+def test_a_quarter_is_at_most_a_hundred_and_twenty_days():
+  from datetime import timedelta
+
+  from robosystems.operations.standardization.quarters import is_quarter
+
+  assert is_quarter(JAN, JAN + timedelta(days=119))
+  assert not is_quarter(JAN, JAN + timedelta(days=120))

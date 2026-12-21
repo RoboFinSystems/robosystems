@@ -42,6 +42,30 @@ FREE_SPACE_RESERVE = 0.05
 INCOMING_SUFFIX = ".incoming"
 
 
+def staging_tables(path: Path) -> list[str]:
+  """The tables of a staging file, read apart from any pool.
+
+  Raises when the file is not a database this DuckDB can read, or holds no
+  table: an empty file switched in would materialize an empty graph.
+  """
+  try:
+    con = duckdb.connect(str(path), read_only=True)
+  except duckdb.Error as e:
+    raise ValueError(f"{path.name} is not a readable DuckDB database: {e}") from e
+  try:
+    tables = [
+      row[0]
+      for row in con.execute(
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
+      ).fetchall()
+    ]
+  finally:
+    con.close()
+  if not tables:
+    raise ValueError(f"{path.name} holds no tables")
+  return tables
+
+
 class LockLost(RuntimeError):
   """The materialization lock lapsed or passed to another run mid-restore."""
 
@@ -206,7 +230,7 @@ class StagingRestoreService:
         )
 
       note("verifying")
-      tables = self._tables(incoming)
+      tables = staging_tables(incoming)
       missing = sorted(set(required_tables) - set(tables))
       if missing:
         raise ValueError(f"s3://{bucket}/{key} has no table {', '.join(missing)}")
@@ -232,30 +256,6 @@ class StagingRestoreService:
       "source_last_modified": modified.isoformat() if modified else None,
       "restored_at": datetime.now(UTC).isoformat(),
     }
-
-  @staticmethod
-  def _tables(path: Path) -> list[str]:
-    """The tables of a staging file, read apart from the pool.
-
-    Raises when the file is not a database this DuckDB can read, or holds no
-    table: an empty file switched in would materialize an empty graph.
-    """
-    try:
-      con = duckdb.connect(str(path), read_only=True)
-    except duckdb.Error as e:
-      raise ValueError(f"{path.name} is not a readable DuckDB database: {e}") from e
-    try:
-      tables = [
-        row[0]
-        for row in con.execute(
-          "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
-        ).fetchall()
-      ]
-    finally:
-      con.close()
-    if not tables:
-      raise ValueError(f"{path.name} holds no tables")
-    return tables
 
   @staticmethod
   def _get_s3_client() -> Any:

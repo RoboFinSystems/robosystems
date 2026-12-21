@@ -4,6 +4,7 @@ from datetime import date
 
 import duckdb
 import pytest
+from xbrlkit.schema import node_table
 from xbrlkit.serialize.lpg import graph_id
 
 from robosystems.operations.standardization.styles import style_networks
@@ -356,6 +357,111 @@ def test_a_corrected_series_is_whole(tmp_path):
     "standardized",
     "corrected",
   }
+
+
+def test_a_filings_own_set_names_no_policy(projected):
+  described = {
+    row["identifier"]: row["provenance"] for row in _read(projected, "FactSet")
+  }
+  year_set = graph_id("factset", f"standardized:{YEAR}#income#{JAN}/{DEC}#standardized")
+
+  assert '"scope":"filing"' in described[year_set]
+  assert "policy" not in described[year_set]
+
+
+def test_a_quarter_read_from_a_filing_that_was_not_compiled_stops_the_run(
+  compiled, tmp_path
+):
+  folder, quarters = compiled
+  elsewhere = tmp_path / "elsewhere.parquet"
+  duckdb.connect().execute(
+    f"COPY (SELECT * REPLACE ('q3-never-compiled' AS less_filing) FROM '{quarters}') "
+    f"TO '{elsewhere}' (FORMAT parquet)"
+  )
+
+  with pytest.raises(ValueError, match="q3-never-compiled"):
+    project(tmp_path / "out", [folder], elsewhere)
+  assert not (tmp_path / "out" / "nodes").exists()
+
+
+def test_a_balance_series_corrected_at_one_date_is_whole(tmp_path):
+  # Two year ends, the later one corrected: a balance has no start, and the
+  # year with no correction still has to be found for the corrected series.
+  def at(filing, end, value, **more):
+    return {
+      **_value(filing, end, "rs-gaap:Assets", value, **more),
+      "statement": "balance",
+      "period_start": None,
+    }
+
+  earlier = date(2024, 12, 31)
+  filings = [
+    {**_filing(YEAR, "10-K"), "statements": ["balance"]},
+    {**_filing("k-24", "10-K"), "statements": ["balance"]},
+  ]
+  folder = _folder(
+    tmp_path,
+    filings,
+    [
+      at(YEAR, DEC, 900.0),
+      at(YEAR, DEC, 950.0, reading="corrected"),
+      at("k-24", earlier, 800.0),
+    ],
+  )
+  out = tmp_path / "out"
+  project(out, [folder])
+
+  series = "series:0000000001#CorporateFiler#balance#corrected"
+  assert _series_values(out, series) == {
+    ("2025-12-31", "rs-gaap:Assets"): 950.0,
+    ("2024-12-31", "rs-gaap:Assets"): 800.0,
+  }
+
+
+needs_the_columns = pytest.mark.skipif(
+  "basis" not in node_table("Fact").columns,
+  reason="the schema in use has no columns for a derived fact",
+)
+
+
+@needs_the_columns
+def test_a_derived_fact_says_what_it_is_and_a_series_fact_its_fiscal_period(projected):
+  facts = {row["identifier"]: row for row in _read(projected, "Fact")}
+
+  def said(identifier):
+    row = facts[identifier]
+    return (row["fiscal_year"], row["fiscal_period"], row["basis"])
+
+  # In the filing's own set: how the value was arrived at, and no period.
+  assert said(_fact(YEAR, DEC, REVENUE)) == (0, "", "stated")
+  assert said(_fact(YEAR, DEC, COSTS)) == (0, "", "placed")
+  assert said(_fact(YEAR, DEC, GROSS)) == (0, "", "derived")
+  # In the series: the year is the one it ends in, a year as stated is what
+  # the filing's fact is, and a quarter no filing states is a difference.
+  assert said(_in_series(JAN, DEC, REVENUE)) == (2025, "FY", "stated")
+  assert said(_in_series(JAN, DEC, GROSS)) == (2025, "FY", "derived")
+  assert said(_in_series(OCT, DEC, REVENUE)) == (2025, "Q4", "difference")
+
+
+@needs_the_columns
+def test_a_year_that_ends_early_in_january_is_the_year_its_quarters_are_in(tmp_path):
+  # Fifty-three weeks from the last Sunday of 2023.
+  start, end = date(2023, 12, 31), date(2025, 1, 4)
+  value = {
+    **_value(YEAR, end, REVENUE, 500.0, how="stated by the filer"),
+    "period_start": start,
+  }
+  check = {**value, "row": COSTS, "how": "placed", "check": None}
+  total = {**value, "row": GROSS, "check": "differs by reclassification"}
+  folder = _folder(tmp_path, [_filing(YEAR, "10-K")], [value, check, total])
+  out = tmp_path / "out"
+  project(out, [folder])
+  facts = {row["uri"]: row for row in _read(out, "Fact")}
+  year = facts[f"{SERIES}#{start}/{end}#{REVENUE}"]
+  beside = facts[f"{SERIES}#{start}/{end}#{GROSS}"]
+
+  assert (year["fiscal_year"], year["fiscal_period"]) == (2024, "FY")
+  assert beside["check_status"] == "reclassified" and year["check_status"] == ""
 
 
 def test_quarters_written_before_they_named_their_span_are_refused(compiled, tmp_path):

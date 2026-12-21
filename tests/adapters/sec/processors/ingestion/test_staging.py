@@ -1441,3 +1441,86 @@ class TestYearsWithFiles:
     stager = self._stager({2024})
     stager.s3_client.s3_client.list_objects_v2.side_effect = RuntimeError("denied")
     assert stager._years_with_files("nodes", "Label", 2024, 2025) == [2024, 2025]
+
+
+class _DuckDBClient:
+  """The staging calls a chunked table makes, on one DuckDB database, with a
+  folder standing in for the bucket."""
+
+  def __init__(self, folder):
+    import duckdb
+
+    self.folder = folder
+    self.con = duckdb.connect()
+
+  async def boost_memory(self, graph_id, target="duckdb"):
+    return {}
+
+  async def create_table(self, graph_id, table_name, s3_pattern, timeout=None):
+    local = s3_pattern.replace("s3://test-bucket", str(self.folder))
+    try:
+      self.con.execute(
+        f'CREATE OR REPLACE TABLE "{table_name}" AS '
+        f"SELECT * FROM read_parquet('{local}', union_by_name = true)"
+      )
+    except Exception as e:
+      if "No files found" in str(e):
+        return {"status": "failed", "error": str(e)}
+      raise
+    (rows,) = self.con.execute(f'SELECT count(*) FROM "{table_name}"').fetchone()
+    return {"status": "completed", "result": {"row_count": rows}}
+
+  async def query_table(self, graph_id, sql, timeout=None):
+    found = self.con.execute(sql)
+    return {
+      "columns": [column[0] for column in found.description],
+      "rows": [list(row) for row in found.fetchall()],
+    }
+
+  async def execute_write(self, graph_id, sql, parameters=None, timeout=None):
+    self.con.execute(sql)
+    return {}
+
+  async def delete_table(self, graph_id, table_name):
+    self.con.execute(f'DROP TABLE IF EXISTS "{table_name}"')
+    return {}
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_quarter_with_columns_an_earlier_one_lacks_is_staged_by_name(tmp_path):
+  import duckdb
+
+  def quarter(name, select):
+    folder = tmp_path / "sec/processed" / f"filed={name}" / "nodes" / "Fact"
+    folder.mkdir(parents=True)
+    duckdb.connect().execute(
+      f"COPY ({select}) TO '{folder}/part.parquet' (FORMAT parquet)"
+    )
+
+  # Files written before the table gained two columns, and after: the later
+  # quarter repeats one fact, and its columns are not in the first's order.
+  quarter("2024-Q1", "SELECT 'a' AS identifier, 1.0 AS numeric_value")
+  quarter(
+    "2024-Q2",
+    "SELECT * FROM (VALUES ('stated', 'a', 1.0, 2025), ('placed', 'b', 2.0, 2025)) "
+    "AS t(basis, identifier, numeric_value, fiscal_year)",
+  )
+  stager = _make_stager()
+  client = _DuckDBClient(tmp_path)
+
+  ok, info, error = await stager._stage_table_chunked(
+    table_name="Fact",
+    entity_type="nodes",
+    chunk_start_year=2024,
+    chunk_end_year=2024,
+    graph_client=client,
+  )
+
+  assert ok and error is None and info.row_count == 2
+  staged = client.con.execute(
+    'SELECT identifier, numeric_value, basis, fiscal_year FROM "Fact" ORDER BY 1'
+  ).fetchall()
+  # The fact both quarters hold is kept once, as first staged; the new one
+  # has its figures under their own names.
+  assert staged == [("a", 1.0, None, None), ("b", 2.0, "placed", 2025)]

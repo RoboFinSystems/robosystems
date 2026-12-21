@@ -19,7 +19,9 @@ What goes into the graph, beside the filings already there:
   a period comes from the same statement, so the column adds up as that
   filing's does. Where two annual reports state the same period the one
   filed first is taken (as first reported; an annual report's comparative
-  columns are not compiled, so nothing restated is on hand to prefer). A
+  columns are not compiled, so nothing restated is on hand to prefer). Only
+  a ``10-K`` supplies a fiscal year: an amended or a transition-period
+  report is another form and is not read for one. A
   corrected series is written for a statement with a correction in any
   period, and is whole: a period with no correction takes the standardized
   figures. Where a filer has no corrected series its standardized one is
@@ -40,10 +42,22 @@ period, an element or a unit named here is the node already there, and running
 this twice writes the same rows. The fact set type is the reading,
 ``standardized`` or ``corrected``.
 
-Two relationship tables are not in the SEC graph's schema yet
-(``ENTITY_HAS_FACT_SET``, and ``FACT_DERIVED_FROM_FACT``, which the ledger
-graphs have): they are written like the rest, for the schema release that
-adds them.
+What a derived fact is, it says itself, in the four columns the schema keeps
+for one. ``basis``: ``stated`` (a figure the filer states), ``placed`` (filed
+lines read onto a row), ``derived`` (rows added up into a total the filer
+does not state) or ``difference`` (one span less a shorter one). ``check_status``,
+for a total the filer states: ``holds``, ``reclassified``, ``fails`` or
+``given``. And on a fact of a series, ``fiscal_year`` and ``fiscal_period``
+(``FY``, ``Q1`` to ``Q4``): the filer's own year, named for the calendar year
+it ends in, so the same year can be asked of filers whose years end in
+different months. A balance sheet at a year's end is ``FY``. A fact in a
+filing's own set carries neither, and neither does a quarter whose place in
+its year was a guess.
+
+The two relationships and the four columns come from ``xbrlkit.schema``. Read
+with a version that lacks them, the relationships are written all the same
+(``schema-additions.json`` lists what the schema in use does not declare) and
+the columns are left out.
 
 Usage:
     uv run python -m robosystems.taxonomy.scripts.project_standardized \\
@@ -73,8 +87,8 @@ from robosystems.operations.standardization.styles import style_networks
 from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
 
 PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
-# The relationships this writes that the SEC graph's schema does not have yet,
-# with their properties.
+# The relationships this writes, with their properties, for a schema that does
+# not declare them yet (``xbrlkit`` before 0.31).
 NEW_RELATIONSHIPS: dict[str, tuple[tuple[str, str], ...]] = {
   "ENTITY_HAS_FACT_SET": (),
   "FACT_DERIVED_FROM_FACT": (
@@ -250,9 +264,9 @@ def _columns(table: str) -> list[tuple[str, str]]:
   if table in _NODES:
     return [(p.name, _TYPES[p.type]) for p in _NODES[table].properties]
   head = [("from", "VARCHAR"), ("to", "VARCHAR")]
-  if table in NEW_RELATIONSHIPS:
-    return [*head, *NEW_RELATIONSHIPS[table]]
-  return [*head, *((p.name, _TYPES[p.type]) for p in _RELS[table].properties)]
+  if table in _RELS:
+    return [*head, *((p.name, _TYPES[p.type]) for p in _RELS[table].properties)]
+  return [*head, *NEW_RELATIONSHIPS[table]]
 
 
 def _register(con: duckdb.DuckDBPyConnection, name: str, rows: list[dict]) -> None:
@@ -337,7 +351,13 @@ def project(
     SELECT s.set_key, t.set_id, s.set_key || '#' || s."row" AS fact_key,
            graph_id('fact', s.set_key || '#' || s."row") AS fact_id,
            s."row", s.value, s.period_start, s.period_end, s.entity_id, s.unit_id,
-           s.filing, s.statement, s.reading, s.terms, s.term_weights
+           s.filing, s.statement, s.reading, s.terms, s.term_weights,
+           CASE s.how WHEN 'placed' THEN 'placed'
+                      WHEN 'stated by the filer' THEN 'stated'
+                      WHEN 'derived from the rows' THEN 'derived' END AS basis,
+           CASE s."check" WHEN 'differs by reclassification' THEN 'reclassified'
+                          ELSE s."check" END AS check_status,
+           CAST(NULL AS INTEGER) AS fiscal_year, CAST(NULL AS VARCHAR) AS fiscal_period
     FROM stated s JOIN sets t USING (set_key)
     """
   )
@@ -402,12 +422,19 @@ def project(
     "Fact": """SELECT fact_id AS identifier, fact_key AS uri,
                       CAST(value AS VARCHAR) AS value, value AS numeric_value,
                       'Numeric' AS fact_type, 'standardized' AS value_type,
-                      false AS has_dimensions, 0 AS dimension_count FROM facts""",
+                      false AS has_dimensions, 0 AS dimension_count,
+                      coalesce(fiscal_year, 0) AS fiscal_year,
+                      coalesce(fiscal_period, '') AS fiscal_period,
+                      coalesce(basis, '') AS basis,
+                      coalesce(check_status, '') AS check_status FROM facts""",
     "FactSet": """SELECT set_id AS identifier, reading AS factset_type,
-                         to_json(struct_pack(style := style, statement := statement,
-                           filing := filing, scope := CASE WHEN scope_entity IS NULL
-                             THEN 'filing' ELSE 'entity' END,
-                           policy := policy)) AS provenance
+                         CASE WHEN scope_entity IS NULL
+                           THEN to_json(struct_pack(style := style,
+                             statement := statement, filing := filing,
+                             scope := 'filing'))
+                           ELSE to_json(struct_pack(style := style,
+                             statement := statement, scope := 'entity',
+                             policy := policy)) END AS provenance
                   FROM sets""",
     "REPORT_HAS_FACT_SET": """SELECT report_id AS "from", set_id AS "to" FROM sets
                               WHERE scope_entity IS NULL""",
@@ -450,6 +477,7 @@ def project(
         "relationships": {
           name: {"properties": dict(properties)}
           for name, properties in NEW_RELATIONSHIPS.items()
+          if name not in _RELS
         },
         "factset_types": ["standardized", "corrected"],
       },
@@ -466,8 +494,14 @@ AS_FIRST_REPORTED = "as first reported"
 _SERIES_COLUMNS = (
   'cik VARCHAR, style VARCHAR, statement VARCHAR, reading VARCHAR, "row" VARCHAR, '
   "period_start DATE, period_end DATE, value DOUBLE, how VARCHAR, filing VARCHAR, "
-  "less_filing VARCHAR, from_start DATE"
+  "less_filing VARCHAR, from_start DATE, fiscal_year INTEGER, fiscal_period VARCHAR"
 )
+# A fiscal year is named for the calendar year it ends in, read from the day
+# it starts: a year of fifty-three weeks ends a few days into the next
+# calendar year and is still the year its quarters are in.
+_FISCAL_YEAR = "year(CAST({start} + INTERVAL 1 YEAR - INTERVAL 1 DAY AS DATE))"
+_YEAR_LONG = "{end} - {start} BETWEEN 349 AND 379"
+
 _UNIT = "cik, style, statement, period_start, period_end"
 
 
@@ -496,10 +530,16 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
       """
       INSERT INTO series_rows
       SELECT q.cik, q.style, q.statement, q.reading, q."row", q.period_start,
-             q.period_end, q.value, q.how, q.filing, q.less_filing, q.from_start
+             q.period_end, q.value, q.how, q.filing, q.less_filing, q.from_start,
+             CASE WHEN q.quarter IS NULL OR q.quarter_inferred THEN NULL
+                  ELSE {year} END,
+             -- The balance sheet a year ends on is the year's.
+             CASE WHEN q.quarter IS NULL OR q.quarter_inferred THEN NULL
+                  WHEN q.period_start IS NULL AND q.quarter = 4 THEN 'FY'
+                  ELSE 'Q' || q.quarter END
       FROM read_parquet(?) q
       WHERE q.value IS NOT NULL AND q.cik IN (SELECT cik FROM stated)
-      """,
+      """.format(year=_FISCAL_YEAR.format(start="q.year_start")),
       [str(quarters)],
     )
   # The periods an annual report states that the quarters do not already
@@ -517,13 +557,26 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
       QUALIFY row_number() OVER (
         PARTITION BY {_UNIT} ORDER BY filed NULLS LAST, filing
       ) = 1
+    ),
+    -- The day the year a report covers starts: its balance sheet has no
+    -- start of its own to say which year it ends.
+    years AS (
+      SELECT filing, period_end, min(period_start) AS year_start FROM stated
+      WHERE {_YEAR_LONG.format(start="period_start", end="period_end")}
+      GROUP BY ALL
     )
     SELECT s.cik, s.style, s.statement, s.reading, s."row", s.period_start,
-           s.period_end, s.value, 'stated', s.filing, NULL, s.period_start
+           s.period_end, s.value, 'stated', s.filing, NULL, s.period_start,
+           CASE WHEN y.year_start IS NULL THEN NULL
+                ELSE {_FISCAL_YEAR.format(start="y.year_start")} END,
+           CASE WHEN y.year_start IS NULL THEN NULL
+                WHEN s.period_start IS NULL OR s.period_start = y.year_start THEN 'FY'
+           END
     FROM stated s
     JOIN first f ON f.filing = s.filing AND f.statement = s.statement
       AND f.period_end = s.period_end
       AND f.period_start IS NOT DISTINCT FROM s.period_start
+    LEFT JOIN years y ON y.filing = s.filing AND y.period_end = s.period_end
     WHERE NOT EXISTS (
       SELECT 1 FROM held h
       WHERE h.cik = s.cik AND h.style = s.style AND h.statement = s.statement
@@ -542,7 +595,8 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     ),
     series AS (SELECT DISTINCT cik, style, statement FROM corrected)
     SELECT s.cik, s.style, s.statement, 'corrected', s."row", s.period_start,
-           s.period_end, s.value, s.how, s.filing, s.less_filing, s.from_start
+           s.period_end, s.value, s.how, s.filing, s.less_filing, s.from_start,
+           s.fiscal_year, s.fiscal_period
     FROM series_rows s
     JOIN series y USING (cik, style, statement)
     WHERE s.reading = 'standardized' AND NOT EXISTS (
@@ -553,6 +607,22 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     )
     """
   )
+  # Every filing a series value was read from has to be here: without it the
+  # value has no fact to go back to, or a difference only one of its two.
+  absent = con.execute(
+    """
+    SELECT DISTINCT named FROM (
+      SELECT filing AS named FROM series_rows
+      UNION SELECT less_filing FROM series_rows WHERE less_filing IS NOT NULL
+    ) WHERE named NOT IN (SELECT DISTINCT filing FROM stated) ORDER BY named
+    """
+  ).fetchall()
+  if absent:
+    raise ValueError(
+      f"{len(absent)} filings the quarters were read from are not among the "
+      "compiled folders given (or were compiled without their report's "
+      f"identifier), so nothing is written: {', '.join(r[0] for r in absent[:3])}"
+    )
   span = _SPAN.format(start="q.period_start", end="q.period_end")
   con.execute(
     f"""
@@ -597,7 +667,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
   # standardized fact (a corrected quarter may have one side uncorrected).
   con.execute(
     f"""
-    INSERT INTO lineage
+    CREATE TABLE series_sources AS
     WITH sides AS (
       SELECT q.fact_id, q.reading, q."row", {whole} AS at, 1.0 AS weight,
              CASE WHEN q.how = 'difference' THEN 'difference of spans'
@@ -607,7 +677,9 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
       SELECT q.fact_id, q.reading, q."row", {part}, -1.0, 'difference of spans'
       FROM series_facts q WHERE q.less_filing IS NOT NULL
     )
-    SELECT s.fact_id, coalesce(own.fact_id, plain.fact_id), s.weight, s.computation
+    SELECT s.fact_id, coalesce(own.fact_id, plain.fact_id) AS source_id, s.weight,
+           s.computation, coalesce(own.basis, plain.basis) AS basis,
+           coalesce(own.check_status, plain.check_status) AS check_status
     FROM sides s
     LEFT JOIN facts own ON own.fact_key = s.at || '#' || s.reading || '#' || s."row"
     LEFT JOIN facts plain ON plain.fact_key = s.at || '#standardized#' || s."row"
@@ -615,11 +687,23 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     """
   )
   con.execute(
+    "INSERT INTO lineage "
+    "SELECT fact_id, source_id, weight, computation FROM series_sources"
+  )
+  # A fact taken from a filing as stated is what that filing's fact is; a
+  # difference is its own basis, and no total of the filer's tests it.
+  con.execute(
     """
     INSERT INTO facts
-    SELECT set_key, set_id, fact_key, fact_id, "row", value, period_start, period_end,
-           entity_id, unit_id, filing, statement, reading, NULL, NULL
-    FROM series_facts
+    SELECT q.set_key, q.set_id, q.fact_key, q.fact_id, q."row", q.value,
+           q.period_start, q.period_end, q.entity_id, q.unit_id, q.filing,
+           q.statement, q.reading, NULL, NULL,
+           CASE WHEN q.how = 'difference' THEN 'difference' ELSE s.basis END,
+           CASE WHEN q.how = 'difference' THEN NULL ELSE s.check_status END,
+           q.fiscal_year, q.fiscal_period
+    FROM series_facts q
+    LEFT JOIN series_sources s ON s.fact_id = q.fact_id AND s.weight = 1.0
+      AND q.how <> 'difference'
     """
   )
 

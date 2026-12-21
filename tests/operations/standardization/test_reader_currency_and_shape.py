@@ -130,3 +130,35 @@ def test_a_trust_account_makes_a_blank_check_company_only_where_it_is_most_of_it
 
   assert shape_of(spac) == "blank_check"
   assert shape_of(pension) == "corporate"
+
+
+def test_the_fact_a_line_names_does_not_rest_on_the_order_either():
+  # The same figure tagged twice, as precisely: one fact is named for it.
+  twice = [
+    _fact("x:Revenues", 7_000.0, "USD", identifier="b"),
+    _fact("x:Revenues", 7_000.0, "USD", identifier="a"),
+    _fact("x:Costs", 4_000.0, "USD"),
+    _fact("x:NetIncome", 3_000.0, "USD"),
+  ]
+  named = {
+    next(
+      line.facts
+      for line in face_lines(_model(list(facts)), END)
+      if line.name == "x:Revenues"
+    )
+    for facts in permutations(twice)
+  }
+
+  assert named == {("a",)}
+
+
+def test_a_trust_account_stated_with_its_current_part_is_counted_once():
+  # 300 of 1,000 in trust, stated whole and again as the part that is current.
+  face = _face(
+    AssetsCurrent=400.0,
+    AssetsHeldInTrust=300.0,
+    AssetsHeldInTrustCurrent=300.0,
+    Assets=1_000.0,
+  )
+
+  assert shape_of(face) == "corporate"

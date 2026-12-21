@@ -107,3 +107,29 @@ class TestHelpers:
   def test_unknown_table_is_an_error(self):
     with pytest.raises(KeyError):
       xbrl_node_properties("Transaction")
+
+
+@pytest.mark.unit
+class TestDerivedFacts:
+  """What the SEC repository holds beside the facts its reports state."""
+
+  def test_the_sec_repository_declares_a_filers_sets_and_the_way_back(self):
+    from robosystems.schemas.extensions.roboledger import RoboLedgerContext
+
+    for context in (
+      RoboLedgerContext.SEC_REPOSITORY,
+      RoboLedgerContext.FULL_ACCOUNTING,
+    ):
+      declared = [
+        rel.name for rel in RoboLedgerContext.get_relationships_for_context(context)
+      ]
+      assert declared.count("ENTITY_HAS_FACT_SET") == 1, context
+      assert declared.count("FACT_DERIVED_FROM_FACT") == 1, context
+
+  def test_the_sec_load_stages_and_materializes_both(self):
+    from robosystems.schemas.extensions.roboledger import RoboLedgerContext
+
+    tables = RoboLedgerContext.get_all_table_names_for_context(
+      RoboLedgerContext.SEC_REPOSITORY
+    )
+    assert {"ENTITY_HAS_FACT_SET", "FACT_DERIVED_FROM_FACT"} <= set(tables)

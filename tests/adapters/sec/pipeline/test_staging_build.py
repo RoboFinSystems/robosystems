@@ -487,6 +487,17 @@ def test_a_full_build_that_passed_a_table_over_publishes_nothing(build):
 
 
 @pytest.mark.unit
+def test_a_table_only_the_standardization_fills_may_be_empty(build):
+  FakeProcessor.tables = {
+    name: SimpleNamespace(skipped=True) for name in staging_build.MAY_BE_EMPTY
+  }
+
+  build.run(shared=False, mode="full")
+
+  assert _rows(build.s3._path(KEY)) == 9
+
+
+@pytest.mark.unit
 def test_an_incremental_build_may_pass_a_table_over(build):
   _database(build.s3._path(KEY), 5)
   FakeProcessor.tables = {"Label": SimpleNamespace(skipped=True)}

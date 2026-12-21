@@ -28,6 +28,11 @@ S3_MAX_CONCURRENCY = 8
 REQUIRED_TABLES = ["Entity", "Report", "Fact", "Element"]
 
 
+# Tables that hold only what the corpus's standardization derives. Until it
+# has written any, they have no files in any year, which is no table lost.
+MAY_BE_EMPTY = frozenset({"ENTITY_HAS_FACT_SET", "FACT_DERIVED_FROM_FACT"})
+
+
 def shares_the_staging_folder() -> bool:
   """Whether the Graph API reads the folder this process stages into."""
   return env.STACK_ENVIRONMENT == "dev"
@@ -198,9 +203,13 @@ def _check_built(path: Path, result: Any, mode: str) -> None:
   A table with no files is passed over as optional. In a full build the file
   starts empty, so a table passed over is a table missing.
   """
-  from robosystems.graph_api.core.staging_restore import StagingRestoreService
+  from robosystems.graph_api.core.staging_restore import staging_tables
 
-  skipped = sorted(name for name, info in result.tables.items() if info.skipped)
+  skipped = sorted(
+    name
+    for name, info in result.tables.items()
+    if info.skipped and name not in MAY_BE_EMPTY
+  )
   if mode == "full" and skipped:
     raise Failure(
       description=(
@@ -210,7 +219,7 @@ def _check_built(path: Path, result: Any, mode: str) -> None:
       metadata={"mode": mode, "tables_skipped": len(skipped)},
     )
   try:
-    tables = StagingRestoreService._tables(path)
+    tables = staging_tables(path)
   except ValueError as e:
     raise Failure(description=f"The built file cannot be read back: {e}") from e
   missing = sorted(set(REQUIRED_TABLES) - set(tables))
