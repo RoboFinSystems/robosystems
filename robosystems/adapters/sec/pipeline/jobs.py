@@ -12,7 +12,6 @@ from typing import Any
 from dagster import (
   AssetSelection,
   define_asset_job,
-  job,
 )
 
 from robosystems.config import env
@@ -20,7 +19,6 @@ from robosystems.config import env
 from .artifact import sec_knowledge_artifacts
 from .catalog import sec_filing_catalog
 from .configs import sec_quarter_partitions
-from .disk_test import measure_build_disks
 from .documents import sec_current_reports, sec_filing_documents
 from .download import sec_raw_filings
 from .duckdb_s3_publish import (
@@ -344,22 +342,6 @@ sec_graph_build_job = define_asset_job(
     ),
   },
 )
-
-
-# The graph build's own task, to measure its disk in: what a disk sustains goes
-# by the size of the task as well.
-@job(
-  name="sec_graph_build_disk_test",
-  description="Measure the disk a graph build would run on (a few minutes).",
-  tags={
-    key: value
-    for key, value in (sec_graph_build_job.tags or {}).items()
-    if key.startswith("ecs/")
-  }
-  | {"pipeline": "sec", "phase": "disk_test"},
-)
-def sec_graph_build_disk_test_job():
-  measure_build_disks()
 
 
 sec_historical_stage_job = define_asset_job(

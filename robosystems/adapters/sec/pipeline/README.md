@@ -161,8 +161,6 @@ replicas boot from. The shared master is not used and need not be awake.
   and is too slow for a load of the whole graph. AWS attaches no volume to a
   Fargate task in the zone `use1-az3`, so the Dagster stack's subnets must not
   include it.
-- `sec_graph_build_disk_test` measures that disk, and the task's own beside it,
-  in a few minutes. Run it before trusting a build to a disk that is new.
 - `standardize` (on by default) reads every 10-K and 10-Q in the staging file
   into its filer's reporting style, applies the fix batches under
   `sec/standardization/fixes/` in the processed bucket, derives each filer's
