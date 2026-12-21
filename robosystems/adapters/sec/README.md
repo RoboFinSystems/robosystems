@@ -85,7 +85,7 @@ graph holds.
 
 - **Canonical concepts** — not assigned at processing. `Element.canonical_concept`
   is stamped during DuckDB staging (`DuckDBStager.stamp_canonical_concepts`,
-  after every full and incremental stage) from the curated qname table in
+  on every build) from the curated qname table in
   `taxonomy/`: each concept's `expected_elements` are the standard `us-gaap` /
   `ifrs-full` qnames that report it, one concept per qname. Extensions carry
   none. Editing the table relabels every staged row on the next nightly run.
@@ -140,7 +140,7 @@ In production the `sec_knowledge_artifacts` asset downloads the staging DuckDB
 file from `s3://{user-bucket}/shared-repositories/databases/sec.duckdb`, builds
 the artifacts on the Fargate task, and uploads them to
 `s3://{SHARED_PROCESSED_BUCKET}/sec/artifacts/`. The DuckDB file itself is
-published by the `sec_duckdb_s3_publish` job after staging. Locally, artifacts live
+published by the staging step of `sec_graph_build`. Locally, artifacts live
 in `data/artifacts/`. `SemanticEnricher` checks local disk first and downloads
 from S3 when missing — a fresh environment with no artifacts still enriches, just
 without confidence refinement.

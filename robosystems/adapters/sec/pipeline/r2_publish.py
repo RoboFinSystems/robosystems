@@ -46,7 +46,7 @@ def _capture_stats(context: AssetExecutionContext) -> dict[str, Any] | None:
   group_name="sec_pipeline",
   description="Publish SEC database to R2 for zero-egress subscriber downloads",
   kinds={"r2", "ladybug"},
-  deps=["sec_graph_materialized"],
+  deps=["sec_graph_built"],
   metadata={
     "pipeline": "sec",
     "stage": "r2_publish",

@@ -25,8 +25,6 @@ from .write_pause import assert_graph_writes_allowed
 # Conventional op_kind labels; readers use the kind only for logging.
 OP_KIND_MATERIALIZATION = "materialization"
 OP_KIND_DAGSTER_MATERIALIZATION = "dagster_materialization"
-OP_KIND_SEC_STAGING = "sec_staging"
-OP_KIND_STAGING_RESTORE = "staging_restore"
 OP_KIND_EXTENSIONS_MATERIALIZE = "extensions_materialize"
 OP_KIND_BULK_TABLE_CREATE = "bulk_table_create"
 OP_KIND_BULK_TABLE_INSERT = "bulk_table_insert"

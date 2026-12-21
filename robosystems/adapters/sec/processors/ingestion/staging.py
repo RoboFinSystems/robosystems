@@ -36,7 +36,6 @@ from .models import (
   TableInfo,
   get_staging_timeout,
   make_progress_logger,
-  s3_get_table_patterns,
 )
 
 # The scheme of a filer's own rows; other schemes can carry a numeric identifier.
@@ -194,6 +193,10 @@ class DuckDBStager:
       if "Element" in successful_tables:
         await self.stamp_canonical_concepts(client, log_progress)
       if "Entity" in successful_tables:
+        if not table_infos["Entity"].skipped:
+          await self.keep_latest_entities(
+            client, year, start_year, end_year, log_progress
+          )
         await self.stamp_entity_identity(client, log_progress)
         await self.stamp_entity_industry(client, log_progress)
 
@@ -233,354 +236,44 @@ class DuckDBStager:
         duration_ms=(time.time() - start_time) * 1000,
       )
 
-  async def stage_incremental_to_duckdb(
+  async def keep_latest_entities(
     self,
+    client: StagingClient,
     year: int | None = None,
-    quarter: int | None = None,
-    progress_callback: ProgressCallback | None = None,
-  ) -> StagingResult:
-    """Insert one quarter's files into existing DuckDB tables, deduplicated.
+    start_year: int | None = None,
+    end_year: int | None = None,
+    log_progress: ProgressCallback | None = None,
+  ) -> int:
+    """Give each Entity the row of the last quarter it filed in; rows written.
 
-    Idempotent, so it re-reads the whole quarter on every run. Requires a prior
-    full staging. `year`/`quarter` default to the current Eastern-time quarter;
-    reported row counts are net new rows.
+    A filer is written again in every quarter it files, and what it says of
+    itself changes (its address, its fiscal year end, its status). The table's
+    own deduplication keeps any one of those rows. A failure here fails the
+    stage: the table is empty between the two statements.
     """
-    from robosystems.adapters.sec import get_current_quarter
-
-    start_time = time.time()
-    log_progress = make_progress_logger(progress_callback)
-
-    if year is None or quarter is None:
-      year, quarter = get_current_quarter()
-
-    quarters_to_scan: list[tuple[int, int]] = [(year, quarter)]
-
-    quarters_str = ", ".join(f"{y}-Q{q}" for y, q in quarters_to_scan)
-    logger.info(
-      f"Starting incremental DuckDB staging for graph {self.graph_id} "
-      f"(quarters: {quarters_str})"
+    patterns = self._table_patterns("nodes", "Entity", year, start_year, end_year)
+    files = [patterns] if isinstance(patterns, str) else patterns
+    listed = ", ".join("'" + pattern.replace("'", "''") + "'" for pattern in files)
+    timeout = get_staging_timeout("Entity")
+    await client.execute_write(
+      graph_id=self.graph_id, sql='DELETE FROM "Entity"', timeout=timeout
     )
-
-    try:
-      client = await self._staging_client()
-
-      existing_tables = await client.list_tables(self.graph_id)
-      if not existing_tables:
-        return StagingResult(
-          status="error",
-          table_names=[],
-          error=(
-            "No existing DuckDB tables found for incremental staging. "
-            "Run full staging first via the sec_duckdb_staged asset."
-          ),
-          duration_ms=(time.time() - start_time) * 1000,
-        )
-
-      existing_table_names = {
-        t.get("table_name", t) if isinstance(t, dict) else t for t in existing_tables
-      }
-      log_progress(f"Found {len(existing_table_names)} existing tables in DuckDB")
-
-      tables_by_type = RoboLedgerContext.get_all_table_names_for_context(
-        RoboLedgerContext.SEC_REPOSITORY
-      )
-
-      successful_tables: list[str] = []
-      table_infos: dict[str, TableInfo] = {}
-      failed_tables: list[tuple[str, str]] = []
-      quarter_has_files = False
-
-      total_tables = len(tables_by_type)
-      for i, (table_name, entity_type) in enumerate(tables_by_type.items(), 1):
-        if table_name not in existing_table_names:
-          log_progress(
-            f"[{i}/{total_tables}] Skipped {table_name}: not in DuckDB (no data)"
-          )
-          successful_tables.append(table_name)
-          table_infos[table_name] = TableInfo(
-            name=table_name,
-            row_count=0,
-            file_count=0,
-            staged_at=datetime.now(UTC).isoformat(),
-            skipped=True,
-          )
-          continue
-
-        # Only patterns that exist: DuckDB errors on a literal path missing from S3.
-        s3_patterns: list[str] = []
-        for y, q in quarters_to_scan:
-          filed_pattern = f"filed={y}-Q{q}"
-          s3_patterns.extend(
-            s3_get_table_patterns(
-              self.s3_client,
-              self.bucket,
-              self.source_prefix,
-              filed_pattern,
-              entity_type,
-              table_name,
-            )
-          )
-
-        if not s3_patterns:
-          log_progress(
-            f"[{i}/{total_tables}] Skipped {table_name}: no files for any quarter"
-          )
-          successful_tables.append(table_name)
-          table_infos[table_name] = TableInfo(
-            name=table_name,
-            row_count=0,
-            file_count=0,
-            staged_at=datetime.now(UTC).isoformat(),
-            skipped=True,
-          )
-          continue
-
-        quarter_has_files = True
-        s3_pattern: str | list[str] = (
-          s3_patterns[0] if len(s3_patterns) == 1 else s3_patterns
-        )
-
-        timeout = get_staging_timeout(table_name)
-        is_entity = table_name == "Entity"
-
-        if is_entity:
-          # Entity attributes are mutable, so it upserts (DELETE+INSERT); other
-          # tables are immutable and insert only new rows.
-          log_progress(
-            f"[{i}/{total_tables}] UPSERT {table_name} (Q{quarter} {year})..."
-          )
-
-          async def entity_upsert_fn() -> tuple[bool, TableInfo | None, str | None]:
-            temp_name = f"_entity_upsert_{int(time.monotonic_ns())}"
-            try:
-              create_resp = await client.create_table(
-                graph_id=self.graph_id,
-                table_name=temp_name,
-                s3_pattern=s3_pattern,
-                timeout=timeout,
-              )
-
-              if create_resp.get("status") == "failed":
-                error = create_resp.get("error", "Unknown error")
-                if "No files found" in error:
-                  return (
-                    True,
-                    TableInfo(
-                      name=table_name,
-                      row_count=0,
-                      file_count=0,
-                      staged_at=datetime.now(UTC).isoformat(),
-                      skipped=True,
-                    ),
-                    None,
-                  )
-                try:
-                  await client.delete_table(self.graph_id, temp_name)
-                except Exception as cleanup_err:
-                  logger.debug(
-                    f"Could not clean up temp table {temp_name}: {cleanup_err}"
-                  )
-                return False, None, error
-
-              # Not atomic: rows deleted before an interruption come back on
-              # retry, which rebuilds the temp table from S3.
-              await client.execute_write(
-                graph_id=self.graph_id,
-                sql=(
-                  f'DELETE FROM "{table_name}" WHERE identifier IN '
-                  f'(SELECT identifier FROM "{temp_name}")'
-                ),
-                timeout=timeout,
-              )
-
-              await client.execute_write(
-                graph_id=self.graph_id,
-                sql=f'INSERT INTO "{table_name}" BY NAME SELECT * FROM "{temp_name}"',
-                timeout=timeout,
-              )
-
-              count_resp = await client.query_table(
-                graph_id=self.graph_id,
-                sql=f'SELECT COUNT(*) AS cnt FROM "{temp_name}"',
-                timeout=30.0,
-              )
-              row_count = 0
-              rows = count_resp.get("rows", [])
-              if rows:
-                row_count = rows[0][0]
-
-              try:
-                await client.delete_table(self.graph_id, temp_name)
-              except Exception as cleanup_err:
-                logger.debug(
-                  f"Could not clean up temp table {temp_name}: {cleanup_err}"
-                )
-
-              log_progress(
-                f"[{i}/{total_tables}] Upserted {table_name}: "
-                f"{row_count:,} rows (DELETE+INSERT)"
-              )
-
-              return (
-                True,
-                TableInfo(
-                  name=table_name,
-                  row_count=row_count,
-                  file_count=0,
-                  staged_at=datetime.now(UTC).isoformat(),
-                ),
-                None,
-              )
-
-            except Exception as e:
-              try:
-                await client.delete_table(self.graph_id, temp_name)
-              except Exception as cleanup_err:
-                logger.debug(
-                  f"Could not clean up temp table {temp_name}: {cleanup_err}"
-                )
-              error_str = str(e)
-              if "No files found" in error_str:
-                return (
-                  True,
-                  TableInfo(
-                    name=table_name,
-                    row_count=0,
-                    file_count=0,
-                    staged_at=datetime.now(UTC).isoformat(),
-                    skipped=True,
-                  ),
-                  None,
-                )
-              return False, None, error_str
-
-          stage_fn = entity_upsert_fn
-        else:
-          log_progress(
-            f"[{i}/{total_tables}] INSERT {table_name} (Q{quarter} {year})..."
-          )
-
-          async def incremental_insert_fn() -> tuple[
-            bool, TableInfo | None, str | None
-          ]:
-            try:
-              response = await client.insert_into_table(
-                graph_id=self.graph_id,
-                table_name=table_name,
-                s3_pattern=s3_pattern,
-                timeout=timeout,
-              )
-
-              if response.get("status") == "failed":
-                error = response.get("error", "Unknown error")
-                if "No files found" in error:
-                  return (
-                    True,
-                    TableInfo(
-                      name=table_name,
-                      row_count=0,
-                      file_count=0,
-                      staged_at=datetime.now(UTC).isoformat(),
-                      skipped=True,
-                    ),
-                    None,
-                  )
-                return False, None, error
-
-              result_data = response.get("result", {})
-              row_count = result_data.get("row_count", 0)
-              duration = response.get("duration_seconds", 0)
-
-              log_progress(
-                f"[{i}/{total_tables}] Inserted {table_name}: "
-                f"{row_count:,} net new rows in {duration:.1f}s"
-              )
-
-              return (
-                True,
-                TableInfo(
-                  name=table_name,
-                  row_count=row_count,
-                  file_count=0,
-                  staged_at=datetime.now(UTC).isoformat(),
-                ),
-                None,
-              )
-
-            except Exception as e:
-              error_str = str(e)
-              if "No files found" in error_str:
-                return (
-                  True,
-                  TableInfo(
-                    name=table_name,
-                    row_count=0,
-                    file_count=0,
-                    staged_at=datetime.now(UTC).isoformat(),
-                    skipped=True,
-                  ),
-                  None,
-                )
-              return False, None, error_str
-
-          stage_fn = incremental_insert_fn
-
-        success, table_info, error = await self._stage_table_with_retry(
-          table_name=table_name,
-          stage_fn=stage_fn,
-          graph_client=client,
-          log_progress=log_progress,
-          table_index=i,
-          total_tables=total_tables,
-          drop_on_retry=False,
-        )
-
-        if success and table_info:
-          successful_tables.append(table_name)
-          table_infos[table_name] = table_info
-        else:
-          failed_tables.append((table_name, error or "Unknown error"))
-
-      if "Element" in existing_table_names:
-        await self.stamp_canonical_concepts(client, log_progress)
-      # After the Entity upsert above, which writes back the rows' frozen values.
-      if "Entity" in existing_table_names:
-        await self.stamp_entity_identity(client, log_progress)
-        await self.stamp_entity_industry(client, log_progress)
-
-      if not quarter_has_files:
-        logger.warning(
-          f"Incremental staging for {self.graph_id} found no files for "
-          f"{quarters_str}; nothing was staged"
-        )
-
-      status = "success" if len(successful_tables) == total_tables else "partial"
-      total_rows = sum(info.row_count for info in table_infos.values())
-      duration = time.time() - start_time
-
-      logger.info(
-        f"Incremental staging complete in {duration:.2f}s: "
-        f"{len(successful_tables)}/{total_tables} tables, {total_rows:,} net new rows"
-      )
-
-      return StagingResult(
-        status=status,
-        table_names=successful_tables,
-        tables=table_infos,
-        total_rows=total_rows,
-        duration_ms=duration * 1000,
-        duckdb_path=self._staging_path(),
-        error=f"failed tables: {failed_tables}" if failed_tables else None,
-      )
-
-    except Exception as e:
-      logger.error(f"Incremental staging failed: {e}", exc_info=True)
-      return StagingResult(
-        status="error",
-        table_names=[],
-        error=str(e),
-        duration_ms=(time.time() - start_time) * 1000,
-      )
+    response = await client.execute_write(
+      graph_id=self.graph_id,
+      sql=(
+        'INSERT INTO "Entity" BY NAME SELECT * EXCLUDE (filename) '
+        f"FROM read_parquet([{listed}], union_by_name=true, "
+        "hive_partitioning=false, filename=true) "
+        "QUALIFY row_number() OVER (PARTITION BY identifier ORDER BY "
+        "regexp_extract(filename, 'filed=(\\d{4}-Q\\d)', 1) DESC, filename DESC) = 1"
+      ),
+      timeout=timeout,
+    )
+    rows = response.get("rows") or []
+    kept = int(rows[0][0]) if rows and rows[0] else 0
+    if log_progress:
+      log_progress(f"Entity: {kept:,} rows, each from the last quarter it filed in")
+    return kept
 
   async def stamp_canonical_concepts(
     self,
@@ -589,8 +282,7 @@ class DuckDBStager:
   ) -> tuple[int, int]:
     """Set Element.canonical_concept from the curated qname table, every row.
 
-    Runs after every stage, full or incremental, so a table edit reaches rows
-    staged before it. Rows whose qname is not in the table are cleared.
+    Runs after every stage. Rows whose qname is not in the table are cleared.
     Returns (rows stamped, rows cleared).
     """
     from robosystems.adapters.sec.taxonomy import canonical_element_map
@@ -905,6 +597,35 @@ class DuckDBStager:
         found.append(y)
     return found or years
 
+  def _table_patterns(
+    self,
+    entity_type: str,
+    table_name: str,
+    year: int | None = None,
+    start_year: int | None = None,
+    end_year: int | None = None,
+  ) -> str | list[str]:
+    """The S3 globs of a table's files over the years asked for."""
+    if year or (start_year is None and end_year is None):
+      years: list[int | str] = [year or "*"]
+    else:
+      # DuckDB refuses the whole read when one glob of a list matches nothing,
+      # so a year with no files would pass the table over.
+      years = [
+        *self._years_with_files(
+          entity_type,
+          table_name,
+          start_year or 2009,
+          end_year or datetime.now(UTC).year,
+        )
+      ]
+    patterns = [
+      f"s3://{self.bucket}/{self.source_prefix}/"
+      f"filed={y}-Q*/{entity_type}/{table_name}/*.parquet"
+      for y in years
+    ]
+    return patterns if start_year is not None or end_year is not None else patterns[0]
+
   async def _stage_table_with_retry(
     self,
     table_name: str,
@@ -913,13 +634,8 @@ class DuckDBStager:
     log_progress: ProgressCallback,
     table_index: int,
     total_tables: int,
-    drop_on_retry: bool = True,
   ) -> tuple[bool, TableInfo | None, str | None]:
-    """Retry `stage_fn` with linear backoff, dropping the partial table between tries.
-
-    Pass `drop_on_retry=False` when `stage_fn` manages its own temp tables (the
-    Entity upsert, incremental inserts): dropping the main table there destroys data.
-    """
+    """Retry `stage_fn` with linear backoff, dropping the partial table between tries."""
     last_error: str | None = None
 
     for attempt in range(STAGING_MAX_RETRIES):
@@ -937,12 +653,11 @@ class DuckDBStager:
           f"Retry {attempt + 2}/{STAGING_MAX_RETRIES} in {backoff}s..."
         )
 
-        if drop_on_retry:
-          try:
-            await graph_client.delete_table(self.graph_id, table_name)
-            logger.debug(f"Dropped partial table {table_name} before retry")
-          except Exception as drop_err:
-            logger.debug(f"Could not drop table {table_name} before retry: {drop_err}")
+        try:
+          await graph_client.delete_table(self.graph_id, table_name)
+          logger.debug(f"Dropped partial table {table_name} before retry")
+        except Exception as drop_err:
+          logger.debug(f"Could not drop table {table_name} before retry: {drop_err}")
 
         # The boost lives in Graph API memory and is lost if the container
         # restarted (e.g. OOM); re-applying is idempotent.
@@ -1212,16 +927,8 @@ class DuckDBStager:
     failed_tables: list[tuple[str, str]] = []
     skipped_tables: list[str] = []
 
-    year_range_patterns: bool = False
-    filed_pattern: str = "filed=*-Q*"
-    range_start: int = 2009
-    range_end: int = datetime.now(UTC).year
-    if year:
-      filed_pattern = f"filed={year}-Q*"
-    elif start_year is not None or end_year is not None:
-      range_start = start_year or 2009
-      range_end = end_year or datetime.now(UTC).year
-      year_range_patterns = True
+    range_start = start_year or 2009
+    range_end = end_year or datetime.now(UTC).year
 
     log_progress = make_progress_logger(progress_callback)
 
@@ -1268,25 +975,9 @@ class DuckDBStager:
           total_tables=total_tables,
         )
       else:
-        if year_range_patterns:
-          # DuckDB refuses the whole read when one glob of a list matches
-          # nothing, so a year with no files would pass the table over.
-          s3_pattern_list: list[str] = []
-          for y in self._years_with_files(
-            entity_type, table_name, range_start, range_end
-          ):
-            base = (
-              f"s3://{self.bucket}/{self.source_prefix}/"
-              f"filed={y}-Q*/{entity_type}/{table_name}"
-            )
-            s3_pattern_list.append(f"{base}/*.parquet")
-          s3_pattern: str | list[str] = s3_pattern_list
-        else:
-          base = (
-            f"s3://{self.bucket}/{self.source_prefix}/"
-            f"{filed_pattern}/{entity_type}/{table_name}"
-          )
-          s3_pattern = f"{base}/*.parquet"
+        s3_pattern = self._table_patterns(
+          entity_type, table_name, year, start_year, end_year
+        )
 
         if not is_large:
           log_progress(

@@ -15,8 +15,10 @@ components = get_dagster_components()
 
 ## Stages
 
-The chain is **Download → Process → Stage → Materialize → Publish**, with text
-indexing branching off Process in parallel.
+The chain is **Download → Process → Build → Replica refresh**, with text indexing
+and the filer catalog branching off Process in parallel. The build is one job of
+two steps, the staging file and the graph file, done in the run's own ECS task;
+no graph instance takes part.
 
 ### 1. Download — `sec_raw_filings`
 
@@ -90,77 +92,30 @@ uv run dagster asset materialize -m robosystems.dagster \
   --select sec_processed_filings --partition 2024-Q1
 ```
 
-### 3. Stage — `sec_duckdb_staged` / `sec_duckdb_incremental_staged`
+### 3. Staging file — `sec_staging_built`
 
-Loads processed parquet into persistent DuckDB. A full rebuild dedups with
-`CREATE TABLE … GROUP BY + FIRST()`; the incremental path uses
-`INSERT INTO … WHERE NOT EXISTS`.
+Loads the processed parquet of the graph's years into a new DuckDB file, in the
+run's own process, and publishes it to S3. Every build stages everything: a
+table's rows are deduplicated with `GROUP BY` + `FIRST()`, then each `Entity`
+takes the row of the last quarter it filed in (`keep_latest_entities`), and the
+canonical concepts, today's tickers and the industries are stamped. An error, a
+partial result or a table passed over publishes nothing.
 
-```bash
-uv run dagster asset materialize -m robosystems.dagster --select sec_duckdb_staged
-uv run dagster asset materialize -m robosystems.dagster --select sec_duckdb_incremental_staged
-```
+The published file is what the graph step reads, and what the knowledge
+artifacts are built from.
 
-#### Off the instance — `sec_staging_built` / `sec_staging_restored`
+### 4. Graph file — `sec_graph_built`
 
-The same staging, done in the run's own task instead of on the shared master,
-so the master need not be awake for it. `sec_staging_built` fetches the
-published staging file from S3, stages into it in its own process
-(`incremental`, the default, or `full`), and publishes it back; an error or a
-partial result publishes nothing. `sec_staging_restored` then has the master
-replace its staging file with the published one (the Graph API's staging
-restore). In development the orchestrator and the Graph API share the staging
-folder, so the file is built in place and neither S3 nor the restore is used.
-
-Neither is on the nightly path yet: no sensor requests them. They are two
-jobs (`sec_staging_build_job`, then `sec_staging_restore_job`), and the run
-queue admits one at a time for a staging database (the `staging_db` tag). A
-`trial` name on either config sends the build to, or takes the restore from, a
-scratch object under `shared-repositories/staging-builds/`, leaving the
-published file alone.
-
-Outside development each run says what it means to change, and is refused
-otherwise:
-
-- A build names where its file goes: a `trial`, or `replace_published` to
-  write over the published staging file. `duckdb_memory_limit` is required.
-  A full build that replaces the published file takes no single `year`.
-- A file is published only if staging passed no table over in a full build and
-  the file holds the tables a restore requires.
-- A restore of a `trial` needs `promote_trial`: the instance then holds the
-  trial as its own staging file, and whatever materializes or exports next
-  uses it.
-- Both are launched through their jobs. A run started from the asset graph
-  carries neither the job's task size nor its `staging_db` tag, and fails at
-  once.
-
-### The graph, built off the instance
-
-`sec_graph_built` (`sec_graph_build_job`) builds the graph file in its own
-task. It fetches a staging file from S3, adds the standardized statements to
-that copy, starts a Graph API beside itself on the loopback address, materializes on it as the shared master would, compares
+Fetches the staging file, adds the standardized statements to that copy, starts
+a Graph API beside itself on the loopback address, materializes on it, compares
 every table's row count with what was staged, and publishes the file the
-replicas boot from. The shared master is not used and need not be awake.
+replicas boot from. It also records the repository in the platform database.
 
-- A run names where its file goes: a `trial` (under
-  `shared-repositories/graph-builds/`), or `replace_published`. A graph built
-  from a `staging_trial` can only be a trial.
-- A table that fails to load publishes nothing. Row counts that differ stop a
-  `replace_published` run; a trial is published with the differences recorded.
+- A table that fails to load ends the build and publishes nothing. Row counts
+  that differ stop a `replace_published` run; a trial is published with the
+  differences recorded.
 - `ladybug_memory_mb` is the engine's buffer pool for the load, 44 GB by
   default in a 60 GB task.
-- The first table that fails ends the build.
-- The staging file and the graph file are on one disk together. The job asks
-  ECS for an EBS volume (`build_disk_tags`), made when the task starts and
-  deleted when it stops; the Dagster stack's `BuildJobTaskDefinition` mounts it
-  and points `DUCKDB_STAGING_PATH` and `LBUG_DATABASE_PATH` at it. Its size is
-  the tuning parameter `graph_build/VOLUME_GB` (300): raise it for a longer
-  history with `just ssm-set <env> tuning/graph_build/VOLUME_GB 600`, then
-  restart the Dagster daemon and webserver, which read it at boot. Where the
-  stack offers none, the build uses the task's own disk, which stops at 200 GB
-  and is too slow for a load of the whole graph. AWS attaches no volume to a
-  Fargate task in the zone `use1-az3`, so the Dagster stack's subnets must not
-  include it.
 - `standardize` (on by default) reads every 10-K and 10-Q in the staging file
   into its filer's reporting style, applies the fix batches under
   `sec/standardization/fixes/` in the processed bucket, derives each filer's
@@ -170,27 +125,58 @@ replicas boot from. The shared master is not used and need not be awake.
   file on S3 is not written: it holds only what was filed. A build that finds
   no fix batches stops, and the run records the ones it used.
 
-Nothing requests it: the nightly chain still materializes on the shared master,
-whose graph has no standardized statements.
+### Running a build — `sec_graph_build`
 
-The instance's own `sec` stage, materialize and staging export jobs carry the
-same `staging_db` tag, so a restore waits for them and they for it. The
-restore marks the instance busy while it runs, as the stage and materialize
-assets do, so a deploy waits before cycling it.
+The job's default config is the nightly build: the `sec` graph, 2024 on, over the
+published files. The launchpad opens on it, and a launch with no config runs it.
+The queue admits one build at a time (the `graph_build` tag).
+
+Give both steps a config to build something else:
+
+- **A trial.** A `trial` name in place of `replace_published` sends each file to
+  a scratch object (`shared-repositories/staging-builds/` and
+  `shared-repositories/graph-builds/`) and leaves the published ones alone. The
+  graph step's `staging_trial` is the trial it reads.
+- **Another graph.** A `graph_id` such as `sec_banks`, with its own
+  `start_year` and `end_year`, builds a separate file. The replicas serve only
+  the graphs they are deployed with, so a new file is not served by being built.
 
 ```bash
-uv run dagster job launch -m robosystems.dagster -j sec_staging_build \
-  --config-json '{"ops": {"sec_staging_built": {"config": {"mode": "incremental", "trial": "fit1", "duckdb_memory_limit": "48GB"}}}}'
+uv run dagster job launch -m robosystems.dagster -j sec_graph_build \
+  --config-json '{"ops": {
+    "sec_staging_built": {"config": {"trial": "fit1", "duckdb_memory_limit": "48GB"}},
+    "sec_graph_built": {"config": {"staging_trial": "fit1", "trial": "fit1"}}}}'
 ```
 
-### 4. Materialize — `sec_graph_materialized`
+A run is refused when:
 
-Full LadybugDB rebuild from DuckDB staging.
-`sec_historical_materialized` built the historical corpus separately; that
-repository is retired, and the asset is kept but serves nothing.
+- it names neither a `trial` nor `replace_published`, or both;
+- it would replace the `sec` staging file over other years than the graph holds;
+- `duckdb_memory_limit` is missing;
+- only one step was given a config, or the two do not name the same graph and
+  trial (the default would fill in the other, and rebuild `sec`);
+- it was started from the asset graph rather than the job, so it carries neither
+  the task size nor the queue tag.
+
+**Disk.** The staging file and the graph file are on one disk together. The job
+asks ECS for an EBS volume (`build_disk_tags`), made when the task starts and
+deleted when it stops; the Dagster stack's `BuildJobTaskDefinition` mounts it
+and points `DUCKDB_STAGING_PATH` and `LBUG_DATABASE_PATH` at it. Its size is the
+tuning parameter `graph_build/VOLUME_GB` (300): raise it for a longer history
+with `just ssm-set <env> tuning/graph_build/VOLUME_GB 600`, then restart the
+Dagster daemon and webserver, which read it at boot. Where the stack offers
+none, the build uses the task's own disk, which stops at 200 GB and is too slow
+for a load of the whole graph. AWS attaches no volume to a Fargate task in the
+zone `use1-az3`, so the Dagster stack's subnets must not include it.
+
+**In development** the orchestrator and the Graph API share the staging folder:
+the staging file is built in place and the graph is loaded on the running Graph
+API, as filed, with no standardized statements. Nothing goes to S3, and the
+refusals above do not apply.
 
 ```bash
-uv run dagster asset materialize -m robosystems.dagster --select sec_graph_materialized
+just sec-stage               # the staging file
+just sec-materialize-graph   # the graph, from the staging file as it is
 ```
 
 ### 5. Text indexing — `sec_narratives_indexed`, `sec_ixbrl_disclosures_indexed`
@@ -205,9 +191,9 @@ indexing into OpenSearch for hybrid BM25 + KNN search.
 
 ### 6. Publish
 
-- `sec_lbug_s3_published` — the `.lbdb` file for the replica fleet
-- `sec_duckdb_s3_published` — the `.duckdb` file the offline knowledge-artifact
-  build consumes
+The staging and graph files are published by the build itself. Two snapshots are
+copies for the public:
+
 - `sec_lbug_r2_published` — a Cloudflare R2 copy for zero-egress subscriber
   downloads (manual or weekly). Just before the cut it counts the graph on the
   master and, once the backup succeeds, writes `sec.stats.json` beside the
@@ -229,8 +215,8 @@ per filer and `companies/index.json` for the corpus, on the public CDN.
 Files are regenerated whole — every filer with a filing in the run's
 partitions, all of them on `full_rebuild`, the index always — so overlapping
 runs cannot corrupt one. Also writes `robots.txt` (`Allow: /`) on every run.
-Chained off staging by `sec_post_stage_index_sensor`, beside the text index,
-and off processing by an intraday pass; the job is `sec_catalog` (a job may
+Chained off processing by `sec_incremental_pipeline_sensor`, beside the text
+index at night and alone on an intraday pass; the job is `sec_catalog` (a job may
 not share its asset's name).
 
 A ticker names one filer. Two can carry the same symbol (one reassigned after
@@ -299,36 +285,29 @@ uv run dagster job launch -m robosystems.dagster \
 
 sec_incremental_pipeline_sensor
   → process (250-filing batches, looping; spot-safe via the S3 cache)
-  → shared master wake, once the partition has drained
+  → once the partition has drained, all at once:
+      graph build (staging file, then graph file)
+      text indexing (narratives, iXBRL disclosures)
+      filer catalog (companies/*.json + index.json on the public CDN)
 
-sec_wake_to_stage_sensor
-  → stage (DuckDB INSERT with NOT EXISTS dedup)
-
-sec_stage_to_materialize_sensor
-  → materialize (full LadybugDB rebuild)
-
-sec_post_stage_index_sensor
-  → text indexing
-  → filer catalog (companies/*.json + index.json on the public CDN)
+sec_graph_refresh_sensor
+  → replica refresh, after a nightly build (rolling, min_healthy=100%)
 
 sec_current_reports_sensor
   → 8-K earnings releases, the last 7 days (after the download, never beside it)
-
-sec_post_materialize_publish_sensor
-  → lbug S3 publish
-  → duckdb S3 publish (sequential, to avoid overloading the instance)
-  → replica refresh (rolling, min_healthy=100%, ~15 min warmup)
 ```
 
-The download's quarter travels down the chain as the `quarter` run tag, so
-stage, index and catalog all work on the quarter that was downloaded, even when
-a run finishes after midnight on a quarter's last day.
+The download's quarter travels down the chain as the partition, so the indexes
+and the catalog work on the quarter that was downloaded, even when a run finishes
+after midnight on a quarter's last day. The build has no partition: it reads every
+quarter. A build launched by hand refreshes no replicas; run
+`shared_replicas_refresh` when its file should be served.
 
 ## Intraday
 
 The graph is rebuilt once a night. What is read from a filing's public folder
 does not need the graph, so two schedules bring it forward to the day of
-filing. Both are tagged `mode=intraday` and neither wakes the master.
+filing. Both are tagged `mode=intraday` and neither builds the graph.
 
 ```
 09:45, 13:45, 17:45 ET — sec_intraday_download_schedule
@@ -336,7 +315,7 @@ filing. Both are tagged `mode=intraday` and neither wakes the master.
 
 sec_incremental_pipeline_sensor
   → process, only when the download found something new
-  → filer catalog, once the partition has drained   (no wake, no stage)
+  → filer catalog, once the partition has drained   (no graph build)
 
 every 30 min, 06:00–20:30 ET — sec_current_reports_intraday_schedule
   → 8-K earnings releases, today and the two days before
@@ -375,8 +354,8 @@ every 30 min, 06:00–20:30 ET — sec_current_reports_intraday_schedule
   whole and not to the numbers tools, and a report named by `report_id` alone
   is still looked up on the graph.
 - **The night is unchanged.** The nightly download reads the whole quarter and
-  the nightly stage re-reads the whole quarter, so everything an intraday pass
-  processed is staged and materialized with the rest. A nightly download that
+  the nightly build reads every processed filing, so everything an intraday pass
+  processed is in the graph with the rest. A nightly download that
   finds an intraday process run still going asks for its own: an intraday run
   ends at the catalog, and the `quarter` run-queue limit holds the nightly one
   behind it.
@@ -408,12 +387,8 @@ when you want the automated chain; nothing runs on its own after a fresh deploy.
 | `sec_incremental_download_schedule` | `sec_download_job` | 9pm ET weekdays, the whole quarter |
 | `sec_intraday_download_schedule` | `sec_download_job` | 09:45, 13:45, 17:45 ET weekdays, a three-date look-back |
 | `sec_current_reports_intraday_schedule` | `sec_current_reports_job` | every 30 min, 06:00–20:30 ET weekdays, a three-date look-back |
-| `sec_incremental_pipeline_sensor` | `sec_process_job`, `shared_master_wake_job`, `sec_filing_catalog_job` | download → process (batched loop) → wake the shared master once drained (nightly), or → the filer catalog (intraday) |
-| `sec_wake_to_stage_sensor` | `sec_incremental_stage_job` | master awake → stage the tagged quarter |
-| `sec_stage_to_materialize_sensor` | `sec_materialize_job` | stage → full graph rebuild |
-| `sec_post_stage_index_sensor` | `sec_narratives_index_job`, `sec_ixbrl_index_job` | stage → OpenSearch indexing |
-| `sec_post_materialize_publish_sensor` | `sec_lbug_s3_publish_job`, `sec_duckdb_s3_publish_job`, `shared_replicas_refresh_job` | materialize → publish → replica refresh |
-| `sec_master_sleep_on_failure_sensor` | — | halts the chain on failure instead of looping |
+| `sec_incremental_pipeline_sensor` | `sec_process_job`, `sec_graph_build_job`, `sec_narratives_index_job`, `sec_ixbrl_index_job`, `sec_filing_catalog_job` | download → process (batched loop) → once drained, the graph build, the indexes and the catalog (nightly), or the catalog alone (intraday) |
+| `sec_graph_refresh_sensor` | `shared_replicas_refresh_job` | nightly graph build → replica refresh |
 | `sec_current_reports_sensor` | `sec_current_reports_job` | download → the week's 8-K earnings releases |
 | `sec_processing_sensor` | `sec_process_job` | backfill: discovers pending SourceFiles across all quarters, polls every 5 min |
 
@@ -421,20 +396,12 @@ when you want the automated chain; nothing runs on its own after a fresh deploy.
 
 ## Jobs
 
-Twenty-three jobs are exported. The nightly path uses `sec_download_job`,
-`sec_process_job`, `sec_incremental_stage_job`, `sec_materialize_job`,
-`sec_lbug_s3_publish_job`, `sec_duckdb_s3_publish_job`, the two index jobs,
-`sec_filing_catalog_job` and `sec_current_reports_job`;
-`sec_filing_documents_job` is a backfill run by hand, and
-`sec_staging_build_job` and `sec_staging_restore_job` are run by hand until
-the nightly path moves to them.
-The rest are staged variants (`sec_stage_job`, `sec_staged_materialize_job`),
-snapshot publishing to R2 and Hugging Face (`sec_lbug_r2_publish_job`,
-`sec_lbug_hf_publish_job`), artifacts (`sec_artifact_generation_job`), and the
-historical-corpus jobs (`sec_historical_stage_job`,
-`sec_historical_materialize_job`, `sec_historical_staged_materialize_job`,
-`sec_historical_duckdb_s3_publish_job`, `sec_historical_lbug_s3_publish_job`),
-kept although the historical repository is retired, so they serve nothing.
+Eleven jobs are exported. The nightly path uses `sec_download_job`,
+`sec_process_job`, `sec_graph_build_job`, the two index jobs,
+`sec_filing_catalog_job` and `sec_current_reports_job`. The rest are run by
+hand: `sec_filing_documents_job` (a backfill), `sec_artifact_generation_job`, and
+the snapshots to R2 and Hugging Face (`sec_lbug_r2_publish_job`,
+`sec_lbug_hf_publish_job`).
 
 ## Run configurations
 
@@ -444,27 +411,22 @@ All in `configs.py`:
 |--------|-------|-------------|
 | `SECDownloadConfig` | `sec_raw_filings` | `form_types`, `tickers`, `since_days`, `dry_run` |
 | `SECProcessConfig` | `sec_processed_filings` | `batch_size`, `continue_on_error`, `form_types` |
-| `SECStageConfig` | `sec_duckdb_staged` | `reset_staging`, `year`, `start_year`/`end_year` |
-| `SECIncrementalStageConfig` | `sec_duckdb_incremental_staged` | `year`, `quarter` |
-| `SECHistoricalStageConfig` | historical staging | year range |
-| `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit`, `duckdb_threads`, `trial`, `replace_published` |
-| `SECGraphBuildConfig` | `sec_graph_built` | `staging_trial`, `trial`, `replace_published`, `ladybug_memory_mb` |
-| `SECStagingRestoreConfig` | `sec_staging_restored` | `timeout_seconds`, `trial`, `promote_trial` |
-| `SECMaterializeConfig` | `sec_graph_materialized` | `rebuild_graph`, `batch_materialization`, `materialization_batch_size` |
+| `SECStagingBuildConfig` | `sec_staging_built` | `graph_id`, `start_year`/`end_year`, `duckdb_memory_limit`, `duckdb_threads`, `trial`, `replace_published` |
+| `SECGraphBuildConfig` | `sec_graph_built` | `graph_id`, `staging_trial`, `trial`, `replace_published`, `standardize`, `ladybug_memory_mb` |
 | `SECArtifactConfig` | `sec_knowledge_artifacts` | artifact build options |
 | `SECNarrativeIndexConfig` | `sec_narratives_indexed` | `graph_id`, `part_size`, `form_types`, `force_reindex`, `skip_embeddings` |
 | `SECiXBRLIndexConfig` | `sec_ixbrl_disclosures_indexed` | `graph_id`, `part_size`, `form_types`, `force_reindex`, `skip_embeddings` |
 
 Partitioning and corpus bounds are also here: `sec_quarter_partitions`,
 `SEC_QUARTERS`, `SEC_START_YEAR`, `SEC_PRIMARY_START_YEAR`,
-`SEC_HISTORICAL_FORM_TYPES`, `SEC_HISTORICAL_END_YEAR`, `SEC_FORM_TYPE_BATCHES`.
+`SEC_HISTORICAL_FORM_TYPES`, `SEC_FORM_TYPE_BATCHES`.
 
 ## Cross-package imports
 
 This pipeline reaches back into platform modules (adapter → platform):
 `dagster/assets/shared_repositories/` for the replica refresh asset, and
-`dagster/jobs/shared_repository` for the replica refresh job the publish sensor
-triggers.
+`dagster/jobs/shared_repository` for the replica refresh job the graph refresh
+sensor triggers.
 
 ## Related
 

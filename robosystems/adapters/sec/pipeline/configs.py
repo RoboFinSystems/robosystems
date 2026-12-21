@@ -1,7 +1,6 @@
 """Dagster config classes and partition constants for the SEC pipeline."""
 
 from datetime import UTC, datetime
-from typing import Literal
 
 from dagster import Config, StaticPartitionsDefinition
 from pydantic import Field
@@ -15,11 +14,11 @@ SEC_START_YEAR = 2009
 ERROR_RETRY_BACKOFF_SECONDS = 3600
 ERROR_RETRY_MAX_ATTEMPTS = 3
 
-# Tiered graph boundaries
-SEC_HISTORICAL_END_YEAR = 2023  # sec_historical: 2009-2023
-SEC_PRIMARY_START_YEAR = 2024  # sec (primary): 2024+
+# The sec graph holds filings from this year on.
+SEC_PRIMARY_START_YEAR = 2024
 
-# sec_historical holds annual reports only: 10-K and its foreign equivalents.
+# Earlier quarters are processed for annual reports only: 10-K and its foreign
+# equivalents.
 SEC_HISTORICAL_FORM_TYPES = ["10-K", "20-F", "40-F"]
 
 # EFTS caps a query at 10k results; Q2 (proxy season) exceeds that with all
@@ -92,68 +91,24 @@ class SECProcessConfig(Config):
   form_types: list[str] | None = None
 
 
-class SECStageConfig(Config):
-  """Full DuckDB staging rebuild for the primary sec graph.
-
-  Stages only; the LadybugDB rebuild is the materialize step's
-  (``SECMaterializeConfig.rebuild_graph``). Re-runs overwrite tables;
-  ``reset_staging`` wipes staging after corruption.
-  """
-
-  graph_id: str = "sec"
-  year: int | None = None  # single-year filter
-  start_year: int | None = SEC_PRIMARY_START_YEAR  # None = all years
-  end_year: int | None = None  # None = through current
-  reset_staging: bool = False  # delete the whole staging database first
-
-
-class SECHistoricalStageConfig(Config):
-  """DuckDB staging for the sec_historical subgraph (a separate database)."""
-
-  graph_id: str = "sec_historical"
-  start_year: int = SEC_START_YEAR
-  end_year: int = SEC_HISTORICAL_END_YEAR
-  reset_staging: bool = False  # delete the whole staging database first
-
-
-class SECIncrementalStageConfig(Config):
-  """Incremental staging of one quarter: INSERT of net-new rows only.
-
-  Requires a prior full staging (the tables must exist).
-  """
-
-  graph_id: str = "sec"
-  year: int | None = None  # None = current year
-  quarter: int | None = Field(default=None, ge=1, le=4)  # None = current quarter
-
-
 class SECStagingBuildConfig(Config):
-  """Build the staging database on the orchestrator, off the graph instance.
+  """Build a staging database on the orchestrator from the processed filings.
 
-  ``incremental`` fetches the published file and adds one quarter's net-new
-  rows (``year``/``quarter``, None = current). ``full`` rebuilds it from every
-  processed quarter in ``start_year``..``end_year``, or the one ``year``.
-  ``duckdb_memory_limit`` (such as ``48GB``) should sit well under the run
-  task's memory. Outside development it is required: without it DuckDB runs
-  at ``DUCKDB_MEMORY_LIMIT``, whatever the task was given.
+  Always whole: every processed quarter in ``start_year``..``end_year`` (None =
+  through the current one). ``duckdb_memory_limit`` (such as ``48GB``) should
+  sit well under the run task's memory. Outside development it is required:
+  without it DuckDB runs at ``DUCKDB_MEMORY_LIMIT``, whatever the task was given.
 
-  ``trial`` publishes under that name in a prefix of its own
-  (``shared-repositories/staging-builds/``) and leaves the published staging
-  file as it is: for timing a build, or handing one file to
-  ``SECStagingRestoreConfig.trial``. An incremental trial still starts from
-  the published file. A trial object is not cleaned up.
-
-  A run names where its file goes: a ``trial``, or ``replace_published`` to
-  write over the published staging file. A full build that replaces the
-  published file covers every year, so it takes no single ``year``.
+  A run names where its file goes: ``replace_published`` writes over the
+  graph's published staging file; a ``trial`` publishes under that name in a
+  prefix of its own (``shared-repositories/staging-builds/``) and is not
+  cleaned up. The ``sec`` file is only ever replaced over its own years.
+  Another ``graph_id`` (``sec_banks``) builds a graph of its own, over any years.
   """
 
-  graph_id: str = "sec"
-  mode: Literal["incremental", "full"] = "incremental"
-  year: int | None = None
-  quarter: int | None = Field(default=None, ge=1, le=4)
-  start_year: int | None = SEC_PRIMARY_START_YEAR
-  end_year: int | None = None
+  graph_id: str = Field(default="sec", pattern=r"^sec(_[a-z0-9]{1,20})?$")
+  start_year: int = Field(default=SEC_PRIMARY_START_YEAR, ge=SEC_START_YEAR)
+  end_year: int | None = Field(default=None, ge=SEC_START_YEAR)
   duckdb_memory_limit: str | None = Field(
     default=None, pattern=r"^\d+(\.\d+)?\s?(MB|GB)$"
   )
@@ -162,21 +117,6 @@ class SECStagingBuildConfig(Config):
   # None: every CPU the run's task has. A graph instance reads its count from
   # its tier; a run task has none, and the default would leave half idle.
   duckdb_threads: int | None = Field(default=None, ge=1, le=64)
-
-
-class SECStagingRestoreConfig(Config):
-  """Put the published staging database on the graph instance.
-
-  ``trial`` restores the file a trial build published under that name
-  instead of the published staging file. The instance then holds the trial
-  as its own staging file: whatever materializes or exports from the
-  instance next uses it. ``promote_trial`` says that is meant.
-  """
-
-  graph_id: str = "sec"
-  timeout_seconds: int = 3600
-  trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
-  promote_trial: bool = False
 
 
 class SECGraphBuildConfig(Config):
@@ -193,32 +133,17 @@ class SECGraphBuildConfig(Config):
 
   ``ladybug_memory_mb`` is the buffer pool the engine gets while it loads. The
   run, DuckDB and the engine share the task's memory, so it sits well under it.
+
+  In development only ``graph_id`` is read: the local Graph API loads the graph
+  from the staging folder it shares, without the standardized statements.
   """
 
-  graph_id: str = "sec"
+  graph_id: str = Field(default="sec", pattern=r"^sec(_[a-z0-9]{1,20})?$")
   staging_trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
   trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
   replace_published: bool = False
   standardize: bool = True
   ladybug_memory_mb: int = Field(default=44 * 1024, ge=1024)
-
-
-class SECMaterializeConfig(Config):
-  """DuckDB staging to LadybugDB materialization.
-
-  ``full`` rebuilds the database (when ``rebuild_graph``) and COPYs every
-  table into an empty target. ``incremental`` never rebuilds and COPYs only
-  rows missing from the live graph (per-table keyset anti-join), so it is safe
-  to repeat. ``rebuild_graph=False`` is for resuming a failed full run without
-  losing graph data. Tables larger than ``materialization_batch_size`` are
-  hash-batched when ``batch_materialization`` is on.
-  """
-
-  graph_id: str = "sec"
-  materialize_mode: Literal["full", "incremental"] = "full"
-  rebuild_graph: bool = True
-  batch_materialization: bool = True
-  materialization_batch_size: int = Field(default=20_000_000, ge=1_000_000)
 
 
 class SECNarrativeIndexConfig(Config):

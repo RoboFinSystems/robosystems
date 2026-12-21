@@ -747,24 +747,6 @@ class DuckDBConnectionPool:
           logger.warning(f"Failed to delete DuckDB file {db_path}: {e}")
           raise
 
-  def replace_database(self, graph_id: str, incoming: Path) -> Path:
-    """Put ``incoming`` in place of a graph's staging file and return its path.
-
-    ``incoming`` must sit on the staging volume, so the switch is one rename
-    and a reader sees the old file or the new one, never part of either. The
-    pooled connections are closed first, and a write-ahead log the old file
-    left is removed: replayed onto the new file it would corrupt it.
-    """
-    with self._get_database_lock(graph_id):
-      db_path = self._get_database_path(graph_id)
-      self.close_database_connections(graph_id)
-      wal_file = db_path.with_suffix(".duckdb.wal")
-      if wal_file.exists():
-        wal_file.unlink()
-      os.replace(incoming, db_path)
-      logger.info(f"Replaced DuckDB database file: {db_path}")
-      return db_path
-
 
 # Global connection pool instance (initialized by the application)
 _duckdb_pool: DuckDBConnectionPool | None = None

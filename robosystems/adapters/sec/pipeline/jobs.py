@@ -1,10 +1,9 @@
 """Dagster SEC pipeline jobs.
 
 Phases: download (EFTS, quarter-partitioned) → process (one batch of filings
-to parquet per run, re-triggered by the sensor) → stage to DuckDB →
-materialize to LadybugDB → publish. Staging and materialization are separate
-jobs so a failed materialize re-runs without re-staging. Local recipes:
-``just sec-download``, ``just sec-materialize``, ``just sec-load``.
+to parquet per run, re-triggered by the sensor) → graph build (DuckDB staging,
+then the LadybugDB file, both made in the run's own task and published to S3).
+Local recipes: ``just sec-download``, ``just sec-materialize``, ``just sec-load``.
 """
 
 from typing import Any
@@ -21,33 +20,15 @@ from .catalog import sec_filing_catalog
 from .configs import sec_quarter_partitions
 from .documents import sec_current_reports, sec_filing_documents
 from .download import sec_raw_filings
-from .duckdb_s3_publish import (
-  sec_duckdb_s3_published,
-  sec_historical_duckdb_s3_published,
-)
 from .graph_build import sec_graph_built
 from .hf_publish import sec_lbug_hf_published
-from .materialize import (
-  sec_graph_materialized,
-  sec_historical_materialized,
-)
 from .process import sec_processed_filings
 from .r2_publish import sec_lbug_r2_published
-from .s3_publish import sec_historical_lbug_s3_published, sec_lbug_s3_published
-from .stage import (
-  sec_duckdb_incremental_staged,
-  sec_duckdb_staged,
-  sec_historical_duckdb_staged,
-)
-from .staging_build import sec_staging_built, sec_staging_restored
+from .staging_build import sec_staging_built
 from .text_index import (
   sec_ixbrl_disclosures_indexed,
   sec_narratives_indexed,
 )
-
-# Stage/materialize/publish jobs run on a light on-demand task: the work
-# happens on the LadybugDB instance via the Graph API, and a long
-# orchestration run should not be Spot-interrupted.
 
 # The daily chain (nightly and intraday download, process, 8-K capture) runs on
 # on-demand Fargate: its runs are short, and a Spot refusal or kill made it
@@ -140,144 +121,6 @@ sec_process_job = define_asset_job(
 )
 
 
-# Full staging takes 2+ hours; a failed materialize re-runs from the
-# preserved staging.
-sec_stage_job = define_asset_job(
-  name="sec_stage",
-  description="Stage SEC parquet files to DuckDB (full rebuild).",
-  selection=AssetSelection.assets(sec_duckdb_staged),
-  tags={
-    # One run a staging file (tag_concurrency_limits): a restore that
-    # switches the file under this run would cut its reads short unseen.
-    "staging_db": "sec",
-    "pipeline": "sec",
-    "phase": "stage",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-sec_materialize_job = define_asset_job(
-  name="sec_materialize",
-  description="Materialize SEC graph from DuckDB to LadybugDB.",
-  selection=AssetSelection.assets(sec_graph_materialized),
-  tags={
-    # One run a staging file (tag_concurrency_limits): a restore that
-    # switches the file under this run would cut its reads short unseen.
-    "staging_db": "sec",
-    "pipeline": "sec",
-    "phase": "materialize",
-    # One writer per database (tag_concurrency_limits in dagster_prod.yaml):
-    # concurrent COPYs silently duplicate rel-table edges, which have no
-    # primary key. Job-level so manual launches carry it too.
-    "materialize_db": "sec",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-sec_staged_materialize_job = define_asset_job(
-  name="sec_staged_materialize",
-  description="Stage and materialize SEC graph (DuckDB + LadybugDB).",
-  selection=AssetSelection.assets(sec_duckdb_staged, sec_graph_materialized),
-  tags={
-    # One run a staging file (tag_concurrency_limits): a restore that
-    # switches the file under this run would cut its reads short unseen.
-    "staging_db": "sec",
-    "pipeline": "sec",
-    "phase": "full",
-    # One materialization per target database (dagster.yaml), whichever job
-    # selects the asset.
-    "materialize_db": "sec",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-
-# Nightly: net-new rows only. The follow-on materialize is a full LadybugDB
-# rebuild, feasible because the sec graph is 2024+ only.
-sec_incremental_stage_job = define_asset_job(
-  name="sec_incremental_stage",
-  description="Stage current quarter to SEC DuckDB (incremental).",
-  selection=AssetSelection.assets(sec_duckdb_incremental_staged),
-  tags={
-    # One run a staging file (tag_concurrency_limits): a restore that
-    # switches the file under this run would cut its reads short unseen.
-    "staging_db": "sec",
-    "pipeline": "sec",
-    "mode": "incremental",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-
-# The staging database built in the run's own task instead of on the shared
-# master, so the master can stay asleep until the file is ready. Unlike the
-# stage jobs above this one does the work itself: the task holds the whole
-# file on its disk (Fargate's ceiling is 200 GB) and DuckDB's working memory.
-# On-demand: a Spot kill loses a build that cannot be resumed.
-sec_staging_build_job = define_asset_job(
-  name="sec_staging_build",
-  description="Build the SEC staging database on the orchestrator and publish it.",
-  selection=AssetSelection.assets(sec_staging_built),
-  tags={
-    "pipeline": "sec",
-    "mode": "off-instance",
-    # One build a staging file at a time (tag_concurrency_limits): each run
-    # fetches the published file and writes it back whole, so two at once
-    # would lose one run's rows without an error.
-    "staging_db": "sec",
-    "ecs/cpu": "8192",
-    "ecs/memory": "61440",
-    "ecs/ephemeral_storage": "200",
-    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
-  },
-)
-
-# Light: the shared master does the download and the switch.
-sec_staging_restore_job = define_asset_job(
-  name="sec_staging_restore",
-  description="Put the published SEC staging database on the shared master.",
-  selection=AssetSelection.assets(sec_staging_restored),
-  tags={
-    "pipeline": "sec",
-    "mode": "off-instance",
-    # Queued behind a build of the same file, never beside it.
-    "staging_db": "sec",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
-  },
-)
-
-
 def build_disk_tags(
   task_definition: str, volume_role: str, volume_gb: int
 ) -> dict[str, Any]:
@@ -322,17 +165,46 @@ def build_disk_tags(
   }
 
 
-# The graph file built in the run's own task, from the staging file on S3. Both
-# files are on the task's disk at once. Nothing the shared master holds is read
-# or written, so it needs no place in the master's queues, only one of its own.
+def published_build_config() -> dict[str, Any]:
+  """The run config of the nightly build: the sec graph's own years, over the
+  published staging and graph files.
+
+  The job's default, so the launchpad opens on it. To build another graph,
+  give both steps a ``graph_id`` (``sec_banks``) and the first one its years;
+  to try a build, give both a ``trial`` in place of ``replace_published``.
+  """
+  return {
+    "ops": {
+      "sec_staging_built": {
+        "config": {
+          "graph_id": "sec",
+          "duckdb_memory_limit": "48GB",
+          "replace_published": True,
+        }
+      },
+      "sec_graph_built": {"config": {"graph_id": "sec", "replace_published": True}},
+    }
+  }
+
+
+# Two steps in one task, which does the work itself: the staging file, then the
+# graph file. The first publishes before the second starts, so a graph step
+# that failed is re-executed alone. Both files are on the task's disk at once.
 sec_graph_build_job = define_asset_job(
   name="sec_graph_build",
-  description="Build the SEC graph file on the orchestrator and publish it.",
-  selection=AssetSelection.assets(sec_graph_built),
+  description="Build the SEC staging and graph files on the orchestrator and publish them.",
+  selection=AssetSelection.assets(sec_staging_built, sec_graph_built),
+  config=published_build_config(),
   tags={
     "pipeline": "sec",
-    "mode": "off-instance",
+    "phase": "graph_build",
+    # One build at a time (tag_concurrency_limits), whichever graph it is of:
+    # two of the same one would each write over the other's files.
     "graph_build": "sec",
+    # Retried when the run never starts or its worker dies: nothing else picks
+    # the night back up. A step failure is not retried.
+    "dagster/max_retries": "1",
+    "dagster/retry_on_asset_or_op_failure": "false",
     "ecs/cpu": "8192",
     "ecs/memory": "61440",
     **build_disk_tags(
@@ -340,145 +212,6 @@ sec_graph_build_job = define_asset_job(
       env.DAGSTER_ECS_BUILD_VOLUME_ROLE,
       env.GRAPH_BUILD_VOLUME_GB,
     ),
-  },
-)
-
-
-sec_historical_stage_job = define_asset_job(
-  name="sec_historical_stage",
-  description="Stage SEC historical parquet files to DuckDB (full rebuild).",
-  selection=AssetSelection.assets(sec_historical_duckdb_staged),
-  tags={
-    "pipeline": "sec",
-    "phase": "historical_stage",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-sec_historical_materialize_job = define_asset_job(
-  name="sec_historical_materialize",
-  description="Materialize SEC historical graph from DuckDB to LadybugDB.",
-  selection=AssetSelection.assets(sec_historical_materialized),
-  tags={
-    "pipeline": "sec",
-    "phase": "historical_materialize",
-    "materialize_db": "sec_historical",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-sec_historical_staged_materialize_job = define_asset_job(
-  name="sec_historical_staged_materialize",
-  description="Stage and materialize SEC historical graph (DuckDB + LadybugDB).",
-  selection=AssetSelection.assets(
-    sec_historical_duckdb_staged, sec_historical_materialized
-  ),
-  tags={
-    "pipeline": "sec",
-    "phase": "historical_full",
-    "materialize_db": "sec_historical",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-
-# Publishes run sequentially after materialize (lbug, then duckdb) so the
-# instance is not overloaded; sec_post_materialize_publish_sensor chains them.
-sec_lbug_s3_publish_job = define_asset_job(
-  name="sec_lbug_s3_publish",
-  description="Publish SEC LadybugDB database to S3 for replica cluster.",
-  selection=AssetSelection.assets(sec_lbug_s3_published),
-  tags={
-    "pipeline": "sec",
-    "phase": "lbug_s3_publish",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-sec_duckdb_s3_publish_job = define_asset_job(
-  name="sec_duckdb_s3_publish",
-  description="Publish SEC DuckDB staging to S3 (raw .duckdb).",
-  selection=AssetSelection.assets(sec_duckdb_s3_published),
-  tags={
-    # One run a staging file (tag_concurrency_limits): a restore that
-    # switches the file under this run would cut its reads short unseen.
-    "staging_db": "sec",
-    "pipeline": "sec",
-    "phase": "duckdb_s3_publish",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-sec_historical_duckdb_s3_publish_job = define_asset_job(
-  name="sec_historical_duckdb_s3_publish",
-  description="Publish SEC historical DuckDB staging to S3 (raw .duckdb).",
-  selection=AssetSelection.assets(sec_historical_duckdb_s3_published),
-  tags={
-    "pipeline": "sec",
-    "phase": "duckdb_s3_publish",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
-  },
-)
-
-
-# Run ad hoc after a historical graph rebuild.
-sec_historical_lbug_s3_publish_job = define_asset_job(
-  name="sec_historical_lbug_s3_publish",
-  description="Publish SEC historical database to S3 for replica cluster.",
-  selection=AssetSelection.assets(sec_historical_lbug_s3_published),
-  tags={
-    "pipeline": "sec",
-    "phase": "s3_publish",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
   },
 )
 

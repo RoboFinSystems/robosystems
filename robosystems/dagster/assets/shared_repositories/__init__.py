@@ -3,8 +3,8 @@
 This package contains shared-infrastructure assets for the platform's shared
 repositories (SEC today):
 
-1. PUBLISH HELPER (shared logic):
-   - publish_to_s3() - Core S3 publish logic called by per-repository assets
+1. PUBLISH HELPERS (publish.py):
+   - The S3 locations a repository's files are published to, and the R2 snapshot
 
 2. MASTER PARKING (shared writer lifecycle):
    - shared_master_awake / shared_master_asleep - Scale the shared master ASG
@@ -14,19 +14,18 @@ repositories (SEC today):
    - build_shared_replicas_refreshed() - Factory that builds the replica refresh
      asset with dynamic upstream deps from enabled adapter pipelines
 
-Per-repository publish assets live inside their adapter packages
-(e.g., adapters/sec/pipeline/s3_publish.py) and declare deps on their
-own materialization asset. This creates clean lineage:
+The asset that builds a repository's graph file lives inside its adapter package
+(e.g., adapters/sec/pipeline/graph_build.py) and publishes the file itself. The
+refresh depends on it, which creates clean lineage:
 
-  sec_graph_materialized -> sec_lbug_s3_published -> shared_replicas_refreshed
-  (future) industry_graph_materialized -> industry_s3_published -> shared_replicas_refreshed
+  sec_graph_built -> shared_replicas_refreshed
+  (future) industry_graph_built -> shared_replicas_refreshed
 """
 
 from robosystems.dagster.assets.shared_repositories.master import (
   shared_master_asleep,
   shared_master_awake,
 )
-from robosystems.dagster.assets.shared_repositories.publish import publish_to_s3
 from robosystems.dagster.assets.shared_repositories.replicas import (
   SharedReplicaRefreshConfig,
   build_shared_replicas_refreshed,
@@ -35,7 +34,6 @@ from robosystems.dagster.assets.shared_repositories.replicas import (
 __all__ = [
   "SharedReplicaRefreshConfig",
   "build_shared_replicas_refreshed",
-  "publish_to_s3",
   "shared_master_asleep",
   "shared_master_awake",
 ]

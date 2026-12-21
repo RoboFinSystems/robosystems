@@ -42,30 +42,26 @@ class TestGetDagsterComponents:
   def test_expected_number_of_assets(self):
     """Test that the expected number of assets are registered."""
     components = get_dagster_components()
-    # download, process, 3 stage, 2 materialize,
-    # 2 lbug s3 publish, 2 duckdb s3 publish,
-    # 1 lbug r2 publish, 1 lbug hf publish, knowledge artifact,
-    # 2 text index (narratives + ixbrl disclosures), filer catalog,
-    # 8-K capture, pre-inline documents
-    # (shared_master wake/sleep now live in the shared_repositories layer)
-    assert len(components["assets"]) == 22
+    # download, process, staging build, graph build, R2 and Hugging Face
+    # snapshots, knowledge artifacts, 2 text indexes, filer catalog, 8-K
+    # capture, pre-inline documents
+    assert len(components["assets"]) == 12
 
   def test_expected_number_of_jobs(self):
     """Test that the expected number of jobs are registered."""
     components = get_dagster_components()
-    # (shared_master wake/sleep jobs now live in the shared_repositories layer)
-    assert len(components["jobs"]) == 24
+    assert len(components["jobs"]) == 11
 
   def test_expected_number_of_sensors(self):
     """Test that the expected number of sensors are registered."""
     components = get_dagster_components()
-    assert len(components["sensors"]) == 8
+    assert len(components["sensors"]) == 4
 
   def test_expected_number_of_schedules(self):
     """Test that the expected number of schedules are registered."""
     components = get_dagster_components()
-    # Only the incremental download schedule — the nightly full rebuild rides
-    # the sensor chain (stage → materialize), not a separate schedule.
+    # The nightly and intraday downloads and the intraday 8-K capture; the
+    # graph build rides the sensor chain.
     assert len(components["schedules"]) == 3
 
   def test_asset_names_include_core_pipeline(self):
@@ -79,9 +75,8 @@ class TestGetDagsterComponents:
     expected_assets = {
       "sec_raw_filings",
       "sec_processed_filings",
-      "sec_duckdb_staged",
-      "sec_graph_materialized",
-      "sec_lbug_s3_published",
+      "sec_staging_built",
+      "sec_graph_built",
       "sec_lbug_r2_published",
       "sec_lbug_hf_published",
       "sec_knowledge_artifacts",
@@ -98,9 +93,7 @@ class TestGetDagsterComponents:
     expected_jobs = {
       "sec_download",
       "sec_process",
-      "sec_stage",
-      "sec_materialize",
-      "sec_staged_materialize",
+      "sec_graph_build",
       "sec_lbug_r2_publish",
       "sec_lbug_hf_publish",
     }

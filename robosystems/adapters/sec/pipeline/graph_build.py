@@ -2,11 +2,14 @@
 
 The replicas boot from a graph file on S3 and do not care what wrote it. This
 fetches the staging file, adds the standardized statements to that copy,
-starts a Graph API beside the run, materializes on it as the shared master
-would, checks what came out and publishes the file.
+starts a Graph API beside the run, materializes on it, checks what came out and
+publishes the file.
 
 The staging file and the graph file are both on the run's disk for the whole
 load: a volume attached to the task, where the stack offers one.
+
+In development there is nothing to fetch or publish: the local Graph API holds
+the graph and shares the staging folder, so it loads the graph itself.
 """
 
 import asyncio
@@ -22,11 +25,12 @@ from .staging_build import (
   Usage,
   _destination,
   _free_gb,
-  _run_tags,
   _s3_client,
   fetch_staging_file,
   publish_staging_file,
+  refuse_outside_its_job,
   shares_the_staging_folder,
+  staged_counts,
 )
 
 GRAPH_TRIAL_PREFIX = "shared-repositories/graph-builds/"
@@ -113,24 +117,6 @@ def standardize(
   }
 
 
-def staged_counts(path: Path) -> dict[str, int]:
-  """table -> its rows, for every table of a staging file."""
-  import duckdb
-
-  con = duckdb.connect(str(path), read_only=True)
-  try:
-    tables = con.execute(
-      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
-    ).fetchall()
-    counts = {}
-    for (table,) in tables:
-      row = con.execute(f'SELECT count(*) FROM "{table}"').fetchone()
-      counts[table] = int(row[0]) if row else 0
-    return counts
-  finally:
-    con.close()
-
-
 def close_and_count(path: Path) -> dict[str, int]:
   """table -> its rows, for a graph file no process has open any more.
 
@@ -169,15 +155,9 @@ def differences(staged: dict[str, int], built: dict[str, int]) -> dict[str, list
   }
 
 
-def _refuse(context: AssetExecutionContext, config: SECGraphBuildConfig) -> None:
+def _refuse_an_unsafe_build(config: SECGraphBuildConfig) -> None:
   problem = ""
-  if _run_tags(context).get("graph_build") != config.graph_id:
-    problem = (
-      "Launch this through its job (sec_graph_build): the run has no "
-      f"graph_build={config.graph_id} tag, so it has neither the job's task "
-      "size nor its place in the queue"
-    )
-  elif not config.trial and not config.replace_published:
+  if not config.trial and not config.replace_published:
     problem = (
       "Name where the graph goes: a trial, or replace_published to write over "
       "the file the replicas boot from"
@@ -193,6 +173,56 @@ def _refuse(context: AssetExecutionContext, config: SECGraphBuildConfig) -> None
     raise Failure(description=problem, metadata={"graph_id": config.graph_id})
 
 
+def register(context: AssetExecutionContext, graph_id: str) -> None:
+  """Record the repository in the platform database, where users' access to it
+  is looked up. A graph that is not a registered repository has no record."""
+  from robosystems.config.shared_repositories import get_manifest
+  from robosystems.operations.graph.shared_repository_service import (
+    register_shared_repository,
+  )
+
+  if get_manifest(graph_id) is None:
+    context.log.info(f"{graph_id} is not a registered repository; not recorded")
+    return
+  register_shared_repository(graph_id)
+
+
+def load_on_the_local_graph_api(
+  context: AssetExecutionContext, graph_id: str
+) -> MaterializeResult:
+  """Development: rebuild the graph on the running Graph API."""
+  from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
+
+  register(context, graph_id)
+  context.log.info(
+    "Loading on the local Graph API, as filed: the standardized statements "
+    "need the fix batches, which are not kept locally"
+  )
+  result = asyncio.run(
+    XBRLDuckDBGraphProcessor(graph_id=graph_id).materialize_from_duckdb(
+      progress_callback=context.log.info
+    )
+  )
+  failed = [table.get("table_name") for table in result.failed_tables or []]
+  if result.status != "success":
+    raise Failure(
+      description=(
+        f"Graph build {result.status}: {result.error or f'failed tables {failed}'}"
+      ),
+      metadata={"graph_id": graph_id, "status": result.status, "failed": str(failed)},
+    )
+  return MaterializeResult(
+    metadata={
+      "graph_id": graph_id,
+      "status": "success",
+      "published": False,
+      "total_rows": str(result.total_rows),
+      "tables": len(result.table_names),
+      "load_seconds": round(result.duration_ms / 1000),
+    }
+  )
+
+
 @asset(
   group_name="sec_pipeline",
   description="Build the SEC graph file on the orchestrator and publish it",
@@ -202,7 +232,6 @@ def _refuse(context: AssetExecutionContext, config: SECGraphBuildConfig) -> None
     "pipeline": "sec",
     "graph_id": "sec",
     "stage": "materialize",
-    "mode": "off-instance",
   },
 )
 def sec_graph_built(
@@ -220,11 +249,12 @@ def sec_graph_built(
 
   graph_id = config.graph_id
   if shares_the_staging_folder():
-    context.log.info("In development the local Graph API holds the graph; skipping")
-    return MaterializeResult(
-      metadata={"graph_id": graph_id, "status": "skipped", "reason": "shared_folder"}
-    )
-  _refuse(context, config)
+    return load_on_the_local_graph_api(context, graph_id)
+  refuse_outside_its_job(context, graph_id)
+  _refuse_an_unsafe_build(config)
+  if config.replace_published:
+    # Before the hours of work: a database that cannot be reached fails here.
+    register(context, graph_id)
 
   staging = Path(env.DUCKDB_STAGING_PATH).resolve()
   graphs = Path(env.LBUG_DATABASE_PATH).resolve()
@@ -325,7 +355,6 @@ def sec_graph_built(
     destination["bucket"],
     destination["s3_key"],
     path,
-    "full",
     kind="replica",
   )
   context.log.info(f"Published {published['s3_uri']} ({published['file_size_gb']} GB)")

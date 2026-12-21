@@ -623,18 +623,18 @@ sec-process reset_errors="":
 
 # --- Phase 3: Materialize ---
 
-# Materialize processed parquet files to graph (combined: staging + ingestion)
+# Rebuild the graph from every processed filing (staging, then the graph)
 sec-materialize:
     @just sec-stage ""
     @just sec-materialize-graph
 
-# Stage SEC filings to persistent DuckDB only (decoupled Stage 1)
+# Stage the processed SEC filings to DuckDB only
 sec-stage year="":
     UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.sec_pipeline stage \
         --graph-id sec \
         {{ if year != "" { "--year " + year } else { "" } }}
 
-# Materialize the graph from existing DuckDB staging (decoupled Stage 2)
+# Rebuild the graph from the existing DuckDB staging
 sec-materialize-graph:
     UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.sec_pipeline materialize-graph \
         --graph-id sec

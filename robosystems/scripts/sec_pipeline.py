@@ -6,8 +6,9 @@ SEC Pipeline - drives the local SEC Dagster jobs.
     SourceFile tracking rows.
   Phase 2 - sec_process: one run per quarter with pending SourceFiles (the
     sec_processing_sensor does this in production; it is off in dev).
-  Phase 3 - sec_stage to persistent DuckDB, then sec_materialize to LadybugDB.
-    A failed materialize can be re-run; the staging is preserved.
+  Phase 3 - sec_graph_build: every processed filing staged to DuckDB, then the
+    LadybugDB graph rebuilt from it. The graph step can be re-run alone; the
+    staging is preserved.
 
 Usage:
     # All-in-one (chains all 3 phases):
@@ -24,9 +25,9 @@ Usage:
     just sec-process               # Phase 2: Trigger processing runs manually
     just sec-materialize           # Phase 3: Materialize
 
-    # Decoupled materialization (for checkpointing/retry):
-    just sec-stage                 # Stage 1: Stage to DuckDB only
-    just sec-materialize-graph     # Stage 2: Materialize to LadybugDB (retry-safe)
+    # The two steps of phase 3, one at a time:
+    just sec-stage                 # Stage to DuckDB only
+    just sec-materialize-graph     # Rebuild the graph from that staging
 
     # Reset database
     just sec-reset
@@ -53,7 +54,12 @@ from robosystems.config.storage.shared import (
 from robosystems.logger import logger
 
 # Mirrors adapters/sec/pipeline/configs.py
+SEC_START_YEAR = 2009
 SEC_PRIMARY_START_YEAR = 2024
+
+# Where the local stack keeps its databases (compose.yaml mounts both).
+GRAPH_DIR = Path("data/lbug-dbs")
+STAGING_DIR = Path("data/staging")
 
 # Default set for --count. US filers only; JPM and BRK-B excluded (their filings
 # exceed local memory); capped at 15 to keep a local run bounded.
@@ -126,6 +132,23 @@ def get_top_companies(count: int, use_sec_api: bool = False) -> list[str]:
   return TOP_COMPANIES_BY_MARKET_CAP[:count]
 
 
+def refuse_to_replace_a_dump(graph_id: str) -> None:
+  """Stop before a build replaces a graph this pipeline did not build.
+
+  A build rebuilds the graph from the filings processed locally. A large graph
+  with no staging file beside it was downloaded (``just sec-dump``).
+  """
+  graph = GRAPH_DIR / f"{graph_id}.lbdb"
+  staging = STAGING_DIR / f"{graph_id}.duckdb"
+  if staging.exists() or not graph.exists() or graph.stat().st_size < 1024**3:
+    return
+  sys.exit(
+    f"{graph} was not built here (it has no {staging}), and loading filings would "
+    "replace it with only the ones processed locally. Move it away, or run "
+    "'just sec-reset' to discard it, then try again."
+  )
+
+
 @dataclass
 class StageResult:
   """Result from a pipeline stage."""
@@ -179,42 +202,27 @@ class SECPipeline:
     skip_existing: bool = True,
     job_type: str = "download_only",
     graph_id: str = "sec",
-    reset_staging: bool = False,
-    rebuild_graph: bool = False,
     skip_taxonomy: bool = False,
   ) -> str:
     """Write a Dagster run config into the webserver container; returns its path.
 
-    ``job_type``: download_only | stage | materialize_duckdb | narratives_index
-    | ixbrl_index.
+    ``job_type``: download_only | graph_build | stage | materialize_graph |
+    narratives_index | ixbrl_index.
     """
 
-    if job_type == "stage":
-      stage_config: dict[str, Any] = {
+    if job_type in ("graph_build", "stage", "materialize_graph"):
+      # Every processed filing, whatever its year, unless one is asked for.
+      staging = {
         "graph_id": graph_id,
-        "reset_staging": reset_staging,
-        "start_year": None,
-        "end_year": None,
+        "start_year": int(year) if year else SEC_START_YEAR,
+        "end_year": int(year) if year else None,
       }
-      if year:
-        stage_config["year"] = int(year)
-      config = {
-        "ops": {
-          "sec_duckdb_staged": {"config": stage_config},
-        }
-      }
-    elif job_type == "materialize_duckdb":
-      config = {
-        "ops": {
-          "sec_graph_materialized": {
-            "config": {
-              "graph_id": graph_id,
-              "rebuild_graph": rebuild_graph,
-              "batch_materialization": False,  # local data is small
-            }
-          },
-        }
-      }
+      ops: dict[str, Any] = {}
+      if job_type != "materialize_graph":
+        ops["sec_staging_built"] = {"config": staging}
+      if job_type != "stage":
+        ops["sec_graph_built"] = {"config": {"graph_id": graph_id}}
+      config = {"ops": ops}
     elif job_type == "narratives_index":
       config = {
         "ops": {
@@ -272,8 +280,9 @@ class SECPipeline:
     config_path: str,
     year: str | None = None,
     timeout: int = 600,
+    asset: str | None = None,
   ) -> StageResult:
-    """Run a pipeline stage via Dagster."""
+    """Run a pipeline stage via Dagster: a job, or one ``asset`` of it alone."""
     start_time = time.time()
 
     cmd = [
@@ -283,12 +292,10 @@ class SECPipeline:
       "-T",
       "dagster-webserver",
       "dagster",
-      "job",
-      "execute",
+      *(["asset", "materialize"] if asset else ["job", "execute"]),
       "-m",
       "robosystems.dagster",
-      "--job",
-      job_name,
+      *(["--select", asset] if asset else ["--job", job_name]),
       "-c",
       config_path,
     ]
@@ -313,7 +320,7 @@ class SECPipeline:
         error = "Unknown error"
 
     return StageResult(
-      stage=job_name,
+      stage=asset or job_name,
       year=year or "all",
       success=success,
       duration_seconds=duration,
@@ -333,6 +340,9 @@ class SECPipeline:
     logger.info(f"Skip download: {self.skip_download}")
     logger.info(f"Skip processing: {self.skip_processing}")
     logger.info("=" * 60)
+
+    if not self.skip_processing:
+      refuse_to_replace_a_dump("sec")
 
     overall_start = time.time()
     all_results: list[StageResult] = []
@@ -383,58 +393,28 @@ class SECPipeline:
       if process_result:
         all_results.append(process_result)
 
-    # Phase 3: DuckDB Staging & Materialization (decoupled)
+    # Phase 3: DuckDB staging and the graph built from it
     if not self.skip_processing:
-      # Stage 1: DuckDB staging
       logger.info(f"\n{'=' * 60}")
-      logger.info("STAGING (DuckDB)")
+      logger.info("GRAPH BUILD (DuckDB staging, then LadybugDB)")
       logger.info(f"{'=' * 60}")
 
-      stage_config_path = self._create_job_config(
-        tickers=self.tickers,
-        year=None,
-        job_type="stage",
-      )
-
-      stage_result = self.run_stage(
-        job_name="sec_stage",
-        config_path=stage_config_path,
+      build_result = self.run_stage(
+        job_name="sec_graph_build",
+        config_path=self._create_job_config(
+          tickers=self.tickers, job_type="graph_build"
+        ),
         timeout=self.materialize_timeout,
       )
-      all_results.append(stage_result)
+      all_results.append(build_result)
 
-      if stage_result.success:
-        logger.info(f"  Staging complete ({stage_result.duration_seconds:.1f}s)")
-
-        # Stage 2: LadybugDB materialization (only if staging succeeded)
-        logger.info(f"\n{'=' * 60}")
-        logger.info("MATERIALIZATION (LadybugDB)")
-        logger.info(f"{'=' * 60}")
-
-        mat_config_path = self._create_job_config(
-          tickers=self.tickers,
-          year=None,
-          job_type="materialize_duckdb",
-        )
-
-        mat_result = self.run_stage(
-          job_name="sec_materialize",
-          config_path=mat_config_path,
-          timeout=self.materialize_timeout,
-        )
-        all_results.append(mat_result)
-
-        if mat_result.success:
-          logger.info(
-            f"  Materialization complete ({mat_result.duration_seconds:.1f}s)"
-          )
-        else:
-          logger.error(f"  Materialization failed: {mat_result.error}")
-          logger.info(
-            "  Retry with 'just sec-materialize-graph' - staging is preserved"
-          )
+      if build_result.success:
+        logger.info(f"  Graph built ({build_result.duration_seconds:.1f}s)")
       else:
-        logger.error(f"  Staging failed: {stage_result.error}")
+        logger.error(f"  Graph build failed: {build_result.error}")
+        logger.info(
+          "  If staging finished, 'just sec-materialize-graph' retries the graph alone"
+        )
 
     # Phase 4: Text Search Indexing (OpenSearch) — partitioned by quarter
     if not self.skip_processing:
@@ -983,27 +963,17 @@ def cmd_download(args):
 
 
 def cmd_stage(args):
-  """Stage command - stages parquet files to persistent DuckDB (decoupled Stage 1).
+  """Stage processed parquet files to persistent DuckDB, and stop there.
 
-  This is the first stage of the decoupled pipeline. It persists staging to disk,
-  enabling independent retry of materialization without re-running staging.
-
-  Use this when:
-  - You want to save 2+ hours of staging work that persists if materialization fails
-  - You need to retry materialization without re-staging
+  The staging file is rebuilt whole. ``materialize-graph`` builds the graph from
+  it, and can be re-run without staging again.
   """
+  refuse_to_replace_a_dump(args.graph_id)
   logger.info("=" * 60)
-  logger.info("SEC DuckDB Staging (Decoupled Stage 1)")
+  logger.info("SEC DuckDB Staging")
   logger.info("=" * 60)
-  logger.info("Staging processed parquet files to persistent DuckDB")
-  logger.info("This enables retry of materialization without re-staging")
-  logger.info("=" * 60)
-
-  # Log settings
   if args.year:
     logger.info(f"Year filter: {args.year}")
-  if args.reset_staging:
-    logger.info("Reset staging enabled - will delete DuckDB file for fresh start")
 
   # Create minimal pipeline for staging
   pipeline = SECPipeline(
@@ -1016,17 +986,16 @@ def cmd_stage(args):
     materialize_timeout=args.timeout,
   )
 
-  # Run stage job (DuckDB only - LadybugDB rebuild is handled by materialize)
   config_path = pipeline._create_job_config(
     tickers=[],
     year=args.year,
     job_type="stage",
     graph_id=args.graph_id,
-    reset_staging=args.reset_staging,
   )
 
   result = pipeline.run_stage(
-    job_name="sec_stage",
+    job_name="sec_graph_build",
+    asset="sec_staging_built",
     config_path=config_path,
     timeout=args.timeout,
   )
@@ -1054,21 +1023,13 @@ def cmd_stage(args):
 
 
 def cmd_materialize_graph(args):
-  """Materialize from DuckDB command - materializes from existing DuckDB staging (decoupled Stage 2).
+  """Rebuild the graph from the DuckDB staging ``sec-stage`` left.
 
-  This is the second stage of the decoupled pipeline. It reads from the persistent
-  DuckDB staging created by 'just sec-stage' and materializes to LadybugDB.
-
-  Use this when:
-  - Staging completed but materialization failed (retry without re-staging)
-  - You ran 'just sec-stage' and want to complete the pipeline
+  The graph is always built whole, so this is safe to re-run after a failure.
   """
+  refuse_to_replace_a_dump(args.graph_id)
   logger.info("=" * 60)
-  logger.info("SEC LadybugDB Materialization (Decoupled Stage 2)")
-  logger.info("=" * 60)
-  logger.info("Materializing from existing DuckDB staging to LadybugDB")
-  if args.rebuild_graph:
-    logger.info("Rebuild enabled - will delete and recreate LadybugDB")
+  logger.info("SEC Graph Build (from existing DuckDB staging)")
   logger.info("=" * 60)
 
   # Create minimal pipeline for materialization
@@ -1082,17 +1043,16 @@ def cmd_materialize_graph(args):
     materialize_timeout=args.timeout,
   )
 
-  # Run materialize_from_duckdb job
   config_path = pipeline._create_job_config(
     tickers=[],
     year=None,
-    job_type="materialize_duckdb",
+    job_type="materialize_graph",
     graph_id=args.graph_id,
-    rebuild_graph=args.rebuild_graph,
   )
 
   result = pipeline.run_stage(
-    job_name="sec_materialize",
+    job_name="sec_graph_build",
+    asset="sec_graph_built",
     config_path=config_path,
     timeout=args.timeout,
   )
@@ -1384,20 +1344,15 @@ def main():
   )
   download_parser.add_argument("--json", action="store_true", help="JSON output")
 
-  # Stage command - Stage 1 (persistent DuckDB staging)
+  # Stage command (persistent DuckDB staging)
   stage_parser = subparsers.add_parser(
     "stage",
-    help="Stage processed files to persistent DuckDB (Stage 1)",
+    help="Stage processed files to persistent DuckDB",
   )
   stage_parser.add_argument(
     "--graph-id", type=str, default="sec", help="Graph ID (default: sec)"
   )
   stage_parser.add_argument("--year", type=str, help="Optional year filter")
-  stage_parser.add_argument(
-    "--reset-staging",
-    action="store_true",
-    help="Delete DuckDB file before staging (fresh start)",
-  )
   stage_parser.add_argument(
     "--timeout",
     type=int,
@@ -1409,18 +1364,13 @@ def main():
   )
   stage_parser.add_argument("--json", action="store_true", help="JSON output")
 
-  # Materialize-duckdb command - Stage 2 (materialize from existing DuckDB)
+  # Materialize-graph command (graph from existing DuckDB staging)
   mat_graph_parser = subparsers.add_parser(
     "materialize-graph",
-    help="Materialize to LadybugDB from existing DuckDB staging (Stage 2, retry-safe)",
+    help="Rebuild the graph from existing DuckDB staging (retry-safe)",
   )
   mat_graph_parser.add_argument(
     "--graph-id", type=str, default="sec", help="Graph ID (default: sec)"
-  )
-  mat_graph_parser.add_argument(
-    "--rebuild-graph",
-    action="store_true",
-    help="Delete and rebuild LadybugDB before materializing (default: append)",
   )
   mat_graph_parser.add_argument(
     "--timeout",

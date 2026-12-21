@@ -134,10 +134,6 @@ class TestMaterializeFromDuckDBSuccess:
 
   @pytest.mark.asyncio
   @patch(
-    "robosystems.operations.graph.shared_repository_service.ensure_shared_repository_exists",
-    new_callable=AsyncMock,
-  )
-  @patch(
     "robosystems.adapters.sec.processors.ingestion.materialization.get_graph_client"
   )
   @patch(
@@ -151,13 +147,10 @@ class TestMaterializeFromDuckDBSuccess:
     mock_s3_client,
     mock_context,
     mock_get_client,
-    mock_ensure_repo,
   ):
     """Can materialize specific table names instead of all from schema."""
     mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
     mock_env.ENVIRONMENT = "dev"
-
-    mock_ensure_repo.return_value = {"status": "exists"}
 
     mock_client = AsyncMock()
     mock_get_client.return_value = mock_client
@@ -180,10 +173,6 @@ class TestMaterializeFromDuckDBSuccess:
 
   @pytest.mark.asyncio
   @patch(
-    "robosystems.operations.graph.shared_repository_service.ensure_shared_repository_exists",
-    new_callable=AsyncMock,
-  )
-  @patch(
     "robosystems.adapters.sec.processors.ingestion.materialization.get_graph_client"
   )
   @patch(
@@ -197,13 +186,10 @@ class TestMaterializeFromDuckDBSuccess:
     mock_s3_client,
     mock_context,
     mock_get_client,
-    mock_ensure_repo,
   ):
     """The result names the tables that landed, the ones that failed, and rows."""
     mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
     mock_env.ENVIRONMENT = "dev"
-    mock_ensure_repo.return_value = {"status": "exists"}
-
     mock_client = AsyncMock()
     mock_get_client.return_value = mock_client
     mock_client.materialize_table.side_effect = [

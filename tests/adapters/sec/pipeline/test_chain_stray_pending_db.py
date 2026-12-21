@@ -1,9 +1,8 @@
 """A stray pending row in another quarter does not stall the nightly chain.
 
 A failed process run on a quarter's last night leaves rows no later nightly
-revisits. With no process run in flight to drain them, the chain wakes the
-master instead of waiting forever. Runs against the real platform test
-database.
+revisits. The chain builds the graph without them instead of waiting forever.
+Runs against the real platform test database.
 """
 
 import uuid
@@ -32,7 +31,7 @@ def _sec_graph(test_db) -> None:
     )
 
 
-def test_the_master_wakes_past_a_stranded_quarter(test_db):
+def test_the_graph_is_built_past_a_stranded_quarter(test_db):
   _sec_graph(test_db)
   test_db.add(
     SourceFile(
@@ -65,4 +64,9 @@ def test_the_master_wakes_past_a_stranded_quarter(test_db):
     mock_env.ENVIRONMENT = "prod"
     requests = list(sec_incremental_pipeline_sensor(context))
 
-  assert [r.job_name for r in requests] == ["shared_master_wake"]
+  assert [r.job_name for r in requests] == [
+    "sec_graph_build",
+    "sec_catalog",
+    "sec_narratives_index",
+    "sec_ixbrl_index",
+  ]

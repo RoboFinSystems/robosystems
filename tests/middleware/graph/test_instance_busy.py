@@ -59,7 +59,7 @@ class TestLeaseLifecycle:
 
   async def test_lease_released_when_body_raises(self, table):
     with pytest.raises(ValueError, match="boom"):
-      async with ib.instance_busy(INSTANCE, ib.OP_KIND_SEC_STAGING):
+      async with ib.instance_busy(INSTANCE, ib.OP_KIND_MATERIALIZATION):
         raise ValueError("boom")
     assert _leases(table) == set()
 
@@ -77,7 +77,7 @@ class TestLeaseLifecycle:
     assert _leases(table) == set()
 
   async def test_begin_returns_the_lease_end_releases(self, table):
-    lease = await ib.begin_destructive_op(INSTANCE, ib.OP_KIND_SEC_STAGING)
+    lease = await ib.begin_destructive_op(INSTANCE, ib.OP_KIND_MATERIALIZATION)
     assert _leases(table) == {lease}
     await ib.end_destructive_op(INSTANCE, lease)
     assert _leases(table) == set()
@@ -151,7 +151,7 @@ class TestFailuresNeverBlockWork:
     await ib.end_destructive_op(INSTANCE, _lease_started(hours_ago=0))
 
   def test_sync_failure_is_swallowed(self, failing):
-    with ib.instance_busy_sync(INSTANCE, ib.OP_KIND_SEC_STAGING):
+    with ib.instance_busy_sync(INSTANCE, ib.OP_KIND_MATERIALIZATION):
       pass
 
   async def test_body_exception_wins_over_ddb_failure(self, failing):

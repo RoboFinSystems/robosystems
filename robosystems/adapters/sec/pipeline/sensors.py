@@ -1,15 +1,14 @@
 """SEC pipeline sensors and schedules.
 
 All start STOPPED; enable them in the Dagster UI. Nightly chain (every run
-tagged ``mode=incremental``): download → process (batched) → wake master →
-incremental DuckDB stage → full LadybugDB rebuild → lbug S3 → duckdb S3 →
-replica refresh + master sleep; text indexing and the filer catalog branch off
-staging, and the 8-K earnings releases off the download.
+tagged ``mode=incremental``): download → process (batched) → graph build →
+replica refresh. The text indexes and the filer catalog start beside the build,
+and the 8-K earnings releases after the download.
 
 Intraday (``mode=intraday``) stops short of the graph: download of the last
 days → process → filer catalog, so a filing is readable from its public folder
-the day it is filed, and the nightly chain stages and materializes it with the
-rest of the quarter. The 8-K capture has its own intraday schedule.
+the day it is filed, and the nightly chain builds it into the graph with the
+rest. The 8-K capture has its own intraday schedule.
 ``sec_processing_sensor`` is the separate backfill driver.
 """
 
@@ -32,11 +31,7 @@ from dagster import (
 )
 
 from robosystems.config import env
-from robosystems.dagster.jobs.shared_repository import (
-  shared_master_sleep_job,
-  shared_master_wake_job,
-  shared_replicas_refresh_job,
-)
+from robosystems.dagster.jobs.shared_repository import shared_replicas_refresh_job
 
 from .configs import (
   ERROR_RETRY_BACKOFF_SECONDS,
@@ -46,17 +41,14 @@ from .configs import (
 )
 from .jobs import (
   SPOT_RUN_TASK_KWARGS,
+  published_build_config,
   sec_current_reports_job,
   sec_download_job,
-  sec_duckdb_s3_publish_job,
   sec_filing_catalog_job,
-  sec_incremental_stage_job,
+  sec_graph_build_job,
   sec_ixbrl_index_job,
-  sec_lbug_s3_publish_job,
-  sec_materialize_job,
   sec_narratives_index_job,
   sec_process_job,
-  sec_stage_job,
 )
 
 
@@ -283,8 +275,8 @@ def sec_incremental_download_schedule(context):
 def sec_intraday_download_schedule(context):
   """Same-day pickup of new filings: download → process → filer catalog.
 
-  Tagged ``mode=intraday``, which the chain sensor ends at the catalog: the
-  master is not woken and nothing is staged or materialized. The download
+  Tagged ``mode=intraday``, which the chain sensor ends at the catalog: no
+  graph is built. The download
   reads only its look-back, so it refreshes the filers of those days rather
   than every filer of the quarter.
   """
@@ -317,25 +309,105 @@ def sec_intraday_download_schedule(context):
     )
 
 
+def _request_graph_build(
+  context: RunStatusSensorContext, partition_key: str, batch_id: str | None
+):
+  """The nightly build of the whole sec graph, unless one is on its way.
+
+  Only another nightly build stands in for this one: a trial, or a build of
+  another graph, launched by hand does not, and the ``graph_build`` run-queue
+  limit runs them one after the other.
+  """
+  active_runs = context.instance.get_runs(
+    filters=RunsFilter(
+      job_name="sec_graph_build",
+      # A build already under way read the filings before this night's were
+      # there, so only one still waiting to start covers them.
+      statuses=[DagsterRunStatus.QUEUED],
+      tags={"mode": NIGHTLY_MODE},
+    ),
+    limit=1,
+  )
+  if active_runs:
+    context.log.info(
+      f"Graph build already queued (run_id={active_runs[0].run_id}), skipping"
+    )
+    return
+  yield RunRequest(
+    run_key=f"sec-graph-build-chain-{partition_key}-{context.dagster_run.run_id[:8]}",
+    job_name="sec_graph_build",
+    run_config=published_build_config(),
+    # No `quarter` tag: its run-queue limit would hold every process run of the
+    # quarter behind hours of build.
+    tags={
+      "pipeline": "sec",
+      "phase": "graph_build",
+      "mode": NIGHTLY_MODE,
+      "batch_id": batch_id or "",
+    },
+  )
+
+
+def _request_partition_readers(
+  context: RunStatusSensorContext, partition_key: str, mode: str, batch_id: str | None
+):
+  """The runs that read one partition's processed filings: the filer catalog,
+  and on the nightly chain the two text indexes."""
+  readers = {"sec_catalog": ("sec_filing_catalog", "catalog")}
+  if mode == NIGHTLY_MODE:
+    readers["sec_narratives_index"] = ("sec_narratives_indexed", "text_index")
+    readers["sec_ixbrl_index"] = ("sec_ixbrl_disclosures_indexed", "text_index")
+  for job_name, (asset_name, phase) in readers.items():
+    active_runs = context.instance.get_runs(
+      filters=RunsFilter(
+        job_name=job_name,
+        statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
+      ),
+      limit=1,
+    )
+    if active_runs:
+      context.log.info(
+        f"{job_name} already running (run_id={active_runs[0].run_id}), skipping"
+      )
+      continue
+    yield RunRequest(
+      run_key=f"{job_name}-chain-{partition_key}-{context.dagster_run.run_id[:8]}",
+      job_name=job_name,
+      partition_key=partition_key,
+      run_config={"ops": {asset_name: {"config": {"graph_id": "sec"}}}},
+      tags={
+        "pipeline": "sec",
+        "phase": phase,
+        "mode": mode,
+        "batch_id": batch_id or "",
+      },
+    )
+
+
 @run_status_sensor(
   run_status=DagsterRunStatus.SUCCESS,
   monitored_jobs=[sec_download_job, sec_process_job],
-  request_jobs=[sec_process_job, shared_master_wake_job, sec_filing_catalog_job],
+  request_jobs=[
+    sec_process_job,
+    sec_graph_build_job,
+    sec_narratives_index_job,
+    sec_ixbrl_index_job,
+    sec_filing_catalog_job,
+  ],
   default_status=DefaultSensorStatus.STOPPED,
   minimum_interval_seconds=60,
   description=(
-    "Chain: download → process (batched) → stage on the nightly run, "
-    "→ filer catalog on an intraday one."
+    "Chain: download → process (batched) → graph build, text indexes and filer "
+    "catalog on the nightly run, → filer catalog alone on an intraday one."
   ),
 )
 def sec_incremental_pipeline_sensor(context: RunStatusSensorContext):
-  """Chain download → process batches → master wake, or → the filer catalog.
+  """Chain download → process batches → what reads the processed filings.
 
   After a download, or a process batch that leaves files pending in its
-  partition, trigger the next batch. Once every partition is drained, a
-  nightly chain wakes the shared master (sec_wake_to_stage_sensor takes it
-  from there) and an intraday chain ends at the catalog, leaving the graph
-  to the night.
+  partition, trigger the next batch. Once the partition is drained, a nightly
+  chain starts the graph build, the text indexes and the filer catalog side by
+  side; an intraday chain ends at the catalog, leaving the graph to the night.
   """
 
   from robosystems.database import session as SessionLocal
@@ -361,25 +433,20 @@ def sec_incremental_pipeline_sensor(context: RunStatusSensorContext):
   batch_id = run_tags.get("batch_id")
 
   if dagster_run.job_name == "sec_process":
-    quarter_pattern = re.compile(r"^(\d{4}-Q[1-4])_")
     session = None
     try:
       session = SessionLocal()
-      pending_files = (
-        session.query(SourceFile.partition_key)
+      # This partition's alone: files another one was left with by a failed run
+      # are drained by nothing here, and waiting on them would end the chain.
+      pending_in_partition = (
+        session.query(SourceFile)
         .filter(
           SourceFile.graph_id == "sec",
           SourceFile.status == "pending",
-          SourceFile.partition_key.isnot(None),
+          SourceFile.partition_key.startswith(f"{partition_key}_", autoescape=True),
         )
-        .all()
+        .count()
       )
-
-      pending_in_partition = 0
-      total_pending = len(pending_files)
-      for (pk,) in pending_files:
-        if pk and (m := quarter_pattern.match(pk)) and m.group(1) == partition_key:
-          pending_in_partition += 1
 
     except Exception as e:
       context.log.error(f"Database query failed: {e}")
@@ -393,95 +460,11 @@ def sec_incremental_pipeline_sensor(context: RunStatusSensorContext):
         f"Process batch completed for {partition_key}, "
         f"{pending_in_partition} files still pending, triggering next batch"
       )
-    elif mode == INTRADAY_MODE:
-      active_catalog_runs = context.instance.get_runs(
-        filters=RunsFilter(
-          job_name="sec_catalog",
-          statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
-        ),
-        limit=1,
-      )
-      if active_catalog_runs:
-        context.log.info("Filer catalog already running, skipping")
-        return
-      context.log.info(
-        f"Intraday pass processed {partition_key}; listing it in the filer catalog"
-      )
-      yield RunRequest(
-        run_key=f"sec-catalog-intraday-{partition_key}-{dagster_run.run_id[:8]}",
-        job_name="sec_catalog",
-        partition_key=partition_key,
-        run_config={"ops": {"sec_filing_catalog": {"config": {"graph_id": "sec"}}}},
-        tags={
-          "pipeline": "sec",
-          "phase": "catalog",
-          "mode": INTRADAY_MODE,
-          "batch_id": batch_id or "",
-        },
-      )
-      return
     else:
-      # Pending rows in other partitions hold the wake only while a process
-      # run is draining them. Left by a failed or abandoned run, nothing would
-      # ever drain them, and waiting on them stalls the nightly chain for good.
-      # Assumes the backfill sensor is stopped: while it runs, a quarter it has
-      # not yet picked up looks stranded here and may wake the master early.
-      # Only another nightly run is worth waiting on: its success comes back
-      # through this branch and wakes the master. An intraday run's success
-      # ends at the catalog whichever quarter it is on, so waiting on one
-      # would wait for a wake that never comes.
-      other_process_runs = [
-        run
-        for run in context.instance.get_runs(
-          filters=RunsFilter(
-            job_name="sec_process",
-            statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
-          ),
-        )
-        if run.run_id != dagster_run.run_id
-        and (run.tags or {}).get("mode") == NIGHTLY_MODE
-      ]
-      if total_pending > 0 and other_process_runs:
-        context.log.info(
-          f"Partition {partition_key} fully processed, but {total_pending} files "
-          f"pending in other partitions — waiting for batch to complete"
-        )
-        return
-      if total_pending > 0:
-        context.log.warning(
-          f"{total_pending} files pending in other partitions with no process "
-          "run in flight; waking the shared master without them (reprocess those "
-          "partitions to pick them up)"
-        )
-      else:
-        context.log.info(
-          "All pending files processed across all partitions, waking shared master"
-        )
-
-      active_wake_runs = context.instance.get_runs(
-        filters=RunsFilter(
-          job_name="shared_master_wake",
-          statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
-        ),
-        limit=1,
-      )
-      if active_wake_runs:
-        context.log.info(
-          f"Master wake already running (run_id={active_wake_runs[0].run_id}), skipping"
-        )
-        return
-
-      yield RunRequest(
-        run_key=f"sec-wake-chain-{batch_id or partition_key}-{dagster_run.run_id[:8]}",
-        job_name="shared_master_wake",
-        tags={
-          "pipeline": "sec",
-          "phase": "master_wake",
-          "mode": NIGHTLY_MODE,
-          "batch_id": batch_id or "",
-          "quarter": partition_key,
-        },
-      )
+      context.log.info(f"{partition_key} fully processed")
+      if mode == NIGHTLY_MODE:
+        yield from _request_graph_build(context, partition_key, batch_id)
+      yield from _request_partition_readers(context, partition_key, mode, batch_id)
       return
   elif mode == INTRADAY_MODE:
     # Most intraday passes find little or nothing. With nothing pending there
@@ -529,7 +512,7 @@ def sec_incremental_pipeline_sensor(context: RunStatusSensorContext):
         session.close()
 
   # A run of the other mode does not stand in for this chain's: its success
-  # would end at the wrong place (an intraday run never wakes the master). The
+  # would end at the wrong place (an intraday run builds no graph). The
   # `quarter` run-queue limit holds this one behind it, and by then it finds
   # the quarter drained.
   active_runs = context.instance.get_runs(
@@ -688,377 +671,48 @@ def sec_current_reports_intraday_schedule(context):
 
 @run_status_sensor(
   run_status=DagsterRunStatus.SUCCESS,
-  monitored_jobs=[shared_master_wake_job],
-  request_job=sec_incremental_stage_job,
+  monitored_jobs=[sec_graph_build_job],
+  request_job=shared_replicas_refresh_job,
   default_status=DefaultSensorStatus.STOPPED,
   minimum_interval_seconds=60,
-  description="Trigger incremental DuckDB staging after the shared master is awake",
+  description="Chain: nightly graph build → replica refresh",
 )
-def sec_wake_to_stage_sensor(context: RunStatusSensorContext):
-  """Trigger incremental DuckDB staging once the shared master is awake+healthy."""
-  if env.STACK_ENVIRONMENT == "dev":
-    context.log.info("Skipping chain sensor in dev environment")
-    return
+def sec_graph_refresh_sensor(context: RunStatusSensorContext):
+  """Have the replicas boot from the graph file the nightly build published.
 
-  dagster_run = context.dagster_run
-  run_tags = dagster_run.tags or {}
-  if run_tags.get("mode") != "incremental":
-    context.log.info("Run is not incremental mode, skipping chain")
-    return
-
-  batch_id = run_tags.get("batch_id")
-  stage_config: dict[str, object] = {"graph_id": "sec"}
-  quarter_tag = run_tags.get("quarter", "")
-  if match := re.fullmatch(r"(\d{4})-Q([1-4])", quarter_tag):
-    stage_config["year"] = int(match.group(1))
-    stage_config["quarter"] = int(match.group(2))
-
-  active_runs = context.instance.get_runs(
-    filters=RunsFilter(
-      job_name="sec_incremental_stage",
-      statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
-    ),
-    limit=1,
-  )
-  if active_runs:
-    context.log.info(
-      f"Incremental stage already running (run_id={active_runs[0].run_id}), skipping"
-    )
-    return
-
-  context.log.info(
-    f"Shared master awake (run_id={dagster_run.run_id}), triggering DuckDB staging"
-  )
-
-  yield RunRequest(
-    run_key=f"sec-stage-chain-{batch_id or dagster_run.run_id[:8]}",
-    run_config={
-      "ops": {
-        "sec_duckdb_incremental_staged": {"config": stage_config},
-      }
-    },
-    tags={
-      "pipeline": "sec",
-      "phase": "incremental_stage",
-      "mode": "incremental",
-      "batch_id": batch_id or "",
-      "quarter": quarter_tag,
-    },
-  )
-
-
-@run_status_sensor(
-  run_status=DagsterRunStatus.SUCCESS,
-  monitored_jobs=[sec_incremental_stage_job],
-  request_job=sec_materialize_job,
-  default_status=DefaultSensorStatus.STOPPED,
-  minimum_interval_seconds=60,
-  description=(
-    "Trigger a full LadybugDB rebuild from DuckDB after incremental staging completes"
-  ),
-)
-def sec_stage_to_materialize_sensor(context: RunStatusSensorContext):
-  """Trigger a full LadybugDB rebuild from DuckDB after incremental staging.
-
-  A nightly rebuild erases drift (partial batch failures, stale mutable Entity
-  attributes), and the sec graph (2024+) is small enough for it.
+  A build launched by hand carries no ``mode`` and refreshes nothing: a trial
+  leaves the published file alone, and one that replaced it is put in service
+  by running shared_replicas_refresh.
   """
   if env.STACK_ENVIRONMENT == "dev":
     context.log.info("Skipping chain sensor in dev environment")
     return
 
   dagster_run = context.dagster_run
-
   run_tags = dagster_run.tags or {}
-  if run_tags.get("mode") != "incremental":
-    context.log.info("Run is not incremental mode, skipping chain")
+  if run_tags.get("mode") != NIGHTLY_MODE:
+    context.log.info("Skipping - not a nightly pipeline run")
     return
 
   active_runs = context.instance.get_runs(
     filters=RunsFilter(
-      job_name="sec_materialize",
+      job_name="shared_replicas_refresh",
       statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
     ),
     limit=1,
   )
   if active_runs:
     context.log.info(
-      f"Materialize job already running (run_id={active_runs[0].run_id}), skipping"
-    )
-    return
-
-  # Incremental mode is manual-only: its keyset export + anti-join runs DuckDB
-  # and LadybugDB hot at once and OOMs the shared master at current corpus
-  # size. Revisit if the full rebuild outgrows the wake window.
-  materialize_mode = "full"
-
-  context.log.info(
-    f"DuckDB staging completed (run_id={dagster_run.run_id}), "
-    f"triggering {materialize_mode} LadybugDB materialization from DuckDB"
-  )
-
-  yield RunRequest(
-    run_key=f"sec-materialize-chain-{dagster_run.run_id[:8]}",
-    run_config={
-      "ops": {
-        "sec_graph_materialized": {
-          "config": {
-            "graph_id": "sec",
-            "materialize_mode": materialize_mode,
-          }
-        },
-      }
-    },
-    tags={
-      "pipeline": "sec",
-      "phase": "materialize",
-      # Chain lineage marker, independent of materialize_mode.
-      "mode": "incremental",
-      "materialize_mode": materialize_mode,
-    },
-  )
-
-
-@run_status_sensor(
-  run_status=DagsterRunStatus.SUCCESS,
-  monitored_jobs=[
-    sec_materialize_job,
-    sec_lbug_s3_publish_job,
-    sec_duckdb_s3_publish_job,
-  ],
-  request_jobs=[
-    sec_lbug_s3_publish_job,
-    sec_duckdb_s3_publish_job,
-    shared_replicas_refresh_job,
-    shared_master_sleep_job,
-  ],
-  default_status=DefaultSensorStatus.STOPPED,
-  minimum_interval_seconds=60,
-  description=("Chain: materialize → lbug S3 → duckdb S3 → replica refresh"),
-)
-def sec_post_materialize_publish_sensor(context: RunStatusSensorContext):
-  """Chain materialize → lbug S3 → duckdb S3 → replica refresh + master sleep.
-
-  Sequential so concurrent uploads don't overload the instance. The lbug copy
-  feeds the replica fleet; the duckdb copy feeds the knowledge-artifacts build.
-  """
-  if env.STACK_ENVIRONMENT == "dev":
-    context.log.info("Skipping publish sensor in dev environment")
-    return
-
-  dagster_run = context.dagster_run
-
-  run_tags = dagster_run.tags or {}
-  if run_tags.get("mode") != "incremental":
-    context.log.info("Skipping - not an incremental pipeline run")
-    return
-
-  if dagster_run.job_name == "sec_materialize":
-    next_job_name = "sec_lbug_s3_publish"
-    next_phase = "lbug_s3_publish"
-    context.log.info("Materialization complete, triggering LadybugDB S3 publish")
-
-  elif dagster_run.job_name == "sec_lbug_s3_publish":
-    next_job_name = "sec_duckdb_s3_publish"
-    next_phase = "duckdb_s3_publish"
-    context.log.info("LadybugDB S3 publish complete, triggering DuckDB S3 publish")
-
-  elif dagster_run.job_name == "sec_duckdb_s3_publish":
-    # Replicas refresh from S3, never the master, so the master can sleep in
-    # parallel with the refresh.
-    context.log.info(
-      "DuckDB S3 publish complete, triggering replica refresh and master sleep"
-    )
-    for job_name, phase in (
-      ("shared_replicas_refresh", "replica_refresh"),
-      ("shared_master_sleep", "master_sleep"),
-    ):
-      active = context.instance.get_runs(
-        filters=RunsFilter(
-          job_name=job_name,
-          statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
-        ),
-        limit=1,
-      )
-      if active:
-        context.log.info(
-          f"{job_name} already running (run_id={active[0].run_id}), skipping"
-        )
-        continue
-      yield RunRequest(
-        run_key=f"sec-{phase}-chain-{dagster_run.run_id[:8]}",
-        job_name=job_name,
-        tags={"pipeline": "sec", "phase": phase, "mode": "incremental"},
-      )
-    return
-
-  else:
-    return
-
-  active_runs = context.instance.get_runs(
-    filters=RunsFilter(
-      job_name=next_job_name,
-      statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
-    ),
-    limit=1,
-  )
-  if active_runs:
-    context.log.info(
-      f"{next_job_name} already running (run_id={active_runs[0].run_id}), skipping"
+      f"Replica refresh already running (run_id={active_runs[0].run_id}), skipping"
     )
     return
 
   yield RunRequest(
-    run_key=f"sec-{next_phase}-chain-{dagster_run.run_id[:8]}",
-    job_name=next_job_name,
+    run_key=f"sec-replica-refresh-chain-{dagster_run.run_id[:8]}",
     tags={
       "pipeline": "sec",
-      "phase": next_phase,
-      "mode": "incremental",
+      "phase": "replica_refresh",
+      "mode": NIGHTLY_MODE,
+      "batch_id": run_tags.get("batch_id", ""),
     },
   )
-
-
-@run_status_sensor(
-  run_status=DagsterRunStatus.FAILURE,
-  monitored_jobs=[
-    shared_master_wake_job,
-    sec_incremental_stage_job,
-    sec_materialize_job,
-    sec_lbug_s3_publish_job,
-    sec_duckdb_s3_publish_job,
-  ],
-  request_job=shared_master_sleep_job,
-  default_status=DefaultSensorStatus.STOPPED,
-  minimum_interval_seconds=60,
-  description="Sleep the shared master if any incremental master-dependent job fails",
-)
-def sec_master_sleep_on_failure_sensor(context: RunStatusSensorContext):
-  """A failed chain step never reaches the terminal sleep, so sleep here."""
-  if env.STACK_ENVIRONMENT == "dev":
-    context.log.info("Skipping failure sleep sensor in dev environment")
-    return
-
-  dagster_run = context.dagster_run
-  run_tags = dagster_run.tags or {}
-  if run_tags.get("mode") != "incremental":
-    context.log.info("Run is not incremental mode, skipping sleep")
-    return
-
-  active_runs = context.instance.get_runs(
-    filters=RunsFilter(
-      job_name="shared_master_sleep",
-      statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
-    ),
-    limit=1,
-  )
-  if active_runs:
-    context.log.info(
-      f"Master sleep already running (run_id={active_runs[0].run_id}), skipping"
-    )
-    return
-
-  context.log.warning(
-    f"Incremental job {dagster_run.job_name} failed (run_id={dagster_run.run_id}), "
-    "sleeping shared master to avoid stranding it awake"
-  )
-
-  yield RunRequest(
-    run_key=f"sec-master-sleep-failure-{dagster_run.run_id[:8]}",
-    tags={
-      "pipeline": "sec",
-      "phase": "master_sleep",
-      "mode": "incremental",
-    },
-  )
-
-
-@run_status_sensor(
-  run_status=DagsterRunStatus.SUCCESS,
-  monitored_jobs=[
-    sec_incremental_stage_job,
-    sec_stage_job,
-  ],
-  request_jobs=[
-    sec_narratives_index_job,
-    sec_ixbrl_index_job,
-    sec_filing_catalog_job,
-  ],
-  default_status=DefaultSensorStatus.STOPPED,
-  minimum_interval_seconds=60,
-  description="Chain: stage → text search indexing (narratives + iXBRL disclosures) + filer catalog",
-)
-def sec_post_stage_index_sensor(context: RunStatusSensorContext):
-  """After staging, run the two text indexes and the filer catalog in parallel.
-
-  Runs alongside the materialize branch; the index jobs are idempotent
-  (OpenSearch upserts by document_id).
-  """
-  if env.STACK_ENVIRONMENT == "dev":
-    context.log.info("Skipping text index sensor in dev environment")
-    return
-
-  dagster_run = context.dagster_run
-
-  run_tags = dagster_run.tags or {}
-  if run_tags.get("mode") != "incremental":
-    context.log.info("Skipping - not an incremental pipeline run")
-    return
-
-  graph_id = run_tags.get("graph_id", "sec")
-
-  # The quarter the download ran for, carried down the chain; the Eastern
-  # filing calendar only when a run was started by hand without one.
-  partition_key = run_tags.get("dagster/partition") or run_tags.get("quarter")
-  if not partition_key:
-    from robosystems.adapters.sec import get_current_quarter
-
-    year, quarter = get_current_quarter()
-    partition_key = f"{year}-Q{quarter}"
-
-  context.log.info(f"Will index partition {partition_key}")
-
-  index_jobs = {
-    "sec_narratives_index": "sec_narratives_indexed",
-    "sec_ixbrl_index": "sec_ixbrl_disclosures_indexed",
-    # Not an index, but the same shape: post-stage, per partition, one op config.
-    "sec_catalog": "sec_filing_catalog",
-  }
-
-  for job_name, asset_name in index_jobs.items():
-    active_runs = context.instance.get_runs(
-      filters=RunsFilter(
-        job_name=job_name,
-        statuses=[DagsterRunStatus.STARTED, DagsterRunStatus.QUEUED],
-      ),
-      limit=1,
-    )
-    if active_runs:
-      context.log.info(
-        f"{job_name} already running (run_id={active_runs[0].run_id}), skipping"
-      )
-      continue
-    context.log.info(
-      f"Staging complete (run_id={dagster_run.run_id}), triggering {job_name} "
-      f"for {partition_key}"
-    )
-
-    yield RunRequest(
-      run_key=f"sec-{job_name}-chain-{partition_key}-{dagster_run.run_id[:8]}",
-      job_name=job_name,
-      run_config={
-        "ops": {
-          asset_name: {
-            "config": {
-              "graph_id": graph_id,
-            }
-          }
-        }
-      },
-      partition_key=partition_key,
-      tags={
-        "pipeline": "sec",
-        "phase": "text_index",
-        "mode": "incremental",
-      },
-    )

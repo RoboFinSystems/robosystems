@@ -83,18 +83,8 @@ run_coordinator:
         limit: 1
         value:
           applyLimitPerUniqueValue: true
-      # One run per staging database. sec_staging_build fetches the published
-      # staging file, stages into it and writes it back whole, so two builds at
-      # once would lose one run's rows without an error; sec_staging_restore
-      # carries the same tag, so the instance never takes a file mid-publish.
-      # The instance's own stage, materialize and staging export jobs for sec
-      # carry it too: a restore switches the file they read and write.
-      - key: "staging_db"
-        limit: 1
-        value:
-          applyLimitPerUniqueValue: true
-      # One graph build at a time: it writes one file, the one the replicas
-      # boot from, or a trial of it.
+      # One graph build at a time, whichever graph it is of: a build writes the
+      # published staging file, then the graph file the replicas boot from.
       - key: "graph_build"
         limit: 1
         value:

@@ -34,7 +34,7 @@ class TestDefinitionsLoad:
       "backup_graph_job",
       "sec_download",
       "sec_process",
-      "sec_materialize",
+      "sec_graph_build",
     ]
     for expected in expected_jobs:
       assert expected in job_names, f"Missing job: {expected}"

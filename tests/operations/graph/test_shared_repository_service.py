@@ -13,6 +13,7 @@ import pytest
 from robosystems.operations.graph.shared_repository_service import (
   SharedRepositoryService,
   ensure_shared_repository_exists,
+  register_shared_repository,
 )
 
 
@@ -48,44 +49,31 @@ class TestSharedRepositoryService:
     client.close = AsyncMock()
     return client
 
-  @pytest.fixture
-  def mock_db_session(self):
-    """Create a mock database session."""
-    session = MagicMock()
-    session.commit = MagicMock()
-    session.close = MagicMock()
-    return session
-
   @pytest.mark.asyncio
-  async def test_create_shared_repository_sec(
-    self, service, mock_lbug_client, mock_db_session
-  ):
+  async def test_create_shared_repository_sec(self, service, mock_lbug_client):
     """Test successful creation of SEC shared repository."""
     with patch(
       "robosystems.graph_api.client.factory.GraphClientFactory.create_client"
     ) as mock_factory:
       mock_factory.return_value = mock_lbug_client
 
-      with patch("robosystems.database.get_db_session") as mock_db:
-        mock_db.return_value = iter([mock_db_session])
+      with patch(
+        "robosystems.operations.graph.shared_repository_service"
+        ".register_shared_repository"
+      ) as mock_register:
+        result = await service.create_shared_repository("sec", "user123")
 
-        with patch("robosystems.models.core.graph.Graph") as mock_graph_cls:
-          mock_graph = MagicMock()
-          mock_graph.graph_id = "sec"
-          mock_graph_cls.find_or_create_repository.return_value = mock_graph
+        assert result["repository_name"] == "sec"
+        assert result["graph_id"] == "sec"
+        assert result["status"] == "created"
+        assert result["created_by"] == "user123"
+        assert "created_at" in result
+        assert "database_info" in result
+        assert result["manifest_id"] == "sec"
 
-          result = await service.create_shared_repository("sec", "user123")
-
-          assert result["repository_name"] == "sec"
-          assert result["graph_id"] == "sec"
-          assert result["status"] == "created"
-          assert result["created_by"] == "user123"
-          assert "created_at" in result
-          assert "database_info" in result
-          assert result["manifest_id"] == "sec"
-
-          mock_factory.assert_called_once_with(graph_id="sec", operation_type="write")
-          mock_lbug_client.close.assert_called_once()
+        mock_register.assert_called_once_with("sec")
+        mock_factory.assert_called_once_with(graph_id="sec", operation_type="write")
+        mock_lbug_client.close.assert_called_once()
 
   @pytest.mark.asyncio
   async def test_create_shared_repository_invalid_name(self, service):
@@ -198,3 +186,41 @@ class TestEnsureSharedRepositoryExists:
 
         assert result["status"] == "created"
         mock_create.assert_called_once()
+
+
+class TestRegisterSharedRepository:
+  """The platform database's record of a repository, written with no graph
+  instance to talk to."""
+
+  @pytest.fixture
+  def register(self, test_db):
+    def run(name="sec"):
+      with patch(
+        "robosystems.database.get_db_session", side_effect=lambda: iter([test_db])
+      ):
+        register_shared_repository(name)
+
+    return run
+
+  @pytest.mark.integration
+  def test_the_record_is_made_once_and_its_schema_follows_the_code(
+    self, register, test_db
+  ):
+    from robosystems.models.core import Graph, GraphSchema
+
+    register()
+    schema = GraphSchema.get_active_schema("sec", test_db)
+    current = schema.schema_ddl
+    assert "CREATE NODE TABLE" in current
+    schema.schema_ddl = "an older schema"
+    test_db.commit()
+
+    register()
+
+    assert GraphSchema.get_active_schema("sec", test_db).schema_ddl == current
+    assert test_db.query(Graph).filter(Graph.graph_id == "sec").count() == 1
+    assert test_db.query(GraphSchema).filter_by(graph_id="sec").count() == 1
+
+  def test_an_unregistered_name_is_refused(self):
+    with pytest.raises(ValueError, match="Invalid repository name"):
+      register_shared_repository("invalid_repo")
