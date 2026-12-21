@@ -153,6 +153,7 @@ class _Staging:
       "Element",
       "Entity",
       "Fact",
+      "FactSet",
       "Label",
       "Period",
       "Report",
@@ -252,6 +253,11 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
       "sstruct",
       f"""SELECT f.rep, x.struct, x.definition, f.fs
           FROM (SELECT s.rep, i.dst AS fs FROM {many("REPORT_HAS_FACT_SET", "rep", "rep")}) f
+          -- A set a report was filed with, never one derived from it: a
+          -- standardized statement hangs off the same report, on a structure
+          -- of the same type, and read here it would be standardized again.
+          JOIN {node("FactSet", "factset_type", "factset_type NOT IN ('standardized', 'corrected')")} k
+            ON k.off = f.fs
           JOIN (SELECT s.off AS struct, s.definition, i.dst AS fs
                 FROM {many("STRUCTURE_HAS_FACT_SET", node("Structure", "definition, type", "type = 'Statement'"), "off")}) x
             USING (fs)""",

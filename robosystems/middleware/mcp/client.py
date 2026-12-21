@@ -639,6 +639,8 @@ class GraphMCPClient:
       "DIMENSION_HAS_MEMBER_ELEMENT": ("Dimension", "Element"),
       "FACT_SET_CONTAINS_FACT": ("FactSet", "Fact"),
       "REPORT_HAS_FACT_SET": ("Report", "FactSet"),
+      "ENTITY_HAS_FACT_SET": ("Entity", "FactSet"),
+      "FACT_DERIVED_FROM_FACT": ("Fact", "Fact"),
       "REPORT_USES_TAXONOMY": ("Report", "Taxonomy"),
       "STRUCTURE_HAS_ASSOCIATION": ("Structure", "Association"),
       "ASSOCIATION_HAS_FROM_ELEMENT": ("Association", "Element"),

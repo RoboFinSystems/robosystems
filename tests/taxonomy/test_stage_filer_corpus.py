@@ -13,6 +13,7 @@ pytestmark = pytest.mark.unit
 
 ACCESSION = "0000000000-25-000001"
 SHEET = "0000002 - Statement - Consolidated Balance Sheets"
+STYLE_SHEET = "BSC-CORP - Statement - Balance sheet"
 
 
 def _tables() -> GraphTables:
@@ -65,8 +66,16 @@ def _tables() -> GraphTables:
     {
       "Entity": [{"identifier": "ent", "cik": "0000000001", "ticker": "FCTN"}],
       "Report": [report("rep", ACCESSION, "10-Q"), report("other", "0-25-2", "8-K")],
-      "Structure": [{"identifier": "st", "definition": SHEET, "type": "Statement"}],
-      "FactSet": [{"identifier": "fs"}],
+      "Structure": [
+        {"identifier": "st", "definition": SHEET, "type": "Statement"},
+        # A style's statement, as the standardization writes one.
+        {"identifier": "st-style", "definition": STYLE_SHEET, "type": "Statement"},
+      ],
+      "FactSet": [
+        {"identifier": "fs", "factset_type": "report"},
+        # The same report's standardized statement: derived, never filed.
+        {"identifier": "fs-derived", "factset_type": "standardized"},
+      ],
       "Element": [
         element("x:Abstract", abstract=True),
         element("us-gaap:Cash"),
@@ -104,8 +113,8 @@ def _tables() -> GraphTables:
   tables.relationships.update(
     {
       "ENTITY_HAS_REPORT": edges(("ent", "rep"), ("ent", "other")),
-      "REPORT_HAS_FACT_SET": edges(("rep", "fs")),
-      "STRUCTURE_HAS_FACT_SET": edges(("st", "fs")),
+      "REPORT_HAS_FACT_SET": edges(("rep", "fs"), ("rep", "fs-derived")),
+      "STRUCTURE_HAS_FACT_SET": edges(("st", "fs"), ("st-style", "fs-derived")),
       "STRUCTURE_HAS_ASSOCIATION": edges(("st", "a1"), ("st", "a2"), ("st", "a3")),
       "ASSOCIATION_HAS_FROM_ELEMENT": edges(
         ("a1", "el-x:Abstract"), ("a2", "el-x:Abstract"), ("a3", "el-us-gaap:Assets")
@@ -184,6 +193,18 @@ def test_both_layouts_stage_the_same_rows(layouts, tmp_path):
   ]
   assert [row[0] for row in from_export["facts"]] == ["f-assets", "f-cash", "f-m"]
   assert from_export["fdims"] == [("f-m", "x:SiteAxis", "x:North")]
+
+
+def test_a_standardized_statement_is_not_read_back_as_a_filed_one(layouts, tmp_path):
+  # The report carries its standardized statement too, on a style's structure
+  # of the same type; only the statement it was filed with is staged.
+  export, processed = layouts
+  for layout, name in ((export, "a"), (processed, "b")):
+    path = tmp_path / f"{name}.duckdb"
+    _staged(layout, path)
+    with duckdb.connect(str(path), read_only=True) as con:
+      found = con.execute("SELECT DISTINCT definition FROM sstruct").fetchall()
+    assert found == [(SHEET,)]
 
 
 def test_part_files_that_repeat_rows_are_read_once(layouts, tmp_path):

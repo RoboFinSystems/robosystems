@@ -4108,8 +4108,8 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.48.0,<1.0" },
     { name = "uvloop", marker = "sys_platform != 'win32'", specifier = ">=0.21.0,<1.0" },
     { name = "webauthn", specifier = ">=2.7.0,<3.0" },
-    { name = "xbrlkit", extras = ["pdf"], marker = "extra == 'dev'", specifier = ">=0.30.0,<0.31.0" },
-    { name = "xbrlkit", extras = ["xlsx"], specifier = ">=0.30.0,<0.31.0" },
+    { name = "xbrlkit", extras = ["pdf"], marker = "extra == 'dev'", specifier = ">=0.31.0,<0.32.0" },
+    { name = "xbrlkit", extras = ["xlsx"], specifier = ">=0.31.0,<0.32.0" },
     { name = "zstandard", specifier = ">=0.23,<1" },
 ]
 provides-extras = ["dev"]
@@ -4984,7 +4984,7 @@ wheels = [
 
 [[package]]
 name = "xbrlkit"
-version = "0.30.0"
+version = "0.31.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "arelle-release" },
@@ -4996,9 +4996,9 @@ dependencies = [
     { name = "regex" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/77/cd/e42b01776dfdf297a9912cc8c22f0ecfa1f117f3ac96638c8a94d6d2c598/xbrlkit-0.30.0.tar.gz", hash = "sha256:c01f91c71661791f667d5ee1626688dd9647fd6d306a0e2dad6721bd71f22f26", size = 2318841, upload-time = "2026-12-09T19:55:54.913Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e3/cf/37db742aeaba00c4cae26b404f6657ce016c348569ac7ca26e6e54c0a3c8/xbrlkit-0.31.0.tar.gz", hash = "sha256:980eba7d6ee0414d1212013faebc670ed6b04e966b6cb2a5d1abc584432ea779", size = 2330430, upload-time = "2026-12-21T03:38:59.471Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fc/e3/0a759ab71c98785973dfbff100ad5e83f8d56ae951f6525c0cf7ba89ab77/xbrlkit-0.30.0-py3-none-any.whl", hash = "sha256:287799329ff7f79c79d70876c581be329405bda0e103d8448e1e907a5b68d19a", size = 2200058, upload-time = "2026-12-09T19:55:53.169Z" },
+    { url = "https://files.pythonhosted.org/packages/43/7d/6f976ee6de894a61df54f63d14ff652352c71a0bc1dc1d47661acdb1b9ae/xbrlkit-0.31.0-py3-none-any.whl", hash = "sha256:80e9af10bd7c77b884b044d22eaf0dde060e25ed2a9cc3592a1ed8d1d88f570e", size = 2204393, upload-time = "2026-12-21T03:38:57.407Z" },
 ]
 
 [package.optional-dependencies]

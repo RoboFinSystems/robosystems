@@ -71,7 +71,9 @@ def shape_of(lines: Iterable[ReportLine]) -> str:
       if marker.endswith("*"):
         held = [v for name, v in value.items() if name.startswith(marker[:-1])]
         assets = value.get("Assets")
-        if held and (not assets or sum(held) >= _MOST * assets):
+        # The largest, not the sum: a face that states the trust account and
+        # the part of it that is current states the same assets twice.
+        if held and (not assets or max(held) >= _MOST * assets):
           return shape
       elif marker in value:
         return shape

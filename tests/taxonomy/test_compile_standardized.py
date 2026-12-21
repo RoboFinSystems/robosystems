@@ -95,3 +95,28 @@ def test_a_row_carries_the_period_it_was_read_for(tmp_path):
   # A row written without a period (a balance sheet's start) is null there.
   kinds = described(write(tmp_path, "values", []))
   assert (kinds["period_start"], kinds["months"]) == ("DATE", "INTEGER")
+
+
+@pytest.mark.parametrize("fixes", ["no-such-folder", "empty"])
+def test_a_fixes_folder_that_holds_no_fix_stops_the_compile(
+  tmp_path, monkeypatch, fixes
+):
+  # Before the corpus is opened: a run that applied no fixes used to look
+  # like any other.
+  from robosystems.taxonomy.scripts import compile_standardized
+
+  (tmp_path / "empty").mkdir()
+  monkeypatch.setattr(
+    "sys.argv",
+    [
+      "compile_standardized",
+      str(tmp_path / "no-corpus.duckdb"),
+      str(tmp_path / "out"),
+      "--fixes",
+      str(tmp_path / fixes),
+    ],
+  )
+
+  with pytest.raises(SystemExit) as stopped:
+    compile_standardized.main()
+  assert stopped.value.code == 2

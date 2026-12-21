@@ -161,7 +161,7 @@ def main() -> None:
   )
   # A row is a total or a balance on one statement and may be neither on
   # another (net income, on the cash flow statement), so both are kept by
-  # statement.
+  # statement, and by style (below).
   totals: set[tuple[str, str, str]] = set()
   kept_balances: dict[tuple[str, str], set[str]] = defaultdict(set)
   filed: dict[str, date] = {}

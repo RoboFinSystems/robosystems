@@ -190,8 +190,15 @@ def _values(
     if getattr(fact, "id", None) is not None:
       # Of two facts that state the same figure, the more precise one.
       at = (fact.concept_qname, span, float(fact.numeric_value))
-      if at not in plain_ids or _precision(fact) > plain_ids[at][0]:
-        plain_ids[at] = (_precision(fact), str(fact.id))
+      ours = (_precision(fact), str(fact.id))
+      # As ``_better`` chooses: the more precise, then the identifier that
+      # sorts first, whatever order the facts arrive in.
+      if (
+        at not in plain_ids
+        or ours[0] > plain_ids[at][0]
+        or (ours[0] == plain_ids[at][0] and ours[1] < plain_ids[at][1])
+      ):
+        plain_ids[at] = ours
     held = found[fact.concept_qname].get(span)
     if held is None or _better(fact, held):
       found[fact.concept_qname][span] = fact
