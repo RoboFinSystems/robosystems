@@ -28,6 +28,8 @@ Pure: values in, values out. Reading the compiled tables is the caller's
 
 from __future__ import annotations
 
+import dataclasses
+from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -36,9 +38,14 @@ STATED = "stated"
 DIFFERENCE = "difference"
 
 # A quarter is thirteen weeks, give or take a week for a 52/53-week year or a
-# month-end that moves.
-_SHORTEST, _LONGEST = 80, 100
+# month-end that moves; twelve weeks, or sixteen and seventeen, for a filer
+# whose year is three quarters of twelve weeks and one of the rest.
+_SHORTEST, _LONGEST = 80, 120
 _YEAR = (350, 380)
+# How far apart two spans may open and still be one quarter: a filer whose
+# periods end on a weekday states a quarter from the day after the last one
+# ended, and that day is not always the day after its year to date ended.
+_SAME_OPENING = 7
 
 
 @dataclass(frozen=True)
@@ -82,6 +89,13 @@ class QuarterValue:
   # starts the same day and ends the day before the quarter), none for a
   # balance sheet. With ``end`` it names the filing's statement read.
   from_start: date | None = None
+  # A flow row in a year with all four quarters and the year itself stated:
+  # the four quarters added up, less the year's figure. Not nothing where the
+  # quarters a filer stated and the longer spans it stated later are not on
+  # one basis (a line recast, operations since discontinued): the quarters
+  # derived as differences then carry what the stated ones do not. None
+  # where the year or a quarter is missing.
+  year_gap: float | None = None
 
 
 def _days(start: date, end: date) -> int:
@@ -129,9 +143,17 @@ def quarters(flows: Iterable[Span]) -> list[QuarterValue]:
   for span in sorted(flows, key=_order):
     if span.start is not None:
       by_span[(span.start, span.end)] = span
+  # Of two quarter-long spans that end the same day the shorter is the
+  # quarter: the longer runs from the day a new filer began.
+  stated = {
+    (start, end)
+    for start, end in by_span
+    if is_quarter(start, end)
+    and not any(ends == end and opened > start for opened, ends in by_span)
+  }
   out: list[QuarterValue] = []
   for (start, end), span in sorted(by_span.items()):
-    if not is_quarter(start, end):
+    if (start, end) not in stated:
       continue
     position = _position(start, end, by_span)
     out.extend(
@@ -141,7 +163,7 @@ def quarters(flows: Iterable[Span]) -> list[QuarterValue]:
       for row, value in span.rows.items()
       if value is not None
     )
-  done = {(start, end) for start, end in by_span if is_quarter(start, end)}
+  done = set(stated)
   for (start, end), whole in sorted(by_span.items()):
     if is_quarter(start, end):
       continue
@@ -150,7 +172,10 @@ def quarters(flows: Iterable[Span]) -> list[QuarterValue]:
       if other_start != start or other_end >= end:
         continue
       opens = other_end + timedelta(days=1)
-      if not is_quarter(opens, end) or (opens, end) in done:
+      if not is_quarter(opens, end) or any(
+        ends == end and abs((opened - opens).days) <= _SAME_OPENING
+        for opened, ends in done
+      ):
         continue
       done.add((opens, end))
       position = _position(opens, end, by_span)
@@ -183,7 +208,42 @@ def quarters(flows: Iterable[Span]) -> list[QuarterValue]:
             start,
           )
         )
-  return out
+  return _with_year_gaps(out, by_span)
+
+
+def _with_year_gaps(
+  found: list[QuarterValue], by_span: Mapping[tuple[date, date], Span]
+) -> list[QuarterValue]:
+  """Each flow value, with what its year's four quarters come to less the
+  year the filer states, where all five are there."""
+  years = {
+    start: span for (start, end), span in by_span.items() if _is_year(start, end)
+  }
+  # (year start, row) -> the values of its quarters, by place in the year
+  in_year: dict[tuple[date, str], dict[int, QuarterValue]] = defaultdict(dict)
+  for value in found:
+    if value.year_start is None or value.quarter is None or value.inferred:
+      continue
+    in_year[(value.year_start, value.row)][value.quarter] = value
+  gaps: dict[tuple[date, str], float] = {}
+  for (year_start, row), placed in in_year.items():
+    year = years.get(year_start)
+    stated = year.rows.get(row) if year is not None else None
+    if stated is None or year is None or row in year.balances or len(placed) != 4:
+      continue
+    if max(value.end for value in placed.values()) != year.end:
+      continue
+    gaps[(year_start, row)] = sum(value.value for value in placed.values()) - stated
+  return [
+    dataclasses.replace(value, year_gap=gaps[(value.year_start, value.row)])
+    if value.year_start is not None and (value.year_start, value.row) in gaps
+    else value
+    for value in found
+  ]
+
+
+def _is_year(start: date, end: date) -> bool:
+  return _YEAR[0] <= _days(start, end) <= _YEAR[1]
 
 
 def balances(

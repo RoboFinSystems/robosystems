@@ -47,7 +47,7 @@ from robosystems.operations.standardization.standardized import (
   STANDARDIZED,
 )
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 _TEXT = pa.string()
 QUARTERS = pa.schema(
   [
@@ -69,6 +69,7 @@ QUARTERS = pa.schema(
     ("less_filing", _TEXT),
     ("quarter_inferred", pa.bool_()),
     ("from_start", pa.date32()),
+    ("year_gap", pa.float64()),
   ]
 )
 
@@ -102,11 +103,16 @@ def derive(
   out = {STANDARDIZED: both(standardized)}
   if corrected:
     changed = {filing for filing, _, _ in corrected}
-    out[CORRECTED] = [
-      value
-      for value in both({**standardized, **corrected})
+    found = both({**standardized, **corrected})
+    # A quarter is corrected whole where either of its spans is: the cash it
+    # ends on comes from the longer span alone, and belongs with the flows
+    # even where only the shorter span was corrected.
+    touched = {
+      (value.start, value.end)
+      for value in found
       if value.filing in changed or value.less in changed
-    ]
+    }
+    out[CORRECTED] = [value for value in found if (value.start, value.end) in touched]
   return out
 
 
@@ -156,8 +162,8 @@ def main() -> None:
   # A row is a total or a balance on one statement and may be neither on
   # another (net income, on the cash flow statement), so both are kept by
   # statement.
-  totals: set[tuple[str, str]] = set()
-  kept_balances: dict[str, set[str]] = defaultdict(set)
+  totals: set[tuple[str, str, str]] = set()
+  kept_balances: dict[tuple[str, str], set[str]] = defaultdict(set)
   filed: dict[str, date] = {}
   styles: dict[str, set[str]] = defaultdict(set)
   left_out: set[tuple[str, str, str]] = set()
@@ -180,10 +186,12 @@ def main() -> None:
       styles[cik].add(style)
       if day is not None:
         filed[filing] = day
+      # By style too: a row can be a total in one style and a plain row in
+      # another, and a balance in one must not stop another's differences.
       if balance:
-        kept_balances[statement].add(row)
+        kept_balances[(style, statement)].add(row)
       if total:
-        totals.add((statement, row))
+        totals.add((style, statement, row))
       spans = read[(cik, style)][statement][reading]
       # A flow statement read with no span has no period to place: left out,
       # and counted, where a null start would pass for a balance sheet's.
@@ -208,7 +216,7 @@ def main() -> None:
         by_reading[STANDARDIZED],
         by_reading[CORRECTED],
         placed,
-        frozenset(kept_balances[statement]),
+        frozenset(kept_balances[(style, statement)]),
         filed,
       )
       if statement != "balance":
@@ -231,7 +239,7 @@ def main() -> None:
               "statement": statement,
               "reading": reading,
               "row": value.row,
-              "is_total": (statement, value.row) in totals,
+              "is_total": (style, statement, value.row) in totals,
               "year_start": value.year_start,
               "quarter": value.quarter,
               "period_start": value.start,
@@ -243,6 +251,7 @@ def main() -> None:
               "less_filing": value.less,
               "quarter_inferred": value.inferred,
               "from_start": value.from_start,
+              "year_gap": value.year_gap,
             }
           )
   print(f"wrote {write(args.out / 'quarters.parquet', rows)}: {len(rows):,} rows")
