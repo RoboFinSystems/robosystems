@@ -716,9 +716,11 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
            CASE WHEN q.how = 'difference' THEN NULL ELSE s.check_status END,
            q.fiscal_year, q.fiscal_period
     FROM series_facts q
-    -- One row a fact: a fact taken as stated has the one source, at 1.
-    LEFT JOIN series_sources s ON s.fact_id = q.fact_id AND s.weight = 1.0
-      AND q.how <> 'difference'
+    -- One row a fact: each has one source at 1, the fact it is or the longer
+    -- of the two spans it is the difference of. Joined on the identifier
+    -- alone: a condition on this side of the join would cost the hash join.
+    LEFT JOIN (SELECT fact_id, basis, check_status FROM series_sources
+               WHERE weight = 1.0) s USING (fact_id)
     """
   )
 
