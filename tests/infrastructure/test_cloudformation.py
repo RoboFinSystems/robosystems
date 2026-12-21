@@ -358,6 +358,15 @@ _GRAPH_API_CLIENT_STACKS = {
 }
 
 
+@pytest.mark.unit
+class TestDeploymentBucketIsForDeploys:
+  """Background jobs have no use for the bucket the deploys read from."""
+
+  @pytest.mark.parametrize("stem", ["worker", "dagster"])
+  def test_job_templates_do_not_name_the_bucket(self, stem):
+    assert "DeploymentBucket" not in (CFN_DIR / f"{stem}.yaml").read_text()
+
+
 class TestGraphApiClientSecurityGroup:
   """A caller that stops carrying the client group loses the Graph API once
   the writers admit the port from that group alone."""

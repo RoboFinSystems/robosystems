@@ -210,9 +210,6 @@ Parameters:
   SharedProcessedBucketArn:
     Type: String
     Description: ARN of shared processed data bucket (from S3 stack output)
-  DeploymentBucketArn:
-    Type: String
-    Description: ARN of deployment bucket (from S3 stack output)
   UserDataBucketArn:
     Type: String
     Description: ARN of user data bucket (from S3 stack output)
@@ -447,7 +444,7 @@ Resources:
                   StringEquals:
                     "kms:ViaService":
                       - !Sub "secretsmanager.${AWS::Region}.amazonaws.com"
-              # S3 for shared data pipelines and deployments
+              # S3 for shared data pipelines
               - Effect: Allow
                 Action:
                   - s3:GetObject
@@ -460,8 +457,6 @@ Resources:
                   - !Sub "${SharedRawBucketArn}/*"
                   - !Ref SharedProcessedBucketArn
                   - !Sub "${SharedProcessedBucketArn}/*"
-                  - !Ref DeploymentBucketArn
-                  - !Sub "${DeploymentBucketArn}/*"
                   - !Ref UserDataBucketArn
                   - !Sub "${UserDataBucketArn}/*"
                   - !Ref PublicDataBucketArn
@@ -755,8 +750,6 @@ Resources:
               Value: !Select [5, !Split [":", !Ref UserDataBucketArn]]
             - Name: PUBLIC_DATA_BUCKET
               Value: !Select [5, !Split [":", !Ref PublicDataBucketArn]]
-            - Name: DEPLOYMENT_BUCKET
-              Value: !Select [5, !Split [":", !Ref DeploymentBucketArn]]
             - Name: LOGS_BUCKET
               Value: !Select [5, !Split [":", !Ref LogsBucketArn]]
             - Name: DAGSTER_COMPUTE_LOGS_BUCKET
@@ -870,8 +863,6 @@ Resources:
               Value: !Select [5, !Split [":", !Ref UserDataBucketArn]]
             - Name: PUBLIC_DATA_BUCKET
               Value: !Select [5, !Split [":", !Ref PublicDataBucketArn]]
-            - Name: DEPLOYMENT_BUCKET
-              Value: !Select [5, !Split [":", !Ref DeploymentBucketArn]]
             - Name: LOGS_BUCKET
               Value: !Select [5, !Split [":", !Ref LogsBucketArn]]
             - Name: DAGSTER_COMPUTE_LOGS_BUCKET
@@ -984,8 +975,6 @@ Resources:
               Value: !Select [5, !Split [":", !Ref UserDataBucketArn]]
             - Name: PUBLIC_DATA_BUCKET
               Value: !Select [5, !Split [":", !Ref PublicDataBucketArn]]
-            - Name: DEPLOYMENT_BUCKET
-              Value: !Select [5, !Split [":", !Ref DeploymentBucketArn]]
             - Name: LOGS_BUCKET
               Value: !Select [5, !Split [":", !Ref LogsBucketArn]]
             - Name: DAGSTER_COMPUTE_LOGS_BUCKET
@@ -1105,8 +1094,6 @@ Resources:
               Value: !Select [5, !Split [":", !Ref UserDataBucketArn]]
             - Name: PUBLIC_DATA_BUCKET
               Value: !Select [5, !Split [":", !Ref PublicDataBucketArn]]
-            - Name: DEPLOYMENT_BUCKET
-              Value: !Select [5, !Split [":", !Ref DeploymentBucketArn]]
             - Name: LOGS_BUCKET
               Value: !Select [5, !Split [":", !Ref LogsBucketArn]]
             - Name: DAGSTER_COMPUTE_LOGS_BUCKET

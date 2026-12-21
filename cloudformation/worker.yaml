@@ -121,9 +121,6 @@ Parameters:
   UserDataBucketArn:
     Type: String
     Description: ARN of user data bucket (from S3 stack output)
-  DeploymentBucketArn:
-    Type: String
-    Description: ARN of deployment bucket (from S3 stack output)
   LogsBucketArn:
     Type: String
     Description: ARN of logs bucket (from S3 stack output)
@@ -262,8 +259,6 @@ Resources:
                   - !Sub "${SharedProcessedBucketArn}/*"
                   - !Ref UserDataBucketArn
                   - !Sub "${UserDataBucketArn}/*"
-                  - !Ref DeploymentBucketArn
-                  - !Sub "${DeploymentBucketArn}/*"
                   - !Ref LogsBucketArn
                   - !Sub "${LogsBucketArn}/*"
               # Read-only: the published filing artifacts the information-block
