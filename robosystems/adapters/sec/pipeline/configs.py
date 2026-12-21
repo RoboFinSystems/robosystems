@@ -127,6 +127,32 @@ class SECIncrementalStageConfig(Config):
   quarter: int | None = Field(default=None, ge=1, le=4)  # None = current quarter
 
 
+class SECStagingBuildConfig(Config):
+  """Build the staging database on the orchestrator, off the graph instance.
+
+  ``incremental`` fetches the published file and adds one quarter's net-new
+  rows (``year``/``quarter``, None = current). ``full`` rebuilds it from every
+  processed quarter in ``start_year``..``end_year``, or the one ``year``.
+  ``duckdb_memory_limit`` (such as ``48GB``) should sit well under the run
+  task's memory; None leaves ``DUCKDB_MEMORY_LIMIT`` in force.
+  """
+
+  graph_id: str = "sec"
+  mode: Literal["incremental", "full"] = "incremental"
+  year: int | None = None
+  quarter: int | None = Field(default=None, ge=1, le=4)
+  start_year: int | None = SEC_PRIMARY_START_YEAR
+  end_year: int | None = None
+  duckdb_memory_limit: str | None = None
+
+
+class SECStagingRestoreConfig(Config):
+  """Put the published staging database on the graph instance."""
+
+  graph_id: str = "sec"
+  timeout_seconds: int = 3600
+
+
 class SECMaterializeConfig(Config):
   """DuckDB staging to LadybugDB materialization.
 

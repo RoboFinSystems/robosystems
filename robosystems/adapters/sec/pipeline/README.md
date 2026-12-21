@@ -101,6 +101,23 @@ uv run dagster asset materialize -m robosystems.dagster --select sec_duckdb_stag
 uv run dagster asset materialize -m robosystems.dagster --select sec_duckdb_incremental_staged
 ```
 
+#### Off the instance — `sec_staging_built` / `sec_staging_restored`
+
+The same staging, done in the run's own task instead of on the shared master,
+so the master need not be awake for it. `sec_staging_built` fetches the
+published staging file from S3, stages into it in its own process
+(`incremental`, the default, or `full`), and publishes it back; an error or a
+partial result publishes nothing. `sec_staging_restored` then has the master
+replace its staging file with the published one (the Graph API's staging
+restore). In development the orchestrator and the Graph API share the staging
+folder, so the file is built in place and neither S3 nor the restore is used.
+
+Neither is on the nightly path yet: no sensor requests them.
+
+```bash
+uv run dagster asset materialize -m robosystems.dagster --select sec_staging_built
+```
+
 ### 4. Materialize — `sec_graph_materialized`
 
 Full LadybugDB rebuild from DuckDB staging.
@@ -339,11 +356,13 @@ when you want the automated chain; nothing runs on its own after a fresh deploy.
 
 ## Jobs
 
-Twenty-one jobs are exported. The nightly path uses `sec_download_job`,
+Twenty-three jobs are exported. The nightly path uses `sec_download_job`,
 `sec_process_job`, `sec_incremental_stage_job`, `sec_materialize_job`,
 `sec_lbug_s3_publish_job`, `sec_duckdb_s3_publish_job`, the two index jobs,
 `sec_filing_catalog_job` and `sec_current_reports_job`;
-`sec_filing_documents_job` is a backfill run by hand.
+`sec_filing_documents_job` is a backfill run by hand, and
+`sec_staging_build_job` and `sec_staging_restore_job` are run by hand until
+the nightly path moves to them.
 The rest are staged variants (`sec_stage_job`, `sec_staged_materialize_job`),
 snapshot publishing to R2 and Hugging Face (`sec_lbug_r2_publish_job`,
 `sec_lbug_hf_publish_job`), artifacts (`sec_artifact_generation_job`), and the
@@ -363,6 +382,8 @@ All in `configs.py`:
 | `SECStageConfig` | `sec_duckdb_staged` | `reset_staging`, `year`, `start_year`/`end_year` |
 | `SECIncrementalStageConfig` | `sec_duckdb_incremental_staged` | `year`, `quarter` |
 | `SECHistoricalStageConfig` | historical staging | year range |
+| `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit` |
+| `SECStagingRestoreConfig` | `sec_staging_restored` | `timeout_seconds` |
 | `SECMaterializeConfig` | `sec_graph_materialized` | `rebuild_graph`, `batch_materialization`, `materialization_batch_size` |
 | `SECArtifactConfig` | `sec_knowledge_artifacts` | artifact build options |
 | `SECNarrativeIndexConfig` | `sec_narratives_indexed` | `graph_id`, `part_size`, `form_types`, `force_reindex`, `skip_embeddings` |

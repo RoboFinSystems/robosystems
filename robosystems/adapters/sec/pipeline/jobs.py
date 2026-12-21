@@ -34,6 +34,7 @@ from .stage import (
   sec_duckdb_staged,
   sec_historical_duckdb_staged,
 )
+from .staging_build import sec_staging_built, sec_staging_restored
 from .text_index import (
   sec_ixbrl_disclosures_indexed,
   sec_narratives_indexed,
@@ -215,6 +216,41 @@ sec_incremental_stage_job = define_asset_job(
         {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
       ],
     },
+  },
+)
+
+
+# The staging database built in the run's own task instead of on the shared
+# master, so the master can stay asleep until the file is ready. Unlike the
+# stage jobs above this one does the work itself: the task holds the whole
+# file on its disk (Fargate's ceiling is 200 GB) and DuckDB's working memory.
+# On-demand: a Spot kill loses a build that cannot be resumed.
+sec_staging_build_job = define_asset_job(
+  name="sec_staging_build",
+  description="Build the SEC staging database on the orchestrator and publish it.",
+  selection=AssetSelection.assets(sec_staging_built),
+  tags={
+    "pipeline": "sec",
+    "mode": "off-instance",
+    "ecs/cpu": "8192",
+    "ecs/memory": "61440",
+    "ecs/ephemeral_storage": "200",
+    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
+  },
+)
+
+# Light: the shared master does the download and the switch.
+sec_staging_restore_job = define_asset_job(
+  name="sec_staging_restore",
+  description="Put the published SEC staging database on the shared master.",
+  selection=AssetSelection.assets(sec_staging_restored),
+  tags={
+    "pipeline": "sec",
+    "mode": "off-instance",
+    "ecs/cpu": "512",
+    "ecs/memory": "2048",
+    "ecs/ephemeral_storage": "21",
+    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
   },
 )
 

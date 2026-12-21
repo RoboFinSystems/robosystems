@@ -63,6 +63,8 @@ from robosystems.adapters.sec.pipeline.jobs import (
   sec_process_job,
   sec_stage_job,
   sec_staged_materialize_job,
+  sec_staging_build_job,
+  sec_staging_restore_job,
 )
 from robosystems.adapters.sec.pipeline.materialize import (
   sec_graph_materialized,
@@ -92,6 +94,10 @@ from robosystems.adapters.sec.pipeline.stage import (
   sec_duckdb_staged,
   sec_historical_duckdb_staged,
 )
+from robosystems.adapters.sec.pipeline.staging_build import (
+  sec_staging_built,
+  sec_staging_restored,
+)
 from robosystems.adapters.sec.pipeline.text_index import (
   sec_ixbrl_disclosures_indexed,
   sec_narratives_indexed,
@@ -112,6 +118,8 @@ def get_dagster_components():
       sec_duckdb_staged,
       sec_historical_duckdb_staged,
       sec_duckdb_incremental_staged,
+      sec_staging_built,
+      sec_staging_restored,
       sec_graph_materialized,
       sec_historical_materialized,
       sec_lbug_s3_published,
@@ -137,6 +145,8 @@ def get_dagster_components():
       sec_historical_materialize_job,
       sec_historical_staged_materialize_job,
       sec_incremental_stage_job,
+      sec_staging_build_job,
+      sec_staging_restore_job,
       sec_lbug_s3_publish_job,
       sec_duckdb_s3_publish_job,
       sec_historical_duckdb_s3_publish_job,
@@ -238,5 +248,9 @@ __all__ = [
   "sec_stage_job",
   "sec_stage_to_materialize_sensor",
   "sec_staged_materialize_job",
+  "sec_staging_build_job",
+  "sec_staging_built",
+  "sec_staging_restore_job",
+  "sec_staging_restored",
   "sec_wake_to_stage_sensor",
 ]
