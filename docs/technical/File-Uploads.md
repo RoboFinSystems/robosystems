@@ -130,7 +130,7 @@ The response is an `OperationEnvelope`; the presign payload sits inside `result`
     "upload_url": "https://...",
     "expires_in": 3600,
     "file_id": "<uuid>",
-    "s3_key": "user-staging/<user_id>/kg1a2b3c4d5e6f7a8b/Person/<file_id>/Person.parquet"
+    "s3_key": "user-staging/<user_id>/kg1a2b3c4d5e6f7a8b/Person/<file_id>/<file_id>.parquet"
   },
   "at": "2026-08-09T18:04:11Z",
   "createdBy": "user_01K2...",

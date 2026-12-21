@@ -1,5 +1,6 @@
 """Comprehensive unit tests for the file upload router."""
 
+import re
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
 import pytest
@@ -375,8 +376,9 @@ class TestCreateFileUploadPresignedURL:
         presign.assert_called_once()
 
   @pytest.mark.asyncio
-  async def test_s3_key_includes_user_graph_table_file(self):
-    request = _make_upload_request(file_name="data.parquet", table_name="Transaction")
+  @pytest.mark.parametrize("file_name", ["data.parquet", "Q1 100% a?b=c#d*.parquet"])
+  async def test_s3_key_is_built_without_the_callers_file_name(self, file_name):
+    request = _make_upload_request(file_name=file_name, table_name="Transaction")
     mock_table = Mock(id="table-1", table_name="Transaction")
     mock_file = Mock(id="file-1")
 
@@ -388,7 +390,7 @@ class TestCreateFileUploadPresignedURL:
         "get_by_name",
         return_value=mock_table,
       ),
-      patch.object(upload_module.GraphFile, "create", return_value=mock_file),
+      patch.object(upload_module.GraphFile, "create", return_value=mock_file) as create,
     ):
       p, _ = _patch_s3_client()
       with p:
@@ -398,11 +400,14 @@ class TestCreateFileUploadPresignedURL:
           current_user=_make_mock_user("user-456"),
           db=Mock(),
         )
-        # S3 key format: user-staging/{user_id}/{graph_id}/{table_name}/{file_id}/{file_name}
-        assert result.s3_key.startswith(
-          "user-staging/user-456/kg01234567890abcdef/Transaction/"
+        # user-staging/{user_id}/{graph_id}/{table_name}/{file_id}/{file_id}.{ext}
+        assert re.fullmatch(
+          r"user-staging/user-456/kg01234567890abcdef/Transaction/"
+          r"([0-9a-f-]{36})/\1\.parquet",
+          result.s3_key,
         )
-        assert result.s3_key.endswith("/data.parquet")
+        assert create.call_args.kwargs["file_name"] == file_name
+        assert create.call_args.kwargs["s3_key"] == result.s3_key
 
 
 @pytest.mark.unit

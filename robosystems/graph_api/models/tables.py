@@ -75,6 +75,10 @@ class TableCreateRequest(BaseModel):
         raise ValueError("All s3_pattern list items must start with s3://")
     else:
       raise ValueError("s3_pattern must be either a string or a list of strings")
+    # An S3 address here is a bucket and a key, with `*` as the only wildcard.
+    for item in [v] if isinstance(v, str) else v:
+      if "?" in item:
+        raise ValueError(f"s3_pattern cannot contain '?': {item}")
     return v
 
   class Config:

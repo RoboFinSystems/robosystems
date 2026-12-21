@@ -19,6 +19,7 @@ from robosystems.config.constants import (
   UPLOAD_CONTENT_TYPES,
 )
 from robosystems.config.shared_repositories import is_shared_repository_or_subgraph
+from robosystems.config.storage.graph import get_staging_key
 from robosystems.logger import api_logger, logger
 from robosystems.middleware.graph import get_universal_repository
 from robosystems.middleware.graph.types import SHARED_REPO_WRITE_ERROR_MESSAGE
@@ -154,7 +155,16 @@ async def create_file_upload_cmd(
     )
 
     file_id = str(uuid.uuid4())
-    s3_key = f"user-staging/{current_user.id}/{graph_id}/{table_name}/{file_id}/{request.file_name}"
+    file_format = UPLOAD_CONTENT_TYPES[request.content_type]
+    # The key is an address other services read, so no part of it is the
+    # caller's text; `GraphFile.file_name` keeps the name they gave.
+    s3_key = get_staging_key(
+      str(current_user.id),
+      graph_id,
+      table_name,
+      file_id,
+      f"{file_id}.{file_format}",
+    )
 
     # A declared size is signed in, so a PUT of any other length fails at S3.
     # Optional for undeclared clients.
@@ -164,8 +174,6 @@ async def create_file_upload_cmd(
       size_bytes=request.file_size_bytes,
       expires_in=PRESIGNED_URL_EXPIRY_SECONDS,
     )
-
-    file_format = UPLOAD_CONTENT_TYPES.get(request.content_type, "unknown")
 
     graph_file = GraphFile.create(
       graph_id=graph_id,
