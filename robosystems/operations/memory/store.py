@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from robosystems.db.results import rowcount
 from robosystems.models.core.memory import SemanticMemory
@@ -97,10 +97,14 @@ class PostgresMemoryStore:
     memory_type: str | None = None,
     source: str | None = None,
   ) -> list[tuple[SemanticMemory, float]]:
-    """The nearest memories by cosine distance, nearest first."""
+    """The nearest memories by cosine distance, nearest first, without their
+    ``provenance``."""
     distance = SemanticMemory.embedding.cosine_distance(embedding)
     statement = _filtered(
-      select(SemanticMemory, distance), graph_id, memory_type, source
+      select(SemanticMemory, distance).options(defer(SemanticMemory.provenance)),
+      graph_id,
+      memory_type,
+      source,
     )
     with self._session() as session:
       rows = session.execute(statement.order_by(distance).limit(limit)).all()

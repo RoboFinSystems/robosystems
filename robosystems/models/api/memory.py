@@ -5,14 +5,37 @@ Recall output reuses `SearchHit`/`SearchResponse` from `models/api/search.py`
 document search. These models cover the write + governance surfaces.
 """
 
+import json
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 # Freeform, kept short for MVP; the ontology of memory types is deferred.
 _MEMORY_TYPE_DESC = "Freeform classifier (e.g. 'note', 'fact', 'preference')."
 _SOURCE_DESC = "Origin of the memory (e.g. 'api', 'mcp', 'agent')."
+
+
+MAX_MEMORY_TAGS = 50
+MAX_MEMORY_TAG_CHARS = 128
+MAX_MEMORY_PROVENANCE_CHARS = 8_000
+
+
+def _bounded_provenance(value: dict[str, Any]) -> dict[str, Any]:
+  if len(json.dumps(value, default=str)) > MAX_MEMORY_PROVENANCE_CHARS:
+    raise ValueError(
+      f"provenance is limited to {MAX_MEMORY_PROVENANCE_CHARS:,} characters of JSON"
+    )
+  return value
+
+
+# Shared by every request that writes a memory. Rows are read whole, up to a
+# page at a time, so each field is bounded.
+MemoryTags = Annotated[
+  list[Annotated[str, StringConstraints(max_length=MAX_MEMORY_TAG_CHARS)]],
+  Field(max_length=MAX_MEMORY_TAGS),
+]
+MemoryProvenance = Annotated[dict[str, Any], AfterValidator(_bounded_provenance)]
 
 
 class MemoryCreateRequest(BaseModel):
@@ -21,11 +44,11 @@ class MemoryCreateRequest(BaseModel):
   text: str = Field(..., min_length=1, max_length=10_000, description="Memory content")
   source: str = Field(default="api", max_length=64, description=_SOURCE_DESC)
   memory_type: str = Field(default="note", max_length=64, description=_MEMORY_TYPE_DESC)
-  tags: list[str] | None = Field(default=None, description="Optional labels")
+  tags: MemoryTags | None = Field(default=None, description="Optional labels")
   source_ref: str | None = Field(
     default=None, max_length=2048, description="Optional external reference/URI"
   )
-  provenance: dict[str, Any] | None = Field(
+  provenance: MemoryProvenance | None = Field(
     default=None,
     description="Opaque provenance metadata (captured, not yet reasoned over)",
   )
@@ -38,9 +61,9 @@ class MemoryUpdateRequest(BaseModel):
   memory_type: str | None = Field(
     default=None, max_length=64, description=_MEMORY_TYPE_DESC
   )
-  tags: list[str] | None = None
+  tags: MemoryTags | None = None
   source_ref: str | None = Field(default=None, max_length=2048)
-  provenance: dict[str, Any] | None = None
+  provenance: MemoryProvenance | None = None
 
 
 class MemoryRecallRequest(BaseModel):
