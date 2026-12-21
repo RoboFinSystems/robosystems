@@ -257,3 +257,62 @@ def test_replacing_a_database_removes_the_old_write_ahead_log(staging, tmp_path)
   assert path == staging.base_path / "sec.duckdb"
   assert not wal.exists() and not incoming.exists()
   assert _rows(staging, "Fact") == 9
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_transfer_part_left_by_a_dead_run_is_removed(staging, tmp_path):
+  staging.base_path.mkdir(parents=True, exist_ok=True)
+  part = staging.base_path / "sec.duckdb.incoming.A1b2C3d4"
+  part.write_text("half a download")
+  other = staging.base_path / "sec_historical.duckdb.incoming.A1b2C3d4"
+  other.write_text("another graph's")
+  built = _database(tmp_path / "built.duckdb", {"Fact": 5})
+
+  await _service(staging, FakeS3(built)).execute_restore("t1", "sec", SOURCE)
+
+  assert not part.exists() and other.exists()
+  assert _rows(staging, "Fact") == 5
+
+
+class LentLock:
+  """A lock its owner lets go of once the file is down."""
+
+  def __init__(self):
+    self.released = False
+
+  async def extend(self):
+    return not self.released
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_a_lock_let_go_after_the_download_stops_the_switch(staging, tmp_path):
+  _database(staging.base_path / "sec.duckdb", {"Fact": 3})
+  built = _database(tmp_path / "built.duckdb", {"Fact": 7})
+  lock = LentLock()
+
+  def let_go():
+    lock.released = True
+
+  # The refresh is an hour off: only the look before the switch can see it.
+  service = _service(staging, FakeS3(built, during=let_go), lock_refresh_seconds=3600)
+  with pytest.raises(LockLost, match="before the switch"):
+    await service.execute_restore("t1", "sec", SOURCE, lock=lock)
+
+  assert _rows(staging, "Fact") == 3
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
+async def test_each_stage_keeps_what_the_task_already_says(staging, tmp_path):
+  built = _database(tmp_path / "built.duckdb", {"Fact": 5})
+  service = _service(staging, FakeS3(built))
+
+  await service.execute_restore("t1", "sec", SOURCE)
+
+  stages = [
+    call.kwargs["metadata"] for call in service.task_manager.update_task.await_args_list
+  ]
+  assert [m["stage"] for m in stages] == ["downloading", "verifying", "switching"]
+  assert all(m["graph_id"] == "sec" and m["started_at"] for m in stages)

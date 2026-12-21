@@ -119,8 +119,29 @@ queue admits one at a time for a staging database (the `staging_db` tag). A
 scratch object under `shared-repositories/staging-builds/`, leaving the
 published file alone.
 
+Outside development each run says what it means to change, and is refused
+otherwise:
+
+- A build names where its file goes: a `trial`, or `replace_published` to
+  write over the published staging file. `duckdb_memory_limit` is required.
+  A full build that replaces the published file takes no single `year`.
+- A file is published only if staging passed no table over in a full build and
+  the file holds the tables a restore requires.
+- A restore of a `trial` needs `promote_trial`: the instance then holds the
+  trial as its own staging file, and whatever materializes or exports next
+  uses it.
+- Both are launched through their jobs. A run started from the asset graph
+  carries neither the job's task size nor its `staging_db` tag, and fails at
+  once.
+
+The instance's own `sec` stage, materialize and staging export jobs carry the
+same `staging_db` tag, so a restore waits for them and they for it. The
+restore marks the instance busy while it runs, as the stage and materialize
+assets do, so a deploy waits before cycling it.
+
 ```bash
-uv run dagster asset materialize -m robosystems.dagster --select sec_staging_built
+uv run dagster job launch -m robosystems.dagster -j sec_staging_build \
+  --config-json '{"ops": {"sec_staging_built": {"config": {"mode": "incremental", "trial": "fit1", "duckdb_memory_limit": "48GB"}}}}'
 ```
 
 ### 4. Materialize — `sec_graph_materialized`
@@ -387,8 +408,8 @@ All in `configs.py`:
 | `SECStageConfig` | `sec_duckdb_staged` | `reset_staging`, `year`, `start_year`/`end_year` |
 | `SECIncrementalStageConfig` | `sec_duckdb_incremental_staged` | `year`, `quarter` |
 | `SECHistoricalStageConfig` | historical staging | year range |
-| `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit`, `trial` |
-| `SECStagingRestoreConfig` | `sec_staging_restored` | `timeout_seconds`, `trial` |
+| `SECStagingBuildConfig` | `sec_staging_built` | `mode`, `year`, `quarter`, `start_year`/`end_year`, `duckdb_memory_limit`, `trial`, `replace_published` |
+| `SECStagingRestoreConfig` | `sec_staging_restored` | `timeout_seconds`, `trial`, `promote_trial` |
 | `SECMaterializeConfig` | `sec_graph_materialized` | `rebuild_graph`, `batch_materialization`, `materialization_batch_size` |
 | `SECArtifactConfig` | `sec_knowledge_artifacts` | artifact build options |
 | `SECNarrativeIndexConfig` | `sec_narratives_indexed` | `graph_id`, `part_size`, `form_types`, `force_reindex`, `skip_embeddings` |

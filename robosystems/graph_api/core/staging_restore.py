@@ -34,6 +34,8 @@ if TYPE_CHECKING:
 S3_MULTIPART_CHUNKSIZE = 100 * 1024 * 1024  # 100 MB
 S3_MAX_CONCURRENCY = 8
 LOCK_REFRESH_SECONDS = 300
+LOCK_ASK_SECONDS = 30
+NOTE_SECONDS = 10
 # Room kept free beyond the incoming file: DuckDB's own temporary files and
 # the write-ahead log of whatever writes next.
 FREE_SPACE_RESERVE = 0.05
@@ -77,25 +79,41 @@ class StagingRestoreService:
     same incoming file.
     """
     started = datetime.now(UTC)
+    about = {"started_at": started.isoformat(), "graph_id": graph_id}
     await self.task_manager.update_task(
-      task_id,
-      status="running",
-      metadata={
-        "started_at": started.isoformat(),
-        "graph_id": graph_id,
-        "stage": "downloading",
-      },
+      task_id, status="running", metadata={**about, "stage": "downloading"}
     )
 
     loop = asyncio.get_running_loop()
 
     def note(stage: str) -> None:
-      """Record the stage on the task, from the worker thread."""
-      asyncio.run_coroutine_threadsafe(
-        self.task_manager.update_task(task_id, metadata={"stage": stage}), loop
+      """Record the stage on the task, from the worker thread, and wait for
+      it: a write still under way when the task completes would put the
+      record back to running."""
+      update = self.task_manager.update_task(
+        task_id, metadata={**about, "stage": stage}
       )
+      try:
+        asyncio.run_coroutine_threadsafe(update, loop).result(timeout=NOTE_SECONDS)
+      except Exception as e:
+        logger.warning(f"[Task {task_id}] Stage '{stage}' not recorded: {e}")
 
     lost = threading.Event()
+
+    def held() -> bool:
+      """Whether the lock is ours this moment, asked from the worker thread.
+      The refresh's own answer can be minutes old."""
+      if lock is None:
+        return True
+      if lost.is_set():
+        return False
+      try:
+        asked = asyncio.run_coroutine_threadsafe(lock.extend(), loop)
+        return bool(asked.result(timeout=LOCK_ASK_SECONDS))
+      except Exception as e:
+        logger.warning(f"[Task {task_id}] Materialization lock not confirmed: {e}")
+        return False
+
     keeper = asyncio.create_task(self._keep(lock, lost)) if lock else None
     try:
       result = await asyncio.to_thread(
@@ -107,6 +125,7 @@ class StagingRestoreService:
         required_tables or [],
         lost,
         note,
+        held,
       )
     finally:
       if keeper:
@@ -139,12 +158,16 @@ class StagingRestoreService:
     required_tables: list[str],
     lost: threading.Event,
     note: Callable[[str], None],
+    held: Callable[[], bool],
   ) -> dict[str, Any]:
     final = get_duckdb_staging_path(graph_id, base_path=str(self.duckdb_pool.base_path))
     final.parent.mkdir(parents=True, exist_ok=True)
     incoming = final.with_name(final.name + INCOMING_SUFFIX)
-    # A run that died mid-download left its part behind.
-    incoming.unlink(missing_ok=True)
+    # A run that died mid-download left its part behind: the file itself, or
+    # the transfer's own temporary beside it (the name plus a random suffix),
+    # which nothing else removes and the free-space check would count.
+    for part in final.parent.glob(f"{incoming.name}*"):
+      part.unlink(missing_ok=True)
 
     s3_client = self.s3_client or self._get_s3_client()
     head = s3_client.head_object(Bucket=bucket, Key=key)
@@ -187,10 +210,10 @@ class StagingRestoreService:
       missing = sorted(set(required_tables) - set(tables))
       if missing:
         raise ValueError(f"s3://{bucket}/{key} has no table {', '.join(missing)}")
-      # The last look at the lock. A lock lost between here and the rename
-      # is not seen: the gap is the rename itself, against a lock that is
-      # refreshed with most of an hour to spare.
-      if lost.is_set():
+      # The last look at the lock, asked now: a caller that lent its lock
+      # can let go of it at any time. A lock lost between here and the
+      # rename is not seen; the gap is the rename itself.
+      if not held():
         raise LockLost("materialization lock lost before the switch")
 
       note("switching")

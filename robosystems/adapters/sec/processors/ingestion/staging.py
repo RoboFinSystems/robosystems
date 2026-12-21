@@ -878,6 +878,33 @@ class DuckDBStager:
 
     return total_bytes
 
+  def _years_with_files(
+    self, entity_type: str, table_name: str, start_year: int, end_year: int
+  ) -> list[int]:
+    """The years of the range that hold a file for the table.
+
+    A year that cannot be listed is kept, and so is the whole range when no
+    year holds a file: the read then says so itself.
+    """
+    boto_client = self.s3_client.s3_client
+    years = list(range(start_year, end_year + 1))
+    found: list[int] = []
+    for y in years:
+      try:
+        holds = any(
+          boto_client.list_objects_v2(
+            Bucket=self.bucket,
+            Prefix=f"{self.source_prefix}/filed={y}-Q{q}/{entity_type}/{table_name}/",
+            MaxKeys=1,
+          ).get("KeyCount", 0)
+          for q in range(1, 5)
+        )
+      except Exception:
+        holds = True
+      if holds:
+        found.append(y)
+    return found or years
+
   async def _stage_table_with_retry(
     self,
     table_name: str,
@@ -1216,8 +1243,12 @@ class DuckDBStager:
         )
       else:
         if year_range_patterns:
+          # DuckDB refuses the whole read when one glob of a list matches
+          # nothing, so a year with no files would pass the table over.
           s3_pattern_list: list[str] = []
-          for y in range(range_start, range_end + 1):
+          for y in self._years_with_files(
+            entity_type, table_name, range_start, range_end
+          ):
             base = (
               f"s3://{self.bucket}/{self.source_prefix}/"
               f"filed={y}-Q*/{entity_type}/{table_name}"
