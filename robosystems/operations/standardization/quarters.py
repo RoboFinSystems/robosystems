@@ -77,6 +77,11 @@ class QuarterValue:
   # year: right for a first quarter whose year is not over, and a guess for a
   # later quarter whose year to date was not read.
   inferred: bool = False
+  # The start of the span of ``filing`` the value was read from: the quarter's
+  # own for one stated, the longer span's for a difference (the span taken off
+  # starts the same day and ends the day before the quarter), none for a
+  # balance sheet. With ``end`` it names the filing's statement read.
+  from_start: date | None = None
 
 
 def _days(start: date, end: date) -> int:
@@ -130,7 +135,9 @@ def quarters(flows: Iterable[Span]) -> list[QuarterValue]:
       continue
     position = _position(start, end, by_span)
     out.extend(
-      QuarterValue(row, start, end, value, STATED, span.filing, None, False, *position)
+      QuarterValue(
+        row, start, end, value, STATED, span.filing, None, False, *position, start
+      )
       for row, value in span.rows.items()
       if value is not None
     )
@@ -155,7 +162,7 @@ def quarters(flows: Iterable[Span]) -> list[QuarterValue]:
           if a is not None:
             out.append(
               QuarterValue(
-                row, opens, end, a, STATED, whole.filing, None, False, *position
+                row, opens, end, a, STATED, whole.filing, None, False, *position, start
               )
             )
           continue
@@ -173,6 +180,7 @@ def quarters(flows: Iterable[Span]) -> list[QuarterValue]:
             part.filing,
             row not in whole.rows or row not in part.rows,
             *position,
+            start,
           )
         )
   return out

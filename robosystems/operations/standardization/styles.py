@@ -14,6 +14,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 from robosystems.operations.standardization.types import Target, TargetLine
 from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
@@ -293,6 +294,70 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
       if elements[row].period_type == "instant"
     ),
   )
+
+
+@dataclass(frozen=True)
+class StyleNetwork:
+  """One statement of a style as the packages hold it: its role, and the
+  presentation and calculation arcs that are the style's own."""
+
+  statement: str
+  role: str
+  name: str
+  presentation: tuple[Any, ...]
+  calculation: tuple[Any, ...]
+
+
+def style_networks(
+  name: str, root: Path = _PACKAGES
+) -> tuple[str, dict[str, Any], list[StyleNetwork]]:
+  """A style's code, the elements its networks may name, and its networks.
+
+  For whatever writes a style somewhere else whole (the graph): ``read_style``
+  keeps what the lookup needs and drops the arcs.
+  """
+  package, code, networks = _networks(name, root)
+  elements = {e.qname: e for e in _package("rs-gaap", root).elements}
+  own = package != "rs-gaap-reporting-styles"
+  if own:
+    held = _package(package, root)
+    elements |= {e.qname: e for e in held.elements}
+    presentation = calculation = held.associations
+    titles = {s.role_uri: s.name for s in held.structures}
+  else:
+    presentation = _package("rs-gaap-presentation", root).associations
+    calculation = _package("rs-gaap-calculations", root).associations
+    titles = {}
+  found: list[StyleNetwork] = []
+  for statement_type, (statement, calc_name) in _STATEMENTS.items():
+    role = networks.get(statement_type)
+    if role is None:
+      continue
+    head, _, tail = role.rpartition("/")
+    calc_role = f"{head}/calc/{tail}"
+    found.append(
+      StyleNetwork(
+        statement=statement,
+        role=role,
+        name=titles.get(role, f"{name} {statement}"),
+        presentation=tuple(
+          a
+          for a in presentation
+          if a.role == role and a.association_type != "calculation"
+        ),
+        calculation=tuple(
+          a
+          for a in calculation
+          if a.association_type == "calculation"
+          and (
+            a.role == calc_role
+            if own
+            else (a.role or "").rsplit("/", 1)[-1] == calc_name
+          )
+        ),
+      )
+    )
+  return code, elements, found
 
 
 def _texts(element) -> tuple[str, str]:

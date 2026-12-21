@@ -207,3 +207,9 @@ def test_a_quarter_no_longer_span_holds_is_taken_as_the_first_and_says_so():
   # A balance sheet placed by such a quarter carries the same doubt.
   (sheet,) = balances([Span("q", None, SEP, {"rs-gaap:Assets": 9.0})], [alone])
   assert sheet.inferred
+
+
+def test_a_quarter_names_the_span_of_its_filing_it_was_read_from():
+  found = by_quarter(quarters(a_year()))
+  assert found[3].from_start == JUL  # stated: its own span
+  assert found[4].from_start == JAN  # the year, less the nine months from JAN

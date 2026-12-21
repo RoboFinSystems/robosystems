@@ -1,0 +1,539 @@
+"""Project the compiled standardized tables into the graph's node and
+relationship tables, as Parquet in the layout the process stage writes.
+
+What goes into the graph, beside the filings already there:
+
+- **The lens.** Each filer style as a ``Taxonomy``, its ``Element`` rows, one
+  ``Structure`` a statement and that statement's presentation and calculation
+  ``Association`` rows: what a renderer walks to lay a statement out.
+- **A filing's standardized statements.** One ``FactSet`` for each statement,
+  period and reading of a filing, hung off the report that was filed
+  (``REPORT_HAS_FACT_SET``) and off the style's structure
+  (``STRUCTURE_HAS_FACT_SET``), and one ``Fact`` for each row or total with a
+  value, on the style's element, the period, the filer and the unit.
+- **A filer's quarters.** The same, for each quarter ``derive_quarters`` found,
+  in a fact set that belongs to no report and hangs off the filer
+  (``ENTITY_HAS_FACT_SET``).
+- **The way back.** ``FACT_DERIVED_FROM_FACT`` from every standardized fact to
+  what it was made from, with the weight it entered at: the filed facts placed
+  on a row, the filed fact a stated total is, the rows a derived total sums,
+  and for a quarter the one or two statement facts it was read from. Followed
+  repeatedly it ends at facts a filing states.
+
+Nothing filed is rewritten: no ``Fact`` a report states is touched, and the
+standardized facts are not linked by ``REPORT_HAS_FACT``, so a count of what a
+report states is what it was.
+
+Identifiers are the graph's own (``xbrlkit.serialize.lpg.graph_id``), so a
+period, an element or a unit named here is the node already there, and running
+this twice writes the same rows. The fact set type is the reading,
+``standardized`` or ``corrected``.
+
+Two relationship tables are not in the SEC graph's schema yet
+(``ENTITY_HAS_FACT_SET``, and ``FACT_DERIVED_FROM_FACT``, which the ledger
+graphs have): they are written like the rest, for the schema release that
+adds them.
+
+Usage:
+    uv run python -m robosystems.taxonomy.scripts.project_standardized \\
+        data/standardized-graph data/standardized data/standardized-10q-fy2025 \\
+        [--quarters data/standardized-quarters/quarters.parquet]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections.abc import Iterable, Sequence
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import duckdb
+import pyarrow as pa
+from xbrlkit.periods import duration_period, instant_period
+from xbrlkit.schema import NODE_TABLES, REL_TABLES
+from xbrlkit.serialize.lpg import ISO_8601_URI, graph_id
+
+from robosystems.operations.standardization.styles import style_networks
+from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
+
+PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
+# The relationships this writes that the SEC graph's schema does not have yet,
+# with their properties.
+NEW_RELATIONSHIPS: dict[str, tuple[tuple[str, str], ...]] = {
+  "ENTITY_HAS_FACT_SET": (),
+  "FACT_DERIVED_FROM_FACT": (
+    ("weight", "DOUBLE"),
+    ("computation", "VARCHAR"),
+    ("formula", "VARCHAR"),
+  ),
+}
+_TYPES = {
+  "STRING": "VARCHAR",
+  "DOUBLE": "DOUBLE",
+  "BOOLEAN": "BOOLEAN",
+  "INT32": "INTEGER",
+  "INT64": "BIGINT",
+}
+_NODES = {table.name: table for table in NODE_TABLES}
+_RELS = {table.name: table for table in REL_TABLES}
+
+
+def element_id(namespace_uri: str, qname: str) -> str:
+  """An element's identifier, as the graph mints one: from its namespace and
+  local name."""
+  return graph_id("element", f"{namespace_uri}#{qname.split(':', 1)[-1]}")
+
+
+def structure_id(role: str) -> str:
+  return graph_id("structure", f"structure:rs-gaap#{role}")
+
+
+def period_row(start: date | None, end: date) -> dict[str, Any]:
+  """A period's node, with the calendar fields the graph gives one: a quarter
+  no filing states has to arrive whole."""
+  if start is None:
+    period, uri, days = instant_period(end), f"{ISO_8601_URI}#{end.isoformat()}", 0
+  else:
+    period = duration_period(start, end)
+    uri = f"{ISO_8601_URI}#{start.isoformat()}/{end.isoformat()}"
+    days = (end - start).days + 1
+  return {
+    "identifier": graph_id("period", uri),
+    "uri": uri,
+    "start_date": None if start is None else start.isoformat(),
+    "end_date": end.isoformat(),
+    "calendar_year": period.calendar_year,
+    "calendar_quarter": period.calendar_quarter,
+    "days_in_period": days,
+    "period_type": period.period_type,
+    "duration_type": period.duration_type,
+    "calendar_period_key": period.calendar_period_key
+    or (end.isoformat() if start is None else None),
+  }
+
+
+def style_rows(names: Iterable[str]) -> dict[str, list[dict[str, Any]]]:
+  """The styles as the graph's rows: table -> rows. A style statement is one
+  structure holding its presentation and its calculation arcs, as a filed
+  statement's is."""
+  rows: dict[str, list[dict[str, Any]]] = {
+    name: []
+    for name in (
+      "Taxonomy",
+      "Element",
+      "Structure",
+      "Association",
+      "STRUCTURE_HAS_TAXONOMY",
+      "STRUCTURE_HAS_ASSOCIATION",
+      "ASSOCIATION_HAS_FROM_ELEMENT",
+      "ASSOCIATION_HAS_TO_ELEMENT",
+      "style_structures",
+      "style_elements",
+    )
+  }
+  seen: set[tuple[str, str]] = set()
+
+  def once(table: str, row: dict[str, Any]) -> None:
+    if (table, row["identifier"]) not in seen:
+      seen.add((table, row["identifier"]))
+      rows[table].append(row)
+
+  for name in names:
+    code, elements, networks = style_networks(name)
+
+    def element(qname: str, elements: dict[str, Any] = elements) -> str:
+      spec = elements[qname]
+      identifier = element_id(spec.namespace_uri, qname)
+      taxonomy = graph_id("taxonomy", spec.namespace_uri)
+      once(
+        "Taxonomy",
+        {
+          "identifier": taxonomy,
+          "uri": spec.namespace_uri,
+          "name": spec.namespace,
+          "namespace": spec.namespace_uri,
+          "taxonomy_type": "reporting",
+        },
+      )
+      once(
+        "Element",
+        {
+          "identifier": identifier,
+          "uri": f"{spec.namespace_uri}#{qname.split(':', 1)[-1]}",
+          "qname": qname,
+          "name": qname.split(":", 1)[-1],
+          "period_type": spec.period_type,
+          "balance": spec.balance_type,
+          "is_abstract": bool(spec.is_abstract),
+          "is_numeric": not spec.is_abstract,
+          "item_type": "monetaryItemType" if spec.is_monetary else spec.item_type,
+          "substitution_group": spec.substitution_group,
+        },
+      )
+      return identifier
+
+    for network in networks:
+      structure = structure_id(network.role)
+      once(
+        "Structure",
+        {
+          "identifier": structure,
+          "uri": network.role,
+          "network_uri": network.role,
+          "definition": f"{code} - Statement - {network.name}",
+          "number": code,
+          "type": "Statement",
+          "name": network.name,
+        },
+      )
+      rows["style_structures"].append(
+        {"style": name, "statement": network.statement, "structure_id": structure}
+      )
+      taxonomies: set[str] = set()
+      for arc in (*network.presentation, *network.calculation):
+        calculation = arc.association_type == "calculation"
+        kind = (
+          "Calculation"
+          if calculation
+          else "Presentation"
+          if arc.arcrole == PARENT_CHILD
+          else "Other"
+        )
+        identifier = graph_id(
+          "association",
+          f"{network.role}#{arc.arcrole}#{arc.from_qname}#{arc.to_qname}#{arc.order}",
+        )
+        if (identifier, structure) in seen:
+          continue
+        seen.add((identifier, structure))
+        start, end = element(arc.from_qname), element(arc.to_qname)
+        taxonomies.add(graph_id("taxonomy", elements[arc.to_qname].namespace_uri))
+        once(
+          "Association",
+          {
+            "identifier": identifier,
+            "arcrole": arc.arcrole,
+            "order_value": arc.order,
+            "association_type": kind,
+            "weight": arc.weight if calculation else None,
+          },
+        )
+        rows["STRUCTURE_HAS_ASSOCIATION"].append({"from": structure, "to": identifier})
+        rows["ASSOCIATION_HAS_FROM_ELEMENT"].append({"from": identifier, "to": start})
+        rows["ASSOCIATION_HAS_TO_ELEMENT"].append({"from": identifier, "to": end})
+        for qname, at in ((arc.from_qname, start), (arc.to_qname, end)):
+          rows["style_elements"].append({"qname": qname, "element_id": at})
+      rows["STRUCTURE_HAS_TAXONOMY"] += [
+        {"from": structure, "to": taxonomy} for taxonomy in sorted(taxonomies)
+      ]
+  return rows
+
+
+def _columns(table: str) -> list[tuple[str, str]]:
+  """A table's columns in schema order with their DuckDB types."""
+  if table in _NODES:
+    return [(p.name, _TYPES[p.type]) for p in _NODES[table].properties]
+  head = [("from", "VARCHAR"), ("to", "VARCHAR")]
+  if table in NEW_RELATIONSHIPS:
+    return [*head, *NEW_RELATIONSHIPS[table]]
+  return [*head, *((p.name, _TYPES[p.type]) for p in _RELS[table].properties)]
+
+
+def _register(con: duckdb.DuckDBPyConnection, name: str, rows: list[dict]) -> None:
+  """Rows a few thousand long, as a table DuckDB can join to."""
+  columns = sorted({key for row in rows for key in row}) or ["empty"]
+  table = pa.table(
+    {column: pa.array([row.get(column) for row in rows]) for column in columns}
+  )
+  con.register(f"{name}_rows", table)
+  con.execute(f'CREATE OR REPLACE TABLE "{name}" AS SELECT * FROM {name}_rows')
+
+
+def _write(con: duckdb.DuckDBPyConnection, out: Path, table: str, source: str) -> int:
+  """One graph table from the rows of ``source``, cast to the schema's
+  columns in order (a column the source lacks is null) and each row once."""
+  kind = "nodes" if table in _NODES else "relationships"
+  have = {row[0] for row in con.execute(f"DESCRIBE SELECT * FROM {source}").fetchall()}
+  select = ", ".join(
+    f"CAST({f'{chr(34)}{name}{chr(34)}' if name in have else 'NULL'} AS {kind_of}) "
+    f'AS "{name}"'
+    for name, kind_of in _columns(table)
+  )
+  path = out / kind / f"{table}.parquet"
+  path.parent.mkdir(parents=True, exist_ok=True)
+  target = path.as_posix().replace("'", "''")
+  con.execute(
+    f"COPY (SELECT DISTINCT {select} FROM {source}) TO '{target}' (FORMAT parquet)"
+  )
+  row = con.execute(f"SELECT count(*) FROM '{target}'").fetchone()
+  return int(row[0]) if row else 0
+
+
+_SPAN = "coalesce(CAST({start} AS VARCHAR), '') || '/' || CAST({end} AS VARCHAR)"
+
+
+def project(
+  out: Path, compiled: Sequence[Path], quarters: Path | None = None
+) -> dict[str, int]:
+  """Write the graph tables under ``out``; returns each table's row count."""
+  con = duckdb.connect()
+  con.create_function("graph_id", graph_id, ["VARCHAR", "VARCHAR"], "VARCHAR")
+  styles = style_rows(sorted(SHAPES))
+  for name, rows in styles.items():
+    _register(con, name, rows)
+  con.execute(
+    "CREATE OR REPLACE TABLE style_elements AS "
+    "SELECT DISTINCT qname, element_id FROM style_elements"
+  )
+  files = {
+    name: [str(folder / f"{name}.parquet") for folder in compiled]
+    for name in ("filings", "values", "sources")
+  }
+  span = _SPAN.format(start="v.period_start", end="v.period_end")
+  # Every standardized value of a filing the graph can hold: one with a
+  # figure, in a filing staged with its report's and filer's identifiers.
+  con.execute(
+    f"""
+    CREATE TABLE stated AS
+    SELECT v.*, f.report_id, f.entity_id, f.cik, f.style,
+           'standardized:' || v.filing || '#' || v.statement || '#' || {span}
+             || '#' || v.reading AS set_key
+    FROM read_parquet(?, union_by_name = true) v
+    JOIN read_parquet(?, union_by_name = true) f USING (filing)
+    WHERE v.value IS NOT NULL AND f.report_id IS NOT NULL AND f.style IS NOT NULL
+    """,
+    [files["values"], files["filings"]],
+  )
+  con.execute(
+    """
+    CREATE TABLE sets AS
+    SELECT set_key, graph_id('factset', set_key) AS set_id, any_value(reading) AS reading,
+           any_value(style) AS style, any_value(statement) AS statement,
+           any_value(filing) AS filing, any_value(report_id) AS report_id,
+           any_value(entity_id) AS entity_id, CAST(NULL AS VARCHAR) AS scope_entity
+    FROM stated GROUP BY set_key
+    """
+  )
+  con.execute(
+    """
+    CREATE TABLE facts AS
+    SELECT s.set_key, t.set_id, s.set_key || '#' || s."row" AS fact_key,
+           graph_id('fact', s.set_key || '#' || s."row") AS fact_id,
+           s."row", s.value, s.period_start, s.period_end, s.entity_id, s.unit_id,
+           s.filing, s.statement, s.reading, s.terms, s.term_weights
+    FROM stated s JOIN sets t USING (set_key)
+    """
+  )
+  # What each fact was made from. A row: the filed facts of the lines placed
+  # on it. A total the filer states: the filed fact that states it. A total
+  # derived: the rows it sums.
+  source_span = _SPAN.format(start="s.period_start", end="s.period_end")
+  con.execute(
+    f"""
+    CREATE TABLE lineage AS
+    WITH lines AS (
+      SELECT 'standardized:' || s.filing || '#' || s.statement || '#' || {source_span}
+               || '#' || s.reading AS set_key,
+             s."row", s.total, s.weight, s.how, s.adjusted, s.facts
+      FROM read_parquet(?, union_by_name = true) s
+      WHERE len(s.facts) > 0
+    )
+    SELECT f.fact_id AS "from", unnest(l.facts) AS "to", l.weight,
+           CASE WHEN l.adjusted IS NULL THEN l.how
+                ELSE l.how || ', ' || l.adjusted END AS computation
+    FROM lines l JOIN facts f ON f.set_key = l.set_key AND f."row" = l."row"
+    WHERE l."row" IS NOT NULL
+    UNION ALL
+    SELECT f.fact_id, unnest(l.facts), 1.0, 'stated total'
+    FROM lines l JOIN facts f ON f.set_key = l.set_key AND f."row" = l.total
+    WHERE l.total IS NOT NULL
+    UNION ALL
+    SELECT f.fact_id, g.fact_id, t.weight, 'sum of rows'
+    FROM (SELECT fact_id, set_key, unnest(terms) AS term,
+                 unnest(term_weights) AS weight FROM facts) t
+    JOIN facts f USING (fact_id)
+    JOIN facts g ON g.set_key = t.set_key AND g."row" = t.term
+    """,
+    [files["sources"]],
+  )
+  if quarters is not None:
+    _quarters(con, quarters)
+  # Periods: every one a fact is on, the quarters no filing states included.
+  periods = con.execute(
+    "SELECT DISTINCT period_start, period_end FROM facts"
+  ).fetchall()
+  _register(con, "Period", [period_row(start, end) for start, end in periods])
+  con.execute(
+    f"""
+    CREATE TABLE fact_periods AS
+    SELECT DISTINCT period_start, period_end,
+      graph_id('period', '{ISO_8601_URI}#' || CASE WHEN period_start IS NULL
+        THEN CAST(period_end AS VARCHAR)
+        ELSE CAST(period_start AS VARCHAR) || '/' || CAST(period_end AS VARCHAR) END
+      ) AS period_id
+    FROM facts
+    """
+  )
+  tables = {
+    "Fact": """SELECT fact_id AS identifier, fact_key AS uri,
+                      CAST(value AS VARCHAR) AS value, value AS numeric_value,
+                      'Numeric' AS fact_type, 'standardized' AS value_type,
+                      false AS has_dimensions, 0 AS dimension_count FROM facts""",
+    "FactSet": """SELECT set_id AS identifier, reading AS factset_type,
+                         to_json(struct_pack(style := style, statement := statement,
+                           filing := filing, scope := CASE WHEN scope_entity IS NULL
+                             THEN 'filing' ELSE 'entity' END)) AS provenance
+                  FROM sets""",
+    "REPORT_HAS_FACT_SET": """SELECT report_id AS "from", set_id AS "to" FROM sets
+                              WHERE scope_entity IS NULL""",
+    "ENTITY_HAS_FACT_SET": """SELECT scope_entity AS "from", set_id AS "to" FROM sets
+                              WHERE scope_entity IS NOT NULL""",
+    "STRUCTURE_HAS_FACT_SET": """SELECT y.structure_id AS "from", s.set_id AS "to"
+                                 FROM sets s JOIN style_structures y
+                                   ON y.style = s.style AND y.statement = s.statement""",
+    "FACT_SET_CONTAINS_FACT": 'SELECT set_id AS "from", fact_id AS "to" FROM facts',
+    "FACT_HAS_ELEMENT": """SELECT f.fact_id AS "from", e.element_id AS "to"
+                           FROM facts f JOIN style_elements e ON e.qname = f."row" """,
+    "FACT_HAS_PERIOD": """SELECT f.fact_id AS "from", p.period_id AS "to"
+                          FROM facts f JOIN fact_periods p
+                            ON p.period_end = f.period_end
+                           AND p.period_start IS NOT DISTINCT FROM f.period_start""",
+    "FACT_HAS_ENTITY": """SELECT fact_id AS "from", entity_id AS "to" FROM facts
+                          WHERE entity_id IS NOT NULL""",
+    "FACT_HAS_UNIT": """SELECT fact_id AS "from", unit_id AS "to" FROM facts
+                        WHERE unit_id IS NOT NULL""",
+    "FACT_DERIVED_FROM_FACT": "SELECT * FROM lineage",
+    **{
+      name: f'SELECT * FROM "{name}"'
+      for name in (
+        "Taxonomy",
+        "Element",
+        "Structure",
+        "Association",
+        "Period",
+        "STRUCTURE_HAS_TAXONOMY",
+        "STRUCTURE_HAS_ASSOCIATION",
+        "ASSOCIATION_HAS_FROM_ELEMENT",
+        "ASSOCIATION_HAS_TO_ELEMENT",
+      )
+    },
+  }
+  counts = {name: _write(con, out, name, f"({sql})") for name, sql in tables.items()}
+  (out / "schema-additions.json").write_text(
+    json.dumps(
+      {
+        "relationships": {
+          name: {"properties": dict(properties)}
+          for name, properties in NEW_RELATIONSHIPS.items()
+        },
+        "factset_types": ["standardized", "corrected"],
+      },
+      indent=2,
+    )
+    + "\n",
+    encoding="utf-8",
+  )
+  con.close()
+  return counts
+
+
+def _quarters(con: duckdb.DuckDBPyConnection, quarters: Path) -> None:
+  """Add each filer's quarters to ``sets``, ``facts`` and ``lineage``.
+
+  A quarter's facts are their own, in a set that hangs off the filer: one the
+  filer states is a copy of the filing's fact, at weight 1, and a difference
+  is the longer span's fact less the shorter span's. Where the reading is the
+  corrected one, each side is the filing's corrected fact where it has one.
+  """
+  span = _SPAN.format(start="q.period_start", end="q.period_end")
+  con.execute(
+    f"""
+    CREATE TABLE quarter_values AS
+    SELECT q.*, e.entity_id, u.unit_id,
+           'quarters:' || q.cik || '#' || q.style || '#' || q.statement || '#' || {span}
+             || '#' || q.reading AS set_key
+    FROM read_parquet(?) q
+    JOIN (SELECT cik, any_value(entity_id) AS entity_id FROM stated GROUP BY cik) e
+      USING (cik)
+    LEFT JOIN (SELECT filing, statement, any_value(unit_id) AS unit_id
+               FROM stated GROUP BY ALL) u
+      ON u.filing = q.filing AND u.statement = q.statement
+    """,
+    [str(quarters)],
+  )
+  con.execute(
+    """
+    INSERT INTO sets
+    SELECT set_key, graph_id('factset', set_key), any_value(reading), any_value(style),
+           any_value(statement), NULL, NULL, any_value(entity_id), any_value(entity_id)
+    FROM quarter_values GROUP BY set_key
+    """
+  )
+  con.execute(
+    """
+    CREATE TABLE quarter_facts AS
+    SELECT q.*, t.set_id, q.set_key || '#' || q."row" AS fact_key,
+           graph_id('fact', q.set_key || '#' || q."row") AS fact_id
+    FROM quarter_values q JOIN sets t USING (set_key)
+    """
+  )
+
+  def source(filing: str, start: str, end: str) -> str:
+    """The key of the filing's fact a quarter's value was read from, less its
+    reading."""
+    at = _SPAN.format(start=start, end=end)
+    return f"'standardized:' || {filing} || '#' || q.statement || '#' || {at}"
+
+  whole = source("q.filing", "q.from_start", "q.period_end")
+  part = source("q.less_filing", "q.from_start", "q.period_start - INTERVAL 1 DAY")
+  part = part.replace(
+    "CAST(q.period_start - INTERVAL 1 DAY AS VARCHAR)",
+    "CAST(CAST(q.period_start - INTERVAL 1 DAY AS DATE) AS VARCHAR)",
+  )
+  # The filing's fact in the quarter's own reading where it has one, else its
+  # standardized fact (a corrected quarter may have one side uncorrected).
+  con.execute(
+    f"""
+    INSERT INTO lineage
+    WITH sides AS (
+      SELECT q.fact_id, q.reading, q."row", {whole} AS at, 1.0 AS weight,
+             CASE WHEN q.how = 'difference' THEN 'difference of spans'
+                  ELSE 'as stated' END AS computation
+      FROM quarter_facts q
+      UNION ALL
+      SELECT q.fact_id, q.reading, q."row", {part}, -1.0, 'difference of spans'
+      FROM quarter_facts q WHERE q.less_filing IS NOT NULL
+    )
+    SELECT s.fact_id, coalesce(own.fact_id, plain.fact_id), s.weight, s.computation
+    FROM sides s
+    LEFT JOIN facts own ON own.fact_key = s.at || '#' || s.reading || '#' || s."row"
+    LEFT JOIN facts plain ON plain.fact_key = s.at || '#standardized#' || s."row"
+    WHERE coalesce(own.fact_id, plain.fact_id) IS NOT NULL
+    """
+  )
+  con.execute(
+    """
+    INSERT INTO facts
+    SELECT set_key, set_id, fact_key, fact_id, "row", value, period_start, period_end,
+           entity_id, unit_id, filing, statement, reading, NULL, NULL
+    FROM quarter_facts
+    """
+  )
+
+
+def main() -> None:
+  parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n", 1)[0])
+  parser.add_argument("out", type=Path, help="the folder to write the tables into")
+  parser.add_argument(
+    "compiled", type=Path, nargs="+", help="folders compile_standardized wrote"
+  )
+  parser.add_argument("--quarters", type=Path, help="the file derive_quarters wrote")
+  args = parser.parse_args()
+  for table, rows in project(args.out, args.compiled, args.quarters).items():
+    print(f"  {rows:10,d}  {table}")
+
+
+if __name__ == "__main__":
+  main()

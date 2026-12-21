@@ -20,7 +20,8 @@ and single dimensions, and the labels of the elements on them.
 
 One form and one fiscal year a file. Each report keeps the form, fiscal year
 and fiscal period it names for itself, the day it was filed, and its own and
-its filer's identifiers in the graph; each fact keeps its identifier too.
+its filer's identifiers in the graph; each fact keeps its identifier and its
+unit too.
 
 Its one reader is ``generate_filer_styles``.
 """
@@ -42,6 +43,9 @@ class _Icebug:
 
   def __init__(self, folder: Path) -> None:
     self.folder = folder
+
+  def has(self, edge: str) -> bool:
+    return (self.folder / f"indptr_{edge}.parquet").exists()
 
   def node(self, table: str, columns: str, where: str = "true") -> str:
     return (
@@ -69,8 +73,15 @@ class _Icebug:
     )
 
   def one(self, edge: str, key: str, alias: str) -> str:
+    # Only where the first target starts is needed, so the row pointers are
+    # read as they are: working out where each source's targets end means a
+    # window over every source of the corpus.
+    first = (
+      "(SELECT file_row_number AS src, ptr AS lo FROM read_parquet("
+      f"'{self.folder}/indptr_{edge}.parquet', file_row_number=true))"
+    )
     return (
-      f"JOIN {self._ptr(edge)} p{alias} ON p{alias}.src = {key} "
+      f"JOIN {first} p{alias} ON p{alias}.src = {key} "
       f"JOIN {self._idx(edge)} x{alias} ON x{alias}.pos = p{alias}.lo"
     )
 
@@ -88,6 +99,10 @@ class _Tables:
 
   def __init__(self, folder: Path) -> None:
     self.folder = folder
+
+  def has(self, edge: str) -> bool:
+    single = self.folder / "relationships" / f"{edge}.parquet"
+    return single.exists() or (self.folder / "relationships" / edge).is_dir()
 
   def _files(self, kind: str, name: str) -> str:
     single = self.folder / kind / f"{name}.parquet"
@@ -232,6 +247,23 @@ def stage(parquet: Path, out: Path, form: str, fiscal_year: int) -> dict[str, in
     con.execute(
       "UPDATE facts SET fact_id = i.fact_id FROM fact_ids i WHERE i.fact = facts.fact"
     )
+    # And its unit, the same way: a statement's standardized values are in
+    # the currency its facts are stated in. Left empty where the tables given
+    # do not include units (a copy of the export without them).
+    con.execute("ALTER TABLE facts ADD COLUMN unit_id VARCHAR")
+    con.execute("ALTER TABLE facts ADD COLUMN unit VARCHAR")
+    if source.has("FACT_HAS_UNIT"):
+      con.execute(
+        f"""CREATE OR REPLACE TEMP TABLE fact_units AS
+            SELECT f.fact, u.identifier AS unit_id, u.value AS unit
+            FROM (SELECT DISTINCT fact FROM facts) f
+            {one("FACT_HAS_UNIT", "f.fact", "u")}
+            JOIN {node("Unit", "identifier, value")} u ON u.off = xu.dst"""
+      )
+      con.execute(
+        "UPDATE facts SET unit_id = u.unit_id, unit = u.unit "
+        "FROM fact_units u WHERE u.fact = facts.fact"
+      )
   return counts
 
 

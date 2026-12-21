@@ -86,6 +86,7 @@ def _tables() -> GraphTables:
         fact("f-m", 9.0, 1),
       ],
       "Dimension": [{"identifier": "dim", "axis": "x:SiteAxis", "member": "x:North"}],
+      "Unit": [{"identifier": "usd", "value": "USD"}],
       "Association": [
         arc("a1", "Presentation", 1.0, None),
         arc("a2", "Presentation", 2.0, None),
@@ -124,6 +125,7 @@ def _tables() -> GraphTables:
       ),
       "FACT_HAS_PERIOD": edges(("f-cash", "now"), ("f-assets", "now"), ("f-m", "now")),
       "FACT_HAS_DIMENSION": edges(("f-m", "dim")),
+      "FACT_HAS_UNIT": edges(("f-cash", "usd"), ("f-assets", "usd"), ("f-m", "usd")),
       "ELEMENT_HAS_LABEL": edges(("el-us-gaap:Cash", "lab")),
     }
   )
@@ -141,7 +143,7 @@ def _staged(source, out) -> dict[str, list[tuple]]:
     "arcs": "SELECT kind, order_value, weight, from_q, to_q FROM arcs",
     "els": "SELECT qname, is_abstract, item_type, period_type FROM els",
     "facts": "SELECT fact_id, qname, numeric_value, dimension_count, period_type, "
-    "end_date FROM facts",
+    "end_date, unit_id, unit FROM facts",
     "fdims": "SELECT f.fact_id, d.axis, d.member FROM fdims d JOIN facts f USING (fact)",
     "texts": "SELECT qname, value FROM texts",
   }
@@ -203,3 +205,22 @@ def test_part_files_that_repeat_rows_are_read_once(layouts, tmp_path):
 def test_a_folder_that_is_neither_layout_is_refused(tmp_path):
   with pytest.raises(FileNotFoundError):
     layout_of(tmp_path)
+
+
+def test_a_staged_fact_keeps_its_unit(layouts, tmp_path):
+  export, _ = layouts
+  units = {
+    (row[0], row[6], row[7]) for row in _staged(export, tmp_path / "u.duckdb")["facts"]
+  }
+  assert units == {
+    ("f-cash", "usd", "USD"),
+    ("f-assets", "usd", "USD"),
+    ("f-m", "usd", "USD"),
+  }
+
+
+def test_tables_without_units_stage_with_the_unit_empty(layouts, tmp_path):
+  _, processed = layouts
+  (processed / "relationships" / "FACT_HAS_UNIT.parquet").unlink()
+  facts = _staged(processed, tmp_path / "n.duckdb")["facts"]
+  assert len(facts) == 3 and {(row[6], row[7]) for row in facts} == {(None, None)}
