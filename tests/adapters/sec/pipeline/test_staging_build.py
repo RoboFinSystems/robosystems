@@ -103,7 +103,7 @@ def test_publishing_uploads_the_file_and_says_what_it_holds(tmp_path):
   published = publish_staging_file(s3, "b", KEY, local, "incremental")
 
   assert published["s3_uri"] == f"s3://b/{KEY}"
-  assert published["file_size_bytes"] == local.stat().st_size
+  assert published["file_size_bytes"] == str(local.stat().st_size)
   key, extra = s3.uploads[0]
   assert key == KEY and extra["Metadata"]["build_mode"] == "incremental"
   assert extra["Metadata"]["built_by"] == "orchestrator"
@@ -545,3 +545,64 @@ def test_the_instance_is_marked_busy_for_the_restore(restore):
 
   restore.begin.assert_awaited_once_with("i-1", "staging_restore")
   restore.end.assert_awaited_once_with("i-1", "lease-1")
+
+
+@pytest.mark.unit
+def test_the_tables_the_stager_builds_itself_are_not_tables_lost(build):
+  # The industry tables have no processed files: the stager makes them from
+  # the framework's own, after the rest is staged.
+  FakeProcessor.tables = {
+    "Industry": SimpleNamespace(skipped=True),
+    "ENTITY_HAS_INDUSTRY": SimpleNamespace(skipped=True),
+  }
+
+  build.run(shared=False, mode="full")
+
+  assert _rows(build.s3._path(KEY)) == 9
+
+
+@pytest.mark.unit
+def test_a_build_uses_every_cpu_of_its_task_unless_told_how_many(build, monkeypatch):
+  from robosystems.graph_api.core.duckdb import pool
+
+  seen: list[int | None] = []
+  real = FakeProcessor._stage
+
+  async def watching(self, name, sql):
+    seen.append(pool._threads_override)
+    return await real(self, name, sql)
+
+  monkeypatch.setattr(FakeProcessor, "_stage", watching)
+  monkeypatch.setattr(staging_build.os, "cpu_count", lambda: 8)
+  _database(build.s3._path(KEY), 5)
+
+  build.run(shared=False)
+  build.run(shared=False, duckdb_threads=3)
+
+  assert seen == [8, 3]
+  # Put back when the build ends, as the memory limit is.
+  assert pool._threads_override is None
+
+
+@pytest.mark.unit
+def test_a_build_says_what_it_used_of_its_task(build):
+  _database(build.s3._path(KEY), 5)
+
+  result = build.run(shared=False)
+
+  assert set(result.metadata["usage"]) == {
+    "cpus",
+    "peak_memory_gb",
+    "peak_cpu_percent",
+    "mean_cpu_percent",
+  }
+
+
+@pytest.mark.unit
+def test_usage_is_sampled_while_the_work_runs():
+  import time
+
+  with staging_build.Usage(seconds=0.01) as usage:
+    time.sleep(0.1)
+
+  assert usage.summary()["peak_memory_gb"] > 0

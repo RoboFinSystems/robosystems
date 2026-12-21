@@ -159,6 +159,9 @@ class SECStagingBuildConfig(Config):
   )
   trial: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,40}$")
   replace_published: bool = False
+  # None: every CPU the run's task has. A graph instance reads its count from
+  # its tier; a run task has none, and the default would leave half idle.
+  duckdb_threads: int | None = Field(default=None, ge=1, le=64)
 
 
 class SECStagingRestoreConfig(Config):

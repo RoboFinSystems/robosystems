@@ -10,6 +10,7 @@ the file is built in place and nothing is fetched, published or restored.
 """
 
 import asyncio
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -21,16 +22,78 @@ from robosystems.config import env
 from .configs import SECStagingBuildConfig, SECStagingRestoreConfig
 
 S3_MULTIPART_CHUNKSIZE = 100 * 1024 * 1024  # 100 MB
-S3_MAX_CONCURRENCY = 8
+# The file is fetched and published whole on every build, so the transfer is
+# a fixed cost of each run. Parts in flight are bounded by this, not by the
+# task's CPUs: eight took just under four minutes for 64 GB.
+S3_MAX_CONCURRENCY = 32
 
 # The tables a restored file must hold for the instance to take it: without
 # them a materialization would build an empty graph.
 REQUIRED_TABLES = ["Entity", "Report", "Fact", "Element"]
 
 
-# Tables that hold only what the corpus's standardization derives. Until it
-# has written any, they have no files in any year, which is no table lost.
-MAY_BE_EMPTY = frozenset({"ENTITY_HAS_FACT_SET", "FACT_DERIVED_FROM_FACT"})
+# Tables with no processed files of their own, so staging reports each as
+# passed over and none is a table lost. The industry tables are built by the
+# stager itself, from the framework's files, once the rest is staged. The
+# other two hold only what the corpus's standardization derives, and have no
+# files until it has written some.
+MAY_BE_EMPTY = frozenset(
+  {
+    "Industry",
+    "ENTITY_HAS_INDUSTRY",
+    "ENTITY_HAS_FACT_SET",
+    "FACT_DERIVED_FROM_FACT",
+  }
+)
+
+
+class Usage:
+  """What a build used of its task, sampled while it runs: the cluster keeps
+  no per-task series for a run, so the run says it itself."""
+
+  def __init__(self, seconds: float = 15.0):
+    import threading
+
+    self.seconds = seconds
+    self.peak_memory_gb = 0.0
+    self.peak_cpu_percent = 0.0
+    self._cpu: list[float] = []
+    self._stop = threading.Event()
+    self._thread = threading.Thread(target=self._watch, daemon=True)
+
+  def _watch(self) -> None:
+    import psutil
+
+    psutil.cpu_percent(interval=None)
+    while not self._stop.wait(self.seconds):
+      try:
+        memory = psutil.virtual_memory()
+        used = (memory.total - memory.available) / (1024**3)
+        self.peak_memory_gb = max(self.peak_memory_gb, used)
+        cpu = psutil.cpu_percent(interval=None)
+        self._cpu.append(cpu)
+        self.peak_cpu_percent = max(self.peak_cpu_percent, cpu)
+      except Exception:
+        return
+
+  def __enter__(self) -> Usage:
+    self._thread.start()
+    return self
+
+  def __exit__(self, *_: object) -> None:
+    self._stop.set()
+    self._thread.join(timeout=5)
+
+  def summary(self) -> dict[str, float]:
+    import os
+
+    mean = sum(self._cpu) / len(self._cpu) if self._cpu else 0.0
+    return {
+      "cpus": float(os.cpu_count() or 0),
+      "peak_memory_gb": round(self.peak_memory_gb, 1),
+      "peak_cpu_percent": round(self.peak_cpu_percent, 1),
+      "mean_cpu_percent": round(mean, 1),
+    }
 
 
 def shares_the_staging_folder() -> bool:
@@ -99,7 +162,9 @@ def publish_staging_file(
     "s3_uri": f"s3://{bucket}/{key}",
     "s3_bucket": bucket,
     "s3_key": key,
-    "file_size_bytes": size,
+    # As text: a file this size is past what an integer metadata entry holds,
+    # and the run recorded nothing for it.
+    "file_size_bytes": str(size),
     "file_size_gb": round(size / (1024**3), 2),
     "etag": str(head.get("ETag", "")).strip('"'),
   }
@@ -264,7 +329,10 @@ def sec_staging_built(
   """
   from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
   from robosystems.graph_api.client.local_staging import LocalStagingClient
-  from robosystems.graph_api.core.duckdb.pool import set_duckdb_memory_override
+  from robosystems.graph_api.core.duckdb.pool import (
+    set_duckdb_memory_override,
+    set_duckdb_threads_override,
+  )
 
   graph_id = config.graph_id
   in_place = shares_the_staging_folder()
@@ -326,6 +394,11 @@ def sec_staging_built(
   previous_limit: str | None = None
   if config.duckdb_memory_limit:
     previous_limit = set_duckdb_memory_override(config.duckdb_memory_limit, graph_id)
+  # The Graph API shares the folder in development and sets its own count.
+  previous_threads: int | None = None
+  threads = None if in_place else config.duckdb_threads or os.cpu_count()
+  if threads:
+    previous_threads = set_duckdb_threads_override(threads)
 
   processor = XBRLDuckDBGraphProcessor(graph_id=graph_id, staging_client=local)
 
@@ -369,12 +442,17 @@ def sec_staging_built(
     finally:
       await local.close()
 
+  usage = Usage()
   try:
-    result = asyncio.run(build())
+    with usage:
+      result = asyncio.run(build())
   finally:
     if config.duckdb_memory_limit:
       set_duckdb_memory_override(previous_limit, graph_id)
+    if threads:
+      set_duckdb_threads_override(previous_threads)
     context.log.info(f"Free disk (GB): {free_gb}")
+    context.log.info(f"Used while staging: {usage.summary()}")
 
   if result.status != "success":
     raise Failure(
@@ -402,6 +480,7 @@ def sec_staging_built(
     "published": not in_place,
     "trial": config.trial or "",
     "free_disk_gb": free_gb,
+    "usage": usage.summary(),
   }
   if not in_place:
     _check_built(path, result, config.mode)

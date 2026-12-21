@@ -341,6 +341,8 @@ class DuckDBConnectionPool:
     """
     from robosystems.config import env
 
+    if _threads_override:
+      return _threads_override
     try:
       from robosystems.config.graph_tier import GraphTierConfig
 
@@ -795,6 +797,18 @@ def get_duckdb_pool() -> DuckDBConnectionPool:
 # Memory limit overrides, keyed by graph_id so concurrently staging graphs
 # cannot clobber each other's boost.
 _memory_limit_overrides: dict[str, str] = {}
+
+# A thread count for a process that is not a graph instance, and so has no
+# tier to read one from: a staging build on the orchestrator.
+_threads_override: int | None = None
+
+
+def set_duckdb_threads_override(threads: int | None) -> int | None:
+  """Set (or, with ``None``, clear) the thread count connections opened
+  afterwards are given, and return the previous override."""
+  global _threads_override
+  old_value, _threads_override = _threads_override, threads or None
+  return old_value
 
 
 def set_duckdb_memory_override(limit: str | None, graph_id: str = "sec") -> str | None:
