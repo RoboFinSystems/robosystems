@@ -77,6 +77,27 @@ class TestRequestSizeLimit:
     assert r.status_code == 200
     assert r.json() == {"len": 300}
 
+  def test_body_with_too_many_values_is_413(self):
+    client = TestClient(_app(max_body_size=10_000, max_values=100))
+    r = client.post("/echo", content=b"[" + b",".join([b"{}"] * 100) + b"]")
+    assert r.status_code == 413
+    assert "100 values" in r.json()["detail"]
+
+  def test_value_count_holds_across_chunks(self):
+    client = TestClient(_app(max_body_size=10_000, max_values=100))
+
+    def gen():
+      for _ in range(30):
+        yield b"[0],[0],"
+
+    assert client.post("/echo", content=gen()).status_code == 413
+
+  def test_a_full_size_report_fits_the_default_value_limit(self):
+    """10 MB at 55 bytes a value, the densest a published holon measures."""
+    client = TestClient(_app())
+    body = (b'"' + b"x" * 52 + b'",') * (10_000_000 // 55)
+    assert client.post("/echo", content=body).status_code == 200
+
   def test_empty_body_and_get_pass(self):
     client = TestClient(_app(max_body_size=1000))
     assert client.get("/ping").status_code == 200

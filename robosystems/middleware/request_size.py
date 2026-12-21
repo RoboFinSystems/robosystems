@@ -16,16 +16,26 @@ from collections.abc import Sequence
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from robosystems.config.constants import PUBLIC_MAX_REQUEST_SIZE
+from robosystems.config.constants import (
+  PUBLIC_MAX_REQUEST_SIZE,
+  PUBLIC_MAX_REQUEST_VALUES,
+)
 from robosystems.logger import logger
 
 
 class BodySizeLimitMiddleware:
-  """Reject request bodies larger than a per-request byte limit with a 413."""
+  """Reject request bodies larger than a per-request byte limit with a 413.
 
-  def __init__(self, app: ASGIApp, *, max_body_size: int) -> None:
+  ``max_values`` also bounds how many JSON values a body can hold, which is
+  what decides its size once parsed.
+  """
+
+  def __init__(
+    self, app: ASGIApp, *, max_body_size: int, max_values: int | None = None
+  ) -> None:
     self.app = app
     self.max_body_size = max_body_size
+    self.max_values = max_values
 
   def _limit_for(self, path: str) -> tuple[int, str]:
     """The byte limit for ``path``, and the noun to describe it in the 413."""
@@ -48,15 +58,30 @@ class BodySizeLimitMiddleware:
 
     buffered: list[Message] = []
     received = 0
+    values = 0
     while True:
       message = await receive()
       if message["type"] != "http.request":
         buffered.append(message)
         break
-      received += len(message.get("body", b""))
+      chunk = message.get("body", b"")
+      received += len(chunk)
       if received > limit:
         await self._reject(send, path, received, limit, label, source="stream")
         return
+      if self.max_values is not None:
+        values += chunk.count(b",") + chunk.count(b"{") + chunk.count(b"[")
+        if values > self.max_values:
+          await self._reject(
+            send,
+            path,
+            values,
+            self.max_values,
+            label,
+            source="values",
+            unit="values",
+          )
+          return
       buffered.append(message)
       if not message.get("more_body", False):
         break
@@ -73,9 +98,10 @@ class BodySizeLimitMiddleware:
     label: str,
     *,
     source: str,
+    unit: str = "bytes",
   ) -> None:
     logger.warning(
-      f"Request {label} too large on {path}: {size:,} bytes "
+      f"Request {label} too large on {path}: {size:,} {unit} "
       f"exceeds {limit:,} ({source})"
     )
     body = (
@@ -83,7 +109,7 @@ class BodySizeLimitMiddleware:
       + label.encode()
       + b" too large. Max allowed: "
       + str(limit).encode()
-      + b' bytes"}'
+      + f' {unit}"}}'.encode()
     )
     await send(
       {
@@ -108,9 +134,10 @@ class RequestSizeLimitMiddleware(BodySizeLimitMiddleware):
     app: ASGIApp,
     *,
     max_body_size: int = PUBLIC_MAX_REQUEST_SIZE,
+    max_values: int | None = PUBLIC_MAX_REQUEST_VALUES,
     path_limits: Sequence[tuple[str, int]] = (),
   ) -> None:
-    super().__init__(app, max_body_size=max_body_size)
+    super().__init__(app, max_body_size=max_body_size, max_values=max_values)
     # Longest prefix first so a specific path wins over a broader one.
     self.path_limits = tuple(
       sorted(path_limits, key=lambda item: len(item[0]), reverse=True)

@@ -17,6 +17,9 @@ MAX_ERROR_MESSAGE_LENGTH = 1000  # characters
 # Public request-body limits. FastAPI reads the body before auth or rate limits
 # run, so this is the only bound; uploads go to S3 via presigned URLs.
 PUBLIC_MAX_REQUEST_SIZE = 10 * 1024 * 1024  # 10 MB
+# Counted as the commas and opening brackets in the body, text included. A
+# published 10-K holon runs about 18,000 a megabyte, so a full-size one fits.
+PUBLIC_MAX_REQUEST_VALUES = 250_000
 WEBHOOK_MAX_REQUEST_SIZE = 512 * 1024  # 512 KB
 
 # Dagster GraphQL client timeout (library default 300s). It runs on the API
