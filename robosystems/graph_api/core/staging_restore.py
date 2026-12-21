@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import threading
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -33,6 +34,9 @@ if TYPE_CHECKING:
 S3_MULTIPART_CHUNKSIZE = 100 * 1024 * 1024  # 100 MB
 S3_MAX_CONCURRENCY = 8
 LOCK_REFRESH_SECONDS = 300
+# Room kept free beyond the incoming file: DuckDB's own temporary files and
+# the write-ahead log of whatever writes next.
+FREE_SPACE_RESERVE = 0.05
 INCOMING_SUFFIX = ".incoming"
 
 
@@ -68,6 +72,9 @@ class StagingRestoreService:
     ``lock`` is the materialization lock the caller holds for the run. It is
     refreshed while the file downloads, and the switch is refused once it is
     no longer ours: a build that took it since may be reading the old file.
+    One restore a lock: a caller that passes its token must not start a
+    second restore of the same graph under it, since both would write the
+    same incoming file.
     """
     started = datetime.now(UTC)
     await self.task_manager.update_task(
@@ -80,6 +87,14 @@ class StagingRestoreService:
       },
     )
 
+    loop = asyncio.get_running_loop()
+
+    def note(stage: str) -> None:
+      """Record the stage on the task, from the worker thread."""
+      asyncio.run_coroutine_threadsafe(
+        self.task_manager.update_task(task_id, metadata={"stage": stage}), loop
+      )
+
     lost = threading.Event()
     keeper = asyncio.create_task(self._keep(lock, lost)) if lock else None
     try:
@@ -91,6 +106,7 @@ class StagingRestoreService:
         s3_source["key"],
         required_tables or [],
         lost,
+        note,
       )
     finally:
       if keeper:
@@ -122,6 +138,7 @@ class StagingRestoreService:
     key: str,
     required_tables: list[str],
     lost: threading.Event,
+    note: Callable[[str], None],
   ) -> dict[str, Any]:
     final = get_duckdb_staging_path(graph_id, base_path=str(self.duckdb_pool.base_path))
     final.parent.mkdir(parents=True, exist_ok=True)
@@ -133,7 +150,7 @@ class StagingRestoreService:
     head = s3_client.head_object(Bucket=bucket, Key=key)
     size = int(head["ContentLength"])
     free = shutil.disk_usage(final.parent).free
-    if size > free:
+    if size * (1 + FREE_SPACE_RESERVE) > free:
       raise OSError(
         f"s3://{bucket}/{key} is {size / 1024**3:.1f} GB and the staging volume "
         f"has {free / 1024**3:.1f} GB free; the file in place is kept until the "
@@ -165,13 +182,18 @@ class StagingRestoreService:
           f"Downloaded {downloaded} bytes of {size} from s3://{bucket}/{key}"
         )
 
+      note("verifying")
       tables = self._tables(incoming)
       missing = sorted(set(required_tables) - set(tables))
       if missing:
         raise ValueError(f"s3://{bucket}/{key} has no table {', '.join(missing)}")
+      # The last look at the lock. A lock lost between here and the rename
+      # is not seen: the gap is the rename itself, against a lock that is
+      # refreshed with most of an hour to spare.
       if lost.is_set():
         raise LockLost("materialization lock lost before the switch")
 
+      note("switching")
       self.duckdb_pool.replace_database(graph_id, incoming)
     finally:
       incoming.unlink(missing_ok=True)

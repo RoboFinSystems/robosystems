@@ -1,6 +1,7 @@
 """The staging restore: a database built off the instance replaces the one in
 place only once it has been downloaded whole and checked."""
 
+import asyncio
 import shutil
 import threading
 import time
@@ -92,6 +93,22 @@ async def test_the_new_file_replaces_the_one_in_place(staging, tmp_path):
 
 @pytest.mark.unit
 @pytest.mark.asyncio
+async def test_the_task_names_the_stage_it_is_in(staging, tmp_path):
+  built = _database(tmp_path / "built.duckdb", {"Fact": 7})
+  service = _service(staging, FakeS3(built))
+
+  await service.execute_restore("t1", "sec", SOURCE)
+  await asyncio.sleep(0.05)  # the stage notes are sent from the worker thread
+
+  stages = [
+    call.kwargs["metadata"]["stage"]
+    for call in service.task_manager.update_task.await_args_list
+  ]
+  assert stages == ["downloading", "verifying", "switching"]
+
+
+@pytest.mark.unit
+@pytest.mark.asyncio
 async def test_a_graph_with_no_staging_file_yet_gets_one(staging, tmp_path):
   built = _database(tmp_path / "built.duckdb", {"Fact": 4})
   await _service(staging, FakeS3(built)).execute_restore("t1", "sec", SOURCE)
@@ -162,7 +179,8 @@ async def test_a_file_larger_than_the_free_space_is_not_downloaded(
   s3.download_file = None  # would fail the test if it were called
   monkeypatch.setattr(
     "robosystems.graph_api.core.staging_restore.shutil.disk_usage",
-    lambda _path: shutil._ntuple_diskusage(100, 90, 10),
+    # Room for the file itself, but not for the reserve kept beside it.
+    lambda _path: shutil._ntuple_diskusage(0, 0, built.stat().st_size),
   )
 
   with pytest.raises(OSError, match="both must fit"):

@@ -614,3 +614,25 @@ async def test_a_failed_staging_task_is_recorded_and_frees_the_lock(monkeypatch)
   task_manager.fail_task.assert_awaited_once_with("t", "holds no tables")
   task_manager.complete_task.assert_not_awaited()
   assert held.ended
+
+
+@pytest.mark.parametrize("status_code", [409, 503])
+def test_staging_restore_passes_on_a_refused_lock(
+  staging_client, monkeypatch, status_code
+):
+  client = staging_client(FakeClusterService(read_only=False))
+
+  async def refuse(graph_id, token, conflict_detail):
+    raise HTTPException(status_code=status_code, detail=conflict_detail)
+
+  monkeypatch.setattr(restore_module, "take_materialization_lock", refuse)
+
+  response = client.post(
+    "/databases/sec/staging-restore",
+    json=STAGING_BODY,
+    headers={"X-Materialization-Lock-Token": "not-the-holders"},
+  )
+
+  assert response.status_code == status_code
+  client.task_manager.create_task.assert_not_awaited()
+  client.perform.assert_not_called()
