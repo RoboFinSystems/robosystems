@@ -20,11 +20,12 @@ echo "Starting LadybugDB writer setup at $(date)"
 : ${ENVIRONMENT:?"ENVIRONMENT variable must be set"}
 : ${LBUG_NODE_TYPE:?"LBUG_NODE_TYPE variable must be set"}
 
-# REPOSITORY_TYPE is required for single-repo writers, SHARED_REPOSITORIES for multi-repo shared writers
-if [ "${LBUG_NODE_TYPE}" = "shared_master" ] || [ "${LBUG_NODE_TYPE}" = "shared_replica" ]; then
-    : ${SHARED_REPOSITORIES:?"SHARED_REPOSITORIES variable must be set for shared writers"}
-else
-    : ${REPOSITORY_TYPE:?"REPOSITORY_TYPE variable must be set for user writers"}
+: ${REPOSITORY_TYPE:?"REPOSITORY_TYPE variable must be set"}
+
+# This script starts user-graph writers and nothing else; replicas have their own.
+if [ "${LBUG_NODE_TYPE}" != "writer" ]; then
+    echo "ERROR: ladybug-writer.sh starts writers only, not LBUG_NODE_TYPE=${LBUG_NODE_TYPE}"
+    exit 1
 fi
 
 # Additional variables needed (passed from CloudFormation)
@@ -38,7 +39,6 @@ REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
 # Optional variables with defaults
 INSTANCE_TYPE="${INSTANCE_TYPE:-c6g.medium}"
 LBUG_PORT="${LBUG_PORT:-8001}"
-SHARED_INSTANCE_NAME="${SHARED_INSTANCE_NAME:-shared-writer}"
 
 # Set CloudWatch namespace (environment is dimensionalized in metrics)
 CLOUDWATCH_NAMESPACE="${CloudWatchNamespace:-RoboSystems/Graph}"
@@ -104,20 +104,14 @@ mkdir -p /mnt/ladybug-data
 
 # Request volume attachment from Volume Manager
 echo "Requesting volume attachment from Volume Manager..."
-DATABASES=""
-if [ "${LBUG_NODE_TYPE}" = "shared_master" ]; then
-  # For shared master, specify SEC database
-  DATABASES='["sec"]'
-fi
-
 # Prepare Lambda payload
 PAYLOAD="{
   \"action\": \"instance_launch\",
   \"instance_id\": \"${INSTANCE_ID}\",
   \"node_type\": \"${LBUG_NODE_TYPE}\",
-  \"tier\": \"${WRITER_TIER:-shared}\",
+  \"tier\": \"${WRITER_TIER:-${CLUSTER_TIER}}\",
   \"availability_zone\": \"${AVAILABILITY_ZONE}\",
-  \"databases\": ${DATABASES:-[]}
+  \"databases\": []
 }"
 
 # Lambda CLI v2 requires base64-encoded payload
@@ -228,11 +222,7 @@ aws ec2 create-tags \
   --region ${REGION}
 
 # Tag data volume
-if [ "${LBUG_NODE_TYPE}" = "shared_master" ] || [ "${LBUG_NODE_TYPE}" = "shared_replica" ]; then
-  DATA_VOLUME_NAME="robosystems-ladybug-shared-${ENVIRONMENT}-data"
-else
-  DATA_VOLUME_NAME="robosystems-ladybug-${LBUG_NODE_TYPE}-${ENVIRONMENT}-data"
-fi
+DATA_VOLUME_NAME="robosystems-ladybug-${LBUG_NODE_TYPE}-${ENVIRONMENT}-data"
 
 aws ec2 create-tags \
   --resources ${DATA_VOLUME} \
@@ -360,8 +350,7 @@ export CLUSTER_TIER="${CLUSTER_TIER}"
 export CONTAINER_PORT="${LBUG_PORT}"
 export AWS_REGION="${REGION}"
 export AWS_STACK_NAME="${AWS_STACK_NAME}"
-export REPOSITORY_TYPE="${REPOSITORY_TYPE:-}"
-export SHARED_REPOSITORIES="${SHARED_REPOSITORIES:-}"
+export REPOSITORY_TYPE="${REPOSITORY_TYPE}"
 export MAX_DATABASES="${MAX_DATABASES:-1}"
 
 # Run shared registration script
@@ -390,15 +379,11 @@ export DATA_MOUNT_TARGET="/app/data"
 export LOGS_MOUNT_SOURCE="/mnt/ladybug-data/logs"
 export LOGS_MOUNT_TARGET="/app/logs"
 
-# Set DOCKER_PROFILE based on node type
-if [ "${LBUG_NODE_TYPE}" = "shared_master" ] || [ "${LBUG_NODE_TYPE}" = "shared_replica" ]; then
-  export DOCKER_PROFILE="ladybug-shared-writer"
-else
-  export DOCKER_PROFILE="ladybug-writer"
-fi
-
-export REPOSITORY_TYPE="${REPOSITORY_TYPE:-shared}"
-export SHARED_REPOSITORIES="${SHARED_REPOSITORIES:-}"
+export DOCKER_PROFILE="ladybug-writer"
+export REPOSITORY_TYPE="${REPOSITORY_TYPE}"
+# A writer hosts no shared repository. Kept, empty, because the container
+# runner and a refresh read it from /etc/environment.
+export SHARED_REPOSITORIES=""
 
 # Persist all required variables to /etc/environment for container restarts and refreshes
 echo "DATABASE_TYPE=ladybug" >> /etc/environment
@@ -413,8 +398,8 @@ echo "AVAILABILITY_ZONE=${AVAILABILITY_ZONE}" >> /etc/environment
 echo "INSTANCE_TYPE=${INSTANCE_TYPE}" >> /etc/environment
 echo "AWS_REGION=${REGION}" >> /etc/environment
 echo "CLUSTER_TIER=${CLUSTER_TIER}" >> /etc/environment
-echo "REPOSITORY_TYPE=${REPOSITORY_TYPE:-shared}" >> /etc/environment
-echo "SHARED_REPOSITORIES=${SHARED_REPOSITORIES:-}" >> /etc/environment
+echo "REPOSITORY_TYPE=${REPOSITORY_TYPE}" >> /etc/environment
+echo "SHARED_REPOSITORIES=" >> /etc/environment
 echo "DATABASE_ENDPOINT=${DATABASE_ENDPOINT:-}" >> /etc/environment
 echo "DATABASE_PORT=${DATABASE_PORT:-5432}" >> /etc/environment
 echo "VALKEY_URL=${VALKEY_URL:-}" >> /etc/environment
@@ -526,8 +511,7 @@ EOF
 echo "✅ LadybugDB writer setup completed successfully at $(date)"
 echo "Instance ID: ${INSTANCE_ID}"
 echo "Node Type: ${LBUG_NODE_TYPE}"
-echo "Repository Type: ${REPOSITORY_TYPE:-shared}"
-echo "Shared Repositories: ${SHARED_REPOSITORIES:-N/A}"
+echo "Repository Type: ${REPOSITORY_TYPE}"
 echo "Private IP: ${PRIVATE_IP}"
 echo ""
 echo "Shared scripts used:"

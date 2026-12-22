@@ -76,15 +76,10 @@ on:
 
       # LadybugDB Configuration
       writer_tier:
-        description: "Writer tier (ladybug-standard, ladybug-large, ladybug-xlarge, ladybug-shared)"
+        description: "Writer tier (ladybug-standard, ladybug-large, ladybug-xlarge)"
         required: false
         type: string
         default: "ladybug-standard"
-      shared_repositories:
-        description: "Comma-separated list of shared repositories (required when writer_tier is 'ladybug-shared')"
-        required: false
-        type: string
-        default: ""
       writer_az:
         description: "Availability zone for this tier's ASG and EBS volumes (e.g. us-east-1d). Empty = <aws_region>c. A recovery/capacity lever, not tuning — see the AZ selection step."
         required: false
@@ -151,12 +146,6 @@ on:
       instance_role_arn:
         description: "IAM Role ARN for graph writer instances"
         value: ${{ jobs.deploy.outputs.instance_role_arn }}
-      shared_writer_instance_id:
-        description: "Instance ID of the shared writer (when NodeType=shared_writer)"
-        value: ${{ jobs.deploy.outputs.shared_writer_instance_id }}
-      shared_writer_endpoint:
-        description: "HTTP endpoint URL for shared writer (when NodeType=shared_writer)"
-        value: ${{ jobs.deploy.outputs.shared_writer_endpoint }}
       writer_asg_name:
         description: "Auto Scaling Group Name for writers (when NodeType=writer)"
         value: ${{ jobs.deploy.outputs.writer_asg_name }}
@@ -177,8 +166,6 @@ jobs:
     outputs:
       security_group_id: ${{ steps.get-outputs.outputs.security_group_id }}
       instance_role_arn: ${{ steps.get-outputs.outputs.instance_role_arn }}
-      shared_writer_instance_id: ${{ steps.get-outputs.outputs.shared_writer_instance_id }}
-      shared_writer_endpoint: ${{ steps.get-outputs.outputs.shared_writer_endpoint }}
       writer_asg_name: ${{ steps.get-outputs.outputs.writer_asg_name }}
 
     steps:
@@ -343,7 +330,7 @@ jobs:
           fi
 
           # Build parameters
-          # Use selected subnet for shared tier, all subnets for others
+          # One subnet: a writer's data volume lives in a single zone
           SUBNET_PARAM="${{ steps.az_selection.outputs.selected_subnet }}"
 
           LBUG_STACK_PARAMS="ParameterKey=Environment,ParameterValue=${{ inputs.environment }} \
@@ -368,7 +355,6 @@ jobs:
                 ParameterKey=ECRImageTag,ParameterValue=${{ inputs.ecr_image_tag }} \
                 ParameterKey=VolumeDetachmentTopicArn,ParameterValue=\"${{ inputs.volume_detachment_topic_arn }}\" \
                 ParameterKey=VolumeManagerFunctionArn,ParameterValue=\"${{ inputs.volume_manager_function_arn }}\" \
-                ParameterKey=SharedRepositories,ParameterValue=\"${{ inputs.shared_repositories }}\" \
                 ParameterKey=ServiceTag,ParameterValue=\"RoboSystems\" \
                 ParameterKey=ComponentTag,ParameterValue=\"LadybugWriter\""
 

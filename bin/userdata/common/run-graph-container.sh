@@ -9,7 +9,7 @@ set -e
 # refresh-graph-container.sh asks for it via --print-container-name rather than
 # re-deriving, so there is exactly one spelling of the mapping.
 determine_container_name() {
-    if [ "${NODE_TYPE}" = "shared_master" ] || [ "${NODE_TYPE}" = "shared_replica" ]; then
+    if [ "${NODE_TYPE}" = "shared_replica" ]; then
         echo "graph-api-shared"
     else
         echo "graph-api"
@@ -107,7 +107,7 @@ EXTRA_ENV_VARS="-e LBUG_NODE_TYPE=${NODE_TYPE} \
     -e LBUG_DATABASE_PATH=${DATA_MOUNT_TARGET}/lbug-dbs \
     -e TMPDIR=${DATA_MOUNT_TARGET}/tmp \
     -e LBUG_PORT=${CONTAINER_PORT} \
-    -e LBUG_ROLE=$(if [ "${NODE_TYPE}" = "shared_replica" ]; then echo "replica"; else echo "master"; fi) \
+    -e LBUG_ROLE=$(if [ "${NODE_TYPE}" = "shared_replica" ]; then echo "replica"; else echo "writer"; fi) \
     -e LBUG_ACCESS_PATTERN=api_writer"
 HEALTH_CMD="python3 /app/bin/healthcheck.py http://localhost:${CONTAINER_PORT}/health 10"
 
@@ -165,9 +165,9 @@ docker run -d \
 echo "Waiting for ${DATABASE_TYPE} container to become healthy..."
 echo "Checking health on port ${CONTAINER_PORT}..."
 
-# Shared writers may need more time to initialize
-if [ "${NODE_TYPE}" = "shared_master" ] || [ "${NODE_TYPE}" = "shared_replica" ]; then
-  echo "Shared writer detected, waiting additional time for initialization..."
+# A replica needs more time to initialize
+if [ "${NODE_TYPE}" = "shared_replica" ]; then
+  echo "Shared replica detected, waiting additional time for initialization..."
   sleep 30
 else
   sleep 10
