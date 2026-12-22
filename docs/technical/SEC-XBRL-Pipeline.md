@@ -358,7 +358,7 @@ just tables-query sec "SELECT el.qname, f.numeric_value, p.start_date, p.end_dat
 - `Entity` - Companies with SEC CIK identifiers
 - `Report` - 10-K and 10-Q filings
 - `Fact` - Financial metrics with values
-- `Element` - us-gaap metric definitions (with `canonical_concept` stamped from the curated table)
+- `Element` - us-gaap metric definitions
 - `Period` - Date/duration contexts
 - `Unit` - Measurement units (USD, shares, etc.)
 - `Dimension` - Segments and breakdowns
@@ -612,16 +612,14 @@ just sec-health v
 
 ### Find Available Financial Metrics
 
-`build-fact-grid` takes plain concept names in `canonical_concepts` and needs no qname. To see the elements behind a concept, query directly:
-
-`canonical_concept` is stamped during DuckDB staging from a curated table of standard `us-gaap` and `ifrs-full` qnames (`adapters/sec/taxonomy/`); filer extensions carry none. Editing the table changes every staged row on the next nightly run, with no reprocess.
+`build-fact-grid` takes plain concept names in `canonical_concepts` and needs no qname. It reads the standardized `rs-gaap` rows first, then a curated table of standard `us-gaap` and `ifrs-full` qnames (`adapters/sec/taxonomy/`). To see the filed elements behind a standardized row, follow its lineage:
 
 ```bash
-# Elements mapped to a canonical concept
-just graph-query sec "MATCH (el:Element) WHERE el.canonical_concept = 'revenue' RETURN el.qname, el.canonical_confidence LIMIT 20"
+# The filed elements NVIDIA's standardized revenue was read from
+just graph-query sec "MATCH (e:Entity {ticker: 'NVDA'})<-[:FACT_HAS_ENTITY]-(s:Fact)-[:FACT_HAS_ELEMENT]->(:Element {qname: 'rs-gaap:Revenues'}), (s)-[:FACT_DERIVED_FROM_FACT]->(f:Fact)-[:FACT_HAS_ELEMENT]->(el:Element) WHERE el.qname <> 'rs-gaap:Revenues' RETURN DISTINCT el.qname LIMIT 20"
 ```
 
-Common financial metrics (XBRL qname → canonical concept):
+Common financial metrics (XBRL qname → plain concept name):
 
 - `us-gaap:Revenues` → `revenue`
 - `us-gaap:NetIncomeLoss` → `net_income`

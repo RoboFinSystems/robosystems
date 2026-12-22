@@ -11,7 +11,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from robosystems.adapters.sec.processors.ingestion.models import (
-  LARGE_TABLE_STAGING_TIMEOUT,
   STAGING_MAX_RETRIES,
   TableInfo,
 )
@@ -515,64 +514,8 @@ class TestStageToDuckDBExceptionHandling:
 
 
 @pytest.mark.unit
-class TestStampCanonicalConcepts:
-  """The curated qname table is stamped onto Element after every stage."""
-
-  @pytest.mark.asyncio
-  async def test_stamps_mapped_rows_and_clears_the_rest(self):
-    from robosystems.adapters.sec.taxonomy import canonical_element_map
-
-    stager = _make_stager()
-    client = AsyncMock()
-    client.execute_write.side_effect = [{"rows": [[12]]}, {"rows": [[340]]}]
-
-    counts = await stager.stamp_canonical_concepts(client)
-
-    assert counts == (12, 340)
-    stamp_call, clear_call = client.execute_write.call_args_list
-    mapping = canonical_element_map()
-    qnames, concepts = stamp_call.kwargs["parameters"]
-    assert dict(zip(qnames, concepts, strict=True)) == mapping
-    assert stamp_call.kwargs["sql"].startswith('UPDATE "Element" SET canonical_concept')
-    assert clear_call.kwargs["parameters"] == [qnames]
-    assert "canonical_concept = NULL" in clear_call.kwargs["sql"]
-    assert {c.kwargs["timeout"] for c in (stamp_call, clear_call)} == {
-      LARGE_TABLE_STAGING_TIMEOUT
-    }
-
-  @pytest.mark.asyncio
-  @patch(
-    "robosystems.adapters.sec.processors.ingestion.staging.get_staging_duckdb_path"
-  )
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.get_graph_client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.RoboLedgerContext")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
-  @patch("robosystems.adapters.sec.processors.ingestion.staging.env")
-  async def test_full_staging_stamps_once_element_is_staged(
-    self, mock_env, mock_s3_client, mock_context, mock_get_client, mock_duckdb_path
-  ):
-    mock_env.SHARED_PROCESSED_BUCKET = "test-bucket"
-    mock_duckdb_path.return_value = "/data/staging/sec.duckdb"
-    mock_context.get_all_table_names_for_context.return_value = {"Element": "nodes"}
-    mock_context.SEC_REPOSITORY = "sec"
-    mock_client = AsyncMock()
-    mock_client.create_table.return_value = {
-      "status": "success",
-      "result": {"row_count": 10, "duration_seconds": 1.0},
-      "duration_seconds": 1.0,
-    }
-    mock_get_client.return_value = mock_client
-
-    from robosystems.adapters.sec.processors.ingestion.staging import DuckDBStager
-
-    stager = DuckDBStager()
-    with patch.object(
-      stager, "stamp_canonical_concepts", AsyncMock(return_value=(1, 0))
-    ) as stamp:
-      result = await stager.stage_to_duckdb()
-
-    assert result.status == "success"
-    stamp.assert_awaited_once()
+class TestStampEntityIdentity:
+  """The catalog's tickers and names are stamped onto Entity."""
 
   @pytest.mark.asyncio
   @patch("robosystems.adapters.sec.processors.ingestion.staging.S3Client")
@@ -772,17 +715,17 @@ class TestStampCanonicalConcepts:
     assert result.status == "success" and order == ["latest", "stamp"]
 
   @pytest.mark.asyncio
-  @pytest.mark.parametrize(
-    ("table", "step"),
-    [("Element", "stamp_canonical_concepts"), ("Entity", "keep_latest_entities")],
-  )
-  async def test_a_failed_step_fails_the_stage(self, table, step):
+  async def test_a_failed_step_fails_the_stage(self):
     """A graph is never built on rows a later step did not write."""
     stager = _make_stager()
     stager.staging_client = AsyncMock()
     with (
-      _one_table_staged(stager, table),
-      patch.object(stager, step, AsyncMock(side_effect=RuntimeError("Write failed"))),
+      _one_table_staged(stager, "Entity"),
+      patch.object(
+        stager,
+        "keep_latest_entities",
+        AsyncMock(side_effect=RuntimeError("Write failed")),
+      ),
     ):
       result = await stager.stage_to_duckdb(start_year=2024)
 

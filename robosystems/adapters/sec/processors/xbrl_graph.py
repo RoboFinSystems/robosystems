@@ -301,27 +301,14 @@ class XBRLGraphProcessor:
   def enrich_dataframes(self):
     """Canonical enrichment of the Structure DataFrame.
 
-    Element canonical concepts are not assigned here: staging stamps them from
-    the curated qname table (``DuckDBStager.stamp_canonical_concepts``), so the
-    columns are written empty. A Statement the title heuristic cannot classify
-    falls back to an embedding, computed transiently and never persisted."""
+    A Statement the title heuristic cannot classify falls back to an embedding,
+    computed transiently and never persisted."""
     from robosystems.adapters.sec.enrichment import (
       SemanticEnricher,
       classify_structure_heuristic,
       compose_structure_text,
       parse_structure_definition,
     )
-
-    # LadybugDB COPY FROM is positional; these columns must exist in schema order,
-    # typed so an all-empty column is not written to parquet as the null type.
-    if hasattr(self, "elements_df") and not self.elements_df.empty:
-      index = self.elements_df.index
-      self.elements_df["canonical_concept"] = pd.Series(
-        pd.NA, index=index, dtype="string"
-      )
-      self.elements_df["canonical_confidence"] = pd.Series(
-        float("nan"), index=index, dtype="float64"
-      )
 
     if hasattr(self, "structures_df") and not self.structures_df.empty:
       logger.info(f"Enriching {len(self.structures_df)} structures")

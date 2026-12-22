@@ -57,7 +57,7 @@ def _compute_embeddings(
 
 
 def canonical_element_map() -> dict[str, str]:
-  """qname → canonical concept id, the curated table staging stamps onto Element.
+  """qname → canonical concept id, the curated table `build-fact-grid` falls back to.
 
   Each concept's ``expected_elements`` are the qnames that report that total;
   a qname belongs to at most one concept. No embeddings are computed.
