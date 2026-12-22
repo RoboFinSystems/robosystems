@@ -17,9 +17,14 @@ from robosystems.dagster.resources import DatabaseResource
 
 
 class RebuildDocumentsConfig(Config):
-  """One graph, or — left unset — every graph that has documents."""
+  """One graph, or — left unset — every graph that has documents.
+
+  ``only_missing`` skips a document that already has sections, so the job
+  can run after every upgrade and do nothing where nothing is missing.
+  """
 
   graph_id: str | None = None
+  only_missing: bool = False
 
 
 @op
@@ -46,7 +51,12 @@ def rebuild_documents(
 
     for graph_id in graph_ids:
       indexed = sections = failed = 0
-      for doc_id in Document.ids_by_graph(graph_id, session):
+      doc_ids = Document.ids_by_graph(
+        graph_id, session, without_sections=config.only_missing
+      )
+      if config.only_missing and not doc_ids:
+        continue
+      for doc_id in doc_ids:
         try:
           doc = Document.get_by_id_and_graph(doc_id, graph_id, session)
           if doc is None:
@@ -89,5 +99,6 @@ def rebuild_documents(
   ),
 )
 def rebuild_documents_job():
-  """Manually triggered: to backfill, or to repair one graph."""
+  """Launched by an upgrade for documents without sections, and by hand to
+  rebuild every document or repair one graph."""
   rebuild_documents()

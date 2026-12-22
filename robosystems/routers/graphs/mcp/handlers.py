@@ -212,6 +212,13 @@ def served_tool_definitions(mcp_tools: Any, graph_id: str) -> list[dict[str, Any
     except ValueError:
       manifest = None
     query_guidance = getattr(manifest, "cypher_query_guidance", None)
+    corpus_guidance = getattr(manifest, "cypher_query_corpus_guidance", None)
+    if (
+      query_guidance
+      and corpus_guidance
+      and any(tool["name"] == "search-documents" for tool in tools)
+    ):
+      query_guidance = f"{query_guidance}\n{corpus_guidance}"
 
   for tool in tools:
     if tool["name"] in SCOPED_TOOL_NAMES:

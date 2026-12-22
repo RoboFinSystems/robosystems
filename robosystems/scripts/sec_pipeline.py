@@ -170,6 +170,7 @@ class SECPipeline:
     years: list[str],
     skip_download: bool = False,
     skip_processing: bool = False,
+    skip_text_index: bool = False,
     skip_reset: bool = False,
     verbose: bool = False,
     download_timeout: int = DEFAULT_DOWNLOAD_TIMEOUT,
@@ -179,6 +180,7 @@ class SECPipeline:
     self.years = years
     self.skip_download = skip_download
     self.skip_processing = skip_processing
+    self.skip_text_index = skip_text_index
     self.skip_reset = skip_reset
     self.verbose = verbose
     self.download_timeout = download_timeout
@@ -417,7 +419,20 @@ class SECPipeline:
         )
 
     # Phase 4: Text Search Indexing (OpenSearch) — partitioned by quarter
-    if not self.skip_processing:
+    if not self.skip_processing and self.skip_text_index:
+      logger.info(f"\n{'=' * 60}")
+      logger.info("TEXT SEARCH INDEXING skipped: this stack does not run OpenSearch")
+      logger.info(f"{'=' * 60}")
+      logger.info(
+        "  The graph, statements, fact grids and filing text tools do not need it;"
+      )
+      logger.info(
+        "  searching across filings (search-documents on sec) does. To add it:"
+      )
+      logger.info("  set OPENSEARCH_ENABLED=true in .env, run 'just start', then")
+      for quarter in quarters:
+        logger.info(f"    just sec-index {quarter}")
+    elif not self.skip_processing:
       logger.info(f"\n{'=' * 60}")
       logger.info("TEXT SEARCH INDEXING (OpenSearch)")
       logger.info(f"{'=' * 60}")
@@ -836,6 +851,7 @@ def cmd_run(args):
     years=years,
     skip_download=args.skip_download,
     skip_processing=args.skip_processing,
+    skip_text_index=args.skip_text_index,
     verbose=args.verbose,
     download_timeout=args.download_timeout,
     materialize_timeout=args.materialize_timeout,
@@ -1291,6 +1307,11 @@ def main():
   )
   run_parser.add_argument(
     "--skip-processing", action="store_true", help="Skip processing stage"
+  )
+  run_parser.add_argument(
+    "--skip-text-index",
+    action="store_true",
+    help="Build the graph only; for a stack that does not run OpenSearch",
   )
   run_parser.add_argument("-v", "--verbose", action="store_true", help="Verbose output")
   run_parser.add_argument("--json", action="store_true", help="JSON output")

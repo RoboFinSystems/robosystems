@@ -66,9 +66,18 @@ class _ReportSectionTool(BaseTool):
   """The text both tools vary by graph: how a report is chosen, and which of
   the neighbouring tools this graph serves."""
 
-  def __init__(self, client: Any, *, shared_repo: bool = False, ledger: bool = False):
+  def __init__(
+    self,
+    client: Any,
+    *,
+    shared_repo: bool = False,
+    ledger: bool = False,
+    document_search: bool = True,
+  ):
     super().__init__(client)
     self.shared_repo = shared_repo
+    # Whether this graph serves `search-documents` and `get-document-section`.
+    self.document_search = document_search
     # A tenant ledger serves the statement, fact-grid and authored-block
     # tools; a graph that only receives reports serves none of them.
     self.ledger = ledger and not shared_repo
@@ -198,7 +207,9 @@ class InformationBlockTool(_ReportSectionTool):
       else ""
     )
     if self.shared_repo:
-      source = '\n- The report is the published filing; a filing processed before its artifacts existed answers "not published yet" until the repository is reprocessed. A `text` entry marked `external` is a text block whose fragment could not be read; read it with `search-documents` and `get-document-section`'
+      source = '\n- The report is the published filing; a filing processed before its artifacts existed answers "not published yet" until the repository is reprocessed. A `text` entry marked `external` is a text block whose fragment could not be read'
+      if self.document_search:
+        source += "; read it with `search-documents` and `get-document-section`"
     else:
       source = ""
     related = ["- `disclosures` — the map; call it first"]

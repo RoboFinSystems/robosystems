@@ -306,6 +306,11 @@ class GraphMCPTools:
     # a tenant ledger, a graph holding received reports. The flags below are
     # passed to the tools whose descriptions vary with them.
     shared_repo = self._is_shared_repository()
+    # A shared repository's text is in OpenSearch and nowhere else, so
+    # without one it has nothing to search. A user graph searches PostgreSQL.
+    document_search = bool(
+      env.SEMANTIC_SEARCH_ENABLED and (env.OPENSEARCH_ENABLED or not shared_repo)
+    )
     tenant_ledger = (
       self._has_extension("roboledger")
       and env.ROBOLEDGER_ENABLED
@@ -379,7 +384,10 @@ class GraphMCPTools:
         graph_client, shared_repo=shared_repo, ledger=tenant_ledger
       )
       self.information_block_tool = InformationBlockTool(
-        graph_client, shared_repo=shared_repo, ledger=tenant_ledger
+        graph_client,
+        shared_repo=shared_repo,
+        ledger=tenant_ledger,
+        document_search=document_search,
       )
       # xbrlkit's text tools over the filing as filed. Shared repositories
       # only: a ledger files no document, and its sections are the pair above.
@@ -387,7 +395,9 @@ class GraphMCPTools:
         from .filing_text_tools import DescribeFilingTool, ReadTextTool, SearchTextTool
 
         self.describe_filing_tool = DescribeFilingTool(graph_client)
-        self.search_text_tool = SearchTextTool(graph_client)
+        self.search_text_tool = SearchTextTool(
+          graph_client, document_search=document_search
+        )
         self.read_text_tool = ReadTextTool(graph_client)
       # OLTP-backed, so tenant graphs only.
       if not self._is_shared_repository():
@@ -670,11 +680,9 @@ class GraphMCPTools:
       self.suggest_mapping_tool = SuggestMappingTool(graph_client)
       self.get_mapping_summary_tool = GetMappingSummaryTool(graph_client)
 
-    # A shared repository's text is in OpenSearch and nowhere else, so
-    # without one it has nothing to search. A user graph searches PostgreSQL.
     self.search_documents_tool = None
     self.get_document_section_tool = None
-    if env.SEMANTIC_SEARCH_ENABLED and (env.OPENSEARCH_ENABLED or not shared_repo):
+    if document_search:
       from .search_tools import GetDocumentSectionTool, SearchDocumentsTool
 
       self.search_documents_tool = SearchDocumentsTool(

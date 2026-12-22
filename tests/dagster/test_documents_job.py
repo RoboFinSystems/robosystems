@@ -38,7 +38,9 @@ def _row(doc_id: str) -> MagicMock:
   return doc
 
 
-def _run(graph_id=None, rows_by_graph=None, failing=()):
+def _run(
+  graph_id=None, rows_by_graph=None, failing=(), only_missing=False, missing=None
+):
   """Run the op against fakes; return (result, service, graph_ids mock)."""
   from robosystems.dagster.jobs.documents import (
     RebuildDocumentsConfig,
@@ -69,7 +71,11 @@ def _run(graph_id=None, rows_by_graph=None, failing=()):
     ) as graph_ids,
     patch(
       "robosystems.models.core.Document.ids_by_graph",
-      side_effect=lambda gid, _session: [r.id for r in rows_by_graph.get(gid, [])],
+      side_effect=lambda gid, _session, without_sections=False: [
+        r.id
+        for r in rows_by_graph.get(gid, [])
+        if not without_sections or r.id in (missing or ())
+      ],
     ),
     patch(
       "robosystems.models.core.Document.get_by_id_and_graph",
@@ -83,7 +89,9 @@ def _run(graph_id=None, rows_by_graph=None, failing=()):
     ),
   ):
     result = rebuild_documents(
-      build_op_context(), RebuildDocumentsConfig(graph_id=graph_id), db
+      build_op_context(),
+      RebuildDocumentsConfig(graph_id=graph_id, only_missing=only_missing),
+      db,
     )
   return result, service, graph_ids, session
 
@@ -139,3 +147,30 @@ class TestRebuildDocumentsOp:
     )
 
     assert session.expunge.call_count == 2
+
+  @pytest.mark.unit
+  def test_only_missing_rebuilds_the_documents_without_sections(self):
+    """What an upgrade launches: a document search already finds is left
+    alone, and a graph with nothing missing is not counted."""
+    result, service, _, _session = _run(
+      rows_by_graph={
+        "kg_a": [_row("doc_1"), _row("doc_2")],
+        "kg_b": [_row("doc_3")],
+      },
+      only_missing=True,
+      missing={"doc_2"},
+    )
+
+    assert [call.args[0].id for call in service.resync_document.call_args_list] == [
+      "doc_2"
+    ]
+    assert result == {"graphs": 1, "documents": 1, "sections": 2, "failed": 0}
+
+  @pytest.mark.unit
+  def test_only_missing_does_nothing_on_a_stack_that_is_up_to_date(self):
+    result, service, _, _session = _run(
+      rows_by_graph={"kg_a": [_row("doc_1")]}, only_missing=True
+    )
+
+    service.resync_document.assert_not_called()
+    assert result == {"graphs": 0, "documents": 0, "sections": 0, "failed": 0}

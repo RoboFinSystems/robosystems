@@ -115,6 +115,8 @@ def all_flags_on(monkeypatch):
     "SEMANTIC_MEMORY_ENABLED",
     "MCP_SEMANTIC_MEMORY_ENABLED",
     "SEMANTIC_SEARCH_ENABLED",
+    # A shared repository's corpus search, off unless a deployment runs it.
+    "OPENSEARCH_ENABLED",
   ):
     monkeypatch.setattr(EnvConfig, flag, True)
 

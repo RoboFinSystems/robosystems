@@ -33,6 +33,12 @@ else
 fi
 
 COMPOSE="docker compose -f compose.yaml --env-file .env --profile ${PROFILE}"
+# OpenSearch is opt-in: its container runs where .env turns it on.
+SEARCH_ON=false
+if grep -qsE '^OPENSEARCH_ENABLED=true' .env; then
+  SEARCH_ON=true
+  COMPOSE="$COMPOSE --profile opensearch"
+fi
 
 echo "🔍 Resolving images for profile '${PROFILE}'..."
 
@@ -90,6 +96,34 @@ fi
 
 echo "🚀 Recreating containers whose image changed..."
 ${COMPOSE} up --detach
+
+# A stack that ran OpenSearch before it became opt-in still has the container.
+# The data volume is kept, for a stack that turns it on again.
+if [ "$SEARCH_ON" = false ] && docker ps --all --format '{{.Names}}' | grep -qx robosystems-opensearch; then
+  echo "🧹 Stopping OpenSearch: this stack does not set OPENSEARCH_ENABLED=true"
+  docker compose -f compose.yaml --env-file .env --profile opensearch rm --stop --force opensearch >/dev/null
+fi
+
+# User graphs search their documents in PostgreSQL. A document saved by a
+# release that kept its sections in OpenSearch, or nowhere, has none there
+# until they are rebuilt from its content. The job skips every document that
+# already has sections, so it does nothing on a stack that is up to date.
+rebuild_document_sections() {
+  local attempt
+  ${COMPOSE} config --services | grep -qx dagster-daemon || return 0
+  for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    if ${COMPOSE} exec -T dagster-daemon dagster job launch \
+      -m robosystems.dagster -j rebuild_documents_job \
+      --config-json '{"ops":{"rebuild_documents":{"config":{"only_missing":true}}}}' \
+      >/dev/null 2>&1; then
+      echo "🔎 Launched rebuild_documents_job for documents without search sections"
+      return 0
+    fi
+    sleep 10
+  done
+  echo "⚠️  Could not launch rebuild_documents_job. If document search misses documents saved before this upgrade, launch it from the Dagster UI."
+}
+rebuild_document_sections
 
 short_id() {
   case "$1" in

@@ -254,3 +254,36 @@ class TestResync:
     service.resync_document(doc)
 
     assert opensearch.mock_calls == []
+
+
+class TestDocumentsWithoutSections:
+  """What an upgrade rebuilds: the text documents search cannot find."""
+
+  def test_a_document_with_sections_is_left_out(
+    self, service, graph_id, test_user, test_db, no_opensearch
+  ):
+    found, _ = service.create_document(graph_id, test_user.id, _request())
+    lost, _ = service.create_document(graph_id, test_user.id, _request(ONE_SECTION))
+    test_db.query(DocumentSectionRow).filter(
+      DocumentSectionRow.document_id == lost.id
+    ).delete()
+    test_db.commit()
+
+    assert Document.ids_by_graph(graph_id, test_db, without_sections=True) == [lost.id]
+    assert sorted(Document.ids_by_graph(graph_id, test_db)) == sorted(
+      [found.id, lost.id]
+    )
+
+  def test_a_stored_file_is_never_missing_sections(self, graph_id, test_user, test_db):
+    from robosystems.models.core.document import FILE_SOURCE_TYPE
+
+    Document.create(
+      session=test_db,
+      graph_id=graph_id,
+      user_id=test_user.id,
+      title="Statement",
+      content="",
+      source_type=FILE_SOURCE_TYPE,
+    )
+
+    assert Document.ids_by_graph(graph_id, test_db, without_sections=True) == []

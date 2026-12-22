@@ -95,15 +95,21 @@ SEC_MANIFEST = SharedRepositoryManifest(
     "`f.numeric_value IS NOT NULL` as before.\n"
     "- Text is not a Cypher question here: string matching (`CONTAINS`, "
     "`STARTS WITH`, `ENDS WITH`, `=~`) on `Fact.value` or `Fact.uri` is "
-    "refused. `search-documents` searches filing text; `search-text` searches "
-    "inside one filing; `disclosures` then `information-block` reads one "
-    "section whole.\n"
+    "refused. `search-text` searches inside one filing; `disclosures` then "
+    "`information-block` reads one section whole.\n"
     "- `get-example-queries` carries these as working patterns; run it first."
+  ),
+  cypher_query_corpus_guidance=(
+    "- To find which filings say something, across the corpus, use "
+    "`search-documents`, not Cypher."
   ),
   guarded_string_properties=("Fact.value", "Fact.uri"),
   guarded_string_guidance=(
-    "For text inside filings use `search-documents`; to read one disclosure "
+    "For text inside one filing use `search-text`; to read one disclosure "
     "whole use `disclosures`, then `information-block`."
+  ),
+  guarded_string_corpus_guidance=(
+    "To find which filings say something use `search-documents`."
   ),
   trial_days=14,
   rate_limits={
