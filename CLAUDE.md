@@ -317,7 +317,7 @@ just test-all              # Full suite with all checks
 
 ### Bash Timeouts
 
-Always use `timeout: 600000` (10 minutes) on Bash tool calls for `just test-all`, `just test`, and other test commands. The default 2-minute Bash timeout is too short for the full suite. CI runs the suite as two shards on two runners (`operations` and `rest`, in `.github/workflows/test.yml`), about five minutes each, with a 25-minute limit on the test step.
+Always use `timeout: 600000` (10 minutes) on Bash tool calls for `just test-all`, `just test`, and other test commands. The default 2-minute Bash timeout is too short for the full suite. CI runs the suite as three shards on three runners (`ledger`, `data` and `rest`, in `.github/workflows/test.yml`), three to five minutes each, with a 25-minute limit on the test step.
 
 ### Test Markers
 

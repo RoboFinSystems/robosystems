@@ -139,16 +139,16 @@ jobs:
         run: |
           uv cache prune --ci
 
-  # The suite runs as two shards on two runners, each with its own service
-  # containers, so the wall time is the longer shard and not their sum. The
+  # The suite runs as three shards on three runners, each with its own service
+  # containers, so the wall time is the longest shard and not their sum. The
   # shards are cut by directory and balanced on measured time; `rest` takes
-  # every directory `operations` does not name, so a new one is never left out.
+  # every directory the other two do not name, so a new one is never left out.
   pytest:
     name: pytest (${{ matrix.shard }})
     strategy:
       fail-fast: false
       matrix:
-        shard: [operations, rest]
+        shard: [ledger, data, rest]
     runs-on: ${{ fromJSON(inputs.runner_config) }}
     timeout-minutes: 30
     permissions:
@@ -426,7 +426,7 @@ jobs:
           echo "✅ vector extension installed"
 
       - name: Run tests
-        # A shard takes about five minutes on a hosted runner; the whole
+        # A shard takes three to five minutes on a hosted runner; the whole
         # suite on one runner took 9 to 14 and a slow runner once passed 15.
         timeout-minutes: 25
         env:
@@ -438,13 +438,16 @@ jobs:
           # (tests/xdist_workers.py); the extensions DB stays shared, which
           # `--dist loadfile` makes safe. Same flags as `just test`, plus
           # coverage, which is measured and reported but sets no floor.
-          OPERATIONS=(tests/operations tests/taxonomy tests/worker)
-          if [ "$SHARD" = "operations" ]; then
-            TARGETS=("${OPERATIONS[@]}")
-          else
-            TARGETS=(tests)
-            for dir in "${OPERATIONS[@]}"; do TARGETS+=("--ignore=$dir"); done
-          fi
+          LEDGER=tests/operations/roboledger
+          DATA=(tests/operations tests/taxonomy tests/worker tests/adapters/sec)
+          case "$SHARD" in
+            ledger) TARGETS=("$LEDGER") ;;
+            data) TARGETS=("${DATA[@]}" "--ignore=$LEDGER") ;;
+            *)
+              TARGETS=(tests)
+              for dir in "${DATA[@]}"; do TARGETS+=("--ignore=$dir"); done
+              ;;
+          esac
           uv run pytest "${TARGETS[@]}" -n logical --dist loadfile --tb=short \
             -m "not slow" --cov --cov-report=
 
@@ -482,7 +485,7 @@ jobs:
         run: |
           uv cache prune --ci
 
-  # Coverage for the whole suite, from the two shards' data. Reported, with no
+  # Coverage for the whole suite, from the shards' data. Reported, with no
   # floor: it never fails the run.
   coverage:
     needs: [pytest]
