@@ -398,7 +398,7 @@ class TestGraphLimitsEndpoint:
     self, async_client: AsyncClient, test_db
   ):
     """sec_historical must be treated exactly like sec: shared tier report,
-    no storage walk against the shared master, no credits block. The
+    no storage walk against the shared fleet, no credits block. The
     exact-only check ran it through the user-graph sections."""
     self._use_test_db(test_db)
 

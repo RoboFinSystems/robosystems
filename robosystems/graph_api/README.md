@@ -39,8 +39,7 @@ The process holds no application credentials. The entrypoint starts it with
 only secrets it reads; every other secret resolves empty without a call to
 Secrets Manager. It opens no connection to the platform database. What it
 needs beyond that arrives with the request that needs it: the `postgres_scan`
-connection string inside a staging statement, and the R2 endpoint and
-credentials on an `r2_download` backup.
+connection string inside a staging statement.
 
 ## Endpoints
 
@@ -178,8 +177,8 @@ optimized away.
 Read through `robosystems/config/env.py`; never call `os.getenv` directly.
 
 ```bash
-LBUG_NODE_TYPE=writer                 # writer | shared_master | shared_replica
-LBUG_ROLE=master                      # replica disables staging + forces read-only opens
+LBUG_NODE_TYPE=writer                 # writer | shared_builder | shared_replica
+LBUG_ROLE=writer                      # replica disables staging + forces read-only opens
 CLUSTER_TIER=ladybug-standard         # selects the tier block in .github/configs/graph.yml
 LBUG_DATABASE_PATH=/data/lbug-dbs     # LadybugDB files
 DUCKDB_STAGING_PATH=./data/staging    # DuckDB staging files
@@ -212,9 +211,10 @@ sharing that instance. `.github/configs/graph.yml` is authoritative.
 | `ladybug-standard` | m7g.medium | 4 GB | 1 GB | 3 |
 | `ladybug-large` | m7g.large | 8 GB | 2 GB | 10 |
 | `ladybug-xlarge` | r7g.xlarge | 32 GB | 8 GB | 25 |
-| `ladybug-shared` | r7g.2xlarge | 64 GB | 10 GB | 10 (platform-managed) |
 
-Shared replicas are a separate read-only fleet: they pull `.lbdb` and `.duckdb`
+`ladybug-shared` is not a fleet: it holds the settings of the server a shared
+repository's build starts beside itself. Shared replicas serve the result, a
+read-only fleet: they pull `.lbdb` and `.duckdb`
 files from S3 on boot, serve queries locally, and return 503 from `/health`
 until warm. Warm means `core/ladybug/warmup.py` has run: the engine opens a
 database lazily, so the warmup reads the working set the tools read (each node

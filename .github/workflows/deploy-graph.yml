@@ -88,11 +88,6 @@ on:
         type: string
         description: Enable xlarge tier writers
         default: ""
-      lbug_shared_enabled:
-        required: false
-        type: string
-        description: Enable shared tier writers (public repositories)
-        default: ""
       # Writer placement — a recovery/capacity lever, see deploy-graph-ladybug.yml
       writer_az:
         required: false
@@ -150,16 +145,6 @@ on:
         type: string
         description: XLarge tier maximum instances
         default: ""
-      lbug_shared_min_instances:
-        required: false
-        type: string
-        description: Shared tier minimum instances
-        default: ""
-      lbug_shared_max_instances:
-        required: false
-        type: string
-        description: Shared tier maximum instances
-        default: ""
       # Shared Replicas Configuration
       shared_replicas_enabled:
         required: false
@@ -189,7 +174,7 @@ on:
       shared_repositories:
         required: false
         type: string
-        description: Comma-separated shared repository names to ATTACH (e.g., sec,sec_historical)
+        description: Comma-separated shared repository names the replicas serve (e.g., sec)
         default: "sec"
       shared_replicas_cpu_target:
         required: false
@@ -339,7 +324,6 @@ jobs:
             export STANDARD_ENABLED_PROD="true"  # Always enabled
             export LBUG_LARGE_ENABLED_PROD="${{ inputs.lbug_large_enabled }}"
             export LBUG_XLARGE_ENABLED_PROD="${{ inputs.lbug_xlarge_enabled }}"
-            export LBUG_SHARED_ENABLED_PROD="${{ inputs.lbug_shared_enabled }}"
             # Export scaling variables for production (passed from parent workflow)
             export LBUG_STANDARD_MIN_INSTANCES_PROD="${{ inputs.lbug_standard_min_instances }}"
             export LBUG_STANDARD_MAX_INSTANCES_PROD="${{ inputs.lbug_standard_max_instances }}"
@@ -347,8 +331,6 @@ jobs:
             export LBUG_LARGE_MAX_INSTANCES_PROD="${{ inputs.lbug_large_max_instances }}"
             export LBUG_XLARGE_MIN_INSTANCES_PROD="${{ inputs.lbug_xlarge_min_instances }}"
             export LBUG_XLARGE_MAX_INSTANCES_PROD="${{ inputs.lbug_xlarge_max_instances }}"
-            export LBUG_SHARED_MIN_INSTANCES_PROD="${{ inputs.lbug_shared_min_instances }}"
-            export LBUG_SHARED_MAX_INSTANCES_PROD="${{ inputs.lbug_shared_max_instances }}"
           else
             ENV_KEY="staging"
             ENV_SUFFIX="STAGING"
@@ -356,7 +338,6 @@ jobs:
             export STANDARD_ENABLED_STAGING="true"  # Always enabled
             export LBUG_LARGE_ENABLED_STAGING="${{ inputs.lbug_large_enabled }}"
             export LBUG_XLARGE_ENABLED_STAGING="${{ inputs.lbug_xlarge_enabled }}"
-            export LBUG_SHARED_ENABLED_STAGING="${{ inputs.lbug_shared_enabled }}"
             # Export scaling variables for staging (passed from parent workflow)
             export LBUG_STANDARD_MIN_INSTANCES_STAGING="${{ inputs.lbug_standard_min_instances }}"
             export LBUG_STANDARD_MAX_INSTANCES_STAGING="${{ inputs.lbug_standard_max_instances }}"
@@ -364,14 +345,13 @@ jobs:
             export LBUG_LARGE_MAX_INSTANCES_STAGING="${{ inputs.lbug_large_max_instances }}"
             export LBUG_XLARGE_MIN_INSTANCES_STAGING="${{ inputs.lbug_xlarge_min_instances }}"
             export LBUG_XLARGE_MAX_INSTANCES_STAGING="${{ inputs.lbug_xlarge_max_instances }}"
-            export LBUG_SHARED_MIN_INSTANCES_STAGING="${{ inputs.lbug_shared_min_instances }}"
-            export LBUG_SHARED_MAX_INSTANCES_STAGING="${{ inputs.lbug_shared_max_instances }}"
           fi
 
           echo "Loading Graph database writer configuration for: $ENV_KEY"
 
           # Parse YAML and build matrix
-          MATRIX_JSON=$(yq eval -o=json ".${ENV_KEY}.writers" .github/configs/graph.yml)
+          # A tier with no deployment block (ladybug-shared) has no writers.
+          MATRIX_JSON=$(yq eval -o=json "[.${ENV_KEY}.writers[] | select(.deployment)]" .github/configs/graph.yml)
 
           # Filter based on enable variables
           LBUG_FILTERED="[]"
@@ -544,7 +524,6 @@ jobs:
       max_instances: "${{ matrix.max_instances }}"
       # Graph Writer Configuration
       writer_tier: ${{ matrix.tier }}
-      shared_repositories: ${{ matrix.tier == 'ladybug-shared' && inputs.shared_repositories || '' }}
       # Writer placement — one AZ for every tier; see deploy-graph-ladybug.yml
       writer_az: ${{ inputs.writer_az }}
       writer_az_change_allowed: ${{ inputs.writer_az_change_allowed }}

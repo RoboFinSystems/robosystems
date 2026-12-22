@@ -221,14 +221,13 @@ def cache_delete_keys(client, database, pattern, yes):
 
 # --- Instance management ---
 
-GRAPH_TIERS = ["ladybug-standard", "ladybug-large", "ladybug-xlarge", "ladybug-shared"]
+GRAPH_TIERS = ["ladybug-standard", "ladybug-large", "ladybug-xlarge"]
 ALL_ASG_GROUPS = [*GRAPH_TIERS, "shared-replicas"]
 
 TIER_TO_GHA_PREFIX = {
   "ladybug-standard": "STANDARD",
   "ladybug-large": "LARGE",
   "ladybug-xlarge": "XLARGE",
-  "ladybug-shared": "SHARED",
 }
 
 

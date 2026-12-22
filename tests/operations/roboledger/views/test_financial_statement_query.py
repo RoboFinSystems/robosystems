@@ -79,8 +79,7 @@ class TestQueryFinancialStatement:
   async def test_routes_to_read_endpoint(self, mock_repository):
     """This is a read-only analytical query: it must acquire the repository
     with operation_type="read". On shared repos that routes to the replica ALB;
-    the default "write" path resolves the shared master (DynamoDB discovery +
-    retry) and times out the MCP tool. Regression guard for that bug."""
+    the default, "write", is refused there."""
     with patch(
       "robosystems.operations.roboledger.views.financial_statement_query.get_universal_repository",
       return_value=mock_repository,

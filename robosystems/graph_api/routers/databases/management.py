@@ -136,7 +136,7 @@ async def delete_database(
         detail=f"Failed to delete DuckDB staging: {e!s}",
       )
 
-  if ladybug_service.node_type == NodeType.SHARED_MASTER:
+  if ladybug_service.node_type == NodeType.SHARED_BUILDER:
     logger.warning(f"Attempting to delete shared database: {graph_id}")
 
   # Every delete can touch a blue-green artifact (a base-name delete sweeps

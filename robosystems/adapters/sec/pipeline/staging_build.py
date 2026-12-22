@@ -125,8 +125,8 @@ def _transfer_config():
   )
 
 
-def fetch_staging_file(s3: Any, bucket: str, key: str, path: Path) -> int | None:
-  """Download the published staging file to ``path``; its size, or None when
+def fetch_published_file(s3: Any, bucket: str, key: str, path: Path) -> int | None:
+  """Download a published database file to ``path``; its size, or None when
   none has been published yet."""
   from botocore.exceptions import ClientError
 
@@ -140,7 +140,7 @@ def fetch_staging_file(s3: Any, bucket: str, key: str, path: Path) -> int | None
   # A file and log left by an earlier run on this disk are not the published
   # state; the download replaces both.
   path.unlink(missing_ok=True)
-  path.with_suffix(".duckdb.wal").unlink(missing_ok=True)
+  path.with_name(f"{path.name}.wal").unlink(missing_ok=True)
   s3.download_file(bucket, key, str(path), Config=_transfer_config())
   downloaded = path.stat().st_size
   if downloaded != size:
@@ -261,8 +261,10 @@ def _two_builds_in_one(given: dict[str, dict[str, Any]]) -> str:
   return ""
 
 
-def refuse_outside_its_job(context: AssetExecutionContext, graph_id: str) -> None:
-  """Fail a run that was not launched through ``sec_graph_build``, or whose two
+def refuse_outside_its_job(
+  context: AssetExecutionContext, graph_id: str, job: str = "sec_graph_build"
+) -> None:
+  """Fail a run that was not launched through its job, or a build whose two
   steps do not build the same graph.
 
   The job carries the task size and the one-at-a-time tag. A run started from
@@ -274,7 +276,7 @@ def refuse_outside_its_job(context: AssetExecutionContext, graph_id: str) -> Non
   if not _run_tags(context).get("graph_build"):
     raise Failure(
       description=(
-        "Launch this through its job (sec_graph_build): the run has no "
+        f"Launch this through its job ({job}): the run has no "
         "graph_build tag, so it has neither the job's task size nor its place "
         "in the queue"
       ),

@@ -177,8 +177,8 @@ class TestGetGraphMetrics:
 
   @pytest.mark.asyncio
   async def test_shared_repository_is_refused_before_any_scan(self):
-    """A shared repository's metrics would be a fleet of full-scan COUNTs on
-    the shared master; the endpoint refuses up front and never reaches the
+    """A shared repository's metrics would be full-scan COUNTs over the
+    whole corpus; the endpoint refuses up front and never reaches the
     metrics service or the circuit breaker."""
     mock_service = AsyncMock()
     mock_service.collect_metrics_for_graph_async = AsyncMock()

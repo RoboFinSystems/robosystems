@@ -415,7 +415,7 @@ async def test_cypher_query_sec_repository_no_access(
     assert response.status_code in [402, 403, 500]
     if response.status_code == 500:
       # The credit decorator throws ValueError which gets caught by middleware,
-      # or shared master discovery fails in test environment
+      # or no read endpoint is configured in the test environment
       assert (
         "No credit pool found" in response.text
         or "Internal Server Error" in response.text

@@ -321,7 +321,7 @@ def cleanup_stale_registry_entries(context: OpExecutionContext) -> dict[str, Any
   Removes entries marked deleted over 7 days ago. Entries pointing at a missing
   instance are counted (``OrphanedGraphRegistrations``), never removed: the row
   is a live graph's routing and the instance registry drifts on ASG cycling.
-  Shared repositories are exempt (ALB-routed; master parked between runs).
+  Shared repositories are exempt (ALB-routed, on no instance of their own).
   """
   from robosystems.operations.graph.infrastructure import InstanceMonitor
 

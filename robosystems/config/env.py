@@ -73,7 +73,6 @@ except Exception as _e:
 from .defaults import (
   AdmissionDefaults,
   CacheDefaults,
-  CircuitBreakerDefaults,
   GraphBuildDefaults,
   LimitsDefaults,
   LoadSheddingDefaults,
@@ -617,12 +616,8 @@ class EnvConfig:
   OPENSEARCH_INDEX = get_str_env("OPENSEARCH_INDEX", "documents")
 
   # --- Shared Repository Operations ---
-  SHARED_MASTER_READS_ENABLED = get_bool_env(
-    "SHARED_MASTER_READS_ENABLED",
-    get_parameter_value("SHARED_MASTER_READS_ENABLED", "true").lower() == "true",
-  )
-  # When set, shared-repository reads route to the replica ALB instead of the
-  # shared master. Auto-discovered from CloudFormation if unset.
+  # Where shared-repository reads go outside development: the replica ALB.
+  # Auto-discovered from CloudFormation if unset.
   SHARED_REPLICA_ALB_URL = (
     get_str_env("SHARED_REPLICA_ALB_URL", "")
     or _get_shared_replica_alb_url_from_cloudformation()
@@ -678,13 +673,6 @@ class EnvConfig:
     "NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED",
     get_parameter_value("NETSUITE_ENV_CREDENTIAL_CONNECTIONS_ENABLED", "false").lower()
     == "true",
-  )
-
-  # When False the nightly SEC pipeline still wakes and health-gates the shared
-  # master but never parks it back to 0 (keeps a reserved-instance master busy).
-  SHARED_MASTER_PARKING_ENABLED = get_bool_env(
-    "SHARED_MASTER_PARKING_ENABLED",
-    get_parameter_value("SHARED_MASTER_PARKING_ENABLED", "true").lower() == "true",
   )
 
   # ==========================================================================
@@ -769,14 +757,6 @@ class EnvConfig:
     f"robosystems-graph-{stack_environment(ENVIRONMENT)}-volume-registry",
   )
 
-  # The single writer hosting shared repositories; adapter pipelines scale it
-  # to 1 before staging and back to 0 after publish.
-  SHARED_MASTER_ASG_NAME = get_str_env(
-    "SHARED_MASTER_ASG_NAME",
-    f"robosystems-ladybug-shared-writers-{ENVIRONMENT}-asg",
-  )
-  SHARED_MASTER_WAKE_TIMEOUT_S = get_int_env("SHARED_MASTER_WAKE_TIMEOUT_S", 900)
-
   # Instance Metadata
   EC2_INSTANCE_ID = get_str_env("INSTANCE_ID", "")
   INSTANCE_ID = get_str_env("INSTANCE_ID", "")
@@ -791,20 +771,7 @@ class EnvConfig:
   )
 
   # --- Graph Resiliency (configurable in dev, always enabled in prod/staging) ---
-  GRAPH_CIRCUIT_BREAKERS_ENABLED = get_bool_env("GRAPH_CIRCUIT_BREAKERS_ENABLED", True)
   GRAPH_REDIS_CACHE_ENABLED = get_bool_env("GRAPH_REDIS_CACHE_ENABLED", True)
-  GRAPH_RETRY_LOGIC_ENABLED = get_bool_env("GRAPH_RETRY_LOGIC_ENABLED", True)
-
-  GRAPH_CIRCUIT_BREAKER_THRESHOLD = get_tuning_int(
-    "GRAPH_CIRCUIT_BREAKER_THRESHOLD",
-    "circuits/THRESHOLD",
-    CircuitBreakerDefaults.FAILURE_THRESHOLD,
-  )
-  GRAPH_CIRCUIT_BREAKER_TIMEOUT = get_tuning_int(
-    "GRAPH_CIRCUIT_BREAKER_TIMEOUT",
-    "circuits/TIMEOUT",
-    CircuitBreakerDefaults.TIMEOUT,
-  )
 
   # ===========================================================================
   # LADYBUGDB CONFIGURATION

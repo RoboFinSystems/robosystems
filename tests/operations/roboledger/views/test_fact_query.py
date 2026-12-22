@@ -116,8 +116,7 @@ class TestQueryFactGrid:
   async def test_routes_to_read_endpoint(self, mock_repository):
     """Read-only analytical query: must acquire the repository with
     operation_type="read" so shared repos (SEC) route to the replica ALB.
-    The default "write" path resolves the shared master (DynamoDB discovery +
-    retry) and times out the MCP tool. Regression guard for that bug."""
+    The default, "write", is refused there."""
     with patch(PATCH_REPO, return_value=mock_repository) as mock_get_repo:
       await query_fact_grid(MOCK_GRAPH_ID, elements=["us-gaap:Assets"])
     assert mock_get_repo.call_args.kwargs.get("operation_type") == "read"

@@ -7,7 +7,7 @@ retrying, and gives up quickly on what is not.
 
 | File | Contents |
 | --- | --- |
-| `factory.py` | `GraphClientFactory` and the `get_graph_client*` helpers; routing, discovery, caching, shared-master circuit breaker |
+| `factory.py` | `GraphClientFactory` and the `get_graph_client*` helpers; routing, discovery, caching |
 | `client.py` | `GraphClient` — the async HTTP client and every endpoint method |
 | `local_staging.py` | `LocalStagingClient` — the staging calls of `GraphClient` run in this process on a local DuckDB file, for building a staging database off the instance |
 | `base.py` | `BaseGraphClient` — URL building, retry classification, per-client circuit breaker |
@@ -43,11 +43,10 @@ delegates to `GraphClientFactory.create_client`. One other entry point exists:
 **Shared repositories** (`sec`, and subgraphs whose parent is shared):
 
 - Development collapses to the single local instance at `GRAPH_API_URL`.
-- Writes always go to the shared master. Replicas are read-only copies synced
-  from it, so a write anywhere else would be lost on the next sync.
-- Reads prefer the replica ALB. Falling through to the master requires
-  `SHARED_MASTER_READS_ENABLED`, so a deployment can keep read load off the
-  writer entirely.
+- Reads go to the replica ALB (`SHARED_REPLICA_ALB_URL`).
+- Writes raise `RouteError`. The repository's pipeline builds the whole graph
+  file in its own run and publishes it to S3, where the replicas pull it from;
+  a write to a replica would be lost on its next boot.
 
 **User graphs** (`kg…` and their subgraphs) are looked up per graph — every
 operation, read or write, goes to the one instance that holds the files.
@@ -65,21 +64,9 @@ A short TTL is the point: instances cycle on ASG refresh, and a stale route
 costs more than an extra DynamoDB read. If discovery finds nothing healthy, the
 factory raises `ServiceUnavailableError`.
 
-Factory state — connection pools, the Valkey client, the shared-master circuit
-breaker — is class-level and shared process-wide.
-
 ## Retries and circuit breaking
 
-Two independent mechanisms, at two different layers.
-
-**Factory-level** (`with_retry`, used for shared-master URL resolution) retries
-only connection-level failures: `httpx.TimeoutException`, `httpx.ConnectError`,
-`ServiceUnavailableError`. Anything else propagates on the first raise. Backoff
-is exponential with jitter spread over 0.5×–1.5× of the computed delay, so a
-fleet of callers doesn't retry in lockstep. `GRAPH_RETRY_LOGIC_ENABLED=false`
-disables it.
-
-**Client-level** (`BaseGraphClient._should_retry`) classifies by exception type:
+`BaseGraphClient._should_retry` classifies by exception type:
 
 | Class | Retried | Typical cause |
 | --- | --- | --- |
@@ -94,7 +81,7 @@ consecutive failures (default 5) opens it, subsequent calls raise
 `GraphTransientError` immediately, and after `circuit_breaker_timeout` (default
 60 s) the next call is allowed through and a success closes it.
 
-`ServiceUnavailableError` and `ConfigurationError` are defined in `factory.py`,
+`ServiceUnavailableError` and `RouteError` are defined in `factory.py`,
 not `exceptions.py` — import them from `robosystems.graph_api.client.factory`.
 
 ## Client methods
@@ -119,7 +106,6 @@ await client.execute_write(...)
 await client.delete_table(graph_id, table_name)
 
 await client.create_backup(...)          # returns a task id
-await client.backup_with_sse(...)        # streams progress
 await client.restore_backup(...)
 await client.swap_database(...)          # blue-green promotion
 
@@ -166,10 +152,8 @@ Feature flags read through `robosystems.config.env`:
 ```bash
 GRAPH_API_URL=http://localhost:8001      # dev / fallback endpoint
 GRAPH_API_KEY=                           # cluster API key
-GRAPH_RETRY_LOGIC_ENABLED=true
-GRAPH_CIRCUIT_BREAKERS_ENABLED=true
 GRAPH_REDIS_CACHE_ENABLED=true           # route caching; name kept for compatibility
-SHARED_MASTER_READS_ENABLED=             # allow shared reads to fall back to the master
+SHARED_REPLICA_ALB_URL=                  # where shared-repository reads go
 ```
 
 Registry table names come from `INSTANCE_REGISTRY_TABLE`,

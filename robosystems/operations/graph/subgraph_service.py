@@ -158,25 +158,9 @@ class SubgraphService:
           f"Using local graph instance: {parent_location.instance_id} at {parent_location.private_ip}"
         )
       elif is_shared_repository(parent_graph_id.lower()):
-        from ...graph_api.client.factory import GraphClientFactory
-
-        master_url = await GraphClientFactory._get_shared_master_url()
-        # http://10.0.1.123:8001 -> 10.0.1.123
-        master_ip = master_url.replace("http://", "").split(":")[0]
-
-        from dataclasses import dataclass
-
-        @dataclass
-        class SharedMasterLocation:
-          instance_id: str
-          private_ip: str
-
-        parent_location = SharedMasterLocation(
-          instance_id="shared-master",
-          private_ip=master_ip,
-        )
-        logger.info(
-          f"Using shared master for subgraph creation: {parent_location.private_ip}"
+        raise GraphAllocationError(
+          f"{parent_graph_id} is a shared repository: no instance holds a "
+          "writable copy to create a subgraph on."
         )
       else:
         parent_location = await self.allocation_manager.find_database_location(

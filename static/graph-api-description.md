@@ -37,7 +37,6 @@ REST API for LadybugDB graph database operations. Provides multi-tenant database
 ### Backup & Recovery
 
 - On-demand full database backups via multipart S3 upload
-- Multiple backup formats: encrypted ZIP, raw `.lbdb` for the replica fleet, and zstd-compressed downloads to Cloudflare R2 for subscribers
 - DuckDB staging snapshots for analytics and local development
 - Restore from S3 backups with optional pre-restore safety backup
 
@@ -47,7 +46,7 @@ REST API for LadybugDB graph database operations. Provides multi-tenant database
 
 **Writer Nodes**: Full read/write access for user (entity) databases (port 8001)
 
-**Shared Master**: Read/write node for shared-repository ingestion and publishing (SEC, etc.)
+**Shared Builder**: A temporary node inside a shared repository's build run, which writes the graph file it publishes (SEC, etc.)
 
 **Shared Replicas**: Read-only fleet that downloads published `.lbdb` / `.duckdb` databases from S3 on boot
 

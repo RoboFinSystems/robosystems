@@ -205,6 +205,10 @@ production:
 
     # =========================================================================
     # LADYBUGDB SHARED TIER - Public Data Repositories
+    #
+    # Limits and memory budgets, not a fleet. A shared repository's file is built
+    # by its pipeline in an ECS task, on a Graph API started there with this
+    # tier's settings, and served by the replicas below.
     # =========================================================================
     - name: ladybug-shared
       description: Shared public data repositories (SEC) - LadybugDB backend
@@ -213,7 +217,7 @@ production:
       tier: ladybug-shared
 
       # Repository configuration
-      max_subgraphs: 10 # Platform-managed subgraphs only (e.g., sec_historical)
+      max_subgraphs: 10 # Platform-managed subgraphs only
 
       # Copy operation limits (for platform data loading)
       copy_operations:
@@ -230,9 +234,8 @@ production:
 
       # Instance configuration
       instance:
-        type: r7g.2xlarge # 64GB RAM - required for large Fact table staging without dedup
-        databases_per_instance: 1 # One repository per instance (SEC gets dedicated instance)
-        # Note: Major repositories like SEC get dedicated instances for performance
+        type: r7g.2xlarge # 64GB RAM - the size the memory budgets below are written for; nothing launches it
+        databases_per_instance: 1 # One repository per server
 
         # Memory configuration - CONSERVATIVE DEFAULTS
         # Both engines run low by default and are boosted only during staging or
@@ -256,10 +259,7 @@ production:
         duckdb_memory_limit: "10GB"
         duckdb_max_threads: 4 # r7g.2xlarge = 8 vCPU, use 4 for DuckDB
 
-      # Deployment configuration
-      deployment:
-        enable_var: LBUG_SHARED_ENABLED_PROD
-        enabled_default: false # Opt-in: shared repository cluster
+      # No `deployment` block: no writer runs at this tier (see the note above).
 
   # ===========================================================================
   # SHARED REPLICAS - Read-Only Fleet
@@ -268,11 +268,11 @@ production:
     - name: shared-replicas
       description: Read replicas for shared repositories (SEC)
       template: graph-ladybug-replicas.yaml
-      depends_on: ladybug-shared # Only deploy after shared master exists
+      depends_on: ladybug-shared # The tier whose settings `instance` below overrides on a replica (graph_tier.py)
 
       # Instance type (scaling/enabled via GHA variables: SHARED_REPLICAS_*_PROD)
       # Memory overrides for replica hardware (r7g.large = 16GB RAM)
-      # These override the writer's 10GB settings which exceed container capacity
+      # These override the tier's 10GB settings which exceed container capacity
       instance:
         # r7g.large (16GB) memory-optimized; the container is limited to 13GB.
         # LadybugDB 0.22 opens sec (~83GB) lazily: the whole host used ~1.2GB at
@@ -283,8 +283,7 @@ production:
         # budget). Measure the footprint again before raising it, and whenever
         # sec or the engine grows: a pool that does not fit trips the memory
         # latch and the replica is replaced.
-        # Replicas serve sec ONLY (SHARED_REPOSITORIES=sec); sec_historical stays
-        # on the shared master.
+        # Replicas serve sec ONLY (SHARED_REPOSITORIES=sec).
         type: r7g.large # 16GB RAM, 2 vCPUs, memory-optimized ARM64 - read-only replica
         max_memory_mb: 10240 # Reported by the replica's status endpoint only; memory_per_db_mb is the enforced cap
         memory_per_db_mb: 9216 # 9GB buffer pool for sec: full, it leaves 1.5GB free in the container at a 2.5GB footprint
@@ -474,7 +473,7 @@ staging:
         max_backups_per_day: 5
 
       instance:
-        type: r7g.large # 16GB RAM, 2 vCPU - scaled down from production r7g.2xlarge
+        type: r7g.large # 16GB RAM - the size the budgets below are written for; nothing launches it
         databases_per_instance: 1
         max_memory_mb: 5120 # 5GB default for LadybugDB
         memory_per_db_mb: 5120 # 5GB per database default
@@ -488,9 +487,7 @@ staging:
         duckdb_memory_limit: "5GB"
         duckdb_max_threads: 2 # r7g.large = 2 vCPU
 
-      deployment:
-        enable_var: LBUG_SHARED_ENABLED_STAGING
-        enabled_default: false # Opt-in: shared repository cluster
+      # No `deployment` block: no writer runs at this tier (see the note above).
 
   # ===========================================================================
   # SHARED REPLICAS - Read-Only Fleet (Staging)
@@ -499,7 +496,7 @@ staging:
     - name: shared-replicas
       description: Read replicas for staging shared repositories
       template: graph-ladybug-replicas.yaml
-      depends_on: ladybug-shared
+      depends_on: ladybug-shared # The tier whose settings `instance` below overrides on a replica (graph_tier.py)
 
       # Instance type (scaling/enabled via GHA variables: SHARED_REPLICAS_*_STAGING)
       # Memory overrides for replica hardware (m7g.large = 8GB RAM)
@@ -507,7 +504,7 @@ staging:
         type: m7g.large # General purpose ARM64 - cost-effective for read-only (8GB RAM)
         max_memory_mb: 5120 # 5GB available (8GB - 2GB OS - 1GB app overhead)
         memory_per_db_mb: 3584 # 3.5GB for parent databases (sec)
-        memory_per_subgraph_mb: 2048 # 2GB for subgraphs (sec_historical) - oversubscribed
+        memory_per_subgraph_mb: 2048 # 2GB for subgraphs - oversubscribed
         duckdb_memory_limit: "0" # No DuckDB queries on replicas
         duckdb_max_threads: 0 # No DuckDB queries on replicas
 

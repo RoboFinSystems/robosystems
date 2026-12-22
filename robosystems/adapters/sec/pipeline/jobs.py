@@ -217,7 +217,8 @@ sec_graph_build_job = define_asset_job(
 
 
 # R2 has zero egress fees; the GraphBackup record puts the file in the
-# subscriber download list.
+# subscriber download list. The published file and its compressed copy are both
+# on the task's disk, so it gets a build's; it compresses on every CPU it has.
 sec_lbug_r2_publish_job = define_asset_job(
   name="sec_lbug_r2_publish",
   description="Publish SEC database to R2 for zero-egress subscriber downloads.",
@@ -225,14 +226,15 @@ sec_lbug_r2_publish_job = define_asset_job(
   tags={
     "pipeline": "sec",
     "phase": "r2_publish",
-    "ecs/cpu": "512",
-    "ecs/memory": "2048",
-    "ecs/ephemeral_storage": "21",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
+    # Its place in the build's queue: a build publishes over the file this reads.
+    "graph_build": "sec",
+    "ecs/cpu": "8192",
+    "ecs/memory": "32768",
+    **build_disk_tags(
+      env.DAGSTER_ECS_BUILD_TASK_DEFINITION,
+      env.DAGSTER_ECS_BUILD_VOLUME_ROLE,
+      env.GRAPH_BUILD_VOLUME_GB,
+    ),
   },
 )
 

@@ -1,20 +1,17 @@
 """SEC dataset card: snapshot statistics and the Hugging Face README.
 
-The counts are taken on the shared master just before the R2 snapshot is cut,
-so they describe the file that ships. They travel beside it in R2 as a stats
+The counts are taken from the file the R2 snapshot is made of, so they describe
+what ships. They travel beside it in R2 as a stats
 file; the Hugging Face publish reads them back and renders ``dataset_card.md``.
 """
 
 import math
 import re
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from robosystems.graph_api.client.client import GraphClient
-
-SEC_GRAPH_ID = "sec"
-STATS_QUERY_TIMEOUT_SECONDS = 600.0
 # Forms with fewer filings than this are summed into one trailing clause.
 MINOR_FORM_THRESHOLD = 100
 
@@ -23,19 +20,18 @@ _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 _TABLE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
-async def _rows(client: GraphClient, cypher: str) -> list[dict[str, Any]]:
-  result = await client.query(cypher, SEC_GRAPH_ID, timeout=STATS_QUERY_TIMEOUT_SECONDS)
-  return result.get("data", []) if isinstance(result, dict) else []
+# Runs one Cypher query and returns its rows, each by column name.
+Query = Callable[[str], list[dict[str, Any]]]
 
 
-async def _scalar(client: GraphClient, cypher: str) -> Any:
-  rows = await _rows(client, cypher)
+def _scalar(query: Query, cypher: str) -> Any:
+  rows = query(cypher)
   return next(iter(rows[0].values())) if rows else None
 
 
-async def capture_snapshot_stats(client: GraphClient) -> dict[str, Any]:
+def capture_snapshot_stats(query: Query) -> dict[str, Any]:
   """Count what the SEC graph holds, for the dataset card."""
-  tables = await _rows(client, "CALL show_tables() RETURN name, type")
+  tables = query("CALL show_tables() RETURN name, type")
   node_tables = sorted(t["name"] for t in tables if t["type"] == "NODE")
   rel_tables = [t["name"] for t in tables if t["type"] == "REL"]
 
@@ -44,17 +40,14 @@ async def capture_snapshot_stats(client: GraphClient) -> dict[str, Any]:
     if not _TABLE_NAME.match(name):
       raise ValueError(f"Unexpected table name from show_tables: {name!r}")
     node_counts[name] = int(
-      await _scalar(client, f"MATCH (n:{name}) RETURN count(n) AS n") or 0
+      _scalar(query, f"MATCH (n:{name}) RETURN count(n) AS n") or 0
     )
 
-  form_rows = await _rows(
-    client, "MATCH (r:Report) RETURN r.form AS form, count(r) AS n"
-  )
+  form_rows = query("MATCH (r:Report) RETURN r.form AS form, count(r) AS n")
   forms = {row["form"] or "": int(row["n"]) for row in form_rows}
 
   coverage = (
-    await _rows(
-      client,
+    query(
       "MATCH (r:Report) RETURN min(r.filing_date) AS first, max(r.filing_date) AS last",
     )
   )[0]
@@ -62,8 +55,8 @@ async def capture_snapshot_stats(client: GraphClient) -> dict[str, Any]:
   return {
     "filers": node_counts.get("Entity", 0),
     "filers_with_ticker": int(
-      await _scalar(
-        client,
+      _scalar(
+        query,
         "MATCH (e:Entity) WHERE e.ticker IS NOT NULL AND e.ticker <> '' "
         "RETURN count(e) AS n",
       )
@@ -73,8 +66,8 @@ async def capture_snapshot_stats(client: GraphClient) -> dict[str, Any]:
     "forms": forms,
     "facts": node_counts.get("Fact", 0),
     "numeric_facts": int(
-      await _scalar(
-        client,
+      _scalar(
+        query,
         "MATCH (f:Fact) WHERE f.numeric_value IS NOT NULL RETURN count(f) AS n",
       )
       or 0

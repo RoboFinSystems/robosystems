@@ -1,8 +1,7 @@
-"""Platform-generic lifecycle jobs for the shared master and its replica fleet.
+"""Platform-generic jobs for the shared replica fleet.
 
-Adapter pipelines (SEC today) drive these from their sensor chains:
-wake/sleep bookend the master-dependent part of a run, and
-shared_replicas_refresh runs in asset lineage after publish.
+Adapter pipelines (SEC today) drive shared_replicas_refresh from their sensor
+chains, in asset lineage after publish.
 shared_repository_refresh_replicas_job is the ad-hoc, fire-and-forget refresh.
 """
 
@@ -19,35 +18,6 @@ from dagster import (
 )
 
 from robosystems.config import env
-
-# Light on-demand profile: a few AWS API calls plus a health poll. The
-# triggering sensor adds its own pipeline/mode/phase tags per run.
-_MASTER_PARKING_TAGS = {
-  "pipeline": "shared",
-  "ecs/cpu": "512",
-  "ecs/memory": "2048",
-  "ecs/ephemeral_storage": "21",
-  "ecs/run_task_kwargs": {
-    "capacityProviderStrategy": [
-      {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-    ],
-  },
-}
-
-shared_master_wake_job = define_asset_job(
-  name="shared_master_wake",
-  description="Scale the shared master to 1 and wait until healthy.",
-  selection=AssetSelection.keys("shared_master_awake"),
-  tags=_MASTER_PARKING_TAGS,
-)
-
-shared_master_sleep_job = define_asset_job(
-  name="shared_master_sleep",
-  description="Clear scale-in protection and scale the shared master to 0.",
-  selection=AssetSelection.keys("shared_master_asleep"),
-  tags=_MASTER_PARKING_TAGS,
-)
-
 
 # Selected by key: the asset is built in definitions.py with adapter deps.
 shared_replicas_refresh_job = define_asset_job(

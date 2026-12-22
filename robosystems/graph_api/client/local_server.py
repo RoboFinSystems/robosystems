@@ -89,7 +89,7 @@ class LocalGraphServer:
     self.graphs.mkdir(parents=True, exist_ok=True)
     self.log_path.parent.mkdir(parents=True, exist_ok=True)
     command = [sys.executable, "-m", "robosystems.graph_api"]
-    command += ["--node-type", "shared_master", "--repository-type", "shared"]
+    command += ["--node-type", "shared_builder", "--repository-type", "shared"]
     command += ["--host", "127.0.0.1", "--port", str(self.port)]
     command += ["--base-path", str(self.graphs)]
     with self.log_path.open("wb") as log:

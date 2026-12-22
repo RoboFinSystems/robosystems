@@ -463,7 +463,7 @@ Resources:
                   - !Sub "${PublicDataBucketArn}/*"
                   - !Ref LogsBucketArn
                   - !Sub "${LogsBucketArn}/*"
-              # DynamoDB for graph registries (needed for shared master discovery)
+              # DynamoDB for graph registries (routing user graphs to their writers)
               - Effect: Allow
                 Action:
                   - dynamodb:Scan
@@ -507,7 +507,7 @@ Resources:
                 Action:
                   - autoscaling:UpdateAutoScalingGroup
                   - autoscaling:StartInstanceRefresh
-                  # SEC shared-master parking (scale to 0/1 + clear scale-in protection)
+                  # Scale-in protection, set and cleared as graphs come and go
                   - autoscaling:SetDesiredCapacity
                   - autoscaling:SetInstanceProtection
                 Resource:

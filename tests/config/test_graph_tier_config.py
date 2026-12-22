@@ -412,3 +412,16 @@ def test_the_largest_tier_names_its_real_subgraph_cap():
 
   assert "Up to 25 subgraphs" in features
   assert "Unlimited subgraphs" not in features
+
+
+@pytest.mark.parametrize("environment", ["production", "staging"])
+def test_only_the_shared_tier_deploys_no_writers(environment):
+  """The deploy workflow builds a writer stack per entry with a ``deployment``
+  block; the shared tier is settings for a build's own server, not a fleet."""
+  from pathlib import Path
+
+  import yaml
+
+  config = yaml.safe_load(Path(".github/configs/graph.yml").read_text())
+  writers = config[environment]["writers"]
+  assert [w["tier"] for w in writers if "deployment" not in w] == ["ladybug-shared"]

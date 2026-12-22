@@ -290,7 +290,7 @@ class LadybugService:
           config_key="node_type", reason="Writer nodes cannot be read-only"
         )
 
-    elif self.node_type == NodeType.SHARED_MASTER:
+    elif self.node_type == NodeType.SHARED_BUILDER:
       if self.read_only:
         raise ConfigurationError(
           config_key="node_type", reason="Shared writer nodes cannot be read-only"

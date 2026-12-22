@@ -78,10 +78,9 @@ async def get_graph_metrics(
   db: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),
 ) -> GraphMetricsResponse:
-  # Metrics are a full-scan COUNT per label, issued against the WRITE node: on
-  # a shared repository that is the shared master (hundreds of millions of
-  # rows), so it times out or loads the materializing node. Refuse before the
-  # circuit breaker records a failure.
+  # Metrics are a full-scan COUNT per label, issued against the WRITE node. A
+  # shared repository has none, and a scan of its hundreds of millions of rows
+  # would time out. Refuse before the circuit breaker records a failure.
   if MultiTenantUtils.is_shared_repository_or_subgraph(graph_id.lower()):
     raise HTTPException(
       status_code=status.HTTP_400_BAD_REQUEST,

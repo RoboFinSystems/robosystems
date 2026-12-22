@@ -79,9 +79,9 @@ result = await repo.execute_query("MATCH (c:Entity) RETURN c")
 
 `GraphRouter.get_repository()` is async. It delegates to
 `graph_api.client.factory.GraphClientFactory`, or returns a direct-file
-`Repository` when `LBUG_ACCESS_PATTERN=direct_file`. Writes always route to a
-writer/master endpoint; reads may route to a replica when one exists for that
-repository.
+`Repository` when `LBUG_ACCESS_PATTERN=direct_file`. User graphs route to
+their writer for reads and writes alike; shared repositories route to the read
+replicas and refuse writes.
 
 What comes back is a `UniversalRepository` (`repository.py`) — a wrapper over
 either a direct `Repository` or an async Graph API `GraphClient`, so callers
@@ -224,7 +224,7 @@ there is no separate `clusters.py`.
 
 | Name                | Meaning                                              |
 | ------------------- | ---------------------------------------------------- |
-| `NodeType`          | Node role — writer, shared master, shared replica     |
+| `NodeType`          | Node role — writer, shared builder, shared replica    |
 | `RepositoryType`    | Entity graph vs shared repository                     |
 | `GraphCategory`     | `USER`, `SHARED`, `SYSTEM`                            |
 | `AccessPattern`     | `READ_ONLY`, `READ_WRITE`, `RESTRICTED`               |

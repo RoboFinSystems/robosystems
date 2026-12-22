@@ -77,7 +77,7 @@ class LadybugMetricsCollector:
 
   def __init__(self, base_path: str, node_type: str = "entity_writer"):
     """Collect over the databases under ``base_path``, tagging every metric
-    with ``node_type`` (writer, shared_master, shared_replica)."""
+    with ``node_type`` (writer, shared_builder, shared_replica)."""
     self.base_path = Path(base_path)
     self.node_type = node_type
 

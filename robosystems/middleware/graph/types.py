@@ -62,7 +62,8 @@ class NodeType(str, Enum):
   """Node types in the cluster architecture."""
 
   WRITER = "writer"
-  SHARED_MASTER = "shared_master"
+  # Writes a shared repository's file inside the run that builds it.
+  SHARED_BUILDER = "shared_builder"
   SHARED_REPLICA = "shared_replica"
 
 

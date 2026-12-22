@@ -1,19 +1,19 @@
 """Where a shared repository's files are published, and the R2 snapshot.
 
 S3 holds the .lbdb the replica fleet pulls on boot and the .duckdb it was built
-from, both written by the repository's own build asset; R2 holds the .lbdb for
-subscriber downloads (zero egress).
+from, both written by the repository's own build asset; R2 holds a compressed
+copy of that .lbdb for subscriber downloads (zero egress).
 """
 
-import asyncio
 import json
+import subprocess
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from dagster import AssetExecutionContext, MaterializeResult
 
 from robosystems.config import env
-from robosystems.config.constants import TASK_TIME_LIMIT
 from robosystems.config.storage.graph import (
   GRAPH_DB_SUFFIX,
   get_r2_download_key,
@@ -22,6 +22,10 @@ from robosystems.config.storage.graph import (
 
 # Written beside the R2 archive: the snapshot's counts, read by the HF publish.
 SNAPSHOT_STATS_EXTENSION = ".stats.json"
+
+R2_ZSTD_LEVEL = 15
+R2_MULTIPART_CHUNKSIZE = 100 * 1024 * 1024  # 100 MB
+R2_MAX_CONCURRENCY = 8
 
 
 def _validate_shared_graph_id(graph_id: str) -> None:
@@ -67,35 +71,55 @@ def _build_s3_destination(graph_id: str) -> dict[str, str]:
 # =============================================================================
 
 
+def compress_for_download(database: Path) -> Path:
+  """Compress a database file with zstd, beside it; the archive's path.
+
+  Level 15: at this file's ~2.2x compressibility, higher levels cost about as
+  much compute as they save in transfer. The --long window stays at 128MB so
+  subscribers can decompress with a plain ``zstd -d``.
+  """
+  archive = database.with_name(f"{database.name}.zst")
+  try:
+    subprocess.run(
+      [
+        "zstd",
+        "-T0",
+        "--long",
+        f"-{R2_ZSTD_LEVEL}",
+        "--force",
+        str(database),
+        "-o",
+        str(archive),
+      ],
+      check=True,
+      capture_output=True,
+      text=True,
+    )
+  except subprocess.CalledProcessError as e:
+    raise RuntimeError(f"zstd could not compress {database.name}: {e.stderr}") from e
+  return archive
+
+
 def publish_to_r2(
   context: AssetExecutionContext,
   graph_id: str,
+  archive: Path,
+  original_size: int,
   db_resource,
   stats: dict[str, Any] | None = None,
 ) -> MaterializeResult:
-  """Publish a shared repository .lbdb to R2 for subscriber downloads.
+  """Upload a shared repository's compressed .lbdb to R2 for subscriber downloads.
 
-  The backup runs on the shared master (CHECKPOINT + multipart upload) and this
-  only orchestrates it over SSE. Creates/updates a GraphBackup record
-  (via ``db_resource``) so the file appears in the backup list and can be
-  downloaded via presigned URL with zero egress fees.
+  Creates/updates a GraphBackup record (via ``db_resource``) so the file appears
+  in the backup list and can be downloaded via presigned URL with zero egress
+  fees.
 
-  ``stats``, counted by the caller just before the cut, is written beside the
-  archive only once the backup has succeeded, paired to it by size.
+  ``original_size`` is the size of the file ``archive`` was made from. ``stats``,
+  counted from that file by the caller, is written beside the archive only once
+  the upload has succeeded, paired to it by size.
   """
-  context.log.info(f"Publishing {graph_id} database to R2 for subscriber downloads")
-
-  if env.STACK_ENVIRONMENT == "dev":
-    context.log.info("Skipping R2 publish in dev environment")
-    return MaterializeResult(
-      metadata={
-        "status": "skipped",
-        "reason": "dev_environment",
-        "graph_id": graph_id,
-      }
-    )
-
   import boto3
+  from boto3.s3.transfer import TransferConfig
 
   _validate_shared_graph_id(graph_id)
 
@@ -103,25 +127,40 @@ def publish_to_r2(
   bucket = r2_info["bucket"]
   r2_key = r2_info["r2_key"]
   r2_uri = r2_info["r2_uri"]
-
-  context.log.info(f"Target: {r2_uri}")
-
-  result = _run_r2_backup(graph_id, bucket, r2_key)
-
-  if result.get("status") != "completed":
-    error = result.get("error", "Unknown error")
-    raise RuntimeError(f"R2 publish failed for {graph_id}: {error}")
-
   r2_config = env.get_r2_config()
-  r2_client = boto3.client("s3", **r2_config)
-  head = r2_client.head_object(Bucket=bucket, Key=r2_key)
-  compressed_size = head["ContentLength"]
-  last_modified = head["LastModified"]
+  if not r2_config:
+    raise RuntimeError("R2 not configured: set R2_ENDPOINT_URL and R2 credentials")
 
-  # original_size_bytes is the uncompressed size reported by the backup service
-  backup_result = result.get("result", {})
-  original_size = backup_result.get("original_size_bytes", compressed_size)
-  compression_ratio = backup_result.get("compression_ratio", 1.0)
+  context.log.info(f"Uploading to {r2_uri}")
+  r2_client = boto3.client("s3", **r2_config)
+  archive_size = archive.stat().st_size
+  r2_client.upload_file(
+    str(archive),
+    bucket,
+    r2_key,
+    Config=TransferConfig(
+      multipart_chunksize=R2_MULTIPART_CHUNKSIZE,
+      multipart_threshold=R2_MULTIPART_CHUNKSIZE,
+      max_concurrency=R2_MAX_CONCURRENCY,
+    ),
+    ExtraArgs={
+      "Metadata": {
+        "backup_type": "r2_download",
+        "created_at": datetime.now(UTC).isoformat(),
+        "original_size": str(original_size),
+        "compression": "zstd",
+        "compression_level": str(R2_ZSTD_LEVEL),
+      },
+    },
+  )
+  head = r2_client.head_object(Bucket=bucket, Key=r2_key)
+  compressed_size = int(head["ContentLength"])
+  if compressed_size != archive_size:
+    raise RuntimeError(
+      f"{r2_uri} holds {compressed_size} bytes of {archive_size} uploaded"
+    )
+  last_modified = head["LastModified"]
+  compression_ratio = compressed_size / max(original_size, 1)
 
   context.log.info(
     f"Database published to R2: {r2_uri} "
@@ -168,8 +207,9 @@ def publish_to_r2(
       "stats_key": stats_key or "",
       "r2_bucket": bucket,
       "r2_key": r2_key,
-      "original_size_bytes": original_size,
-      "compressed_size_bytes": compressed_size,
+      # As text: files this size are past what an integer metadata entry holds.
+      "original_size_bytes": str(original_size),
+      "compressed_size_bytes": str(compressed_size),
       "compression_ratio": round(compression_ratio, 3),
       "file_size_gb": round(compressed_size / (1024**3), 2),
       "last_modified": last_modified.isoformat(),
@@ -187,37 +227,6 @@ def _build_r2_destination(graph_id: str) -> dict[str, str]:
   r2_key = get_r2_download_key(graph_id, f"{GRAPH_DB_SUFFIX}.zst")
   r2_uri = f"r2://{bucket}/{r2_key}"
   return {"bucket": bucket, "r2_key": r2_key, "r2_uri": r2_uri}
-
-
-def _run_r2_backup(graph_id: str, bucket: str, r2_key: str) -> dict[str, Any]:
-  """Run the R2 backup via Graph Client Factory."""
-  from robosystems.graph_api.client.factory import get_graph_client_for_sec_ingestion
-
-  r2_config = env.get_r2_config()
-  if not r2_config:
-    raise RuntimeError("R2 not configured — set R2_ENDPOINT_URL and R2 credentials")
-  r2_credentials = {
-    "endpoint_url": r2_config["endpoint_url"],
-    "access_key_id": r2_config["aws_access_key_id"],
-    "secret_access_key": r2_config["aws_secret_access_key"],
-  }
-
-  async def _execute():
-    client = await get_graph_client_for_sec_ingestion()
-    try:
-      return await client.backup_with_sse(
-        graph_id=graph_id,
-        backup_type="r2_download",
-        s3_destination={"bucket": bucket, "key": r2_key},
-        r2_credentials=r2_credentials,
-        compression=True,
-        checkpoint=True,
-        timeout=TASK_TIME_LIMIT,
-      )
-    finally:
-      await client.close()
-
-  return asyncio.run(_execute())
 
 
 def _upsert_r2_backup_record(

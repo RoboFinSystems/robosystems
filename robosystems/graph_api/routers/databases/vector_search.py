@@ -214,7 +214,7 @@ async def vector_build(
 ) -> VectorBuildResponse:
   """Build or rebuild a LadybugDB HNSW index on the materialized table.
 
-  Only available on writer/master instances.
+  Only available on writer instances.
   """
   _require_writer()
 

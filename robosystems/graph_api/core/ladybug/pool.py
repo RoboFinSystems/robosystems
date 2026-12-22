@@ -363,7 +363,7 @@ class LadybugConnectionPool:
 
         # Replicas run off snapshot-restored volumes; opening read-write there
         # triggers WAL recovery and lock contention against the snapshot.
-        lbug_role = os.getenv("LBUG_ROLE", "master")
+        lbug_role = os.getenv("LBUG_ROLE", "writer")
         is_replica = lbug_role == "replica"
 
         if is_replica:
@@ -372,7 +372,7 @@ class LadybugConnectionPool:
           )
           db_read_only = True
         else:
-          # Masters always open read-write, regardless of the caller's
+          # Writers always open read-write, regardless of the caller's
           # read_only flag: the Database object is shared, so opening it
           # read-only for the first request would lock out every later write.
           db_read_only = False

@@ -22,14 +22,12 @@ class MigrationExportConfig(Config):
   source_version: str
   target_version: str
   skip_instances: list[str] = []
-  include_shared_master: bool = False
 
 
 class MigrationImportConfig(Config):
   """Configuration for migration import job."""
 
   skip_instances: list[str] = []
-  include_shared_master: bool = False
   cleanup: bool = False
 
 
@@ -37,17 +35,10 @@ class MigrationCleanupConfig(Config):
   """Configuration for migration cleanup job."""
 
   skip_instances: list[str] = []
-  include_shared_master: bool = False
 
 
-def _get_writer_instances(
-  context: OpExecutionContext, include_shared_master: bool = False
-) -> list[dict]:
-  """Discover writer instances for migration.
-
-  Shared masters are excluded by default: rebuilding from DuckDB staging is
-  faster than export/import.
-  """
+def _get_writer_instances(context: OpExecutionContext) -> list[dict]:
+  """Discover writer instances for migration."""
   if env.is_single_node():
     # The client builds http://{private_ip}:8001 from inside the worker
     # container, where "localhost" is the worker; use GRAPH_API_URL's host.
@@ -78,11 +69,7 @@ def _get_writer_instances(
       break
     scan_params["ExclusiveStartKey"] = last_key
 
-  excluded_types = {"shared_replica"}
-  if not include_shared_master:
-    excluded_types.add("shared_master")
-
-  writers = [inst for inst in all_items if inst.get("node_type") not in excluded_types]
+  writers = [i for i in all_items if i.get("node_type") != "shared_replica"]
 
   healthy = sum(1 for w in writers if w.get("status") == "healthy")
   unhealthy = len(writers) - healthy
@@ -90,8 +77,7 @@ def _get_writer_instances(
   context.log.info(
     f"Discovered {len(writers)} instances for migration "
     f"({healthy} healthy, {unhealthy} unhealthy, "
-    f"filtered {filtered} replicas/shared, "
-    f"include_shared_master={include_shared_master})"
+    f"filtered {filtered} shared replicas)"
   )
 
   if unhealthy > 0:
@@ -239,7 +225,7 @@ def export_all_instances(
 ) -> dict:
   """Export every writer's databases to local Parquet (plus an S3 system backup)
   and a migration.json manifest, in parallel."""
-  instances = _get_writer_instances(context, config.include_shared_master)
+  instances = _get_writer_instances(context)
 
   active = []
   results = []
@@ -309,7 +295,7 @@ def import_all_instances(
   Instances verify node counts against the manifest; those with no pending
   migration are skipped.
   """
-  instances = _get_writer_instances(context, config.include_shared_master)
+  instances = _get_writer_instances(context)
 
   active = []
   results = []
@@ -372,12 +358,8 @@ def import_all_instances(
 def cleanup_all_instances(
   context: OpExecutionContext, config: MigrationCleanupConfig
 ) -> dict:
-  """Delete .pre-migration rollback backups fleet-wide, after a verified migration.
-
-  A shared master (include_shared_master=true) must be awake for its volume to
-  be attached.
-  """
-  instances = _get_writer_instances(context, config.include_shared_master)
+  """Delete .pre-migration rollback backups fleet-wide, after a verified migration."""
+  instances = _get_writer_instances(context)
 
   active = []
   results = []

@@ -188,7 +188,7 @@ class TestDatabaseManagementRouter:
 
     mock_service = client.app.dependency_overrides[get_ladybug_service]()
     mock_service.read_only = False
-    mock_service.node_type = NodeType.SHARED_MASTER
+    mock_service.node_type = NodeType.SHARED_BUILDER
     mock_service.db_manager.create_database.return_value = expected_response
     response = client.post("/databases", json=request_data)
 
@@ -307,7 +307,7 @@ class TestDatabaseManagementRouter:
 
     mock_service = client.app.dependency_overrides[get_ladybug_service]()
     mock_service.read_only = False
-    mock_service.node_type = NodeType.SHARED_MASTER
+    mock_service.node_type = NodeType.SHARED_BUILDER
     mock_service.db_manager.delete_database.return_value = _deleted("sec")
     with (
       patch("robosystems.graph_api.routers.databases.management.logger") as mock_logger,

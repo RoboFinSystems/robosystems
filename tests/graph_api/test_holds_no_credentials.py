@@ -44,7 +44,7 @@ def test_server_code_has_no(what):
 
 def test_guard_sees_the_server_files():
   names = {path.name for path in SERVER_FILES}
-  assert {"app.py", "main.py", "backup_service.py", "manager.py"} <= names
+  assert {"app.py", "main.py", "backup.py", "manager.py"} <= names
 
 
 def test_both_graph_profiles_start_scoped():

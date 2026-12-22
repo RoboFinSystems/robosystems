@@ -4,7 +4,7 @@ Database-related Pydantic models for the Graph API.
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field
 
 
 class QueryRequest(BaseModel):
@@ -66,25 +66,6 @@ class SchemaAlterRequest(BaseModel):
   new_property_name: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
 
 
-class S3Destination(BaseModel):
-  """Target S3 location for on-instance backup upload."""
-
-  bucket: str = Field(..., description="S3 bucket name")
-  key: str = Field(..., description="S3 object key")
-
-
-class R2Credentials(BaseModel):
-  """Where an ``r2_download`` backup uploads, and as whom.
-
-  Sent by the caller with each request: the instance holds no R2 credentials
-  of its own.
-  """
-
-  endpoint_url: str = Field(..., description="R2 S3-compatible endpoint")
-  access_key_id: SecretStr = Field(..., description="R2 access key id")
-  secret_access_key: SecretStr = Field(..., description="R2 secret access key")
-
-
 class BackupRequest(BaseModel):
   """Request model for database backup."""
 
@@ -98,27 +79,6 @@ class BackupRequest(BaseModel):
   )
   compression: bool = Field(
     default=True, description="Enable compression (always recommended)"
-  )
-  backup_type: str = Field(
-    default="standard",
-    description="Backup type: 'standard' (ZIP to S3), 'replica' (raw .lbdb to S3), 'duckdb_staging' (raw .duckdb to S3), 'r2_download' (zstd .lbdb.zst to R2)",
-    pattern="^(standard|replica|duckdb_staging|r2_download)$",
-  )
-  s3_destination: S3Destination | None = Field(
-    default=None,
-    description="Target S3 location for on-instance upload (required for every non-standard type)",
-  )
-  r2_credentials: R2Credentials | None = Field(
-    default=None,
-    description="R2 endpoint and credentials (required for 'r2_download')",
-  )
-  checkpoint: bool = Field(
-    default=True,
-    description="Run CHECKPOINT to flush WAL before backup",
-  )
-  vacuum: bool = Field(
-    default=False,
-    description="Run VACUUM to compact database before backup (DuckDB only)",
   )
 
 

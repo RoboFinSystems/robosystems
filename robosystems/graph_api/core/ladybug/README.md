@@ -111,7 +111,7 @@ buffer pool is meant to fill, so percent-of-total conflates a fixed allocation
 with the query working set.
 
 Databases open read-only when `LBUG_ROLE=replica`, which avoids WAL recovery and
-lock contention on snapshot-restored volumes. Masters always open read-write, so
+lock contention on snapshot-restored volumes. Writers always open read-write, so
 that an early read request can't lock the file into read-only for the process
 lifetime.
 
