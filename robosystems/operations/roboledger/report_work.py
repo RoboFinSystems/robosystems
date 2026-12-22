@@ -255,18 +255,21 @@ def main() -> int:
   try:
     job = json.loads(sys.stdin.buffer.read())
     _cap_address_space(int(job["address_space"]))
-    result = rehearse(job)
-  except ReportImportRefusedError as exc:
-    result = {"refused": exc.problems}
-  except RecursionError:
-    result = {
-      "refused": [
-        {"code": "unreadable", "message": "The file nests too deeply to read."}
-      ]
-    }
+    try:
+      result = rehearse(job)
+    except ReportImportRefusedError as exc:
+      result = {"refused": exc.problems}
+    except RecursionError:
+      result = {
+        "refused": [
+          {"code": "unreadable", "message": "The file nests too deeply to read."}
+        ]
+      }
+    # Written inside the same guard: running out of memory while writing the
+    # answer is the report being too large, like running out before it.
+    sys.stdout.write(json.dumps(result))
   except MemoryError:
     return OUT_OF_MEMORY
-  sys.stdout.write(json.dumps(result))
   return 0
 
 

@@ -31,11 +31,14 @@ from robosystems.operations.roboledger.report_work import ReportImportRefusedErr
 MAX_REHEARSAL_BYTES = 400 * 1024 * 1024
 MAX_REHEARSAL_SECONDS = 30.0
 # The rehearsal is stopped when its memory in use passes the ceiling above.
-# Its address space is capped as well, at this much room, by the kernel.
+# Its address space is capped as well, at this much room, by the kernel
+# (on Linux, which is what the platform runs on; elsewhere only the watch).
 _ADDRESS_SPACE_ROOM = 2 * MAX_REHEARSAL_BYTES
 # One rehearsal at a time in a process, and two reports loading, so their
-# memory never adds up to more than the process has.
-SLOT_WAIT_SECONDS = 30.0
+# memory never adds up to more than the process has. The wait for a turn is
+# short, so a call that waits and then runs still answers inside a load
+# balancer's idle timeout.
+SLOT_WAIT_SECONDS = 10.0
 _POLL_SECONDS = 0.05
 
 _slot = threading.BoundedSemaphore(1)

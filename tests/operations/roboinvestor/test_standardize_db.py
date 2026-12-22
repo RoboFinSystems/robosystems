@@ -607,6 +607,25 @@ def test_a_report_is_standardized_and_each_fact_says_what_it_was_made_from(tenan
   assert len(_facts(tenant, received)) == 11
 
 
+def test_the_standardized_report_is_built_under_the_reports_budget(tenant):
+  """Refused by the budget, nothing is built here and nothing is stored."""
+  from robosystems.operations.roboledger.report_work import ReportImportRefusedError
+
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  refusal = ReportImportRefusedError([{"code": "too_large", "message": "x"}])
+  commands = "robosystems.operations.roboinvestor.commands.standardize"
+
+  with (
+    patch(f"{commands}.rehearse", side_effect=refusal) as rehearse,
+    pytest.raises(ReportImportRefusedError),
+  ):
+    _standardize(tenant, received, mapping.mapping_id)
+
+  assert rehearse.call_args.kwargs["rows"]["sections"]
+
+
 def test_the_frameworks_metrics_run_over_the_result_and_record_their_inputs(tenant):
   received = _received(tenant)
   taxonomy_id, metric_block = _framework(tenant)

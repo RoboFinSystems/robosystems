@@ -34,9 +34,7 @@ from xbrlkit.author import (
   LineRow,
   ReportRows,
   SectionRow,
-  build_report,
 )
-from xbrlkit.serialize import to_holon
 
 from robosystems.models.api.extensions.investor import (
   MetricSkipped,
@@ -65,6 +63,7 @@ from robosystems.models.extensions import (
 from robosystems.models.extensions.entity import Entity
 from robosystems.operations.information_block.metrics import cmd_compute_metrics
 from robosystems.operations.roboledger.commands.report_import import import_report
+from robosystems.operations.roboledger.report_budget import rehearse
 
 MAPPING_KIND = "report_mapping"
 STATEMENT_BLOCK_TYPES = ("income_statement", "balance_sheet", "cash_flow_statement")
@@ -1053,8 +1052,9 @@ def standardize_report(
           source_kind="derivation",
         )
       )
-  model = build_report(
-    ReportRows(
+  # Built under the report's budget, like every report that is loaded.
+  rehearsal = rehearse(
+    rows=ReportRows(
       report_id=f"{report.id}-standardized",
       entity=EntityRow(identifier=str(entity.id), name=str(entity.name)),
       reporting_style="authored-package",
@@ -1065,12 +1065,14 @@ def standardize_report(
       concepts=concepts,
       sections=sections,
       facts=fact_rows,
-    )
+    ).model_dump(mode="json"),
+    check={"dimensional": False, "sum_members": []},
   )
   imported = import_report(
     session,
     graph_id,
-    holon_text=to_holon(model),
+    holon_text=rehearsal.holon_text,
+    rehearsal=rehearsal,
     entity_id=str(entity.id),
     created_by=created_by,
     name=f"{entity.name}: {kind}, period to {end.isoformat()}",
