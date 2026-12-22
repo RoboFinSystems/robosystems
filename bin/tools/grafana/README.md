@@ -76,8 +76,8 @@ billed it (component) or shown as `shared` (environment).
 ECS Container Insights is optional (`DAGSTER_CONTAINER_INSIGHTS_{PROD,STAGING}`), and the
 Dagster panels work either way. Daemon, webserver and worker CPU, memory and task counts come
 from the free `AWS/ECS` service metrics. The series that only Container Insights can supply —
-Dagster runs (standalone tasks with no service), the cluster task total, the worker's desired
-count, network throughput — name their task families directly, so with Insights off they show
+Dagster runs and builds (standalone tasks with no service), the build volume's disk use, the
+cluster task total, the worker's desired count, network throughput — name their task families directly, so with Insights off they show
 no data instead of failing the panel's request.
 
 ## Keeping the repo in sync

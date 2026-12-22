@@ -2644,7 +2644,7 @@
         "type": "cloudwatch",
         "uid": "${cloudwatch}"
       },
-      "description": "Daemon, webserver and worker from ECS service metrics. Runs are standalone tasks with no service, so the Run series is utilised ÷ reserved CPU from Container Insights: it shows only while Container Insights is enabled on the Dagster cluster and a run is active.",
+      "description": "Daemon, webserver and worker from ECS service metrics. Runs are standalone tasks with no service, so the Run and Build series are utilised ÷ reserved CPU from Container Insights: they show only while Container Insights is enabled on the Dagster cluster and a run is active. Build is the larger task, with its own volume, that builds the SEC graph.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2881,6 +2881,81 @@
           "region": "${aws_region}",
           "sqlExpression": "",
           "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "TaskDefinitionFamily": "robosystems-dagster-build-${env}"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "build_used",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "CpuUtilized",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "G",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "TaskDefinitionFamily": "robosystems-dagster-build-${env}"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "build_reserved",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "CpuReserved",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "H",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {},
+          "expression": "100 * build_used / build_reserved",
+          "hide": false,
+          "id": "",
+          "label": "Build",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 1,
+          "metricName": "",
+          "metricQueryType": 0,
+          "namespace": "",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "I",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
         }
       ],
       "title": "Dagster CPU Utilization",
@@ -2891,7 +2966,7 @@
         "type": "cloudwatch",
         "uid": "${cloudwatch}"
       },
-      "description": "Peak memory. Daemon, webserver and worker from ECS service metrics. Runs are standalone tasks with no service, so the Run series is utilised ÷ reserved memory from Container Insights: it shows only while Container Insights is enabled on the Dagster cluster and a run is active.",
+      "description": "Peak memory. Daemon, webserver and worker from ECS service metrics. Runs are standalone tasks with no service, so the Run and Build series are utilised ÷ reserved memory from Container Insights: they show only while Container Insights is enabled on the Dagster cluster and a run is active. Build is the larger task, with its own volume, that builds the SEC graph.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -3128,6 +3203,81 @@
           "region": "${aws_region}",
           "sqlExpression": "",
           "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "TaskDefinitionFamily": "robosystems-dagster-build-${env}"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "build_used",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "MemoryUtilized",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "G",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Maximum"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "TaskDefinitionFamily": "robosystems-dagster-build-${env}"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "build_reserved",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "MemoryReserved",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "H",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Maximum"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {},
+          "expression": "100 * build_used / build_reserved",
+          "hide": false,
+          "id": "",
+          "label": "Build",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 1,
+          "metricName": "",
+          "metricQueryType": 0,
+          "namespace": "",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "I",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
         }
       ],
       "title": "Dagster Memory Utilization",
@@ -3209,7 +3359,7 @@
       },
       "gridPos": {
         "h": 9,
-        "w": 8,
+        "w": 6,
         "x": 0,
         "y": 71
       },
@@ -3387,8 +3537,8 @@
       },
       "gridPos": {
         "h": 9,
-        "w": 8,
-        "x": 8,
+        "w": 6,
+        "x": 6,
         "y": 71
       },
       "id": 62,
@@ -3669,8 +3819,8 @@
       },
       "gridPos": {
         "h": 9,
-        "w": 8,
-        "x": 16,
+        "w": 6,
+        "x": 12,
         "y": 71
       },
       "id": 63,
@@ -3897,9 +4047,230 @@
           "region": "${aws_region}",
           "sqlExpression": "",
           "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "TaskDefinitionFamily": "robosystems-dagster-build-${env}"
+          },
+          "expression": "",
+          "hide": false,
+          "id": "",
+          "label": "Build in",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "NetworkRxBytes",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "I",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "TaskDefinitionFamily": "robosystems-dagster-build-${env}"
+          },
+          "expression": "",
+          "hide": false,
+          "id": "",
+          "label": "Build out",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "NetworkTxBytes",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "J",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
         }
       ],
       "title": "Dagster Network Throughput",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "cloudwatch",
+        "uid": "${cloudwatch}"
+      },
+      "description": "Used share of the build task's volume, which holds the staging and graph files. Container Insights only: no data unless a build is running.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "line+area"
+            }
+          },
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 6,
+        "x": 18,
+        "y": 71
+      },
+      "id": 123,
+      "options": {
+        "legend": {
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "pluginVersion": "10.4.7",
+      "targets": [
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "TaskDefinitionFamily": "robosystems-dagster-build-${env}"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "build_used",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "EBSFilesystemUtilized",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "A",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Maximum"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {
+            "ClusterName": "$dagster_cluster",
+            "TaskDefinitionFamily": "robosystems-dagster-build-${env}"
+          },
+          "expression": "",
+          "hide": true,
+          "id": "build_reserved",
+          "label": "",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 0,
+          "metricName": "EBSFilesystemSize",
+          "metricQueryType": 0,
+          "namespace": "ECS/ContainerInsights",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "B",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Maximum"
+        },
+        {
+          "datasource": {
+            "type": "cloudwatch",
+            "uid": "${cloudwatch}"
+          },
+          "dimensions": {},
+          "expression": "100 * build_used / build_reserved",
+          "hide": false,
+          "id": "",
+          "label": "Volume used",
+          "logGroups": [],
+          "matchExact": true,
+          "metricEditorMode": 1,
+          "metricName": "",
+          "metricQueryType": 0,
+          "namespace": "",
+          "period": "300",
+          "queryMode": "Metrics",
+          "refId": "C",
+          "region": "${aws_region}",
+          "sqlExpression": "",
+          "statistic": "Average"
+        }
+      ],
+      "title": "Dagster Build Disk",
       "type": "timeseries"
     },
     {
