@@ -317,7 +317,7 @@ just test-all              # Full suite with all checks
 
 ### Bash Timeouts
 
-Always use `timeout: 600000` (10 minutes) on Bash tool calls for `just test-all`, `just test`, and other test commands. The default 2-minute Bash timeout is too short for the full suite. CI gives the pytest job 25 minutes.
+Always use `timeout: 600000` (10 minutes) on Bash tool calls for `just test-all`, `just test`, and other test commands. The default 2-minute Bash timeout is too short for the full suite. CI gives the pytest job 30 minutes, 25 of them for the test step.
 
 ### Test Markers
 
