@@ -13,12 +13,12 @@ Your entity graph holds the structured numbers — facts, accounts, periods. Sea
 The retrieval workflow has three stages:
 
 1. **Upload** unstructured content into a graph (your own documents) or read from a shared repository (SEC filing narratives).
-2. **Index** the content into OpenSearch as searchable sections, each carrying a local vector embedding for semantic matching.
+2. **Index** the content as searchable sections, each carrying a local vector embedding for semantic matching.
 3. **Query** the index through two MCP tools — `search-documents` returns ranked snippets, `get-document-section` returns the section's text, a window at a time — so an Operator finds and reads exactly the policy it needs.
 
 There are three corpora available:
 
-- **Your uploaded documents** — per-graph, private to that graph. Policies, procedures, internal notes. Indexed in OpenSearch.
+- **Your uploaded documents** — per-graph, private to that graph. Policies, procedures, internal notes. Their sections are stored in PostgreSQL with the document, and in OpenSearch on a deployment that runs it.
 - **SEC filing narratives** — on the shared `sec` repository: MD&A, risk factors, and iXBRL disclosure text, cross-referenced back to the structured XBRL graph. Indexed in OpenSearch.
 - **Semantic memory** — short free-text recollections an Operator writes for itself, in a per-graph vector store that is **separate from OpenSearch**. See [Semantic Memory: The Second Retrieval Plane](#semantic-memory-the-second-retrieval-plane).
 
@@ -310,7 +310,7 @@ A `search-documents` hit (`SearchHit`) includes the fields you need to rank and 
 - SEC-specific: `entity_ticker`, `entity_name`, `form_type`, `fiscal_year`, `filing_date`, `accession_number`, `element_qname`, `xbrl_elements`
 - `also_in_filings` — on a grouped search, how many other filings of the same section were folded into this hit
 
-Around the hits, the response carries `query`, `graph_id` and `total` — the matching documents before any grouping, as OpenSearch counts them (it stops counting at 10,000), not the number of distinct results a grouped search can page through.
+Around the hits, the response carries `query`, `graph_id` and `total` — the matching sections before any grouping, not the number of distinct results a grouped search can page through. A count from OpenSearch stops at 10,000, and a hybrid search counts the candidates it ranked.
 
 The MCP tool trims what the model reads: it drops null fields and `xbrl_elements`, and a filing field that every hit shares (`entity_ticker`, `entity_name`, `form_type`, `filing_date`, `fiscal_year`, `accession_number`) moves once to the result root; when the hits span filings it stays on each hit.
 
@@ -322,7 +322,7 @@ The authoritative, machine-readable definition of every field lives in the OpenA
 
 ### Search Returns 503 or "Text Search Is Not Available"
 
-The search service is disabled or OpenSearch is unreachable.
+The search service is disabled, or the store the graph reads cannot be reached. A shared repository on a deployment that runs no OpenSearch has no corpus search at all.
 
 ```bash
 # Confirm the search routes are mounted (they are absent when the flag is off)
@@ -357,9 +357,9 @@ Document content is excluded from the search response body, so when there are no
 
 ## Self-hosted deployments
 
-**Flags and OpenSearch.** `SEMANTIC_SEARCH_ENABLED` gates document search, the documents router and all ten search/document MCP tools (`search-documents`, `get-document-section`, `create-document`, `update-document`, `delete-document`, `get-document`, `list-documents`, `read-document-file`, `create-document-upload`, `complete-document-upload`) at once. Memory, `POST /memory/recall` included, mounts with `SEMANTIC_MEMORY_ENABLED` instead. OpenSearch must be reachable at `OPENSEARCH_URL` (default `http://localhost:9200`).
+**Flags and OpenSearch.** `SEMANTIC_SEARCH_ENABLED` gates document search, the documents router and all ten search/document MCP tools (`search-documents`, `get-document-section`, `create-document`, `update-document`, `delete-document`, `get-document`, `list-documents`, `read-document-file`, `create-document-upload`, `complete-document-upload`) at once. Memory, `POST /memory/recall` included, mounts with `SEMANTIC_MEMORY_ENABLED` instead. `OPENSEARCH_ENABLED` says whether the deployment runs OpenSearch: the AWS templates set it from whether an OpenSearch domain is deployed, and unset it is on, which suits the compose stack. With it on, OpenSearch must be reachable at `OPENSEARCH_URL` (default `http://localhost:9200`), and both your documents and a shared repository's filing text are searched there. With it off, your graphs search their documents in PostgreSQL, and a shared repository offers no `search-documents` or `get-document-section`: its filing text exists only in OpenSearch. `search-text`, `read-text` and `describe-filing` do not depend on it.
 
-If search returns 503, confirm the routes are mounted with `curl -s http://localhost:8000/openapi.json | jq '.paths | keys | map(select(test("/search")))'` and that OpenSearch answers with `curl http://localhost:9200`. `grep SEMANTIC_SEARCH_ENABLED .env.local` is not a useful check — the flag defaults to `true` and ships commented out, so no output means the default applies, not that the feature is off. Set `SEMANTIC_SEARCH_ENABLED=true`, ensure OpenSearch is reachable, then `just restart`.
+If search returns 503, confirm the routes are mounted with `curl -s http://localhost:8000/openapi.json | jq '.paths | keys | map(select(test("/search")))'` and, where the deployment runs OpenSearch, that it answers with `curl http://localhost:9200`. `grep SEMANTIC_SEARCH_ENABLED .env.local` is not a useful check — the flag defaults to `true` and ships commented out, so no output means the default applies, not that the feature is off. Set `SEMANTIC_SEARCH_ENABLED=true`, ensure OpenSearch is reachable or set `OPENSEARCH_ENABLED=false`, then `just restart`.
 
 **Access to `sec`.** Grant a local user repository access with `just demo-user --repositories sec`.
 

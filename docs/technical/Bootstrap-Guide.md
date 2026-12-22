@@ -154,7 +154,7 @@ While bootstrap sets the core OIDC variables (`AWS_ROLE_ARN`, `AWS_ACCOUNT_ID`, 
 | LadybugDB | `LBUG_*_ENABLED_*`, `LBUG_*_MIN_INSTANCES_*` | Graph database tier configuration |
 | Shared Replicas | `SHARED_REPLICAS_*`, `SHARED_REPOSITORIES_*` | Read-only replica fleet for shared repos |
 | Valkey | `VALKEY_NODE_TYPE_*`, `VALKEY_ENCRYPTION_ENABLED_*` | Cache configuration |
-| OpenSearch | `OPENSEARCH_ENABLED_*`, `OPENSEARCH_INSTANCE_TYPE_*`, `OPENSEARCH_EBS_SIZE_*` | Document search (disabled by default) |
+| OpenSearch | `OPENSEARCH_ENABLED_*`, `OPENSEARCH_INSTANCE_TYPE_*`, `OPENSEARCH_EBS_SIZE_*` | Corpus search over shared repositories such as SEC (disabled by default). Your own graphs' documents are searched in PostgreSQL without it |
 | Observability | `OBSERVABILITY_ENABLED_*` | Managed Prometheus / Grafana stacks (optional) |
 | Security | `WAF_ENABLED_*`, `CLOUDTRAIL_ENABLED`, `VPC_FLOW_LOGS_ENABLED`, `SECURITY_ENABLED`, `AUDIT_ENABLED_*` | WAF, CloudTrail, flow logs, detective baseline, audit retention (all off by default) |
 | Infrastructure | `VPC_ENDPOINT_MODE`, `VPC_SECOND_OCTET`, `VPC_MAX_AVAILABILITY_ZONES` | VPC and networking |

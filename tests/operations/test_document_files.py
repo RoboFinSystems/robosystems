@@ -404,7 +404,7 @@ def test_a_stored_file_never_changes_and_is_never_indexed(files):
   with pytest.raises(DocumentFileError, match="cannot be edited"):
     service.update_document(graph_id, str(doc.id), content="# Not a statement")
 
-  with patch("robosystems.operations.search.get_search_service") as search:
+  with patch("robosystems.operations.search.get_opensearch_service") as search:
     renamed, response = service.update_document(
       graph_id, str(doc.id), title="Checking, Sept 2026"
     )
@@ -532,7 +532,7 @@ def test_only_a_readable_stored_file_reads_as_text(files):
   from robosystems.models.api.search import DocumentUploadRequest
 
   service, graph_id, user_id, s3 = files
-  with patch("robosystems.operations.search.get_search_service", return_value=None):
+  with patch("robosystems.operations.search.get_opensearch_service", return_value=None):
     text_doc, _response = service.create_document(
       graph_id, user_id, DocumentUploadRequest(title="Policy", content="# Policy")
     )
@@ -571,7 +571,7 @@ def test_a_document_cited_by_a_recorded_balance_cannot_be_deleted(files):
 
   service, graph_id, user_id, s3 = files
   doc = _store(service, graph_id, user_id, s3)
-  with patch("robosystems.operations.search.get_search_service", return_value=None):
+  with patch("robosystems.operations.search.get_opensearch_service", return_value=None):
     text_doc, _response = service.create_document(
       graph_id, user_id, DocumentUploadRequest(title="Statement", content="# Sept")
     )

@@ -1,4 +1,4 @@
-"""Tests for the search-index rebuild job."""
+"""Tests for the document section rebuild job and the two-store comparison."""
 
 from unittest.mock import MagicMock, patch
 
@@ -68,8 +68,14 @@ def _run(graph_id=None, rows_by_graph=None, failing=()):
       return_value=sorted(rows_by_graph),
     ) as graph_ids,
     patch(
-      "robosystems.models.core.Document.get_by_graph",
-      side_effect=lambda gid, _session: rows_by_graph.get(gid, []),
+      "robosystems.models.core.Document.ids_by_graph",
+      side_effect=lambda gid, _session: [r.id for r in rows_by_graph.get(gid, [])],
+    ),
+    patch(
+      "robosystems.models.core.Document.get_by_id_and_graph",
+      side_effect=lambda doc_id, gid, _session: next(
+        (r for r in rows_by_graph.get(gid, []) if r.id == doc_id), None
+      ),
     ),
     patch(
       "robosystems.operations.document_service.DocumentService",
@@ -79,7 +85,7 @@ def _run(graph_id=None, rows_by_graph=None, failing=()):
     result = rebuild_documents(
       build_op_context(), RebuildDocumentsConfig(graph_id=graph_id), db
     )
-  return result, service, graph_ids
+  return result, service, graph_ids, session
 
 
 class TestRebuildDocumentsOp:
@@ -87,7 +93,7 @@ class TestRebuildDocumentsOp:
 
   @pytest.mark.unit
   def test_every_graph_with_rows_is_rebuilt_when_no_graph_is_given(self):
-    result, service, graph_ids = _run(
+    result, service, graph_ids, _session = _run(
       rows_by_graph={
         "kg_a": [_row("doc_1"), _row("doc_2")],
         "kg_b": [_row("doc_3")],
@@ -100,7 +106,7 @@ class TestRebuildDocumentsOp:
 
   @pytest.mark.unit
   def test_one_graph_skips_enumeration(self):
-    result, service, graph_ids = _run(
+    result, service, graph_ids, _session = _run(
       graph_id="kg_a",
       rows_by_graph={"kg_a": [_row("doc_1"), _row("doc_2")], "kg_b": [_row("x")]},
     )
@@ -114,7 +120,7 @@ class TestRebuildDocumentsOp:
   def test_a_failing_row_is_counted_and_the_rest_still_index(self):
     """One bad document must not strand the rest of the tenant's search —
     the row is still in PostgreSQL, so the recovery is a re-run."""
-    result, service, _ = _run(
+    result, service, _, session = _run(
       graph_id="kg_a",
       rows_by_graph={"kg_a": [_row("doc_1"), _row("doc_bad"), _row("doc_3")]},
       failing={"doc_bad"},
@@ -122,3 +128,38 @@ class TestRebuildDocumentsOp:
 
     assert service.resync_document.call_count == 3
     assert result == {"graphs": 1, "documents": 2, "sections": 4, "failed": 1}
+    # The failed write is rolled back, so the next document starts clean.
+    session.rollback.assert_called_once()
+
+  @pytest.mark.unit
+  def test_a_graph_is_walked_one_document_at_a_time(self):
+    """Each row is loaded for its own turn and released after it."""
+    _result, _service, _, session = _run(
+      graph_id="kg_a", rows_by_graph={"kg_a": [_row("doc_1"), _row("doc_2")]}
+    )
+
+    assert session.expunge.call_count == 2
+
+
+class TestCompareDocumentSearchJob:
+  @pytest.mark.unit
+  def test_job_registered_in_definitions(self):
+    from robosystems.dagster.definitions import all_jobs
+    from robosystems.dagster.jobs.documents import compare_document_search_job
+
+    assert compare_document_search_job in all_jobs
+
+  @pytest.mark.unit
+  def test_it_refuses_without_both_stores(self):
+    from robosystems.dagster.jobs.documents import (
+      CompareDocumentSearchConfig,
+      compare_document_search,
+    )
+
+    with (
+      patch("robosystems.operations.search.get_opensearch_service", return_value=None),
+      pytest.raises(RuntimeError, match="Both stores"),
+    ):
+      compare_document_search(
+        build_op_context(), CompareDocumentSearchConfig(), MagicMock()
+      )

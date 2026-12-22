@@ -1,21 +1,22 @@
-"""Graph-scoped search and retrieval over OpenSearch, returning Pydantic models."""
+"""Graph-scoped search and retrieval, returning Pydantic models: OpenSearch
+here, and the choice of store for a graph."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any, Protocol
 
 from robosystems.config import env
 from robosystems.logger import logger
 from robosystems.models.api.search import (
   DocumentSection,
-  DocumentUploadRequest,
-  DocumentUploadResponse,
   SearchHit,
   SearchRequest,
   SearchResponse,
 )
 
 from .client import HYBRID_CANDIDATE_DEPTH, OpenSearchClient
+from .postgres import PostgresSearchService, SectionInput
 
 if TYPE_CHECKING:
   from .embeddings import EmbeddingService
@@ -260,74 +261,42 @@ class SearchService:
       folder=doc.get("folder"),
     )
 
-  def upload_document(
+  def index_sections(
     self,
     graph_id: str,
-    request: DocumentUploadRequest,
-  ) -> DocumentUploadResponse:
-    """Upload a markdown document: parse, section, embed, and index.
+    base_id: str,
+    sections: Sequence[SectionInput],
+    *,
+    title: str,
+    tags: list[str] | None,
+    folder: str | None,
+  ) -> None:
+    """Index a user document's sections, replacing the ones it had.
 
-    Re-uploading the same ``external_id`` (or the same content, when no
-    external_id is given) replaces the previous sections rather than
-    duplicating them.
+    The sections arrive already embedded: they were written to PostgreSQL
+    first, and this is the second write of the same rows.
     """
     from .embeddings import EMBEDDING_MODEL_ID
-    from .markdown_parser import content_hash, parse_document
-
-    metadata, sections = parse_document(request.content, request.title)
-    if not sections:
-      raise ValueError("Document produced no indexable sections")
-
-    # "udoc_{pg_doc_id}_{section_idx}": the PG id is recoverable from a hit.
-    if request.external_id:
-      base_id = f"udoc_{request.external_id}"
-    else:
-      base_id = f"udoc_{content_hash(request.content)}"
 
     self.client.delete_by_document_prefix(graph_id, base_id)
-
-    # Frontmatter wins over the request fields.
-    doc_title = metadata.get("title", request.title)
-    doc_tags = metadata.get("tags", request.tags)
-    doc_folder = metadata.get("folder", request.folder)
-
-    section_texts = [s["content"] for s in sections]
-    embeddings = self.embedding_service.embed_batch(section_texts)
-
-    os_docs: list[dict[str, Any]] = []
-    section_ids: list[str] = []
-    total_length = 0
-
-    for idx, (section, embedding) in enumerate(zip(sections, embeddings, strict=True)):
-      doc_id = f"{base_id}_{idx}"
-      section_ids.append(doc_id)
-      total_length += len(section["content"])
-
-      os_docs.append(
+    self.client.bulk_index(
+      [
         {
           "graph_id": graph_id,
-          "document_id": doc_id,
+          "document_id": f"{base_id}_{position}",
           "source_type": "uploaded_doc",
-          "document_title": doc_title,
-          "section_id": section["section_id"],
-          "section_label": section["section_label"],
-          "content": section["content"],
-          "content_length": len(section["content"]),
-          "tags": doc_tags,
-          "folder": doc_folder,
-          "embedding": embedding,
+          "document_title": title,
+          "section_id": section.section_id,
+          "section_label": section.section_label,
+          "content": section.content,
+          "content_length": len(section.content),
+          "tags": tags,
+          "folder": folder,
+          "embedding": section.embedding,
           "embedding_model": EMBEDDING_MODEL_ID,
         }
-      )
-
-    self.client.bulk_index(os_docs)
-
-    return DocumentUploadResponse(
-      id="",
-      document_id=base_id,
-      sections_indexed=len(sections),
-      total_content_length=total_length,
-      section_ids=section_ids,
+        for position, section in enumerate(sections)
+      ]
     )
 
   def delete_document(self, graph_id: str, document_id: str) -> bool:
@@ -354,16 +323,34 @@ class SearchService:
     return self.client.health()
 
 
+class DocumentSearch(Protocol):
+  """What a caller reads search through, whichever store answers."""
+
+  def search_documents(
+    self, graph_id: str, request: SearchRequest
+  ) -> SearchResponse: ...
+
+  def get_document_section(
+    self, graph_id: str, document_id: str
+  ) -> DocumentSection | None: ...
+
+
 _service: SearchService | None = None
+_postgres_service: PostgresSearchService | None = None
 
 
-def get_search_service() -> SearchService | None:
-  """Get the search service singleton. Returns None if SEMANTIC_SEARCH_ENABLED is false."""
+def get_opensearch_service() -> SearchService | None:
+  """The OpenSearch service singleton: the corpus of a shared repository, and
+  the second copy of user documents while both stores are written.
+
+  None when search is off, when this deployment runs no OpenSearch
+  (``OPENSEARCH_ENABLED``), or when OpenSearch cannot be reached.
+  """
   global _service
   if _service is not None:
     return _service
 
-  if not env.SEMANTIC_SEARCH_ENABLED:
+  if not env.SEMANTIC_SEARCH_ENABLED or not env.OPENSEARCH_ENABLED:
     return None
 
   try:
@@ -375,3 +362,30 @@ def get_search_service() -> SearchService | None:
   except Exception as e:
     logger.warning(f"Failed to initialize search service: {e}")
     return None
+
+
+def get_postgres_search_service() -> PostgresSearchService | None:
+  """Search over user graphs' sections in the platform database. None when
+  search is off."""
+  global _postgres_service
+  if not env.SEMANTIC_SEARCH_ENABLED:
+    return None
+  if _postgres_service is None:
+    _postgres_service = PostgresSearchService()
+  return _postgres_service
+
+
+def get_search_service(graph_id: str) -> DocumentSearch | None:
+  """The search a graph reads, or None when it has none.
+
+  A shared repository is searched in OpenSearch. A user graph's sections are
+  in both stores; it reads OpenSearch where this deployment runs one, and
+  PostgreSQL where it does not.
+  """
+  from robosystems.config.shared_repositories import (
+    is_shared_repository_or_subgraph,
+  )
+
+  if is_shared_repository_or_subgraph(graph_id) or env.OPENSEARCH_ENABLED:
+    return get_opensearch_service()
+  return get_postgres_search_service()

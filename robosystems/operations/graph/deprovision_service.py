@@ -499,10 +499,12 @@ class GraphDeprovisionService:
       logger.warning(error_msg, extra={"graph_id": graph_id})
 
   def _purge_search_index(self, graph_id: str, result: DeprovisionResult) -> None:
-    """Purge the tenant's documents from the shared, cross-tenant OpenSearch index."""
+    """Purge the tenant's documents from the shared, cross-tenant OpenSearch
+    index, where the deployment runs one. Its sections in PostgreSQL go with
+    its document rows."""
     from ...config import env
 
-    if not env.SEMANTIC_SEARCH_ENABLED:
+    if not env.SEMANTIC_SEARCH_ENABLED or not env.OPENSEARCH_ENABLED:
       return
     try:
       from ...operations.search.client import OpenSearchClient

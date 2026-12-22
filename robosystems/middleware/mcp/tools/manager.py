@@ -204,6 +204,10 @@ _NO_LIVE_LEDGER = (
   "tool is not available. This graph is either a shared repository, read-only, "
   "or missing the roboledger schema extension."
 )
+_NO_CORPUS_SEARCH = (
+  "tool is not available. A shared repository's filing text is searched in "
+  "OpenSearch, which this deployment does not run."
+)
 _FILED_TEXT_ONLY = (
   "tool is not available. It reads a filing as filed, which only a shared "
   "repository (SEC) holds; a ledger's report reads through disclosures and "
@@ -666,9 +670,11 @@ class GraphMCPTools:
       self.suggest_mapping_tool = SuggestMappingTool(graph_client)
       self.get_mapping_summary_tool = GetMappingSummaryTool(graph_client)
 
+    # A shared repository's text is in OpenSearch and nowhere else, so
+    # without one it has nothing to search. A user graph searches PostgreSQL.
     self.search_documents_tool = None
     self.get_document_section_tool = None
-    if env.SEMANTIC_SEARCH_ENABLED:
+    if env.SEMANTIC_SEARCH_ENABLED and (env.OPENSEARCH_ENABLED or not shared_repo):
       from .search_tools import GetDocumentSectionTool, SearchDocumentsTool
 
       self.search_documents_tool = SearchDocumentsTool(
@@ -1243,6 +1249,17 @@ class GraphMCPTools:
     memory = "MCP_SEMANTIC_MEMORY_ENABLED"
     search = "SEMANTIC_SEARCH_ENABLED"
     subgraph_write = self._subgraph_write_unavailable_reason()
+    # Search is on, and this is a shared repository on a deployment with no
+    # OpenSearch: the flag is not what is missing.
+    no_corpus = (
+      env.SEMANTIC_SEARCH_ENABLED
+      and not env.OPENSEARCH_ENABLED
+      and self._is_shared_repository()
+    )
+
+    def search_route(tool: _Executable | None) -> _Route:
+      return _Route(tool, _NO_CORPUS_SEARCH) if no_corpus else _Route(tool, flag=search)
+
     return {
       # Always built; the reason is there so the row reads like the rest.
       "read-graph-cypher": _Route(self.cypher_tool, "tool is not available."),
@@ -1328,8 +1345,8 @@ class GraphMCPTools:
       "list-mapping-structures": _Route(
         self.list_mapping_structures_tool, _NEEDS_LEDGER
       ),
-      "search-documents": _Route(self.search_documents_tool, flag=search),
-      "get-document-section": _Route(self.get_document_section_tool, flag=search),
+      "search-documents": search_route(self.search_documents_tool),
+      "get-document-section": search_route(self.get_document_section_tool),
       "bind-text-block": _Route(self.bind_text_block_tool, _NEEDS_WRITABLE_LEDGER),
       "delete-report": _Route(self.delete_report_tool, _NEEDS_WRITABLE_LEDGER),
       "create-document": _Route(self.create_document_tool, flag=search),
