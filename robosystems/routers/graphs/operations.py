@@ -73,11 +73,18 @@ _SUBGRAPH_NO_STAGING = (
   "with create-subgraph-import and run-subgraph-import, which append to its tables."
 )
 
-# A subgraph is cheap and disposable; its own memory store would just be a
-# second store to keep in step with the parent's.
 _SUBGRAPH_NO_DOCUMENT_FILES = (
   "Document files are not available on subgraphs. A subgraph keeps no ledger, "
   "so there is no balance for a file to evidence; upload to the parent graph."
+)
+
+# A subgraph is cheap and disposable, and what is written to it is deleted with
+# it. A document or a memory stored there would be lost with the subgraph and
+# is not visible from the parent, so both are kept on the parent.
+_SUBGRAPH_NO_DOCUMENTS = (
+  "Documents cannot be written on subgraphs. A subgraph is deleted with "
+  "everything stored on it, and its documents are not visible from the parent; "
+  "store the document on the parent graph."
 )
 
 _SUBGRAPH_NO_MEMORY = (
