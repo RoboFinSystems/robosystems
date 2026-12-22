@@ -36,6 +36,7 @@ from robosystems.operations.roboledger.commands.report_import import (
   ReportImportRefusedError,
 )
 from robosystems.operations.roboledger.reads.reports import list_reports
+from tests.operations.roboledger.test_report_budget import _crossed_holon
 from tests.tenant_schema import claim_provisioned_schema, release_tenant_schema
 
 pytestmark = pytest.mark.integration
@@ -515,20 +516,46 @@ def test_a_tavi_model_is_stored_as_a_holon_and_loaded(fund):
   assert headcount.numeric_value == 42
 
 
-def test_a_tavi_model_past_the_size_limit_is_refused_before_it_is_built(fund):
+def test_a_tavi_model_past_the_size_limit_is_refused(fund):
   _ingest(fund, report=_rows())
   built, _ = from_holon_report(fund["s3"].upload_string.call_args.kwargs["content"])
   commands = "robosystems.operations.roboinvestor.commands.reports"
 
   with (
     patch(f"{commands}.MAX_REPORT_FACTS", 4),
-    patch(f"{commands}.to_holon") as to_holon,
     pytest.raises(ReportImportRefusedError) as refused,
   ):
     _ingest(fund, tavi=to_tavi(built), dry_run=True)
 
   assert refused.value.problems[0]["code"] == "too_large"
-  to_holon.assert_not_called()
+  assert "values" in refused.value.problems[0]["message"]
+
+
+def test_lines_the_library_lays_out_count_toward_the_report(fund):
+  """A statement named without its lines is laid out here, so the count is
+  taken again on what was laid out."""
+  rows = _rows()
+  rows["sections"][0] |= {"lines": [], "sums": []}
+  sent = sum(len(s.get("lines", [])) + len(s.get("sums", [])) for s in rows["sections"])
+  commands = "robosystems.operations.roboinvestor.commands.reports"
+
+  with (
+    patch(f"{commands}.MAX_REPORT_RELATIONSHIPS", sent),
+    pytest.raises(ReportImportRefusedError) as refused,
+  ):
+    _ingest(fund, report=rows, dry_run=True)
+
+  assert refused.value.problems[0]["code"] == "too_large"
+  assert "once laid out" in refused.value.problems[0]["message"]
+
+
+def test_a_dry_run_is_held_to_the_budget_like_a_load(fund):
+  """A file that would write more than a report may is refused on a dry
+  run too."""
+  with pytest.raises(ReportImportRefusedError) as refused:
+    _ingest(fund, holon=_crossed_holon(600, 200), dry_run=True)
+
+  assert refused.value.problems[0]["code"] == "too_large"
 
 
 def test_a_tavi_model_is_bounded_in_its_relationships_too(fund):
@@ -541,14 +568,12 @@ def test_a_tavi_model_is_bounded_in_its_relationships_too(fund):
 
   with (
     patch(f"{commands}.MAX_REPORT_RELATIONSHIPS", 2),
-    patch(f"{commands}.to_holon") as to_holon,
     pytest.raises(ReportImportRefusedError) as refused,
   ):
     _ingest(fund, tavi=to_tavi(built), dry_run=True)
 
   assert refused.value.problems[0]["code"] == "too_large"
   assert "relationships" in refused.value.problems[0]["message"]
-  to_holon.assert_not_called()
 
 
 def test_rows_are_bounded_across_their_sections_not_only_within_each():

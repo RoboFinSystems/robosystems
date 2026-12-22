@@ -16,7 +16,6 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from xbrlkit.author import (
   STATEMENT_TITLES,
-  AuthoringError,
   ConceptRow,
   EntityRow,
   FactRow,
@@ -24,12 +23,9 @@ from xbrlkit.author import (
   ReportRows,
   SectionRow,
   SumRow,
-  build_report,
 )
-from xbrlkit.deserialize import TaviError, from_tavi_report
 from xbrlkit.model import XbrlModel
 from xbrlkit.namespaces import ENTITY_SCHEME
-from xbrlkit.serialize import to_holon
 
 from robosystems.models.api.extensions.investor import (
   MAX_REPORT_CONCEPTS,
@@ -59,6 +55,8 @@ from robosystems.operations.roboledger.commands.report_import import (
   ReportImportRefusedError,
   import_report,
 )
+from robosystems.operations.roboledger.report_budget import Rehearsal, rehearse
+from robosystems.operations.roboledger.report_work import read_holon
 
 LEI_SCHEME = "http://standards.iso.org/iso/17442"
 CIK_SCHEME = "http://www.sec.gov/CIK"
@@ -167,7 +165,11 @@ def ingest_report(
   expected: int | None = None
   unplaced: list[str] = []
   departures: list[ReportDeparture] | None = None
-  built: XbrlModel | None = None
+  rehearsal: Rehearsal | None = None
+  check = {
+    "dimensional": body.check_breakdowns,
+    "sum_members": sorted(body.sum_member_axes),
+  }
   upload_key: str | None = None
   source_filing: dict[str, Any] | None = None
   tavi_text = body.tavi
@@ -181,13 +183,15 @@ def ingest_report(
   elif body.filing is not None:
     holon_text, source_filing = published_filing_holon(body.filing)
   if body.report is not None:
-    holon_text, built, unplaced, departures = _holon_from_rows(
-      session, body.entity_id, body.report
+    rehearsal, unplaced, departures = _holon_from_rows(
+      session, body.entity_id, body.report, check
     )
-    # Identical rows collapse to one fact, so the count is the model's own.
-    expected = len(built.facts)
   elif tavi_text is not None:
-    holon_text, expected = _holon_from_tavi(tavi_text)
+    rehearsal = _holon_from_tavi(tavi_text, check)
+  if rehearsal is not None:
+    holon_text = rehearsal.holon_text
+    # Identical rows collapse to one fact, so the count is the model's own.
+    expected = rehearsal.built_facts
 
   try:
     result = import_report(
@@ -203,10 +207,13 @@ def ingest_report(
       sum_member_axes=body.sum_member_axes,
       record_footing_differences=body.record_footing_differences,
       dry_run=body.dry_run,
+      rehearsal=rehearsal,
     )
   except ReportImportRefusedError as exc:
-    if built is None:
+    if body.report is None:
       raise
+    # The holon is what the rows were built into, and it fits the budget.
+    built = read_holon(holon_text)
     problems = [_with_terms(built, problem) for problem in exc.problems]
     if unplaced:
       # A value on no statement is the usual reason a total above it is short.
@@ -299,51 +306,19 @@ def _with_terms(model: XbrlModel, problem: dict) -> dict:
   return {**problem, "when": when, "terms": terms}
 
 
-def _holon_from_tavi(tavi_text: str) -> tuple[str, int]:
-  """Read a Tavi compiled model and write it as the holon that is stored;
-  returns it with the fact count read. A document that would lose a value on
-  the way is refused."""
-  try:
-    model, gaps = from_tavi_report(tavi_text)
-  except TaviError as exc:
-    raise ReportImportRefusedError(
-      [{"code": "unreadable", "message": f"Not a Tavi JSON file: {exc}"}]
-    ) from exc
-  if gaps.skipped_facts:
-    raise ReportImportRefusedError(
-      [
-        {
-          "code": "unreadable",
-          "message": (
-            f"{gaps.skipped_facts} value(s) in the Tavi model name no concept "
-            "or no readable period, so the report would not load whole."
-          ),
-        }
-      ]
-    )
-  # Counted before the holon is written: writing it costs memory in proportion
-  # to all three, and the size check on the result comes too late to save it.
-  relationships = sum(len(network.arcs) for network in model.networks)
-  if (
-    len(model.facts) > MAX_REPORT_FACTS
-    or len(model.concepts) > MAX_REPORT_CONCEPTS
-    or relationships > MAX_REPORT_RELATIONSHIPS
-  ):
-    raise ReportImportRefusedError(
-      [
-        {
-          "code": "too_large",
-          "message": (
-            f"The Tavi model holds {len(model.facts)} values, "
-            f"{len(model.concepts)} concepts and {relationships} "
-            f"relationships; a report takes at most {MAX_REPORT_FACTS} "
-            f"values, {MAX_REPORT_CONCEPTS} concepts and "
-            f"{MAX_REPORT_RELATIONSHIPS} relationships."
-          ),
-        }
-      ]
-    )
-  return to_holon(model), len(model.facts)
+def _holon_from_tavi(tavi_text: str, check: dict[str, Any]) -> Rehearsal:
+  """Read a Tavi compiled model and write it as the holon that is stored,
+  under the report's budget. A document that would lose a value on the way is
+  refused, and so is one past the counts a report takes."""
+  return rehearse(
+    tavi=tavi_text,
+    limits={
+      "facts": MAX_REPORT_FACTS,
+      "concepts": MAX_REPORT_CONCEPTS,
+      "relationships": MAX_REPORT_RELATIONSHIPS,
+    },
+    check=check,
+  )
 
 
 def _identity(entity: Entity) -> tuple[str, str]:
@@ -583,10 +558,10 @@ def _concepts(
 
 
 def _holon_from_rows(
-  session: Session, entity_id: str, rows: ReportRowsInput
-) -> tuple[str, XbrlModel, list[str], list[ReportDeparture]]:
-  """Assemble the rows into a holon; returns it with the model it was written
-  from, the reported library concepts no section places, and where its
+  session: Session, entity_id: str, rows: ReportRowsInput, check: dict[str, Any]
+) -> tuple[Rehearsal, list[str], list[ReportDeparture]]:
+  """Assemble the rows into a holon, under the report's budget; returns it
+  with the reported library concepts no section places, and where its
   statements depart from the library's arrangement.
 
   Refuses a concept of the firm's own that has a value and no line."""
@@ -595,37 +570,48 @@ def _holon_from_rows(
     raise ReportImportEntityNotFoundError(f"Entity '{entity_id}' is not in this graph.")
   identifier, scheme = _identity(entity)
   sections, heads, departures = _sections(session, rows)
+  # Counted again here: a statement laid out from the library brings lines
+  # the request did not hold.
+  laid_out = sum(len(s.lines) + len(s.sums) for s in sections)
+  if laid_out > MAX_REPORT_RELATIONSHIPS:
+    raise ReportImportRefusedError(
+      [
+        {
+          "code": "too_large",
+          "message": (
+            f"The report's sections hold {laid_out} lines and sum rows once "
+            "laid out; a report takes at most "
+            f"{MAX_REPORT_RELATIONSHIPS} in all."
+          ),
+        }
+      ]
+    )
   placed = {line.concept for section in sections for line in section.lines}
   unplaced = sorted({fact.concept for fact in rows.facts} - placed)
   namespaces = dict(rows.namespaces)
   if heads:
     namespaces.setdefault(SECTION_HEAD_PREFIX, SECTION_HEAD_NAMESPACE)
   try:
-    model = build_report(
-      ReportRows(
-        report_id=f"{entity_id}-{rows.kind}-{rows.period_end.isoformat()}",
-        entity=EntityRow(
-          identifier=identifier,
-          scheme=scheme,
-          name=str(entity.name),
-          legal_name=entity.legal_name,
-        ),
-        reporting_style=ROWS_REPORTING_STYLE,
-        period_end=rows.period_end,
-        form=rows.kind,
-        attributed_to=rows.attributed_to,
-        namespaces=namespaces,
-        concepts=_concepts(session, rows, sections, heads),
-        sections=sections,
-        facts=[FactRow.model_validate(f.model_dump()) for f in rows.facts],
-      )
+    report = ReportRows(
+      report_id=f"{entity_id}-{rows.kind}-{rows.period_end.isoformat()}",
+      entity=EntityRow(
+        identifier=identifier,
+        scheme=scheme,
+        name=str(entity.name),
+        legal_name=entity.legal_name,
+      ),
+      reporting_style=ROWS_REPORTING_STYLE,
+      period_end=rows.period_end,
+      form=rows.kind,
+      attributed_to=rows.attributed_to,
+      namespaces=namespaces,
+      concepts=_concepts(session, rows, sections, heads),
+      sections=sections,
+      facts=[FactRow.model_validate(f.model_dump()) for f in rows.facts],
     )
-  except AuthoringError as exc:
-    raise ReportImportRefusedError(
-      [{"code": "row", "message": problem} for problem in exc.problems]
-    ) from exc
   except ValueError as exc:
     raise ReportImportRefusedError([{"code": "row", "message": str(exc)}]) from exc
+  rehearsal = rehearse(rows=report.model_dump(mode="json"), check=check)
   # After the build, so a concept nobody declared is named as that first.
   adrift = sorted(set(unplaced) - set(library_concepts(session, set(unplaced))))
   if adrift:
@@ -641,7 +627,7 @@ def _holon_from_rows(
         }
       ]
     )
-  return to_holon(model), model, unplaced, departures
+  return rehearsal, unplaced, departures
 
 
 def standardized_from(session: Session, source_report_ids: list[str]) -> list[str]:

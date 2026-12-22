@@ -19,10 +19,8 @@ from typing import Any, cast
 from sqlalchemy import delete, event, exists, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, aliased
-from xbrlkit.check import check_report, precision
-from xbrlkit.deserialize import from_holon_report
-from xbrlkit.deserialize.holon import HolonError
-from xbrlkit.information_block import InformationBlock, fact_membership, plan_blocks
+from xbrlkit.check import check_report
+from xbrlkit.information_block import InformationBlock
 from xbrlkit.model import Arc, Concept, Network, XbrlFact, XbrlModel
 
 from robosystems.config import env
@@ -64,6 +62,20 @@ from robosystems.operations.roboledger.line_dimensions import (
   REPORT_EXPLICIT_DIMENSION,
   REPORT_TYPED_DIMENSION,
 )
+from robosystems.operations.roboledger.report_budget import (
+  Rehearsal,
+  loading,
+  rehearse,
+)
+from robosystems.operations.roboledger.report_work import (
+  ReportImportRefusedError,
+)
+from robosystems.operations.roboledger.report_work import Sections as _Sections
+from robosystems.operations.roboledger.report_work import breakdowns as _breakdowns
+from robosystems.operations.roboledger.report_work import loadable as _loadable
+from robosystems.operations.roboledger.report_work import members as _members
+from robosystems.operations.roboledger.report_work import plan_sections as _sections
+from robosystems.operations.roboledger.report_work import read_holon as _read
 from robosystems.operations.taxonomy_block import reporting_extension
 from robosystems.taxonomy.writer import pull_library_elements
 from robosystems.utils.ulid import generate_prefixed_ulid
@@ -76,7 +88,6 @@ BOOK_STANDARD = "rs-gaap"
 RECEIVED_ELEMENT_SOURCE = "linked"
 RECEIVED_TAXONOMY_NAME = "Received Reports"
 RECEIVED_TAXONOMY_KEY = "received_reports"
-MAX_HOLON_BYTES = 25 * 1024 * 1024
 # The author the library seed writes on every row it owns.
 LIBRARY_SEEDER = "library-seeder"
 HOLON_MEDIA_TYPE = "application/ld+json"
@@ -97,16 +108,6 @@ _STRUCTURE_BLOCK_TYPES = _STATEMENT_BLOCK_TYPES | {_DISCLOSURE_BLOCK_TYPE}
 # does not balance, or members that do not sum, is not one: nothing stands as
 # a failed rule for it once loaded, so it is still refused.
 FOOTING_CODES = frozenset({"does_not_foot"})
-
-
-class ReportImportRefusedError(Exception):
-  """The file was not loaded. ``problems`` says why, one entry per reason."""
-
-  def __init__(self, problems: list[dict[str, Any]]) -> None:
-    self.problems = problems
-    first = problems[0]["message"] if problems else "no reason given"
-    more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
-    super().__init__(f"The report was not imported: {first}{more}")
 
 
 class ReportImportEntityNotFoundError(Exception):
@@ -157,6 +158,7 @@ def import_report(
   sum_member_axes: Collection[str] = (),
   record_footing_differences: bool = False,
   dry_run: bool = False,
+  rehearsal: Rehearsal | None = None,
 ) -> ImportedReport:
   """Load one holon onto ``entity_id`` as an ``uploaded`` report.
 
@@ -177,7 +179,52 @@ def import_report(
   does not foot is a failed verification result on the section it is in,
   read the way an authored report's checks are. ``dry_run`` checks
   the file and says what would load, writing nothing. Does not commit.
+
+  The report's work is rehearsed under its budget before any of it is done
+  here, a dry run's included. ``rehearsal`` is that result when the caller
+  has it already, having built ``holon_text`` under the same budget.
   """
+  if rehearsal is None or rehearsal.holon_text != holon_text:
+    rehearse(
+      holon=holon_text,
+      check={
+        "dimensional": check_breakdowns,
+        "sum_members": sorted(sum_member_axes),
+      },
+    )
+  with loading():
+    return _import_rehearsed(
+      session,
+      graph_id,
+      holon_text=holon_text,
+      entity_id=entity_id,
+      created_by=created_by,
+      name=name,
+      expected_facts=expected_facts,
+      require_source=require_source,
+      check_breakdowns=check_breakdowns,
+      sum_member_axes=sum_member_axes,
+      record_footing_differences=record_footing_differences,
+      dry_run=dry_run,
+    )
+
+
+def _import_rehearsed(
+  session: Session,
+  graph_id: str,
+  *,
+  holon_text: str,
+  entity_id: str,
+  created_by: str,
+  name: str | None = None,
+  expected_facts: int | None = None,
+  require_source: bool = False,
+  check_breakdowns: bool = False,
+  sum_member_axes: Collection[str] = (),
+  record_footing_differences: bool = False,
+  dry_run: bool = False,
+) -> ImportedReport:
+  """The import itself, for a report that fits its budget."""
   model = _read(holon_text)
   verdict = check_report(
     model,
@@ -583,63 +630,65 @@ def receive_shared_report(
   the file cannot be read. The file is not checked the way an upload is: it is
   the sender's own publication. Does not commit.
   """
-  model = _read(holon_text)
-  loadable = _loadable(model)
-  dated = {p.id for p in model.periods if p.end is not None}
-  breakdowns = [f for f in _breakdowns(model) if f.period_id in dated]
-  if not loadable and not breakdowns:
-    raise ReportImportRefusedError(
-      [{"code": "no_facts", "message": "The report states no value to load."}]
+  rehearse(holon=holon_text)
+  with loading():
+    model = _read(holon_text)
+    loadable = _loadable(model)
+    dated = {p.id for p in model.periods if p.end is not None}
+    breakdowns = [f for f in _breakdowns(model) if f.period_id in dated]
+    if not loadable and not breakdowns:
+      raise ReportImportRefusedError(
+        [{"code": "no_facts", "message": "The report states no value to load."}]
+      )
+    sections = _sections(model, loadable)
+    # The copy's own id keeps its section names apart from every other report's.
+    vocabulary = _write_vocabulary(
+      session,
+      model,
+      sections,
+      [*loadable, *breakdowns],
+      report_label=f"{report.name} ({report.id})",
+      remove_structure_ids=[],
+      created_by=created_by,
     )
-  sections = _sections(model, loadable)
-  # The copy's own id keeps its section names apart from every other report's.
-  vocabulary = _write_vocabulary(
-    session,
-    model,
-    sections,
-    [*loadable, *breakdowns],
-    report_label=f"{report.name} ({report.id})",
-    remove_structure_ids=[],
-    created_by=created_by,
-  )
-  # The sender's own reporting extension does not travel; its concepts are in
-  # this graph's received vocabulary now, so the copy names that instead.
-  if session.get(Taxonomy, report.taxonomy_id) is None:
-    report.taxonomy_id = vocabulary.extension.id
-  digest = hashlib.sha256(holon_text.encode("utf-8")).hexdigest()
-  report.metadata_ = {
-    **(report.metadata_ or {}),
-    "import": {
-      "report_id": model.filing.report_id,
-      "reporting_style": model.filing.reporting_style,
-      "sha256": digest,
-      "structure_ids": vocabulary.created,
-    },
-  }
-  basis = (
-    f"source_graph={report.source_graph_id} source_report={report.source_report_id}"
-  )
-  written = _write_facts(
-    session,
-    model,
-    sections,
-    structure_ids=vocabulary.structure_ids,
-    report_id=str(report.id),
-    entity_id=entity_id,
-    created_by=created_by,
-    source_system=SHARE_SOURCE_SYSTEM,
-    basis=basis,
-  )
-  return written + _write_breakdowns(
-    session,
-    model,
-    breakdowns,
-    report_id=str(report.id),
-    entity_id=entity_id,
-    created_by=created_by,
-    source_system=SHARE_SOURCE_SYSTEM,
-    basis=basis,
-  )
+    # The sender's own reporting extension does not travel; its concepts are in
+    # this graph's received vocabulary now, so the copy names that instead.
+    if session.get(Taxonomy, report.taxonomy_id) is None:
+      report.taxonomy_id = vocabulary.extension.id
+    digest = hashlib.sha256(holon_text.encode("utf-8")).hexdigest()
+    report.metadata_ = {
+      **(report.metadata_ or {}),
+      "import": {
+        "report_id": model.filing.report_id,
+        "reporting_style": model.filing.reporting_style,
+        "sha256": digest,
+        "structure_ids": vocabulary.created,
+      },
+    }
+    basis = (
+      f"source_graph={report.source_graph_id} source_report={report.source_report_id}"
+    )
+    written = _write_facts(
+      session,
+      model,
+      sections,
+      structure_ids=vocabulary.structure_ids,
+      report_id=str(report.id),
+      entity_id=entity_id,
+      created_by=created_by,
+      source_system=SHARE_SOURCE_SYSTEM,
+      basis=basis,
+    )
+    return written + _write_breakdowns(
+      session,
+      model,
+      breakdowns,
+      report_id=str(report.id),
+      entity_id=entity_id,
+      created_by=created_by,
+      source_system=SHARE_SOURCE_SYSTEM,
+      basis=basis,
+    )
 
 
 def delete_received_reports(
@@ -666,32 +715,6 @@ def delete_received_reports(
   session.flush()
   remove_unused_report_dimensions(session)
   remove_unused_concepts(session, removed_by)
-
-
-def _loadable(model: XbrlModel) -> list[XbrlFact]:
-  """The totals that become rows: a value with no breakdown. A nil value
-  states that nothing was disclosed."""
-  return _one_per_coordinate([f for f in model.facts if not f.dims and not f.is_nil])
-
-
-def _breakdowns(model: XbrlModel) -> list[XbrlFact]:
-  """The values that belong to a breakdown, one per coordinate: the same
-  rule as the totals, with the members a fact names as part of where it is."""
-  best: dict[tuple[Any, ...], XbrlFact] = {}
-  for fact in model.facts:
-    if not fact.dims or fact.is_nil:
-      continue
-    key = (*_coordinate(fact), _members(fact))
-    current = best.get(key)
-    if current is None or precision(fact.decimals) > precision(current.decimals):
-      best[key] = fact
-  return list(best.values())
-
-
-def _members(fact: XbrlFact) -> tuple[tuple[str, str], ...]:
-  return tuple(
-    sorted((d.axis_qname, d.member_qname or d.typed_value or "") for d in fact.dims)
-  )
 
 
 def _write_breakdowns(
@@ -959,37 +982,6 @@ def _settle_artifacts(
   event.listen(session, "after_rollback", _rolled_back, once=True)
 
 
-def _read(holon_text: str) -> XbrlModel:
-  if len(holon_text.encode("utf-8")) > MAX_HOLON_BYTES:
-    raise ReportImportRefusedError(
-      [
-        {
-          "code": "too_large",
-          "message": f"The file is larger than {MAX_HOLON_BYTES // (1024 * 1024)} MB.",
-        }
-      ]
-    )
-  try:
-    model, gaps = from_holon_report(holon_text)
-  except HolonError as exc:
-    raise ReportImportRefusedError(
-      [{"code": "unreadable", "message": f"The file is not a readable holon: {exc}"}]
-    ) from exc
-  if gaps.unresolved_references:
-    raise ReportImportRefusedError(
-      [
-        {
-          "code": "facts_dropped",
-          "message": (
-            f"{gaps.unresolved_references} fact(s) in the file cite an element "
-            "or a period it does not define."
-          ),
-        }
-      ]
-    )
-  return model
-
-
 def _latest_period_end(model: XbrlModel, facts: list[XbrlFact]) -> date | None:
   cited = {f.period_id for f in facts}
   ends = [p.end for p in model.periods if p.id in cited and p.end is not None]
@@ -1081,47 +1073,6 @@ def remove_report_sections(session: Session, report: Report, removed_by: str) ->
       ),
       removed_by,
     )
-
-
-@dataclass
-class _Sections:
-  blocks: list[InformationBlock]
-  # Role URI to its facts; the empty role holds facts no section presents.
-  membership: dict[str, list[XbrlFact]]
-
-
-def _sections(model: XbrlModel, loadable: list[XbrlFact]) -> _Sections:
-  """Each fact in every section that presents it, as a report the ledger
-  writes holds it: net income on three statements is a row on each.
-
-  A file may state the value once per section; the loaded fact stands for
-  every copy, so it goes wherever any of them was presented."""
-  blocks = [b for b in plan_blocks(model) if b.renderable]
-  by_role = fact_membership(model, blocks)
-  loaded = {_coordinate(f): f for f in loadable}
-  membership: dict[str, list[XbrlFact]] = {}
-  placed: set[str] = set()
-  for block in blocks:
-    here: set[str] = set()
-    for presented in by_role.get(block.role_uri, []):
-      fact = None if presented.dims else loaded.get(_coordinate(presented))
-      if fact is not None and fact.id not in here:
-        here.add(fact.id)
-        membership.setdefault(block.role_uri, []).append(fact)
-    placed |= here
-  loose = [f for f in loadable if f.id not in placed]
-  if loose:
-    membership[""] = loose
-  # A section stated wholly in breakdowns has no total to hold, and is still
-  # a section of the report: its lines and their order are what the report's
-  # concepts mean here.
-  kept = [
-    b
-    for b in blocks
-    if b.role_uri in membership
-    or any(f.dims and not f.is_nil for f in by_role.get(b.role_uri, []))
-  ]
-  return _Sections(kept, membership)
 
 
 def remove_unused_concepts(session: Session, removed_by: str) -> list[str]:
@@ -1294,23 +1245,6 @@ def _unknown_qnames(session: Session, cited: set[str]) -> list[str]:
     ).scalars()
   )
   return sorted(missing - in_library)
-
-
-def _coordinate(fact: XbrlFact) -> tuple[Any, ...]:
-  return (fact.concept_qname, fact.period_id, fact.unit_id, fact.language)
-
-
-def _one_per_coordinate(facts: list[XbrlFact]) -> list[XbrlFact]:
-  """The fact the check kept for each concept, period and unit: the most
-  precise. A report may state one value twice (a rounded figure on a summary
-  page); loading both would have the reader add them."""
-  best: dict[tuple[Any, ...], XbrlFact] = {}
-  for fact in facts:
-    key = _coordinate(fact)
-    current = best.get(key)
-    if current is None or precision(fact.decimals) > precision(current.decimals):
-      best[key] = fact
-  return list(best.values())
 
 
 @dataclass
