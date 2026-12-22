@@ -122,7 +122,7 @@ class GraphIdentity(BaseModel):
 
     if self.is_shared_repository:
       return {
-        "cluster_type": "shared_writer",
+        "cluster_type": "shared_replica",
         "access_mode": access.value,
         "cache_enabled": True,
         "ttl_seconds": 3600,

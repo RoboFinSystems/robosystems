@@ -101,7 +101,7 @@ class TestGraphIdentity:
   def test_get_routing_info_shared(self):
     identity = GraphIdentity(graph_id="sec", category=GraphCategory.SHARED)
     info = identity.get_routing_info()
-    assert info["cluster_type"] == "shared_writer"
+    assert info["cluster_type"] == "shared_replica"
     assert info["cache_enabled"] is True
 
   def test_get_routing_info_system(self):

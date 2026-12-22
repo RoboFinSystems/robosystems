@@ -214,9 +214,9 @@ class TestLadybugService:
         repository_type=RepositoryType.ENTITY,
       )
 
-    # Shared writer must use shared repository type
+    # A shared builder must use shared repository type
     with pytest.raises(
-      ValueError, match="Shared writer nodes must use shared repository type"
+      ValueError, match="Shared builder nodes must use shared repository type"
     ):
       LadybugService(
         base_path=self.base_path,

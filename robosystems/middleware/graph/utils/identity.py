@@ -56,18 +56,6 @@ def validate_graph_access(
   return True
 
 
-def get_graph_cluster_type(graph_id: str) -> str:
-  """Determine which cluster type should handle this graph."""
-  identity = get_graph_identity(graph_id)
-
-  if identity.is_shared_repository:
-    return "shared_writer"
-  elif identity.is_user_graph:
-    return "user_writer"
-  else:
-    return "system"
-
-
 def is_user_graph(graph_id: str) -> bool:
   """Check if this is a user-created graph."""
   identity = get_graph_identity(graph_id)
