@@ -139,27 +139,3 @@ class TestRebuildDocumentsOp:
     )
 
     assert session.expunge.call_count == 2
-
-
-class TestCompareDocumentSearchJob:
-  @pytest.mark.unit
-  def test_job_registered_in_definitions(self):
-    from robosystems.dagster.definitions import all_jobs
-    from robosystems.dagster.jobs.documents import compare_document_search_job
-
-    assert compare_document_search_job in all_jobs
-
-  @pytest.mark.unit
-  def test_it_refuses_without_both_stores(self):
-    from robosystems.dagster.jobs.documents import (
-      CompareDocumentSearchConfig,
-      compare_document_search,
-    )
-
-    with (
-      patch("robosystems.operations.search.get_opensearch_service", return_value=None),
-      pytest.raises(RuntimeError, match="Both stores"),
-    ):
-      compare_document_search(
-        build_op_context(), CompareDocumentSearchConfig(), MagicMock()
-      )

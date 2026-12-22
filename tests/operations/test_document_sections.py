@@ -2,8 +2,8 @@
 
 Runs DocumentService against the test database with a stub embedding service:
 the row and its sections land in one commit, an edit replaces them, a delete
-takes them, and OpenSearch is a second write only where the deployment runs
-one.
+takes them, and nothing is written to OpenSearch: a delete only removes what
+the index still holds from before.
 """
 
 from unittest.mock import MagicMock, patch
@@ -39,7 +39,7 @@ def embedder():
 
 @pytest.fixture
 def opensearch():
-  """The deployment runs OpenSearch: the second write has somewhere to go."""
+  """The deployment runs OpenSearch, for its shared repositories."""
   service = MagicMock()
   with patch(
     "robosystems.operations.search.get_opensearch_service", return_value=service
@@ -116,7 +116,7 @@ class TestCreate:
 
     assert test_db.query(Document).filter(Document.graph_id == graph_id).count() == 0
 
-  def test_the_sections_are_embedded_once_and_written_twice(
+  def test_the_sections_are_embedded_once_and_opensearch_is_not_written(
     self, service, graph_id, test_user, test_db, opensearch, embedder
   ):
     doc, _ = service.create_document(
@@ -124,24 +124,8 @@ class TestCreate:
     )
 
     assert len(embedder.batches) == 1
-    opensearch.index_sections.assert_called_once()
-    args, kwargs = opensearch.index_sections.call_args
-    assert args[:2] == (graph_id, f"udoc_{doc.id}")
-    assert [section.section_label for section in args[2]] == ["Revenue", "Payroll"]
-    assert kwargs == {"title": "Policies", "tags": ["policy"], "folder": "close"}
-    # The same rows, already committed when OpenSearch is written.
     assert len(_sections(test_db, doc.id)) == 2
-
-  def test_a_failed_second_write_leaves_the_document_saved(
-    self, service, graph_id, test_user, test_db, opensearch
-  ):
-    opensearch.index_sections.side_effect = RuntimeError("opensearch is down")
-
-    with pytest.raises(RuntimeError):
-      service.create_document(graph_id, test_user.id, _request())
-
-    (doc,) = test_db.query(Document).filter(Document.graph_id == graph_id).all()
-    assert len(_sections(test_db, doc.id)) == 2
+    assert opensearch.mock_calls == []
 
   def test_an_external_id_upserts(
     self, service, graph_id, test_user, test_db, no_opensearch
@@ -201,16 +185,14 @@ class TestUpdate:
     assert doc.content == TWO_SECTIONS
     assert len(_sections(test_db, doc.id)) == 2
 
-  def test_the_update_is_written_to_opensearch_too(
+  def test_an_update_does_not_write_opensearch(
     self, service, graph_id, test_user, opensearch
   ):
     doc, _ = service.create_document(graph_id, test_user.id, _request())
-    opensearch.index_sections.reset_mock()
 
     service.update_document(graph_id, doc.id, title="Renamed")
 
-    opensearch.index_sections.assert_called_once()
-    assert opensearch.index_sections.call_args.kwargs["title"] == "Renamed"
+    assert opensearch.mock_calls == []
 
 
 class TestDelete:
@@ -266,12 +248,9 @@ class TestResync:
 
     assert [(row.id, row.content) for row in _sections(test_db, doc.id)] == before
 
-  def test_it_writes_opensearch_where_there_is_one(
-    self, service, graph_id, test_user, opensearch
-  ):
+  def test_it_does_not_write_opensearch(self, service, graph_id, test_user, opensearch):
     doc, _ = service.create_document(graph_id, test_user.id, _request())
-    opensearch.index_sections.reset_mock()
 
     service.resync_document(doc)
 
-    opensearch.index_sections.assert_called_once()
+    assert opensearch.mock_calls == []

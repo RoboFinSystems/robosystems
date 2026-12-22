@@ -120,7 +120,7 @@ Graph lifecycle and content writes use the same `OperationEnvelope` / idempotenc
 **Content** (`routers/graphs/content_ops.py`) — file staging and the document corpus:
 
 - **create-file-upload** / **ingest-file** / **delete-file** — Presign an S3 upload, stage the uploaded file into DuckDB, remove it
-- **index-document** / **delete-document** — Write a document and its searchable sections to PostgreSQL (and to the OpenSearch index where one runs), or remove it
+- **index-document** / **delete-document** — Write a document and its searchable sections to PostgreSQL, or remove it
 - **create-document-upload** / **complete-document-upload** — Presign a document file upload, then check and store the uploaded file
 
 **Memory** (`routers/graphs/content_ops.py`) — the semantic memory store:
@@ -453,7 +453,7 @@ Business workflow orchestration and service layer. Two categories of code live h
 - **Table Service**: Schema-driven DuckDB staging table management and file ingestion
 - **Data Ingestion**: High-performance bulk data loading using COPY operations
 - **Credit Service**: AI operator usage tracking with token-based consumption
-- **Search Service**: OpenSearch-backed full-text and semantic document search
+- **Search Service**: full-text and semantic search, in PostgreSQL for a user graph's documents and in OpenSearch for a shared repository's filing text
 - **Memory Service**: Transport-independent semantic memory kernel over the `semantic_memories` table in the platform database
 - **Materialization**: OLTP → OLAP rebuild of a graph from the extensions database
 - **Connection Service**: Provider-agnostic connection management with encrypted credential storage. Providers register behind their flags: `quickbooks` and `external` (an outside integration claiming a source namespace) on by default; `mercury` and `plaid` bank feeds off by default (`CONNECTION_MERCURY_ENABLED`, `CONNECTION_PLAID_ENABLED`)
@@ -709,12 +709,12 @@ The models split across two databases with independent migration histories:
 
 ### OpenSearch
 
-**Purpose**: Unstructured content search with keyword and semantic capabilities, scoped by `graph_id`
+**Purpose**: Keyword and semantic search over the filing text of shared repositories, scoped by `graph_id`. Optional: a deployment that serves no shared repository runs none
 
 - **BM25 Keyword Search**: Standard analyzer for natural language queries over document text
 - **Semantic Search**: `knn_vector` field (384-dim HNSW, cosine similarity) for embedding-based retrieval
 - **Multi-Tenant Isolation**: Every query filters by `graph_id` at the client level
-- **Source Types**: SEC content (`narrative_section` for a filing's Item sections, `ixbrl_disclosure` for its iXBRL text-block disclosures) and user documents (`uploaded_doc`). A user document's sections are also stored in the platform database (`document_sections`), which is where a deployment without OpenSearch searches them. Semantic memory is *not* here — it lives in the platform database.
+- **Source Types**: SEC content (`narrative_section` for a filing's Item sections, `ixbrl_disclosure` for its iXBRL text-block disclosures). User documents (`uploaded_doc`) are *not* here: their sections are stored and searched in the platform database (`document_sections`), beside the documents. Neither is semantic memory, which lives in the platform database too.
 - **Externalized Content**: Full text stored in S3/CDN; OpenSearch holds metadata, snippets, and embeddings
 - **Feature-Flag Gated**: `SEMANTIC_SEARCH_ENABLED` (on by default) gates the search service entirely — there is no separate text or embedding toggle, and embedding generation during indexing is unconditional
 

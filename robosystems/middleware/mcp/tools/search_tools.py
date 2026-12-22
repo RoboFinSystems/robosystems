@@ -171,7 +171,7 @@ class SearchDocumentsTool(_SearchToolMixin):
 - Ranked hits, each with document_id, score, source_type, document_title,
   section_label, section_id, snippet, content_length, tags and folder
 - `total` counts matching sections, not documents: each `## Section` of a
-  document is indexed apart (OpenSearch stops counting at 10,000)
+  document is indexed apart (the count stops at 10,000)
 - A snippet is an excerpt around the match, not the passage — read the section
   with get-document-section before quoting from it
 

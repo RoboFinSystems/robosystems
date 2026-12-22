@@ -802,10 +802,10 @@ def search_memory_optimized(client, state, force):
 def search_recreate_index(client, force):
   """DELETE the 'documents' index and create it again with the current mapping.
 
-  The only way to change a knn_vector encoder (fp16 quantization). Every
-  graph's documents are gone afterwards and must be rebuilt from source: user
-  graphs via the rebuild_documents_job Dagster job (PostgreSQL is their source
-  of truth), sec via the SEC text-index pipeline. The procedure is
+  The only way to change a knn_vector encoder (fp16 quantization). The index
+  holds shared repositories' text, which is gone afterwards and must be
+  rebuilt from source by the SEC text-index pipeline. User graphs are searched
+  in PostgreSQL and lose nothing. The procedure is
   runbooks/sec-text-reindex.md §11 — do not run this outside it.
 
   The mapping is INDEX_MAPPING from the LOCAL checkout: that is why this needs
@@ -813,10 +813,6 @@ def search_recreate_index(client, force):
   create run in one bastion script, so no writer can recreate the index with a
   dynamic mapping in between — and both verbs plus the mapping are proven on a
   throwaway index first, so a refusal fails before the delete, never after.
-
-  Prove the rebuild before running this: launch rebuild_documents_job against
-  the live index first. It is idempotent there — same stable ids, delete by
-  prefix then rewrite — so a failure costs nothing while the old index stands.
 
   Examples:
 
@@ -853,8 +849,8 @@ def search_recreate_index(client, force):
       table.add_row(b["key"], f"{b['doc_count']:,}")
     console.print(table)
   console.print(
-    "Every graph's documents must then be rebuilt from source — "
-    "rebuild_documents_job for user graphs, the SEC text-index pipeline for sec.\n"
+    "The index must then be rebuilt from source by the SEC text-index pipeline. "
+    "User graphs are searched in PostgreSQL and are not affected.\n"
   )
 
   if not force:
@@ -878,7 +874,4 @@ def search_recreate_index(client, force):
       f"[red]Expected {expected_encoder or 'none'} — the mapping that landed is "
       "not the one in this checkout.[/red]"
     )
-  console.print(
-    "\nNext: launch rebuild_documents_job, then the SEC lanes "
-    "(runbooks/sec-text-reindex.md §11).\n"
-  )
+  console.print("\nNext: the SEC lanes (runbooks/sec-text-reindex.md §11).\n")

@@ -3,7 +3,6 @@ here, and the choice of store for a graph."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Protocol
 
 from robosystems.config import env
@@ -16,7 +15,7 @@ from robosystems.models.api.search import (
 )
 
 from .client import HYBRID_CANDIDATE_DEPTH, OpenSearchClient
-from .postgres import PostgresSearchService, SectionInput
+from .postgres import PostgresSearchService
 
 if TYPE_CHECKING:
   from .embeddings import EmbeddingService
@@ -261,49 +260,13 @@ class SearchService:
       folder=doc.get("folder"),
     )
 
-  def index_sections(
-    self,
-    graph_id: str,
-    base_id: str,
-    sections: Sequence[SectionInput],
-    *,
-    title: str,
-    tags: list[str] | None,
-    folder: str | None,
-  ) -> None:
-    """Index a user document's sections, replacing the ones it had.
-
-    The sections arrive already embedded: they were written to PostgreSQL
-    first, and this is the second write of the same rows.
-    """
-    from .embeddings import EMBEDDING_MODEL_ID
-
-    self.client.delete_by_document_prefix(graph_id, base_id)
-    self.client.bulk_index(
-      [
-        {
-          "graph_id": graph_id,
-          "document_id": f"{base_id}_{position}",
-          "source_type": "uploaded_doc",
-          "document_title": title,
-          "section_id": section.section_id,
-          "section_label": section.section_label,
-          "content": section.content,
-          "content_length": len(section.content),
-          "tags": tags,
-          "folder": folder,
-          "embedding": section.embedding,
-          "embedding_model": EMBEDDING_MODEL_ID,
-        }
-        for position, section in enumerate(sections)
-      ]
-    )
-
   def delete_document(self, graph_id: str, document_id: str) -> bool:
     """Delete a document and all its sections.
 
     Tries an exact id match first, then falls back to a prefix match that
-    sweeps every section of a multi-section document.
+    sweeps every section of a multi-section document. For a user document
+    this removes what the index still holds from before user graphs were
+    searched in PostgreSQL.
     """
     if self.client.delete_document(document_id, graph_id):
       return True
@@ -340,8 +303,7 @@ _postgres_service: PostgresSearchService | None = None
 
 
 def get_opensearch_service() -> SearchService | None:
-  """The OpenSearch service singleton: the corpus of a shared repository, and
-  the second copy of user documents while both stores are written.
+  """The OpenSearch service singleton: the corpus of a shared repository.
 
   None when search is off, when this deployment runs no OpenSearch
   (``OPENSEARCH_ENABLED``), or when OpenSearch cannot be reached.
@@ -378,14 +340,13 @@ def get_postgres_search_service() -> PostgresSearchService | None:
 def get_search_service(graph_id: str) -> DocumentSearch | None:
   """The search a graph reads, or None when it has none.
 
-  A shared repository is searched in OpenSearch. A user graph's sections are
-  in both stores; it reads OpenSearch where this deployment runs one, and
-  PostgreSQL where it does not.
+  A shared repository is searched in OpenSearch, where this deployment runs
+  one. A user graph is searched in PostgreSQL, beside its documents.
   """
   from robosystems.config.shared_repositories import (
     is_shared_repository_or_subgraph,
   )
 
-  if is_shared_repository_or_subgraph(graph_id) or env.OPENSEARCH_ENABLED:
+  if is_shared_repository_or_subgraph(graph_id):
     return get_opensearch_service()
   return get_postgres_search_service()

@@ -12,10 +12,10 @@ The document store is a per-graph layer for unstructured, human- and agent-autho
 
 1. **Store** — The raw markdown is written to PostgreSQL as a `Document` row scoped to the graph. This is the canonical source of truth.
 2. **Section** — On ingest, the markdown is split into sections on heading boundaries (`#` through `######`), with YAML frontmatter stripped and small sections merged.
-3. **Embed and store** — Each section is embedded and stored in PostgreSQL beside its document, under a stable `udoc_` id, in the same commit as the document. A deployment that runs OpenSearch also writes the sections to its index.
+3. **Embed and store** — Each section is embedded and stored in PostgreSQL beside its document, under a stable `udoc_` id, in the same commit as the document.
 4. **Retrieve** — Agents and users find documents through the search surface (`POST /search`) and pull full section text via `GET /search/{document_id}`.
 
-PostgreSQL holds the full document and the sections derived from it; the sections can be rebuilt from the document at any time. Search reads them from OpenSearch (full-text BM25 and semantic KNN) on a deployment that runs it, the hosted platform included, and from PostgreSQL (full-text and vector search) on one that does not. Create and update commit the document and its sections together, then write OpenSearch; delete removes them everywhere.
+PostgreSQL holds the full document and the sections derived from it; the sections can be rebuilt from the document at any time. Search reads them there too, with full-text and vector search in the same database, on every deployment; OpenSearch holds only the filing text of shared repositories. Create and update commit the document and its sections together, so a saved document is searchable at once, and delete removes both.
 
 Documents are the foundation of the retrieval layer your AI agents read from — policies become searchable context an agent can cite. Agent recollections are a **separate** surface: semantic memory is now first-class, with its own per-graph vector store and its own operations (see [Semantic Memory Is a Separate Surface](#semantic-memory-is-a-separate-surface)). For the search and retrieval side, see [Search and AI Retrieval](Search-and-AI-Retrieval.md). For bulk tabular node and relationship data (parquet staged into the graph), see [File Uploads](File-Uploads.md).
 
@@ -142,7 +142,7 @@ curl -X POST "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/operations/delete-d
   -d '{"document_id": "doc_01J9XYZ..."}'
 ```
 
-Delete returns a **200 `OperationEnvelope`** whose `result` is `{"document_id": "doc_01J9XYZ...", "deleted": true}`; a document that does not exist returns 404, and a document that a live ledger event cites as its evidence (an invoice, a bill, a statement balance) is refused with 409 until that event no longer points at it. It removes the PostgreSQL row and the document's OpenSearch sections together, so the document disappears from search immediately.
+Delete returns a **200 `OperationEnvelope`** whose `result` is `{"document_id": "doc_01J9XYZ...", "deleted": true}`; a document that does not exist returns 404, and a document that a live ledger event cites as its evidence (an invoice, a bill, a statement balance) is refused with 409 until that event no longer points at it. It removes the document and its sections together, so the document disappears from search immediately.
 
 ## Markdown Frontmatter and Sectioning
 
@@ -214,7 +214,7 @@ When a document is created or updated, its sections are stored under a stable ba
 The read side lives under `/v1/graphs/{graph_id}/search`:
 
 - `POST /v1/graphs/{graph_id}/search` — search across indexed documents, with optional filters such as `source_type`.
-- `GET /v1/graphs/{graph_id}/search/{document_id}` — fetch a single OpenSearch **section** by its id.
+- `GET /v1/graphs/{graph_id}/search/{document_id}` — fetch a single **section** by its id.
 
 ```bash
 # Find the document via search, then delete it by its PostgreSQL id
@@ -229,7 +229,7 @@ curl -X POST "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/operations/delete-d
   -d '{"document_id": "doc_01J9XYZ..."}'
 ```
 
-**Note:** `GET /documents/{id}` and `GET /search/{id}` return different things. The first returns the whole PostgreSQL document by its `doc_...` id; the second returns a single OpenSearch section by its `udoc_..._{index}` id. Do not conflate the two ids. The full search story — BM25 versus semantic search, ranking, and agent retrieval — is covered in [Search and AI Retrieval](Search-and-AI-Retrieval.md).
+**Note:** `GET /documents/{id}` and `GET /search/{id}` return different things. The first returns the whole PostgreSQL document by its `doc_...` id; the second returns a single section by its `udoc_..._{index}` id. Do not conflate the two ids. The full search story — BM25 versus semantic search, ranking, and agent retrieval — is covered in [Search and AI Retrieval](Search-and-AI-Retrieval.md).
 
 ## The MCP Surface
 
@@ -281,7 +281,7 @@ curl "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/limits" \
 
 ### Document Saves but `sections_indexed` Is 0
 
-A document's sections are saved with it, so a document saved today always reports its section count. A document shows `sections_indexed: 0` only if it was saved by an earlier release on a deployment that ran no OpenSearch, when there was nowhere to put its sections. It is retrievable by id but not searchable until its sections are built: update the document, or on a self-hosted deployment run the `rebuild_documents_job` Dagster job, which rebuilds every document's sections from its stored content.
+A document's sections are saved with it, so a document saved today always reports its section count. A document shows `sections_indexed: 0`, or reports sections that search does not find, only if it was saved by an earlier release, which kept sections in OpenSearch or, with none, nowhere. It is retrievable by id but not searchable until its sections are built: update the document, or on a self-hosted deployment run the `rebuild_documents_job` Dagster job, which rebuilds every document's sections from its stored content.
 
 ### 422 "Document Produced No Indexable Sections"
 
