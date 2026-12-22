@@ -28,7 +28,7 @@ set -euo pipefail
 
 PROFILE=${PROFILE:-robosystems}
 COMPOSE="docker compose -f compose.yaml --env-file .env --profile ${PROFILE}"
-if grep -qsE '^OPENSEARCH_ENABLED=true' .env; then
+if grep -qsiE '^OPENSEARCH_ENABLED="?(true|1|yes|on)"?[[:space:]]*$' .env; then
   COMPOSE="$COMPOSE --profile opensearch"
 fi
 GRAPH_API=${GRAPH_API:-http://127.0.0.1:8001}

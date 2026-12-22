@@ -22,8 +22,10 @@ _store_volumes := "robosystems-pg-data robosystems-valkey-data robosystems-opens
 # policy set beside it in .env, so it is never built over.
 _build_local := "ROBOSYSTEMS_LOCAL_PULL_POLICY=build"
 # OpenSearch holds the text of shared repositories and is opt-in: a stack whose
-# .env sets OPENSEARCH_ENABLED=true runs its container with the rest.
-_search := `grep -qsE '^OPENSEARCH_ENABLED=true' .env && echo '--profile opensearch' || true`
+# .env sets OPENSEARCH_ENABLED=true runs its container with the rest. The match
+# takes the values the app reads as true (true, 1, yes, on, in any case); the
+# same line is in bin/tools/upgrade.sh and migrate-engine.sh.
+_search := `grep -qsiE '^OPENSEARCH_ENABLED="?(true|1|yes|on)"?[[:space:]]*$' .env && echo '--profile opensearch' || true`
 
 # Default recipe (runs when `just` is invoked with no args) — lists all recipes
 default:
