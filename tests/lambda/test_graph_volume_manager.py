@@ -16,6 +16,8 @@ import boto3
 import pytest
 from botocore.exceptions import ClientError
 
+from tests.moto_images import any_image_id
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -32,9 +34,7 @@ def _tag_list(tags: dict[str, str]) -> list[dict[str, str]]:
 def _create_test_instance(tags: dict[str, str] | None = None) -> str:
   """Spin up a moto EC2 instance and return its id (us-east-1c, m7g.large)."""
   ec2 = boto3.client("ec2", region_name="us-east-1")
-  # moto auto-creates an AMI; just pass a known one.
-  amis = ec2.describe_images(Owners=["amazon"])["Images"]
-  ami_id = amis[0]["ImageId"]
+  ami_id = any_image_id(ec2)
   resp = ec2.run_instances(
     ImageId=ami_id,
     MinCount=1,

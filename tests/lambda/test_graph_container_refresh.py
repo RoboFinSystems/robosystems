@@ -25,6 +25,8 @@ import boto3
 import pytest
 from botocore.exceptions import ClientError
 
+from tests.moto_images import any_image_id
+
 pytestmark = pytest.mark.unit
 
 REGISTRY = "robosystems-graph-test-instance-registry"
@@ -32,7 +34,7 @@ REGISTRY = "robosystems-graph-test-instance-registry"
 
 def _launch(env: str = "test", state: str = "running", **tags: str) -> str:
   ec2 = boto3.client("ec2", region_name="us-east-1")
-  image = ec2.describe_images(Owners=["amazon"])["Images"][0]["ImageId"]
+  image = any_image_id(ec2)
   instance = ec2.run_instances(
     ImageId=image,
     MinCount=1,

@@ -12,6 +12,8 @@ from datetime import UTC, datetime, timedelta
 import boto3
 import pytest
 
+from tests.moto_images import any_image_id
+
 pytestmark = pytest.mark.unit
 
 
@@ -142,7 +144,7 @@ def _launch_tagged_instance(role: str = "shared_replica") -> str:
     else {"Key": "LadybugRole", "Value": role}
   )
   ec2 = boto3.client("ec2", region_name="us-east-1")
-  ami_id = ec2.describe_images(Owners=["amazon"])["Images"][0]["ImageId"]
+  ami_id = any_image_id(ec2)
   resp = ec2.run_instances(
     ImageId=ami_id,
     MinCount=1,
