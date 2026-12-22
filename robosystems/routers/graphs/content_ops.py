@@ -60,6 +60,7 @@ from robosystems.routers.graphs.operations import (
   _GRAPH_OPS_PATH,
   _RATE_LIMIT,
   _SUBGRAPH_NO_DOCUMENT_FILES,
+  _SUBGRAPH_NO_DOCUMENTS,
   _SUBGRAPH_NO_MEMORY,
   _SUBGRAPH_NO_STAGING,
   _block_subgraph,
@@ -312,7 +313,8 @@ async def forget_op(
   operation_id="indexDocument",
   summary="Index a Document",
   description="Create a document (omit `document_id`) or update one (provide it). "
-  "Stored in PostgreSQL with the sections search reads.",
+  "Stored in PostgreSQL with the sections search reads. Not available on a "
+  "subgraph: store the document on the parent graph.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},
@@ -335,6 +337,9 @@ async def index_document_op(
 
   _require_search_enabled()
   _block_shared_repo(graph_id)
+  # Reads and `delete-document` stay open on a subgraph, so a document stored
+  # there before this was refused can still be read and removed.
+  _block_subgraph(graph_id, _SUBGRAPH_NO_DOCUMENTS)
   _require_graph_write_access(graph_id, str(user.id))
 
   op_name = "index-document"

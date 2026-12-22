@@ -291,6 +291,8 @@ If parsing the content yields no indexable text — content that is empty, or no
 
 Document operations are blocked on shared public repositories (SEC and other platform-managed repos) and their subgraphs. You cannot store documents on a shared repo; use one of your own user graphs. The same restriction applies through the MCP tools.
 
+A document cannot be created or updated on a subgraph either: a subgraph is deleted with everything stored on it, and its documents are not visible from the parent, so `index-document` there answers 403 and points at the parent graph. Reading, searching and deleting stay available on a subgraph, for documents stored before this was refused.
+
 ### Update Changed More (or Less) Than Expected
 
 Update via `index-document` is strictly partial: omitted fields are untouched, and a field is only cleared if you pass it explicitly as `null`. If an update did not clear `tags` or `folder`, you likely omitted the field — send `{"tags": null}` to clear it. If an update changed a field you did not mean to touch, you probably included it in the body.

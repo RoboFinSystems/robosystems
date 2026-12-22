@@ -461,6 +461,56 @@ async def test_update_memory_blocked_on_subgraph():
   assert "memory" in e.value.detail.lower()
 
 
+@pytest.mark.parametrize(
+  "body",
+  [
+    IndexDocumentOp(title="T", content="C"),
+    IndexDocumentOp(document_id="doc_1", title="new title"),
+  ],
+  ids=["create", "update"],
+)
+async def test_index_document_blocked_on_subgraph(body):
+  with (
+    patch(f"{MODULE}._require_search_enabled"),
+    patch(f"{MODULE}._block_shared_repo"),
+    patch(f"{MODULE}._require_graph_write_access"),
+    patch("robosystems.operations.document_service.DocumentService") as service,
+  ):
+    with pytest.raises(HTTPException) as e:
+      await index_document_op(
+        body,
+        graph_id=SUBGRAPH_ID,
+        user=_user(),
+        idempotency_key=None,
+        cache=MagicMock(),
+      )
+  assert e.value.status_code == 403
+  assert "parent graph" in e.value.detail
+  service.assert_not_called()
+
+
+async def test_delete_document_still_allowed_on_subgraph():
+  """A document stored on a subgraph before writes were refused can go."""
+  g1, g2, g3 = _guards()
+  with (
+    g1,
+    g2,
+    g3,
+    patch("robosystems.database.SessionFactory", return_value=MagicMock()),
+    patch("robosystems.operations.document_service.DocumentService") as svc,
+  ):
+    svc.return_value.delete_document.return_value = True
+    env = await delete_document_op(
+      DeleteDocumentOp(document_id="doc_1"),
+      graph_id=SUBGRAPH_ID,
+      user=_user(),
+      idempotency_key=None,
+      cache=MagicMock(),
+    )
+  assert env.status == "completed"
+  svc.return_value.delete_document.assert_called_once()
+
+
 async def test_delete_file_still_allowed_on_subgraph():
   """The way out stays open — closing it would strand data already staged."""
   resp = DeleteFileResponse(
