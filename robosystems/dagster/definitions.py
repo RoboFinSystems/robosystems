@@ -19,8 +19,6 @@ from robosystems.dagster.assets.graphs import (
 from robosystems.dagster.assets.notifications import transactional_email_sent_source
 from robosystems.dagster.assets.shared_repositories import (
   build_shared_replicas_refreshed,
-  shared_master_asleep,
-  shared_master_awake,
 )
 from robosystems.dagster.jobs.audit_retention import (
   daily_audit_retention_job,
@@ -84,8 +82,6 @@ from robosystems.dagster.jobs.notifications import (
   send_email_job,
 )
 from robosystems.dagster.jobs.shared_repository import (
-  shared_master_sleep_job,
-  shared_master_wake_job,
   shared_replicas_refresh_job,
   shared_repository_refresh_replicas_job,
 )
@@ -207,8 +203,6 @@ all_assets = [
   # Platform: Notifications
   transactional_email_sent_source,
   # Platform: Shared repository infrastructure
-  shared_master_awake,
-  shared_master_asleep,
   shared_replicas_refreshed,
   # Adapter: SEC pipeline
   *sec["assets"],
@@ -248,8 +242,6 @@ all_jobs = [
   deprovision_suspended_graphs_job,
   reap_stalled_provisioning_job,
   # Platform: Shared repository
-  shared_master_wake_job,
-  shared_master_sleep_job,
   shared_replicas_refresh_job,
   shared_repository_refresh_replicas_job,
   # Platform: Version migration (manually triggered)

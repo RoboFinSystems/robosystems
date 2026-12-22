@@ -317,8 +317,8 @@ class GraphClient(BaseGraphClient):
   async def _refuse_while_rebuilding(self, graph_id: str) -> None:
     """Raise the retryable 503 a rebuilding graph answers queries with.
 
-    A shared replica serves its own copy, untouched by a rebuild of the
-    master under the same graph id, so reads routed there go through.
+    A shared replica serves its own copy, untouched by a build under
+    the same graph id, so reads routed there go through.
     """
     if getattr(self, "_route_target", None) == "shared_replica":
       return
@@ -1070,88 +1070,18 @@ class GraphClient(BaseGraphClient):
     graph_id: str,
     backup_format: str = "full_dump",
     compression: bool = True,
-    backup_type: str = "standard",
-    s3_destination: dict[str, str] | None = None,
-    checkpoint: bool = True,
-    vacuum: bool = False,
-    r2_credentials: dict[str, str] | None = None,
   ) -> dict[str, Any]:
     """Start a backup task and return its ``task_id`` and ``monitor_url``.
 
-    ``backup_format`` only supports ``full_dump``. ``backup_type`` is
-    ``standard``, ``replica``, ``duckdb_staging`` or ``r2_download``; every
-    non-standard type requires ``s3_destination``. ``r2_download`` also needs
-    ``r2_credentials`` (``endpoint_url``, ``access_key_id``,
-    ``secret_access_key``): the instance holds none. ``vacuum`` compacts
-    before the dump and applies to DuckDB only.
+    ``backup_format`` only supports ``full_dump``.
     """
-    payload = {
-      "backup_format": backup_format,
-      "compression": compression,
-      "backup_type": backup_type,
-      "checkpoint": checkpoint,
-      "vacuum": vacuum,
-    }
-    if s3_destination:
-      payload["s3_destination"] = s3_destination
-    if r2_credentials:
-      payload["r2_credentials"] = r2_credentials
-
     response = await self._post(
       f"/databases/{graph_id}/backup",
-      json=payload,
+      json={"backup_format": backup_format, "compression": compression},
       headers=self.config.headers,
     )
     response.raise_for_status()
     return response.json()
-
-  async def backup_with_sse(
-    self,
-    graph_id: str,
-    backup_format: str = "full_dump",
-    compression: bool = True,
-    timeout: int = 3600,  # 1 hour default
-    backup_type: str = "standard",
-    s3_destination: dict[str, str] | None = None,
-    checkpoint: bool = True,
-    vacuum: bool = False,
-    r2_credentials: dict[str, str] | None = None,
-  ) -> dict[str, Any]:
-    """Create a backup and block until it finishes, monitoring via SSE.
-
-    Takes the same arguments as :meth:`create_backup`. Never raises: failures
-    come back as ``{"status": "failed", "error": ...}``, and success carries
-    ``backup_size_mb`` and ``duration_seconds``.
-    """
-    try:
-      logger.info(f"Starting backup for database {graph_id}")
-
-      start_response = await self.create_backup(
-        graph_id=graph_id,
-        backup_format=backup_format,
-        compression=compression,
-        backup_type=backup_type,
-        s3_destination=s3_destination,
-        checkpoint=checkpoint,
-        vacuum=vacuum,
-        r2_credentials=r2_credentials,
-      )
-
-      task_id = start_response["task_id"]
-      monitor_url = start_response.get("monitor_url")
-
-      if not monitor_url:
-        monitor_url = f"/tasks/{task_id}/monitor"
-
-      logger.info(f"Started backup task {task_id}, monitoring via SSE...")
-
-      return await self._monitor_task_sse(
-        sse_path=monitor_url, task_id=task_id, task_type="backup", timeout=timeout
-      )
-
-    except Exception as e:
-      logger.error(f"Failed to start/monitor backup: {e}")
-      return {"status": "failed", "error": str(e)}
 
   async def download_backup(
     self,
@@ -1159,8 +1089,8 @@ class GraphClient(BaseGraphClient):
   ) -> dict[str, Any]:
     """Download the current database, returning its bytes plus metadata.
 
-    The whole dump is held in memory; prefer :meth:`create_backup` with an
-    ``s3_destination`` for anything large.
+    The whole dump is held in memory; prefer :meth:`create_backup` for
+    anything large.
     """
     response = await self._post(
       f"/databases/{graph_id}/backup-download",

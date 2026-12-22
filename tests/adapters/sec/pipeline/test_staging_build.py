@@ -13,7 +13,7 @@ from dagster import Failure, build_asset_context
 from robosystems.adapters.sec.pipeline import staging_build
 from robosystems.adapters.sec.pipeline.configs import SECStagingBuildConfig
 from robosystems.adapters.sec.pipeline.staging_build import (
-  fetch_staging_file,
+  fetch_published_file,
   publish_staging_file,
   sec_staging_built,
 )
@@ -80,7 +80,7 @@ def test_fetching_replaces_a_file_and_log_left_on_the_disk(tmp_path):
   shutil.copyfile(tmp_path / "old.duckdb", local)
   local.with_suffix(".duckdb.wal").write_bytes(b"stale")
 
-  size = fetch_staging_file(s3, "b", KEY, local)
+  size = fetch_published_file(s3, "b", KEY, local)
 
   assert size == local.stat().st_size and _rows(local) == 5
   assert not local.with_suffix(".duckdb.wal").exists()
@@ -88,7 +88,9 @@ def test_fetching_replaces_a_file_and_log_left_on_the_disk(tmp_path):
 
 @pytest.mark.unit
 def test_fetching_says_when_nothing_is_published(tmp_path):
-  assert fetch_staging_file(FakeS3(tmp_path), "b", KEY, tmp_path / "sec.duckdb") is None
+  assert (
+    fetch_published_file(FakeS3(tmp_path), "b", KEY, tmp_path / "sec.duckdb") is None
+  )
 
 
 @pytest.mark.unit

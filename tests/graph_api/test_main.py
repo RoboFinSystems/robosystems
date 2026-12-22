@@ -108,17 +108,17 @@ class TestMain:
   @patch("robosystems.graph_api.main.create_app")
   @patch("robosystems.graph_api.main.init_cluster_service")
   @patch("robosystems.config.validation.EnvValidator.validate_required_vars")
-  def test_main_shared_master_node(
+  def test_main_shared_builder_node(
     self, _mock_validate, mock_init_cluster, mock_create_app, mock_uvicorn
   ):
-    """Test main with shared master node configuration."""
+    """Test main with shared builder node configuration."""
     with tempfile.TemporaryDirectory() as tmpdir:
       test_args = [
         "main.py",
         "--base-path",
         tmpdir,
         "--node-type",
-        "shared_master",
+        "shared_builder",
         "--repository-type",
         "shared",
         "--max-databases",
@@ -143,7 +143,7 @@ class TestMain:
         base_path=str(Path(tmpdir).resolve()),
         max_databases=50,
         read_only=False,
-        node_type=NodeType.SHARED_MASTER,
+        node_type=NodeType.SHARED_BUILDER,
         repository_type=RepositoryType.SHARED,
       )
 
@@ -216,7 +216,7 @@ class TestMain:
         "--base-path",
         tmpdir,
         "--node-type",
-        "shared_master",
+        "shared_builder",
         "--repository-type",
         "entity",  # Invalid: shared nodes must use shared type
       ]

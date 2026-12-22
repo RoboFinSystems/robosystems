@@ -1,8 +1,7 @@
 """Tests for the SEC dataset card: snapshot stats capture and rendering."""
 
-import asyncio
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -103,26 +102,22 @@ class TestRenderDatasetCard:
         render_dataset_card(_snapshot())
 
 
-def _client(responses):
-  """A graph client whose query() answers by matching the Cypher text."""
+def _graph(responses):
+  """A graph that answers by matching the Cypher text."""
 
-  async def query(cypher, graph_id, timeout=None):
-    assert graph_id == "sec"
-    assert timeout == dataset_card.STATS_QUERY_TIMEOUT_SECONDS
+  def query(cypher):
     for fragment, rows in responses.items():
       if fragment in cypher:
-        return {"data": rows}
+        return rows
     raise AssertionError(f"Unexpected query: {cypher}")
 
-  client = AsyncMock()
-  client.query.side_effect = query
-  return client
+  return query
 
 
 @pytest.mark.unit
 class TestCaptureSnapshotStats:
   def test_counts(self):
-    client = _client(
+    query = _graph(
       {
         "show_tables": [
           {"name": "Entity", "type": "NODE"},
@@ -141,7 +136,7 @@ class TestCaptureSnapshotStats:
       }
     )
 
-    stats = asyncio.run(capture_snapshot_stats(client))
+    stats = capture_snapshot_stats(query)
 
     assert stats == {
       "filers": 10,
@@ -159,6 +154,6 @@ class TestCaptureSnapshotStats:
     }
 
   def test_rejects_an_unexpected_table_name(self):
-    client = _client({"show_tables": [{"name": "Bad) DETACH", "type": "NODE"}]})
+    query = _graph({"show_tables": [{"name": "Bad) DETACH", "type": "NODE"}]})
     with pytest.raises(ValueError, match="Unexpected table name"):
-      asyncio.run(capture_snapshot_stats(client))
+      capture_snapshot_stats(query)

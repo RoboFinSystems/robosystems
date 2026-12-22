@@ -37,9 +37,9 @@ def main():
   )
   parser.add_argument(
     "--node-type",
-    choices=["writer", "shared_master", "shared_replica"],
+    choices=["writer", "shared_builder", "shared_replica"],
     default="writer",
-    help="Type of node (writer, shared_master, shared_replica)",
+    help="Type of node (writer, shared_builder, shared_replica)",
   )
   parser.add_argument(
     "--repository-type",
@@ -64,7 +64,7 @@ def main():
 
   node_type_map = {
     "writer": NodeType.WRITER,
-    "shared_master": NodeType.SHARED_MASTER,
+    "shared_builder": NodeType.SHARED_BUILDER,
     "shared_replica": NodeType.SHARED_REPLICA,
   }
   node_type = node_type_map[args.node_type]
@@ -77,7 +77,7 @@ def main():
 
   if node_type == NodeType.WRITER and repository_type != RepositoryType.ENTITY:
     parser.error("Writer nodes must use entity repository type")
-  elif node_type in [NodeType.SHARED_MASTER, NodeType.SHARED_REPLICA]:
+  elif node_type in [NodeType.SHARED_BUILDER, NodeType.SHARED_REPLICA]:
     if repository_type != RepositoryType.SHARED:
       parser.error("Shared nodes must use shared repository type")
 

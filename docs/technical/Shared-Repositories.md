@@ -36,7 +36,7 @@ Shared repositories run on a dedicated infrastructure tier, `ladybug-shared`, se
 
 - A **build task** owns the build path: the ingestion pipeline builds the whole graph file there and publishes it to S3. It exists only while a build runs.
 - A **read-only replica fleet** serves queries. Replicas download the materialized `.lbdb` / `.duckdb` / vector artifacts from S3 on boot and sit behind a load balancer, so read volume scales by adding replicas rather than by resizing one instance.
-- On robosystems.ai this tier serves the SEC repository; for a self-hosted deployment it is **opt-in** (`LBUG_SHARED_ENABLED`), since the replica fleet is separate infrastructure.
+- On robosystems.ai this tier serves the SEC repository; for a self-hosted deployment it is **opt-in** (`SHARED_REPLICAS_ENABLED`), since the replica fleet is separate infrastructure.
 
 See the [Architecture Overview](Architecture-Overview.md) for the cluster topology and the S3-publish → replica-refresh flow.
 

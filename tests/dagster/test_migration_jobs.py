@@ -89,7 +89,7 @@ class TestCleanupAllInstancesOp:
   @pytest.mark.unit
   def test_fans_out_over_writers(self):
     instances = [
-      {"instance_id": "i-1", "private_ip": "10.0.0.1", "node_type": "shared_master"},
+      {"instance_id": "i-1", "private_ip": "10.0.0.1", "node_type": "standard"},
       {"instance_id": "i-2", "private_ip": "10.0.0.2", "node_type": "standard"},
     ]
     client = _fake_client(migration_cleanup={"removed_files": 1})
@@ -97,9 +97,7 @@ class TestCleanupAllInstancesOp:
       patch(f"{MIGRATION}._get_writer_instances", return_value=instances),
       patch(f"{MIGRATION}._get_client", new=AsyncMock(return_value=client)),
     ):
-      out = cleanup_all_instances(
-        build_op_context(), MigrationCleanupConfig(include_shared_master=True)
-      )
+      out = cleanup_all_instances(build_op_context(), MigrationCleanupConfig())
 
     assert out["summary"] == {"succeeded": 2, "failed": 0, "skipped": 0}
     assert client.migration_cleanup.await_count == 2

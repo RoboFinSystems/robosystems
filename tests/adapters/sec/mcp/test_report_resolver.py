@@ -88,8 +88,8 @@ class TestResolveSecReport:
   @pytest.mark.unit
   async def test_routes_to_read_endpoint(self, mock_repository):
     """Read-only resolution must route to the read endpoint (replica ALB on the
-    shared SEC repo). The default "write" path resolves the shared master
-    (DynamoDB discovery + retry) and times out the MCP tool. Regression guard."""
+    shared SEC repo). The default, "write", is refused there. Regression
+    guard."""
     with patch(
       "robosystems.adapters.sec.mcp.report_resolver.get_universal_repository",
       return_value=mock_repository,

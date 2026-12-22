@@ -884,7 +884,7 @@ Resources:
   # Examples:
   #   - standard/i-1234567890abcdef0/writer
   #   - large/i-0987654321fedcba0/writer
-  #   - shared/i-abcdef1234567890/shared_master
+  #   - shared/i-abcdef1234567890/shared_replica
   GraphUnifiedLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Delete

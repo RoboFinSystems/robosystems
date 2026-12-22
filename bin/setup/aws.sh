@@ -262,8 +262,6 @@ function create_ssm_feature_flags() {
         "OTEL_TRACES_ENABLED=false"
         "RATE_LIMIT_ENABLED=false"
         "SECURITY_AUDIT_ENABLED=false"
-        "SHARED_MASTER_READS_ENABLED=true"
-        "SHARED_MASTER_PARKING_ENABLED=true"
         "SEMANTIC_SEARCH_ENABLED=false"
         "SUBGRAPH_CREATION_ENABLED=true"
         "TAXONOMY_AUTHORING_ENABLED=false"

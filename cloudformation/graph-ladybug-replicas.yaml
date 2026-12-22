@@ -398,7 +398,7 @@ Resources:
   # ========================================
   # LAUNCH TEMPLATE
   # Note: Replicas use the unified log group /robosystems/${Environment}/graph-api
-  # created by graph-infra stack (same as writers and shared master)
+  # created by graph-infra stack (same as the writers)
   # ========================================
   ReplicaLaunchTemplate:
     Type: AWS::EC2::LaunchTemplate
@@ -827,36 +827,6 @@ Resources:
           MetricNamespace: !Sub RoboSystems/SharedReplicas/${Environment}
           MetricValue: "1"
           Unit: Count
-
-  # The shared MASTER's start marker. It wakes once a night on purpose, so only
-  # a SECOND start within 12h pages: the container restarted under the nightly
-  # materialization.
-  SharedMasterContainerStartMetricFilter:
-    Type: AWS::Logs::MetricFilter
-    Properties:
-      LogGroupName: !Sub /robosystems/${Environment}/graph-api
-      FilterPattern: '"Starting LadybugDB Shared Master API"'
-      MetricTransformations:
-        - MetricName: SharedMasterContainerStart
-          MetricNamespace: !Sub RoboSystems/SharedReplicas/${Environment}
-          MetricValue: "1"
-          Unit: Count
-
-  SharedMasterContainerRestartAlarm:
-    Type: AWS::CloudWatch::Alarm
-    Properties:
-      AlarmName: !Sub robosystems-shared-replicas-${Environment}-master-container-restart
-      AlarmDescription: Shared master serving container started more than once within 12 hours - it was killed and restarted while up (the nightly wake alone is one start and does not page)
-      MetricName: SharedMasterContainerStart
-      Namespace: !Sub RoboSystems/SharedReplicas/${Environment}
-      Statistic: Sum
-      Period: 43200
-      EvaluationPeriods: 1
-      Threshold: 1
-      ComparisonOperator: GreaterThanThreshold
-      AlarmActions:
-        - !Ref ReplicaAlertTopic
-      TreatMissingData: notBreaching
 
   # Replicas hold the database on the ROOT volume, outside the volume registry,
   # so this is notify-only: the remedy is raising

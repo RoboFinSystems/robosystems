@@ -398,24 +398,24 @@ class TestLadybugServiceInit:
         repository_type=RepositoryType.ENTITY,
       )
 
-  def test_shared_master_read_only_raises(self, mock_dependencies):
-    """Shared master with read_only=True raises ConfigurationError."""
+  def test_shared_builder_read_only_raises(self, mock_dependencies):
+    """Shared builder with read_only=True raises ConfigurationError."""
     from robosystems.exceptions import ConfigurationError
 
     with pytest.raises(ConfigurationError):
       LadybugService(
         base_path="/tmp/lbug",
         read_only=True,
-        node_type=NodeType.SHARED_MASTER,
+        node_type=NodeType.SHARED_BUILDER,
         repository_type=RepositoryType.SHARED,
       )
 
-  def test_shared_master_wrong_repo_type_raises(self, mock_dependencies):
-    """Shared master with entity repo type raises ValueError."""
+  def test_shared_builder_wrong_repo_type_raises(self, mock_dependencies):
+    """Shared builder with entity repo type raises ValueError."""
     with pytest.raises(ValueError, match="shared repository type"):
       LadybugService(
         base_path="/tmp/lbug",
-        node_type=NodeType.SHARED_MASTER,
+        node_type=NodeType.SHARED_BUILDER,
         repository_type=RepositoryType.ENTITY,
       )
 
@@ -439,13 +439,13 @@ class TestLadybugServiceInit:
     uptime = service.get_uptime()
     assert uptime >= 0
 
-  def test_shared_master_high_max_databases_warns(self, mock_dependencies):
-    """Shared master with many max_databases logs a warning."""
+  def test_shared_builder_high_max_databases_warns(self, mock_dependencies):
+    """Shared builder with many max_databases logs a warning."""
     # Should not raise, just warn
     service = LadybugService(
       base_path="/tmp/lbug",
       max_databases=100,
-      node_type=NodeType.SHARED_MASTER,
+      node_type=NodeType.SHARED_BUILDER,
       repository_type=RepositoryType.SHARED,
     )
     assert service.max_databases == 100

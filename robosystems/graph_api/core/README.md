@@ -11,7 +11,6 @@ instance. Nothing in `core/` opens a socket to another host.
 | `admission_control.py` | `LadybugAdmissionController` — refuses requests before the instance runs out of memory |
 | `memory_manager.py` | Temporarily raises and restores per-database memory budgets around heavy operations |
 | `storage_breakdown.py` | The single source of truth for a graph's disk footprint across all three stores |
-| `backup_service.py` | On-instance backup: CHECKPOINT, compress, multipart upload to S3 |
 | `migration_service.py` | `EXPORT DATABASE` / `IMPORT DATABASE` across a LadybugDB version upgrade |
 | `metrics_collector.py` | `LadybugMetricsCollector` — query, database, system, and ingestion metrics |
 | `task_manager.py` | `GenericTaskManager` over Valkey; instances: `backup_task_manager`, `restore_task_manager`, `migration_task_manager` |

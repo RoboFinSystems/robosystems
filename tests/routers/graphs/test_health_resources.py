@@ -34,10 +34,10 @@ class TestResourcesExposable:
     assert _resources_exposable("sec", "ladybug-shared") is False
 
   def test_shared_repository_subgraph_is_not_exposable(self):
-    """sec_historical serves every tenant from the shared master, like sec.
+    """sec_historical serves every tenant from the shared replicas, like sec.
 
     The exact-only check let it through to the databases_per_instance branch,
-    which is 1 for ladybug-shared — leaking shared-master metrics.
+    which is 1 for ladybug-shared — leaking the shared fleet's metrics.
     """
     assert _resources_exposable("sec_historical", "ladybug-shared") is False
 

@@ -455,17 +455,6 @@ function setup_full_config() {
         gh variable set LBUG_XLARGE_MAX_INSTANCES_STAGING --body "5"
     fi
 
-    # LadybugDB Writer Configuration - Shared Repository (opt-in)
-    # Note: Shared master must be exactly 1 instance (single source of truth for snapshots)
-    gh variable set LBUG_SHARED_ENABLED_PROD --body "false"
-    gh variable set LBUG_SHARED_MIN_INSTANCES_PROD --body "1"
-    gh variable set LBUG_SHARED_MAX_INSTANCES_PROD --body "1"
-    if $setup_staging; then
-        gh variable set LBUG_SHARED_ENABLED_STAGING --body "false"
-        gh variable set LBUG_SHARED_MIN_INSTANCES_STAGING --body "1"
-        gh variable set LBUG_SHARED_MAX_INSTANCES_STAGING --body "1"
-    fi
-
     # GRAPH_WRITER_AZ_{PROD,STAGING} is deliberately NOT seeded here. It is the
     # sustain-lever for a writer-tier AZ relocation (prod.yml / deploy-graph-ladybug.yml):
     # absent means "<region>c", and re-asserting a default from this script would move

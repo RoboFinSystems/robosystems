@@ -90,12 +90,6 @@ prod:
           asg_name: WriterAutoScalingGroupName
           instance_ids: InstanceIds
 
-      ladybug_shared:
-        stack_name: RoboSystemsGraphLadybugSharedProd
-        outputs:
-          asg_name: WriterAutoScalingGroupName
-          instance_ids: InstanceIds
-
   # Monitoring & Observability
   monitoring:
     prometheus:
@@ -246,12 +240,6 @@ staging:
 
       ladybug_xlarge:
         stack_name: RoboSystemsGraphLadybugXlargeStaging
-        outputs:
-          asg_name: WriterAutoScalingGroupName
-          instance_ids: InstanceIds
-
-      ladybug_shared:
-        stack_name: RoboSystemsGraphLadybugSharedStaging
         outputs:
           asg_name: WriterAutoScalingGroupName
           instance_ids: InstanceIds

@@ -191,7 +191,7 @@ class TestDatabaseMetricsRouter:
   @pytest.mark.asyncio
   async def test_get_database_metrics_shared_node_type(self, mock_service):
     """Test metrics retrieval on shared node type."""
-    mock_service.node_type = NodeType.SHARED_MASTER
+    mock_service.node_type = NodeType.SHARED_BUILDER
     mock_service.db_manager.list_databases.return_value = ["shared-db"]
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -227,4 +227,4 @@ class TestDatabaseMetricsRouter:
 
         result = await get_database_metrics("shared-db", service=mock_service)
 
-      assert result["node_type"] == "shared_master"
+      assert result["node_type"] == "shared_builder"

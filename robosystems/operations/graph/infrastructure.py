@@ -443,8 +443,7 @@ class InstanceMonitor:
           continue
 
         # Exempt rows that are not routing: shared repositories (the router
-        # resolves them without this registry, and their master is parked
-        # between ingestion runs) and rows already marked deleted (their
+        # resolves them without this registry) and rows already marked deleted (their
         # instance is recycled long before the row ages out). A previously
         # stamped exempt row is unstamped below.
         routing = (

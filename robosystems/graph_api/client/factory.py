@@ -1,18 +1,17 @@
 """Graph client factory — routes a graph ID to the instance that holds it.
 
-Three targets: a user graph's allocated instance (via the allocation manager,
-cached in Valkey); the shared-repository master (all shared writes, discovered
-from DynamoDB); and the shared replica ALB (shared reads).
+Two targets: a user graph's allocated instance (via the allocation manager,
+cached in Valkey), and the shared replica ALB, which serves shared repositories
+and only reads. Nothing writes to a shared repository through here: its file is
+built whole by its own pipeline and the replicas boot from it. In development
+both are the one local instance.
 """
 
-import asyncio
 import json
-import random
 import time
 from enum import Enum
 from typing import Any
 
-import httpx
 import redis.asyncio as redis
 
 from robosystems.config import env
@@ -33,11 +32,10 @@ from robosystems.security.sealed_records import seal, unseal
 # Graph instances hold the Valkey token, so cached routes are sealed: a
 # forged entry could otherwise steer graph traffic to any address.
 _LOCATION_SEAL = "graph-location"
-_SHARED_MASTER_SEAL = "shared-master-url"
 
 
-def _unseal_cached(purpose: str, cached: Any, field: str | None = None) -> Any:
-  """A sealed cache entry's record (or one field of it); None if absent or unsealed."""
+def _unseal_cached(purpose: str, cached: Any) -> dict[str, Any] | None:
+  """A sealed cache entry's record; None if absent or unsealed."""
   if not cached:
     return None
   try:
@@ -47,7 +45,7 @@ def _unseal_cached(purpose: str, cached: Any, field: str | None = None) -> Any:
   if record is None:
     logger.warning(f"Ignored an unsealed {purpose} cache entry")
     return None
-  return record.get(field) if field else record
+  return record
 
 
 class GraphClientError(Exception):
@@ -62,14 +60,8 @@ class ServiceUnavailableError(GraphClientError):
   pass
 
 
-class ConfigurationError(GraphClientError):
-  """Raised when there's a configuration issue."""
-
-  pass
-
-
 class RouteError(GraphClientError):
-  """Raised when routing cannot be determined."""
+  """Raised when a graph has no instance the operation can be routed to."""
 
   pass
 
@@ -78,129 +70,17 @@ class RouteTarget(Enum):
   """Routing target types."""
 
   USER_GRAPH = "user_graph"
-  SHARED_MASTER = "shared_master"
   SHARED_REPLICA = "shared_replica"  # Read replicas via ALB
-
-
-class CircuitBreaker:
-  """Async-safe circuit breaker for managing service availability."""
-
-  def __init__(self, failure_threshold: int = 5, timeout: int = 60):
-    """Open after ``failure_threshold`` failures; retry after ``timeout`` seconds."""
-    self._lock = asyncio.Lock()
-    self.failure_threshold = failure_threshold
-    self.timeout = timeout
-    self.failure_count = 0
-    self.last_failure_time: float | None = None
-    self.is_open = False
-
-  async def record_success(self):
-    """Record a successful operation."""
-    async with self._lock:
-      self.failure_count = 0
-      self.is_open = False
-      self.last_failure_time = None
-
-  async def record_failure(self):
-    """Record a failed operation."""
-    async with self._lock:
-      self.failure_count += 1
-      self.last_failure_time = time.time()
-
-      if self.failure_count >= self.failure_threshold:
-        self.is_open = True
-        logger.warning(f"Circuit breaker opened after {self.failure_count} failures")
-
-  async def should_attempt(self) -> bool:
-    """Check whether the operation should be attempted, half-opening on timeout."""
-    async with self._lock:
-      if not self.is_open:
-        return True
-
-      if (
-        self.last_failure_time and (time.time() - self.last_failure_time) > self.timeout
-      ):
-        logger.info("Circuit breaker attempting to close after timeout")
-        self.is_open = False
-        self.failure_count = 0
-        return True
-
-      return False
-
-
-def with_retry(
-  max_attempts: int = 3,
-  base_delay: float = 1.0,
-  max_delay: float = 30.0,
-  exponential_base: float = 2.0,
-  jitter: bool = True,
-):
-  """Retry an async function with exponential backoff.
-
-  Only retries connection-level failures (``httpx.TimeoutException``,
-  ``httpx.ConnectError``, ``ServiceUnavailableError``); everything else
-  propagates on the first raise. ``jitter`` spreads the delay over 0.5x-1.5x to
-  avoid a synchronized retry storm across callers. Disabled wholesale by
-  ``GRAPH_RETRY_LOGIC_ENABLED=false``.
-  """
-
-  def decorator(func):
-    async def wrapper(*args, **kwargs):
-      if not env.GRAPH_RETRY_LOGIC_ENABLED:
-        return await func(*args, **kwargs)
-
-      last_exception = None
-
-      for attempt in range(max_attempts):
-        try:
-          return await func(*args, **kwargs)
-        except (
-          httpx.TimeoutException,
-          httpx.ConnectError,
-          ServiceUnavailableError,
-        ) as e:
-          last_exception = e
-
-          if attempt == max_attempts - 1:
-            logger.error(
-              f"Failed after {max_attempts} attempts in {func.__name__}: {e}"
-            )
-            break
-
-          delay = min(base_delay * (exponential_base**attempt), max_delay)
-
-          if jitter:
-            delay = delay * (0.5 + random.random())
-
-          logger.warning(
-            f"Attempt {attempt + 1}/{max_attempts} failed for {func.__name__}, "
-            f"retrying in {delay:.2f}s: {e}"
-          )
-          await asyncio.sleep(delay)
-
-      raise last_exception or Exception(f"Failed after {max_attempts} attempts")
-
-    return wrapper
-
-  return decorator
+  SHARED_LOCAL = "shared_local"  # Development: the one local instance
 
 
 class GraphClientFactory:
-  """Creates graph clients routed to the backend that holds the graph.
-
-  State is class-level and process-wide, notably the shared-master circuit
-  breaker.
-  """
+  """Creates graph clients routed to the backend that holds the graph."""
 
   _instance_cache_ttl = GRAPH_INSTANCE_CACHE_TTL
 
   _connect_timeout = GRAPH_CONNECT_TIMEOUT
   _read_timeout = GRAPH_READ_TIMEOUT
-
-  _master_circuit_breaker = CircuitBreaker(
-    failure_threshold=env.GRAPH_CIRCUIT_BREAKER_THRESHOLD,
-    timeout=env.GRAPH_CIRCUIT_BREAKER_TIMEOUT,
-  )
 
   @classmethod
   def _get_cache_key(cls, key_type: str, identifier: str = "") -> str:
@@ -286,12 +166,13 @@ class GraphClientFactory:
   ) -> GraphClient:
     """Create a graph client routed to whichever backend holds ``graph_id``.
 
-    Shared repositories — and subgraphs of them, such as ``sec_historical`` —
-    go to the shared master or a replica depending on ``operation_type``;
-    everything else routes to the user graph's allocated instance.
+    Shared repositories, and subgraphs of them, go to the replicas and are
+    read-only outside development; everything else routes to the user graph's
+    allocated instance.
 
     Raises ``ServiceUnavailableError`` when no endpoint can be resolved, and
-    ``RouteError`` when the graph is not allocated to any instance.
+    ``RouteError`` when the graph is not allocated to any instance or a write
+    names a shared repository.
     """
     if environment is None:
       environment = env.STACK_ENVIRONMENT or "dev"
@@ -333,37 +214,38 @@ class GraphClientFactory:
   ) -> GraphClient:
     """Create a client for a shared repository.
 
-    Dev collapses to the single local instance. In prod/staging writes always
-    go to the shared master — replicas are read-only copies synced from it —
-    and reads prefer the replica ALB, falling back to the master.
+    Development uses the single local instance for everything. Elsewhere the
+    replicas answer reads, and a write is refused: they boot from the published
+    file, so there is no instance a write could be kept on.
     """
 
     if env.is_single_node():
+      target = RouteTarget.SHARED_LOCAL
       api_url = env.GRAPH_API_URL or "http://localhost:8001"
       logger.info(
         f"Dev environment: Routing {graph_id} {operation_type} to LadybugDB at {api_url}"
       )
 
-      api_key = env.GRAPH_API_KEY
-      target = RouteTarget.SHARED_MASTER
-
     elif operation_type == "write":
-      target = RouteTarget.SHARED_MASTER
-      api_url = await cls._get_shared_master_url()
-      api_key = env.GRAPH_API_KEY
-
-      logger.info(f"Routing {graph_id} WRITE to shared master at {api_url}")
+      raise RouteError(
+        f"{graph_id} is a shared repository and is read-only here: its file is "
+        "built and published by its own pipeline"
+      )
 
     else:
-      target, api_url, api_key = await cls._determine_read_target(graph_id)
+      target = RouteTarget.SHARED_REPLICA
+      api_url = env.SHARED_REPLICA_ALB_URL
+      if not api_url:
+        raise ServiceUnavailableError(
+          f"No read endpoint available for shared repository {graph_id}. "
+          "Configure SHARED_REPLICA_ALB_URL."
+        )
+      logger.info(f"Routing {graph_id} READ to shared replica ALB")
 
-    if not api_url:
-      raise ConfigurationError(f"No endpoint configured for {target.value}")
+    api_key = env.GRAPH_API_KEY
 
-    if not api_key:
-      if not env.is_single_node() and not env.is_test():
-        logger.warning(f"No API key configured for {target.value}, using default")
-      api_key = env.GRAPH_API_KEY
+    if not api_key and not env.is_single_node() and not env.is_test():
+      logger.warning(f"No API key configured for {target.value}")
 
     client = GraphClient(base_url=api_url, api_key=api_key)
 
@@ -371,155 +253,6 @@ class GraphClientFactory:
     client._graph_id = graph_id
 
     return client
-
-  @classmethod
-  async def _determine_read_target(cls, graph_id: str) -> tuple[RouteTarget, str, str]:
-    """Pick the read endpoint: replica ALB if configured, else the master.
-
-    Falling through to the master requires ``SHARED_MASTER_READS_ENABLED``, so
-    a deployment can keep read load off the writer entirely. Returns
-    ``(target, api_url, api_key)``.
-    """
-    if env.SHARED_REPLICA_ALB_URL:
-      logger.info(f"Routing {graph_id} READ to shared replica ALB")
-      return (
-        RouteTarget.SHARED_REPLICA,
-        env.SHARED_REPLICA_ALB_URL,
-        env.GRAPH_API_KEY,
-      )
-
-    if env.SHARED_MASTER_READS_ENABLED:
-      logger.info(
-        f"Routing {graph_id} READ to shared master (no replica ALB configured)"
-      )
-      return (
-        RouteTarget.SHARED_MASTER,
-        await cls._get_shared_master_url(),
-        env.GRAPH_API_KEY,
-      )
-
-    raise ServiceUnavailableError(
-      f"No read endpoint available for shared repository {graph_id}. "
-      "Configure SHARED_REPLICA_ALB_URL or enable SHARED_MASTER_READS_ENABLED."
-    )
-
-  @classmethod
-  @with_retry(max_attempts=3, base_delay=1.0)
-  async def _get_shared_master_url(cls) -> str:
-    """Discover the shared master's URL.
-
-    The shared master runs the same graph-ladybug stack with ``tier="shared"``
-    and registers itself in the DynamoDB instance registry under
-    ``node_type="shared_master"``, so there is no static endpoint to
-    configure. Resolution order: Valkey cache, then a paginated registry scan
-    for a healthy master (cached for 5 minutes), then ``GRAPH_API_URL`` — but
-    that last fallback applies in development only, never prod/staging.
-    """
-    if env.GRAPH_CIRCUIT_BREAKERS_ENABLED:
-      if not await cls._master_circuit_breaker.should_attempt():
-        logger.warning("Shared master circuit breaker is open, using fallback")
-        if env.is_single_node() and env.GRAPH_API_URL:
-          return env.GRAPH_API_URL
-        raise ServiceUnavailableError(
-          "Shared master unavailable (circuit breaker open)"
-        )
-
-    try:
-      redis_client = await cls._get_redis()
-      cache_key = cls._get_cache_key("shared_master", "url")
-
-      if redis_client:
-        try:
-          cached = await redis_client.get(cache_key)
-          cached_url = _unseal_cached(_SHARED_MASTER_SEAL, cached, "url")
-          if cached_url:
-            logger.debug(f"Using cached shared master URL: {cached_url}")
-            if env.GRAPH_CIRCUIT_BREAKERS_ENABLED:
-              await cls._master_circuit_breaker.record_success()
-            return cached_url
-        except Exception as e:
-          logger.warning(f"Redis cache read failed: {e}")
-
-      import boto3
-
-      dynamodb = boto3.client("dynamodb", region_name=env.AWS_REGION or "us-east-1")
-
-      paginator = dynamodb.get_paginator("scan")
-
-      page_iterator = paginator.paginate(
-        TableName=env.INSTANCE_REGISTRY_TABLE,
-        FilterExpression="#status = :status AND node_type = :node_type",
-        ExpressionAttributeNames={
-          "#status": "status",  # 'status' is a reserved keyword in DynamoDB
-        },
-        ExpressionAttributeValues={
-          ":status": {"S": "healthy"},
-          ":node_type": {"S": "shared_master"},
-        },
-        PaginationConfig={
-          "MaxItems": 100,  # Maximum items to scan
-          "PageSize": 25,  # Items per page
-        },
-      )
-
-      for page in page_iterator:
-        if page.get("Items"):
-          item = page["Items"][0]
-          private_ip = item.get("private_ip", {}).get("S")
-          instance_id = item.get("instance_id", {}).get("S", "unknown")
-
-          if private_ip:
-            url = f"http://{private_ip}:8001"
-            logger.info(f"Discovered shared master at {url} (instance: {instance_id})")
-
-            if redis_client:
-              try:
-                await redis_client.setex(
-                  cache_key,
-                  300,
-                  json.dumps(seal(_SHARED_MASTER_SEAL, {"url": url})),
-                )
-              except Exception as e:
-                logger.warning(f"Redis cache write failed: {e}")
-
-            if env.GRAPH_CIRCUIT_BREAKERS_ENABLED:
-              await cls._master_circuit_breaker.record_success()
-            return url
-
-      # Routing deliberately ignores the instance_busy.py counter; only the
-      # GHA pre-refresh workflows read it.
-      logger.warning(
-        f"No healthy shared master found in DynamoDB after scanning "
-        f"{env.ENVIRONMENT} environment"
-      )
-      if env.GRAPH_CIRCUIT_BREAKERS_ENABLED:
-        await cls._master_circuit_breaker.record_failure()
-
-    except Exception as e:
-      if env.GRAPH_CIRCUIT_BREAKERS_ENABLED:
-        await cls._master_circuit_breaker.record_failure()
-      logger.error(
-        f"Failed to discover shared master: {e}",
-        extra={
-          "environment": env.ENVIRONMENT,
-          "table_name": env.INSTANCE_REGISTRY_TABLE,
-          "error_type": type(e).__name__,
-          "error_details": str(e),
-        },
-      )
-
-    # Gated on development: a localhost fallback in prod/staging would send
-    # shared-repository writes to whatever happens to answer on port 8001.
-    if env.is_single_node() and env.GRAPH_API_URL:
-      logger.warning(
-        f"Dev environment: Using API URL fallback for shared master: {env.GRAPH_API_URL}"
-      )
-      return env.GRAPH_API_URL
-
-    raise ServiceUnavailableError(
-      f"Cannot find shared master in {env.ENVIRONMENT} environment. "
-      f"Ensure shared master is running and registered in DynamoDB with node_type='shared_master'"
-    )
 
   @classmethod
   async def _create_user_graph_client(
@@ -670,37 +403,6 @@ async def get_graph_client_for_instance(
   logger.info(f"Creating direct graph client for instance at {api_url}")
 
   return GraphClient(base_url=api_url, api_key=api_key)
-
-
-async def get_graph_client_for_sec_ingestion() -> GraphClient:
-  """Get a client pinned to the shared master, for SEC ingestion.
-
-  Only the master is snapshotted out to the replicas, so a write anywhere
-  else would be lost.
-  """
-  logger.info("Creating graph client for SEC ingestion (direct to shared master)")
-
-  if env.is_single_node():
-    api_url = env.GRAPH_API_URL or "http://localhost:8001"
-    logger.info(f"Dev environment: SEC ingestion to local graph at {api_url}")
-  else:
-    try:
-      api_url = await GraphClientFactory._get_shared_master_url()
-      logger.info(f"Discovered shared master for SEC ingestion: {api_url}")
-    except Exception as e:
-      # No GRAPH_API_URL fallback: it defaults to localhost, and SEC writes
-      # anywhere but the master are lost.
-      raise ServiceUnavailableError(
-        f"Cannot find shared master for SEC ingestion: {e}"
-      ) from e
-
-  api_key = env.GRAPH_API_KEY
-
-  client = GraphClient(base_url=api_url, api_key=api_key)
-  client._route_target = RouteTarget.SHARED_MASTER.value
-  client._purpose = "sec_ingestion"
-
-  return client
 
 
 async def boost_graph_memory(graph_id: str, target: str = "both") -> dict[str, Any]:

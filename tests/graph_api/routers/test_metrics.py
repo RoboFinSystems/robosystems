@@ -252,8 +252,8 @@ class TestMetricsRouter:
     from robosystems.graph_api.core.ladybug import get_ladybug_service
 
     mock_service = client.app.dependency_overrides[get_ladybug_service]()
-    mock_service.node_id = "shared-master-01"
-    mock_service.node_type = NodeType.SHARED_MASTER
+    mock_service.node_id = "shared-builder-01"
+    mock_service.node_type = NodeType.SHARED_BUILDER
     mock_service.get_uptime.return_value = 7200
 
     # Shared node specific metrics
@@ -304,7 +304,7 @@ class TestMetricsRouter:
 
       assert response.status_code == status.HTTP_200_OK
       data = response.json()
-      assert data["cluster"]["node_type"] == "shared_master"
+      assert data["cluster"]["node_type"] == "shared_builder"
       assert data["databases"]["total_size_mb"] == 5120.0
       assert len(data["databases"]["databases"]) == 3
 

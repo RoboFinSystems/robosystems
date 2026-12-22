@@ -1119,7 +1119,6 @@ class TestInstancesCommands:
         name="robosystems-ladybug-large-writers-staging-asg",
       ),
       "ladybug-xlarge": None,
-      "ladybug-shared": None,
       "shared-replicas": None,
     }
 
@@ -1336,7 +1335,6 @@ class TestInstancesCommands:
       "ladybug-standard": _make_asg(desired=2, min_size=1, max_size=4),
       "ladybug-large": None,
       "ladybug-xlarge": None,
-      "ladybug-shared": None,
       "shared-replicas": None,
     }
 
@@ -1358,13 +1356,9 @@ class TestInstancesCommands:
     assert "staging or prod" in result.output
 
   def test_list_groups_replicas_separately(self, runner):
-    """Shared replicas (node_type=shared_replica) appear under shared-replicas, not ladybug-shared."""
+    """Shared replicas (node_type=shared_replica) appear under shared-replicas, apart from the writers."""
     instances = [
-      # shared writer
-      {
-        **_make_instance("i-010", "ladybug-shared", database_count=1),
-        "node_type": "shared_master",
-      },
+      _make_instance("i-010", "ladybug-standard", database_count=1),
       # shared replica
       {
         **_make_instance("i-011", "ladybug-shared", database_count=1),
@@ -1372,15 +1366,9 @@ class TestInstancesCommands:
       },
     ]
     asgs = {
-      "ladybug-standard": None,
+      "ladybug-standard": _make_asg(desired=1, min_size=1, max_size=1),
       "ladybug-large": None,
       "ladybug-xlarge": None,
-      "ladybug-shared": _make_asg(
-        desired=1,
-        min_size=1,
-        max_size=1,
-        name="robosystems-ladybug-shared-writers-staging-asg",
-      ),
       "shared-replicas": _make_asg(
         desired=1,
         min_size=1,
@@ -1488,10 +1476,6 @@ class TestInstancesHelper:
       assert (
         helper._gha_var_name("ladybug-xlarge", "MAX")
         == "LBUG_XLARGE_MAX_INSTANCES_PROD"
-      )
-      assert (
-        helper._gha_var_name("ladybug-shared", "MIN")
-        == "LBUG_SHARED_MIN_INSTANCES_PROD"
       )
 
   def test_gha_var_name_shared_replicas(self):

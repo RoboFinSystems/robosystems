@@ -222,24 +222,16 @@ case $DOCKER_PROFILE in
       --base-path ${LBUG_DATABASE_PATH:-/app/data/lbug-dbs}
     ;;
   "ladybug-shared-writer")
-    # Determine if this is a master or replica based on LBUG_ROLE
-    if [[ "${LBUG_ROLE:-master}" == "replica" ]]; then
-      echo "Starting LadybugDB Shared Replica API..."
-      LBUG_NODE_TYPE="shared_replica"
-      READONLY_FLAG="--read-only"
-    else
-      echo "Starting LadybugDB Shared Master API..."
-      LBUG_NODE_TYPE="shared_master"
-      READONLY_FLAG=""
-    fi
+    # The shared replicas' profile; the name is what their startup script passes.
+    echo "Starting LadybugDB Shared Replica API..."
     export SECRETS_SCOPE="graph-api,valkey"
     # max-databases will be loaded from tier configuration based on CLUSTER_TIER
     exec uv run python -m robosystems.graph_api \
-      --node-type ${LBUG_NODE_TYPE} \
+      --node-type shared_replica \
       --repository-type shared \
       --port ${LBUG_PORT:-8002} \
       --base-path ${LBUG_DATABASE_PATH:-/app/data/lbug-dbs} \
-      ${READONLY_FLAG}
+      --read-only
     ;;
   "worker")
     echo "Starting Background Worker..."

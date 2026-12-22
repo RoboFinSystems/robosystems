@@ -194,7 +194,7 @@ Table names from environment variables:
 
 ```bash
 # Core Configuration
-LBUG_NODE_TYPE=writer|shared_master|shared_replica
+LBUG_NODE_TYPE=writer|shared_builder|shared_replica
 CLUSTER_TIER=ladybug-standard|ladybug-large|ladybug-xlarge|ladybug-shared
 LBUG_DATABASE_PATH=/data/lbug-dbs
 

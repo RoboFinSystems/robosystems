@@ -195,9 +195,11 @@ The staging and graph files are published by the build itself. Two snapshots are
 copies for the public:
 
 - `sec_lbug_r2_published` — a Cloudflare R2 copy for zero-egress subscriber
-  downloads (manual or weekly). Just before the cut it counts the graph on the
-  master and, once the backup succeeds, writes `sec.stats.json` beside the
-  archive, paired to it by compressed size
+  downloads (manual). It fetches the published graph file onto its own task's
+  disk, compresses it, counts the same file, and once the upload succeeds writes
+  `sec.stats.json` beside the archive, paired to it by compressed size. It waits
+  its turn behind a build (the `graph_build` tag), which replaces the file it
+  reads
 - `sec_lbug_hf_published` — copies the R2 snapshot to the public Hugging Face
   dataset (manual only) and rewrites the dataset card from `dataset_card.md`
   and those stats. A missing or mismatched stats file stops the run before the

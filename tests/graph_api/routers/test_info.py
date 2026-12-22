@@ -61,8 +61,8 @@ class TestInfoRouter:
   def test_get_cluster_info_shared_repository(self, client):
     """Test cluster info for shared repository node."""
     mock_info = ClusterInfoResponse(
-      node_id="shared-master-01",
-      node_type="shared_master",
+      node_id="shared-builder-01",
+      node_type="shared_builder",
       cluster_version="1.0.0",
       uptime_seconds=7200,
       max_databases=50,
@@ -80,7 +80,7 @@ class TestInfoRouter:
 
     assert response.status_code == status.HTTP_200_OK
     data = response.json()
-    assert data["node_type"] == "shared_master"
+    assert data["node_type"] == "shared_builder"
     assert "sec" in data["databases"]
 
   def test_get_cluster_info_read_only_node(self, client):

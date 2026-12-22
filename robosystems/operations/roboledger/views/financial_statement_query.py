@@ -164,8 +164,8 @@ async def query_financial_statement(
     limit=limit,
   )
 
-  # "read" is load-bearing on shared repos (SEC): the master's discovery path
-  # outlasts the MCP tool timeout, so route to the replicas. Tenants ignore it.
+  # "read" is load-bearing on shared repos (SEC): the replicas answer it, and
+  # the default, "write", is refused. Tenants ignore it.
   repository = await get_universal_repository(graph_id, operation_type="read")
   rows = await repository.execute_query(query, parameters)
   if not rows and statement_type == "income_statement":

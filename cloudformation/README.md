@@ -437,7 +437,7 @@ The graph database system uses a modular architecture with separate templates fo
 
 > `DesiredCapacity` is intentionally omitted from the ASG; it is managed by the application at runtime.
 
-**Instance Tiers**: `WriterTier` selects the tier and `InstanceType` / `DatabasesPerInstance` are passed in from **`.github/configs/graph.yml`**, which is the authoritative source for instance type, RAM, vCPUs, subgraph limits, memory budgets, and per-tier copy/backup/graph limits — and which differs between prod and staging. Read its per-tier `instance:` block rather than relying on a table here. The tiers are `ladybug-standard`, `ladybug-large`, `ladybug-xlarge`, and `ladybug-shared` (platform-managed public repositories such as SEC — deployed by the same template with `SharedRepositories` set).
+**Instance Tiers**: `WriterTier` selects the tier and `InstanceType` / `DatabasesPerInstance` are passed in from **`.github/configs/graph.yml`**, which is the authoritative source for instance type, RAM, vCPUs, subgraph limits, memory budgets, and per-tier copy/backup/graph limits — and which differs between prod and staging. Read its per-tier `instance:` block rather than relying on a table here. The tiers it deploys are `ladybug-standard`, `ladybug-large` and `ladybug-xlarge`; `ladybug-shared` in that file holds limits and memory budgets only, and its repositories are served by the replicas below.
 
 **Exports**:
 - `{StackName}-asg-name` - Auto Scaling Group name
@@ -446,9 +446,9 @@ The graph database system uses a modular architecture with separate templates fo
 ---
 
 #### `graph-ladybug-replicas.yaml`
-**Purpose**: Read-only LadybugDB replica fleet with Application Load Balancer for horizontal read scaling of the shared repositories. Serves `SharedRepositories` only — the shared master keeps everything else.
+**Purpose**: Read-only LadybugDB replica fleet with Application Load Balancer for horizontal read scaling of the shared repositories. Serves `SharedRepositories`, from the graph file a pipeline built and published to S3.
 
-**Dependencies**: VPC, S3, Valkey, Postgres, and the shared writer stack (`depends_on: ladybug-shared` in `graph.yml`)
+**Dependencies**: VPC, S3, Valkey, Postgres, and a published graph file for each repository (`sec_graph_build`)
 
 **Key Resources**:
 - `AWS::AutoScaling::AutoScalingGroup` + 3 `ScalingPolicy` (CPU, memory, optional response time)

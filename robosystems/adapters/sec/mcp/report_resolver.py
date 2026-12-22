@@ -147,8 +147,8 @@ async def resolve_sec_report(
   )
 
   try:
-    # "read" routes to the replicas; the default "write" path resolves the
-    # shared master and times out the MCP tool.
+    # "read" routes to the replicas; a shared repository refuses the default,
+    # "write".
     repository = await get_universal_repository(graph_id, operation_type="read")
     rows = await repository.execute_query(query, parameters)
   except Exception as e:

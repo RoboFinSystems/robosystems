@@ -310,7 +310,7 @@ def ensure_ladybug_memory_boosted(graph_id: str) -> int | None:
 
   # The DuckDB release and subgraph eviction below are safe only because
   # ladybug_memory_boost_mb is configured on the shared tier alone, whose
-  # master serves no API traffic during builds. A customer tier needs
+  # builds run on a server of their own that serves no API traffic. A customer tier needs
   # API-aware guards here before it gets a boost config.
   try:
     result = release_duckdb_memory(graph_id)

@@ -519,7 +519,6 @@ jobs:
       # Graph Tier Configuration
       lbug_large_enabled: ${{ vars.LBUG_LARGE_ENABLED_PROD }}
       lbug_xlarge_enabled: ${{ vars.LBUG_XLARGE_ENABLED_PROD }}
-      lbug_shared_enabled: ${{ vars.LBUG_SHARED_ENABLED_PROD }}
       # Graph Scaling Configuration
       lbug_standard_min_instances: ${{ vars.LBUG_STANDARD_MIN_INSTANCES_PROD }}
       lbug_standard_max_instances: ${{ vars.LBUG_STANDARD_MAX_INSTANCES_PROD }}
@@ -527,8 +526,6 @@ jobs:
       lbug_large_max_instances: ${{ vars.LBUG_LARGE_MAX_INSTANCES_PROD }}
       lbug_xlarge_min_instances: ${{ vars.LBUG_XLARGE_MIN_INSTANCES_PROD }}
       lbug_xlarge_max_instances: ${{ vars.LBUG_XLARGE_MAX_INSTANCES_PROD }}
-      lbug_shared_min_instances: ${{ vars.LBUG_SHARED_MIN_INSTANCES_PROD }}
-      lbug_shared_max_instances: ${{ vars.LBUG_SHARED_MAX_INSTANCES_PROD }}
       # Shared Replicas Configuration
       shared_replicas_enabled: ${{ vars.SHARED_REPLICAS_ENABLED_PROD }}
       shared_replicas_min_instances: ${{ vars.SHARED_REPLICAS_MIN_INSTANCES_PROD || '1' }}
@@ -810,7 +807,6 @@ jobs:
           API_DOMAIN: ${{ vars.API_DOMAIN_NAME_PROD || '' }}
           LBUG_LARGE_ENABLED: ${{ vars.LBUG_LARGE_ENABLED_PROD || 'false' }}
           LBUG_XLARGE_ENABLED: ${{ vars.LBUG_XLARGE_ENABLED_PROD || 'false' }}
-          LBUG_SHARED_ENABLED: ${{ vars.LBUG_SHARED_ENABLED_PROD || 'false' }}
         run: |
           cat >> $GITHUB_STEP_SUMMARY << EOF
           ## Production Deployment Successful
@@ -859,10 +855,6 @@ jobs:
 
           if [ "$LBUG_XLARGE_ENABLED" = "true" ]; then
             echo "| XLarge | Enabled |" >> $GITHUB_STEP_SUMMARY
-          fi
-
-          if [ "$LBUG_SHARED_ENABLED" = "true" ]; then
-            echo "| Shared | Enabled |" >> $GITHUB_STEP_SUMMARY
           fi
 
           cat >> $GITHUB_STEP_SUMMARY << EOF

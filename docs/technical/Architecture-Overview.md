@@ -229,8 +229,6 @@ dagster/
 │   └── shared_repositories/  # All shared repos:
 │       ├── publish.py         # S3 (replica boot) + R2 (subscriber download) publish
 │       ├── replicas.py        # Rolling replica-fleet refresh after a publish
-│       ├── master.py          # Wake / sleep the shared master around a run
-│       ├── master_parking.py  # The parking logic itself (boto3 + registry)
 │       └── huggingface.py     # Copy the R2 snapshot to the public dataset
 ├── jobs/                  # Platform jobs (billing, invoice billing, infrastructure,
 │                          # graph lifecycle, migration, backups, extensions,

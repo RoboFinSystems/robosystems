@@ -26,7 +26,7 @@ from .staging_build import (
   _destination,
   _free_gb,
   _s3_client,
-  fetch_staging_file,
+  fetch_published_file,
   publish_staging_file,
   refuse_outside_its_job,
   shares_the_staging_folder,
@@ -271,7 +271,7 @@ def sec_graph_built(
   source = _destination(graph_id, config.staging_trial)
   s3 = _s3_client()
   free_gb = {"start": _free_gb(staged_file)}
-  size = fetch_staging_file(s3, source["bucket"], source["s3_key"], staged_file)
+  size = fetch_published_file(s3, source["bucket"], source["s3_key"], staged_file)
   if size is None:
     raise Failure(
       description=f"No staging file at {source['s3_uri']}",

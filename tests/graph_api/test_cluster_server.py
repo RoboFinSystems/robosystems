@@ -187,7 +187,7 @@ class TestLadybugService:
     mock_db_manager.assert_called_once_with(self.base_path, 100, read_only=False)
 
   @patch("robosystems.graph_api.core.ladybug.service.LadybugDatabaseManager")
-  def test_initialization_shared_writer(self, mock_db_manager):
+  def test_initialization_shared_builder(self, mock_db_manager):
     """Test initialization of shared repository writer."""
     service = LadybugService(
       base_path=self.base_path,
@@ -221,7 +221,7 @@ class TestLadybugService:
       LadybugService(
         base_path=self.base_path,
         read_only=False,
-        node_type=NodeType.SHARED_MASTER,
+        node_type=NodeType.SHARED_BUILDER,
         repository_type=RepositoryType.ENTITY,
       )
 
@@ -445,7 +445,7 @@ class TestLadybugService:
     service = LadybugService(
       base_path=self.base_path,
       max_databases=50,
-      node_type=NodeType.SHARED_MASTER,
+      node_type=NodeType.SHARED_BUILDER,
       repository_type=RepositoryType.SHARED,
       read_only=False,
     )
@@ -455,8 +455,8 @@ class TestLadybugService:
 
     info = service.get_cluster_info()
 
-    assert "lbug-shared_master" in info.node_id
-    assert info.node_type == "shared_master"
+    assert "lbug-shared_builder" in info.node_id
+    assert info.node_type == "shared_builder"
     # Skip version check - it's just a reflection of the lbug library version
     assert hasattr(info, "cluster_version")  # Just ensure the field exists
     assert info.base_path == self.base_path

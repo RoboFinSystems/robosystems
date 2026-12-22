@@ -855,10 +855,9 @@ class TestCleanupStaleVolumes:
   def test_keeps_old_volume_that_detached_recently(self, monitor):
     """Age is measured from the last detach, not the creation date.
 
-    A nightly-parked shared master is unattached for most of every day; the
-    pre-fix sweep dropped its row the first time it slept through a sweep
-    after the volume turned 30 days old, and the next wake minted an empty
-    replacement volume.
+    A volume older than 30 days whose instance is only briefly gone still
+    holds its graphs; dropping its row would have the next instance start on
+    an empty replacement.
     """
     volume_table = _make_dynamo_table(
       items=[
