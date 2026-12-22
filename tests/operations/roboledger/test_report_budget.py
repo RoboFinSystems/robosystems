@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 from datetime import date
+from types import SimpleNamespace
 
 import psutil
 import pytest
@@ -237,6 +238,21 @@ def test_a_rehearsal_that_fails_is_an_error_not_a_refusal(tmp_path, monkeypatch)
   monkeypatch.setattr(report_budget, "_WORKER", broken)
   with pytest.raises(RuntimeError):
     rehearse(holon=to_holon(_model(4, 1)))
+
+
+def test_running_out_of_memory_while_answering_is_too_large(monkeypatch, capsys):
+  """The answer is written under the same guard as the work."""
+  import io
+
+  job = json.dumps({"holon": to_holon(_model(4, 1)), "address_space": 1 << 40})
+  monkeypatch.setattr("sys.stdin", SimpleNamespace(buffer=io.BytesIO(job.encode())))
+
+  def fail(_text):
+    raise MemoryError
+
+  monkeypatch.setattr("sys.stdout", SimpleNamespace(write=fail))
+  monkeypatch.setattr(report_work, "_cap_address_space", lambda room: None)
+  assert report_work.main() == report_work.OUT_OF_MEMORY
 
 
 def test_an_unreadable_file_is_refused_with_its_reason():
