@@ -522,9 +522,10 @@ _SERIES_COLUMNS = (
   "less_filing VARCHAR, from_start DATE, fiscal_year INTEGER, fiscal_period VARCHAR"
 )
 # A fiscal year is named for the calendar year it ends in, read from the day
-# it starts: a year of fifty-three weeks ends a few days into the next
-# calendar year and is still the year its quarters are in.
-_FISCAL_YEAR = "year(CAST({start} + INTERVAL 1 YEAR - INTERVAL 1 DAY AS DATE))"
+# it starts: a year of fifty-two or fifty-three weeks may end a few days into
+# the next calendar year and is still the year its quarters are in. So is one
+# that starts a few days into January, hence the two weeks.
+_FISCAL_YEAR = "year(CAST({start} + INTERVAL 1 YEAR - INTERVAL 14 DAY AS DATE))"
 _YEAR_LONG = "{end} - {start} BETWEEN 349 AND 379"
 
 _UNIT = "cik, style, statement, period_start, period_end"

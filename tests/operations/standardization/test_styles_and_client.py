@@ -176,6 +176,12 @@ class TestFilerStyle:
   def test_it_holds_every_row_of_default_as_the_same_kind(self):
     default, filer = load_style(), load_style("CorporateFiler")
     for statement, rows in default.rows.items():
+      if statement == "cashflow":
+        # The one row that differs: a filer's cash flow opens on its profit
+        # before minority interests, whatever it is tagged.
+        opening = {"rs-gaap:NetIncomeLoss": "rs-gaap:ProfitLoss"}
+        assert opening.keys() <= set(rows)
+        rows = [opening.get(row, row) for row in rows]
       assert set(rows) <= set(filer.rows[statement])
       for row in rows:
         assert filer.is_total(row, statement) == default.is_total(row, statement)

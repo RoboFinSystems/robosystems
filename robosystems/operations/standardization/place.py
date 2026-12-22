@@ -153,14 +153,33 @@ def place(
     found = named[name]
     return found[0] if found and found[1] else None
 
+  # row -> the lines that are on it by anchor, not by its own name, and add
+  # into a line of the report.
+  stands_in: dict[str, set[str]] = {}
+  for line in lines:
+    at = named[line.name]
+    if line.calc_parent in by_name and at and not at[1]:
+      stands_in.setdefault(at[0], set()).add(line.name)
+
   def carries(name: str) -> bool:
     """Whether a line with a row of its own takes its value there. Not where
     the report also states its parts and each has a row or is a total: then
-    the parts are placed, and the line is their subtotal."""
+    the parts are placed, and the line is their subtotal. Nor, on a cash flow
+    statement, where the line adds into nothing and another line on the same
+    row is in the filer's sums: profit or loss printed at the head of a
+    statement that starts from its continuing part."""
     row = own_row(name)
     if row is None or is_total(row):
       return False
     below = parts.get(name, [])
+    if (
+      below
+      and statement == "cashflow"
+      and by_name[name].calc_parent is None
+      and name not in fixed
+      and stands_in.get(row)
+    ):
+      return False
     return not below or not all(own_row(part) for part in below)
 
   def in_report(name: str) -> tuple[str | None, str | None]:
@@ -370,14 +389,6 @@ def place(
     if line.calc_parent in by_name and (found := named[line.name])
     for total in above.get(found[0], {})
   }
-
-  # row -> the lines that are on it by anchor, not by its own name, and add
-  # into a line of the report.
-  stands_in: dict[str, set[str]] = {}
-  for line in lines:
-    at = named[line.name]
-    if line.calc_parent in by_name and at and not at[1]:
-      stands_in.setdefault(at[0], set()).add(line.name)
 
   def foots(name: str) -> bool:
     """Whether a line of the report is the sum of the parts stated under it."""

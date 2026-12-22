@@ -444,9 +444,22 @@ def test_a_derived_fact_says_what_it_is_and_a_series_fact_its_fiscal_period(proj
 
 
 @needs_the_columns
-def test_a_year_that_ends_early_in_january_is_the_year_its_quarters_are_in(tmp_path):
-  # Fifty-three weeks from the last Sunday of 2023.
-  start, end = date(2023, 12, 31), date(2025, 1, 4)
+@pytest.mark.parametrize(
+  ("start", "end", "named"),
+  [
+    # Fifty-three weeks from the last Sunday of 2023.
+    (date(2023, 12, 31), date(2025, 1, 4), 2024),
+    # Fifty-two weeks from the first Saturday of January, and from a Tuesday.
+    (date(2025, 1, 4), date(2026, 1, 2), 2025),
+    (date(2024, 1, 2), date(2024, 12, 30), 2024),
+    # A year ending at the end of January is named for that January.
+    (date(2024, 1, 29), date(2025, 2, 2), 2025),
+    (date(2024, 7, 1), date(2025, 6, 30), 2025),
+  ],
+)
+def test_a_year_is_named_for_the_calendar_year_its_quarters_are_in(
+  tmp_path, start, end, named
+):
   value = {
     **_value(YEAR, end, REVENUE, 500.0, how="stated by the filer"),
     "period_start": start,
@@ -460,7 +473,7 @@ def test_a_year_that_ends_early_in_january_is_the_year_its_quarters_are_in(tmp_p
   year = facts[f"{SERIES}#{start}/{end}#{REVENUE}"]
   beside = facts[f"{SERIES}#{start}/{end}#{GROSS}"]
 
-  assert (year["fiscal_year"], year["fiscal_period"]) == (2024, "FY")
+  assert (year["fiscal_year"], year["fiscal_period"]) == (named, "FY")
   assert beside["check_status"] == "reclassified" and year["check_status"] == ""
 
 

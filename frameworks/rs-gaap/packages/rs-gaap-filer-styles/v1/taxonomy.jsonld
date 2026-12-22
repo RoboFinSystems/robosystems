@@ -28841,18 +28841,31 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-pres-cashflow-indirect-NetCashProvidedByUsedInOperatingActivities-NetIncomeLoss",
+      "@id": "_:filer-pres-cashflow-indirect-NetCashProvidedByUsedInOperatingActivities-ProfitLoss",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "associationType": "presentation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect",
       "order": 30110.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
+    },
+    {
+      "@id": "_:filer-anchor-cashflow-indirect-NetIncomeLoss",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:ProfitLoss"
+      },
+      "to": {
+        "@id": "rs-gaap:NetIncomeLoss"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-indirect"
     },
     {
       "@id": "_:filer-pres-cashflow-indirect-NetCashProvidedByUsedInOperatingActivities-DepreciationDepletionAndAmortization",
@@ -29951,12 +29964,12 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-calc-cashflow-indirect-NetCashProvidedByUsedInOperatingActivities-NetIncomeLoss",
+      "@id": "_:filer-calc-cashflow-indirect-NetCashProvidedByUsedInOperatingActivities-ProfitLoss",
       "from": {
         "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
       },
       "to": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-indirect",
@@ -32578,7 +32591,7 @@
       "@id": "_:filer-anchor-cashflow-indirect-IncomeLossFromContinuingOperations",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperations"
@@ -32591,7 +32604,7 @@
       "@id": "_:filer-anchor-cashflow-indirect-IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest"
@@ -39793,33 +39806,17 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-NetIncomeLoss",
+      "@id": "_:filer-anchor-cashflow-bank-NetIncomeLoss",
+      "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:NetIncomeLoss"
       },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank",
-      "order": 140.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-NetIncomeLoss",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:NetIncomeLoss"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-bank",
-      "weight": 1.0,
-      "order": 140.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-bank"
     },
     {
       "@id": "_:filer-pres-cashflow-bank-NetCashProvidedByUsedInOperatingActivities-IncreaseDecreaseInOtherOperatingAssets",
@@ -43451,7 +43448,7 @@
       "@id": "_:filer-anchor-cashflow-bank-IncomeLossFromContinuingOperations",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperations"
@@ -43464,7 +43461,7 @@
       "@id": "_:filer-anchor-cashflow-bank-IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest"
@@ -49364,33 +49361,17 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInOperatingActivities-NetIncomeLoss",
+      "@id": "_:filer-anchor-cashflow-insurer-NetIncomeLoss",
+      "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:NetIncomeLoss"
       },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer",
-      "order": 230.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-insurer-NetCashProvidedByUsedInOperatingActivities-NetIncomeLoss",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:NetIncomeLoss"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-insurer",
-      "weight": 1.0,
-      "order": 230.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-insurer"
     },
     {
       "@id": "_:filer-pres-cashflow-insurer-NetCashProvidedByUsedInFinancingActivities-ProceedsFromPaymentsForOtherFinancingActivities",
@@ -52156,7 +52137,7 @@
       "@id": "_:filer-anchor-cashflow-insurer-IncomeLossFromContinuingOperations",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperations"
@@ -52169,7 +52150,7 @@
       "@id": "_:filer-anchor-cashflow-insurer-IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest"
@@ -60231,33 +60212,17 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-NetIncomeLoss",
+      "@id": "_:filer-anchor-cashflow-reit-NetIncomeLoss",
+      "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:NetIncomeLoss"
       },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit",
-      "order": 810.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-cashflow-reit-NetCashProvidedByUsedInOperatingActivities-NetIncomeLoss",
-      "from": {
-        "@id": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
-      },
-      "to": {
-        "@id": "rs-gaap:NetIncomeLoss"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/CashFlow-reit",
-      "weight": 1.0,
-      "order": 810.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-breakdown",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/CashFlow-reit"
     },
     {
       "@id": "_:filer-pres-cashflow-reit-NetCashProvidedByUsedInFinancingActivities-ProceedsFromIssuanceOfSeniorLongTermDebt",
@@ -62035,7 +62000,7 @@
       "@id": "_:filer-anchor-cashflow-reit-IncomeLossFromContinuingOperations",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperations"
@@ -62048,7 +62013,7 @@
       "@id": "_:filer-anchor-cashflow-reit-IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
       "@type": "rs:Association",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest"
