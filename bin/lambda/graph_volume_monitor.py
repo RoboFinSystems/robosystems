@@ -57,7 +57,7 @@ MAX_VOLUME_SIZE_GB = int(os.environ.get("MAX_VOLUME_SIZE_GB", "16384"))  # EBS l
 # Product storage caps per tier in GB. Must match graph.yml's
 # instance_storage_limit_gb (this Lambda is standalone and cannot import the
 # app config; a repo test pins the two against each other). Tiers not listed
-# (ladybug-shared, replicas) have no product cap and grow to the EBS limit.
+# (replicas) have no product cap and grow to the EBS limit.
 TIER_STORAGE_LIMITS_GB = {
   "ladybug-standard": 20,
   "ladybug-large": 50,
@@ -466,7 +466,7 @@ def check_and_expand_volume(instance: dict, expand_immediately: bool = False) ->
                     logger.info("Filesystem growth completed successfully")
                     result["expansion_details"]["filesystem_status"] = "grown"
                     # Resize + grow done: clear the 'expanding' status the
-                    # expansion stamped, so it doesn't strand a still-awake master.
+                    # expansion stamped, so the row does not stay 'expanding'.
                     mark_volume_attached(volume_id)
                   else:
                     logger.warning(f"Filesystem growth status: {cmd_status['Status']}")

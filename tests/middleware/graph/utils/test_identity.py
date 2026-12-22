@@ -1,10 +1,9 @@
 """Graph identity utility tests."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 from robosystems.middleware.graph.utils.identity import (
   get_access_pattern,
-  get_graph_cluster_type,
   get_migration_status,
   log_cluster_operation,
 )
@@ -24,34 +23,6 @@ class TestGetAccessPattern:
     result = get_access_pattern()
     # Should fallback to API_AUTO
     assert result is not None
-
-
-class TestGetGraphClusterType:
-  """Tests for get_graph_cluster_type."""
-
-  @patch("robosystems.middleware.graph.utils.identity.get_graph_identity")
-  def test_shared_repo_returns_shared_writer(self, mock_identity):
-    identity = MagicMock()
-    identity.is_shared_repository = True
-    identity.is_user_graph = False
-    mock_identity.return_value = identity
-    assert get_graph_cluster_type("sec") == "shared_writer"
-
-  @patch("robosystems.middleware.graph.utils.identity.get_graph_identity")
-  def test_user_graph_returns_user_writer(self, mock_identity):
-    identity = MagicMock()
-    identity.is_shared_repository = False
-    identity.is_user_graph = True
-    mock_identity.return_value = identity
-    assert get_graph_cluster_type("kg123") == "user_writer"
-
-  @patch("robosystems.middleware.graph.utils.identity.get_graph_identity")
-  def test_other_returns_system(self, mock_identity):
-    identity = MagicMock()
-    identity.is_shared_repository = False
-    identity.is_user_graph = False
-    mock_identity.return_value = identity
-    assert get_graph_cluster_type("system_graph") == "system"
 
 
 class TestLogClusterOperation:

@@ -15,7 +15,6 @@ from .database import (
 )
 from .identity import (
   get_access_pattern,
-  get_graph_cluster_type,
   get_graph_identity,
   get_graph_routing,
   get_migration_status,
@@ -73,7 +72,6 @@ class MultiTenantUtils:
   get_graph_identity = staticmethod(get_graph_identity)
   get_graph_routing = staticmethod(get_graph_routing)
   validate_graph_access = staticmethod(validate_graph_access)
-  get_graph_cluster_type = staticmethod(get_graph_cluster_type)
   is_user_graph = staticmethod(is_user_graph)
   get_repository_type_from_graph_id = staticmethod(get_repository_type_from_graph_id)
   validate_repository_access = staticmethod(validate_repository_access)
@@ -99,7 +97,6 @@ __all__ = [
   "get_access_pattern",
   "get_database_name",
   "get_database_path_for_graph",
-  "get_graph_cluster_type",
   "get_graph_identity",
   "get_graph_routing",
   "get_max_databases_per_node",

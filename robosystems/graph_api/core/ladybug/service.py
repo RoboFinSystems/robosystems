@@ -293,15 +293,15 @@ class LadybugService:
     elif self.node_type == NodeType.SHARED_BUILDER:
       if self.read_only:
         raise ConfigurationError(
-          config_key="node_type", reason="Shared writer nodes cannot be read-only"
+          config_key="node_type", reason="Shared builder nodes cannot be read-only"
         )
       if self.repository_type != RepositoryType.SHARED:
-        raise ValueError("Shared writer nodes must use shared repository type")
+        raise ValueError("Shared builder nodes must use shared repository type")
       if (
         self.max_databases > 5
       ):  # SEC and other shared repos are typically single databases
         logger.warning(
-          f"Shared writer with {self.max_databases} max databases - consider reducing"
+          f"Shared builder with {self.max_databases} max databases - consider reducing"
         )
 
   @property

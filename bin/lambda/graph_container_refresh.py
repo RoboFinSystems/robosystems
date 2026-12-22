@@ -77,19 +77,11 @@ LEASE_ATTRIBUTE = "active_leases"
 STALE_WINDOW_SECONDS = 21600
 
 # EC2 filters per node-type group. `writer` covers every writer tier (the tier is
-# in `WriterTier`, e.g. `ladybug-shared`). There is no replica group, on purpose
-# (see the module docstring).
+# in `WriterTier`). There is no replica group, on purpose (see the module
+# docstring).
 NODE_TYPE_FILTERS: dict[str, list[dict[str, Any]]] = {
   "writer": [{"Name": "tag:LadybugRole", "Values": ["writer"]}],
-  "shared": [
-    {"Name": "tag:LadybugRole", "Values": ["writer"]},
-    {"Name": "tag:WriterTier", "Values": ["ladybug-shared"]},
-  ],
 }
-
-# Walked last within its group: the tier most likely to be mid-materialization,
-# and the one whose data every shared repository reads.
-LAST_WRITER_TIER = "ladybug-shared"
 
 PENDING_STATUSES = {"Pending", "InProgress", "Delayed", "Cancelling"}
 
@@ -131,20 +123,17 @@ def _filters_for(
 def _resolve_queue(
   groups: list[str], environment: str, instance_ids: list[str] | None = None
 ) -> list[str]:
-  """Instance ids in walk order: group by group, the shared writer tier last."""
+  """Instance ids in walk order: group by group, by instance id within one."""
   queue: list[str] = []
   for group in groups:
-    found: list[tuple[bool, str]] = []
+    found: list[str] = []
     paginator = ec2.get_paginator("describe_instances")
     filters = _filters_for(group, environment, instance_ids)
     for page in paginator.paginate(Filters=filters):
       for reservation in page.get("Reservations", []):
         for instance in reservation.get("Instances", []):
-          tags = {t["Key"]: t["Value"] for t in instance.get("Tags", [])}
-          found.append(
-            (tags.get("WriterTier") == LAST_WRITER_TIER, instance["InstanceId"])
-          )
-    queue.extend(iid for _, iid in sorted(found) if iid not in queue)
+          found.append(instance["InstanceId"])
+    queue.extend(iid for iid in sorted(found) if iid not in queue)
   return queue
 
 
