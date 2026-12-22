@@ -4097,7 +4097,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.34.2,<3.0" },
     { name = "retrying", specifier = ">=1.4.0,<2.0" },
     { name = "rich", marker = "extra == 'dev'", specifier = ">=15.0.0,<16.0" },
-    { name = "robosystems-client", marker = "extra == 'dev'", specifier = ">=2.51,<3" },
+    { name = "robosystems-client", marker = "extra == 'dev'", specifier = ">=2.53,<3" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.12.0,<1.0" },
     { name = "sqlalchemy", specifier = ">=2.0.0,<2.1" },
     { name = "sse-starlette", specifier = ">=3.3.0,<4.0" },
@@ -4125,7 +4125,7 @@ lambda = [
 
 [[package]]
 name = "robosystems-client"
-version = "2.51.1"
+version = "2.53.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "attrs" },
@@ -4133,9 +4133,9 @@ dependencies = [
     { name = "pydantic" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/73/01/e2e807466ea35dae0545e75159b3948ca8dbf5d8a6c2c26fe351a3127dd0/robosystems_client-2.51.1.tar.gz", hash = "sha256:ce8e6ea965132b5746e384e0674e4ba94071580bcbd155b5f37c41dc7123cb34", size = 858558, upload-time = "2026-12-11T19:25:11.857Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/90/ab/727a22033aecc8b3d947166fa897257d5f5b9167dd254a7a84e1a535fde0/robosystems_client-2.53.0.tar.gz", hash = "sha256:e3af8110e1db5537c9535388356252793ab649688b948229cfd889f8ef2ed974", size = 862512, upload-time = "2026-12-22T02:35:01.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/3d/32350e4f97f15d48307f8d1ca5193b701da1a41b00e4719eb70da5daa655/robosystems_client-2.51.1-py3-none-any.whl", hash = "sha256:ca90e8eaa050c8c198e0762bf54c109320c80755ecba0d7af9f05bc7da60e60d", size = 1858991, upload-time = "2026-12-11T19:25:10.065Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/e3/e25871790f7e7bed0a15dbafaf827cbb7031c76e33b02566061125290031/robosystems_client-2.53.0-py3-none-any.whl", hash = "sha256:8274a060bf6c0485e0c88d525df5179567f595857f79a6ee4137b35cefbb7669", size = 1865901, upload-time = "2026-12-22T02:34:58.44Z" },
 ]
 
 [[package]]
