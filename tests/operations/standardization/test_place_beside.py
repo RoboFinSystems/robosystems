@@ -1,12 +1,18 @@
 """A line of the filer's own under a total with two totals beneath it and
 nothing to say which: it goes where the named lines beside it are."""
 
+import json
+
 import pytest
 
 from robosystems.operations.standardization import ReportLine
 from robosystems.operations.standardization.place import OTHER, PINNED, UNPLACED, place
 from robosystems.operations.standardization.rollup import rollup
-from robosystems.operations.standardization.styles import read_style
+from robosystems.operations.standardization.styles import load_style, read_style
+from robosystems.taxonomy.scripts.generate_filer_styles import (
+  OUT,
+  open_on_profit_loss,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -78,7 +84,7 @@ def test_income_from_continuing_operations_starts_the_operating_section(style):
   ]
   placed = place(lines, style)
   found = placed["us-gaap:IncomeLossFromContinuingOperations"]
-  assert (found.how, found.row) == (PINNED, "rs-gaap:NetIncomeLoss")
+  assert (found.how, found.row) == (PINNED, "rs-gaap:ProfitLoss")
   assert all(check.ok for check in rollup(lines, placed, style).checks)
 
 
@@ -122,10 +128,95 @@ def test_net_income_above_a_start_from_continuing_operations_is_set_outside(styl
   assert all(check.ok for check in rollup(lines, placed, style).checks)
 
 
+@pytest.mark.parametrize("heading", ["ProfitLoss", "NetIncomeLoss"])
+@pytest.mark.parametrize("starts_under", [OPERATING, None])
+def test_profit_split_at_the_head_of_a_cash_flow_is_counted_once(
+  style, heading, starts_under
+):
+  # Profit, its two parts, and operating cash from the continuing part: the
+  # filer's tree links that part to operating cash or only to the profit.
+  profit, continuing = (
+    f"us-gaap:{heading}",
+    "us-gaap:IncomeLossFromContinuingOperations",
+  )
+  lines = [
+    line(profit, 40.0, None, "cashflow"),
+    line(continuing, 50.0, starts_under or profit, "cashflow"),
+    line(
+      "us-gaap:IncomeLossFromDiscontinuedOperationsNetOfTax", -10.0, profit, "cashflow"
+    ),
+    line("us-gaap:ShareBasedCompensation", 8.0, OPERATING, "cashflow"),
+    line(OPERATING, 58.0, None, "cashflow"),
+  ]
+  placed = place(lines, style)
+  assert placed[continuing].row == "rs-gaap:ProfitLoss"
+  assert placed[profit].row is None
+
+
 def test_net_income_that_starts_the_statement_itself_is_kept(style):
   lines = [
     line("us-gaap:NetIncomeLoss", 50.0, OPERATING, "cashflow"),
     line("us-gaap:ShareBasedCompensation", 8.0, OPERATING, "cashflow"),
     line(OPERATING, 58.0, None, "cashflow"),
   ]
-  assert place(lines, style)["us-gaap:NetIncomeLoss"].row == "rs-gaap:NetIncomeLoss"
+  assert place(lines, style)["us-gaap:NetIncomeLoss"].row == "rs-gaap:ProfitLoss"
+
+
+@pytest.mark.parametrize(
+  "name", ["CorporateFiler", "BankFiler", "InsurerFiler", "ReitFiler"]
+)
+@pytest.mark.parametrize(
+  "tag",
+  [
+    "NetIncomeLoss",
+    "ProfitLoss",
+    "IncomeLossFromContinuingOperations",
+    "IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+  ],
+)
+def test_a_cash_flow_opens_on_one_row_whatever_the_filer_tags(name, tag):
+  filer = load_style(name)
+  assert filer.row_for(f"us-gaap:{tag}", "cashflow")[0] == "rs-gaap:ProfitLoss"
+  assert "rs-gaap:NetIncomeLoss" not in filer.rows["cashflow"]
+  # The income statement keeps net income to shareholders as its own row.
+  assert "rs-gaap:NetIncomeLoss" in filer.rows["income"]
+
+
+def test_the_shipped_styles_are_what_the_generator_leaves():
+  nodes = json.loads(OUT.read_text())["@graph"]
+  assert open_on_profit_loss(nodes) == nodes
+
+
+def test_two_opening_rows_become_one():
+  role = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/"
+  flow, net, profit = "rs-gaap:Cash", "rs-gaap:NetIncomeLoss", "rs-gaap:ProfitLoss"
+
+  def arc(up, down, kind="presentation", network="CashFlow-x"):
+    return {
+      "@id": f"_:{kind}-{network.lower()}-{up[8:]}-{down[8:]}",
+      "from": {"@id": up},
+      "to": {"@id": down},
+      "associationType": kind,
+      "role": role + ("calc/" if kind == "calculation" else "") + network,
+    }
+
+  nodes = [
+    arc(flow, net),
+    arc(flow, net, "calculation"),
+    arc(flow, profit),
+    arc(flow, profit, "calculation"),
+    arc(net, "rs-gaap:Other", "definition"),
+    arc(flow, net, network="IS-x"),
+  ]
+  found = [
+    (n["from"]["@id"], n["to"]["@id"], n["associationType"])
+    for n in open_on_profit_loss(nodes)
+  ]
+  assert found == [
+    (profit, net, "definition"),
+    (flow, profit, "presentation"),
+    (flow, profit, "calculation"),
+    (profit, "rs-gaap:Other", "definition"),
+    # Another statement's net income is left as it is.
+    (flow, net, "presentation"),
+  ]

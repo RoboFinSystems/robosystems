@@ -5,7 +5,8 @@ accepted fixes applied, and written as three tables:
 
 - ``filings``: one row a filing: its form and the fiscal period it names, its
   shape, the style it was read into (none where its shape has no style yet),
-  the statements read, and any statement whose fixes were set aside
+  the statements read, any statement whose fixes were set aside, and any held
+  back (below)
 - ``values``: one row for each row or total of the style that has a standing in
   a statement (and whether it is a balance at the period's end, as the cash a
   cash flow statement ends on is, or a flow over the period), in the
@@ -24,6 +25,14 @@ and for the year to date, and each is read and written (``months`` tells them
 apart); its cash flow statement is stated for the year to date only. The
 quarters a filer never states are ``derive_quarters``'s to work out, from
 these tables.
+
+A quarterly report may state its cash flow for the trailing twelve months too.
+That is no fiscal period, and a year-long span would pass for the filer's year,
+so it is not read where the statement is also stated for a shorter span.
+
+An income statement of a style still in draft (banks, insurers) that comes to a
+handful of rows has lost its lines to its bottom line. It is held back:
+``filings`` names it, ``sources`` keeps its lines, and it has no ``values``.
 
 The tables have fixed columns and types (``TABLES``), whatever a run
 contains, and read in DuckDB as they are::
@@ -63,8 +72,15 @@ from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
 from robosystems.taxonomy.scripts.generate_filer_styles import Corpus
 
 STATEMENTS = ("income", "balance", "cashflow")
-SCHEMA_VERSION = 4
-
+SCHEMA_VERSION = 5
+# The styles whose income statement can lose its lines to its bottom line, and
+# the most rows one that did has: net income, the parts of it attributed to
+# each class of holder, comprehensive income.
+_DRAFT_STYLES = frozenset({"BankFiler", "InsurerFiler"})
+_BOTTOM_LINE_ROWS = 4
+# Days in a span as long as a year. A quarterly report's year to date is
+# shorter, unless the filer began before its year did.
+_YEAR_LONG = 350
 
 _TEXT, _NUMBER, _TEXTS = pa.string(), pa.float64(), pa.list_(pa.string())
 # The period a statement is read for. A balance sheet has an end only; a
@@ -95,6 +111,7 @@ TABLES: dict[str, pa.Schema] = {
       ("style", _TEXT),
       ("statements", _TEXTS),
       ("fixes_set_aside", _TEXTS),
+      ("held_back", _TEXTS),
     ]
   ),
   "values": pa.schema(
@@ -158,6 +175,30 @@ def _unit(
     unit_of[fact] for line in lines for fact in line.facts if fact in unit_of
   )
   return found.most_common(1)[0][0] if found else (None, None)
+
+
+def fiscal_spans(
+  form: str | None, end: date, starts: Sequence[date]
+) -> tuple[date, ...]:
+  """The spans of a statement that are fiscal periods: all of them, less a
+  quarterly report's year-long ones where it states a shorter one."""
+  if not (form or "").startswith("10-Q"):
+    return tuple(starts)
+  shorter = tuple(start for start in starts if (end - start).days + 1 < _YEAR_LONG)
+  return shorter or tuple(starts)
+
+
+def only_a_bottom_line(style: str, statement: str, values: Sequence[dict]) -> bool:
+  """Whether an income statement came to its bottom line and nothing above it,
+  in any of the spans it was read for."""
+  if statement != "income" or style not in _DRAFT_STYLES:
+    return False
+  rows = Counter(
+    value["period_start"]
+    for value in values
+    if value["reading"] == "standardized" and value["value"] is not None
+  )
+  return any(count <= _BOTTOM_LINE_ROWS for count in rows.values())
 
 
 def write(folder: Path, name: str, rows: list[dict]) -> Path:
@@ -238,7 +279,16 @@ def compile_reports(
   counts: Counter[str] = Counter()
   for rep, model, end in corpus.models():
     lines = face_lines(model, end)
-    spans = face_spans(model, end)
+    form = fiscal.get(rep, (None, None, None))[0]
+    spans: dict[str, tuple[date, ...]] = {}
+    for statement, stated_for in face_spans(model, end).items():
+      spans[statement] = fiscal_spans(form, end, stated_for)
+      if spans[statement][0] != stated_for[0]:
+        # The reader takes the trailing year first; the statement is read
+        # again for the filer's own period.
+        again = face_lines(model, end, spans[statement][0], statements=(statement,))
+        lines = [line for line in lines if line.statement != statement] + again
+        counts["statements read for the fiscal period, not the trailing year"] += 1
     # fact -> its unit, for a corpus staged with them
     unit_of = {
       fact.id: (fact.unit_id, fact.unit)
@@ -250,6 +300,7 @@ def compile_reports(
     filing, report_date, ticker, cik = about[rep]
     read = [s for s in STATEMENTS if any(line.statement == s for line in lines)]
     set_aside: list[str] = []
+    held_back: list[str] = []
     counts[f"{shape}: {'read into ' + name if name else 'no style yet'}"] += 1
     style = styles[name] if name else None
     for statement in read:
@@ -281,6 +332,7 @@ def compile_reports(
         )
         readings.append((start, other, Fixes(tuple(moves), tuple(changes))))
         counts["statements read for a second span"] += 1
+      stated_values: list[dict] = []
       for start, read_for, with_fixes in readings:
         period = {
           "period_start": start,
@@ -289,7 +341,7 @@ def compile_reports(
         }
         found, read_lines = standardized(read_for, style, with_fixes)
         unit_id, unit = _unit(read_for, unit_of)
-        values.extend(
+        stated_values.extend(
           {
             "filing": filing,
             **period,
@@ -314,13 +366,18 @@ def compile_reports(
           }
           for source in read_lines
         )
+      if only_a_bottom_line(style.name, statement, stated_values):
+        held_back.append(statement)
+        counts[f"{style.name}: {statement} statements held back"] += 1
+      else:
+        values.extend(stated_values)
     filings.append(
       {
         "schema_version": SCHEMA_VERSION,
         "filing": filing,
         "cik": None if cik is None else str(cik),
         "ticker": ticker,
-        "form": fiscal.get(rep, (None, None, None))[0],
+        "form": form,
         "fiscal_year": fiscal.get(rep, (None, None, None))[1],
         "fiscal_period": fiscal.get(rep, (None, None, None))[2],
         "report_id": in_graph.get(rep, (None, None))[0],
@@ -332,6 +389,7 @@ def compile_reports(
         "style": name,
         "statements": read,
         "fixes_set_aside": set_aside,
+        "held_back": held_back,
       }
     )
   return {"filings": filings, "values": values, "sources": sources}, counts

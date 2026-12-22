@@ -14,6 +14,9 @@ from the Styles a ledger renders (the package is in no manifest). Two kinds:
   smaller one being a plain row. Derived on every other filer, so the rest can
   test it.
 
+A cash flow statement opens on ``ProfitLoss`` in every style
+(``open_on_profit_loss``).
+
 Every total gets a row for what its named rows do not take: a standard "other"
 line where filers report one, and otherwise a concept this package declares,
 named ``<Total>NotSeparatelyReported``. A row whose standard name rs-gaap does
@@ -766,17 +769,7 @@ class Package:
         known = "us-gaap:" + name in self.corpus.meta or rs(name) in self.library
         if not known or rs(name) in rows:
           continue
-        self.nodes.append(
-          {
-            "@id": f"_:filer-anchor-{role.removeprefix(_PKG).lower()}-{name}",
-            "@type": "rs:Association",
-            "from": {"@id": rs(row)},
-            "to": {"@id": self.use(name)},
-            "associationType": "definition",
-            "arcrole": _BREAKDOWN,
-            "role": role,
-          }
-        )
+        self.nodes.append(_anchor(role, row, self.use(name)))
 
   def style(self, name: str, code: str, networks: dict[str, str]) -> None:
     uri = f"{_ROLES}styles/{name}Filer"
@@ -797,6 +790,63 @@ class Package:
         "internalId": uri,
       }
     )
+
+
+def open_on_profit_loss(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
+  """Every cash flow network with its opening line on one row, ``ProfitLoss``.
+
+  A cash flow statement starts from income before minority interests are taken
+  out, whatever the filer tags it: net income, profit or loss, income from
+  continuing operations. ``NetIncomeLoss`` is the income statement's row, net
+  income to shareholders, and a filer with minority interests states a
+  different figure there. Run on nodes already so, it changes nothing."""
+  net, opening = "rs-gaap:NetIncomeLoss", "rs-gaap:ProfitLoss"
+  prefix = _PKG + STATEMENTS["cashflow"][0]
+
+  def network(node: dict[str, Any]) -> str | None:
+    role = str(node.get("role") or "").replace(f"{_PKG}calc/", _PKG)
+    return role if role.startswith(prefix) else None
+
+  held = {
+    (role, end)
+    for node in nodes
+    if (role := network(node)) and node["associationType"] == "presentation"
+    for end in (node["from"]["@id"], node["to"]["@id"])
+  }
+  out: list[dict[str, Any]] = []
+  for node in nodes:
+    role = network(node)
+    if role is None or (role, net) not in held:
+      out.append(node)
+      continue
+    up, down = node["from"]["@id"], node["to"]["@id"]
+    if down == net:
+      if (role, opening) not in held:
+        tag, new = _arc_tag(role, up, net), _arc_tag(role, up, opening)
+        out.append(
+          node | {"@id": node["@id"].replace(tag, new), "to": {"@id": opening}}
+        )
+      if node["associationType"] == "presentation":
+        out.append(_anchor(role, opening, net))
+    elif up == net:
+      # Names anchored to the row: the row's own name needs no anchor.
+      if down != opening:
+        out.append(node | {"from": {"@id": opening}})
+    else:
+      out.append(node)
+  return out
+
+
+def _anchor(role: str, row: str, name: str) -> dict[str, Any]:
+  return {
+    "@id": f"_:filer-anchor-{role.removeprefix(_PKG).lower()}-{local(name)}",
+    "@type": "rs:Association",
+    "from": {"@id": rs(row)},
+    "to": {"@id": rs(name)},
+    "associationType": "definition",
+    "arcrole": _BREAKDOWN,
+    "role": role,
+  }
 
 
 def corporate(package: Package, reports: list[list[ReportLine]]) -> None:
@@ -993,6 +1043,7 @@ def main() -> None:
   corporate(package, by_shape["corporate"])
   for shape, name, code in SECTORS:
     sector(package, name, code, by_shape[shape])
+  package.nodes = open_on_profit_loss(package.nodes)
   styles = json.loads(
     (PACKAGES / "rs-gaap-reporting-styles/v1/taxonomy.jsonld").read_text()
   )
