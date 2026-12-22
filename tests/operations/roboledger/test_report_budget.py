@@ -40,6 +40,11 @@ LIMITS = {
 }
 
 
+@pytest.fixture(autouse=True)
+def rehearse_reports_in_process():
+  """These tests start the real process."""
+
+
 def _concept(qname: str, *, abstract: bool = False) -> Concept:
   return Concept(
     qname=qname,
@@ -134,20 +139,25 @@ def test_a_tavi_model_is_built_into_the_holon_to_load():
   assert len(report_import._read(rehearsal.holon_text).facts) == 40
 
 
-def test_a_tavi_model_past_the_memory_budget_is_refused():
-  tavi = to_tavi(_model(MAX_REPORT_FACTS, 150))
+def test_a_tavi_model_past_the_memory_budget_is_refused(monkeypatch):
+  monkeypatch.setattr(report_budget, "MAX_REHEARSAL_BYTES", 150 * 1024 * 1024)
+  tavi = to_tavi(_model(MAX_REPORT_FACTS, 60))
   before = psutil.Process().memory_info().rss
   problem = _refusal(tavi=tavi, limits=LIMITS, check={})
   assert problem["code"] == "too_large"
+  assert "memory" in problem["message"]
   assert psutil.Process().memory_info().rss - before < 100 * 1024 * 1024
 
 
-def test_a_holon_past_the_memory_budget_is_refused():
-  holon = _crossed_holon(5000, 5000)
+def test_a_holon_past_the_memory_budget_is_refused(monkeypatch):
+  # A lower ceiling, so a smaller file shows the same refusal.
+  monkeypatch.setattr(report_budget, "MAX_REHEARSAL_BYTES", 100 * 1024 * 1024)
+  holon = _crossed_holon(2000, 2000)
   assert len(holon) < report_work.MAX_HOLON_BYTES
   before = psutil.Process().memory_info().rss
   problem = _refusal(holon=holon, check={})
   assert problem["code"] == "too_large"
+  assert "memory" in problem["message"]
   assert psutil.Process().memory_info().rss - before < 100 * 1024 * 1024
 
 

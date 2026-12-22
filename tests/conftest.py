@@ -72,6 +72,28 @@ def no_retry_backoff(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def rehearse_reports_in_process(monkeypatch):
+  """Run a received report's rehearsal in the test process.
+
+  The import rehearses each report in a process of its own, which costs most
+  of a second a report on a CI runner. The rehearsal itself is the same
+  function either way; ``test_report_budget.py`` overrides this fixture and
+  starts the real process, limits and all.
+  """
+  import json
+
+  from robosystems.operations.roboledger import report_budget, report_work
+
+  def run(job: bytes):
+    try:
+      return report_work.rehearse(json.loads(job))
+    except report_work.ReportImportRefusedError as exc:
+      return {"refused": exc.problems}
+
+  monkeypatch.setattr(report_budget, "_run", run)
+
+
+@pytest.fixture(autouse=True)
 def mock_email_delivery():
   """Mock email delivery globally so registration/email-change tests send nothing.
 
