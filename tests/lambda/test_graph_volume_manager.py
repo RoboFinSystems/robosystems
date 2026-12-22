@@ -208,7 +208,7 @@ def test_attach_preserves_existing_databases(gvm):
   """The registry's `databases` field must NOT be wiped when caller passes [].
 
   allocation_manager.py maintains this list when graphs are created/dropped.
-  Userdata for non-shared writers always passes []; the old code overwrote the
+  Userdata for writers always passes []; the old code overwrote the
   registry, breaking volume↔graph linkage on every replacement. The 2026-05-08
   incident orphaned kg19dcbe757481af06fc9b through this exact path.
   """
@@ -390,76 +390,11 @@ def test_detach_creates_snapshot_for_writer_with_data(gvm):
   assert "kgcustomer1234567" in tags["Databases"]
 
 
-def test_detach_creates_snapshot_for_shared_master(gvm):
-  """Shared master holds SEC data — must be snapshotted."""
-  instance_id = _create_test_instance()
-  volume_id = _create_test_volume(size=300)
-  _attach(volume_id, instance_id)
-  _seed_registry(
-    "test-volume-registry",
-    volume_id,
-    ["sec"],
-    status="attached",
-    node_type="shared_master",
-    tier="ladybug-shared",
-    instance_id=instance_id,
-  )
-
-  with _moto_safe_detach_volume(gvm):
-    gvm.detach_volume({"volume_id": volume_id})
-
-  snaps = _describe_pre_detach_snapshots(volume_id)
-  assert len(snaps) == 1
-  tags = {t["Key"]: t["Value"] for t in snaps[0]["Tags"]}
-  assert tags["NodeType"] == "shared_master"
-  assert "sec" in tags["Databases"]
-
-
-def test_detach_shared_master_rolls_to_single_snapshot(gvm):
-  """Shared master keeps only the newest pre-detach snapshot across park cycles.
-
-  Each detach creates a fresh snapshot then prunes the prior one, so the master
-  never accumulates a snapshot per nightly park — at most one exists at a time.
-  """
-  instance_id = _create_test_instance()
-  volume_id = _create_test_volume(size=300)
-
-  def _attach_and_seed():
-    _attach(volume_id, instance_id)
-    _seed_registry(
-      "test-volume-registry",
-      volume_id,
-      ["sec"],
-      status="attached",
-      node_type="shared_master",
-      tier="ladybug-shared",
-      instance_id=instance_id,
-    )
-
-  # First park cycle → one snapshot.
-  _attach_and_seed()
-  with _moto_safe_detach_volume(gvm):
-    gvm.detach_volume({"volume_id": volume_id})
-  first = _describe_pre_detach_snapshots(volume_id)
-  assert len(first) == 1
-  first_id = first[0]["SnapshotId"]
-
-  # Second park cycle → new snapshot created, the prior one pruned.
-  _attach_and_seed()
-  with _moto_safe_detach_volume(gvm):
-    gvm.detach_volume({"volume_id": volume_id})
-
-  snaps = _describe_pre_detach_snapshots(volume_id)
-  assert len(snaps) == 1, "shared master must retain only the newest snapshot"
-  assert snaps[0]["SnapshotId"] != first_id, "prior snapshot should be pruned"
-
-
 def test_detach_writer_keeps_snapshot_history(gvm):
   """Writers are NOT rolled — each detach retains its own snapshot.
 
   Dedicated writers hold unique customer data with no guaranteed S3 backup and
-  detach only on instance replacement, so the rolling-single prune must not
-  touch them.
+  detach only on instance replacement, so no earlier snapshot is pruned.
   """
   instance_id = _create_test_instance()
   volume_id = _create_test_volume()
@@ -805,85 +740,12 @@ def test_ordered_candidates_preserves_preference_order(gvm):
 
 
 # ---------------------------------------------------------------------------
-# Shared-master claim discipline + claim-leak fixes
+# Claim-leak fixes
 #
-# The atomic-claim fix originally covered only the writer scan path. The
-# shared-master SEC branch attached without claiming (two concurrent master
-# launches both saw `available` and one burned the VolumeInUse retry loop),
-# one attach failure path returned a 500 dict instead of raising (so the
+# One attach failure path returned a 500 dict instead of raising (so the
 # caller's except-based release never fired and the volume stayed `claiming`),
 # and the manual sync_registry action force-flipped in-flight rows.
 # ---------------------------------------------------------------------------
-
-
-def _seed_sec_volume(volume_id: str, status: str = "available") -> None:
-  _seed_registry(
-    "test-volume-registry",
-    volume_id,
-    ["sec"],
-    status=status,
-    node_type="shared_master",
-    tier="ladybug-shared",
-  )
-
-
-def test_shared_master_claims_sec_volume_before_attach(gvm):
-  instance_id = _create_test_instance()
-  volume_id = _create_test_volume()
-  _seed_sec_volume(volume_id)
-
-  result = gvm.handle_instance_launch(
-    {"instance_id": instance_id, "node_type": "shared_master", "tier": "ladybug-shared"}
-  )
-
-  assert result["statusCode"] == 200
-  assert result["volume_id"] == volume_id
-  item = _registry_item(volume_id)
-  assert item["status"] == "attached"
-  assert item["instance_id"] == instance_id
-
-
-def test_shared_master_lost_claim_does_not_attach_the_contested_volume(gvm):
-  """A concurrent master already claimed the SEC volume: the loser must not
-  attach it (the pre-fix behavior burned the VolumeInUse retry loop and
-  failed the boot)."""
-  instance_id = _create_test_instance()
-  volume_id = _create_test_volume()
-  _seed_sec_volume(volume_id)
-  # A concurrent launch wins the claim first.
-  assert gvm.claim_volume(volume_id, "i-concurrent-master") is True
-
-  result = gvm.handle_instance_launch(
-    {"instance_id": instance_id, "node_type": "shared_master", "tier": "ladybug-shared"}
-  )
-
-  # The loser fell through to minting a fresh volume; the contested volume
-  # still belongs to the concurrent winner.
-  assert result["statusCode"] == 200
-  assert result["volume_id"] != volume_id
-  assert _registry_item(volume_id)["instance_id"] == "i-concurrent-master"
-
-
-def test_shared_master_attach_failure_releases_the_claim(gvm):
-  instance_id = _create_test_instance()
-  volume_id = _create_test_volume()
-  _seed_sec_volume(volume_id)
-
-  with patch.object(
-    gvm, "attach_and_register_volume", side_effect=RuntimeError("attach exploded")
-  ):
-    with pytest.raises(RuntimeError):
-      gvm.handle_instance_launch(
-        {
-          "instance_id": instance_id,
-          "node_type": "shared_master",
-          "tier": "ladybug-shared",
-        }
-      )
-
-  item = _registry_item(volume_id)
-  assert item["status"] == "available"
-  assert "claimed_at" not in item
 
 
 def test_instance_waiter_failure_raises_and_releases_the_claim(gvm):
@@ -981,8 +843,37 @@ def test_sync_registry_still_corrects_genuine_mismatches(gvm):
 # ---------------------------------------------------------------------------
 # Volume performance spec: created to spec, and existing volumes raised to the
 # tier floor on every attach (a volume outlives many instances, so a creation-
-# time setting alone would never reach the long-lived shared master volume).
+# time setting alone would never reach a long-lived volume).
+#
+# No tier in service has a floor above the gp3 baseline or an idle spec, so
+# these run against a tier declared here.
 # ---------------------------------------------------------------------------
+
+FAST_TIER = "test-fast"
+
+
+@pytest.fixture
+def fast_tier(gvm, monkeypatch):
+  spec = {
+    "size": 200,
+    "iops": 12000,
+    "throughput": 500,
+    "idle_iops": 3000,
+    "idle_throughput": 125,
+  }
+  monkeypatch.setitem(gvm.TIER_VOLUME_SPEC, FAST_TIER, spec)
+  return spec
+
+
+def _seed_fast_volume(volume_id: str, status: str = "available") -> None:
+  _seed_registry(
+    "test-volume-registry",
+    volume_id,
+    ["kg_fast"],
+    status=status,
+    node_type="writer",
+    tier=FAST_TIER,
+  )
 
 
 def _volume_perf(volume_id: str) -> tuple[int, int]:
@@ -1005,13 +896,13 @@ def _create_test_volume_with_perf(iops: int, throughput: int) -> str:
   return resp["VolumeId"]
 
 
-def test_reconcile_raises_shared_volume_to_tier_floor(gvm):
+def test_reconcile_raises_a_volume_to_its_tier_floor(gvm, fast_tier):
   volume_id = _create_test_volume_with_perf(3000, 125)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
 
-  result = gvm.reconcile_volume_performance(volume_id, "ladybug-shared")
+  result = gvm.reconcile_volume_performance(volume_id, FAST_TIER)
 
-  spec = gvm.TIER_VOLUME_SPEC["ladybug-shared"]
+  spec = fast_tier
   assert result["reconciled"] is True
   assert _volume_perf(volume_id) == (spec["iops"], spec["throughput"])
   item = _registry_item(volume_id)
@@ -1020,12 +911,12 @@ def test_reconcile_raises_shared_volume_to_tier_floor(gvm):
   assert "last_performance_reconcile" in item
 
 
-def test_reconcile_never_lowers_a_volume_above_spec(gvm):
+def test_reconcile_never_lowers_a_volume_above_spec(gvm, fast_tier):
   """The spec is a floor: a hand-raised volume must not be clamped down."""
   volume_id = _create_test_volume_with_perf(16000, 1000)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
 
-  result = gvm.reconcile_volume_performance(volume_id, "ladybug-shared")
+  result = gvm.reconcile_volume_performance(volume_id, FAST_TIER)
 
   assert result == {"reconciled": False, "reason": "at_or_above_spec"}
   assert _volume_perf(volume_id) == (16000, 1000)
@@ -1041,46 +932,46 @@ def test_reconcile_is_a_noop_for_baseline_tiers(gvm):
   assert _volume_perf(volume_id) == (3000, 125)
 
 
-def test_reconcile_defers_when_a_modification_is_in_flight(gvm):
+def test_reconcile_defers_when_a_modification_is_in_flight(gvm, fast_tier):
   """EBS refuses overlapping modifications (a size expansion, or the six-hour
   cooldown after an earlier change). The reconcile must log and step aside,
   never raise into the attach path."""
   volume_id = _create_test_volume_with_perf(3000, 125)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
   err = ClientError(
     {"Error": {"Code": "IncorrectModificationState", "Message": "in progress"}},
     "ModifyVolume",
   )
 
   with patch.object(gvm.ec2, "modify_volume", side_effect=err):
-    result = gvm.reconcile_volume_performance(volume_id, "ladybug-shared")
+    result = gvm.reconcile_volume_performance(volume_id, FAST_TIER)
 
   assert result == {"reconciled": False, "reason": "IncorrectModificationState"}
   assert _volume_perf(volume_id) == (3000, 125)
 
 
-def test_shared_master_launch_raises_existing_sec_volume_on_attach(gvm):
-  """The real target: the persistent SEC volume, minted at baseline long ago,
-  is raised to the current floor when the master next wakes and reattaches."""
+def test_launch_raises_an_existing_volume_on_attach(gvm, fast_tier):
+  """A volume minted at baseline long ago is raised to the current floor when
+  its next instance attaches it."""
   instance_id = _create_test_instance()
   volume_id = _create_test_volume_with_perf(3000, 125)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
 
   result = gvm.handle_instance_launch(
-    {"instance_id": instance_id, "node_type": "shared_master", "tier": "ladybug-shared"}
+    {"instance_id": instance_id, "node_type": "writer", "tier": FAST_TIER}
   )
 
-  spec = gvm.TIER_VOLUME_SPEC["ladybug-shared"]
+  spec = fast_tier
   assert result["statusCode"] == 200
   assert result["volume_id"] == volume_id
   assert _volume_perf(volume_id) == (spec["iops"], spec["throughput"])
   assert _registry_item(volume_id)["status"] == "attached"
 
 
-def test_shared_master_launch_still_attaches_when_reconcile_is_deferred(gvm):
+def test_launch_still_attaches_when_reconcile_is_deferred(gvm, fast_tier):
   instance_id = _create_test_instance()
   volume_id = _create_test_volume_with_perf(3000, 125)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
   err = ClientError(
     {"Error": {"Code": "IncorrectModificationState", "Message": "in progress"}},
     "ModifyVolume",
@@ -1090,8 +981,8 @@ def test_shared_master_launch_still_attaches_when_reconcile_is_deferred(gvm):
     result = gvm.handle_instance_launch(
       {
         "instance_id": instance_id,
-        "node_type": "shared_master",
-        "tier": "ladybug-shared",
+        "node_type": "writer",
+        "tier": FAST_TIER,
       }
     )
 
@@ -1107,13 +998,13 @@ def test_shared_master_launch_still_attaches_when_reconcile_is_deferred(gvm):
 # ---------------------------------------------------------------------------
 
 
-def test_park_lowers_shared_volume_to_idle_spec(gvm):
+def test_park_lowers_a_volume_to_its_idle_spec(gvm, fast_tier):
   volume_id = _create_test_volume_with_perf(12000, 500)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
 
   result = gvm.handler({"action": "park_volume", "volume_id": volume_id}, None)
 
-  spec = gvm.TIER_VOLUME_SPEC["ladybug-shared"]
+  spec = fast_tier
   assert result["parked"] is True
   assert _volume_perf(volume_id) == (spec["idle_iops"], spec["idle_throughput"])
   item = _registry_item(volume_id)
@@ -1122,19 +1013,18 @@ def test_park_lowers_shared_volume_to_idle_spec(gvm):
   assert "last_performance_park" in item
 
 
-def test_park_then_attach_restores_the_run_spec(gvm):
-  """The round trip the nightly rebuild makes: parked on detach, raised on the
-  next wake."""
+def test_park_then_attach_restores_the_run_spec(gvm, fast_tier):
+  """The round trip: parked on detach, raised on the next attach."""
   instance_id = _create_test_instance()
   volume_id = _create_test_volume_with_perf(12000, 500)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
 
   gvm.park_volume({"volume_id": volume_id})
   gvm.handle_instance_launch(
-    {"instance_id": instance_id, "node_type": "shared_master", "tier": "ladybug-shared"}
+    {"instance_id": instance_id, "node_type": "writer", "tier": FAST_TIER}
   )
 
-  spec = gvm.TIER_VOLUME_SPEC["ladybug-shared"]
+  spec = fast_tier
   assert _volume_perf(volume_id) == (spec["iops"], spec["throughput"])
 
 
@@ -1151,9 +1041,9 @@ def test_park_leaves_tiers_without_an_idle_spec_alone(gvm):
   assert _volume_perf(volume_id) == (6000, 250)
 
 
-def test_park_is_a_noop_for_a_volume_already_idle(gvm):
+def test_park_is_a_noop_for_a_volume_already_idle(gvm, fast_tier):
   volume_id = _create_test_volume_with_perf(3000, 125)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
 
   with patch.object(gvm.ec2, "modify_volume") as modify:
     result = gvm.park_volume({"volume_id": volume_id})
@@ -1162,11 +1052,11 @@ def test_park_is_a_noop_for_a_volume_already_idle(gvm):
   modify.assert_not_called()
 
 
-def test_park_defers_while_the_raise_is_still_optimizing(gvm):
+def test_park_defers_while_the_raise_is_still_optimizing(gvm, fast_tier):
   """EBS refuses a modification until the previous one completes; the park
   steps aside and the volume stays at full speed."""
   volume_id = _create_test_volume_with_perf(12000, 500)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
   err = ClientError(
     {"Error": {"Code": "IncorrectModificationState", "Message": "optimizing"}},
     "ModifyVolume",
@@ -1180,9 +1070,9 @@ def test_park_defers_while_the_raise_is_still_optimizing(gvm):
   assert _volume_perf(volume_id) == (12000, 500)
 
 
-def test_park_steps_aside_when_the_volume_never_becomes_available(gvm):
+def test_park_steps_aside_when_the_volume_never_becomes_available(gvm, fast_tier):
   volume_id = _create_test_volume_with_perf(12000, 500)
-  _seed_sec_volume(volume_id)
+  _seed_fast_volume(volume_id)
   stuck = MagicMock()
   stuck.wait.side_effect = Exception("Waiter timed out")
 
@@ -1196,128 +1086,14 @@ def test_park_steps_aside_when_the_volume_never_becomes_available(gvm):
   modify.assert_not_called()
 
 
-def _create_tagged_shared_volume(database: str = "sec", size: int = 300) -> str:
-  """An EBS volume carrying the tags create_and_attach_volume stamps, with no
-  registry row — the state the registry sweep left the SEC master's volume in."""
-  ec2 = boto3.client("ec2", region_name="us-east-1")
-  resp = ec2.create_volume(
-    AvailabilityZone="us-east-1c",
-    Size=size,
-    VolumeType="gp3",
-    Iops=12000,
-    Throughput=500,
-    Encrypted=True,
-    TagSpecifications=[
-      {
-        "ResourceType": "volume",
-        "Tags": [
-          {"Key": "Environment", "Value": "test"},
-          {"Key": "ManagedBy", "Value": "GraphVolumeManager"},
-          {"Key": "Tier", "Value": "ladybug-shared"},
-          {"Key": "NodeType", "Value": "shared_master"},
-          {"Key": "DatabaseId", "Value": database},
-        ],
-      }
-    ],
-  )
-  return resp["VolumeId"]
-
-
-def test_shared_master_recovers_tagged_volume_missing_from_registry(gvm):
-  """The registry lost the SEC volume's row but the volume, tagged for sec,
-  still exists in the AZ: launch must re-register and claim it rather than
-  mint an empty replacement (2026-08-23/25)."""
-  instance_id = _create_test_instance()
-  volume_id = _create_tagged_shared_volume()
-
-  with patch.object(gvm, "send_alert") as alert:
-    result = gvm.handle_instance_launch(
-      {
-        "instance_id": instance_id,
-        "node_type": "shared_master",
-        "tier": "ladybug-shared",
-      }
-    )
-
-  assert result["statusCode"] == 200
-  assert result["volume_id"] == volume_id
-  item = _registry_item(volume_id)
-  assert item["status"] == "attached"
-  assert item["instance_id"] == instance_id
-  assert "sec" in item["databases"]
-  assert item["node_type"] == "shared_master"
-  assert int(item["size"]) == 300
-  alert.assert_called_once()
-  assert "Re-registered" in alert.call_args.args[0]
-
-
-def test_shared_master_prefers_registered_volume_over_tag_recovery(gvm):
-  """Tag recovery only runs when the registry has nothing to offer."""
-  instance_id = _create_test_instance()
-  registered = _create_test_volume()
-  _seed_sec_volume(registered)
-  stray = _create_tagged_shared_volume()
-
-  result = gvm.handle_instance_launch(
-    {"instance_id": instance_id, "node_type": "shared_master", "tier": "ladybug-shared"}
-  )
-
-  assert result["volume_id"] == registered
-  ddb = boto3.resource("dynamodb", region_name="us-east-1")
-  assert "Item" not in ddb.Table("test-volume-registry").get_item(
-    Key={"volume_id": stray}
-  )
-
-
-def test_new_shared_master_volume_pages(gvm):
-  """Minting a shared-master volume publishes the metric the alarm watches
-  and sends an alert; a writer minting its first volume is routine."""
-  instance_id = _create_test_instance()
-
-  with (
-    patch.object(gvm, "send_alert") as alert,
-    patch.object(gvm.cloudwatch, "put_metric_data") as metric,
-  ):
-    result = gvm.handle_instance_launch(
-      {
-        "instance_id": instance_id,
-        "node_type": "shared_master",
-        "tier": "ladybug-shared",
-      }
-    )
-
-  assert result["statusCode"] == 200
-  metric.assert_called_once()
-  assert metric.call_args.kwargs["MetricData"][0]["MetricName"] == (
-    "SharedMasterVolumeCreated"
-  )
-  alert.assert_called_once()
-
-  writer_id = _create_test_instance()
-  with (
-    patch.object(gvm, "send_alert") as alert,
-    patch.object(gvm.cloudwatch, "put_metric_data") as metric,
-  ):
-    gvm.handle_instance_launch(
-      {
-        "instance_id": writer_id,
-        "node_type": "writer",
-        "tier": "ladybug-standard",
-        "databases": ["kg_new"],
-      }
-    )
-  metric.assert_not_called()
-  alert.assert_not_called()
-
-
-def test_new_shared_volume_is_created_to_spec(gvm):
+def test_new_volume_is_created_to_spec(gvm, fast_tier):
   instance_id = _create_test_instance()
 
   result = gvm.handle_instance_launch(
-    {"instance_id": instance_id, "node_type": "shared_master", "tier": "ladybug-shared"}
+    {"instance_id": instance_id, "node_type": "writer", "tier": FAST_TIER}
   )
 
-  spec = gvm.TIER_VOLUME_SPEC["ladybug-shared"]
+  spec = fast_tier
   assert result["statusCode"] == 200
   assert _volume_perf(result["volume_id"]) == (spec["iops"], spec["throughput"])
   item = _registry_item(result["volume_id"])

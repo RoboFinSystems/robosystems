@@ -5,13 +5,11 @@ builds the queue, each `step` reads the in-flight instance and dispatches the
 next. Three behaviours are load-bearing and would fail quietly if they broke.
 
 **Targeting.** The queue comes from tag filters, so a wrong filter does not
-error — it matches nothing and reports success. The `shared` group once filtered
-on `WriterTier=shared` while the fleet is tagged `ladybug-shared`, and selected
-nothing.
+error — it matches nothing and reports success.
 
 **Busy instances come back around.** A writer mid-materialization is passed
 over and re-queued behind the rest, never failed and never forced. The walk that
-this replaced let one busy shared master time out, fail, and cancel every other
+this replaced let one busy instance time out, fail, and cancel every other
 writer in the fleet.
 
 **Failure stops the walk.** A real failure dispatches nothing further, so a bad
@@ -120,33 +118,24 @@ UPDATED = _invocation("Success", "REFRESH_RESULT=updated")
 
 
 class TestTargeting:
-  def test_writer_queue_covers_every_tier_with_shared_last(self, gcr):
-    shared = _launch(LadybugRole="writer", WriterTier="ladybug-shared")
+  def test_writer_queue_covers_every_tier_in_instance_order(self, gcr):
     standard = _launch(LadybugRole="writer", WriterTier="ladybug-standard")
     large = _launch(LadybugRole="writer", WriterTier="ladybug-large")
+    xlarge = _launch(LadybugRole="writer", WriterTier="ladybug-xlarge")
 
     queue = gcr._resolve_queue(["writer"], "test")
 
-    assert set(queue) == {shared, standard, large}
-    assert queue[-1] == shared
+    assert queue == sorted([standard, large, xlarge])
 
-  def test_shared_group_matches_the_fleets_tier_tag(self, gcr):
-    """The tier tag is `ladybug-shared`; filtering on `shared` selected nothing."""
-    shared = _launch(LadybugRole="writer", WriterTier="ladybug-shared")
-    _launch(LadybugRole="writer", WriterTier="ladybug-standard")
-
-    assert gcr._resolve_queue(["shared"], "test") == [shared]
-
-  @pytest.mark.parametrize("group", ["writer", "shared"])
-  def test_no_group_reaches_a_replica(self, gcr, group):
+  def test_the_writer_group_does_not_reach_a_replica(self, gcr):
     """A replica restarted in place fails its health check and is replaced; it
     changes by instance refresh from Dagster, never through this walk."""
     _launch(NodeType="shared_replica")
     _launch(NodeType="shared_replica", LadybugRole="replica")
 
-    assert gcr._resolve_queue([group], "test") == []
+    assert gcr._resolve_queue(["writer"], "test") == []
 
-  @pytest.mark.parametrize("group", ["shared-replicas", "all"])
+  @pytest.mark.parametrize("group", ["shared", "shared-replicas", "all"])
   def test_replica_groups_are_refused(self, gcr, group):
     with pytest.raises(ValueError, match="refreshed from Dagster"):
       gcr._resolve_queue([group], "test")
@@ -269,7 +258,7 @@ class TestWalk:
     assert [o["result"] for o in state["outcomes"]] == ["updated", "updated"]
 
   def test_a_busy_instance_is_passed_over_and_comes_back_around(self, gcr):
-    """The regression: a busy shared master used to fail and cancel the fleet."""
+    """The regression: a busy instance used to fail and cancel the fleet."""
     fleet = Fleet(gcr, ["i-a", "i-b", "i-c"], busy={"i-a"})
     state = fleet.start()
     assert fleet.dispatched() == ["i-b"]

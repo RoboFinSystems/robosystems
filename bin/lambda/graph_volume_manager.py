@@ -69,23 +69,16 @@ DEFAULT_THROUGHPUT = 125  # MB/s
 #
 # `iops` / `throughput` are the gp3 performance FLOOR, re-asserted on every
 # attach by reconcile_volume_performance (volumes outlive instances); it only
-# ever raises a volume. The shared tier's nightly SEC rebuild is bound by small
-# random reads, hence 12000 IOPS / 500 MB/s there.
+# ever raises a volume.
 #
-# `idle_iops` / `idle_throughput` are what park_volume_performance lowers a
-# volume to on detach. gp3 bills provisioned performance whether or not the
-# volume is attached, and the shared master is attached a few hours a night.
+# `idle_iops` / `idle_throughput`, where a tier declares them, are what
+# park_volume_performance lowers a volume to on detach: gp3 bills provisioned
+# performance whether or not the volume is attached. No tier declares them
+# today, since a writer's volume is reattached within minutes.
 TIER_VOLUME_SPEC: dict[str, dict[str, int]] = {
   "ladybug-standard": {"size": 20, "iops": 3000, "throughput": 125},
   "ladybug-large": {"size": 50, "iops": 3000, "throughput": 125},
   "ladybug-xlarge": {"size": 50, "iops": 3000, "throughput": 125},
-  "ladybug-shared": {
-    "size": 200,
-    "iops": 12000,
-    "throughput": 500,
-    "idle_iops": DEFAULT_IOPS,
-    "idle_throughput": DEFAULT_THROUGHPUT,
-  },
 }
 
 
@@ -199,7 +192,7 @@ def handle_instance_launch(event: dict[str, Any]) -> dict[str, Any]:
       return {"statusCode": 400, "error": error_msg}
 
   instance_id = event["instance_id"]
-  node_type = event["node_type"]  # writer, shared_master, shared_replica
+  node_type = event["node_type"]  # writer
   tier = event.get("tier", "ladybug-standard")
   databases = event.get("databases", [])  # List of databases this instance should have
 
@@ -227,42 +220,6 @@ def handle_instance_launch(event: dict[str, Any]) -> dict[str, Any]:
   logger.info(
     f"Handling instance launch for {instance_id}, node_type={node_type}, tier={tier}, az={az}, databases={databases}"
   )
-
-  # For shared repositories, always look for existing SEC volume first
-  # Even if databases list is empty on instance launch, we want to reattach SEC data
-  if node_type == "shared_master" or (
-    node_type == "writer" and tier == "ladybug-shared"
-  ):
-    # Same claim discipline as the writer path below: reclaim strays first so
-    # a stranded `claiming` SEC volume is visible, then claim atomically before
-    # attaching — two concurrent master launches must not both attach the same
-    # volume and burn the VolumeInUse retry loop.
-    reclaim_stale_claims(az, tier)
-    candidates = find_volumes_with_database("sec", az, tier)
-    if not candidates:
-      # The registry row is the only thing this path consults, but the EBS
-      # volume's tags carry the same facts durably. When the row is gone and
-      # the volume is not, re-register it — minting an empty replacement while
-      # the real one sits available in the same AZ is the worse failure.
-      candidates = recover_unregistered_shared_volumes("sec", az, tier)
-    for existing_volume in candidates:
-      volume_id = existing_volume["volume_id"]
-      if not claim_volume(volume_id, instance_id):
-        continue
-      logger.info(f"Claimed existing SEC volume {volume_id} for shared repository")
-      try:
-        # Preserve the SEC database in the volume's database list
-        return attach_and_register_volume(volume_id, instance_id, ["sec"], tier=tier)
-      except Exception:
-        release_claim(volume_id, instance_id)
-        raise
-
-    # No existing SEC volume (or every candidate was claimed by a concurrent
-    # launch) — fall through, ensuring SEC stays in the database list.
-    if not databases:
-      databases = ["sec"]
-    elif "sec" not in databases:
-      databases.append("sec")
 
   # Return anything stranded mid-claim to the pool before scanning, or a volume
   # whose claimant died would stay invisible to the `available` filter forever.
@@ -334,122 +291,7 @@ def handle_instance_launch(event: dict[str, Any]) -> dict[str, Any]:
 
   # No existing volume found, create new one
   logger.info("No existing volume found, creating new volume")
-  if node_type == "shared_master":
-    report_shared_master_volume_created(instance_id, az, tier)
   return create_and_attach_volume(instance_id, tier, az, databases, node_type)
-
-
-def find_volumes_with_database(database: str, az: str, tier: str) -> list[dict]:
-  """Find available volumes carrying a specific database, oldest first.
-
-  Ordered (rather than ``Items[0]`` of an unsorted scan) so that if a stray
-  duplicate ever exists — e.g. an empty volume minted by a launch that raced
-  the previous master's detach — every caller deterministically prefers the
-  long-lived original over the accident.
-  """
-  response = table.scan(
-    FilterExpression="contains(databases, :db) AND availability_zone = :az AND tier = :tier AND #status = :status",
-    ExpressionAttributeNames={"#status": "status"},
-    ExpressionAttributeValues={
-      ":db": database,
-      ":az": az,
-      ":tier": tier,
-      ":status": "available",
-    },
-  )
-
-  return sorted(
-    response.get("Items", []),
-    key=lambda item: (item.get("created_at") or "", item.get("volume_id") or ""),
-  )
-
-
-def recover_unregistered_shared_volumes(
-  database: str, az: str, tier: str
-) -> list[dict]:
-  """Re-register EC2 volumes tagged for ``database`` that the registry has lost.
-
-  The volume's EC2 tags are the durable record: rebuild the row from them so a
-  launch claims the real volume instead of minting an empty replacement.
-  Returns the rebuilt rows, oldest first, in the shape
-  ``find_volumes_with_database`` returns.
-  """
-  response = ec2.describe_volumes(
-    Filters=[
-      {"Name": "availability-zone", "Values": [az]},
-      {"Name": "status", "Values": ["available"]},
-      {"Name": "tag:Environment", "Values": [ENVIRONMENT]},
-      {"Name": "tag:ManagedBy", "Values": ["GraphVolumeManager"]},
-      {"Name": "tag:Tier", "Values": [tier]},
-      {"Name": "tag:DatabaseId", "Values": [database]},
-    ]
-  )
-
-  recovered = []
-  for volume in sorted(response.get("Volumes", []), key=lambda v: v["CreateTime"]):
-    volume_id = volume["VolumeId"]
-    if table.get_item(Key={"volume_id": volume_id}).get("Item"):
-      continue
-    tags = {tag["Key"]: tag["Value"] for tag in volume.get("Tags", [])}
-    item = {
-      "volume_id": volume_id,
-      "instance_id": "unattached",
-      "availability_zone": az,
-      "tier": tier,
-      "status": "available",
-      "databases": [database],
-      "node_type": tags.get("NodeType", "shared_master"),
-      "created_at": volume["CreateTime"].isoformat(),
-      "size": volume["Size"],
-      "iops": volume.get("Iops", DEFAULT_IOPS),
-      "throughput": volume.get("Throughput", DEFAULT_THROUGHPUT),
-      "recovered_at": datetime.now(UTC).isoformat(),
-    }
-    table.put_item(Item=item)
-    recovered.append(item)
-    logger.warning(
-      f"Volume {volume_id} is tagged for {database} but had no registry row; "
-      "re-registered it from its EC2 tags instead of minting a replacement"
-    )
-
-  if recovered:
-    send_alert(
-      f"Re-registered {len(recovered)} unregistered {database} volume(s)",
-      f"Volumes {[v['volume_id'] for v in recovered]} in {az} ({tier}) are "
-      f"tagged for {database} but were missing from {TABLE_NAME}. They were "
-      "re-registered from EC2 tags and offered to the launching instance. "
-      "Find out what dropped the rows.",
-    )
-  return recovered
-
-
-def report_shared_master_volume_created(instance_id: str, az: str, tier: str) -> None:
-  """Page when a shared master mints a data volume.
-
-  That is a once-per-lifetime event for a shared repository; every later
-  occurrence means neither the registry nor the EC2 tags surfaced the real
-  volume, and the master is about to boot empty — which fails the nightly
-  chain and, unnoticed, leaves the original volume with no row to protect it.
-  """
-  logger.warning(
-    f"Creating a NEW shared-master data volume for {instance_id} in {az} "
-    f"({tier}): no registered or tagged shared volume was available"
-  )
-  try:
-    cloudwatch.put_metric_data(
-      Namespace=f"RoboSystems/Graph/{ENVIRONMENT}",
-      MetricData=[
-        {"MetricName": "SharedMasterVolumeCreated", "Value": 1, "Unit": "Count"}
-      ],
-    )
-  except Exception as e:
-    logger.error(f"Failed to publish SharedMasterVolumeCreated metric: {e}")
-  send_alert(
-    "New shared-master data volume created",
-    f"Instance {instance_id} ({tier}, {az}) found no shared data volume to "
-    "claim and is creating an empty one. If a shared volume exists, its "
-    "registry row was lost — see the incident-triage runbook.",
-  )
 
 
 def _clear_migration_flags(graph_id: str) -> None:
@@ -818,8 +660,8 @@ def park_volume_performance(volume_id: str, tier: str) -> dict[str, Any]:
   try:
     response = ec2.modify_volume(VolumeId=volume_id, **target)
   except ClientError as e:
-    # Most often the attach's raise is still optimizing (it took ~50 minutes on
-    # the 300 GiB SEC volume), or the volume is out of modifications for the day.
+    # Most often the attach's raise is still optimizing (a large volume takes
+    # tens of minutes), or the volume is out of modifications for the day.
     code = e.response.get("Error", {}).get("Code", "")
     logger.warning(f"Park of {volume_id} ({tier}) deferred: {code or e}")
     return {"parked": False, "reason": code or "modify_failed"}
@@ -976,7 +818,7 @@ def create_and_attach_volume(
   config = volume_spec_for_tier(tier)
 
   # Determine volume name based on node type
-  if node_type in ["shared_master", "shared_replica"]:
+  if node_type == "shared_replica":
     volume_name = f"robosystems-graph-shared-{ENVIRONMENT}-data"
   else:
     volume_name = f"robosystems-graph-writer-{ENVIRONMENT}-data"
@@ -1072,7 +914,7 @@ def detach_volume(event: dict[str, Any]) -> dict[str, Any]:
   """Safely detach a volume.
 
   Before detaching, take a defensive 3-day-retention snapshot of any volume
-  that holds unique data (writers + shared_master). This captures the
+  that holds unique data (a writer's). This captures the
   volume's last-known-good state at the moment of instance replacement,
   giving us fast recovery when rebuild-from-source is slow or broken.
   Replicas (and empty pool volumes) are skipped.
@@ -1137,10 +979,7 @@ def _maybe_snapshot_pre_detach(
   AWS copies blocks from the volume in the background even after detach,
   so we don't wait. Failure logs + alerts but does NOT block the detach.
 
-  For shared_master the snapshot is a *rolling single*: prior pre-detach
-  snapshots are pruned only after the new one is created (it detaches every park
-  cycle and is rebuilt nightly, so a history would be expensive; its real backup
-  is S3). Writer snapshots are kept for ``RETENTION_DAYS``. Neither is backup
+  Writer snapshots are kept for ``RETENTION_DAYS``. They are not backup
   coverage: graphs are protected by the nightly S3 backups.
   """
   if node_type == "shared_replica":
@@ -1193,44 +1032,6 @@ def _maybe_snapshot_pre_detach(
     f"Created pre-detach snapshot {snapshot_id} for {volume_id} "
     f"(node_type={node_type}, databases={databases})"
   )
-
-  # Rolling single: keep only the just-created snapshot for the shared master.
-  if node_type == "shared_master":
-    _prune_prior_pre_detach_snapshots(volume_id, keep_snapshot_id=snapshot_id)
-
-
-def _prune_prior_pre_detach_snapshots(volume_id: str, keep_snapshot_id: str) -> None:
-  """Delete every pre-detach snapshot of ``volume_id`` except ``keep_snapshot_id``.
-
-  Enforces the shared master's rolling-single policy. Best effort and never
-  raises: a snapshot mid-use (e.g. a volume being created from it) cannot be
-  deleted and is left for the retention cleanup to reap. Pruning must never
-  block the detach.
-  """
-  try:
-    response = ec2.describe_snapshots(
-      OwnerIds=["self"],
-      Filters=[
-        {"Name": "volume-id", "Values": [volume_id]},
-        {"Name": "tag:Type", "Values": ["pre_detach"]},
-        {"Name": "tag:Environment", "Values": [ENVIRONMENT]},
-      ],
-    )
-  except Exception as e:
-    logger.error(f"Failed to list prior pre-detach snapshots for {volume_id}: {e}")
-    return
-
-  for snap in response.get("Snapshots", []):
-    snap_id = snap["SnapshotId"]
-    if snap_id == keep_snapshot_id:
-      continue
-    try:
-      ec2.delete_snapshot(SnapshotId=snap_id)
-      logger.info(f"Pruned prior pre-detach snapshot {snap_id} for {volume_id}")
-    except Exception as e:
-      logger.warning(
-        f"Could not prune pre-detach snapshot {snap_id} for {volume_id}: {e}"
-      )
 
 
 def expand_volume(event: dict[str, Any]) -> dict[str, Any]:
@@ -1339,8 +1140,8 @@ def cleanup_orphaned_volumes() -> dict[str, Any]:
     volume_id = item["volume_id"]
     node_type = item.get("node_type", "")
     try:
-      # Skip snapshots for shared volumes - they're backed up to S3
-      if node_type not in ("shared_master", "shared_replica"):
+      # A replica's volume is rebuilt from S3, so it gets no snapshot.
+      if node_type != "shared_replica":
         ec2.create_snapshot(
           VolumeId=volume_id,
           Description=f"Orphaned volume cleanup - {volume_id}",
@@ -1357,7 +1158,7 @@ def cleanup_orphaned_volumes() -> dict[str, Any]:
         )
       else:
         logger.info(
-          f"Skipping snapshot for shared volume {volume_id} (backed up to S3)"
+          f"Skipping snapshot for replica volume {volume_id} (rebuilt from S3)"
         )
 
       # Delete volume

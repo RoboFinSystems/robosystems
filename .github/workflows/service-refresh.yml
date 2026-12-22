@@ -83,7 +83,7 @@ on:
         type: string
         default: "true"
       graph_node_types:
-        description: "Graph node types to refresh (writer, shared)"
+        description: "Graph node types to refresh (writer)"
         required: false
         type: string
         default: "writer"

@@ -1,8 +1,8 @@
 """Tests for the graph volume monitor Lambda's expanding-status reset.
 
 `perform_volume_expansion` stamps a volume 'expanding' during an online resize
-but nothing cleared it until the next detach/reattach, which stranded a
-still-awake shared master's wake health-gate. `mark_volume_attached` resets
+but nothing cleared it until the next detach/reattach, which left a running
+instance's row reading 'expanding'. `mark_volume_attached` resets
 'expanding' -> 'attached' after a filesystem grow, guarded so it never clobbers
 a row a detach has already moved to 'available'.
 """
@@ -77,8 +77,7 @@ class TestTierVolumeCeiling:
     assert gvmon.calculate_new_volume_size(40, 0.95, tier="ladybug-standard") == 40
 
   def test_tiers_without_a_product_cap_grow_freely(self, gvmon):
-    # Shared repositories are platform-managed and have no product cap.
-    assert gvmon.calculate_new_volume_size(200, 0.9, tier="ladybug-shared") == 300
+    # A tier the table does not list has no product cap.
     assert gvmon.calculate_new_volume_size(200, 0.9, tier="unknown") == 300
 
   def test_lambda_tier_limits_match_graph_yml(self, gvmon):
