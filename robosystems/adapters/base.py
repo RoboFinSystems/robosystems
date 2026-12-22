@@ -28,7 +28,6 @@ class SharedRepositoryManifest:
   schema_extensions: tuple[str, ...] = ()  # ("roboledger",)
 
   # MCP Capabilities
-  has_semantic_enrichment: bool = False
 
   # MCP server `instructions`; None means generate from the live tool surface.
   agent_instructions: str | None = None

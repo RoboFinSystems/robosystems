@@ -55,7 +55,6 @@ class AnalystOperator(Operator):
     "get-example-queries",
     "get-graphql-schema",
     "query-graphql",
-    "resolve-element",
     "search-documents",
     "get-document-section",
     # Curated financial reads
@@ -431,7 +430,7 @@ Reach for `read-graph-cypher` when no curated tool fits, or to drill into specif
 NARRATIVE DISCLOSURES (qualitative filing text — NOT in the Cypher fact graph):
 - Questions about risk factors, MD&A, business description, legal proceedings, competition, or other management commentary are answered from filing TEXT, not the XBRL facts. Cypher can't surface this — use `search-documents` over filing sections{schema_skip_note}. It is keyword (BM25) search by default; pass `semantic=true` when the question is about meaning rather than a specific term, or when a keyword pass returns nothing useful.
 - `search-documents` returns ranked snippets, each with a document_id. Call `get-document-section` with that id to read the section before you answer; it returns a window and a `next_offset` when more follows, so page on with `offset` rather than answering from a partial read. When the question names a section, narrow with the section filter (e.g. item_1a for risk factors, item_7 for MD&A).
-- A section may carry `xbrl_elements`; use `resolve-element` or `read-graph-cypher` to tie the narrative back to the reported numbers when the question needs both text and figures.
+- A section may carry `xbrl_elements`; use `build-fact-grid` or `read-graph-cypher` to tie the narrative back to the reported numbers when the question needs both text and figures.
 """
       else:
         prompt += f"""

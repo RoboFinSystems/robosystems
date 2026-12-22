@@ -241,7 +241,6 @@ A key never travels in the URL: a credential in the query string is rejected. Th
    **Curated Tools** (no Cypher needed):
    - `financial-statement-analysis` - Structured financial statement by ticker and type (`income_statement`, `balance_sheet`, `cash_flow_statement`, `equity_statement`)
    - `build-fact-grid` - Pivot facts across entities, periods, and dimensions — the multidimensional view over the XBRL hypercube
-   - `resolve-element` - Map a concept in plain words ("revenue", "operating lease liability") to the element qnames filers use for it, with fact counts
    - `disclosures` - The map of a filing's sections, one row per note or statement
    - `information-block` - One section read whole: its rows, breakdowns, footing checks and text
    - `describe-filing` - How a filing is laid out: periods, statements, disclosures, and its Items with the offsets `read-text` pages from
@@ -613,7 +612,7 @@ just sec-health v
 
 ### Find Available Financial Metrics
 
-Use the `resolve-element` MCP tool to map a concept in plain words to the qnames filers use, or query directly:
+`build-fact-grid` takes plain concept names in `canonical_concepts` and needs no qname. To see the elements behind a concept, query directly:
 
 `canonical_concept` is stamped during DuckDB staging from a curated table of standard `us-gaap` and `ifrs-full` qnames (`adapters/sec/taxonomy/`); filer extensions carry none. Editing the table changes every staged row on the next nightly run, with no reprocess.
 

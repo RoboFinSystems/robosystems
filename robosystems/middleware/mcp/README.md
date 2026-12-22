@@ -140,7 +140,6 @@ Require `roboledger` in `schema_extensions`. These read LadybugDB (OLAP).
 | Tool | Description | Extra gate |
 |------|-------------|------------|
 | `get-example-queries` | Query patterns tailored to this graph's schema | — |
-| `resolve-element` | Map a concept ("revenue") to XBRL element qnames | manifest `has_semantic_enrichment=True` |
 | `financial-statement-analysis` | Graph-backed statement read with auto-resolve, dedup, and a period cap at the columns a filing presents | — |
 | `live-financial-statement` | Statement from the tenant's live OLTP ledger via CoA→GAAP mapping | tenant graphs only |
 | `build-fact-grid` | Cross-company comparison over canonical concepts | `FACT_GRID_ENABLED` |
@@ -264,7 +263,7 @@ score, snippet (`snippet_chars`, default 400) — with null fields dropped and
 the filing fields hoisted to the result root when every hit shares them; the
 per-section `xbrl_elements` list is left to `get-document-section`, which
 carries it for the hit the model picked and cross-references into the graph
-via `resolve-element` or `read-graph-cypher`. `get-document-section` returns
+via `build-fact-grid` or `read-graph-cypher`. `get-document-section` returns
 a window (`offset` + `length`, default 4,000, max 8,000) and a `next_offset`
 while more of the part follows, the same paging as xbrlkit's `read_text`.
 
@@ -321,7 +320,6 @@ key for the target comes from the app's MCP page.
 | `ROBOLEDGER_ENABLED=true` | additional gate on Layer 2b |
 | graph is not a shared repository | Layer 2b, document management, materialization |
 | graph is not read-only | every write tool in every layer |
-| manifest `has_semantic_enrichment=True` | `resolve-element` |
 | `FACT_GRID_ENABLED` | `build-fact-grid` |
 | `SEMANTIC_SEARCH_ENABLED` | Layer 3 |
 | `EXTENSIONS_GRAPHQL_ENABLED` + `MCP_GRAPHQL_ENABLED` | GraphQL tools |

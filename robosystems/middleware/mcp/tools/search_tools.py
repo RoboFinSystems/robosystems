@@ -215,9 +215,8 @@ class SearchDocumentsTool(_SearchToolMixin):
   page, footnotes, anything between the indexed sections); pass a hit's
   accession_number as `accession` with its entity_ticker (a CIK for a filer
   with no ticker)
-- read-graph-cypher — structured data (numbers, relationships), not prose
-- resolve-element — takes a qname from get-document-section's xbrl_elements on
-  to its structured values
+- read-graph-cypher — structured data (numbers, relationships), not prose; it
+  takes a qname from get-document-section's xbrl_elements to its values
 
 **RETURNS:**
 - Ranked hits, each with document_id, score, source_type, section_label,
@@ -241,8 +240,8 @@ class SearchDocumentsTool(_SearchToolMixin):
 
 **NOTES:**
 - To tie narrative back to reported numbers: get-document-section returns an
-  iXBRL disclosure's xbrl_elements (e.g. us-gaap:Goodwill); look one up with
-  resolve-element, then read-graph-cypher for its structured values
+  iXBRL disclosure's xbrl_elements (e.g. us-gaap:Goodwill); pass
+  one to build-fact-grid as an element, or to read-graph-cypher, for its values
 - Natural language queries work well ("depreciation policy", "tariff exposure")
 - Use entity filter to focus on one company's filings. Only a CIK selects
   exactly one filer. A company name is a loose word match that takes in other
@@ -345,7 +344,7 @@ class GetDocumentSectionTool(_SearchToolMixin):
   next_document_id — call again with it to read the next part; parent_document_id
   is shared by the section's parts
 - content_url for the CDN-hosted clean text (when available)
-- For iXBRL disclosures: xbrl_elements, the XBRL fact tags in this section — use resolve-element or read-graph-cypher to cross-reference with the knowledge graph"""
+- For iXBRL disclosures: xbrl_elements, the XBRL fact tags in this section — use build-fact-grid or read-graph-cypher to cross-reference with the knowledge graph"""
     else:
       when = """- After search-documents returns results, use the document_id from a hit to read the section
 - To read the full context around a search snippet"""

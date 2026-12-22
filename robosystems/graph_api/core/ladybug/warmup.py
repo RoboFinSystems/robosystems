@@ -93,7 +93,6 @@ REVENUE_QNAMES = (
   "us-gaap:Revenues",
   "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
 )
-STANDARD_LABEL_ROLE = "http://www.xbrl.org/2003/role/label"
 
 # Mirrors the entity-anchored form of ``operations/roboledger/views/fact_query
 # .query_fact_grid``: every edge extends from the filer's facts and the element
@@ -117,20 +116,12 @@ SEGMENT_QUERY = (
   "RETURN d.axis_uri, d.member_uri, f.numeric_value LIMIT 50"
 )
 
-# resolve-element's label lookup and its ticker-scoped text search
-# (``adapters/sec/mcp/element_resolver.py``).
-LABEL_LOOKUP_QUERY = (
-  "MATCH (e:Element)-[:ELEMENT_HAS_LABEL]->(l:Label) "
-  "WHERE e.qname IN $qnames AND l.type = $role "
-  "RETURN e.qname AS qname, l.value AS label"
-)
+# The example queries' label search, anchored on the filer.
 LABEL_SEARCH_QUERY = (
-  "MATCH (f:Fact)-[:FACT_HAS_ELEMENT]->(e:Element)-[:ELEMENT_HAS_LABEL]->(l:Label), "
-  "(f)-[:FACT_HAS_ENTITY]->(ent:Entity) "
-  "WHERE l.value CONTAINS $search_term AND l.type = $role "
-  "AND ent.ticker = $ticker AND f.has_dimensions = false "
-  "RETURN DISTINCT e.qname AS qname, l.value AS label, count(f) AS fact_count "
-  "ORDER BY fact_count DESC LIMIT 10"
+  "MATCH (ent:Entity {ticker: $ticker})<-[:FACT_HAS_ENTITY]-(f:Fact)"
+  "-[:FACT_HAS_ELEMENT]->(e:Element)-[:ELEMENT_HAS_LABEL]->(l:Label) "
+  "WHERE lower(l.value) CONTAINS $search_term "
+  "RETURN DISTINCT e.qname AS qname, l.value AS label LIMIT 25"
 )
 
 
@@ -222,18 +213,12 @@ def filer_shapes(tickers: Sequence[str]) -> Iterator[WarmupQuery]:
 
 
 def element_shapes(tickers: Sequence[str]) -> Iterator[WarmupQuery]:
-  yield WarmupQuery(
-    "elements",
-    "labels for revenue",
-    LABEL_LOOKUP_QUERY,
-    {"qnames": list(REVENUE_QNAMES), "role": STANDARD_LABEL_ROLE},
-  )
   for ticker in tickers:
     yield WarmupQuery(
       "elements",
       f"{ticker} label search",
       LABEL_SEARCH_QUERY,
-      {"search_term": "revenue", "role": STANDARD_LABEL_ROLE, "ticker": ticker},
+      {"search_term": "revenue", "ticker": ticker},
     )
 
 

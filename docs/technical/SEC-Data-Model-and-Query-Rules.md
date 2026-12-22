@@ -78,7 +78,21 @@ A link is present only when the folder holds the file: an 8-K has no holon, so n
 
 ### Concept Lookup
 
-To find which element qnames carry a concept, call the MCP tool **`resolve-element`** with a phrase such as `"operating lease liability"`, optionally scoped to a `ticker` or `report_id`. It returns the qnames filers use for it with labels and fact counts, and a query hint. Check each label before using a qname: a match can be an element that is not the concept. It is served on the `sec` connector only; there is no REST equivalent.
+You rarely need a filer's element names. `build-fact-grid` takes plain concepts (`revenue`, `operating_income`, `total_assets`) in `canonical_concepts` and lists the filer's own tags behind each value in `filed_as`. When you do need one:
+
+- **A statement line:** each row of `financial-statement-analysis` carries the `qname` the filer used.
+- **A note:** `disclosures` finds the section, and `information-block` reads its rows with their elements.
+- **A phrase:** search the labels of one filer's elements. Labels are capitalised as filed and `CONTAINS` is case-sensitive, so lower both sides:
+
+```cypher
+MATCH (ent:Entity {ticker: $ticker})<-[:FACT_HAS_ENTITY]-(f:Fact)
+      -[:FACT_HAS_ELEMENT]->(e:Element)-[:ELEMENT_HAS_LABEL]->(l:Label)
+WHERE lower(l.value) CONTAINS 'commercial paper'
+RETURN DISTINCT e.qname AS qname, l.value AS label
+LIMIT 25
+```
+
+An element is shared by every company that uses it, so a label can be another company's wording. Check that the element is the line you mean.
 
 ### Raw Cypher
 
@@ -246,7 +260,7 @@ RETURN DISTINCT ent.ticker AS ticker, e.qname AS qname, p.end_date AS end_date,
        f.value AS revenue
 ```
 
-Get each filer's qnames from `resolve-element` with its `ticker`, and read the labels. Return `e.qname` beside the value: a filing can report more than one of the listed elements — a subtotal and one of its components, for instance — so check that each row is the line you mean. `Element.canonical_concept` reaches only the standard elements, so it misses a filer whose line is its own extension. In the examples on this page, `$revenue_qnames` and `$qnames` are lists resolved this way.
+Get each filer's qnames from its `financial-statement-analysis` rows. Return `e.qname` beside the value: a filing can report more than one of the listed elements — a subtotal and one of its components, for instance — so check that each row is the line you mean. `Element.canonical_concept` reaches only the standard elements, so it misses a filer whose line is its own extension. In the examples on this page, `$revenue_qnames` and `$qnames` are lists resolved this way.
 
 ### Rule 3: Pin the Period Shape — `duration_type` for Flows, `period_type: 'instant'` for Balances
 
@@ -446,7 +460,7 @@ On a stack you run, load the filings you want with [SEC XBRL Pipeline](SEC-XBRL-
 **Guides:**
 - **[Querying the Analytical Graph](Querying-the-Analytical-Graph.md)** - The Cypher endpoint, response modes, parameters, and the MCP query tools
 - **[Shared Repositories](Shared-Repositories.md)** - Subscribing to `sec`, plans, and access
-- **[AI Operators and MCP](AI-Operators-and-MCP.md)** - The MCP tool surface, including the views and `resolve-element`
+- **[AI Operators and MCP](AI-Operators-and-MCP.md)** - The MCP tool surface, including the views
 - **[Search & AI Retrieval](Search-and-AI-Retrieval.md)** - Full-text and semantic search over filing text
 - **[SEC XBRL Pipeline](SEC-XBRL-Pipeline.md)** - Loading SEC filings into a local stack
 

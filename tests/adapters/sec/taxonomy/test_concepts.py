@@ -97,18 +97,6 @@ class TestTaxonomyStructure:
         f"Concept {concept.id} has invalid period_type: {concept.period_type}"
       )
 
-  def test_element_taxonomy_embeddings(self):
-    """Verify embeddings are computed correctly (loads model)."""
-    from robosystems.adapters.sec.taxonomy import get_element_taxonomy
-
-    taxonomy = get_element_taxonomy()
-    assert len(taxonomy) >= 30
-    for concept in taxonomy:
-      assert concept.embedding is not None, f"Concept {concept.id} missing embedding"
-      assert len(concept.embedding) == 384, (
-        f"Concept {concept.id} embedding has wrong dimension: {len(concept.embedding)}"
-      )
-
   def test_structure_taxonomy_embeddings(self):
     """Verify structure embeddings are computed correctly (loads model)."""
     from robosystems.adapters.sec.taxonomy import get_structure_taxonomy

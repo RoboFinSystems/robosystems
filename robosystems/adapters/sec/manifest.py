@@ -12,7 +12,6 @@ SEC_MANIFEST = SharedRepositoryManifest(
   data_source_url="https://www.sec.gov/cgi-bin/browse-edgar",
   sync_frequency="daily",
   schema_extensions=("roboledger",),
-  has_semantic_enrichment=True,
   agent_instructions=(
     "Connected to the SEC EDGAR knowledge graph (`sec`) — a curated, READ-ONLY "
     "repository of public-company XBRL financial filings. There is no general "
@@ -36,8 +35,9 @@ SEC_MANIFEST = SharedRepositoryManifest(
     "one row per note or statement, cheap), then `information-block` for one "
     "section read whole — rows, breakdowns by its own axes, calculation "
     "footing, text blocks. The expensive call; one block per call.\n"
-    '- Map a concept like "revenue" to its XBRL element qname → '
-    "`resolve-element`.\n"
+    "- The qname a company uses for a line → its row in "
+    "`financial-statement-analysis`; for a note, `disclosures` then "
+    "`information-block`.\n"
     "- Which filings discuss something, across the corpus → `search-documents`.\n"
     "- One filing read whole — a 10-K, 10-Q, 20-F or 40-F from any processed "
     "year, or an 8-K earnings release with its exhibits → `search-text` for "
@@ -52,7 +52,7 @@ SEC_MANIFEST = SharedRepositoryManifest(
     # only.
     "- Raw Cypher on this graph has four rules that decide whether a number is "
     "right: `Fact {has_dimensions: false}` for consolidated totals, "
-    "each filer's own element qnames (from `resolve-element`), a pinned `Period` shape "
+    "each filer's own element qnames (from its own statements), a pinned `Period` shape "
     "(`duration_type` for flows, `period_type: 'instant'` for balances), and "
     "`RETURN DISTINCT` anchored on the Entity. `read-graph-cypher`'s "
     "description spells them out.\n"
@@ -74,9 +74,9 @@ SEC_MANIFEST = SharedRepositoryManifest(
     "Mixing them double-counts.\n"
     "- Name each filer's elements: filers tag the same concept differently "
     "(us-gaap:Revenues vs "
-    "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax), so resolve "
-    "the concept per company with `resolve-element` (pass the `ticker`), "
-    "check each match's label, and filter `e.qname IN [...]`. "
+    "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax), so take "
+    "each company's qname from its `financial-statement-analysis` or "
+    "`information-block` rows, and filter `e.qname IN [...]`. "
     "`Element.canonical_concept` labels standard us-gaap and ifrs-full "
     "elements only, from a curated table; a filer that reports the line under "
     "its own extension is missing from it.\n"

@@ -28,7 +28,6 @@ READ_ONLY_MCP_TOOLS: frozenset[str] = frozenset(
     "consolidation-worksheet",
     "preview-consolidation-entries",
     "build-fact-grid",
-    "resolve-element",
     "disclosures",
     "information-block",
     "describe-filing",

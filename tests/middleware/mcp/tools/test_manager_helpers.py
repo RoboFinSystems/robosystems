@@ -24,7 +24,6 @@ def mock_client():
 def tools(mock_client):
   """Create GraphMCPTools with all feature flags disabled."""
   with (
-    patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
     patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
   ):
     mock_env.MCP_WORKSPACE_ENABLED = False
@@ -37,7 +36,6 @@ def tools(mock_client):
 def tools_with_roboledger(mock_client):
   """Create GraphMCPTools with roboledger extension."""
   with (
-    patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
     patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
   ):
     mock_env.MCP_WORKSPACE_ENABLED = False
@@ -80,9 +78,6 @@ class TestGetToolDefinitionHelpers:
   def test_curated_tools_empty_without_roboledger(self, tools):
     assert tools._get_curated_tool_definitions() == []
 
-  def test_semantic_tools_empty_when_not_initialized(self, tools):
-    assert tools._get_semantic_tool_definitions() == []
-
   def test_curated_tools_present_with_roboledger(self, tools_with_roboledger):
     defs = tools_with_roboledger._get_curated_tool_definitions()
     names = {d["name"] for d in defs}
@@ -100,7 +95,6 @@ class TestGetToolDefinitionHelpers:
     because they have no OLTP tenant schema."""
     mock_client.graph_id = "sec"
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch.object(GraphMCPTools, "_is_shared_repository", return_value=True),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
@@ -124,7 +118,6 @@ class TestGetToolDefinitionHelpers:
     query errors. Neither tool is advertised there."""
     mock_client.graph_id = "sec"
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch.object(GraphMCPTools, "_is_shared_repository", return_value=True),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
@@ -142,7 +135,6 @@ class TestGetToolDefinitionHelpers:
 
   def test_graphql_tools_present_on_tenant_graph(self, mock_client):
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch.object(GraphMCPTools, "_is_shared_repository", return_value=False),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
@@ -164,7 +156,6 @@ class TestGetToolDefinitionHelpers:
     stay available on a read-only surface (graph viewers, read-only
     operators); only the writes require a writable graph."""
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
       mock_env.MCP_WORKSPACE_ENABLED = False
@@ -199,7 +190,6 @@ class TestGetToolDefinitionHelpers:
     self, mock_client
   ):
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
       mock_env.MCP_WORKSPACE_ENABLED = False
@@ -236,7 +226,6 @@ class TestGetToolDefinitionHelpers:
     though read_only no longer does."""
     mock_client.graph_id = "sec"
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch.object(GraphMCPTools, "_is_shared_repository", return_value=True),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
@@ -265,7 +254,6 @@ class TestGetToolDefinitionHelpers:
     with "Invalid graph_id for schema name: sec" if called."""
     mock_client.graph_id = "sec"
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch.object(GraphMCPTools, "_is_shared_repository", return_value=True),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
@@ -331,11 +319,6 @@ class TestCallToolErrors:
   @pytest.mark.asyncio
   async def test_disabled_fact_grid_raises(self, tools):
     result = await tools.call_tool("build-fact-grid", {})
-    assert "not available" in result or "Error" in result
-
-  @pytest.mark.asyncio
-  async def test_disabled_resolve_element_raises(self, tools):
-    result = await tools.call_tool("resolve-element", {})
     assert "not available" in result or "Error" in result
 
   @pytest.mark.asyncio
@@ -596,7 +579,6 @@ class TestTaxonomyToolRegistration:
   def tools_with_taxonomy(self, mock_client):
     """GraphMCPTools with roboledger + ROBOLEDGER_ENABLED."""
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
       mock_env.MCP_WORKSPACE_ENABLED = False
@@ -624,7 +606,6 @@ class TestTaxonomyToolRegistration:
     """The mapping READS stay available on read-only graphs; the registrar
     write tools require a writable surface."""
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
       mock_env.MCP_WORKSPACE_ENABLED = False
@@ -648,7 +629,6 @@ class TestTaxonomyToolRegistration:
   def test_taxonomy_tools_not_without_extension(self, mock_client):
     """Taxonomy tools should NOT appear without roboledger extension."""
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
       mock_env.MCP_WORKSPACE_ENABLED = False
@@ -691,7 +671,6 @@ class TestTaxonomyToolRegistration:
   ):
     """call_tool should return error for taxonomy tools when not available."""
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
       mock_env.MCP_WORKSPACE_ENABLED = False
@@ -737,7 +716,6 @@ class TestSubgraphToolGating:
     client.graph_id = graph_id
     client.close = AsyncMock()
     with (
-      patch.object(GraphMCPTools, "_should_include_semantic_tools", return_value=False),
       patch("robosystems.middleware.mcp.tools.manager.env") as mock_env,
     ):
       mock_env.MCP_WORKSPACE_ENABLED = False

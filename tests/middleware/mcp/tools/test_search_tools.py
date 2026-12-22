@@ -102,8 +102,7 @@ class TestSearchDocumentsTool:
     assert filing <= set(shared.get_tool_definition()["inputSchema"]["properties"])
     tenant_defn = tenant.get_tool_definition()
     assert not filing & set(tenant_defn["inputSchema"]["properties"])
-    for name in ("search-text", "resolve-element"):
-      assert name not in tenant_defn["description"]
+    assert "search-text" not in tenant_defn["description"]
     assert "list-documents" not in shared.get_tool_definition()["description"]
 
   @pytest.mark.asyncio

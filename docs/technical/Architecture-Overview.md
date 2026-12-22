@@ -371,7 +371,7 @@ Graph vector search runs on the graph API instances themselves — no separate v
 
 [Semantic Memory](#semantic-memory) is a separate vector path and does not run here: its embeddings are rows in the platform database, searched with pgvector.
 
-**What element resolution actually uses.** The MCP `resolve-element` tool maps natural-language financial concepts to XBRL element names without a vector index: it matches against a small in-memory set of curated canonical-concept embeddings (`adapters/sec/enrichment`) with a text-label fallback. There is no per-element vector index — the SEC corpus carries millions of elements dominated by single-filing filer extensions, and embedding search across all of them returns low-signal noise. The tool is manifest-gated on `has_semantic_enrichment`, which only the SEC repository sets.
+**How a plain concept finds its value.** On `sec`, `build-fact-grid` takes names such as `revenue` in `canonical_concepts`. A fixed table in code maps each name to its standardized `rs-gaap` rows, and a second one to the tags filers use, for a company with no standardized value. No embedding is involved, and there is no per-element vector index: the SEC corpus carries millions of elements dominated by single-filing filer extensions, and embedding search across all of them returns low-signal noise.
 
 ### Infrastructure Design
 
@@ -1035,7 +1035,7 @@ See individual app repositories for specific deployment workflows.
 - Same-day pickups through the day that refresh the per-filer catalog only, without touching the graph
 - 8-K earnings releases and their exhibits captured every half hour during EDGAR's business hours, kept with each filing's documents and read whole through the filing-text views
 - Schedules ship stopped; a deployment turns them on in the Dagster UI
-- Curated canonical-concept resolution mapping natural language to XBRL element names via the `resolve-element` MCP tool
+- Plain concept names (`revenue`, `total_assets`) answered from standardized rows, or the filer's own tag, by `build-fact-grid`
 - OpenSearch text and semantic indexing of filing narrative sections and iXBRL text-block disclosures
 - Rate-limited API access with backoff
 

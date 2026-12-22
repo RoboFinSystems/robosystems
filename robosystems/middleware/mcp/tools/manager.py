@@ -352,8 +352,6 @@ class GraphMCPTools:
     self.describe_filing_tool = None
     self.search_text_tool = None
     self.read_text_tool = None
-    self.resolve_element_tool = None
-    self.resolve_structure_tool = None
 
     if self._has_extension("roboledger"):
       self.example_queries_tool = ExampleQueriesTool(graph_client)
@@ -394,11 +392,6 @@ class GraphMCPTools:
         self.preview_consolidation_entries_tool = PreviewConsolidationEntriesTool(
           graph_client
         )
-
-      if self._should_include_semantic_tools():
-        from .resolve_element_tool import ResolveElementTool
-
-        self.resolve_element_tool = ResolveElementTool(graph_client)
 
     # Layer 3: graph lifecycle, a subset of `/v1/graphs/{g}/operations/*`.
     # `change-tier` stays REST-only: a destructive, billed EBS migration.
@@ -895,33 +888,6 @@ class GraphMCPTools:
     except Exception:
       return False
 
-  def _should_include_semantic_tools(self) -> bool:
-    """True when the (parent) manifest declares has_semantic_enrichment."""
-    try:
-      from robosystems.config.shared_repositories import (
-        get_manifest,
-        is_shared_repository_or_subgraph,
-        resolve_shared_repository_parent,
-      )
-
-      graph_id = self.client.graph_id
-      if is_shared_repository_or_subgraph(graph_id):
-        graph_id = resolve_shared_repository_parent(graph_id)
-      manifest = get_manifest(graph_id)
-      if manifest and manifest.has_semantic_enrichment:
-        return True
-    except Exception as exc:
-      graph_id = getattr(self.client, "graph_id", "unknown")
-      logger.debug(f"Semantic enrichment check failed for {graph_id}: {exc}")
-    return False
-
-  def _get_semantic_tool_definitions(self) -> list[dict[str, Any]]:
-    if self.resolve_element_tool is None:
-      return []
-    return [
-      self.resolve_element_tool.get_tool_definition(),
-    ]
-
   def _get_navigation_tool_definitions(self) -> list[dict[str, Any]]:
     tools = []
     if self.list_subgraphs_tool is not None:
@@ -1104,7 +1070,6 @@ class GraphMCPTools:
 
     if self._has_extension("roboledger") and self.example_queries_tool is not None:
       tools.append(self.example_queries_tool.get_tool_definition())
-      tools.extend(self._get_semantic_tool_definitions())
       tools.extend(self._get_curated_tool_definitions())
       tools.extend(self._get_fact_grid_tool_definitions())
       tools.extend(self._get_materialization_tool_definitions())
@@ -1282,10 +1247,6 @@ class GraphMCPTools:
       # Always built; the reason is there so the row reads like the rest.
       "read-graph-cypher": _Route(self.cypher_tool, "tool is not available."),
       "get-example-queries": _Route(self.example_queries_tool, _NO_LEDGER_SCHEMA),
-      "resolve-element": _Route(
-        self.resolve_element_tool,
-        "tool is not available. This graph does not have semantic enrichment enabled.",
-      ),
       "financial-statement-analysis": _Route(
         self.financial_statement_analysis_tool,
         _NO_LEDGER_SCHEMA,
