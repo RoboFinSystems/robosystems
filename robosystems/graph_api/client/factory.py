@@ -405,39 +405,13 @@ async def get_graph_client_for_instance(
   return GraphClient(base_url=api_url, api_key=api_key)
 
 
-async def boost_graph_memory(graph_id: str, target: str = "both") -> dict[str, Any]:
-  """Raise memory limits for staging (``duckdb``) or materialization (``ladybug``).
-
-  The boost stays active until :func:`release_graph_memory`. Never raises — a
-  failed boost degrades to default limits rather than blocking the operation.
-  """
-  client = await get_graph_client(graph_id, operation_type="write")
-
-  try:
-    result = await client.boost_memory(graph_id, target=target)
-    logger.info(f"Memory boost for {graph_id}: {result.get('message', 'done')}")
-    return result
-  except Exception as e:
-    logger.warning(f"Failed to boost memory for {graph_id}: {e}")
-    return {
-      "graph_id": graph_id,
-      "target": target,
-      "duckdb_boosted": False,
-      "ladybug_boosted": False,
-      "message": f"Boost failed: {e}",
-    }
-  finally:
-    await client.close()
-
-
 async def release_graph_memory(
   graph_id: str, target: str = "both", aggressive: bool = True
 ) -> dict[str, Any]:
   """Close connections and return buffer memory to the OS.
 
-  Unlike :meth:`GraphClient.restore_memory`, which only lowers the ceiling,
-  this frees the buffers. ``aggressive`` adds GC and ``malloc_trim`` on the
-  LadybugDB side. Never raises.
+  ``aggressive`` adds GC and ``malloc_trim`` on the LadybugDB side. Never
+  raises.
   """
   client = await get_graph_client(graph_id, operation_type="write")
 

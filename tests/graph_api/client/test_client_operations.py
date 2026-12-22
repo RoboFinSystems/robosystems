@@ -69,7 +69,7 @@ class TestClassifyOperation:
     assert GraphClient._classify_operation("/databases/kg1/ingest/s3") == "ingest"
 
   @pytest.mark.parametrize(
-    "path", ["/databases/kg1/memory/boost", "/databases/kg1/memory/status"]
+    "path", ["/databases/kg1/memory/boost", "/databases/kg1/memory/release"]
   )
   def test_memory_subpaths_currently_fall_through_to_other(self, path):
     """Characterisation, not endorsement: the memory check only inspects the
@@ -95,22 +95,6 @@ class TestMemoryManagement:
     await client.boost_memory("kg1", target="duckdb")
 
     assert _call(request_mock)[2]["json_data"] == {"target": "duckdb"}
-
-  @pytest.mark.asyncio
-  async def test_restore_memory(self, client, request_mock):
-    await client.restore_memory("kg1")
-
-    method, path, _ = _call(request_mock)
-    assert method == "POST"
-    assert "kg1" in path and "memory" in path
-
-  @pytest.mark.asyncio
-  async def test_memory_status(self, client, request_mock):
-    await client.memory_status("kg1")
-
-    method, path, _ = _call(request_mock)
-    assert method == "GET"
-    assert "memory" in path
 
 
 @pytest.mark.unit
@@ -141,24 +125,6 @@ class TestDatabaseLifecycle:
       await client.database_exists("kg1")
 
   @pytest.mark.asyncio
-  async def test_ensure_database_exists_creates_when_missing(self, client):
-    client.database_exists = AsyncMock(return_value=False)
-    client.create_database = AsyncMock()
-
-    await client.ensure_database_exists("kg1", schema_type="entity")
-
-    client.create_database.assert_awaited_once_with("kg1", "entity")
-
-  @pytest.mark.asyncio
-  async def test_ensure_database_exists_is_a_noop_when_present(self, client):
-    client.database_exists = AsyncMock(return_value=True)
-    client.create_database = AsyncMock()
-
-    await client.ensure_database_exists("kg1")
-
-    client.create_database.assert_not_awaited()
-
-  @pytest.mark.asyncio
   async def test_swap_database_without_lock_token(self, client, request_mock):
     await client.swap_database("kg1")
 
@@ -175,27 +141,6 @@ class TestDatabaseLifecycle:
     assert _call(request_mock)[2]["headers"] == {
       "X-Materialization-Lock-Token": "tok-123"
     }
-
-
-@pytest.mark.unit
-class TestDDLAndExistence:
-  @pytest.mark.asyncio
-  async def test_execute_ddl_targets_explicit_graph(self, client):
-    client.query = AsyncMock(return_value={"rows": []})
-
-    await client.execute_ddl("CREATE NODE TABLE Foo(id STRING, PRIMARY KEY(id))", "kg1")
-
-    client.query.assert_awaited_once()
-    assert client.query.await_args.args[1] == "kg1"
-
-  @pytest.mark.asyncio
-  async def test_execute_ddl_falls_back_to_client_graph(self, client):
-    client.graph_id = "kg_default"
-    client.query = AsyncMock(return_value={})
-
-    await client.execute_ddl("CREATE NODE TABLE Foo(id STRING, PRIMARY KEY(id))")
-
-    assert client.query.await_args.args[1] == "kg_default"
 
 
 @pytest.mark.unit

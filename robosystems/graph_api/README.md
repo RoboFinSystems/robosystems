@@ -99,8 +99,7 @@ The index is a LadybugDB HNSW index, searched in Cypher (`CALL QUERY_VECTOR_INDE
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| POST | `/databases/{graph_id}/memory/{boost,restore,release}` | Temporarily raise or drop a database's memory budget |
-| GET | `/databases/{graph_id}/memory/status` | Current budget and whether a boost is active |
+| POST | `/databases/{graph_id}/memory/{boost,release}` | Temporarily raise a database's memory budget, or close its connections to free the memory |
 | GET | `/tasks` · `/tasks/stats` | List and aggregate background tasks |
 | GET | `/tasks/{task_id}/status` | Poll a task |
 | GET | `/tasks/{task_id}/monitor` | SSE progress stream |

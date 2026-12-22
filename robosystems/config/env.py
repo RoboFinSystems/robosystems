@@ -622,9 +622,6 @@ class EnvConfig:
     get_str_env("SHARED_REPLICA_ALB_URL", "")
     or _get_shared_replica_alb_url_from_cloudformation()
   )
-  # Repositories deployed on shared writer instances (infrastructure only; for
-  # "is this a shared repo" use config.shared_repositories).
-  SHARED_REPOSITORIES = get_list_env("SHARED_REPOSITORIES", "")
 
   # --- Connection Providers ---
   # Mounts the /connections router; the provider flags below require it.
@@ -739,9 +736,6 @@ class EnvConfig:
 
   GRAPH_API_URL = get_str_env("GRAPH_API_URL", "http://localhost:8001")
   GRAPH_API_KEY = get_secret_value("GRAPH_API_KEY", "")
-
-  # Dev/local only; in AWS the graph.yml tier decides the backend.
-  GRAPH_SHARED_REPOSITORY_BACKEND = get_str_env("GRAPH_SHARED_REPOSITORY_BACKEND", "")
 
   # DynamoDB registries
   GRAPH_REGISTRY_TABLE = get_str_env(

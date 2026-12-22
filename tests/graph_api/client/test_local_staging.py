@@ -160,7 +160,6 @@ async def test_memory_calls_answer_without_a_tier(local, monkeypatch):
   monkeypatch.setattr("robosystems.graph_api.core.memory_manager.env.CLUSTER_TIER", "")
 
   assert (await local.boost_memory("sec"))["duckdb_boosted"] is False
-  assert (await local.restore_memory("sec"))["duckdb_restored"] is True
 
 
 @pytest.mark.unit

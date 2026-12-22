@@ -92,7 +92,6 @@ not `exceptions.py` — import them from `robosystems.graph_api.client.factory`.
 await client.query(cypher, graph_id, parameters=None, streaming=False)
 await client.execute_query(...)          # query + result unwrapping
 await client.execute_single(...)         # first row only
-await client.execute_ddl(ddl, graph_id)
 
 await client.create_database(graph_id, schema_type="entity")
 await client.delete_database(graph_id)
@@ -111,7 +110,7 @@ await client.swap_database(...)          # blue-green promotion
 
 await client.health_check()
 await client.get_storage_breakdown(graph_id)
-await client.boost_memory(graph_id)      # and restore_memory / release_memory
+await client.boost_memory(graph_id)      # and release_memory
 ```
 
 ### Streaming

@@ -656,13 +656,12 @@ class TestRouteTarget:
 
 @pytest.mark.unit
 class TestMemoryHelpersCloseClient:
-  """The boost/release helpers must close the client they open."""
+  """The release helper must close the client it opens."""
 
   @pytest.mark.asyncio
   @pytest.mark.parametrize(
     ("helper", "method"),
     [
-      ("boost_graph_memory", "boost_memory"),
       ("release_graph_memory", "release_memory"),
     ],
   )

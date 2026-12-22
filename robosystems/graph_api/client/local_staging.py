@@ -217,13 +217,6 @@ class LocalStagingClient:
     boosted = ensure_duckdb_memory_boosted(graph_id)
     return {"graph_id": graph_id, "duckdb_boosted": bool(boosted)}
 
-  async def restore_memory(self, graph_id: str) -> dict[str, Any]:
-    """Put DuckDB's memory limit back after a boost."""
-    from robosystems.graph_api.core.memory_manager import restore_duckdb_memory
-
-    restore_duckdb_memory(graph_id)
-    return {"graph_id": graph_id, "duckdb_restored": True}
-
   async def checkpoint(self, graph_id: str) -> Path:
     """Fold the write-ahead log into the file and close it, ready to copy.
 

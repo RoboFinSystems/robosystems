@@ -1,5 +1,5 @@
-"""Memory boost/restore/release endpoints for orchestrated staging and
-materialization runs. /restore only lowers limits; /release frees memory.
+"""Memory boost and release endpoints for orchestrated staging and
+materialization runs. /release closes connections, which frees the memory.
 """
 
 from typing import Literal
@@ -14,8 +14,6 @@ from robosystems.graph_api.core.memory_manager import (
   is_ladybug_memory_boosted,
   release_duckdb_memory,
   release_ladybug_memory,
-  restore_duckdb_memory,
-  restore_ladybug_memory,
 )
 from robosystems.logger import logger
 
@@ -38,23 +36,6 @@ class MemoryBoostResponse(BaseModel):
   ladybug_boosted: bool
   ladybug_boost_mb: int | None
   message: str
-
-
-class MemoryRestoreResponse(BaseModel):
-  """Response from memory restore operation."""
-
-  graph_id: str
-  duckdb_restored: bool
-  ladybug_restored: bool
-  message: str
-
-
-class MemoryStatusResponse(BaseModel):
-  """Response showing current memory boost status."""
-
-  graph_id: str
-  duckdb_boosted: bool
-  ladybug_boosted: bool
 
 
 class MemoryReleaseRequest(BaseModel):
@@ -84,7 +65,7 @@ async def boost_memory(
   Boost memory for staging (DuckDB) or materialization (LadybugDB) operations.
 
   Call this before starting a batch of staging or materialization operations.
-  The boost will remain active until restore_memory is called.
+  The boost will remain active until release_memory is called.
 
   Args:
       graph_id: Graph database identifier
@@ -171,48 +152,6 @@ async def boost_memory(
   )
 
 
-@router.post("/restore", response_model=MemoryRestoreResponse)
-async def restore_memory(
-  graph_id: str = Path(..., description="Graph database identifier"),
-) -> MemoryRestoreResponse:
-  """
-  Restore DuckDB and LadybugDB memory to default after staging/materialization.
-
-  This endpoint should be called by Dagster after a staging or materialization
-  job completes to release the temporarily boosted memory allocation.
-
-  The restore operation:
-  1. Clears the DuckDB memory override and reconfigures connections
-  2. Clears the LadybugDB memory override and recreates the database
-
-  Returns:
-      MemoryRestoreResponse indicating what was restored
-  """
-  logger.info(f"Restoring memory for graph {graph_id}")
-
-  duckdb_restored = restore_duckdb_memory(graph_id)
-  ladybug_restored = restore_ladybug_memory(graph_id)
-
-  if duckdb_restored or ladybug_restored:
-    parts = []
-    if duckdb_restored:
-      parts.append("DuckDB")
-    if ladybug_restored:
-      parts.append("LadybugDB")
-    message = f"Restored memory for: {', '.join(parts)}"
-  else:
-    message = "No memory boost was active (nothing to restore)"
-
-  logger.info(f"Memory restore complete for {graph_id}: {message}")
-
-  return MemoryRestoreResponse(
-    graph_id=graph_id,
-    duckdb_restored=duckdb_restored,
-    ladybug_restored=ladybug_restored,
-    message=message,
-  )
-
-
 @router.post("/release", response_model=MemoryReleaseResponse)
 async def release_memory(
   graph_id: str = Path(..., description="Graph database identifier"),
@@ -221,9 +160,8 @@ async def release_memory(
   """
   Release memory by closing connections and freeing buffers.
 
-  Unlike /restore (which only reconfigures memory limits), this endpoint
-  actually closes connections to force the database engines to release
-  their buffer memory back to the OS.
+  Closes connections to force the database engines to release their buffer
+  memory back to the OS; lowering a limit alone would not free it.
 
   Call this after staging or materialization operations complete to
   free memory that would otherwise remain allocated until connection timeout.
@@ -277,21 +215,4 @@ async def release_memory(
     duckdb_released=duckdb_released,
     ladybug_released=ladybug_released,
     message=message,
-  )
-
-
-@router.get("/status", response_model=MemoryStatusResponse)
-async def memory_status(
-  graph_id: str = Path(..., description="Graph database identifier"),
-) -> MemoryStatusResponse:
-  """
-  Check if memory is currently boosted for a graph.
-
-  Returns:
-      MemoryStatusResponse with current boost status
-  """
-  return MemoryStatusResponse(
-    graph_id=graph_id,
-    duckdb_boosted=is_duckdb_memory_boosted(graph_id),
-    ladybug_boosted=is_ladybug_memory_boosted(graph_id),
   )
