@@ -139,12 +139,23 @@ jobs:
         run: |
           uv cache prune --ci
 
+  # The suite runs as two shards on two runners, each with its own service
+  # containers, so the wall time is the longer shard and not their sum. The
+  # shards are cut by directory and balanced on measured time; `rest` takes
+  # every directory `operations` does not name, so a new one is never left out.
   pytest:
+    name: pytest (${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [operations, rest]
     runs-on: ${{ fromJSON(inputs.runner_config) }}
     timeout-minutes: 30
     permissions:
       contents: read
     env:
+      # One data file per shard, combined by the coverage job below.
+      COVERAGE_FILE: .coverage.${{ matrix.shard }}
       # Environment setup
       ENVIRONMENT: test
       LOG_LEVEL: INFO
@@ -415,8 +426,11 @@ jobs:
           echo "✅ vector extension installed"
 
       - name: Run tests
-        # The suite takes 9 to 14 minutes on a hosted runner; 15 failed a slow one.
+        # A shard takes about five minutes on a hosted runner; the whole
+        # suite on one runner took 9 to 14 and a slow runner once passed 15.
         timeout-minutes: 25
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           # Run tests (exclude slow tests), one xdist worker per vCPU
           # (`auto` counts physical cores, which halves a hosted runner).
@@ -424,18 +438,25 @@ jobs:
           # (tests/xdist_workers.py); the extensions DB stays shared, which
           # `--dist loadfile` makes safe. Same flags as `just test`, plus
           # coverage, which is measured and reported but sets no floor.
-          uv run pytest -n logical --dist loadfile --tb=short -m "not slow" \
-            --cov --cov-report=term:skip-covered --cov-report=json:coverage.json
+          OPERATIONS=(tests/operations tests/taxonomy tests/worker)
+          if [ "$SHARD" = "operations" ]; then
+            TARGETS=("${OPERATIONS[@]}")
+          else
+            TARGETS=(tests)
+            for dir in "${OPERATIONS[@]}"; do TARGETS+=("--ignore=$dir"); done
+          fi
+          uv run pytest "${TARGETS[@]}" -n logical --dist loadfile --tb=short \
+            -m "not slow" --cov --cov-report=
 
-      - name: Report coverage
+      - name: Keep the shard's coverage data
         if: always()
-        run: |
-          test -f coverage.json || exit 0
-          {
-            echo "### Coverage"
-            echo
-            jq -r '.totals | "**\(.percent_covered_display)%** of \(.num_statements) statements (\(.missing_lines) missed)"' coverage.json
-          } >> "$GITHUB_STEP_SUMMARY"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.shard }}
+          path: .coverage.${{ matrix.shard }}
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 1
 
       - name: Post-test cleanup
         if: always()
@@ -460,3 +481,50 @@ jobs:
         if: always() && !contains(runner.name, 'robosystems')
         run: |
           uv cache prune --ci
+
+  # Coverage for the whole suite, from the two shards' data. Reported, with no
+  # floor: it never fails the run.
+  coverage:
+    needs: [pytest]
+    if: always()
+    runs-on: ${{ fromJSON(inputs.runner_config) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          token: ${{ github.token }}
+
+      - name: Setup Python (GitHub-hosted runners only)
+        if: runner.os == 'Linux' && !contains(runner.name, 'robosystems')
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: ${{ inputs.python-version || '3.14' }}
+
+      - name: Install uv (GitHub-hosted runners only)
+        if: runner.os == 'Linux' && !contains(runner.name, 'robosystems')
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.7" # keep in step with the ghcr.io/astral-sh/uv tag in Dockerfile and Dockerfile.lambda
+
+      - name: Fetch the shards' coverage data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+
+      - name: Report coverage
+        run: |
+          ls .coverage.* > /dev/null 2>&1 || { echo "No coverage data: a shard did not finish."; exit 0; }
+          uvx --from 'coverage>=7.17,<8' coverage combine
+          uvx --from 'coverage>=7.17,<8' coverage json -o coverage.json --quiet || exit 0
+          {
+            echo "### Coverage"
+            echo
+            jq -r '.totals | "**\(.percent_covered_display)%** of \(.num_statements) statements (\(.missing_lines) missed)"' coverage.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
