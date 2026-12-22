@@ -802,7 +802,7 @@ class GraphClient(BaseGraphClient):
     """Raise memory limits for staging (DuckDB) or materialization (LadybugDB).
 
     Call before a batch of staging or materialization operations. The boost
-    stays active until :meth:`restore_memory` or :meth:`release_memory`.
+    stays active until :meth:`release_memory`.
     ``target`` is ``duckdb``, ``ladybug`` or ``both``.
     """
     response = await self._request(
@@ -813,27 +813,13 @@ class GraphClient(BaseGraphClient):
     )
     return response.json()
 
-  async def restore_memory(self, graph_id: str) -> dict[str, Any]:
-    """Restore memory limits to their defaults.
-
-    Reconfigures limits only — connections stay open and buffers stay
-    allocated. Use :meth:`release_memory` to actually hand memory back.
-    """
-    response = await self._request(
-      "POST",
-      f"/databases/{graph_id}/memory/restore",
-      timeout=30.0,
-    )
-    return response.json()
-
   async def release_memory(
     self, graph_id: str, target: str = "both", aggressive: bool = True
   ) -> dict[str, Any]:
     """Close connections and return buffer memory to the OS.
 
-    Closing connections is what forces the engines to give buffers back;
-    :meth:`restore_memory` only lowers the configured ceiling. Call after
-    staging or materialization completes. ``aggressive`` additionally runs GC
+    Closing connections is what forces the engines to give buffers back.
+    Call after staging or materialization completes. ``aggressive`` additionally runs GC
     and ``malloc_trim`` on the LadybugDB side.
     """
     response = await self._request(
@@ -841,14 +827,6 @@ class GraphClient(BaseGraphClient):
       f"/databases/{graph_id}/memory/release",
       json_data={"target": target, "aggressive": aggressive},
       timeout=60.0,  # Longer timeout for aggressive cleanup
-    )
-    return response.json()
-
-  async def memory_status(self, graph_id: str) -> dict[str, Any]:
-    """Report whether memory is currently boosted for a graph."""
-    response = await self._request(
-      "GET",
-      f"/databases/{graph_id}/memory/status",
     )
     return response.json()
 
@@ -993,13 +971,6 @@ class GraphClient(BaseGraphClient):
         return False
       raise
 
-  async def ensure_database_exists(
-    self, graph_id: str, schema_type: str = "entity"
-  ) -> None:
-    """Ensure a database exists, creating it if necessary."""
-    if not await self.database_exists(graph_id):
-      await self.create_database(graph_id, schema_type)
-
   async def swap_database(
     self, graph_id: str, lock_token: str | None = None
   ) -> dict[str, Any]:
@@ -1019,14 +990,6 @@ class GraphClient(BaseGraphClient):
       headers=headers or None,
     )
     return response.json()
-
-  async def execute_ddl(self, ddl: str, graph_id: str | None = None) -> dict[str, Any]:
-    """Execute a DDL statement (CREATE NODE TABLE, CREATE REL TABLE, ...).
-
-    Defaults to the client's bound graph when ``graph_id`` is omitted.
-    """
-    target_graph = graph_id or self._bound_database()
-    return cast(dict[str, Any], await self.query(ddl, target_graph))
 
   async def node_exists(
     self, label: str, filters: dict[str, Any] | None = None

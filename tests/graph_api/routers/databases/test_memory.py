@@ -181,60 +181,6 @@ class TestBoostMemory:
     assert response.status_code == 422
 
 
-class TestRestoreMemory:
-  """Test cases for POST /databases/{graph_id}/memory/restore endpoint."""
-
-  @pytest.mark.unit
-  def test_restore_both_restored(self, memory_client):
-    """Test restoring memory when both were boosted."""
-    with (
-      patch(f"{MODULE}.restore_duckdb_memory", return_value=True) as mock_duck,
-      patch(f"{MODULE}.restore_ladybug_memory", return_value=True) as mock_lbug,
-    ):
-      response = memory_client.post("/databases/testgraph/memory/restore")
-
-      assert response.status_code == 200
-      data = response.json()
-      assert data["graph_id"] == "testgraph"
-      assert data["duckdb_restored"] is True
-      assert data["ladybug_restored"] is True
-      assert "DuckDB" in data["message"]
-      assert "LadybugDB" in data["message"]
-
-      mock_duck.assert_called_once_with("testgraph")
-      mock_lbug.assert_called_once_with("testgraph")
-
-  @pytest.mark.unit
-  def test_restore_duckdb_only(self, memory_client):
-    """Test restoring when only DuckDB was boosted."""
-    with (
-      patch(f"{MODULE}.restore_duckdb_memory", return_value=True),
-      patch(f"{MODULE}.restore_ladybug_memory", return_value=False),
-    ):
-      response = memory_client.post("/databases/testgraph/memory/restore")
-
-      assert response.status_code == 200
-      data = response.json()
-      assert data["duckdb_restored"] is True
-      assert data["ladybug_restored"] is False
-      assert "DuckDB" in data["message"]
-
-  @pytest.mark.unit
-  def test_restore_nothing_to_restore(self, memory_client):
-    """Test restoring when nothing was boosted."""
-    with (
-      patch(f"{MODULE}.restore_duckdb_memory", return_value=False),
-      patch(f"{MODULE}.restore_ladybug_memory", return_value=False),
-    ):
-      response = memory_client.post("/databases/testgraph/memory/restore")
-
-      assert response.status_code == 200
-      data = response.json()
-      assert data["duckdb_restored"] is False
-      assert data["ladybug_restored"] is False
-      assert "No memory boost was active" in data["message"]
-
-
 class TestReleaseMemory:
   """Test cases for POST /databases/{graph_id}/memory/release endpoint."""
 
@@ -382,66 +328,6 @@ class TestReleaseMemory:
 
       assert response.status_code == 200
       mock_lbug.assert_called_once_with("testgraph", aggressive=False)
-
-
-class TestMemoryStatus:
-  """Test cases for GET /databases/{graph_id}/memory/status endpoint."""
-
-  @pytest.mark.unit
-  def test_status_not_boosted(self, memory_client):
-    """Test status when no memory boost is active."""
-    with (
-      patch(f"{MODULE}.is_duckdb_memory_boosted", return_value=False),
-      patch(f"{MODULE}.is_ladybug_memory_boosted", return_value=False),
-    ):
-      response = memory_client.get("/databases/testgraph/memory/status")
-
-      assert response.status_code == 200
-      data = response.json()
-      assert data["graph_id"] == "testgraph"
-      assert data["duckdb_boosted"] is False
-      assert data["ladybug_boosted"] is False
-
-  @pytest.mark.unit
-  def test_status_both_boosted(self, memory_client):
-    """Test status when both systems are boosted."""
-    with (
-      patch(f"{MODULE}.is_duckdb_memory_boosted", return_value=True),
-      patch(f"{MODULE}.is_ladybug_memory_boosted", return_value=True),
-    ):
-      response = memory_client.get("/databases/testgraph/memory/status")
-
-      assert response.status_code == 200
-      data = response.json()
-      assert data["duckdb_boosted"] is True
-      assert data["ladybug_boosted"] is True
-
-  @pytest.mark.unit
-  def test_status_duckdb_only_boosted(self, memory_client):
-    """Test status when only DuckDB is boosted."""
-    with (
-      patch(f"{MODULE}.is_duckdb_memory_boosted", return_value=True),
-      patch(f"{MODULE}.is_ladybug_memory_boosted", return_value=False),
-    ):
-      response = memory_client.get("/databases/testgraph/memory/status")
-
-      assert response.status_code == 200
-      data = response.json()
-      assert data["duckdb_boosted"] is True
-      assert data["ladybug_boosted"] is False
-
-  @pytest.mark.unit
-  def test_status_different_graph_ids(self, memory_client):
-    """Test that graph_id is correctly returned in response."""
-    with (
-      patch(f"{MODULE}.is_duckdb_memory_boosted", return_value=False),
-      patch(f"{MODULE}.is_ladybug_memory_boosted", return_value=False),
-    ):
-      response = memory_client.get("/databases/sec/memory/status")
-
-      assert response.status_code == 200
-      data = response.json()
-      assert data["graph_id"] == "sec"
 
 
 class TestMemoryModels:
