@@ -211,6 +211,32 @@ class TestReleaseDuckdbMemory:
     assert result["connections_closed"] == 3
     assert result["success"] is True
 
+  def test_release_ends_the_boost(self):
+    """A released graph is no longer reported as boosted."""
+    from robosystems.graph_api.core.duckdb.pool import (
+      get_duckdb_memory_override,
+      set_duckdb_memory_override,
+    )
+    from robosystems.graph_api.core.memory_manager import (
+      _active_duckdb_boosts,
+      is_duckdb_memory_boosted,
+      release_duckdb_memory,
+    )
+
+    set_duckdb_memory_override("8GB", "test_graph")
+    _active_duckdb_boosts.add("test_graph")
+    mock_pool = MagicMock()
+    mock_pool._pools = {}
+
+    with patch(
+      "robosystems.graph_api.core.duckdb.pool.get_duckdb_pool",
+      return_value=mock_pool,
+    ):
+      release_duckdb_memory("test_graph")
+
+    assert get_duckdb_memory_override("test_graph") is None
+    assert is_duckdb_memory_boosted("test_graph") is False
+
   def test_release_zero_connections(self):
     """Graph not in pool returns zero connections."""
     from robosystems.graph_api.core.memory_manager import release_duckdb_memory
@@ -264,6 +290,33 @@ class TestReleaseLadybugMemory:
 
     assert result["success"] is True
     assert result["aggressive"] is True
+
+  def test_release_ends_the_boost(self):
+    """A released graph reopens at its default size and is not reported boosted."""
+    from robosystems.graph_api.core.ladybug.config import (
+      get_ladybug_memory_override,
+      set_ladybug_memory_override,
+    )
+    from robosystems.graph_api.core.memory_manager import (
+      _active_ladybug_boosts,
+      is_ladybug_memory_boosted,
+      release_ladybug_memory,
+    )
+
+    set_ladybug_memory_override(4096, graph_id="test_graph")
+    _active_ladybug_boosts.add("test_graph")
+
+    try:
+      with patch(
+        "robosystems.graph_api.core.ladybug.pool.get_connection_pool",
+        return_value=MagicMock(),
+      ):
+        release_ladybug_memory("test_graph")
+
+      assert get_ladybug_memory_override("test_graph") is None
+      assert is_ladybug_memory_boosted("test_graph") is False
+    finally:
+      set_ladybug_memory_override(None, graph_id="test_graph")
 
   def test_release_non_aggressive(self):
     """Non-aggressive release passes aggressive=False."""

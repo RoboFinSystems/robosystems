@@ -220,6 +220,7 @@ def release_duckdb_memory(graph_id: str) -> dict[str, int | bool | str]:
     from robosystems.graph_api.core.duckdb.pool import set_duckdb_memory_override
 
     set_duckdb_memory_override(None, graph_id=graph_id)
+    _active_duckdb_boosts.discard(graph_id)
 
     logger.info(
       f"Released DuckDB memory for {graph_id}: closed {connections_before} connections"
@@ -244,13 +245,18 @@ def release_ladybug_memory(
   """Close a graph's LadybugDB database to release its buffer pool.
 
   With ``aggressive`` (the default), also runs GC and ``malloc_trim`` so glibc
-  hands the freed arenas back to the OS rather than retaining them.
+  hands the freed arenas back to the OS rather than retaining them. A boost
+  ends here: the database next opens at its tier's default size.
   """
+  from robosystems.graph_api.core.ladybug.config import set_ladybug_memory_override
   from robosystems.graph_api.core.ladybug.pool import get_connection_pool
 
   try:
     pool = get_connection_pool()
     pool.force_database_cleanup(graph_id, aggressive=aggressive)
+
+    set_ladybug_memory_override(None, graph_id=graph_id)
+    _active_ladybug_boosts.discard(graph_id)
 
     logger.info(f"Released LadybugDB memory for {graph_id} (aggressive={aggressive})")
 
