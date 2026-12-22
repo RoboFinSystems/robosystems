@@ -79,7 +79,7 @@ class TestSafeStr:
     assert _safe_str("us-gaap:Assets") == "us-gaap:Assets"
 
   @pytest.mark.unit
-  def test_accepts_canonical_concept(self):
+  def test_accepts_a_bare_name(self):
     assert _safe_str("total_assets") == "total_assets"
 
   @pytest.mark.unit
@@ -154,38 +154,12 @@ class TestQueryFactGrid:
 
   @pytest.mark.asyncio
   @pytest.mark.unit
-  async def test_single_canonical_concept_uses_inline_anchor(self, mock_repository):
+  async def test_a_concept_on_a_ledger_is_refused_not_dropped(self, mock_repository):
+    """Dropped, it would leave a query with no element filter at all."""
     with patch(PATCH_REPO, return_value=mock_repository):
-      await query_fact_grid(MOCK_GRAPH_ID, canonical_concepts=["revenue"])
-
-    query = mock_repository.execute_query.call_args[0][0]
-    assert "(el:Element {canonical_concept: 'revenue'})" in query
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_canonical_concept_multi_uses_parameterized_where(
-    self, mock_repository
-  ):
-    with patch(PATCH_REPO, return_value=mock_repository):
-      await query_fact_grid(MOCK_GRAPH_ID, canonical_concepts=["revenue", "net_income"])
-    query = mock_repository.execute_query.call_args[0][0]
-    params = mock_repository.execute_query.call_args[0][1]
-    assert "el.canonical_concept IN $canonical_concepts" in query
-    assert params["canonical_concepts"] == ["revenue", "net_income"]
-
-  @pytest.mark.asyncio
-  @pytest.mark.unit
-  async def test_combined_elements_and_concepts_use_or(self, mock_repository):
-    with patch(PATCH_REPO, return_value=mock_repository):
-      await query_fact_grid(
-        MOCK_GRAPH_ID,
-        elements=["us-gaap:Assets"],
-        canonical_concepts=["revenue"],
-      )
-    query = mock_repository.execute_query.call_args[0][0]
-    assert (
-      "el.qname IN $elements OR el.canonical_concept IN $canonical_concepts" in query
-    )
+      with pytest.raises(ValueError, match="canonical_concepts is only available"):
+        await query_fact_grid(MOCK_GRAPH_ID, canonical_concepts=["revenue"])
+    mock_repository.execute_query.assert_not_called()
 
   @pytest.mark.asyncio
   @pytest.mark.unit
@@ -363,7 +337,7 @@ class TestQueryFactGrid:
     with patch(PATCH_REPO, return_value=mock_repository):
       await query_fact_grid(
         MOCK_GRAPH_ID,
-        canonical_concepts=["revenue", "net_income"],
+        elements=["us-gaap:Revenues", "us-gaap:NetIncomeLoss"],
         entities=["NVDA", "AAPL"],
         period_type="instant",
       )
@@ -371,7 +345,7 @@ class TestQueryFactGrid:
     match, late = query.split("\nWITH ")
     assert "ent.ticker IN $entities" in match
     assert late.startswith("el, p, f, u, ent\nWHERE ")
-    assert "el.canonical_concept IN $canonical_concepts" in late
+    assert "el.qname IN $elements" in late
     assert "p.period_type = 'instant'" in late
 
   @pytest.mark.asyncio
@@ -555,13 +529,13 @@ class TestQueryFactGrid:
     with patch(PATCH_REPO, return_value=mock_repository):
       await query_fact_grid(
         MOCK_GRAPH_ID,
-        canonical_concepts=["revenue", "net_income"],
+        elements=["us-gaap:Revenues", "us-gaap:NetIncomeLoss"],
         period_type="annual",
         form="10-K",
       )
     query = mock_repository.execute_query.call_args[0][0]
     assert "WITH" not in query
-    assert "el.canonical_concept IN $canonical_concepts" in query
+    assert "el.qname IN $elements" in query
     assert "p.duration_type = 'annual'" in query
     assert "r.form = $form" in query
 
@@ -931,6 +905,13 @@ class TestSharedOnlySelectors:
     # What a subgraph holds is whatever was written to it, as query_fact_grid
     # itself assumes; only a ledger's own graph is known to lack these.
     assert shared_only_selectors("kg1234567890abcdef_dev", fiscal_year=2025) is None
+
+  def test_a_subgraph_takes_no_canonical_concepts(self):
+    refusal = shared_only_selectors(
+      "kg1234567890abcdef_dev", canonical_concepts=["revenue"], fiscal_year=2025
+    )
+    assert refusal is not None
+    assert refusal.startswith("canonical_concepts is only available")
 
   def test_the_scope_hint_names_only_what_the_graph_answers(self):
     assert period_scope_hint(MOCK_GRAPH_ID) == (

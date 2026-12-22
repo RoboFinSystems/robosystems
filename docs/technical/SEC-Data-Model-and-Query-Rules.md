@@ -120,7 +120,7 @@ The graph holds each filing as XBRL facts linked to the aspects that give them m
 | **`Entity`** | A filer | `ticker`, `cik`, `name`, `industry` (its primary industry's identifier), `sic`, `sic_description`, `fiscal_year_end`, `state_of_incorporation` |
 | **`Report`** | One filing | `form` (`10-K`, `10-Q`, `20-F`, `40-F`), `filing_date`, `report_date` (period end), `accession_number`, `fiscal_year_focus`, `fiscal_period_focus` (`FY`, `Q1`–`Q3`), `fiscal_year_end_month` |
 | **`Fact`** | One reported value | `numeric_value`, `value`, `fact_type` (`Numeric` / `Nonnumeric`), `value_type` (`inline` / `external`), `content_type`, `decimals`, `has_dimensions`, `dimension_count` |
-| **`Element`** | The concept a fact reports | `qname` (e.g. `us-gaap:Revenues`), `name`, `period_type`, `balance`, `canonical_concept`, `canonical_confidence`, `is_numeric`, `is_textblock` |
+| **`Element`** | The concept a fact reports | `qname` (e.g. `us-gaap:Revenues`), `name`, `period_type`, `balance`, `is_numeric`, `is_textblock` |
 | **`Period`** | When a fact applies | `period_type` (`instant` / `duration` / `forever`), `start_date`, `end_date`, `duration_type`, `calendar_year`, `calendar_quarter`, `calendar_period_key` |
 | **`Unit`** | Unit of measure | `measure` (e.g. `iso4217:USD`, `shares`) |
 | **`Dimension`** | An axis–member qualifier | `axis`, `member`, `axis_uri`, `member_uri`, `dimension_type` |
@@ -171,7 +171,7 @@ A `Period` places a fact on the calendar, not on the filer's fiscal calendar: `c
 **Fact level** — one reported value and its aspects. `Fact` links straight to its `Entity`, so a query for one company does not need to pass through `Report`:
 
 ```text
-Entity ◀─[:FACT_HAS_ENTITY]─ Fact ─[:FACT_HAS_ELEMENT]─▶ Element (canonical_concept)
+Entity ◀─[:FACT_HAS_ENTITY]─ Fact ─[:FACT_HAS_ELEMENT]─▶ Element (qname)
                               ├─[:FACT_HAS_PERIOD]─▶ Period
                               ├─[:FACT_HAS_UNIT]─▶ Unit
                               └─[:FACT_HAS_DIMENSION]─▶ Dimension   (breakdown facts only)
@@ -197,7 +197,7 @@ Every filing has its own `Structure` nodes, so tens of thousands share `canonica
 
 Three things are added during processing, beyond what the filings carry:
 
-- **`Element.canonical_concept`** — a normalized concept id shared across filers, with `canonical_confidence` beside it. Income statement: `revenue`, `cost_of_revenue`, `gross_profit`, `research_and_development`, `selling_general_admin`, `operating_expenses`, `operating_income`, `interest_income`, `interest_expense`, `nonoperating_income`, `pretax_income`, `income_tax_expense`, `net_income`, `eps_basic`, `eps_diluted`, `weighted_average_shares_basic`, `weighted_average_shares_diluted`. Balance sheet: `cash_and_equivalents`, `accounts_receivable`, `inventory`, `current_assets`, `property_plant_equipment`, `goodwill`, `intangible_assets`, `total_assets`, `accounts_payable`, `deferred_revenue`, `current_liabilities`, `long_term_debt`, `total_debt`, `total_liabilities`, `retained_earnings`, `stockholders_equity`, `total_liabilities_and_equity`, among others. Cash flow: `operating_cash_flow`, `capital_expenditures`, `investing_cash_flow`, `financing_cash_flow`, `dividends_paid`, `share_repurchases`, `net_change_in_cash`. The labels come from a curated table of standard `us-gaap` and `ifrs-full` elements, each naming the element that reports that line, the same on every filer and taxonomy year. Filer extensions carry none, so a filer that reports a line under its own element is missing from a concept — name the qnames ([Rule 2](#rule-2-name-each-filers-elements--elementqname)).
+- **Standardized rows** — `rs-gaap` elements hold one row per concept across US GAAP filers, whatever tag each used: `rs-gaap:Revenues`, `rs-gaap:OperatingIncomeLoss`, `rs-gaap:Assets`. Filter `e.qname` on one and add `f.fiscal_period = 'FY'` (or `'Q1'` to `'Q4'`) to read the company's series, one value per period. IFRS filers and some US filers have none. `build-fact-grid` reads the same rows under plain names (`revenue`, `total_assets`) and falls back to the filer's own tag.
 - **`Entity.industry`** and the **`ENTITY_HAS_INDUSTRY`** edges — each filer placed in the industry classification. A filer has one edge with `is_primary` (and `Entity.industry` repeats that node's identifier) and may have others where it earns a material share of revenue elsewhere. The edge says how the filer was placed: `method` is `filing` (read from its annual report), `recall` or `crosswalk` (its SIC code alone), `confidence` is `high`, `medium` or `low`, and `review` marks a placement two readings disagreed on. A filer not yet placed has no edge and a null `industry`. `sic` and `sic_description` are the SEC's own, coarser assignment and are unchanged.
 - **`Structure.canonical_type`** — the statement a structure is: `income_statement`, `balance_sheet`, `cash_flow_statement`, `equity_statement` or `comprehensive_income`. Other structures carry a pattern label or null.
 
@@ -260,7 +260,7 @@ RETURN DISTINCT ent.ticker AS ticker, e.qname AS qname, p.end_date AS end_date,
        f.value AS revenue
 ```
 
-Get each filer's qnames from its `financial-statement-analysis` rows. Return `e.qname` beside the value: a filing can report more than one of the listed elements — a subtotal and one of its components, for instance — so check that each row is the line you mean. `Element.canonical_concept` reaches only the standard elements, so it misses a filer whose line is its own extension. In the examples on this page, `$revenue_qnames` and `$qnames` are lists resolved this way.
+Get each filer's qnames from its `financial-statement-analysis` rows. Return `e.qname` beside the value: a filing can report more than one of the listed elements — a subtotal and one of its components, for instance — so check that each row is the line you mean. In the examples on this page, `$revenue_qnames` and `$qnames` are lists resolved this way.
 
 ### Rule 3: Pin the Period Shape — `duration_type` for Flows, `period_type: 'instant'` for Balances
 

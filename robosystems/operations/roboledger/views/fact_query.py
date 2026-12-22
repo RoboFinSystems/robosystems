@@ -121,24 +121,22 @@ def shared_only_selectors(
 ) -> str | None:
   """Why a query cannot run on this graph as asked, or None when it can.
 
-  Canonical concepts and a report's form and fiscal period are written by the
-  shared-repository pipeline; a ledger's graph carries none of them, so each
-  would match nothing and read as "no data". Refused by name instead. A
-  subgraph is left alone, as :func:`query_fact_grid` leaves it: what it holds
-  is whatever was written to it.
+  Canonical concepts are read from tables of SEC rows and tags, and a report's
+  form and fiscal period are written by the shared-repository pipeline; a
+  ledger's graph carries none of them, so each would match nothing and read as
+  "no data". Refused by name instead. A subgraph may hold reports with a form
+  and a fiscal period, so only the concepts are refused there.
   """
-  if not is_ledger_graph(graph_id):
+  if is_shared_repository_or_subgraph(graph_id):
     return None
-  given = [
-    name
-    for name, value in (
-      ("canonical_concepts", canonical_concepts),
-      ("form", form),
-      ("fiscal_year", fiscal_year),
-      ("fiscal_period", fiscal_period),
-    )
-    if value not in (None, "", [])
-  ]
+  selectors: dict[str, Any] = {"canonical_concepts": canonical_concepts}
+  if is_ledger_graph(graph_id):
+    selectors |= {
+      "form": form,
+      "fiscal_year": fiscal_year,
+      "fiscal_period": fiscal_period,
+    }
+  given = [name for name, value in selectors.items() if value not in (None, "", [])]
   if not given:
     return None
   return (
@@ -163,43 +161,17 @@ def _is_ticker(value: str) -> bool:
 
 def _build_element_match(
   elements: list[str] | None,
-  canonical_concepts: list[str] | None,
   parameters: dict[str, Any],
   inline: bool = True,
 ) -> tuple[str, list[str]]:
   """The Element node pattern and its predicates. ``inline=False`` keeps the
   pattern bare, so every filter comes back as a predicate."""
-  if elements and len(elements) == 1 and not canonical_concepts:
-    safe = _safe_str(elements[0]) if inline else None
+  if elements:
+    safe = _safe_str(elements[0]) if inline and len(elements) == 1 else None
     if safe:
       return f"(el:Element {{qname: '{safe}'}})", []
     parameters["elements"] = elements
     return "(el:Element)", ["el.qname IN $elements"]
-
-  if not elements and len(canonical_concepts or []) == 1:
-    assert canonical_concepts is not None
-    safe = _safe_str(canonical_concepts[0]) if inline else None
-    if safe:
-      return f"(el:Element {{canonical_concept: '{safe}'}})", []
-    parameters["canonical_concepts"] = canonical_concepts
-    return "(el:Element)", ["el.canonical_concept IN $canonical_concepts"]
-
-  if elements and canonical_concepts:
-    parameters["elements"] = elements
-    parameters["canonical_concepts"] = canonical_concepts
-    return (
-      "(el:Element)",
-      ["(el.qname IN $elements OR el.canonical_concept IN $canonical_concepts)"],
-    )
-
-  if elements:
-    parameters["elements"] = elements
-    return "(el:Element)", ["el.qname IN $elements"]
-
-  if canonical_concepts:
-    parameters["canonical_concepts"] = canonical_concepts
-    return "(el:Element)", ["el.canonical_concept IN $canonical_concepts"]
-
   return "(el:Element)", []
 
 
@@ -529,7 +501,7 @@ async def _standardized_rows(
   """
   parameters = dict(entity_parameters)
   element_pattern, element_where = _build_element_match(
-    elements, None, parameters, inline=entity_filter is None
+    elements, parameters, inline=entity_filter is None
   )
   match_parts, carried = _fact_match(entity_filter, element_pattern)
   match_parts.append("(fs:FactSet)-[:FACT_SET_CONTAINS_FACT]->(f)")
@@ -735,11 +707,11 @@ async def query_fact_grid(
   """
   parameters: dict[str, Any] = {}
   shared = is_shared_repository_or_subgraph(graph_id)
-  concepts = list(dict.fromkeys(canonical_concepts or [])) if shared else []
+  concepts = list(dict.fromkeys(canonical_concepts or []))
   if concepts:
+    if refusal := shared_only_selectors(graph_id, canonical_concepts=concepts):
+      raise ValueError(refusal)
     check_concepts(concepts)
-    # The property they are stamped on is not read here.
-    canonical_concepts = None
 
   entity_list = await _with_renamed_filers(
     graph_id, entities if entities else ([entity] if entity else None)
@@ -794,7 +766,6 @@ async def query_fact_grid(
   )
   element_pattern, element_where = _build_element_match(
     list(dict.fromkeys([*filed, *tags])),
-    canonical_concepts,
     parameters,
     inline=entity_filter is None,
   )
@@ -831,7 +802,7 @@ async def query_fact_grid(
       parameters["fiscal_period"] = fiscal_period
 
   results: list[dict[str, Any]] = []
-  if filed or tags or canonical_concepts or not (standardized or concepts):
+  if filed or tags or not (standardized or concepts):
     query = _fact_query(
       match_parts,
       carried,

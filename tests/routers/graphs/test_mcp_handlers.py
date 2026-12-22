@@ -280,7 +280,7 @@ class TestMCPHandler:
     assert "AUTHORED CYPHER GUIDANCE" in cypher
     for rule in (
       "has_dimensions: false",
-      "canonical_concept",
+      "e.qname IN [...]",
       "duration_type",
       "period_type: 'instant'",
       "RETURN DISTINCT",

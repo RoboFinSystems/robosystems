@@ -113,7 +113,6 @@ def compact_fact(row: dict[str, Any]) -> dict[str, Any]:
   if name == qname.rsplit(":", 1)[-1]:
     name = None
   fact = {
-    "canonical_concept": row.get("canonical_concept"),
     "qname": qname or None,
     "name": name,
     "value": row.get("value"),
@@ -541,7 +540,7 @@ class FinancialStatementAnalysisTool(BaseTool):
 - `ticker` / `report_id` — which one is required is in NOTES
 
 **RETURNS:**
-- Deduplicated facts (canonical_concept, qname, value, unit, start_date /
+- Deduplicated facts (qname, value, unit, start_date /
   end_date, period_type, duration_type; null fields omitted; `name` only when
   it is a label rather than the qname's local part) ordered by end_date DESC
 - A line a filer reports in two units (its own currency and a US-dollar

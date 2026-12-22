@@ -1079,7 +1079,6 @@ class ResolvedReportInfo(BaseModel):
 class AnalyticalStatementFactRow(BaseModel):
   """A single fact row from the graph-backed statement analysis."""
 
-  canonical_concept: str | None = None
   qname: str
   name: str
   value: float | None = None
