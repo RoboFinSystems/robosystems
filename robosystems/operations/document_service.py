@@ -1,8 +1,7 @@
 """Document CRUD: PostgreSQL holds a document and the sections search reads.
 
 A document and its sections are written in one commit, so a saved document is
-searchable at once. Where the deployment runs OpenSearch, the same sections
-are written there too, after the commit.
+searchable at once.
 """
 
 from __future__ import annotations
@@ -301,7 +300,7 @@ class DocumentService:
       self.session.rollback()
       raise
 
-    return doc, self._index_in_opensearch(doc, sections)
+    return doc, _saved(doc, sections)
 
   def get_document(self, graph_id: str, document_id: str) -> Document | None:
     return Document.get_by_id_and_graph(document_id, graph_id, self.session)
@@ -603,7 +602,7 @@ class DocumentService:
       sections_indexed=len(sections),
     )
 
-    return doc, self._index_in_opensearch(doc, sections)
+    return doc, _saved(doc, sections)
 
   def delete_document(self, graph_id: str, document_id: str) -> bool:
     """Delete a document, its sections, and a stored file's bytes.
@@ -666,7 +665,7 @@ class DocumentService:
     sections = self._prepare_sections(doc.title, doc.content)
     replace_sections(self.session, doc, sections)
     doc.update(self.session, sections_indexed=len(sections))
-    return self._index_in_opensearch(doc, sections)
+    return _saved(doc, sections)
 
   def _prepare_sections(self, title: str, content: str) -> list[SectionInput]:
     """Section and embed a document's text, before anything is written.
@@ -696,33 +695,15 @@ class DocumentService:
       for section, embedding in zip(parsed, embeddings, strict=True)
     ]
 
-  def _index_in_opensearch(
-    self, doc: Document, sections: list[SectionInput]
-  ) -> DocumentUploadResponse:
-    """The second write: the sections just committed, into OpenSearch where
-    the deployment runs one. Returns what the save answers with."""
-    from robosystems.operations.search import get_opensearch_service
-
-    service = get_opensearch_service()
-    if service is not None:
-      service.index_sections(
-        doc.graph_id,
-        f"udoc_{doc.id}",
-        sections,
-        title=doc.title,
-        tags=doc.tags,
-        folder=doc.folder,
-      )
-    return DocumentUploadResponse(
-      id=doc.id,
-      document_id=f"udoc_{doc.id}",
-      sections_indexed=len(sections),
-      total_content_length=sum(len(section.content) for section in sections),
-      section_ids=[section_row_id(doc.id, n) for n in range(len(sections))],
-    )
-
   def _delete_from_opensearch(self, graph_id: str, document_id: str) -> None:
-    """Delete a document's sections from OpenSearch."""
+    """Delete what OpenSearch still holds of a document.
+
+    User graphs are searched in PostgreSQL and nothing writes their sections
+    to OpenSearch any more, but a document saved before that change is still
+    in the index. Deleting it there keeps a deleted document from being
+    found again if the deployment is taken back to the release that read
+    OpenSearch.
+    """
     from robosystems.operations.search import get_opensearch_service
 
     service = get_opensearch_service()
@@ -731,6 +712,17 @@ class DocumentService:
 
     os_doc_id = f"udoc_{document_id}"
     service.delete_document(graph_id, os_doc_id)
+
+
+def _saved(doc: Document, sections: list[SectionInput]) -> DocumentUploadResponse:
+  """What saving a text document answers with."""
+  return DocumentUploadResponse(
+    id=doc.id,
+    document_id=f"udoc_{doc.id}",
+    sections_indexed=len(sections),
+    total_content_length=sum(len(section.content) for section in sections),
+    section_ids=[section_row_id(doc.id, n) for n in range(len(sections))],
+  )
 
 
 def _no_sections(doc: Document) -> DocumentUploadResponse:

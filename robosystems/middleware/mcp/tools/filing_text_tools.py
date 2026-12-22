@@ -148,7 +148,17 @@ class DescribeFilingTool(BaseTool):
 class SearchTextTool(BaseTool):
   """MCP tool: words searched inside one filing's whole text."""
 
+  def __init__(self, client: Any, *, document_search: bool = True):
+    super().__init__(client)
+    # Whether this graph serves `search-documents`, which the text points at.
+    self.document_search = document_search
+
   def get_tool_definition(self) -> dict[str, Any]:
+    across_filings = (
+      "- `search-documents` finds WHICH filings discuss something, across the corpus, ranked; `search-text` finds WHERE in one filing, exhaustively. Find the filing first, then search inside it"
+      if self.document_search
+      else "- It searches one filing, exhaustively: name the filing, then search inside it"
+    )
     return {
       "name": "search-text",
       "description": f"""Search INSIDE one filing: every place its whole text says something, in document order, with the surrounding text. On SEC the text is the filing's own document — a 10-K, 10-Q, 20-F or 40-F from any processed year, or an 8-K earnings release with its exhibits — so it finds what no indexed section carries: the cover page, a footnote to a table, an exhibit, a passage between Items.
@@ -156,7 +166,7 @@ class SearchTextTool(BaseTool):
 **WHEN TO USE:**
 - A question about one filing that its indexed sections or its facts do not answer: "does the 10-K mention a going concern", "what guidance did the earnings release give"
 - To find every mention of a term in one filing, not the best-ranked few
-- `search-documents` finds WHICH filings discuss something, across the corpus, ranked; `search-text` finds WHERE in one filing, exhaustively. Find the filing first, then search inside it
+{across_filings}
 
 **PARAMETERS:**
 - `query` (required) — whole words matched in order across any spacing, case-insensitive: `customer concentration`; a word also finds its -s / -es plural and possessive (`tariff` finds tariffs); any other ending needs a stem (`compan*` for companies). Split phrases with `|` to match any of them; end a word with `*` for a stem (`terminat*`); a `*` on its own is ignored. Not a regular expression

@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from starlette import status as http_status
 
+from robosystems.config import env
 from robosystems.middleware.graph.utils import MultiTenantUtils, parse_subgraph_id
 from robosystems.models.core import User
 from robosystems.security.cypher_analyzer import (
@@ -68,6 +69,13 @@ def shared_repository_read_refusal(graph_id: str, statement: str) -> str | None:
     )
   if manifest.guarded_string_guidance:
     reason += f" {manifest.guarded_string_guidance}"
+  # Corpus search is there only on a deployment that runs OpenSearch.
+  if (
+    manifest.guarded_string_corpus_guidance
+    and env.SEMANTIC_SEARCH_ENABLED
+    and env.OPENSEARCH_ENABLED
+  ):
+    reason += f" {manifest.guarded_string_corpus_guidance}"
   return reason
 
 

@@ -36,12 +36,16 @@ class SharedRepositoryManifest:
   # follow to return a correct number. The tool description is the one text
   # every MCP client reads.
   cypher_query_guidance: str | None = None
+  # One more rule, added where the deployment serves corpus search: it names
+  # a tool that is not there without OpenSearch.
+  cypher_query_corpus_guidance: str | None = None
 
   # Large text columns, as "Label.property", that this repository does not
   # serve through Cypher string matching (CONTAINS, STARTS WITH, ENDS WITH,
   # =~). `guarded_string_guidance` tells the caller where that question goes.
   guarded_string_properties: tuple[str, ...] = ()
   guarded_string_guidance: str | None = None
+  guarded_string_corpus_guidance: str | None = None
 
   # Status
   status: str = "available"  # available, coming_soon

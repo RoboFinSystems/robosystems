@@ -1,8 +1,7 @@
 """Which store a graph's search reads.
 
 A shared repository's text is in OpenSearch and nowhere else. A user graph's
-sections are in both stores while both are written: it reads OpenSearch where
-the deployment runs one, and PostgreSQL where it does not.
+sections are in PostgreSQL, whether or not the deployment runs OpenSearch.
 """
 
 from unittest.mock import MagicMock, patch
@@ -43,18 +42,24 @@ class TestWithOpenSearch:
 
     assert isinstance(service, search_service.SearchService)
 
-  def test_a_user_graph_still_reads_opensearch(self, opensearch_client):
+  @pytest.mark.parametrize("graph_id", [USER_GRAPH, f"{USER_GRAPH}_dev"])
+  def test_a_user_graph_reads_postgres(self, opensearch_client, graph_id):
     with _env():
-      service = search_service.get_search_service(USER_GRAPH)
+      service = search_service.get_search_service(graph_id)
 
-    assert isinstance(service, search_service.SearchService)
+    assert isinstance(service, PostgresSearchService)
+    opensearch_client.assert_not_called()
 
-  def test_an_unreachable_opensearch_is_no_search(self, opensearch_client):
+  def test_an_unreachable_opensearch_costs_only_the_shared_repository(
+    self, opensearch_client
+  ):
     opensearch_client.return_value.create_index_if_not_exists.side_effect = OSError()
 
     with _env():
-      assert search_service.get_search_service(USER_GRAPH) is None
       assert search_service.get_search_service("sec") is None
+      assert isinstance(
+        search_service.get_search_service(USER_GRAPH), PostgresSearchService
+      )
 
 
 @pytest.mark.unit
@@ -81,7 +86,7 @@ class TestWithoutOpenSearch:
 
     opensearch_client.assert_not_called()
 
-  def test_there_is_no_second_write(self, opensearch_client):
+  def test_nothing_looks_for_opensearch(self, opensearch_client):
     with _env(opensearch=False):
       assert search_service.get_opensearch_service() is None
 

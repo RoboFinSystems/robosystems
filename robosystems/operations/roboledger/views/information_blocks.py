@@ -156,9 +156,24 @@ COORDINATES_QUERY = (
 )
 
 EXTERNAL_TEXT_NOTE = (
-  "a `text` entry marked external is a text block whose fragment could not "
-  "be read; read it with `search-documents` and `get-document-section`"
+  "a `text` entry marked external is a text block whose fragment could not be read"
 )
+
+
+def _corpus_search() -> bool:
+  """Whether a shared repository's filing text can be searched here: it is in
+  OpenSearch and nowhere else."""
+  return bool(env.SEMANTIC_SEARCH_ENABLED and env.OPENSEARCH_ENABLED)
+
+
+def _external_text_note() -> str:
+  if _corpus_search():
+    return (
+      f"{EXTERNAL_TEXT_NOTE}; read it with `search-documents` and "
+      "`get-document-section`"
+    )
+  return f"{EXTERNAL_TEXT_NOTE}; read the filing's text with `search-text`"
+
 
 _redis_client: Any = None
 _redis_unavailable = False
@@ -340,10 +355,14 @@ async def _published_model(
       "published on the next reprocess of the repository."
     )
   if len(text) > HOLON_BUDGET_CHARS:
+    by_section = (
+      "read it section by section with `search-documents` and `get-document-section`"
+      if _corpus_search()
+      else "read its text with `search-text` and `read-text`"
+    )
     raise ReportTooLargeError(
-      f"{accession} is too large to read whole here; read it section by section "
-      "with `search-documents` and `get-document-section`, or load its published "
-      "holon with xbrlkit."
+      f"{accession} is too large to read whole here; {by_section}, or load its "
+      "published holon with xbrlkit."
     )
   try:
     # Reading a 10-K's holon into the model is a few hundred milliseconds of
@@ -766,7 +785,8 @@ async def query_information_block(
   if external and out.get("text"):
     out["text"] = _hosted_text(out["text"], external)
     note = out.get("note")
-    out["note"] = f"{note}; {EXTERNAL_TEXT_NOTE}" if note else EXTERNAL_TEXT_NOTE
+    external = _external_text_note()
+    out["note"] = f"{note}; {external}" if note else external
   return _stamp(out, graph_id, report_id)
 
 

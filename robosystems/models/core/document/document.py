@@ -167,11 +167,27 @@ class Document(Model):
     return query.order_by(cls.updated_at.desc()).all()
 
   @classmethod
-  def ids_by_graph(cls, graph_id: str, session: Session) -> list[str]:
+  def ids_by_graph(
+    cls, graph_id: str, session: Session, *, without_sections: bool = False
+  ) -> list[str]:
     """The ids of a graph's documents, in a stable order: what a job walks
-    so that it never holds every document's content at once."""
-    rows = session.query(cls.id).filter(cls.graph_id == graph_id).order_by(cls.id).all()
-    return [row[0] for row in rows]
+    so that it never holds every document's content at once.
+
+    ``without_sections`` keeps only the text documents search cannot find:
+    those with no section rows. A stored file never has any, so it is left
+    out.
+    """
+    query = session.query(cls.id).filter(cls.graph_id == graph_id)
+    if without_sections:
+      from .section import DocumentSectionRow
+
+      query = query.filter(
+        cls.source_type != FILE_SOURCE_TYPE,
+        ~session.query(DocumentSectionRow.id)
+        .filter(DocumentSectionRow.document_id == cls.id)
+        .exists(),
+      )
+    return [row[0] for row in query.order_by(cls.id).all()]
 
   @classmethod
   def graph_ids(cls, session: Session) -> list[str]:

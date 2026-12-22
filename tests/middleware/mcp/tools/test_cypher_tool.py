@@ -108,6 +108,17 @@ class TestSharedRepositoryReadLimits:
 
   def test_refused_on_the_shared_repository(self):
     tool = CypherTool(SimpleNamespace(graph_id="sec"))
+    with pytest.raises(ValueError, match="search-text") as refused:
+      tool._validate_read_only(self.STATEMENT)
+    # Corpus search is named only on a deployment that runs OpenSearch.
+    assert "search-documents" not in str(refused.value)
+
+  def test_the_refusal_names_corpus_search_where_it_runs(self, monkeypatch):
+    from robosystems.config.env import EnvConfig
+
+    monkeypatch.setattr(EnvConfig, "SEMANTIC_SEARCH_ENABLED", True)
+    monkeypatch.setattr(EnvConfig, "OPENSEARCH_ENABLED", True)
+    tool = CypherTool(SimpleNamespace(graph_id="sec"))
     with pytest.raises(ValueError, match="search-documents"):
       tool._validate_read_only(self.STATEMENT)
 

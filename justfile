@@ -21,6 +21,11 @@ _store_volumes := "robosystems-pg-data robosystems-valkey-data robosystems-opens
 # Makes `up` rebuild the images built here. A published image keeps the pull
 # policy set beside it in .env, so it is never built over.
 _build_local := "ROBOSYSTEMS_LOCAL_PULL_POLICY=build"
+# OpenSearch holds the text of shared repositories and is opt-in: a stack whose
+# .env sets OPENSEARCH_ENABLED=true runs its container with the rest. The match
+# takes the values the app reads as true (true, 1, yes, on, in any case); the
+# same line is in bin/tools/upgrade.sh and migrate-engine.sh.
+_search := `grep -qsiE '^OPENSEARCH_ENABLED="?(true|1|yes|on)"?[[:space:]]*$' .env && echo '--profile opensearch' || true`
 
 # Default recipe (runs when `just` is invoked with no args) — lists all recipes
 default:
@@ -33,15 +38,15 @@ default:
 start profile="robosystems" build="":
     @bin/tools/boot.sh {{_env}} {{_local_env}}
     {{ if build != "" { _build_local } else { "" } }} docker compose -f compose.yaml \
-        --env-file {{_env}} --profile {{profile}} up --detach
+        --env-file {{_env}} --profile {{profile}} {{_search}} up --detach
 
 # Stop containers without removing them (restart with `just start`)
 stop profile="robosystems":
-    docker compose -f compose.yaml --profile {{profile}} stop
+    docker compose -f compose.yaml --profile {{profile}} --profile opensearch stop
 
 # Tear down and remove containers entirely
 teardown profile="robosystems":
-    docker compose -f compose.yaml --profile {{profile}} down
+    docker compose -f compose.yaml --profile {{profile}} --profile opensearch down
 
 # Pull or rebuild this checkout's images and recreate what changed
 upgrade profile="robosystems" scope="":
@@ -62,12 +67,12 @@ settings-drift env=".env" example=".env.example" flags="":
 # Rebuild the images built here and force recreate (package/env changes); a published image is recreated as pulled
 rebuild profile="robosystems":
     @bin/tools/boot.sh {{_env}} {{_local_env}}
-    {{_build_local}} docker compose -f compose.yaml --env-file {{_env}} --profile {{profile}} up \
+    {{_build_local}} docker compose -f compose.yaml --env-file {{_env}} --profile {{profile}} {{_search}} up \
         --force-recreate --detach
 
 # Quick restart to pick up code changes in a locally built backend, via its source mount (no rebuild)
 restart profile="robosystems":
-    docker compose -f compose.yaml --profile {{profile}} restart
+    docker compose -f compose.yaml --profile {{profile}} {{_search}} restart
 
 # Restart specific service(s) without stopping everything
 restart-container container="worker":
@@ -604,7 +609,8 @@ sec-pipeline count="10" year="":
 sec-load ticker year="":
     UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.sec_pipeline run \
         --tickers {{ticker}} \
-        {{ if year != "" { "--year " + year } else { "" } }}
+        {{ if year != "" { "--year " + year } else { "" } }} \
+        {{ if _search == "" { "--skip-text-index" } else { "" } }}
 
 # --- Phase 1: Download ---
 
@@ -643,6 +649,7 @@ sec-materialize-graph:
 
 # Index text blocks + narratives into OpenSearch (partitioned by quarter)
 sec-index quarter:
+    @{{ if _search == "" { "echo 'This stack does not run OpenSearch, which is where filing text is indexed. Set OPENSEARCH_ENABLED=true in .env, run just start, then run this again.' >&2; exit 1" } else { "true" } }}
     UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.sec_pipeline index {{quarter}} \
         --graph-id sec
 

@@ -385,7 +385,9 @@ services:
           memory: 32m
     profiles: ["mailpit", "robosystems", "all"]
 
-  # OpenSearch - Full-text search for filing narratives
+  # OpenSearch - search over the filing text of shared repositories (SEC).
+  # Opt-in: it starts only on a stack whose .env sets OPENSEARCH_ENABLED=true.
+  # User graphs search their documents in PostgreSQL.
   opensearch:
     container_name: robosystems-opensearch
     image: opensearchproject/opensearch:3
@@ -416,7 +418,7 @@ services:
         reservations:
           memory: 512m
           cpus: "0.5"
-    profiles: ["opensearch", "robosystems", "all"]
+    profiles: ["opensearch"]
 
   # OpenTelemetry Collector - Metrics and Tracing
   otel-collector:

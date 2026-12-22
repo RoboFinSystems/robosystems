@@ -183,6 +183,9 @@ just sec-materialize-graph   # the graph, from the staging file as it is
 Both depend on `sec_processed_filings` and run parallel to the DuckDB branch,
 indexing into OpenSearch for hybrid BM25 + KNN search.
 
+OpenSearch is opt-in (`OPENSEARCH_ENABLED`). Where it is off, the nightly chain
+does not launch these two jobs and `just sec-load` builds the graph only.
+
 | Asset | Source | Content |
 |-------|--------|---------|
 | `sec_narratives_indexed` | Raw filing ZIPs | Item sections — MD&A, Risk Factors, Business, Cybersecurity — from 10-K/10-Q |

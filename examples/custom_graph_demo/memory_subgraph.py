@@ -115,7 +115,6 @@ def create_memory_subgraph(
     name=name,
     display_name=f"AI Memory - {name}",
     description="AI agent memory layer for concepts, observations, and sessions",
-    schema_extensions=["knowledge"],
     subgraph_type=SubgraphType.KNOWLEDGE,
   )
 

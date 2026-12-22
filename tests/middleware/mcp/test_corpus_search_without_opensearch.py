@@ -105,3 +105,48 @@ class TestInstructions:
     assert with_search is not None and "→ `search-documents`" in with_search
     assert without is not None and "→ `search-documents`" not in without
     assert "→ `search-text`" in without
+
+
+@pytest.mark.unit
+class TestToolText:
+  """What a shared repository's tools say, where corpus search is not there."""
+
+  @staticmethod
+  def _text(monkeypatch, *, opensearch: bool) -> str:
+    import json
+
+    from robosystems.config.env import EnvConfig
+    from robosystems.routers.graphs.mcp.handlers import served_tool_definitions
+
+    for flag, value in (
+      ("SEMANTIC_SEARCH_ENABLED", True),
+      ("FACT_GRID_ENABLED", True),
+      ("OPENSEARCH_ENABLED", opensearch),
+    ):
+      monkeypatch.setattr(EnvConfig, flag, value)
+    client = MagicMock()
+    client.graph_id = "sec"
+    tools = GraphMCPTools(client, schema_extensions=["roboledger"], read_only=True)
+    return json.dumps(served_tool_definitions(tools, "sec"))
+
+  def test_no_tool_names_a_search_tool_that_is_not_served(self, monkeypatch):
+    text = self._text(monkeypatch, opensearch=False)
+
+    assert "search-text" in text
+    for name in SEARCH_TOOLS:
+      assert name not in text
+
+  def test_the_tools_point_at_corpus_search_where_it_runs(self, monkeypatch):
+    text = self._text(monkeypatch, opensearch=True)
+
+    for name in SEARCH_TOOLS:
+      assert name in text
+
+  def test_the_manifest_keeps_corpus_search_in_its_own_lines(self):
+    from robosystems.config.shared_repositories import get_manifest
+
+    manifest = get_manifest("sec")
+    assert "search-documents" not in (manifest.guarded_string_guidance or "")
+    assert "search-documents" in (manifest.guarded_string_corpus_guidance or "")
+    assert "search-documents" not in (manifest.cypher_query_guidance or "")
+    assert "search-documents" in (manifest.cypher_query_corpus_guidance or "")

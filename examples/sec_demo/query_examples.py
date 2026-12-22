@@ -460,14 +460,27 @@ def execute_search(
   }
 
 
+NO_CORPUS_SEARCH = (
+  "Search across filings needs OpenSearch, which this stack does not run. "
+  "Set OPENSEARCH_ENABLED=true in .env, run 'just start', then "
+  "'just sec-index <quarter>' for the filings already loaded."
+)
+
+
+def _no_corpus_search(exc: Exception) -> bool:
+  """The API's answer on a stack that runs no OpenSearch."""
+  return "Text search is not available" in str(exc)
+
+
 def run_search_and_display(
   client: RoboSystemsClients,
   graph_id: str,
   name: str,
   params: dict,
   description: str | None = None,
-) -> bool:
-  """Run a document search and display results. False if the search errored."""
+) -> bool | None:
+  """Run a document search and display results. False if the search errored,
+  None if this stack has no corpus search to run it on."""
   print_info_section(name, subtitle=description)
 
   try:
@@ -482,13 +495,22 @@ def run_search_and_display(
     )
     return True
   except Exception as exc:
+    if _no_corpus_search(exc):
+      print_warning(NO_CORPUS_SEARCH)
+      return None
     print_error(f"Search failed: {exc}")
     return False
 
 
 def run_presets(client: RoboSystemsClients, graph_id: str, presets: list[str]) -> int:
-  """Run each preset, returning the number that failed."""
+  """Run each preset, returning the number that failed.
+
+  The search presets are skipped, with one note, on a stack that runs no
+  OpenSearch: the graph presets are the demo there.
+  """
   failures = 0
+  search_off = False
+  skipped = 0
   for preset in presets:
     # Check graph query presets first, then search presets
     details = PRESET_QUERIES.get(preset)
@@ -505,17 +527,25 @@ def run_presets(client: RoboSystemsClients, graph_id: str, presets: list[str]) -
 
     search_details = SEARCH_PRESETS.get(preset)
     if search_details:
-      if not run_search_and_display(
+      if search_off:
+        skipped += 1
+        continue
+      outcome = run_search_and_display(
         client,
         graph_id,
         name=f"Search: {preset}",
         params=search_details["params"],
         description=search_details.get("description"),
-      ):
+      )
+      if outcome is None:
+        search_off = True
+      elif not outcome:
         failures += 1
       continue
 
     print_warning(f"Unknown preset: {preset}")
+  if skipped:
+    print_warning(f"Skipped {skipped} more search presets for the same reason.")
   return failures
 
 

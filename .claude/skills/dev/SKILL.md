@@ -32,7 +32,7 @@ The `robosystems` profile brings up:
 | `mailpit` | 8025 | The dev inbox (SMTP on 1025) |
 | `dynamodb` | — | DynamoDB Local, the graph registries |
 | `storage-init` | — | Creates the buckets and tables, then exits |
-| `opensearch` | 9200 | Full-text + semantic search |
+| `opensearch` | 9200 | Search over shared repositories' filing text; only where `.env` sets `OPENSEARCH_ENABLED=true` |
 
 The frontend apps (`robosystems-app`, `roboledger-app`, `roboinvestor-app`) are on the `apps` profile and are **not** started by `robosystems`. Observability (`otel-collector`, `prometheus`, `grafana`) is on the `observability` profile.
 

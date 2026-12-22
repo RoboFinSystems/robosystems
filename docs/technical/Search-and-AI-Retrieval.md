@@ -18,7 +18,7 @@ The retrieval workflow has three stages:
 
 There are three corpora available:
 
-- **Your uploaded documents** — per-graph, private to that graph. Policies, procedures, internal notes. Their sections are stored in PostgreSQL with the document, and in OpenSearch on a deployment that runs it.
+- **Your uploaded documents** — per-graph, private to that graph. Policies, procedures, internal notes. Their sections are stored and searched in PostgreSQL, with the document.
 - **SEC filing narratives** — on the shared `sec` repository: MD&A, risk factors, and iXBRL disclosure text, cross-referenced back to the structured XBRL graph. Indexed in OpenSearch.
 - **Semantic memory** — short free-text recollections an Operator writes for itself, in a per-graph vector store that is **separate from OpenSearch**. See [Semantic Memory: The Second Retrieval Plane](#semantic-memory-the-second-retrieval-plane).
 
@@ -109,7 +109,7 @@ The operation returns an `OperationEnvelope` (camelCase keys), with the indexing
 }
 ```
 
-The bare `id` (`doc_…`) is the PostgreSQL document id used by `get-document` and the REST `/documents/{id}` route. The `document_id` and `section_ids` (`udoc_doc_…`) are the OpenSearch ids; a per-section id (ending in `_N`) is what search hits return and what `get-document-section` takes.
+The bare `id` (`doc_…`) is the PostgreSQL document id used by `get-document` and the REST `/documents/{id}` route. The `document_id` and `section_ids` (`udoc_doc_…`) are the section ids; a per-section id (ending in `_N`) is what search hits return and what `get-document-section` takes.
 
 **Note:** Sections under 20 words are merged into a neighboring section, so a bare one-line heading will not become its own searchable chunk. The title line here has no body of its own and becomes part of the Method section, which is why three sections come back and not four.
 
@@ -165,7 +165,7 @@ You have two ways to upload documents and run searches:
 
 ### Option 1: MCP Tools (For AI Operators)
 
-AI Operators interact with the index through MCP tools. All of them require document search to be enabled on the deployment (`SEMANTIC_SEARCH_ENABLED`); if search is disabled or OpenSearch is unreachable, the tools return an error and are listed as unavailable.
+AI Operators interact with the index through MCP tools. All of them require document search to be enabled on the deployment (`SEMANTIC_SEARCH_ENABLED`); if search is disabled, or the store a graph reads is unreachable, the tools return an error and are listed as unavailable.
 
 **Search tools:**
 
@@ -182,7 +182,7 @@ AI Operators interact with the index through MCP tools. All of them require docu
 - `get-document` — returns the full document from PostgreSQL (the source of truth).
 - `list-documents` — browse documents by metadata; filter by `folder` or `source_type`.
 - `update-document` — update an existing document.
-- `delete-document` — remove a document from PostgreSQL and OpenSearch together.
+- `delete-document` — remove a document and its sections together.
 - `create-document-upload` / `complete-document-upload` — store a PDF, PNG or JPEG as a document. A stored file is not indexed, so it never appears in search.
 - `read-document-file` — read a stored PDF's text, page by page.
 
@@ -357,9 +357,9 @@ Document content is excluded from the search response body, so when there are no
 
 ## Self-hosted deployments
 
-**Flags and OpenSearch.** `SEMANTIC_SEARCH_ENABLED` gates document search, the documents router and all ten search/document MCP tools (`search-documents`, `get-document-section`, `create-document`, `update-document`, `delete-document`, `get-document`, `list-documents`, `read-document-file`, `create-document-upload`, `complete-document-upload`) at once. Memory, `POST /memory/recall` included, mounts with `SEMANTIC_MEMORY_ENABLED` instead. `OPENSEARCH_ENABLED` says whether the deployment runs OpenSearch: the AWS templates set it from whether an OpenSearch domain is deployed, and unset it is on, which suits the compose stack. With it on, OpenSearch must be reachable at `OPENSEARCH_URL` (default `http://localhost:9200`), and both your documents and a shared repository's filing text are searched there. With it off, your graphs search their documents in PostgreSQL, and a shared repository offers no `search-documents` or `get-document-section`: its filing text exists only in OpenSearch. `search-text`, `read-text` and `describe-filing` do not depend on it.
+**Flags and OpenSearch.** `SEMANTIC_SEARCH_ENABLED` gates document search, the documents router and all ten search/document MCP tools (`search-documents`, `get-document-section`, `create-document`, `update-document`, `delete-document`, `get-document`, `list-documents`, `read-document-file`, `create-document-upload`, `complete-document-upload`) at once. Memory, `POST /memory/recall` included, mounts with `SEMANTIC_MEMORY_ENABLED` instead. `OPENSEARCH_ENABLED` says whether the deployment runs OpenSearch: the AWS templates set it from whether an OpenSearch domain is deployed, and unset it is off. On the compose stack, setting it to `true` in `.env` also starts the OpenSearch container. Your graphs search their documents in PostgreSQL either way. With it on, OpenSearch must be reachable at `OPENSEARCH_URL` (default `http://localhost:9200`) for a shared repository's filing text. With it off, a shared repository offers no `search-documents` or `get-document-section`: its filing text exists only in OpenSearch. `search-text`, `read-text` and `describe-filing` do not depend on it.
 
-If search returns 503, confirm the routes are mounted with `curl -s http://localhost:8000/openapi.json | jq '.paths | keys | map(select(test("/search")))'` and, where the deployment runs OpenSearch, that it answers with `curl http://localhost:9200`. `grep SEMANTIC_SEARCH_ENABLED .env.local` is not a useful check — the flag defaults to `true` and ships commented out, so no output means the default applies, not that the feature is off. Set `SEMANTIC_SEARCH_ENABLED=true`, ensure OpenSearch is reachable or set `OPENSEARCH_ENABLED=false`, then `just restart`.
+If search returns 503, confirm the routes are mounted with `curl -s http://localhost:8000/openapi.json | jq '.paths | keys | map(select(test("/search")))'` and, for a shared repository, that OpenSearch answers with `curl http://localhost:9200`. `grep SEMANTIC_SEARCH_ENABLED .env.local` is not a useful check — the flag defaults to `true` and ships commented out, so no output means the default applies, not that the feature is off. Set `SEMANTIC_SEARCH_ENABLED=true`, and for a shared repository ensure OpenSearch is reachable, then `just restart`.
 
 **Access to `sec`.** Grant a local user repository access with `just demo-user --repositories sec`.
 

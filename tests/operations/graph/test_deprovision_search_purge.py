@@ -27,7 +27,7 @@ class TestDeprovisionSearchPurge:
   def test_purge_deletes_and_records(self) -> None:
     svc = GraphDeprovisionService("test")
     result = DeprovisionResult(graph_id=GID, status="success")
-    with patch(_FLAG, True), patch(_CLIENT) as cls:
+    with patch(_FLAG, True), patch(_OPENSEARCH, True), patch(_CLIENT) as cls:
       client = MagicMock()
       cls.return_value = client
       svc._purge_search_index(GID, result)
@@ -60,7 +60,7 @@ class TestDeprovisionSearchPurge:
   def test_purge_failure_is_best_effort(self) -> None:
     svc = GraphDeprovisionService("test")
     result = DeprovisionResult(graph_id=GID, status="success")
-    with patch(_FLAG, True), patch(_CLIENT) as cls:
+    with patch(_FLAG, True), patch(_OPENSEARCH, True), patch(_CLIENT) as cls:
       client = MagicMock()
       client.delete_by_graph_id.side_effect = RuntimeError("boom")
       cls.return_value = client

@@ -22,7 +22,7 @@ Every API guide in these docs is written against the hosted platform at `https:/
 | **Dagster UI** | Not exposed | `http://localhost:8002` |
 | **Object storage** | Amazon S3 | SeaweedFS at `http://localhost:8333`, S3-compatible |
 | **Email** | Amazon SES | Mailpit: every message the stack sends lands in the inbox at `http://localhost:8025` |
-| **OpenSearch** | Not exposed | `http://localhost:9200` |
+| **OpenSearch** | Not exposed | `http://localhost:9200`, on a stack that turns it on |
 | **Admin CLI** | Platform operators only | `just admin dev ...` |
 
 ## Prerequisites
@@ -74,7 +74,7 @@ Once the containers are healthy, three local URLs are available:
 | **Graph API** | `http://localhost:8001` | Lower-level Cypher (no platform auth) |
 | **Dagster UI** | `http://localhost:8002` | Orchestration dashboard |
 
-The same profile also runs PostgreSQL (`5432`), Valkey (`6379`), SeaweedFS (`8333`, the S3-compatible object store), DynamoDB Local (the graph registries, not published), Mailpit (`1025` for SMTP, the inbox at `8025`), and OpenSearch (`9200`). A one-shot `storage-init` container creates the buckets and registry tables on each start and leaves existing ones alone.
+The same profile also runs PostgreSQL (`5432`), Valkey (`6379`), SeaweedFS (`8333`, the S3-compatible object store), DynamoDB Local (the graph registries, not published), Mailpit (`1025` for SMTP, the inbox at `8025`). OpenSearch (`9200`) is not part of it: it holds only the filing text of shared repositories, and starts with the rest once `.env` sets `OPENSEARCH_ENABLED=true`. Your own graphs search their documents in PostgreSQL. A one-shot `storage-init` container creates the buckets and registry tables on each start and leaves existing ones alone.
 
 Verify the API is up with the health check. This endpoint is **unauthenticated**, so no key is needed:
 
@@ -275,6 +275,8 @@ just sec-reset                # Start over
 ```
 
 `just demo-sec` does all of it in one step: loads filings, subscribes the demo user, and runs example queries.
+
+A load builds the graph, which is all that statements, fact grids, Cypher and the filing-text tools (`describe-filing`, `search-text`, `read-text`) need. Searching *across* filings (`search-documents` on `sec`) reads an OpenSearch index, and OpenSearch is not part of the default stack. To add it, set `OPENSEARCH_ENABLED=true` in `.env` and run `just start`: the container starts with the rest, and `just sec-load` then indexes filing text after it builds the graph. For filings already loaded, `just sec-index <quarter>` (`2025-Q1`, for example) indexes one quarter. Without the setting, `sec-load` says that it skipped the index and prints those commands.
 
 `just sec-dump` pulls the published SEC database dump from Hugging Face instead of processing filings yourself. It is large: tens of GiB to download and more than 100 GiB on disk. The pipeline behind `sec-load` is described in [SEC XBRL Pipeline](SEC-XBRL-Pipeline.md).
 

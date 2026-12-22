@@ -79,7 +79,7 @@ Needs Docker, 8 GB of RAM, 20 GB of disk, and `uv` and `just`. macOS and Linux; 
 ```bash
 brew install uv just
 
-just start          # the backend: API, Graph API, Dagster, PostgreSQL, Valkey, OpenSearch
+just start          # the backend: API, Graph API, Dagster, PostgreSQL, Valkey
 just start apps     # the three frontend apps
 just upgrade        # after a git pull: refresh images, recreate what changed
 ```
@@ -118,7 +118,7 @@ The [justfile](justfile) has the rest: migrations, graph operations, administrat
 
 ## Architecture
 
-Built on open-source engines (PostgreSQL with pgvector, LadybugDB, DuckDB, OpenSearch, Valkey): a transactional core, an analytical graph materialized from it, and vector search, with no proprietary database. The ontology, reporting taxonomies and calculation structures are artifacts you own and can take with you: [semantic sovereignty](https://robosystems.ai/blog/semantic-sovereignty).
+Built on open-source engines: PostgreSQL with pgvector for the transactional core and vector search, and LadybugDB with DuckDB for the analytical graph materialized from it, with Valkey for caching and queues and no proprietary database. The ontology, reporting taxonomies and calculation structures are artifacts you own and can take with you: [semantic sovereignty](https://robosystems.ai/blog/semantic-sovereignty).
 
 **Every isolation primitive keys on `graph_id`, never on an organization.** Two graphs in one organization are separated by the same mechanism as two unrelated customers.
 
@@ -131,7 +131,7 @@ So one codebase serves the managed platform, a dedicated deployment and a self-h
 
 **Identity.** Programs use `X-API-Key`; the apps use short-lived JWTs. Sign-in is a deployment choice: password, passkey, or an enterprise identity provider. Enterprise SSO (OIDC) and SCIM 2.0 are in the repository with no license gate. Details: [Authentication & API Keys](https://robosystems.ai/docs/technical/authentication-and-api-keys) · [Enterprise SSO & SCIM](https://robosystems.ai/docs/technical/enterprise-sso-and-scim) · [`SECURITY.md`](/SECURITY.md).
 
-**On AWS:** ECS Fargate for the API and Dagster, EC2 for the graph instances, RDS, ElastiCache, OpenSearch, S3 and DynamoDB, deployed from CloudFormation by GitHub Actions over OIDC.
+**On AWS:** ECS Fargate for the API and Dagster, EC2 for the graph instances, RDS, ElastiCache, S3 and DynamoDB, deployed from CloudFormation by GitHub Actions over OIDC.
 
 ## SEC Shared Repository
 
