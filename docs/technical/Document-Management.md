@@ -12,10 +12,10 @@ The document store is a per-graph layer for unstructured, human- and agent-autho
 
 1. **Store** — The raw markdown is written to PostgreSQL as a `Document` row scoped to the graph. This is the canonical source of truth.
 2. **Section** — On ingest, the markdown is split into sections on heading boundaries (`#` through `######`), with YAML frontmatter stripped and small sections merged.
-3. **Embed and index** — Each section is projected into OpenSearch under a stable `udoc_` id, where it becomes discoverable via full-text (BM25) and semantic (KNN) search.
+3. **Embed and store** — Each section is embedded and stored in PostgreSQL beside its document, under a stable `udoc_` id, in the same commit as the document. A deployment that runs OpenSearch also writes the sections to its index.
 4. **Retrieve** — Agents and users find documents through the search surface (`POST /search`) and pull full section text via `GET /search/{document_id}`.
 
-PostgreSQL holds the full document; OpenSearch holds a derived projection used only for search. Create and update write PostgreSQL first, then sync to OpenSearch; delete removes both. This split keeps the canonical record durable while letting the retrieval index be rebuilt at any time.
+PostgreSQL holds the full document and the sections derived from it; the sections can be rebuilt from the document at any time. Search reads them from OpenSearch (full-text BM25 and semantic KNN) on a deployment that runs it, the hosted platform included, and from PostgreSQL (full-text and vector search) on one that does not. Create and update commit the document and its sections together, then write OpenSearch; delete removes them everywhere.
 
 Documents are the foundation of the retrieval layer your AI agents read from — policies become searchable context an agent can cite. Agent recollections are a **separate** surface: semantic memory is now first-class, with its own per-graph vector store and its own operations (see [Semantic Memory Is a Separate Surface](#semantic-memory-is-a-separate-surface)). For the search and retrieval side, see [Search and AI Retrieval](Search-and-AI-Retrieval.md). For bulk tabular node and relationship data (parquet staged into the graph), see [File Uploads](File-Uploads.md).
 
@@ -88,7 +88,7 @@ A document is a markdown payload plus a small set of metadata fields. The canoni
 | **`folder`** | Optional free-text category (e.g. `"policies"`, `"memory"`) |
 | **`external_id`** | Optional caller-supplied id, **unique per graph** — drives idempotent upsert |
 | **`source_type`** | Origin classification; defaults to `"uploaded_doc"` |
-| **`sections_indexed`** | Count of OpenSearch sections produced from the content |
+| **`sections_indexed`** | Count of searchable sections produced from the content |
 | **`created_at` / `updated_at`** | Timestamps |
 
 Every document is scoped to a `graph_id` (the tenant boundary) and carries the `user_id` of the uploader. `source_type` defaults to `"uploaded_doc"`; the document store is primarily the **user- and agent-authored** surface rather than a connection sync target.
@@ -209,7 +209,7 @@ A ledger event can name a document as its evidence (an invoice, a bill, a statem
 
 Documents become discoverable through the search and retrieval layer. The two surfaces are connected but distinct.
 
-When a document is created or updated, its sections are indexed into OpenSearch under a stable base id. User-authored documents use a `udoc_` prefix; SEC filing sections, which have no PostgreSQL row, are indexed under a hash of the filing and section instead. Each section is indexed as `udoc_{base}_{index}`, and a search hit's document id maps back to the PostgreSQL document id.
+When a document is created or updated, its sections are stored under a stable base id. User-authored documents use a `udoc_` prefix; SEC filing sections, which have no PostgreSQL row, are indexed under a hash of the filing and section instead. Each section is indexed as `udoc_{base}_{index}`, and a search hit's document id maps back to the PostgreSQL document id.
 
 The read side lives under `/v1/graphs/{graph_id}/search`:
 
@@ -281,7 +281,7 @@ curl "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/limits" \
 
 ### Document Saves but `sections_indexed` Is 0
 
-If the search service is unreachable (for example, OpenSearch is down but the feature flag is on), uploads still succeed in PostgreSQL — but the sync to OpenSearch is skipped. The response comes back with `sections_indexed: 0` and an empty `section_ids` list. The document is saved and retrievable by id, but it is not searchable until you re-index it (re-upload or update once the search service is healthy).
+A document's sections are saved with it, so a document saved today always reports its section count. A document shows `sections_indexed: 0` only if it was saved by an earlier release on a deployment that ran no OpenSearch, when there was nowhere to put its sections. It is retrievable by id but not searchable until its sections are built: update the document, or on a self-hosted deployment run the `rebuild_documents_job` Dagster job, which rebuilds every document's sections from its stored content.
 
 ### 422 "Document Produced No Indexable Sections"
 

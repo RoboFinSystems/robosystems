@@ -4,6 +4,7 @@ result helpers the MCP routes share."""
 import asyncio
 import contextlib
 import json
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -224,6 +225,22 @@ def served_tool_definitions(mcp_tools: Any, graph_id: str) -> list[dict[str, Any
   return tools
 
 
+_ROUTED_TOOL = re.compile(r"→ `([a-z][a-z0-9-]*)`")
+
+
+def _served_routes_only(instructions: str | None, tool_names: set[str]) -> str | None:
+  """Authored instructions without the task lines that route to a tool this
+  deployment does not serve (corpus search, where it runs no OpenSearch)."""
+  if not instructions:
+    return instructions
+  kept = []
+  for line in instructions.split("\n"):
+    routed = _ROUTED_TOOL.search(line) if line.startswith("- ") else None
+    if routed is None or routed.group(1) in tool_names:
+      kept.append(line)
+  return "\n".join(kept)
+
+
 def instructions_for(
   graph_id: str,
   tool_names: set[str],
@@ -232,8 +249,8 @@ def instructions_for(
 ) -> str | None:
   """The handshake instructions for a graph serving ``tool_names``.
 
-  Shared repositories use their manifest's ``agent_instructions`` verbatim; a
-  subgraph is introduced with its parent.
+  Shared repositories use their manifest's ``agent_instructions``, less any
+  task line whose tool is not served; a subgraph is introduced with its parent.
   """
   from robosystems.config.shared_repositories import (
     get_manifest,
@@ -250,7 +267,9 @@ def instructions_for(
       manifest = get_manifest(resolve_shared_repository_parent(graph_id))
     except ValueError:
       manifest = None
-    authored_override = getattr(manifest, "agent_instructions", None)
+    authored_override = _served_routes_only(
+      getattr(manifest, "agent_instructions", None), tool_names
+    )
 
   parent_graph_id = None
   if not is_shared_repo:

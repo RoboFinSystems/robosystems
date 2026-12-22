@@ -21,7 +21,7 @@ from .billing import (
   SubscriptionStatus,
 )
 from .connection import Connection, ConnectionCredentials, ConnectionStatus
-from .document import Document
+from .document import Document, DocumentSectionRow
 from .graph import (
   BackupInitiator,
   BackupStatus,
@@ -90,6 +90,7 @@ __all__ = [
   "ConnectionStatus",
   "CreditTransactionType",
   "Document",
+  "DocumentSectionRow",
   "Graph",
   "GraphBackup",
   "GraphCreditTransaction",

@@ -596,12 +596,13 @@ class SubgraphService:
       session.close()
 
   async def _purge_subgraph_search_index(self, subgraph_id: str) -> bool:
-    """Drop a subgraph's documents from the shared OpenSearch index.
+    """Drop a subgraph's documents from the shared OpenSearch index, where the
+    deployment runs one.
 
     Otherwise a recreated subgraph of the same name would surface them, and
     the parent's teardown cannot, since this path removes the row it iterates.
     """
-    if not env.SEMANTIC_SEARCH_ENABLED:
+    if not env.SEMANTIC_SEARCH_ENABLED or not env.OPENSEARCH_ENABLED:
       return False
     try:
       import asyncio

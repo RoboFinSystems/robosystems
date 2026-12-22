@@ -19,7 +19,7 @@ from robosystems.operations.search import get_search_service
 
 logger = logging.getLogger(__name__)
 
-# Per-tier burst limiting applies to all graphs (OpenSearch is shared); the
+# Per-tier burst limiting applies to all graphs (the search stores are shared); the
 # shared-repo per-plan caps in _check_search_rate_limit run on top.
 router = APIRouter(
   prefix="/search",
@@ -28,9 +28,9 @@ router = APIRouter(
 )
 
 
-def _require_search_service():
-  """Get search service or raise 503."""
-  service = get_search_service()
+def _require_search_service(graph_id: str):
+  """The search this graph reads, or a 503 when it has none."""
+  service = get_search_service(graph_id)
   if service is None:
     raise HTTPException(
       status_code=503,
@@ -151,7 +151,7 @@ async def search_documents(
   finally:
     session.close()
   await _check_search_rate_limit(graph_id, current_user, "search")
-  service = _require_search_service()
+  service = _require_search_service(graph_id)
   return await asyncio.to_thread(service.search_documents, graph_id, request)
 
 
@@ -178,7 +178,7 @@ async def get_document_section(
   finally:
     session.close()
   await _check_search_rate_limit(graph_id, current_user, "search")
-  service = _require_search_service()
+  service = _require_search_service(graph_id)
   result = await asyncio.to_thread(service.get_document_section, graph_id, document_id)
   if result is None:
     raise HTTPException(status_code=404, detail="Document not found")

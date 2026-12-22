@@ -312,7 +312,7 @@ async def forget_op(
   operation_id="indexDocument",
   summary="Index a Document",
   description="Create a document (omit `document_id`) or update one (provide it). "
-  "Stored in PostgreSQL, synced to OpenSearch for search.",
+  "Stored in PostgreSQL with the sections search reads.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},
@@ -533,7 +533,7 @@ async def complete_document_upload_op(
   response_model=OperationEnvelope,
   operation_id="deleteDocument",
   summary="Delete a Document",
-  description="Delete a document from PostgreSQL and OpenSearch by id.",
+  description="Delete a document and its searchable sections by id.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},

@@ -1,4 +1,9 @@
-"""Document CRUD: PostgreSQL is the source of truth, OpenSearch a derived index."""
+"""Document CRUD: PostgreSQL holds a document and the sections search reads.
+
+A document and its sections are written in one commit, so a saved document is
+searchable at once. Where the deployment runs OpenSearch, the same sections
+are written there too, after the commit.
+"""
 
 from __future__ import annotations
 
@@ -18,7 +23,7 @@ from typing import IO
 from urllib.parse import quote
 
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from robosystems.config.constants import (
@@ -46,6 +51,11 @@ from robosystems.models.core.document import (
   FILE_SOURCE_TYPE,
   FILE_STORED,
   Document,
+)
+from robosystems.operations.search.postgres import (
+  SectionInput,
+  replace_sections,
+  section_row_id,
 )
 from robosystems.operations.uploads import (
   UploadNameError,
@@ -228,7 +238,7 @@ def _apply_frontmatter[
 
 
 class DocumentService:
-  """Document management with PG persistence and OpenSearch sync."""
+  """Document management: the row, its searchable sections, its stored file."""
 
   def __init__(self, session: Session) -> None:
     self.session = session
@@ -268,20 +278,30 @@ class DocumentService:
     if tier:
       self._check_tier_limit(graph_id, tier)
 
-    doc = Document.create(
+    sections = self._prepare_sections(title, content)
+    doc = Document(
+      id=generate_prefixed_ulid("doc"),
       graph_id=graph_id,
       user_id=user_id,
       title=title,
       content=content,
-      session=self.session,
       tags=tags,
       folder=folder,
       external_id=request.external_id,
+      sections_indexed=len(sections),
     )
+    self.session.add(doc)
+    try:
+      # The row first: its sections reference it.
+      self.session.flush()
+      replace_sections(self.session, doc, sections)
+      self.session.commit()
+      self.session.refresh(doc)
+    except SQLAlchemyError:
+      self.session.rollback()
+      raise
 
-    upload_response = self.resync_document(doc)
-
-    return doc, upload_response
+    return doc, self._index_in_opensearch(doc, sections)
 
   def get_document(self, graph_id: str, document_id: str) -> Document | None:
     return Document.get_by_id_and_graph(document_id, graph_id, self.session)
@@ -565,20 +585,28 @@ class DocumentService:
     if content is not None:
       content, title, tags, folder = _apply_frontmatter(content, title, tags, folder)
 
+    if doc.is_file:
+      doc.update(self.session, title=title, tags=tags, folder=folder)
+      return doc, _no_sections(doc)
+
+    sections = self._prepare_sections(
+      title if title is not None else doc.title,
+      content if content is not None else doc.content,
+    )
+    replace_sections(self.session, doc, sections)
     doc.update(
       self.session,
       title=title,
       content=content,
       tags=tags,
       folder=folder,
+      sections_indexed=len(sections),
     )
 
-    upload_response = self.resync_document(doc)
-
-    return doc, upload_response
+    return doc, self._index_in_opensearch(doc, sections)
 
   def delete_document(self, graph_id: str, document_id: str) -> bool:
-    """Delete a document from PG and OpenSearch, and a stored file's bytes.
+    """Delete a document, its sections, and a stored file's bytes.
 
     Raises `DocumentInUseError` for a document a live event names as its
     evidence (an invoice, a bill, a statement balance): the event would be
@@ -628,64 +656,92 @@ class DocumentService:
         )
 
   def resync_document(self, doc: Document) -> DocumentUploadResponse:
-    """Re-section, re-embed and re-index one document from its PostgreSQL row.
+    """Re-section, re-embed and re-store one document from its row.
 
-    The primitive behind create, update, and ``rebuild_documents_job``. A
-    stored file has no text to index.
+    The primitive behind ``rebuild_documents_job``. A stored file has no text
+    to index.
     """
     if doc.is_file:
-      return DocumentUploadResponse(
-        id=doc.id,
-        document_id=f"udoc_{doc.id}",
-        sections_indexed=0,
-        total_content_length=0,
-        section_ids=[],
-      )
-    upload_response = self._sync_to_opensearch(doc)
-    doc.update(self.session, sections_indexed=upload_response.sections_indexed)
-    return upload_response
+      return _no_sections(doc)
+    sections = self._prepare_sections(doc.title, doc.content)
+    replace_sections(self.session, doc, sections)
+    doc.update(self.session, sections_indexed=len(sections))
+    return self._index_in_opensearch(doc, sections)
 
-  def _sync_to_opensearch(self, doc: Document) -> DocumentUploadResponse:
-    """Sync a document to OpenSearch (section, embed, index)."""
-    from robosystems.operations.search import get_search_service
+  def _prepare_sections(self, title: str, content: str) -> list[SectionInput]:
+    """Section and embed a document's text, before anything is written.
 
-    service = get_search_service()
-    if service is None:
-      logger.warning(f"Search service unavailable, skipping sync for {doc.id}")
-      return DocumentUploadResponse(
-        id=doc.id,
-        document_id=f"udoc_{doc.id}",
-        sections_indexed=0,
-        total_content_length=len(doc.content),
-        section_ids=[],
-      )
+    Raises ValueError for content that yields no sections. Ends the session's
+    open transaction first: embedding is seconds of CPU on a long document,
+    and no connection should be held through it.
+    """
+    from robosystems.operations.search import get_embedding_service
+    from robosystems.operations.search.markdown_parser import parse_document
 
-    request = DocumentUploadRequest(
-      title=doc.title,
-      content=doc.content,
-      tags=doc.tags,
-      folder=doc.folder,
-      external_id=doc.id,
+    _metadata, parsed = parse_document(content, title)
+    if not parsed:
+      raise ValueError("Document produced no indexable sections")
+
+    self.session.commit()
+    embeddings = get_embedding_service().embed_batch(
+      [section["content"] for section in parsed]
     )
-    response = service.upload_document(doc.graph_id, request)
+    return [
+      SectionInput(
+        section_id=section["section_id"],
+        section_label=section["section_label"],
+        content=section["content"],
+        embedding=embedding,
+      )
+      for section, embedding in zip(parsed, embeddings, strict=True)
+    ]
+
+  def _index_in_opensearch(
+    self, doc: Document, sections: list[SectionInput]
+  ) -> DocumentUploadResponse:
+    """The second write: the sections just committed, into OpenSearch where
+    the deployment runs one. Returns what the save answers with."""
+    from robosystems.operations.search import get_opensearch_service
+
+    service = get_opensearch_service()
+    if service is not None:
+      service.index_sections(
+        doc.graph_id,
+        f"udoc_{doc.id}",
+        sections,
+        title=doc.title,
+        tags=doc.tags,
+        folder=doc.folder,
+      )
     return DocumentUploadResponse(
       id=doc.id,
-      document_id=response.document_id,
-      sections_indexed=response.sections_indexed,
-      total_content_length=response.total_content_length,
-      section_ids=response.section_ids,
+      document_id=f"udoc_{doc.id}",
+      sections_indexed=len(sections),
+      total_content_length=sum(len(section.content) for section in sections),
+      section_ids=[section_row_id(doc.id, n) for n in range(len(sections))],
     )
 
   def _delete_from_opensearch(self, graph_id: str, document_id: str) -> None:
     """Delete a document's sections from OpenSearch."""
-    from robosystems.operations.search import get_search_service
+    from robosystems.operations.search import get_opensearch_service
 
-    service = get_search_service()
+    service = get_opensearch_service()
     if service is None:
       return
 
     os_doc_id = f"udoc_{document_id}"
     service.delete_document(graph_id, os_doc_id)
+
+
+def _no_sections(doc: Document) -> DocumentUploadResponse:
+  """What saving a stored file answers with: it has no text to section."""
+  return DocumentUploadResponse(
+    id=doc.id,
+    document_id=f"udoc_{doc.id}",
+    sections_indexed=0,
+    total_content_length=0,
+    section_ids=[],
+  )
 
 
 def _download(key: str, into: IO[bytes]) -> None:

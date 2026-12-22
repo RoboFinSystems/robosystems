@@ -1,7 +1,7 @@
 """Document reads for user graph documents: list, detail, and a stored
 document file's download link.
 
-Source of truth is PostgreSQL. Content is synced to OpenSearch for search; a
+Source of truth is PostgreSQL, which also holds the sections search reads; a
 stored file lives in the user-data bucket and is not indexed.
 """
 

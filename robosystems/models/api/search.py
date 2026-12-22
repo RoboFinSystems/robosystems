@@ -42,7 +42,8 @@ class SearchRequest(BaseModel):
   )
   semantic: bool = Field(
     default=False,
-    description="Enable hybrid semantic search (BM25 + KNN). Default is BM25-only for speed.",
+    description="Enable hybrid search: keyword and vector similarity blended. "
+    "Default is keyword-only for speed.",
   )
   group: bool = Field(
     default=False,
@@ -105,9 +106,9 @@ class SearchResponse(BaseModel):
 
   total: int = Field(
     ...,
-    description="Matching documents before any grouping, as OpenSearch counts them "
-    "(it stops counting at 10,000). Not the number of distinct results a grouped "
-    "search can page through.",
+    description="Matching sections before any grouping. The count stops at "
+    "10,000, and a hybrid search counts the candidates it ranked. Not the number "
+    "of distinct results a grouped search can page through.",
   )
   hits: list[SearchHit]
   query: str

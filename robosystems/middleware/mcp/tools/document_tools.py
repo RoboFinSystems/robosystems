@@ -1,4 +1,4 @@
-"""Document CRUD tools (PostgreSQL rows plus the OpenSearch index).
+"""Document CRUD tools (PostgreSQL rows and the sections search reads).
 
 Free-form notes are documents with ``folder="memory"``; search is
 search-documents.
@@ -158,7 +158,7 @@ class CreateDocumentTool:
 **RETURNS:** The created document's id and metadata.
 
 **NOTES:**
-- Stored in PostgreSQL and indexed in OpenSearch, so it is reachable via
+- Stored with its searchable sections, so it is reachable via
   search-documents once created
 - Tags and folders are the filters available to list-documents""",
       "inputSchema": {
@@ -285,7 +285,7 @@ class UpdateDocumentTool:
 **RETURNS:** The updated document's metadata.
 
 **NOTES:** Only provided fields are updated — omit fields you don't want to
-change. Content changes are re-indexed in OpenSearch.""",
+change. Content changes are re-sectioned for search.""",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -414,9 +414,9 @@ class GetDocumentTool:
 for a stored file its `file` (name, type, size, SHA-256){evidence}.
 
 **RELATED TOOLS:**
-- get-document-section returns one search-indexed section from OpenSearch; use
-  it to drill into a search hit. This tool reads the whole document from
-  PostgreSQL, which is the source of truth, so use it for reading and editing""",
+- get-document-section returns one search-indexed section; use it to drill
+  into a search hit. This tool reads the whole document, which is the source
+  of truth, so use it for reading and editing""",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -486,7 +486,7 @@ for a stored file its `file` (name, type, size, SHA-256){evidence}.
 
 
 class DeleteDocumentTool:
-  """Delete a document by ID from PostgreSQL and OpenSearch."""
+  """Delete a document and its sections by ID."""
 
   def __init__(self, graph_client):
     self.client = graph_client
@@ -502,8 +502,7 @@ class DeleteDocumentTool:
 
 **RETURNS:** Confirmation of the deletion.
 
-**NOTES:** Removes the document from PostgreSQL and its indexed sections from
-OpenSearch. Permanent — read it with get-document first.""",
+**NOTES:** Removes the document and its indexed sections. Permanent — read it with get-document first.""",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -586,7 +585,7 @@ class ListDocumentsTool:
 
 **RELATED TOOLS:**
 - search-documents searches content, keyword (BM25) by default and adding
-  KNN with `semantic=true`, and returns only matches. This tool browses PostgreSQL directly with no ranking
+  vector similarity with `semantic=true`, and returns only matches. This tool browses PostgreSQL directly with no ranking
   and lists every document, including empty ones""",
       "inputSchema": {
         "type": "object",

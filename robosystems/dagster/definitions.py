@@ -41,7 +41,10 @@ from robosystems.dagster.jobs.connection_sync import (
   scheduled_connection_sync_job,
   scheduled_connection_sync_schedule,
 )
-from robosystems.dagster.jobs.documents import rebuild_documents_job
+from robosystems.dagster.jobs.documents import (
+  compare_document_search_job,
+  rebuild_documents_job,
+)
 from robosystems.dagster.jobs.graph import (
   backup_graph_job,
   materialize_file_job,
@@ -251,6 +254,7 @@ all_jobs = [
   # Platform: Notifications
   send_email_job,
   # Platform: Search (manually triggered)
+  compare_document_search_job,
   rebuild_documents_job,
   # Adapter: SEC pipeline
   *sec["jobs"],

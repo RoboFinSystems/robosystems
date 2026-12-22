@@ -612,6 +612,11 @@ class EnvConfig:
   )
 
   # --- OpenSearch ---
+  # Whether this deployment runs OpenSearch. It holds the text of shared
+  # repositories; without it they have no corpus search, and user graphs
+  # search their documents in PostgreSQL. The stack templates pass it; unset
+  # (local compose, which runs OpenSearch) it is on.
+  OPENSEARCH_ENABLED = get_bool_env("OPENSEARCH_ENABLED", True)
   OPENSEARCH_URL = get_str_env("OPENSEARCH_URL", "http://localhost:9200")
   OPENSEARCH_INDEX = get_str_env("OPENSEARCH_INDEX", "documents")
 

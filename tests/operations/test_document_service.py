@@ -1,14 +1,15 @@
-"""Tests for DocumentService — PG CRUD with OpenSearch sync."""
+"""Tests for DocumentService against mocks: limits, lookups and refusals.
+
+Saving a document with its sections runs against the database in
+``test_document_sections.py``.
+"""
 
 from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
 
 import pytest
 
-from robosystems.models.api.search import (
-  DocumentUploadRequest,
-  DocumentUploadResponse,
-)
+from robosystems.models.api.search import DocumentUploadRequest
 from robosystems.models.core.document import Document
 from robosystems.operations.document_service import DocumentService
 
@@ -40,80 +41,8 @@ def _mock_document(**overrides):
   return doc
 
 
-def _mock_upload_response(**overrides):
-  defaults = {
-    "id": "",
-    "document_id": "doc_kg_test_hash",
-    "sections_indexed": 2,
-    "total_content_length": 100,
-    "section_ids": ["doc_kg_test_hash_0", "doc_kg_test_hash_1"],
-  }
-  defaults.update(overrides)
-  return DocumentUploadResponse(**defaults)
-
-
 @pytest.mark.unit
 class TestCreateDocument:
-  @patch("robosystems.operations.search.get_search_service")
-  @patch.object(Document, "create")
-  def test_creates_in_pg_and_syncs(self, mock_create, mock_search):
-    session = MagicMock()
-    doc = _mock_document()
-    mock_create.return_value = doc
-
-    search_service = MagicMock()
-    search_service.upload_document.return_value = _mock_upload_response()
-    mock_search.return_value = search_service
-
-    service = DocumentService(session)
-    request = DocumentUploadRequest(title="Test Doc", content="# Hello\n\nWorld")
-    result_doc, result_response = service.create_document("kg_test", "usr_1", request)
-
-    assert result_doc is doc
-    assert result_response.sections_indexed == 2
-    assert result_response.id == "doc_abc123"
-    mock_create.assert_called_once()
-    doc.update.assert_called()
-
-  @patch("robosystems.operations.search.get_search_service")
-  @patch.object(Document, "create")
-  def test_skips_opensearch_when_unavailable(self, mock_create, mock_search):
-    session = MagicMock()
-    doc = _mock_document()
-    mock_create.return_value = doc
-    mock_search.return_value = None
-
-    service = DocumentService(session)
-    request = DocumentUploadRequest(title="Test", content="content")
-    result_doc, result_response = service.create_document("kg_test", "usr_1", request)
-
-    assert result_doc is doc
-    assert result_response.sections_indexed == 0
-
-  @patch("robosystems.operations.search.get_search_service")
-  @patch.object(Document, "get_by_external_id")
-  @patch.object(Document, "create")
-  def test_upserts_on_external_id(self, mock_create, mock_get_ext, mock_search):
-    session = MagicMock()
-    existing_doc = _mock_document(external_id="ext_1")
-    mock_get_ext.return_value = existing_doc
-
-    search_service = MagicMock()
-    search_service.upload_document.return_value = _mock_upload_response()
-    mock_search.return_value = search_service
-
-    service = DocumentService(session)
-    request = DocumentUploadRequest(
-      title="Updated", content="new content", external_id="ext_1"
-    )
-
-    with patch.object(Document, "get_by_id_and_graph", return_value=existing_doc):
-      _doc, _ = service.create_document("kg_test", "usr_1", request)
-
-    # Should NOT call create since it upserts
-    mock_create.assert_not_called()
-    existing_doc.update.assert_called()
-
   @patch("robosystems.config.billing.core.get_tier_max_documents", return_value=5)
   @patch.object(Document, "count_by_graph", return_value=5)
   def test_raises_on_tier_limit(self, mock_count, mock_max):
@@ -170,25 +99,6 @@ class TestListDocuments:
 
 @pytest.mark.unit
 class TestUpdateDocument:
-  @patch("robosystems.operations.search.get_search_service")
-  @patch.object(Document, "get_by_id_and_graph")
-  def test_updates_and_resyncs(self, mock_get, mock_search):
-    session = MagicMock()
-    doc = _mock_document()
-    mock_get.return_value = doc
-
-    search_service = MagicMock()
-    search_service.upload_document.return_value = _mock_upload_response()
-    mock_search.return_value = search_service
-
-    service = DocumentService(session)
-    result_doc, response = service.update_document(
-      "kg_test", "doc_abc123", title="Updated Title"
-    )
-
-    assert result_doc is doc
-    doc.update.assert_called()
-
   @patch.object(Document, "get_by_id_and_graph", return_value=None)
   def test_raises_on_not_found(self, mock_get):
     session = MagicMock()
@@ -210,7 +120,7 @@ class TestUpdateDocument:
 
 @pytest.mark.unit
 class TestDeleteDocument:
-  @patch("robosystems.operations.search.get_search_service")
+  @patch("robosystems.operations.search.get_opensearch_service")
   @patch.object(Document, "get_by_id_and_graph")
   def test_deletes_from_pg_and_opensearch(self, mock_get, mock_search):
     session = MagicMock()
@@ -240,25 +150,6 @@ class TestCountDocuments:
     session = MagicMock()
     service = DocumentService(session)
     assert service.count_documents("kg_test") == 7
-
-
-class TestResyncDocument:
-  """The row→index primitive a rebuild walks every document through."""
-
-  @patch("robosystems.operations.search.get_search_service")
-  def test_reindexes_the_row_and_records_the_section_count(self, mock_search):
-    session = MagicMock()
-    doc = _mock_document()
-
-    search_service = MagicMock()
-    search_service.upload_document.return_value = _mock_upload_response()
-    mock_search.return_value = search_service
-
-    response = DocumentService(session).resync_document(doc)
-
-    assert response.sections_indexed == 2
-    search_service.upload_document.assert_called_once()
-    doc.update.assert_called_once_with(session, sections_indexed=2)
 
 
 @pytest.mark.unit

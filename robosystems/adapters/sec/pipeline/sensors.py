@@ -352,9 +352,10 @@ def _request_partition_readers(
   context: RunStatusSensorContext, partition_key: str, mode: str, batch_id: str | None
 ):
   """The runs that read one partition's processed filings: the filer catalog,
-  and on the nightly chain the two text indexes."""
+  and on the nightly chain the two text indexes, where the deployment runs the
+  OpenSearch they write to."""
   readers = {"sec_catalog": ("sec_filing_catalog", "catalog")}
-  if mode == NIGHTLY_MODE:
+  if mode == NIGHTLY_MODE and env.OPENSEARCH_ENABLED:
     readers["sec_narratives_index"] = ("sec_narratives_indexed", "text_index")
     readers["sec_ixbrl_index"] = ("sec_ixbrl_disclosures_indexed", "text_index")
   for job_name, (asset_name, phase) in readers.items():

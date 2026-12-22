@@ -719,6 +719,11 @@ Resources:
               Value: dagster
             - Name: VALKEY_URL
               Value: !Ref ValkeyUrl
+            # Whether this deployment runs OpenSearch; without it, user graphs
+            # search their documents in PostgreSQL and shared repositories have
+            # no corpus search.
+            - Name: OPENSEARCH_ENABLED
+              Value: !If [HasOpenSearch, "true", "false"]
             - !If
               - HasOpenSearch
               - Name: OPENSEARCH_URL
@@ -835,6 +840,11 @@ Resources:
               Value: dagster
             - Name: VALKEY_URL
               Value: !Ref ValkeyUrl
+            # Whether this deployment runs OpenSearch; without it, user graphs
+            # search their documents in PostgreSQL and shared repositories have
+            # no corpus search.
+            - Name: OPENSEARCH_ENABLED
+              Value: !If [HasOpenSearch, "true", "false"]
             - !If
               - HasOpenSearch
               - Name: OPENSEARCH_URL
@@ -960,6 +970,11 @@ Resources:
               Value: dagster
             - Name: VALKEY_URL
               Value: !Ref ValkeyUrl
+            # Whether this deployment runs OpenSearch; without it, user graphs
+            # search their documents in PostgreSQL and shared repositories have
+            # no corpus search.
+            - Name: OPENSEARCH_ENABLED
+              Value: !If [HasOpenSearch, "true", "false"]
             - !If
               - HasOpenSearch
               - Name: OPENSEARCH_URL
@@ -1079,6 +1094,11 @@ Resources:
               Value: dagster
             - Name: VALKEY_URL
               Value: !Ref ValkeyUrl
+            # Whether this deployment runs OpenSearch; without it, user graphs
+            # search their documents in PostgreSQL and shared repositories have
+            # no corpus search.
+            - Name: OPENSEARCH_ENABLED
+              Value: !If [HasOpenSearch, "true", "false"]
             - !If
               - HasOpenSearch
               - Name: OPENSEARCH_URL

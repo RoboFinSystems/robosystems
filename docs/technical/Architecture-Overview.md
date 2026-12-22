@@ -120,7 +120,7 @@ Graph lifecycle and content writes use the same `OperationEnvelope` / idempotenc
 **Content** (`routers/graphs/content_ops.py`) — file staging and the document corpus:
 
 - **create-file-upload** / **ingest-file** / **delete-file** — Presign an S3 upload, stage the uploaded file into DuckDB, remove it
-- **index-document** / **delete-document** — Write a document to PostgreSQL and the OpenSearch index, or remove it
+- **index-document** / **delete-document** — Write a document and its searchable sections to PostgreSQL (and to the OpenSearch index where one runs), or remove it
 - **create-document-upload** / **complete-document-upload** — Presign a document file upload, then check and store the uploaded file
 
 **Memory** (`routers/graphs/content_ops.py`) — the semantic memory store:
@@ -714,7 +714,7 @@ The models split across two databases with independent migration histories:
 - **BM25 Keyword Search**: Standard analyzer for natural language queries over document text
 - **Semantic Search**: `knn_vector` field (384-dim HNSW, cosine similarity) for embedding-based retrieval
 - **Multi-Tenant Isolation**: Every query filters by `graph_id` at the client level
-- **Source Types**: SEC content (`narrative_section` for a filing's Item sections, `ixbrl_disclosure` for its iXBRL text-block disclosures) and user documents (`uploaded_doc`). Semantic memory is *not* here — it lives in the platform database.
+- **Source Types**: SEC content (`narrative_section` for a filing's Item sections, `ixbrl_disclosure` for its iXBRL text-block disclosures) and user documents (`uploaded_doc`). A user document's sections are also stored in the platform database (`document_sections`), which is where a deployment without OpenSearch searches them. Semantic memory is *not* here — it lives in the platform database.
 - **Externalized Content**: Full text stored in S3/CDN; OpenSearch holds metadata, snippets, and embeddings
 - **Feature-Flag Gated**: `SEMANTIC_SEARCH_ENABLED` (on by default) gates the search service entirely — there is no separate text or embedding toggle, and embedding generation during indexing is unconditional
 

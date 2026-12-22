@@ -81,14 +81,14 @@ class TestRequireSearchService:
   def test_returns_service_when_available(self):
     mock_service = MagicMock()
     with patch(f"{MODULE}.get_search_service", return_value=mock_service):
-      result = _require_search_service()
+      result = _require_search_service("kg_test")
       assert result is mock_service
 
   @pytest.mark.unit
   def test_raises_503_when_unavailable(self):
     with patch(f"{MODULE}.get_search_service", return_value=None):
       with pytest.raises(HTTPException) as exc_info:
-        _require_search_service()
+        _require_search_service("kg_test")
       assert exc_info.value.status_code == 503
       assert "not available" in exc_info.value.detail
 

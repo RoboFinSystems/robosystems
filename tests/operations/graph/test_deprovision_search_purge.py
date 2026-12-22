@@ -19,6 +19,7 @@ from robosystems.operations.graph.deprovision_service import (
 GID = "kg" + "0" * 16
 _CLIENT = "robosystems.operations.search.client.OpenSearchClient"
 _FLAG = "robosystems.config.env.EnvConfig.SEMANTIC_SEARCH_ENABLED"
+_OPENSEARCH = "robosystems.config.env.EnvConfig.OPENSEARCH_ENABLED"
 
 
 @pytest.mark.unit
@@ -39,6 +40,18 @@ class TestDeprovisionSearchPurge:
     svc = GraphDeprovisionService("test")
     result = DeprovisionResult(graph_id=GID, status="success")
     with patch(_FLAG, False), patch(_CLIENT) as cls:
+      svc._purge_search_index(GID, result)
+    cls.assert_not_called()
+    assert result.search_purged is False
+    assert result.errors == []
+
+  def test_purge_skipped_where_there_is_no_opensearch(self) -> None:
+    """A deployment that runs none has nothing there to purge: the tenant's
+    sections went with its document rows, and looking for a server would
+    record an error on every clean teardown."""
+    svc = GraphDeprovisionService("test")
+    result = DeprovisionResult(graph_id=GID, status="success")
+    with patch(_FLAG, True), patch(_OPENSEARCH, False), patch(_CLIENT) as cls:
       svc._purge_search_index(GID, result)
     cls.assert_not_called()
     assert result.search_purged is False

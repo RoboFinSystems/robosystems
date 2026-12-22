@@ -290,11 +290,10 @@ class SearchDocumentsTool(_SearchToolMixin):
     from robosystems.models.api.search import SearchRequest
     from robosystems.operations.search import get_search_service
 
-    service = get_search_service()
+    graph_id = self._resolve_search_graph_id()
+    service = get_search_service(graph_id)
     if service is None:
       return {"error": "Text search is not available"}
-
-    graph_id = self._resolve_search_graph_id()
 
     snippet_chars = int(arguments.get("snippet_chars") or SNIPPET_CHARS_DEFAULT)
     request = SearchRequest(
@@ -392,11 +391,10 @@ class GetDocumentSectionTool(_SearchToolMixin):
   async def execute(self, arguments: dict[str, Any]) -> Any:
     from robosystems.operations.search import get_search_service
 
-    service = get_search_service()
+    graph_id = self._resolve_search_graph_id()
+    service = get_search_service(graph_id)
     if service is None:
       return {"error": "Text search is not available"}
-
-    graph_id = self._resolve_search_graph_id()
     document_id = arguments["document_id"]
     offset = max(0, int(arguments.get("offset") or 0))
     length = max(

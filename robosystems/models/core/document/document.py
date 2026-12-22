@@ -1,8 +1,8 @@
 """Document model for user graph document management.
 
 Documents represent user-uploaded or connection-synced text content stored
-in PostgreSQL as the source of truth. Content is synced to OpenSearch for
-full-text and semantic search.
+in PostgreSQL as the source of truth. Search reads the sections derived from
+it (``section.py``).
 
 A document can instead be a stored file (a bank statement PDF): the bytes
 live in the user-data bucket under the graph's prefix, the row carries what
@@ -165,6 +165,13 @@ class Document(Model):
     if folder:
       query = query.filter(cls.folder == folder)
     return query.order_by(cls.updated_at.desc()).all()
+
+  @classmethod
+  def ids_by_graph(cls, graph_id: str, session: Session) -> list[str]:
+    """The ids of a graph's documents, in a stable order: what a job walks
+    so that it never holds every document's content at once."""
+    rows = session.query(cls.id).filter(cls.graph_id == graph_id).order_by(cls.id).all()
+    return [row[0] for row in rows]
 
   @classmethod
   def graph_ids(cls, session: Session) -> list[str]:
