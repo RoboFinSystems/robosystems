@@ -26,8 +26,10 @@ from sqlalchemy import (
   text,
 )
 from sqlalchemy.dialects.postgresql import TSQUERY
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from robosystems.logger import logger
 from robosystems.models.api.search import (
   DocumentSection,
   SearchHit,
@@ -123,8 +125,15 @@ def replace_sections(
   """Replace a document's sections inside the caller's transaction.
 
   Nothing is committed here: the caller commits the document and its sections
-  together, so a search never sees one without the other.
+  together, so a search never sees one without the other. The document row is
+  locked first: two saves of one document would otherwise both delete and
+  then insert the same section ids, and the second would fail.
   """
+  session.execute(
+    select(Document.id)
+    .where(Document.id == document.id, Document.graph_id == document.graph_id)
+    .with_for_update()
+  )
   session.execute(
     delete(DocumentSectionRow).where(
       DocumentSectionRow.graph_id == document.graph_id,
@@ -376,12 +385,20 @@ class PostgresSectionStore:
     )
     rows = None
     if section is None and self._is_large(session, graph_id):
-      session.execute(_APPROXIMATE_SCAN_SQL)
-      # Distance alone: the only ordering the index can serve.
-      rows = session.execute(
-        statement.order_by(distance).limit(HYBRID_CANDIDATE_DEPTH)
-      ).all()
-      if len(rows) < HYBRID_CANDIDATE_DEPTH:
+      try:
+        # A savepoint, so a server that refuses the settings (a pgvector
+        # older than 0.8 has no iterative scan) leaves the session usable
+        # and the search falls back to the scan.
+        with session.begin_nested():
+          session.execute(_APPROXIMATE_SCAN_SQL)
+          # Distance alone: the only ordering the index can serve.
+          rows = session.execute(
+            statement.order_by(distance).limit(HYBRID_CANDIDATE_DEPTH)
+          ).all()
+      except DBAPIError as exc:
+        logger.warning(f"Vector index unavailable, scanning {graph_id} exactly: {exc}")
+        rows = None
+      if rows is not None and len(rows) < HYBRID_CANDIDATE_DEPTH:
         # The index gave up before it found enough of this graph's sections
         # (few of them carry an embedding, or the graph is a small part of
         # the table). The scan finds whatever there is.

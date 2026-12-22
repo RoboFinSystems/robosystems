@@ -406,6 +406,23 @@ class TestLargeGraph:
 
     assert len(candidates) == 3
 
+  def test_a_server_that_refuses_the_index_settings_is_scanned_instead(
+    self, service, graph_id, save, large, monkeypatch
+  ):
+    """A pgvector older than 0.8 has no iterative scan. The search must
+    answer from the scan, on a session the failure has not poisoned."""
+    from sqlalchemy import text
+
+    from robosystems.operations.search import postgres
+
+    monkeypatch.setattr(postgres, "_APPROXIMATE_SCAN_SQL", text("SELECT 1 / 0"))
+    save(graph_id, "Policies", [(f"S{n}", f"payroll note {n}") for n in range(4)])
+
+    hybrid = _search(service, graph_id, "payroll", semantic=True)
+
+    assert len(hybrid.hits) == 4
+    assert service.store.count(graph_id) == 4
+
   def test_a_section_filter_is_always_scanned_exactly(
     self, store, test_db, graph_id, save, large
   ):
@@ -562,6 +579,29 @@ class TestTenancy:
 
 
 class TestLifecycle:
+  def test_replacing_sections_holds_the_document_until_it_commits(
+    self, graph_id, save, test_db
+  ):
+    """Two saves of one document take turns: the second waits for the first
+    instead of colliding on the section ids both would insert."""
+    from sqlalchemy import select
+    from sqlalchemy.exc import OperationalError
+    from sqlalchemy.orm import sessionmaker
+
+    doc, _ = save(graph_id, "Policies", [("Old", "Payroll.")])
+    replace_sections(test_db, doc, [SectionInput("new", "New", "Revenue.", None)])
+
+    other = sessionmaker(bind=test_db.get_bind())()
+    try:
+      with pytest.raises(OperationalError):
+        other.execute(
+          select(Document.id).where(Document.id == doc.id).with_for_update(nowait=True)
+        )
+    finally:
+      other.rollback()
+      other.close()
+      test_db.commit()
+
   def test_replacing_sections_drops_the_old_ones(
     self, service, graph_id, save, test_db
   ):
