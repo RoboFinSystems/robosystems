@@ -9,6 +9,7 @@ No model is asked. In order:
 - a line the framework anchors to a row, or that is a kind of a row, goes to it;
 - a subtotal of the report with no row of its own goes nowhere: its parts are
   placed, each on its own;
+- a security the filer counts in current assets is a short-term investment;
 - any other line goes to the "other" row under the style total it belongs to:
   the total the filer adds it into, or the one the framework anchors it to.
 
@@ -21,6 +22,7 @@ against what the filer reported (``rollup``).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
@@ -42,6 +44,24 @@ SUBTOTAL = "subtotal of the report"  # no row of its own; its parts are placed
 SET_ASIDE = "set aside"  # read as carrying nothing, by a mapping fix
 OUTSIDE = "outside the sums"  # stated again beside a total that does not count it
 UNPLACED = "unplaced"
+
+
+# Securities a filer holds as current assets, by the words of the element's name:
+# the framework anchors only the names that say current, and a filer's own
+# element has no anchor. Not the ones held for someone else or for a purpose,
+# and not what is due on them.
+_SECURITIES = re.compile(
+  r"MarketableSecurit|MarketableInvest|ShortTermInvest|EquitySecuritiesF[Vv]"
+  r"|HeldToMaturitySecurit|DebtSecuritiesHeldToMaturity|TradingSecurit"
+  r"|AvailableForSaleSecurit|DebtSecuritiesAvailableForSale|^Investments(Current)?$"
+)
+_NOT_SHORT_TERM = re.compile(
+  r"non-?marketable|restricted|trust|receivable|interestincome|equitymethod|cash"
+  r"|deferred|pledged|collateral|customer|client|segregated|noncurrent",
+  re.IGNORECASE,
+)
+_CURRENT_ASSETS = "rs-gaap:AssetsCurrent"
+_SHORT_TERM_INVESTMENTS = "rs-gaap:ShortTermInvestments"
 
 
 @dataclass(frozen=True)
@@ -222,12 +242,48 @@ def place(
         return True
     return False
 
+  unit = rounding([line.value for line in lines])
+
+  def weight_in(
+    name: str, total: str, seen: frozenset[str] = frozenset()
+  ) -> float | None:
+    """How a line adds into a style total it sits beneath: by its own row, or
+    by its parts' where it has none and they all add the same way."""
+    if found := named[name]:
+      return above.get(found[0], {}).get(total)
+    if name in seen:
+      return None
+    weights = {weight_in(part, total, seen | {name}) for part in parts.get(name, ())}
+    return weights.pop() if len(weights) == 1 else None
+
+  def sums_the_loose(name: str) -> bool:
+    """Whether a line with a total's name comes to the lines beneath that total
+    that the report adds into nothing. Those are the total's parts, left
+    unlinked, and the line is the total: read as the rest of it, the figure
+    would be counted twice."""
+    total, value = named[name], by_name[name].value
+    if not total or not value:
+      return False
+    loose = [
+      line.value * weight
+      for line in lines
+      if line.name != name
+      and line.calc_parent not in by_name
+      and (weight := weight_in(line.name, total[0]))
+    ]
+    return bool(loose) and abs(sum(loose) - value) <= allowance(unit, len(loose))
+
   beside: dict[str, str] = {}
   for line in lines:
     found = named[line.name]
     # A line a mapping fix reads as a total is that total, whatever sits
     # beside it.
-    if found and line.name not in fixed and stated_beside(line.name):
+    if (
+      found
+      and line.name not in fixed
+      and stated_beside(line.name)
+      and not sums_the_loose(line.name)
+    ):
       beside[line.name] = style.others[(statement, found[0])]
   reported = {
     found[0]
@@ -381,7 +437,6 @@ def place(
     and (row := own_row(name))
     and is_total(row)
   }
-  unit = rounding([line.value for line in lines])
   # The style totals some line in the filer's sums is a part of.
   supplied = {
     total
@@ -425,6 +480,14 @@ def place(
     # the filer summed is a part of it: revenue as one figure above a tree
     # that starts at the costs.
     return not is_total(found[0]) or found[0] in supplied
+
+  def is_security(line: ReportLine) -> bool:
+    name = (line.element or line.name).rsplit(":", 1)[-1]
+    return (
+      _SHORT_TERM_INVESTMENTS in style.rows.get(statement, ())
+      and bool(_SECURITIES.search(name))
+      and not _NOT_SHORT_TERM.search(name)
+    )
 
   has_parts = {line.calc_parent for line in lines if line.calc_parent in by_name}
   out: dict[str, Placement] = {}
@@ -477,6 +540,8 @@ def place(
         # totals, where the style has one.
         row = style.outside.get(statement)
       how = OTHER if row else UNPLACED
+      if row == style.others.get((statement, _CURRENT_ASSETS)) and is_security(line):
+        row, how = _SHORT_TERM_INVESTMENTS, PINNED
     if how == OTHER and row and (to := answered(line.name, row, under)):
       row, how = to, ANSWERED
     out[line.name] = Placement(

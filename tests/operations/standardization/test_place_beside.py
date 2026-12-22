@@ -6,7 +6,13 @@ import json
 import pytest
 
 from robosystems.operations.standardization import ReportLine
-from robosystems.operations.standardization.place import OTHER, PINNED, UNPLACED, place
+from robosystems.operations.standardization.place import (
+  OTHER,
+  PINNED,
+  TOTAL,
+  UNPLACED,
+  place,
+)
 from robosystems.operations.standardization.rollup import rollup
 from robosystems.operations.standardization.styles import load_style, read_style
 from robosystems.taxonomy.scripts.generate_filer_styles import (
@@ -220,3 +226,106 @@ def test_two_opening_rows_become_one():
     # Another statement's net income is left as it is.
     (flow, net, "presentation"),
   ]
+
+
+INTEREST_INCOME = "us-gaap:InterestAndDividendIncomeOperating"
+INTEREST_EXPENSE = "us-gaap:InterestExpenseOperating"
+NET_INTEREST = "us-gaap:InterestIncomeExpenseNet"
+AFTER_PROVISION = "us-gaap:InterestIncomeExpenseAfterProvisionForLoanLoss"
+
+
+def bank_income(net_interest):
+  """A bank that links neither interest total to its net interest income."""
+  return [
+    line("us-gaap:InterestExpenseDeposits", 30e6, INTEREST_EXPENSE, "income"),
+    line(
+      "us-gaap:InterestAndFeeIncomeLoansAndLeases", 100e6, INTEREST_INCOME, "income"
+    ),
+    line(INTEREST_INCOME, 100e6, None, "income"),
+    line(INTEREST_EXPENSE, 30e6, None, "income"),
+    line(NET_INTEREST, net_interest, AFTER_PROVISION, "income"),
+    line(
+      "us-gaap:ProvisionForLoanLossesExpensed", 5e6, AFTER_PROVISION, "income", -1.0
+    ),
+    line(AFTER_PROVISION, net_interest - 5e6, None, "income"),
+  ]
+
+
+def test_a_total_that_comes_to_its_unlinked_parts_is_the_total():
+  placed = place(bank_income(70e6), read_style("BankFiler"))
+  assert (placed[NET_INTEREST].row, placed[NET_INTEREST].how) == (
+    "rs-gaap:InterestIncomeExpenseNet",
+    TOTAL,
+  )
+
+
+def test_a_total_that_does_not_is_still_the_rest_of_it():
+  placed = place(bank_income(12e6), read_style("BankFiler"))
+  assert placed[NET_INTEREST].how == OTHER
+
+
+def test_an_unlinked_subtotal_counts_by_the_rows_of_its_parts():
+  debt = "us-gaap:DebtCurrent"
+  lines = [
+    line("us-gaap:NoninterestBearingDepositLiabilities", 80e6, "us-gaap:Deposits"),
+    line("us-gaap:Deposits", 80e6),
+    line("us-gaap:ShortTermBorrowings", 7e6, debt),
+    line("us-gaap:SubordinatedDebt", 3e6, debt),
+    line(debt, 10e6),
+    line("us-gaap:OtherLiabilities", 5e6),
+    line(LIABILITIES, 95e6, BOTH),
+    line(EQUITY, 20e6, BOTH),
+    line(BOTH, 115e6),
+  ]
+  assert place(lines, read_style("BankFiler"))[LIABILITIES].how == TOTAL
+
+
+CURRENT = "us-gaap:AssetsCurrent"
+
+
+@pytest.mark.parametrize(
+  "name, short_term",
+  [
+    ("abc:MarketableSecuritiesAndEquitySecuritiesFVNI", True),
+    ("us-gaap:MarketableSecurities", True),
+    ("us-gaap:EquitySecuritiesFvNi", True),
+    ("us-gaap:HeldToMaturitySecuritiesCurrent", True),
+    ("us-gaap:Investments", True),
+    ("abc:NonMarketableSecurities", False),
+    ("abc:RestrictedShortTermInvestments", False),
+    ("abc:MarketableSecuritiesHeldInTrustCurrent", False),
+    ("abc:InterestReceivableOnMarketableSecuritiesCurrent", False),
+    ("abc:CapitalizedRoyalties", False),
+  ],
+)
+def test_a_security_in_current_assets_is_a_short_term_investment(
+  style, name, short_term
+):
+  lines = [
+    line("us-gaap:InventoryNet", 5e6, CURRENT),
+    line(name, 10e6, CURRENT),
+    line(CURRENT, 15e6, "us-gaap:Assets"),
+    line("us-gaap:Assets", 15e6),
+  ]
+  row = "ShortTermInvestments" if short_term else "OtherAssetsCurrent"
+  assert place(lines, style)[name].row == f"rs-gaap:{row}"
+
+
+def test_a_security_outside_current_assets_is_left_where_it_was(style):
+  lines = [
+    line("us-gaap:InventoryNet", 5e6, CURRENT),
+    line(CURRENT, 5e6, "us-gaap:Assets"),
+    line("abc:MarketableSecuritiesFairValueOption", 10e6, "us-gaap:Assets"),
+    line("us-gaap:Assets", 15e6),
+  ]
+  placed = place(lines, style)["abc:MarketableSecuritiesFairValueOption"]
+  assert placed.row == "rs-gaap:OtherAssetsNoncurrent"
+
+
+def test_lines_that_add_into_each_other_do_not_loop():
+  lines = [
+    *bank_income(70e6),
+    line("abc:One", 1e6, "abc:Two", "income"),
+    line("abc:Two", 1e6, "abc:One", "income"),
+  ]
+  assert place(lines, read_style("BankFiler"))[NET_INTEREST].how == TOTAL
