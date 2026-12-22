@@ -147,6 +147,26 @@ ORDER BY p.end_date DESC LIMIT 10""",
             },
             {
               "category": "financial",
+              "description": "From a standardized row to the tags the company filed",
+              "query": """MATCH (ent:Entity {ticker: 'NVDA'})<-[:FACT_HAS_ENTITY]-(f:Fact {has_dimensions: false})-[:FACT_HAS_ELEMENT]->(e:Element),
+      (f)-[:FACT_HAS_PERIOD]->(p:Period), (fs:FactSet)-[:FACT_SET_CONTAINS_FACT]->(f),
+      (f)-[:FACT_DERIVED_FROM_FACT]->(source:Fact)-[:FACT_HAS_ELEMENT]->(tag:Element)
+WITH e, f, p, fs, tag
+WHERE e.qname = 'rs-gaap:Revenues' AND fs.factset_type = 'standardized' AND p.duration_type = 'annual' AND NOT tag.qname STARTS WITH 'rs-gaap:'
+RETURN DISTINCT p.end_date AS period_end, f.value AS standardized, f.basis AS basis, tag.qname AS filed_as
+ORDER BY period_end DESC LIMIT 10""",
+              "explanation": "rs-gaap elements are the standardized rows: one row per concept, whatever tag each company used. FACT_DERIVED_FROM_FACT leads to the facts a value was read from. A total can be derived from other rs-gaap rows, so drop the last filter to see those. build-fact-grid returns the same as filed_as, without Cypher.",
+            },
+            {
+              "category": "financial",
+              "description": "Find what a company calls something (footnote items)",
+              "query": """MATCH (ent:Entity {ticker: 'AAPL'})<-[:FACT_HAS_ENTITY]-(f:Fact)-[:FACT_HAS_ELEMENT]->(e:Element)-[:ELEMENT_HAS_LABEL]->(l:Label)
+WHERE lower(l.value) CONTAINS 'commercial paper'
+RETURN DISTINCT e.qname AS qname, l.value AS label LIMIT 25""",
+              "explanation": "Labels are capitalised as filed and CONTAINS is case-sensitive, so lower() both sides. An element is shared by every company that uses it, so a label can be another company's wording. For a disclosure, disclosures then information-block reads the section itself.",
+            },
+            {
+              "category": "financial",
               "description": "Full income statement by ticker (fast Structure traversal)",
               "query": """MATCH (ent:Entity {ticker: 'NVDA'})<-[:FACT_HAS_ENTITY]-(f:Fact {has_dimensions: false})-[:FACT_HAS_ELEMENT]->(e:Element),
       (f)-[:FACT_HAS_PERIOD]->(p:Period {duration_type: 'annual'}),

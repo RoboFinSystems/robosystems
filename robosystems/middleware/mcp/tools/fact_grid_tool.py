@@ -16,12 +16,14 @@ from robosystems.models.api.views.view_config import (
 from robosystems.operations.roboledger.views import (
   FactGridBuilder,
   FactGridTooBroadError,
+  UnknownConceptError,
   elements_not_found,
   fiscal_year_note,
   mixed_units_note,
   period_scope_hint,
   query_fact_grid,
   shared_only_selectors,
+  source_note,
   summarize_by_element,
   units_reported_together,
 )
@@ -42,8 +44,8 @@ class BuildFactGridTool:
       differs = """**HOW IT DIFFERS FROM financial-statement-analysis:**
 - financial-statement-analysis returns ALL line items for a standard statement of one filing
 - build-fact-grid returns SPECIFIC elements you choose, across any combination of periods and entities"""
-      element_hint = "Use resolve-element to find qnames."
-      canonical = "- canonical_concepts: Cross-filer concept ids (e.g., 'revenue'), set on standard us-gaap and ifrs-full elements only. A filer that reports the line under its own extension is missing, and a filer can report two of a concept's elements (a total and a line), so return the qname with each value.\n"
+      element_hint = "For a statement line, pass canonical_concepts instead; for anything else, resolve-element finds qnames."
+      canonical = "- canonical_concepts: START HERE for a statement line. Plain names: 'revenue', 'gross_profit', 'operating_income', 'net_income', 'eps_diluted', 'total_assets', 'cash_and_equivalents', 'long_term_debt', 'stockholders_equity', 'operating_cash_flow', 'capital_expenditures'. No qname lookup is needed. Each is answered from the standardized row, whatever tag the company used, or from the company's own tag where it has no standardized value. An unknown name returns the full list.\n"
       filters = """- entity/entities: Filter by ticker, CIK, or name. Use 'entities' array for multi-company.
 - period_type: 'annual', 'quarterly', or 'instant'. Important for duration elements (revenue, net income).
 - form: SEC filing type ('10-K', '10-Q')
@@ -51,7 +53,8 @@ class BuildFactGridTool:
 - Standardized rows: 'rs-gaap:' elements (e.g., 'rs-gaap:Revenues', 'rs-gaap:OperatingIncomeLoss') are one row per concept across US GAAP filers, whatever tag each used. Not every filer has them. Without form, their fiscal_year is the calendar year the fiscal year ENDS in, and fiscal_period also takes 'Q4'; a filer whose year ends in January or February may call that year one lower, so read period_end"""
       stamped = ""
       notes = """entity or entities is REQUIRED: this graph hosts thousands of filers, so an unscoped query returns an arbitrary slice of arbitrary companies.
-For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types. Companies may tag the same concept differently: for a cross-company comparison, ask for the rs-gaap row first, and for a company it returns nothing for, run resolve-element (with its ticker), check the labels, and pass its qnames as elements."""
+For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types. Companies may tag the same concept differently: for a cross-company comparison use canonical_concepts, and for a company it returns nothing for, run resolve-element (with its ticker), check the labels, and pass its qnames as elements.
+On each fact, `source` is 'standardized' or 'filed' (the company's own figure, which can cover more or less than the standardized row), `filed_as` lists the company's own tags behind a standardized value, and `rows_added` the rows summed into it. The 'other_...' concepts hold every line of their section that has no row of its own, often more than the line the company calls other."""
     else:
       differs = """**HOW IT DIFFERS FROM financial-statement-analysis / live-financial-statement:**
 - financial-statement-analysis returns ALL line items of one report from the graph-backed XBRL hypercube
@@ -77,7 +80,7 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       properties["canonical_concepts"] = {
         "type": "array",
         "items": {"type": "string"},
-        "description": "Canonical concept names (e.g., 'revenue', 'net_income', 'total_assets'). Set on standard us-gaap and ifrs-full elements only, so a filer that reports the line under its own extension is missing. Can be combined with elements.",
+        "description": "Plain concept names (e.g., 'revenue', 'net_income', 'total_assets'), answered from the standardized rows and, where a company has none, from its own tags. Can be combined with elements.",
       }
     properties["periods"] = {
       "type": "array",
@@ -161,7 +164,7 @@ Select by `elements` with `periods` or `period_type`. For income statement items
 - Deduplicated facts with element qnames, names, values, periods, units, and entity ticker/name — one record per fact, not a pivot table
 - Only consolidated totals (dimensional breakdowns excluded)
 - `truncated: true` when more facts matched than `limit` allowed; the ones returned are the most recent by period
-- `elements_not_found` names requested elements that no returned fact is on
+- `elements_not_found` names requested elements and concepts that no returned fact is on
 - A figure reported in two units (its own currency and a US-dollar translation) comes back once per unit, and `units_note` says so — never put two units in one series{stamped}
 
 **NOTES:**
@@ -268,6 +271,8 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       )
     except FactGridTooBroadError as exc:
       return {"error": "query_too_broad", "message": str(exc)}
+    except UnknownConceptError as exc:
+      return {"error": "unknown_concept", "message": str(exc)}
 
     row_configs = [ViewAxisConfig(**r) for r in rows] if rows else []
     column_configs = [ViewAxisConfig(**c) for c in columns] if columns else []
@@ -313,13 +318,22 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       ),
     }
 
-    if not_found := elements_not_found(elements, fact_data, truncated=truncated):
+    if not_found := elements_not_found(
+      [*elements, *canonical_concepts], fact_data, truncated=truncated
+    ):
       response["elements_not_found"] = not_found
 
     if year_note := fiscal_year_note(
-      self.client.graph_id, elements, form=form, fiscal_year=fiscal_year
+      self.client.graph_id,
+      elements,
+      concepts=canonical_concepts,
+      form=form,
+      fiscal_year=fiscal_year,
     ):
       response["fiscal_year_note"] = year_note
+
+    if mixed_sources := source_note(fact_grid.facts):
+      response["source_note"] = mixed_sources
 
     if mixed_units := units_reported_together(
       fact_grid.facts,

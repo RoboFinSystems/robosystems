@@ -4,7 +4,13 @@ from robosystems.models.api.views.fact_grid import Dimension
 
 
 class FactRecord(BaseModel):
-  element_id: str = Field(..., description="Element qname (e.g., 'us-gaap:Assets')")
+  element_id: str = Field(
+    ...,
+    description=(
+      "Element qname (e.g., 'us-gaap:Assets'). A value added from several "
+      "standardized rows names them all, joined by ' + '."
+    ),
+  )
   element_name: str | None = Field(default=None, description="Element local name")
   period_start: str | None = Field(
     default=None,
@@ -48,6 +54,39 @@ class FactRecord(BaseModel):
   stamped_at: str | None = Field(
     default=None,
     description="When the close stamped the value (ISO 8601); set with 'as_closed'.",
+  )
+  concept: str | None = Field(
+    default=None,
+    description="The entry of `canonical_concepts` this value answers; null for a value asked for by element.",
+  )
+  source: str | None = Field(
+    default=None,
+    description=(
+      "Shared repositories only. 'standardized' for a value on a standardized "
+      "(`rs-gaap`) row, 'filed' for the figure as the company tagged it."
+    ),
+  )
+  rows_added: list[str] | None = Field(
+    default=None,
+    description="The standardized rows summed into this value, when it is more than one.",
+  )
+  filed_as: list[str] | None = Field(
+    default=None,
+    description=(
+      "The company's own tags behind a standardized value. Null when they could "
+      "not be traced in full, as for a total built from other totals."
+    ),
+  )
+  basis: str | None = Field(
+    default=None,
+    description="How a standardized value was reached (e.g. 'stated', 'placed', 'derived').",
+  )
+  check_status: str | None = Field(
+    default=None,
+    description=(
+      "Whether a standardized total agrees with the rows under it (e.g. 'holds'); "
+      "null when there was nothing to check."
+    ),
   )
 
 
@@ -118,7 +157,7 @@ class ViewMetadata(BaseModel):
   elements_not_found: list[str] = Field(
     default_factory=list,
     description=(
-      "Requested elements that no returned fact is on, for any entity or "
+      "Requested elements and concepts that no returned fact is on, for any entity or "
       "period asked for. Empty when the result was truncated, since the facts "
       "left out may have been on them."
     ),
@@ -128,6 +167,13 @@ class ViewMetadata(BaseModel):
     description=(
       "How `fiscal_year` was read for standardized (`rs-gaap`) elements, when "
       "that can differ from the year the filing gives itself."
+    ),
+  )
+  source_note: str | None = Field(
+    default=None,
+    description=(
+      "Set when a concept's values come from both sources, standardized rows and "
+      "the companies' own tags: what to check before comparing them."
     ),
   )
   graph_freshness: GraphFreshness | None = Field(

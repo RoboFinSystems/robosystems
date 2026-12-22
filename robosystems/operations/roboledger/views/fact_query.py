@@ -25,6 +25,18 @@ from robosystems.middleware.graph import get_universal_repository
 from robosystems.middleware.graph.utils.subgraph import is_subgraph
 from robosystems.middleware.operations import run_off_loop
 from robosystems.models.api.views.view_config import DEFAULT_FACT_LIMIT
+from robosystems.operations.roboledger.views.concept_values import (
+  FILED,
+  STANDARDIZED,
+  STANDARDIZED_PREFIX,
+  check_concepts,
+  filed_tags,
+  filed_values,
+  rows_of,
+  standardized_values,
+  tags_of,
+  unanswered,
+)
 from robosystems.operations.roboledger.views.fact_dedup import (
   keep_most_precise,
   precision_rank,
@@ -33,9 +45,9 @@ from robosystems.operations.roboledger.views.fact_value import fact_number
 
 _INVALID_SCHEMA_NAME = "3F000"
 
-# On a shared repository these elements are the standardized rows; every
-# filed fact is on another namespace.
-_STANDARDIZED_PREFIX = "rs-gaap:"
+# How many reads ``filed_as`` may take: a total's value comes from rows whose own
+# sources are another read away. One summed from totals of totals gets none.
+_LINEAGE_READS = 2
 
 # Which statement's value stands when two share a row and disagree: the cash
 # flow opens on net income before noncontrolling interests, under the same row
@@ -452,6 +464,16 @@ def _provenance(value: Any) -> dict[str, Any]:
   return parsed if isinstance(parsed, dict) else {}
 
 
+def _read_values(rows: list[dict[str, Any]]) -> None:
+  """Read each row's number from its text, and drop an instant's start."""
+  for row in rows:
+    row["value"] = fact_number(row.pop("raw_value", None), row.get("value"))
+    # An instant has no start, whatever its Period node carries; a start
+    # would also split one balance into two facts at the dedup.
+    if row.get("period_type") == "instant":
+      row["period_start"] = None
+
+
 async def _filings_of(
   repository: Any,
   entity_filter: str | None,
@@ -553,7 +575,12 @@ async def _standardized_rows(
       *_period_predicates(periods, period_type, parameters),
     ],
     defer=entity_filter is not None,
-    extra_columns=",\n        fs.provenance as provenance",
+    extra_columns=(
+      ",\n        f.basis as basis"
+      ",\n        f.check_status as check_status"
+      ",\n        f.fiscal_period as fiscal_period"
+      ",\n        fs.provenance as provenance"
+    ),
   )
   rows = await repository.execute_query(query, parameters) or []
   if len(rows) >= ENGINE_ROW_CAP:
@@ -564,6 +591,8 @@ async def _standardized_rows(
     said = _provenance(row.pop("provenance", None))
     if accessions is not None and said.get("filing") not in accessions:
       continue
+    row["source"] = STANDARDIZED
+    row["statement"] = said.get("statement")
     row["reading_rank"] = (
       _STATEMENT_RANK.get(str(said.get("statement")), 0),
       1 if said.get("scope") == "entity" else 0,
@@ -572,10 +601,68 @@ async def _standardized_rows(
   return kept
 
 
+async def _add_filed_tags(
+  repository: Any,
+  facts: list[dict[str, Any]],
+  entity_filter: str | None,
+  entity_where: list[str],
+  entity_parameters: dict[str, Any],
+) -> None:
+  """Put on each standardized value the filer's own tags behind it.
+
+  A read of its own over the facts already chosen. A series value leads to its
+  filing's standardized fact, and that one to the filed fact; both are on the
+  same row and period, so one read finds both. A value whose tags could not all
+  be read gets none: part of the list would read as the whole of it.
+  """
+  chosen = [fact for fact in facts if fact.get("source") == STANDARDIZED]
+  ends = sorted({str(f["period_end"]) for f in chosen if f.get("period_end")})
+  if not ends:
+    return
+  ids_of: list[list[str]] = [
+    fact.get("fact_ids") or [str(fact.get("fact_id"))] for fact in chosen
+  ]
+  rows = {
+    row for fact in chosen for row in fact.get("rows_added") or [fact["element_id"]]
+  }
+  sources: dict[str, list[tuple[str, str]]] = {}
+  read: set[str] = set()
+  for _ in range(_LINEAGE_READS):
+    parameters = {**entity_parameters, "elements": sorted(rows), "periods": ends}
+    query = (
+      f"MATCH {entity_filter or '(ent:Entity)'}<-[:FACT_HAS_ENTITY]-(f:Fact)"
+      "-[:FACT_HAS_ELEMENT]->(el:Element), (f)-[:FACT_HAS_PERIOD]->(p:Period), "
+      "(fs:FactSet)-[:FACT_SET_CONTAINS_FACT]->(f), "
+      "(f)-[:FACT_DERIVED_FROM_FACT]->(g:Fact)-[:FACT_HAS_ELEMENT]->(source:Element)"
+      "\nWHERE " + "\n  AND ".join(["f.has_dimensions = false", *entity_where]) + "\n"
+      "WITH f, el, p, fs, g, source\n"
+      "WHERE el.qname IN $elements\n  AND fs.factset_type = 'standardized'"
+      "\n  AND p.end_date IN $periods\n"
+      "RETURN f.identifier as fact_id, g.identifier as source_id, "
+      "source.qname as qname"
+    )
+    found = await repository.execute_query(query, parameters) or []
+    if len(found) >= ENGINE_ROW_CAP:
+      logger.warning("Fact grid lineage hit the row cap; filed_as left out")
+      return
+    for edge in found:
+      sources.setdefault(edge["fact_id"], []).append((edge["source_id"], edge["qname"]))
+    read |= rows
+    rows = {
+      row for ids in ids_of for row in filed_tags(ids, sources)[1] if row not in read
+    }
+    if not rows:
+      break
+  for fact, ids in zip(chosen, ids_of, strict=True):
+    tags, stopped = filed_tags(ids, sources)
+    fact["filed_as"] = tags if tags and not stopped else None
+
+
 def fiscal_year_note(
   graph_id: str,
   elements: list[str] | None,
   *,
+  concepts: list[str] | None = None,
   form: str | None,
   fiscal_year: int | None,
 ) -> str | None:
@@ -585,11 +672,14 @@ def fiscal_year_note(
     fiscal_year is None
     or form
     or not is_shared_repository_or_subgraph(graph_id)
-    or not any(e.startswith(_STANDARDIZED_PREFIX) for e in elements or [])
+    or not any(
+      e.startswith(STANDARDIZED_PREFIX)
+      for e in [*(elements or []), *rows_of(concepts or [])]
+    )
   ):
     return None
   return (
-    f"For rs-gaap elements, fiscal_year {fiscal_year} is the fiscal year that "
+    f"For standardized values (rs-gaap elements), fiscal_year {fiscal_year} is the fiscal year that "
     f"ends in calendar {fiscal_year}. A filer whose year ends early in the "
     "calendar year may call it the year before, and a filed element is matched "
     "by the filer's own name for it, so the two can be a year apart: compare "
@@ -600,11 +690,11 @@ def fiscal_year_note(
 def elements_not_found(
   elements: list[str] | None, facts: list[dict[str, Any]], *, truncated: bool
 ) -> list[str]:
-  """The elements asked for that no returned fact is on. A truncated result
-  cannot say: the facts it dropped may have been on them."""
+  """The elements and concepts asked for that no returned fact is on. A
+  truncated result cannot say: the facts it dropped may have been on them."""
   if truncated:
     return []
-  found = {fact.get("element_id") for fact in facts}
+  found = {fact.get(key) for fact in facts for key in ("element_id", "concept")}
   return [element for element in dict.fromkeys(elements or []) if element not in found]
 
 
@@ -629,7 +719,11 @@ async def query_fact_grid(
   and ``period_type`` is ``annual`` / ``quarterly`` / ``instant``. ``limit``
   applies after dedup + sort, so truncation keeps the most recent periods.
   On a shared repository ``rs-gaap`` elements are the standardized rows and
-  are read by :func:`_standardized_rows`, beside any filed elements.
+  are read by :func:`_standardized_rows`, beside any filed elements. A concept
+  there is answered from those rows, and from the filed tags where a filer has
+  no standardized value (``concept_values``); every row says which in
+  ``source``, and a standardized one carries ``filed_as``. A concept the table
+  does not have raises ``UnknownConceptError``.
 
   Returns ``(facts, truncated)``. Each fact carries ``element_id``,
   ``element_name``, ``period_end``, ``value``, ``unit``, ``entity_ticker``
@@ -640,6 +734,12 @@ async def query_fact_grid(
   result itself was cut short.
   """
   parameters: dict[str, Any] = {}
+  shared = is_shared_repository_or_subgraph(graph_id)
+  concepts = list(dict.fromkeys(canonical_concepts or [])) if shared else []
+  if concepts:
+    check_concepts(concepts)
+    # The property they are stamped on is not read here.
+    canonical_concepts = None
 
   entity_list = await _with_renamed_filers(
     graph_id, entities if entities else ([entity] if entity else None)
@@ -655,13 +755,48 @@ async def query_fact_grid(
   )
   entity_parameters = dict(parameters)
   standardized = (
-    [e for e in elements or [] if e.startswith(_STANDARDIZED_PREFIX)]
-    if is_shared_repository_or_subgraph(graph_id)
-    else []
+    [e for e in elements or [] if e.startswith(STANDARDIZED_PREFIX)] if shared else []
   )
   filed = [e for e in elements or [] if e not in standardized]
+
+  # "read" routes shared repos (SEC) to the replicas; tenant graphs ignore it.
+  repository = await get_universal_repository(graph_id, operation_type="read")
+  fiscal = fiscal_year is not None or bool(fiscal_period)
+  standardized_facts: list[dict[str, Any]] = []
+  if rows := list(dict.fromkeys([*standardized, *rows_of(concepts)])):
+    standardized_facts = await _standardized_rows(
+      repository,
+      rows,
+      entity_filter,
+      entity_where,
+      entity_parameters,
+      periods=periods,
+      period_type=period_type,
+      form=form,
+      fiscal_year=fiscal_year,
+      fiscal_period=fiscal_period,
+    )
+    _read_values(standardized_facts)
+  concept_facts = standardized_values(concepts, standardized_facts)
+  tags = tags_of(
+    unanswered(
+      concepts,
+      concept_facts,
+      filers=len(entity_list or []),
+      periods=periods,
+      # A filing's statement is standardized whole or not at all, so in a call
+      # for one fiscal period any value of a filer answers for it.
+      one_period=bool(fiscal_period)
+      or (fiscal and (period_type == "annual" or (form or "").startswith("10-K"))),
+    )
+    if entity_list
+    else concepts
+  )
   element_pattern, element_where = _build_element_match(
-    filed, canonical_concepts, parameters, inline=entity_filter is None
+    list(dict.fromkeys([*filed, *tags])),
+    canonical_concepts,
+    parameters,
+    inline=entity_filter is None,
   )
   match_parts, carried = _fact_match(entity_filter, element_pattern)
 
@@ -695,10 +830,8 @@ async def query_fact_grid(
       dimension_where.append("r.fiscal_period_focus = $fiscal_period")
       parameters["fiscal_period"] = fiscal_period
 
-  # "read" routes shared repos (SEC) to the replicas; tenant graphs ignore it.
-  repository = await get_universal_repository(graph_id, operation_type="read")
   results: list[dict[str, Any]] = []
-  if filed or canonical_concepts or not standardized:
+  if filed or tags or canonical_concepts or not (standardized or concepts):
     query = _fact_query(
       match_parts,
       carried,
@@ -709,21 +842,16 @@ async def query_fact_grid(
     results = await repository.execute_query(query, parameters) or []
     if len(results) >= ENGINE_ROW_CAP:
       raise FactGridTooBroadError
-  if standardized:
+    _read_values(results)
+  if shared:
+    for row in results:
+      row["source"] = FILED
+    # A concept's rows lead, so one also asked for by its element keeps the name.
     results = [
-      *results,
-      *await _standardized_rows(
-        repository,
-        standardized,
-        entity_filter,
-        entity_where,
-        entity_parameters,
-        periods=periods,
-        period_type=period_type,
-        form=form,
-        fiscal_year=fiscal_year,
-        fiscal_period=fiscal_period,
-      ),
+      *concept_facts,
+      *filed_values(results, tags, concept_facts, fiscal=fiscal),
+      *(row for row in results if row["element_id"] in filed),
+      *(row for row in standardized_facts if row["element_id"] in standardized),
     ]
 
   if not results:
@@ -731,14 +859,9 @@ async def query_fact_grid(
   if labels is None:
     labels = await run_off_loop(_group_labels, graph_id) if ledger else {}
   for row in results:
-    row["value"] = fact_number(row.pop("raw_value", None), row.get("value"))
     label = labels.get(row.pop("entity_identifier", None) or "")
     if label is not None:
       row["entity_name"] = label
-    # An instant has no start, whatever its Period node carries; a start
-    # would also split one balance into two facts at the dedup.
-    if row.get("period_type") == "instant":
-      row["period_start"] = None
 
   standing = None
   fact_ids = [row["fact_id"] for row in results if row.get("fact_id")]
@@ -752,12 +875,17 @@ async def query_fact_grid(
         raise
       logger.warning(f"No ledger schema for {graph_id}; report standing skipped")
   deduped = _deduplicate_fact_rows(results, standing)
+  truncated = len(deduped) > limit
+  deduped = deduped[:limit]
+  if shared:
+    await _add_filed_tags(
+      repository, deduped, entity_filter, entity_where, entity_parameters
+    )
   for row in deduped:
-    row.pop("reading_rank", None)
+    for internal in ("reading_rank", "statement", "fact_ids", "fiscal_period"):
+      row.pop(internal, None)
     entry = (standing or {}).get(row.pop("fact_id", None))
     if entry is not None and entry.stamped_at:
       row["presentation"] = "as_closed"
       row["stamped_at"] = entry.stamped_at
-  if len(deduped) > limit:
-    return deduped[:limit], True
-  return deduped, False
+  return deduped, truncated

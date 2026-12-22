@@ -70,6 +70,7 @@ from robosystems.operations.roboledger.views import (
   ReportNotFoundError,
   ReportSelectorError,
   ReportTooLargeError,
+  UnknownConceptError,
   deduplicate_facts,
   elements_not_found,
   filing_info,
@@ -87,6 +88,7 @@ from robosystems.operations.roboledger.views import (
   resolve_report,
   resolved_report_info,
   shared_only_selectors,
+  source_note,
   summarize_by_element,
 )
 
@@ -136,7 +138,7 @@ _READABLE_GRAPH = Depends(_require_readable_graph)
   response_model=OperationEnvelope[ViewResponse],
   operation_id="buildFactGrid",
   summary="Build Fact Grid",
-  description="Queries LadybugDB `Fact` nodes by element qnames, with filters for periods and entities. Returns deduplicated facts plus the aspects they span — arranging them into a table is the consumer's job, since collapsing cells safely requires the full aspect signature. Works on both roboledger tenant graphs (post-materialization) and the SEC shared repository. Canonical concepts and the form and fiscal-period filters exist on shared repositories only: a ledger's graph carries none of them, and a query by them there is refused rather than answered with nothing.",
+  description="Queries LadybugDB `Fact` nodes by element qnames or, on a shared repository, by plain concepts such as `revenue`, with filters for periods and entities. Returns deduplicated facts plus the aspects they span — arranging them into a table is the consumer's job, since collapsing cells safely requires the full aspect signature. Works on both roboledger tenant graphs (post-materialization) and the SEC shared repository. Canonical concepts and the form and fiscal-period filters exist on shared repositories only: a ledger's graph carries none of them, and a query by them there is refused rather than answered with nothing.",
   tags=[_OP_TAG],
   dependencies=[_RATE_LIMIT, _READABLE_GRAPH],
   responses={**OPERATION_ERROR_RESPONSES},
@@ -205,7 +207,7 @@ async def build_fact_grid_op(
         period_type=body.period_type,
         limit=body.limit,
       )
-    except FactGridTooBroadError as exc:
+    except (FactGridTooBroadError, UnknownConceptError) as exc:
       raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     builder = FactGridBuilder()
@@ -221,11 +223,16 @@ async def build_fact_grid_op(
       source="fact_grid",
       truncated=truncated,
       elements_not_found=elements_not_found(
-        body.elements, fact_data, truncated=truncated
+        [*body.elements, *body.canonical_concepts], fact_data, truncated=truncated
       ),
       fiscal_year_note=fiscal_year_note(
-        graph_id, body.elements, form=body.form, fiscal_year=body.fiscal_year
+        graph_id,
+        body.elements,
+        concepts=body.canonical_concepts,
+        form=body.form,
+        fiscal_year=body.fiscal_year,
       ),
+      source_note=source_note(fact_grid.facts),
       graph_freshness=await run_off_loop(graph_freshness, graph_id),
     )
 

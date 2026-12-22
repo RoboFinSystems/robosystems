@@ -96,7 +96,12 @@ class CreateViewRequest(BaseModel):
   )
   canonical_concepts: list[str] = Field(
     default_factory=list,
-    description="Canonical concept names (e.g., 'revenue', 'net_income'). Matches all mapped qnames. Shared repositories only.",
+    description=(
+      "Plain concept names (e.g., 'revenue', 'net_income'). Each is answered from "
+      "the standardized (`rs-gaap`) rows, and from the company's own tags where it "
+      "has no standardized value; `source` on each fact says which. An unknown name "
+      "is refused with the list of names. Shared repositories only."
+    ),
   )
   periods: list[str] = Field(
     default_factory=list,

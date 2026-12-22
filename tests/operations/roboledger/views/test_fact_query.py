@@ -1083,7 +1083,7 @@ class TestStandardizedRows:
         entities=["AAA", "BBB"],
         fiscal_year=2025,
       )
-    (filed, filed_params), (standardized, standardized_params) = [
+    (standardized, standardized_params), (filed, filed_params) = [
       call.args for call in mock_repository.execute_query.call_args_list
     ]
     assert "REPORT_HAS_FACT" in filed
@@ -1103,6 +1103,7 @@ class TestStandardizedRows:
         ),
         _standardized_row(10.0, "income"),
       ],
+      [],
     ]
     with patch(PATCH_REPO, return_value=mock_repository):
       rows, _ = await query_fact_grid(
@@ -1112,7 +1113,7 @@ class TestStandardizedRows:
         form="10-K",
         fiscal_year=2025,
       )
-    filings, facts = [c.args for c in mock_repository.execute_query.call_args_list]
+    filings, facts, _ = [c.args for c in mock_repository.execute_query.call_args_list]
     assert "ENTITY_HAS_REPORT" in filings[0]
     assert filings[1]["form"] == "10-K"
     assert filings[1]["fiscal_year"] == 2025
@@ -1140,7 +1141,7 @@ class TestStandardizedRows:
       _standardized_row(19.0, "income"),
       _standardized_row(20.0, "cashflow", filing="0001-25-000001"),
     ]
-    mock_repository.execute_query.return_value = rows[::-1] if reverse else rows
+    mock_repository.execute_query.side_effect = [rows[::-1] if reverse else rows, []]
     with patch(PATCH_REPO, return_value=mock_repository):
       result, _ = await query_fact_grid(
         "sec",

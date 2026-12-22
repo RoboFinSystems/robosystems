@@ -98,6 +98,14 @@ def canonical_element_map() -> dict[str, str]:
   return mapping
 
 
+def concept_tags() -> dict[str, tuple[str, ...]]:
+  """Canonical concept id → the qnames that report it, in the table's order."""
+  tags: dict[str, list[str]] = {}
+  for qname, concept in canonical_element_map().items():
+    tags.setdefault(concept, []).append(qname)
+  return {concept: tuple(qnames) for concept, qnames in tags.items()}
+
+
 def get_structure_taxonomy(
   model: TextEmbedding | None = None,
 ) -> list[CanonicalConcept]:
@@ -116,6 +124,7 @@ def get_structure_taxonomy(
 __all__ = [
   "CanonicalConcept",
   "canonical_element_map",
+  "concept_tags",
   "get_element_taxonomy",
   "get_structure_taxonomy",
 ]

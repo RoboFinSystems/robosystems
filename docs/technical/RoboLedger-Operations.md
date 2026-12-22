@@ -178,7 +178,7 @@ Two things make this router distinct from the command writes:
 
 The request body is a `CreateViewRequest` (defined in [`models/api/views/view_config.py`](https://github.com/RoboFinSystems/robosystems/blob/main/robosystems/models/api/views/view_config.py)). The two filter axes you must satisfy:
 
-- **Concept filter** — `elements[]` (XBRL qnames: `rs-gaap:Assets` on a ledger's graph, `us-gaap:Assets` on SEC) or, on the SEC repository, `canonical_concepts[]` (cross-filer ids like `revenue`, set on standard elements only, so a filer that reports the line under its own extension is missing).
+- **Concept filter** — `elements[]` (XBRL qnames: `rs-gaap:Assets` on a ledger's graph, `us-gaap:Assets` on SEC) or, on the SEC repository, `canonical_concepts[]` (plain names like `revenue`; see below).
 - **Period filter** — `periods[]` (`YYYY-MM-DD`), or `period_type` (`annual` / `quarterly` / `instant`), or, on the SEC repository, `fiscal_year`.
 
 You must provide at least one concept filter **and** at least one period filter, or the request returns `400`. Note that `fiscal_period` is *not* a period filter — it narrows the fiscal context of an already-scoped query.
@@ -187,11 +187,23 @@ On a **shared-repository** graph (SEC), `entity` or `entities` is required as we
 
 Other optional fields scope the query further: `entity`, `entities[]`, `form`, `fiscal_period` (`FY`, `Q1`, …), `include_summary`, `limit` (default `250`, max `5000`), and `view_config`.
 
-`canonical_concepts`, `form`, `fiscal_year` and `fiscal_period` are written by the shared-repository pipeline, so they exist on the SEC repository only. A ledger's graph has no canonical concepts, forms or fiscal periods, and a tenant query that uses any of them returns `400` naming the field, rather than an empty grid that reads as "no data". On a ledger's graph, select by `elements` with `periods` or `period_type`.
+`canonical_concepts`, `form`, `fiscal_year` and `fiscal_period` are written by the shared-repository pipeline, so they exist on the SEC repository only. A ledger's graph has no standardized statements, forms or fiscal periods, and a tenant query that uses any of them returns `400` naming the field, rather than an empty grid that reads as "no data". On a ledger's graph, select by `elements` with `periods` or `period_type`.
 
 On SEC, `rs-gaap` elements are the standardized rows: one element per concept, whichever tag each filer used. Not every filer has them. With `form`, a standardized value is matched by the filing it was read from. Without it, `fiscal_year` is the calendar year the fiscal year ends in, so read `period_end` for a filer whose year ends in January or February. Where the income statement and the cash flow statement put different values on one row, as net income before and after noncontrolling interests, the income statement's is returned.
 
-`metadata.elements_not_found` lists the requested elements that no returned fact is on.
+`canonical_concepts` is the short way to those rows: `revenue` is answered from `rs-gaap:Revenues` for every company that has it. Where a company has no standardized value, the figure it tagged is returned instead, from a curated table of `us-gaap` and `ifrs-full` elements. An unknown name returns `400` with the full list of names. On SEC each fact carries:
+
+| Field | Meaning |
+|---|---|
+| `concept` | The concept the value answers, when it was asked for by concept |
+| `source` | `standardized`, or `filed` for the figure as the company tagged it |
+| `rows_added` | The standardized rows summed into the value, when there is more than one |
+| `filed_as` | The company's own tags behind a standardized value; null when they could not be traced in full |
+| `basis`, `check_status` | How a standardized value was reached, and whether it agrees with the rows under it |
+
+`metadata.source_note` is set when a concept's values come from both sources. A filed value can cover more or less than the standardized row, and a company can tag two elements of one concept, so read `element_id` before comparing. Per-share amounts, share counts, total debt, and depreciation and amortization have no standardized row of the same meaning, so they are always `filed`. The `other_…` concepts hold every line of their section that has no row of its own, often more than the line the company calls other.
+
+`metadata.elements_not_found` lists the requested elements and concepts that no returned fact is on.
 
 ## Worked Example: build-fact-grid
 
