@@ -782,6 +782,19 @@ class TestPublishedFiling:
     out = await query_information_block("sec", REPORT_ID, "SegmentsDetails")
     [text] = out["text"]
     assert text["external"] is True and "preview" not in text
+    # Corpus search is named only on a deployment that runs OpenSearch.
+    assert "search-text" in out["note"]
+    assert "search-documents" not in out["note"]
+
+  async def test_the_note_names_corpus_search_where_it_runs(
+    self, published, no_cache, monkeypatch
+  ) -> None:
+    from robosystems.config.env import EnvConfig
+
+    monkeypatch.setattr(EnvConfig, "SEMANTIC_SEARCH_ENABLED", True)
+    monkeypatch.setattr(EnvConfig, "OPENSEARCH_ENABLED", True)
+    del published.objects[FRAGMENT_KEY]
+    out = await query_information_block("sec", REPORT_ID, "SegmentsDetails")
     assert "search-documents" in out["note"]
 
   async def test_a_holon_stored_gzipped_reads_the_same(

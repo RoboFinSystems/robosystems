@@ -257,8 +257,20 @@ def test_guarded_string_match_refused_on_shared_repo():
     _authorize("sec", _GUARDED_READ)
   assert e.value.status_code == 400
   assert "`Fact.value`" in e.value.detail
-  assert "search-documents" in e.value.detail
+  # Corpus search is named only on a deployment that runs OpenSearch.
+  assert "search-text" in e.value.detail
+  assert "search-documents" not in e.value.detail
   assert e.value.telemetry_signal == "string_match_refused"
+
+
+def test_the_refusal_names_corpus_search_where_it_runs(monkeypatch):
+  from robosystems.config.env import EnvConfig
+
+  monkeypatch.setattr(EnvConfig, "SEMANTIC_SEARCH_ENABLED", True)
+  monkeypatch.setattr(EnvConfig, "OPENSEARCH_ENABLED", True)
+  with pytest.raises(SharedRepositoryReadRefused) as e:
+    _authorize("sec", _GUARDED_READ)
+  assert "search-documents" in e.value.detail
 
 
 def test_guarded_string_match_refused_on_shared_repo_subgraph():
