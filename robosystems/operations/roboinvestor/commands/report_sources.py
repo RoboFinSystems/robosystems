@@ -41,7 +41,7 @@ from robosystems.models.api.extensions.investor import (
   FilingSelector,
 )
 from robosystems.operations.aws.s3 import S3Client
-from robosystems.operations.roboledger.commands.report_import import MAX_HOLON_BYTES
+from robosystems.operations.roboledger.report_work import MAX_HOLON_BYTES
 from robosystems.operations.uploads import (
   UploadNameError,
   check_upload_file_name,
