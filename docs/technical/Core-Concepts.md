@@ -178,7 +178,7 @@ A few rules worth knowing up front:
 
 Retrieval is not the whole surface. Beyond the three planes, MCP also carries curated analytical views, graph-lifecycle, subgraph-write, semantic-memory, and document-management tools. The tool list is assembled per graph — from the graph's schema extensions, whether it is a shared repository or a subgraph, and the deployment's feature flags — so the authoritative list for a graph is what its MCP `tools/list` call returns.
 
-On shared repositories with semantic enrichment (SEC), a further tool, `resolve-element`, maps a natural-language financial concept to its XBRL Element name using vector search — useful for grounding a query before you run it. It is not registered on a customer entity graph.
+On `sec`, `build-fact-grid` also takes plain concept names (`revenue`, `net_income`) in `canonical_concepts`, so a cross-company question needs no element name. It does not take them on a customer entity graph.
 
 → Deep-dive: [AI Operators and MCP](AI-Operators-and-MCP.md)
 

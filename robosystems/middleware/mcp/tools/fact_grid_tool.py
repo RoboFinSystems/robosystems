@@ -44,7 +44,7 @@ class BuildFactGridTool:
       differs = """**HOW IT DIFFERS FROM financial-statement-analysis:**
 - financial-statement-analysis returns ALL line items for a standard statement of one filing
 - build-fact-grid returns SPECIFIC elements you choose, across any combination of periods and entities"""
-      element_hint = "For a statement line, pass canonical_concepts instead; for anything else, resolve-element finds qnames."
+      element_hint = "For a statement line, pass canonical_concepts instead; for anything else, take the qname from the company's own financial-statement-analysis or information-block rows."
       canonical = "- canonical_concepts: START HERE for a statement line. Plain names: 'revenue', 'gross_profit', 'operating_income', 'net_income', 'eps_diluted', 'total_assets', 'cash_and_equivalents', 'long_term_debt', 'stockholders_equity', 'operating_cash_flow', 'capital_expenditures'. No qname lookup is needed. Each is answered from the standardized row, whatever tag the company used, or from the company's own tag where it has no standardized value. An unknown name returns the full list.\n"
       filters = """- entity/entities: Filter by ticker, CIK, or name. Use 'entities' array for multi-company.
 - period_type: 'annual', 'quarterly', or 'instant'. Important for duration elements (revenue, net income).
@@ -53,7 +53,7 @@ class BuildFactGridTool:
 - Standardized rows: 'rs-gaap:' elements (e.g., 'rs-gaap:Revenues', 'rs-gaap:OperatingIncomeLoss') are one row per concept across US GAAP filers, whatever tag each used. Not every filer has them. Without form, their fiscal_year is the calendar year the fiscal year ENDS in, and fiscal_period also takes 'Q4'; a filer whose year ends in January or February may call that year one lower, so read period_end"""
       stamped = ""
       notes = """entity or entities is REQUIRED: this graph hosts thousands of filers, so an unscoped query returns an arbitrary slice of arbitrary companies.
-For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types. Companies may tag the same concept differently: for a cross-company comparison use canonical_concepts, and for a company it returns nothing for, run resolve-element (with its ticker), check the labels, and pass its qnames as elements.
+For income statement items (revenue, net income), always specify period_type='annual' or 'quarterly' to avoid mixing duration types. Companies may tag the same concept differently: for a cross-company comparison use canonical_concepts, and for a company it returns nothing for, read the line in its financial-statement-analysis and pass that qname as an element.
 On each fact, `source` is 'standardized' or 'filed' (the company's own figure, which can cover more or less than the standardized row), `filed_as` lists the company's own tags behind a standardized value, and `rows_added` the rows summed into it. The 'other_...' concepts hold every line of their section that has no row of its own, often more than the line the company calls other."""
     else:
       differs = """**HOW IT DIFFERS FROM financial-statement-analysis / live-financial-statement:**

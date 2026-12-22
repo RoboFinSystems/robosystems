@@ -14,7 +14,6 @@ from .concepts import CanonicalConcept
 if TYPE_CHECKING:
   from fastembed import TextEmbedding
 
-_element_taxonomy: list[CanonicalConcept] | None = None
 _structure_taxonomy: list[CanonicalConcept] | None = None
 
 
@@ -55,24 +54,6 @@ def _compute_embeddings(
       )
     )
   return result
-
-
-def get_element_taxonomy(
-  model: TextEmbedding | None = None,
-) -> list[CanonicalConcept]:
-
-  global _element_taxonomy
-  if _element_taxonomy is not None:
-    return _element_taxonomy
-
-  from .balance_sheet import BALANCE_SHEET_CONCEPTS
-  from .cash_flow import CASH_FLOW_CONCEPTS
-  from .income_statement import INCOME_STATEMENT_CONCEPTS
-
-  all_concepts = INCOME_STATEMENT_CONCEPTS + BALANCE_SHEET_CONCEPTS + CASH_FLOW_CONCEPTS
-  _element_taxonomy = _compute_embeddings(all_concepts, model=model)
-  logger.info(f"Element taxonomy loaded: {len(_element_taxonomy)} concepts")
-  return _element_taxonomy
 
 
 def canonical_element_map() -> dict[str, str]:
@@ -125,6 +106,5 @@ __all__ = [
   "CanonicalConcept",
   "canonical_element_map",
   "concept_tags",
-  "get_element_taxonomy",
   "get_structure_taxonomy",
 ]

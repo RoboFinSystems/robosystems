@@ -18,7 +18,6 @@ from .graph_tools import (
 )
 from .graphql_tool import GraphqlQueryTool, GraphqlSchemaTool
 from .manager import GraphMCPTools
-from .resolve_element_tool import ResolveElementTool
 from .schema_tool import SchemaTool
 from .subgraph_write_tools import (
   AlterSubgraphTableTool,
@@ -46,7 +45,6 @@ __all__ = [
   "GraphqlSchemaTool",
   "ListSubgraphsTool",
   "MaterializeTool",
-  "ResolveElementTool",
   "SchemaTool",
   "WriteCypherTool",
 ]

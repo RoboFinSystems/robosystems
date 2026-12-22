@@ -117,7 +117,7 @@ Database operations (query, MCP, search) are **free** — they draw down rate-li
 
 ## The SEC shared repository
 
-SEC EDGAR is the one shared repository available today — public-company filings and XBRL financial data, updated through each business day ([Freshness](#freshness)), with semantic enrichment for natural-language element resolution. Its plans are read-only and differ on throughput and backup-download allowance:
+SEC EDGAR is the one shared repository available today — public-company filings and XBRL financial data, updated through each business day ([Freshness](#freshness)). Its plans are read-only and differ on throughput and backup-download allowance:
 
 | Plan | `plan_name` | Access |
 | --- | --- | --- |
@@ -132,7 +132,7 @@ A first subscription to `sec` opens with a 14-day free trial, on either plan, an
 
 During the trial:
 
-- **The analysis tools are open** — `financial-statement-analysis`, `build-fact-grid`, `disclosures`, `information-block`, `resolve-element`, `search-documents`, `search-text`, `read-text` and `describe-filing`, over MCP or their REST operations — along with the snapshot download.
+- **The analysis tools are open** — `financial-statement-analysis`, `build-fact-grid`, `disclosures`, `information-block`, `search-documents`, `search-text`, `read-text` and `describe-filing`, over MCP or their REST operations — along with the snapshot download.
 - **Raw Cypher is not.** `POST /v1/graphs/sec/query/cypher` and the `read-graph-cypher` tool answer `403` with the way to open them, and the tool is left out of a trial connection's MCP tool list.
 - **The AI analyst is not**, and no AI credits are granted. The plan's monthly allocation arrives with the first charge.
 - **The trial has its own rate limits**, lower than either plan's and the same whichever plan it converts to: 5 tool calls a minute, 50 an hour and 300 a day over MCP, and 5, 25 and 150 for search. A `429` at one of them says it is the trial's limit, names your plan's own, and gives the link that starts the plan, or, with no card on file, the link to add one and the day the trial ends. Every such `429` carries `Retry-After`; on an MCP tool call `X-RateLimit-Plan` also reads `trial`.
@@ -153,7 +153,7 @@ The repository id is `sec`. For the data model and the rules a query must follow
 The repository moves on two clocks, on business days:
 
 - **The day a filing is filed.** Three passes through the day bring new XBRL filings into the filer catalog and their public folders, so the text views (`describe-filing`, `search-text`, `read-text`), `disclosures`, `information-block` and the viewer reach a filing the day it is filed. 8-K earnings releases from filers in the corpus are captured with their exhibits every 30 minutes through the filing day.
-- **The next morning.** The nightly run rebuilds the graph and the document search index with the day's filings, so Cypher, `build-fact-grid`, `financial-statement-analysis`, `resolve-element` and `search-documents` have them the following morning.
+- **The next morning.** The nightly run rebuilds the graph and the document search index with the day's filings, so Cypher, `build-fact-grid`, `financial-statement-analysis` and `search-documents` have them the following morning.
 
 ### Downloading a snapshot
 

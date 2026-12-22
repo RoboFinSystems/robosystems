@@ -777,8 +777,7 @@ def _hosted_guidance(out: dict[str, Any]) -> dict[str, Any]:
       "`disclosures` for the map of this report's statements and notes, then "
       "`information-block` for one read whole",
       "`financial-statement-analysis` for a primary statement as flat rows",
-      "`resolve-element` to turn a phrase into the concepts reported; "
-      "`build-fact-grid` for their values across periods and filers",
+      "`build-fact-grid` for one line across periods and filers",
       _PAGE_THE_TEXT,
     ]
     return out

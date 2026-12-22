@@ -143,7 +143,7 @@ ORDER BY e.ticker LIMIT 50""",
 WHERE e.qname IN ['us-gaap:Revenues', 'us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax'] AND f.numeric_value IS NOT NULL
 RETURN ent.ticker, e.qname, p.end_date, f.value AS revenue
 ORDER BY p.end_date DESC LIMIT 10""",
-              "explanation": "⚠️ has_dimensions=false drops segment breakdowns (consolidated totals only). Filers tag the same concept differently (us-gaap:Revenues vs us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax), so name the qnames: run resolve-element with the company's ticker, check the labels, and filter e.qname IN [...]. e.canonical_concept labels standard elements only, so it misses a filer whose revenue line is its own extension.",
+              "explanation": "⚠️ has_dimensions=false drops segment breakdowns (consolidated totals only). Filers tag the same concept differently (us-gaap:Revenues vs us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax), so name the qnames: financial-statement-analysis returns the company's own statement lines with their qnames, and filter e.qname IN [...]. To compare companies on one line, build-fact-grid with canonical_concepts needs no qname.",
             },
             {
               "category": "financial",

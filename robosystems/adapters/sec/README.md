@@ -74,8 +74,7 @@ for oversized text), `classify.py`.
 
 **MCP resolvers** (`mcp/`) — `report_resolver.py` resolves ticker plus form code
 to the latest relevant filing in the graph, backing the auto-resolve of
-`financial-statement-analysis`, `disclosures` and `information-block`;
-`element_resolver.py` backs `resolve-element`. The filing-text tools
+`financial-statement-analysis`, `disclosures` and `information-block`. The filing-text tools
 (`describe-filing`, `search-text`, `read-text`) resolve from the public catalog
 and the filer's releases list instead (`operations/roboledger/views/filing_text.py`),
 so they reach any processed year and the captured 8-Ks, neither of which the
@@ -106,8 +105,8 @@ semantic metadata:
 **Embeddings are transient.** Only a Statement whose title the keyword
 heuristic cannot classify is embedded, then the vector is discarded; there is
 no element-vector search tier. Indexing millions of elements produced long-tail
-noise dominated by single-filing filer extensions, so `resolve-element` works
-from canonical concepts with a text-label fallback instead.
+noise dominated by single-filing filer extensions, so a plain
+concept is looked up in the fixed tables in `taxonomy/` instead.
 
 ## Knowledge artifacts (offline, corpus-level)
 

@@ -1,8 +1,8 @@
-"""Structure classification and query-time concept matching for SEC XBRL."""
+"""Structure classification for SEC XBRL."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from xbrlkit.serialize.lpg import (
@@ -10,9 +10,6 @@ from xbrlkit.serialize.lpg import (
 )
 
 from robosystems.logger import logger
-
-if TYPE_CHECKING:
-  from robosystems.adapters.sec.taxonomy.concepts import CanonicalConcept
 
 
 def compose_structure_text(name: str | None, definition: str | None) -> str:
@@ -120,7 +117,6 @@ class SemanticEnricher:
 
   def __init__(self) -> None:
     self._model = None
-    self._element_taxonomy = None
     self._structure_taxonomy = None
     self._element_knowledge: Any = self._UNSET
     self._structure_profiles: Any = self._UNSET
@@ -138,14 +134,6 @@ class SemanticEnricher:
       logger.info("Loading fastembed model BAAI/bge-small-en-v1.5")
       self._model = TextEmbedding("BAAI/bge-small-en-v1.5")
     return self._model
-
-  @property
-  def element_taxonomy(self):
-    if self._element_taxonomy is None:
-      from robosystems.adapters.sec.taxonomy import get_element_taxonomy
-
-      self._element_taxonomy = get_element_taxonomy(model=self.model)
-    return self._element_taxonomy
 
   @property
   def structure_taxonomy(self):
@@ -402,39 +390,7 @@ class SemanticEnricher:
     embeddings = list(self.model.embed(texts))
     return [emb.tolist() for emb in embeddings]
 
-  # -- Canonical matching (query-time, for MCP tools) -----------------------
-
-  def match_canonical_from_query(
-    self, query_embedding: list[float]
-  ) -> CanonicalConcept | None:
-    """Best element concept for a free-text query embedding (no metadata boosts)."""
-    taxonomy = self.element_taxonomy
-    if not taxonomy:
-      return None
-
-    query_vec = np.array(query_embedding, dtype=np.float32)
-    query_norm = np.linalg.norm(query_vec)
-    if query_norm == 0:
-      return None
-
-    best: CanonicalConcept | None = None
-    best_score = 0.0
-
-    for concept in taxonomy:
-      if concept.embedding is None:
-        continue
-      tax_vec = np.array(concept.embedding, dtype=np.float32)
-      tax_norm = np.linalg.norm(tax_vec)
-      if tax_norm == 0:
-        continue
-      cos_sim = float(np.dot(query_vec, tax_vec) / (query_norm * tax_norm))
-      if cos_sim > best_score:
-        best_score = cos_sim
-        best = concept
-
-    if best_score >= 0.75:
-      return best
-    return None
+  # -- Canonical matching --------------------------------------------------
 
   def match_structure_canonical(
     self, embedding: list[float]

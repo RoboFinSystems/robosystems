@@ -188,7 +188,7 @@ AI Operators interact with the index through MCP tools. All of them require docu
 
 **Note:** The document tools register only on your own graphs, not on shared repositories. The write tools (`create-document`, `update-document`, `delete-document`, and the two upload tools) additionally require a writable graph. The search tools (`search-documents`, `get-document-section`) work against both your graphs and shared repositories like `sec`.
 
-For an iXBRL disclosure, `get-document-section` returns the XBRL elements tagged in that section (`xbrl_elements`); the MCP `search-documents` hits leave them out to stay small. An Operator can hand one to `resolve-element` to look up the XBRL element, then run `read-graph-cypher` to pull the structured values — pivoting from narrative to numbers.
+For an iXBRL disclosure, `get-document-section` returns the XBRL elements tagged in that section (`xbrl_elements`); the MCP `search-documents` hits leave them out to stay small. An Operator can pass one to `build-fact-grid` as an element, or filter on it in `read-graph-cypher`, to pull the structured values — pivoting from narrative to numbers.
 
 For Operator setup and the broader MCP tool surface, see [AI Operators and MCP](AI-Operators-and-MCP.md).
 
@@ -255,7 +255,7 @@ Those five are the whole set. `memory` is **not** among them — semantic memori
 - YAML frontmatter fills `tags` and `folder` when the request leaves them out (and `title` on an update that sends content without one; a create always needs `title` in the request); an explicit request value always wins over frontmatter.
 - Sections under 20 words are merged into a neighbor; the maximum is 50,000 characters per section, and 500,000 characters per document.
 
-**The iXBRL bridge:** an SEC disclosure section carries the XBRL elements tagged in it (`xbrl_elements` on the section read, and on REST search hits). This lets an Operator move from the narrative ("goodwill impairment discussion") to the structured fact (`us-gaap:Goodwill`) by handing the element to `resolve-element`, then querying values with `read-graph-cypher`. For how the SEC corpus is built, see [SEC XBRL Pipeline](SEC-XBRL-Pipeline.md).
+**The iXBRL bridge:** an SEC disclosure section carries the XBRL elements tagged in it (`xbrl_elements` on the section read, and on REST search hits). This lets an Operator move from the narrative ("goodwill impairment discussion") to the structured fact (`us-gaap:Goodwill`) by passing the element to `build-fact-grid` or `read-graph-cypher`. For how the SEC corpus is built, see [SEC XBRL Pipeline](SEC-XBRL-Pipeline.md).
 
 ## How Search Works
 

@@ -246,7 +246,7 @@ curl -s -X POST "https://api.robosystems.ai/v1/graphs/sec/mcp" \
 
 The older REST tool endpoints (`GET /mcp/tools`, `POST /mcp/call-tool`) no longer exist.
 
-Alongside these two, `get-graph-info` is available on every graph, and graphs carrying the `roboledger` extension (including `sec`) also expose `get-example-queries`. `resolve-element`, which maps a concept such as "revenue" to the element qnames filers use, is served only on `sec`: it is gated on the shared-repository manifest's semantic enrichment, so a tenant RoboLedger graph does not list it. There is a separate operational MCP plane (`query-graphql`, `get-graphql-schema`) that reads the OLTP database, and an unstructured plane (`search-documents`, `get-document-section`) over the document index. For the full agent surface, see [AI Operators and MCP](AI-Operators-and-MCP.md).
+Alongside these two, `get-graph-info` is available on every graph, and graphs carrying the `roboledger` extension (including `sec`) also expose `get-example-queries`. There is a separate operational MCP plane (`query-graphql`, `get-graphql-schema`) that reads the OLTP database, and an unstructured plane (`search-documents`, `get-document-section`) over the document index. For the full agent surface, see [AI Operators and MCP](AI-Operators-and-MCP.md).
 
 **Note:** The write check masks string literals and backtick-quoted identifiers, then matches whole words — on `read-graph-cypher` and on `POST /query/cypher` alike. A variable or property named exactly like a blocked keyword is therefore refused: `n.set`, a variable `delete`, a property `update`, `copy`, `load`, `import` or `use`. Names that only contain a keyword (`created_at`, `deleted`) are fine. When your data really has such a property, quote it with backticks (``n.`set` ``) and it is read as a name.
 
@@ -358,7 +358,7 @@ ORDER BY ticker, end_date DESC
 LIMIT 50
 ```
 
-`$qnames` holds the revenue and gross-profit elements `resolve-element` returns for each company: filers tag the same concept differently, so name every tag the cohort uses.
+`$qnames` holds the revenue and gross-profit elements each company uses, read from its `financial-statement-analysis` rows: filers tag the same concept differently, so name every tag the cohort uses. `build-fact-grid` with `canonical_concepts` answers the same question without them.
 
 Filing metadata aggregates cheaply without touching facts:
 

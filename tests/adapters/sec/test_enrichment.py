@@ -27,12 +27,3 @@ class TestSemanticEnricher:
     assert len(embeddings) == 2
     assert len(embeddings[0]) == 384
     assert len(embeddings[1]) == 384
-
-  def test_match_canonical_from_query(self):
-    from robosystems.adapters.sec.enrichment import SemanticEnricher
-
-    enricher = SemanticEnricher()
-    emb = enricher.embed_batch(["total revenue"])[0]
-    concept = enricher.match_canonical_from_query(emb)
-    assert concept is not None
-    assert concept.id == "revenue"

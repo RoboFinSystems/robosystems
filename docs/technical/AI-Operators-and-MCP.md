@@ -124,7 +124,6 @@ The tool names below are the exact `name` strings for `tools/call`, grouped by f
 | `describe-filing` | One filing's layout: periods, statements by role and notes by name, and its Items with the offsets `read-text` pages from | Shared repositories (`sec`) |
 | `search-text` | Words found inside one filing's whole text, in document order — the filing's own document from any processed year, or an 8-K earnings release with its exhibits | Shared repositories (`sec`) |
 | `read-text` | One filing's whole text, a window at a time, from an offset | Shared repositories (`sec`) |
-| `resolve-element` | A concept in plain words → the canonical concept and the element qnames filers use for it | A shared repository whose manifest declares `has_semantic_enrichment` — today `sec` only |
 
 **Search and documents** — the document index (Plane C) and the platform's document rows:
 
@@ -397,14 +396,14 @@ On a shared repository's subgraph, the search tools read the parent repository's
 
 ### The Cross-Plane Bridge
 
-The planes are most powerful in combination. An iXBRL disclosure read with `get-document-section` carries `xbrl_elements`, the fact tags in that section (for example `us-gaap:Goodwill`); the MCP `search-documents` hits leave them out to stay small, while the REST search keeps them. On `sec`, `resolve-element` maps a concept named in the prose to the qnames and canonical concept the graph uses, and `read-graph-cypher` then pulls the structured fact. This bridges narrative context to structured numbers:
+The planes are most powerful in combination. An iXBRL disclosure read with `get-document-section` carries `xbrl_elements`, the fact tags in that section (for example `us-gaap:Goodwill`); the MCP `search-documents` hits leave them out to stay small, while the REST search keeps them. Pass one of those tags to `build-fact-grid` as an element, or filter on it in `read-graph-cypher`, to pull the structured fact. This bridges narrative context to structured numbers:
 
 ```text
-search-documents  →  get-document-section  →  resolve-element  →  read-graph-cypher
-(find the disclosure) (read it; xbrl_elements) (concept → qnames)  (fetch the fact value)
+search-documents  →  get-document-section  →  build-fact-grid
+(find the disclosure) (read it; xbrl_elements) (fetch the fact value)
 ```
 
-An Operator typically discovers a concept in prose, resolves it to a graph element, and reads the precise figure — composing all three planes to answer one question.
+An Operator typically discovers a concept in prose, takes its tag from the section, and reads the precise figure — composing all three planes to answer one question.
 
 ---
 
