@@ -84,15 +84,8 @@ Parameters:
       - ladybug-standard
       - ladybug-large
       - ladybug-xlarge
-      - ladybug-shared
     Description: Writer tier determines capacity allocation per instance
-    ConstraintDescription: Must be ladybug-standard, ladybug-large, ladybug-xlarge, or ladybug-shared
-  SharedRepositories:
-    Type: String
-    Default: ""
-    Description: Comma-separated list of shared repositories to host (e.g., sec,industry,economic). Only used when WriterTier is ladybug-shared
-    AllowedPattern: "^$|^[a-z0-9_]+(,[a-z0-9_]+)*$"
-    ConstraintDescription: Must be a comma-separated list of repository names (sec, sec_historical, industry, economic)
+    ConstraintDescription: Must be ladybug-standard, ladybug-large, or ladybug-xlarge
 
   # Tier Configuration Parameters (passed from graph.yml via workflow)
   InstanceType:
@@ -472,7 +465,6 @@ Resources:
             AWS_STACK_NAME=${AWS::StackName}
             INSTANCE_ID=$INSTANCE_ID
             PRIVATE_IP=$PRIVATE_IP
-            $([ "${WriterTier}" = "ladybug-shared" ] && [ -n "${SharedRepositories}" ] && echo "SHARED_REPOSITORIES=${SharedRepositories}")
             EOF
 
             # Ensure cfn-signal will run even if setup has issues
@@ -486,80 +478,34 @@ Resources:
             export INSTANCE_REGISTRY_TABLE="robosystems-graph-${Environment}-instance-registry"
             export ALLOCATION_TABLE="robosystems-graph-${Environment}-graph-registry"
             export CLUSTER_TIER="${WriterTier}"
-            export LBUG_NODE_TYPE="$(if [ "${WriterTier}" = "ladybug-shared" ]; then echo "shared_master"; else echo "writer"; fi)"
+            export LBUG_NODE_TYPE="writer"
 
             # Secrets will be fetched directly by the container from AWS Secrets Manager
 
             # Register instance in DynamoDB with cluster_tier
             echo "Registering instance in DynamoDB..."
 
-            # Build the base item JSON
-            if [ "${WriterTier}" = "ladybug-shared" ] && [ -n "${SharedRepositories}" ]; then
-              # Include repository_types for shared repositories (multiple)
-              aws dynamodb put-item \
-                --table-name "$INSTANCE_REGISTRY_TABLE" \
-                --item "{
-                  \"instance_id\": {\"S\": \"$INSTANCE_ID\"},
-                  \"cluster_tier\": {\"S\": \"${WriterTier}\"},
-                  \"tier\": {\"S\": \"${WriterTier}\"},
-                  \"private_ip\": {\"S\": \"$PRIVATE_IP\"},
-                  \"stack_name\": {\"S\": \"${AWS::StackName}\"},
-                  \"node_type\": {\"S\": \"writer\"},
-                  \"status\": {\"S\": \"initializing\"},
-                  \"database_count\": {\"N\": \"0\"},
-                  \"max_databases\": {\"N\": \"${DatabasesPerInstance}\"},
-                  \"created_at\": {\"S\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"},
-                  \"repository_types\": {\"S\": \"${SharedRepositories}\"}
-                }" \
-                --region ${AWS::Region}
-            else
-              # Standard writer without repository_type
-              aws dynamodb put-item \
-                --table-name "$INSTANCE_REGISTRY_TABLE" \
-                --item "{
-                  \"instance_id\": {\"S\": \"$INSTANCE_ID\"},
-                  \"cluster_tier\": {\"S\": \"${WriterTier}\"},
-                  \"tier\": {\"S\": \"${WriterTier}\"},
-                  \"private_ip\": {\"S\": \"$PRIVATE_IP\"},
-                  \"stack_name\": {\"S\": \"${AWS::StackName}\"},
-                  \"node_type\": {\"S\": \"writer\"},
-                  \"status\": {\"S\": \"initializing\"},
-                  \"database_count\": {\"N\": \"0\"},
-                  \"max_databases\": {\"N\": \"${DatabasesPerInstance}\"},
-                  \"created_at\": {\"S\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}
-                }" \
-                --region ${AWS::Region}
-            fi
+            aws dynamodb put-item \
+              --table-name "$INSTANCE_REGISTRY_TABLE" \
+              --item "{
+                \"instance_id\": {\"S\": \"$INSTANCE_ID\"},
+                \"cluster_tier\": {\"S\": \"${WriterTier}\"},
+                \"tier\": {\"S\": \"${WriterTier}\"},
+                \"private_ip\": {\"S\": \"$PRIVATE_IP\"},
+                \"stack_name\": {\"S\": \"${AWS::StackName}\"},
+                \"node_type\": {\"S\": \"writer\"},
+                \"status\": {\"S\": \"initializing\"},
+                \"database_count\": {\"N\": \"0\"},
+                \"max_databases\": {\"N\": \"${DatabasesPerInstance}\"},
+                \"created_at\": {\"S\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}
+              }" \
+              --region ${AWS::Region}
 
             if [ $? -eq 0 ]; then
               echo "Successfully registered instance in DynamoDB"
             else
               echo "WARNING: Failed to register instance in DynamoDB"
               # Continue anyway - instance can still function
-            fi
-
-            # Register shared repositories in graph registry if applicable
-            if [ "${WriterTier}" = "ladybug-shared" ] && [ -n "${SharedRepositories}" ]; then
-              echo "Registering shared repositories in graph registry..."
-              # Convert comma-separated list to space-separated for iteration
-              REPOS_LIST=$(echo "${SharedRepositories}" | tr ',' ' ')
-              for repo in $REPOS_LIST; do
-                repo=$(echo "$repo" | xargs) # Trim whitespace
-                if [ -n "$repo" ]; then
-                  echo "Registering shared repository: $repo"
-                  aws dynamodb put-item \
-                    --table-name "robosystems-graph-${Environment}-graph-registry" \
-                    --item "{
-                      \"graph_id\": {\"S\": \"$repo\"},
-                      \"instance_id\": {\"S\": \"$INSTANCE_ID\"},
-                      \"status\": {\"S\": \"active\"},
-                      \"repository_type\": {\"S\": \"shared\"},
-                      \"created_at\": {\"S\": \"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"},
-                      \"entity_id\": {\"S\": \"shared_$repo\"}
-                    }" \
-                    --region ${AWS::Region} || echo "WARNING: Failed to register shared repository $repo"
-                fi
-              done
             fi
 
             # Extract bucket name from ARN (arn:aws:s3:::bucket-name -> bucket-name)
@@ -579,8 +525,6 @@ Resources:
             export DATABASE_ENDPOINT="${DatabaseEndpoint}"
             export DATABASE_PORT="${DatabasePort}"
             export DEPLOYMENT_BUCKET="$DEPLOYMENT_BUCKET"
-            # Export SHARED_REPOSITORIES for shared repository deployments
-            [ "${WriterTier}" = "ladybug-shared" ] && [ -n "${SharedRepositories}" ] && export SHARED_REPOSITORIES="${SharedRepositories}"
             export INSTANCE_TYPE=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-type)
             export LBUG_PORT="8001"
             export WRITER_TIER="${WriterTier}"
@@ -596,14 +540,8 @@ Resources:
             export AWS_REGION="${AWS::Region}"
             export AWS_DEFAULT_REGION="${AWS::Region}"
 
-            # Set LBUG_NODE_TYPE based on WriterTier
-            if [ "${WriterTier}" = "ladybug-shared" ]; then
-              export LBUG_NODE_TYPE="shared_master"
-            else
-              export LBUG_NODE_TYPE="writer"
-              # Standard tier writers need REPOSITORY_TYPE set to "user"
-              export REPOSITORY_TYPE="user"
-            fi
+            export LBUG_NODE_TYPE="writer"
+            export REPOSITORY_TYPE="user"
 
             # Execute setup script with error handling
             # Temporarily disable exit on error to ensure cfn-signal runs

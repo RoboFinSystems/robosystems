@@ -19,7 +19,6 @@ set -e
 
 # Optional variables with defaults
 REGISTRY_TABLE="${REGISTRY_TABLE:-robosystems-graph-${ENVIRONMENT}-instance-registry}"
-GRAPH_REGISTRY_TABLE="${GRAPH_REGISTRY_TABLE:-robosystems-graph-${ENVIRONMENT}-graph-registry}"
 MAX_DATABASES="${MAX_DATABASES:-1}"
 
 if [ "${DATABASE_TYPE}" != "ladybug" ]; then
@@ -94,16 +93,15 @@ if [ "${NODE_TYPE}" = "writer" ]; then
     }" \
     --region ${AWS_REGION}
 
-elif [ "${NODE_TYPE}" = "shared_master" ] || [ "${NODE_TYPE}" = "shared_replica" ]; then
-  # Shared writer registration
-  # Count number of repositories for shared writers
+elif [ "${NODE_TYPE}" = "shared_replica" ]; then
+  # Replica registration: one row per instance, counting the repositories it serves
   if [ -n "${SHARED_REPOSITORIES}" ]; then
     REPO_COUNT=$(echo ${SHARED_REPOSITORIES} | tr ',' '\n' | grep -c .)
   else
     REPO_COUNT=1
   fi
 
-  echo "Registering shared writer instance with ${REPO_COUNT} repositories..."
+  echo "Registering shared replica instance with ${REPO_COUNT} repositories..."
   aws dynamodb put-item \
     --table-name "$REGISTRY_TABLE" \
     --item "{
@@ -138,37 +136,8 @@ elif [ "${NODE_TYPE}" = "shared_master" ] || [ "${NODE_TYPE}" = "shared_replica"
     }" \
     --region ${AWS_REGION}
 
-  # Register shared repositories in graph registry if applicable
-  # IMPORTANT: Only shared_master registers in graph-registry to avoid overwrites.
-  # Replicas are behind an ALB and don't need individual graph-registry entries.
-  # Routing for shared repos uses:
-  #   - Writes: instance-registry lookup for node_type=shared_master
-  #   - Reads: SHARED_REPLICA_ALB_URL (auto-discovered from CloudFormation)
-  if [ -n "${SHARED_REPOSITORIES}" ] && [ "${NODE_TYPE}" = "shared_master" ]; then
-    echo "Registering shared repositories in graph registry (master only)..."
-    # Convert comma-separated list to space-separated for iteration
-    REPOS_LIST=$(echo "${SHARED_REPOSITORIES}" | tr ',' ' ')
-    for repo in $REPOS_LIST; do
-      repo=$(echo "$repo" | xargs) # Trim whitespace
-      if [ -n "$repo" ]; then
-        echo "  Registering shared repository: $repo"
-        aws dynamodb put-item \
-          --table-name "${GRAPH_REGISTRY_TABLE}" \
-          --item "{
-            \"graph_id\": {\"S\": \"$repo\"},
-            \"instance_id\": {\"S\": \"$INSTANCE_ID\"},
-            \"backend_type\": {\"S\": \"${DATABASE_TYPE}\"},
-            \"status\": {\"S\": \"active\"},
-            \"repository_type\": {\"S\": \"shared\"},
-            \"created_at\": {\"S\": \"${TIMESTAMP}\"},
-            \"entity_id\": {\"S\": \"shared_$repo\"}
-          }" \
-          --region ${AWS_REGION} || echo "WARNING: Failed to register shared repository $repo"
-      fi
-    done
-  elif [ -n "${SHARED_REPOSITORIES}" ] && [ "${NODE_TYPE}" = "shared_replica" ]; then
-    echo "Skipping graph-registry for replica (routing uses ALB, not individual instance IPs)"
-  fi
+  # A shared repository has no graph-registry row: its reads go to the replica
+  # ALB (SHARED_REPLICA_ALB_URL), never to one instance.
 fi
 
 if [ $? -eq 0 ]; then

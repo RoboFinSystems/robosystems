@@ -52,7 +52,7 @@ REQUIRED_ENV = {
 
 RUN_CONTAINER_STUB = """#!/bin/bash
 if [ "${1:-}" = "--print-container-name" ]; then
-  if [ "${NODE_TYPE}" = "shared_master" ] || [ "${NODE_TYPE}" = "shared_replica" ]; then
+  if [ "${NODE_TYPE}" = "shared_replica" ]; then
     echo "graph-api-shared"
   else
     echo "graph-api"
