@@ -216,6 +216,19 @@ class TestKeywordSearch:
       h.document_id for h in everything.hits[2:4]
     ]
 
+  def test_the_count_stops_where_opensearch_stops(
+    self, service, graph_id, save, monkeypatch
+  ):
+    from robosystems.operations.search import postgres
+
+    monkeypatch.setattr(postgres, "MAX_COUNTED_MATCHES", 4)
+    save(graph_id, "Long", [(f"S{n}", f"revenue note {n}") for n in range(6)])
+
+    response = _search(service, graph_id, "revenue", size=10)
+
+    assert response.total == 4
+    assert len(response.hits) == 6
+
 
 class TestHit:
   def test_a_hit_carries_the_section_and_its_document(self, service, graph_id, save):

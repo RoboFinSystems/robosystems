@@ -58,14 +58,19 @@ HYBRID_WEIGHTS = (0.4, 0.6)
 # OpenSearch's min-max normalization.
 HYBRID_FLOOR = 0.001
 
+# A keyword search counts its matches up to here, as OpenSearch does.
+MAX_COUNTED_MATCHES = 10_000
+
 # Up to this many sections, the vector half scans a graph whole and is exact.
 EXACT_SCAN_MAX_SECTIONS = 10_000
 # Above it the HNSW index answers. The index holds every graph's sections, so
-# it keeps scanning until enough of this graph's are found (iterative scan),
-# and looks at more neighbours than the default for better recall.
+# it keeps scanning until enough of this graph's are found (iterative scan).
+# ef_search 400 measured 99.8% of the exact top 100 (the worst query 98%) and
+# all of the top 10 on 17,825 real filing sections, in 3 ms; the default 40
+# gave 98.6% and a worst query of 93%.
 _APPROXIMATE_SCAN_SQL = text(
   "SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true), "
-  "set_config('hnsw.ef_search', '200', true)"
+  "set_config('hnsw.ef_search', '400', true)"
 )
 
 # ts_rank weights for {D, C, B, A}: the label (A) counts twice the body (B).
@@ -321,8 +326,15 @@ class PostgresSectionStore:
     if tsquery is None:
       return 0, []
     statement, rank = self._keyword_statement(graph_id, tsquery, section)
+    # Counted without ranking, and no further than OpenSearch counts: on a
+    # large graph an exact count of a common word cost as much as the search.
+    matches = (
+      self._scope(select(literal(1)), graph_id, section)
+      .where(DocumentSectionRow.search_vector.op("@@")(cast(literal(tsquery), TSQUERY)))
+      .limit(MAX_COUNTED_MATCHES)
+    )
     total = (
-      session.execute(select(func.count()).select_from(statement.subquery())).scalar()
+      session.execute(select(func.count()).select_from(matches.subquery())).scalar()
       or 0
     )
     rows = session.execute(

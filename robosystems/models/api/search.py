@@ -106,10 +106,9 @@ class SearchResponse(BaseModel):
 
   total: int = Field(
     ...,
-    description="Matching sections before any grouping. A count from OpenSearch "
-    "stops at 10,000, and a hybrid search counts the candidates it ranked, at "
-    "most 100 from each half. Not the number of distinct results a grouped "
-    "search can page through.",
+    description="Matching sections before any grouping. The count stops at "
+    "10,000, and a hybrid search counts the candidates it ranked. Not the number "
+    "of distinct results a grouped search can page through.",
   )
   hits: list[SearchHit]
   query: str

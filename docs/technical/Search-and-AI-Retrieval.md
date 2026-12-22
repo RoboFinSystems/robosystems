@@ -310,7 +310,7 @@ A `search-documents` hit (`SearchHit`) includes the fields you need to rank and 
 - SEC-specific: `entity_ticker`, `entity_name`, `form_type`, `fiscal_year`, `filing_date`, `accession_number`, `element_qname`, `xbrl_elements`
 - `also_in_filings` — on a grouped search, how many other filings of the same section were folded into this hit
 
-Around the hits, the response carries `query`, `graph_id` and `total` — the matching sections before any grouping, not the number of distinct results a grouped search can page through. A count from OpenSearch stops at 10,000, and a hybrid search counts the candidates it ranked.
+Around the hits, the response carries `query`, `graph_id` and `total` — the matching sections before any grouping, not the number of distinct results a grouped search can page through. The count stops at 10,000, and a hybrid search counts the candidates it ranked.
 
 The MCP tool trims what the model reads: it drops null fields and `xbrl_elements`, and a filing field that every hit shares (`entity_ticker`, `entity_name`, `form_type`, `filing_date`, `fiscal_year`, `accession_number`) moves once to the result root; when the hits span filings it stays on each hit.
 
