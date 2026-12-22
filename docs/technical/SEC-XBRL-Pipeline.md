@@ -345,7 +345,7 @@ just tables-query sec "SELECT r.* FROM Report r JOIN ENTITY_HAS_REPORT ehr ON r.
 just tables-query sec "SELECT DISTINCT end_date, period_type, duration_type FROM Period ORDER BY end_date DESC LIMIT 10"
 
 # Consolidated annual revenue facts with full details
-just tables-query sec "SELECT el.qname, f.numeric_value, p.start_date, p.end_date, u.measure FROM Fact f JOIN FACT_HAS_ELEMENT fhe ON f.identifier = fhe.src JOIN Element el ON fhe.dst = el.identifier JOIN FACT_HAS_PERIOD fhp ON f.identifier = fhp.src JOIN Period p ON fhp.dst = p.identifier JOIN FACT_HAS_UNIT fhu ON f.identifier = fhu.src JOIN Unit u ON fhu.dst = u.identifier WHERE el.canonical_concept = 'revenue' AND NOT f.has_dimensions AND p.duration_type = 'annual' LIMIT 10"
+just tables-query sec "SELECT el.qname, f.numeric_value, p.start_date, p.end_date, u.measure FROM Fact f JOIN FACT_HAS_ELEMENT fhe ON f.identifier = fhe.src JOIN Element el ON fhe.dst = el.identifier JOIN FACT_HAS_PERIOD fhp ON f.identifier = fhp.src JOIN Period p ON fhp.dst = p.identifier JOIN FACT_HAS_UNIT fhu ON f.identifier = fhu.src JOIN Unit u ON fhu.dst = u.identifier WHERE el.qname = 'us-gaap:Revenues' AND NOT f.has_dimensions AND p.duration_type = 'annual' LIMIT 10"
 ```
 
 **Why Query Staging Tables?**
@@ -358,7 +358,7 @@ just tables-query sec "SELECT el.qname, f.numeric_value, p.start_date, p.end_dat
 - `Entity` - Companies with SEC CIK identifiers
 - `Report` - 10-K and 10-Q filings
 - `Fact` - Financial metrics with values
-- `Element` - us-gaap metric definitions (with `canonical_concept` stamped from the curated table)
+- `Element` - us-gaap metric definitions
 - `Period` - Date/duration contexts
 - `Unit` - Measurement units (USD, shares, etc.)
 - `Dimension` - Segments and breakdowns
@@ -550,7 +550,7 @@ LIMIT 10;
 
 ## Understanding the Data Model
 
-The graph you load is the same model the hosted `sec` repository serves. Each filing is a `Report` of an `Entity`; each reported number is a `Fact` linked to its `Element` (the concept, with a normalized `canonical_concept`), its `Period`, its `Unit`, and any `Dimension` qualifiers. A filing's statements and notes are `Structure` nodes (with `canonical_type` on the primary statements), each holding a `FactSet` of the facts it presents, and `Association` nodes carry the parent–child arcs within a structure.
+The graph you load is the same model the hosted `sec` repository serves. Each filing is a `Report` of an `Entity`; each reported number is a `Fact` linked to its `Element` (the concept), its `Period`, its `Unit`, and any `Dimension` qualifiers. A filing's statements and notes are `Structure` nodes (with `canonical_type` on the primary statements), each holding a `FactSet` of the facts it presents, and `Association` nodes carry the parent–child arcs within a structure.
 
 The complete node and relationship reference, the traversal patterns, the enriched properties, and the four rules every number-reading query should follow are on **[SEC Data Model & Query Rules](SEC-Data-Model-and-Query-Rules.md)**.
 
@@ -612,16 +612,14 @@ just sec-health v
 
 ### Find Available Financial Metrics
 
-`build-fact-grid` takes plain concept names in `canonical_concepts` and needs no qname. To see the elements behind a concept, query directly:
-
-`canonical_concept` is stamped during DuckDB staging from a curated table of standard `us-gaap` and `ifrs-full` qnames (`adapters/sec/taxonomy/`); filer extensions carry none. Editing the table changes every staged row on the next nightly run, with no reprocess.
+`build-fact-grid` takes plain concept names in `canonical_concepts` and needs no qname. It reads the standardized `rs-gaap` rows first, then a curated table of standard `us-gaap` and `ifrs-full` qnames (`adapters/sec/taxonomy/`). To see the filed elements behind a standardized row, follow its lineage:
 
 ```bash
-# Elements mapped to a canonical concept
-just graph-query sec "MATCH (el:Element) WHERE el.canonical_concept = 'revenue' RETURN el.qname, el.canonical_confidence LIMIT 20"
+# The filed elements NVIDIA's standardized revenue was read from
+just graph-query sec "MATCH (e:Entity {ticker: 'NVDA'})<-[:FACT_HAS_ENTITY]-(s:Fact)-[:FACT_HAS_ELEMENT]->(:Element {qname: 'rs-gaap:Revenues'}), (s)-[:FACT_DERIVED_FROM_FACT]->(f:Fact)-[:FACT_HAS_ELEMENT]->(el:Element) WHERE el.qname <> 'rs-gaap:Revenues' RETURN DISTINCT el.qname LIMIT 20"
 ```
 
-Common financial metrics (XBRL qname → canonical concept):
+Common financial metrics (XBRL qname → plain concept name):
 
 - `us-gaap:Revenues` → `revenue`
 - `us-gaap:NetIncomeLoss` → `net_income`

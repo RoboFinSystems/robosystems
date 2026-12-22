@@ -205,9 +205,8 @@ attribution (citation below). The source data is SEC EDGAR XBRL, public domain. 
 normalises, classifies, and materialises it is [RoboSystems](https://github.com/RoboFinSystems/robosystems),
 Apache-2.0. Facts are as filed: restatements appear as later
 filings, not as corrections to earlier ones. Element names follow the filer's taxonomy (`us-gaap`,
-`ifrs-full`, extensions); `canonical_concept` and `Structure.canonical_type` are RoboSystems' cross-filer
-normalisation on top. `canonical_concept` is set from a curated table on standard `us-gaap` and `ifrs-full`
-elements only; extensions carry none.
+`ifrs-full`, extensions); the standardized `rs-gaap` rows and `Structure.canonical_type` are RoboSystems'
+cross-filer normalisation on top.
 
 ```
 RoboSystems. SEC XBRL Knowledge Graph (LadybugDB). Hugging Face, snapshot {{snapshot_date}}.

@@ -744,7 +744,7 @@ class TestExternalization:
 
 @pytest.mark.unit
 class TestEnrichment:
-  def test_elements_carry_no_concept_and_a_titled_statement_skips_embedding(
+  def test_a_titled_statement_skips_embedding(
     self, tmp_path, sec_filer, sec_report, model, monkeypatch
   ):
     monkeypatch.setattr("robosystems.adapters.sec.config.XBRL_GRAPH_REFINEMENT", False)
@@ -754,12 +754,6 @@ class TestEnrichment:
     processor.enable_semantic_enrichment = True
     _run(processor, model)
 
-    elements = {r["qname"]: r for r in _rows(processor, "Element")}
-    assert elements["us-gaap:Assets"]["canonical_concept"] is None
-    assert elements["us-gaap:Assets"]["canonical_confidence"] is None
-    schema = _read(processor, "Element").schema
-    assert str(schema.field("canonical_concept").type) == "string"
-    assert str(schema.field("canonical_confidence").type) == "double"
     structure = _rows(processor, "Structure")[0]
     assert structure["name"] == "CONSOLIDATED BALANCE SHEETS"
     assert structure["type"] == "Statement"

@@ -97,9 +97,8 @@ uv run dagster asset materialize -m robosystems.dagster \
 Loads the processed parquet of the graph's years into a new DuckDB file, in the
 run's own process, and publishes it to S3. Every build stages everything: a
 table's rows are deduplicated with `GROUP BY` + `FIRST()`, then each `Entity`
-takes the row of the last quarter it filed in (`keep_latest_entities`), and the
-canonical concepts, today's tickers and the industries are stamped. An error, a
-partial result or a table passed over publishes nothing.
+takes the row of the last quarter it filed in (`keep_latest_entities`), and
+today's tickers and the industries are stamped. An error, a partial result or a table passed over publishes nothing.
 
 The published file is what the graph step reads, and what the knowledge
 artifacts are built from.

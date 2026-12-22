@@ -82,12 +82,10 @@ graph holds.
 
 ## Enrichment (inline, per filing)
 
-- **Canonical concepts** — not assigned at processing. `Element.canonical_concept`
-  is stamped during DuckDB staging (`DuckDBStager.stamp_canonical_concepts`,
-  on every build) from the curated qname table in
-  `taxonomy/`: each concept's `expected_elements` are the standard `us-gaap` /
-  `ifrs-full` qnames that report it, one concept per qname. Extensions carry
-  none. Editing the table relabels every staged row on the next nightly run.
+- **Plain concepts** — nothing is assigned to an element. `build-fact-grid` reads
+  a name such as `revenue` from the standardized `rs-gaap` rows, and falls back to
+  the curated qname table in `taxonomy/`: each concept's `expected_elements` are the
+  standard `us-gaap` / `ifrs-full` qnames that report it, one concept per qname.
 
 `SemanticEnricher` (`enrichment.py`) runs during the Process stage and adds
 semantic metadata:

@@ -28,7 +28,6 @@ from robosystems.schemas.extensions.roboledger import RoboLedgerContext
 
 from .models import (
   LARGE_STAGING_TABLES,
-  LARGE_TABLE_STAGING_TIMEOUT,
   STAGING_MAX_RETRIES,
   STAGING_RETRY_BACKOFF_BASE,
   ProgressCallback,
@@ -190,8 +189,6 @@ class DuckDBStager:
         progress_callback=log_progress,
       )
 
-      if "Element" in successful_tables:
-        await self.stamp_canonical_concepts(client, log_progress)
       if "Entity" in successful_tables:
         if not table_infos["Entity"].skipped:
           await self.keep_latest_entities(
@@ -274,67 +271,6 @@ class DuckDBStager:
     if log_progress:
       log_progress(f"Entity: {kept:,} rows, each from the last quarter it filed in")
     return kept
-
-  async def stamp_canonical_concepts(
-    self,
-    client: StagingClient,
-    log_progress: ProgressCallback | None = None,
-  ) -> tuple[int, int]:
-    """Set Element.canonical_concept from the curated qname table, every row.
-
-    Runs after every stage. Rows whose qname is not in the table are cleared.
-    Returns (rows stamped, rows cleared).
-    """
-    from robosystems.adapters.sec.taxonomy import canonical_element_map
-
-    mapping = canonical_element_map()
-    qnames = list(mapping)
-    concepts = [mapping[q] for q in qnames]
-    # A table edit can rewrite most of the 8M+ rows, so it gets the large-table
-    # budget: a timeout here fails the stage and stops the nightly chain.
-    timeout = LARGE_TABLE_STAGING_TIMEOUT
-    started = time.time()
-
-    stamped = await client.execute_write(
-      graph_id=self.graph_id,
-      sql=(
-        'UPDATE "Element" SET canonical_concept = m.concept, '
-        "canonical_confidence = 1.0 "
-        "FROM (SELECT unnest(?::VARCHAR[]) AS qname, "
-        "unnest(?::VARCHAR[]) AS concept) AS m "
-        'WHERE "Element".qname = m.qname '
-        'AND ("Element".canonical_concept IS DISTINCT FROM m.concept '
-        'OR "Element".canonical_confidence IS DISTINCT FROM 1.0)'
-      ),
-      parameters=[qnames, concepts],
-      timeout=timeout,
-    )
-    cleared = await client.execute_write(
-      graph_id=self.graph_id,
-      sql=(
-        'UPDATE "Element" SET canonical_concept = NULL, '
-        "canonical_confidence = NULL "
-        "WHERE canonical_concept IS NOT NULL "
-        "AND qname NOT IN (SELECT unnest(?::VARCHAR[]))"
-      ),
-      parameters=[qnames],
-      timeout=timeout,
-    )
-
-    def _count(response: dict) -> int:
-      rows = response.get("rows") or []
-      return int(rows[0][0]) if rows and rows[0] else 0
-
-    counts = (_count(stamped), _count(cleared))
-    message = (
-      f"Canonical concepts: {counts[0]:,} Element rows stamped, "
-      f"{counts[1]:,} cleared ({len(qnames)} qnames) "
-      f"in {time.time() - started:.1f}s"
-    )
-    logger.info(message)
-    if log_progress:
-      log_progress(message)
-    return counts
 
   async def stamp_entity_identity(
     self,

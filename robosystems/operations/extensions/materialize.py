@@ -540,8 +540,6 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
       e.substitution_group            AS substitution_group,
       e.period_type                   AS period_type,
       NULL::VARCHAR                   AS type,
-      NULL::VARCHAR                   AS canonical_concept,
-      NULL::DOUBLE                    AS canonical_confidence,
       NULL::FLOAT[384]                AS embedding
     FROM postgres_scan('{c}', '{s}', 'elements') e
     -- An inactive account (a QuickBooks account marked inactive, a retired
