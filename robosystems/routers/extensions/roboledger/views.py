@@ -357,7 +357,6 @@ async def financial_statement_analysis_op(
     deduped = deduplicate_facts(rows)[: body.limit]
     facts = [
       AnalyticalStatementFactRow(
-        canonical_concept=row.get("canonical_concept"),
         qname=row.get("qname", ""),
         name=row.get("name", ""),
         value=row.get("value"),

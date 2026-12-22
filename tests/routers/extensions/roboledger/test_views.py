@@ -595,7 +595,6 @@ class TestFinancialStatementAnalysisOp:
     )
     rows = [
       {
-        "canonical_concept": "revenue",
         "qname": "us-gaap:Revenues",
         "name": "Revenues",
         "value": 100.0,

@@ -19,7 +19,7 @@ GRAPH = "kgdddddddddddddddd25"
 
 SCHEMA = [
   "CREATE NODE TABLE Element(identifier STRING, qname STRING, name STRING, "
-  "canonical_concept STRING, PRIMARY KEY(identifier))",
+  "PRIMARY KEY(identifier))",
   "CREATE NODE TABLE Fact(identifier STRING, value STRING, numeric_value DOUBLE, "
   "decimals STRING, "
   "has_dimensions BOOLEAN, PRIMARY KEY(identifier))",
@@ -64,8 +64,7 @@ def graph(tmp_path):
   for statement in SCHEMA:
     conn.execute(statement)
   conn.execute(
-    "CREATE (:Element {identifier: 'el_7000', qname: 'coa:7000', "
-    "name: 'Depreciation', canonical_concept: ''})"
+    "CREATE (:Element {identifier: 'el_7000', qname: 'coa:7000', name: 'Depreciation'})"
   )
   conn.execute("CREATE (:Entity {identifier: 'ent', ticker: '', name: 'Driftline'})")
   conn.execute("CREATE (:Unit {identifier: 'unit_usd', value: 'USD'})")

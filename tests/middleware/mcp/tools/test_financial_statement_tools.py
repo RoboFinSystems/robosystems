@@ -539,7 +539,6 @@ class TestFinancialStatementAnalysisToolExecute:
     }
     rows = [
       {
-        "canonical_concept": "revenue",
         "qname": "us-gaap:Revenues",
         "name": "Revenues",
         "value": 100.0,
@@ -655,7 +654,6 @@ class TestFinancialStatementAnalysisToolExecute:
 
 def _row(qname: str, end: str, value: float = 1.0, **overrides):
   row = {
-    "canonical_concept": None,
     "qname": qname,
     "name": qname.split(":")[-1],
     "value": value,
@@ -807,14 +805,6 @@ class TestCompactFact:
   def test_keeps_the_unit(self):
     fact = compact_fact(_row("us-gaap:Revenues", "2026-03-31", unit="CNY"))
     assert fact["unit"] == "CNY"
-
-  @pytest.mark.unit
-  def test_keeps_the_canonical_concept_when_mapped(self):
-    fact = compact_fact(
-      _row("us-gaap:Revenues", "2024-12-31", canonical_concept="revenue")
-    )
-    assert fact["canonical_concept"] == "revenue"
-    assert "name" not in fact
 
 
 class TestFinancialStatementAnalysisToolPeriods:

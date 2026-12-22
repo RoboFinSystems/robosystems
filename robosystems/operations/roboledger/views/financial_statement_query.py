@@ -125,7 +125,7 @@ def build_financial_statement_query(
   query = (
     f"MATCH {', '.join(match_parts)} "
     f"WHERE {' AND '.join(where_clauses)} "
-    "RETURN DISTINCT e.canonical_concept AS canonical_concept, e.qname AS qname, "
+    "RETURN DISTINCT e.qname AS qname, "
     "e.name AS name, f.numeric_value AS value, f.value AS raw_value, "
     "p.start_date AS start_date, p.end_date AS end_date, "
     "p.period_type AS period_type, p.duration_type AS duration_type, "
