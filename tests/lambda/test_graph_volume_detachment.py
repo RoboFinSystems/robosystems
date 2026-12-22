@@ -12,6 +12,8 @@ from unittest.mock import MagicMock, patch
 
 import boto3
 
+from tests.moto_images import any_image_id
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -25,9 +27,8 @@ def _create_attached_volume(instance_id: str | None = None) -> tuple[str, str]:
   """
   ec2 = boto3.client("ec2", region_name="us-east-1")
   if instance_id is None:
-    amis = ec2.describe_images(Owners=["amazon"])["Images"]
     resp = ec2.run_instances(
-      ImageId=amis[0]["ImageId"],
+      ImageId=any_image_id(ec2),
       MinCount=1,
       MaxCount=1,
       InstanceType="m7g.large",
@@ -274,9 +275,8 @@ def test_detach_cleans_instance_registry(gvd):
 def test_detach_handles_instance_with_only_root_volume(gvd):
   """An instance with no data volumes should still complete cleanly."""
   ec2 = boto3.client("ec2", region_name="us-east-1")
-  amis = ec2.describe_images(Owners=["amazon"])["Images"]
   resp = ec2.run_instances(
-    ImageId=amis[0]["ImageId"], MinCount=1, MaxCount=1, InstanceType="m7g.large"
+    ImageId=any_image_id(ec2), MinCount=1, MaxCount=1, InstanceType="m7g.large"
   )
   instance_id = resp["Instances"][0]["InstanceId"]
   _seed_instance_registry(instance_id)

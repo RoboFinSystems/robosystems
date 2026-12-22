@@ -10,6 +10,10 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+# The handlers import this module inside a function. Bound here, it holds the
+# real model; first imported under one of the patches below, it would keep the
+# mock for every later test in the process.
+import robosystems.operations.billing.invoice_lane  # noqa: F401
 from robosystems.dagster.jobs.billing import (
   SubscriptionNotFoundError,
   _extract_stripe_subscription_id,
