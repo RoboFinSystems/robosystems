@@ -50,6 +50,7 @@ from robosystems.operations.roboinvestor.commands.review import (
   review_report_mapping,
 )
 from robosystems.operations.roboinvestor.commands.standardize import (
+  NO_FACE,
   StandardizeError,
   set_report_mapping,
   standardize_report,
@@ -688,6 +689,82 @@ def test_a_line_counted_inside_another_is_caught_and_nothing_is_stored(tenant):
   )
   assert result.report_id is None
   assert tenant.execute(select(Report.id)).scalars().all() == [received]
+
+
+def _as_filed(session, titles: dict[str, str | None]) -> None:
+  """The received statements as a filing's arrive: typed as disclosures, and
+  known, if at all, by the title in their network's definition."""
+  changed = 0
+  for structure in session.execute(select(Structure)).scalars():
+    section = structure.name.rsplit(": ", 1)[-1]
+    if section in titles and structure.name != section:
+      structure.block_type = "regulatory_disclosure"
+      structure.description = titles[section]
+      changed += 1
+  session.flush()
+  assert changed == len(titles)
+
+
+FILED_TITLES = {
+  "Income Statement": "0000002 - Statement - Consolidated Statements of Income",
+  "Balance Sheet": "0000004 - Statement - Consolidated Balance Sheets",
+}
+
+
+def test_a_filings_statements_are_found_by_their_titles(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  typed = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+  assert typed.coverage
+
+  _as_filed(tenant, FILED_TITLES)
+  titled = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+  assert (titled.coverage, titled.left) == (typed.coverage, typed.left)
+  assert NO_FACE not in titled.warnings
+
+  # The report's own tree is read too, so a line counted twice is still caught.
+  twice = set_report_mapping(
+    tenant,
+    SetReportMappingRequest.model_validate(
+      {
+        "entity_id": ISSUER,
+        "target_taxonomy_id": taxonomy_id,
+        "rules": _rules(
+          **{
+            "fw:Revenue": {
+              "terms": [{"element": "co:Sales"}, {"element": "co:OperatingProfit"}]
+            }
+          }
+        ),
+      }
+    ),
+    "usr_1",
+  )
+  result = _standardize(tenant, received, twice.mapping_id, dry_run=True)
+  assert "no double count" in {c["check"] for c in result.checks if not c["ok"]}
+
+
+def test_a_report_with_no_statement_found_says_nothing_was_checked(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  typed = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+
+  _as_filed(tenant, dict.fromkeys(FILED_TITLES))
+  blind = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+  assert (blind.coverage, blind.left) == ({}, [])
+  assert NO_FACE in blind.warnings
+
+  named = _standardize(
+    tenant,
+    received,
+    mapping.mapping_id,
+    dry_run=True,
+    face_sections=list(FILED_TITLES),
+  )
+  assert named.coverage == typed.coverage
+  assert NO_FACE not in named.warnings
 
 
 def test_a_total_that_does_not_tie_to_the_one_reported_fails(tenant):
