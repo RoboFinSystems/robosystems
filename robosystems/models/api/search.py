@@ -27,7 +27,7 @@ class SearchRequest(BaseModel):
   )
   source_type: str | None = Field(
     default=None,
-    description="Filter by source type (xbrl_textblock, narrative_section, ixbrl_disclosure, uploaded_doc, connection_doc)",
+    description="Filter by source type (xbrl_textblock, narrative_section, ixbrl_disclosure, uploaded_doc, uploaded_file, connection_doc)",
   )
   fiscal_year: int | None = Field(default=None, description="Filter by fiscal year")
   date_from: str | None = Field(
@@ -73,12 +73,22 @@ class SearchHit(BaseModel):
   On a grouped search, `also_in_filings` counts the other filings of the
   same filer whose same section (and part) matched and were folded into
   this hit.
+
+  A hit whose `source_type` is `uploaded_file` is one page of a stored file
+  that was indexed for search: `page` is its page number,
+  `parent_document_id` the file's document, and the snippet is text read
+  from the uploaded file.
   """
 
   document_id: str
   score: float
   source_type: str
   parent_document_id: str | None = None
+  page: int | None = Field(
+    default=None,
+    description="The page of the stored file this hit is, for an "
+    "`uploaded_file` hit; absent otherwise.",
+  )
   part: int = 1
   part_count: int = 1
   next_document_id: str | None = None
@@ -123,6 +133,11 @@ class DocumentSection(BaseModel):
   graph_id: str
   source_type: str
   parent_document_id: str | None = None
+  page: int | None = Field(
+    default=None,
+    description="The page of the stored file this section is, when its "
+    "`source_type` is `uploaded_file`; absent otherwise.",
+  )
   part: int = 1
   part_count: int = 1
   next_document_id: str | None = None
@@ -164,16 +179,6 @@ class DocumentUploadRequest(BaseModel):
   )
 
 
-class DocumentUploadResponse(BaseModel):
-  """Response from document upload."""
-
-  id: str
-  document_id: str
-  sections_indexed: int
-  total_content_length: int
-  section_ids: list[str]
-
-
 class DocumentFileInfo(BaseModel):
   """The stored file behind a document, when it is one."""
 
@@ -186,6 +191,46 @@ class DocumentFileInfo(BaseModel):
       "Hex SHA-256 of the stored bytes, taken when the upload completed. "
       "A stored file never changes, so this identifies it."
     ),
+  )
+  search: str = Field(
+    default="off",
+    description=(
+      "Where the file stands with search. `off`: stored and read, not "
+      "searched, and outside the plan's document limit (the default). "
+      "`indexing`: its pages are being read. `indexed`: every page with text "
+      "is searchable. `indexed_partial`: the file is longer than the page cap, "
+      "and search covers its first pages. `no_text`: a scan or a photo, with "
+      "nothing to search. `limit_reached`: search was asked for with the graph "
+      "at its document limit, so the file is stored and not searched. "
+      "`failed`: the file could not be read. A file that is `indexing`, "
+      "`indexed` or `indexed_partial` counts as one document toward the limit."
+    ),
+  )
+  page_count: int | None = Field(
+    default=None,
+    description="Pages in the file, known once it has been read for search.",
+  )
+  pages_indexed: int = Field(
+    default=0, description="The pages search can find: those with text, up to the cap."
+  )
+  search_note: str | None = Field(
+    default=None,
+    description="What the `search` state means for the reader, when it needs saying.",
+  )
+
+
+class DocumentUploadResponse(BaseModel):
+  """Response from document upload."""
+
+  id: str
+  document_id: str
+  sections_indexed: int
+  total_content_length: int
+  section_ids: list[str]
+  file: DocumentFileInfo | None = Field(
+    default=None,
+    description="The stored file and where it stands with search, for a "
+    "document that is one.",
   )
 
 

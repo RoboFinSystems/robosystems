@@ -30,6 +30,12 @@ TASK_TIMEOUTS: dict[str, int] = {
   "period_close": 600,
   # Up to 24 recloses, each a close's own work.
   "plan_history_backfill": 1800,
+  # Sized for the longest file the page ceiling allows
+  # (DOCUMENT_INDEX_PAGE_CEILING, 300 pages) at its worst: every page at the
+  # reader's 20,000 characters is 75 reads, each held to the reader's own 15 s,
+  # inside the 65% of this the reads may take; embedding has the rest.
+  # tests/operations/test_document_tasks.py pins the sum.
+  "document_file_index": 1800,
 }
 DEFAULT_TASK_TIMEOUT = 120
 

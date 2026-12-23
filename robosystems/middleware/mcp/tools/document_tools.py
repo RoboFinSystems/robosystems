@@ -109,16 +109,37 @@ def _check_graph_access(graph_id: str, require_write: bool = False) -> dict | No
 
 
 def _file_summary(doc) -> dict | None:
-  """A stored file's identity, for a document that is one. Its text is read
-  with read-document-file; its bytes are downloaded in the app."""
-  if not doc.is_file:
+  """A stored file's identity and where it stands with search, for a document
+  that is one. Its text is read with read-document-file; its bytes are
+  downloaded in the app."""
+  from robosystems.operations.document_service import file_info
+
+  info = file_info(doc)
+  return info.model_dump(exclude_none=True) if info is not None else None
+
+
+# Set by a tool's blocking half on its result when a file's pages are to be
+# read for search; the async half queues the task and removes it.
+_QUEUE_INDEX = "_queue_file_index"
+
+
+async def _queue_index(result: Any, graph_id: str) -> Any:
+  if not isinstance(result, dict):
+    return result
+  queued = result.pop(_QUEUE_INDEX, None)
+  if queued:
+    from robosystems.operations.document_service import queue_file_index
+
+    await queue_file_index(graph_id, queued["document_id"], queued["user_id"])
+  return result
+
+
+def _index_request(doc, user_id: str | None) -> dict[str, str] | None:
+  from robosystems.models.core.document import FILE_INDEXING
+
+  if not user_id or not doc.is_file or doc.file_status != FILE_INDEXING:
     return None
-  return {
-    "file_name": doc.file_name,
-    "content_type": doc.file_content_type,
-    "size_bytes": doc.file_size_bytes,
-    "sha256": doc.file_sha256,
-  }
+  return {"document_id": str(doc.id), "user_id": user_id}
 
 
 class CreateDocumentTool:
@@ -282,10 +303,14 @@ class UpdateDocumentTool:
 - To append notes to an existing memory document
 - To update tags or folder for organization
 
-**RETURNS:** The updated document's metadata.
+**RETURNS:** The updated document's metadata; for a stored file, its `file`
+with where it stands with search.
 
 **NOTES:** Only provided fields are updated — omit fields you don't want to
-change. Content changes are re-sectioned for search.""",
+change. Content changes are re-sectioned for search. `search` is for a stored
+file only: `true` reads its pages in the background so search-documents finds
+them, and **the file then counts as one document toward the plan's document
+limit**; `false` takes its pages out of the search and it stops counting.""",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -310,13 +335,21 @@ change. Content changes are re-sectioned for search.""",
             "items": {"type": "string"},
             "description": "New tags (omit to keep current)",
           },
+          "search": {
+            "type": "boolean",
+            "description": (
+              "Stored files only: turn the file's search on (it then counts "
+              "toward the document limit) or off"
+            ),
+          },
         },
         "required": ["document_id"],
       },
     }
 
   async def execute(self, arguments: dict[str, Any]) -> Any:
-    return await run_off_loop(self._execute_sync, arguments)
+    result = await run_off_loop(self._execute_sync, arguments)
+    return await _queue_index(result, self.client.graph_id)
 
   def _execute_sync(self, arguments: dict[str, Any]) -> Any:
     from robosystems.operations.document_service import (
@@ -335,6 +368,9 @@ change. Content changes are re-sectioned for search.""",
       return access_error
 
     document_id = arguments["document_id"]
+    search = arguments.get("search")
+    if search is not None and not isinstance(search, bool):
+      return {"error": "invalid_input", "message": "search must be true or false."}
 
     session = _get_platform_session()
     try:
@@ -349,6 +385,9 @@ change. Content changes are re-sectioned for search.""",
         kwargs["folder"] = arguments["folder"]
       if "tags" in arguments:
         kwargs["tags"] = arguments["tags"]
+      if search is not None:
+        kwargs["search"] = search
+        kwargs["tier"] = _resolve_tier(graph_id)
 
       if not kwargs:
         return {"error": "invalid_input", "message": "No fields to update"}
@@ -360,6 +399,18 @@ change. Content changes are re-sectioned for search.""",
       )
       session.commit()
 
+      if doc.is_file:
+        result = {
+          "success": True,
+          "document_id": doc.id,
+          "title": doc.title,
+          "file": _file_summary(doc),
+          "message": "Document updated",
+        }
+        queued = _index_request(doc, _resolve_acting_user(self.client, graph_id))
+        if search and queued:
+          result[_QUEUE_INDEX] = queued
+        return result
       return {
         "success": True,
         "document_id": doc.id,
@@ -411,7 +462,8 @@ class GetDocumentTool:
 - When you know the document ID (from list-documents or a previous interaction)
 
 **RETURNS:** The full document — content, title, tags, folder and metadata;
-for a stored file its `file` (name, type, size, SHA-256){evidence}.
+for a stored file its `file` (name, type, size, SHA-256, and `search`: where
+it stands with search){evidence}.
 
 **RELATED TOOLS:**
 - get-document-section returns one search-indexed section; use it to drill
@@ -582,6 +634,10 @@ class ListDocumentsTool:
 - To see all policy documents (folder="policies") or memory notes (folder="memory")
 
 **RETURNS:** Document ids, titles, folders and tags — metadata, not content.
+A stored file carries a `file` object; its `search` is `off` for a file that
+is only stored (not searched, outside the document limit), or says where a
+file indexed for search stands (`indexing`, `indexed`, `indexed_partial`,
+`no_text`, `limit_reached`, `failed`).
 
 **RELATED TOOLS:**
 - search-documents searches content, keyword (BM25) by default and adding
@@ -596,7 +652,7 @@ class ListDocumentsTool:
           },
           "source_type": {
             "type": "string",
-            "description": "Filter by source type (e.g., 'uploaded_doc', 'connection_doc')",
+            "description": "Filter by source type (e.g., 'uploaded_doc', 'uploaded_file', 'connection_doc')",
           },
         },
         "required": [],
@@ -700,7 +756,9 @@ cannot send its bytes, so say so; text can be kept with create-document."""
 
 **NOTES:** A PDF, PNG or JPEG, at most 25 MB; the type is taken from the
 file's extension. Nothing is recorded until the upload completes, and an
-upload never completed expires. Stored files are not indexed for search.""",
+upload never completed expires. A stored file is not searched unless
+complete-document-upload is called with `search: true`, which also counts it
+toward the plan's document limit.""",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -804,7 +862,18 @@ read-document-file.
 
 **NOTES:** The file is checked (a real PDF, within the size cap) and hashed; a
 file that fails is discarded. Completing the same upload twice returns the
-same document. A stored file is not searchable with search-documents.""",
+same document.
+
+**PARAMETERS:**
+- `search` — off by default: the file is stored and read, not searched, and
+  does not count toward the plan's document limit, which is right for a
+  statement kept as evidence. `true` indexes it: a PDF's text is read in the
+  background, each page becomes a search-documents hit, and **the file counts
+  as one document toward that limit**. Ask for it only when the user wants
+  the file found by its contents. `file.search` in the result says where it
+  stands: `indexing` (then `indexed`, in list-documents), `limit_reached` when
+  the graph is at its limit (the file is stored all the same), or `no_text`
+  for a scan or a photo. Change it later with update-document.""",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -825,13 +894,22 @@ same document. A stored file is not searchable with search-documents.""",
             "items": {"type": "string"},
             "description": "Tags for filtering",
           },
+          "search": {
+            "type": "boolean",
+            "default": False,
+            "description": (
+              "Index the file's pages for search-documents. Counts the file "
+              "as one document toward the plan's document limit"
+            ),
+          },
         },
         "required": ["upload_id", "title"],
       },
     }
 
   async def execute(self, arguments: dict[str, Any]) -> Any:
-    return await run_off_loop(self._execute_sync, arguments)
+    result = await run_off_loop(self._execute_sync, arguments)
+    return await _queue_index(result, self.client.graph_id)
 
   def _execute_sync(self, arguments: dict[str, Any]) -> Any:
     from pydantic import ValidationError
@@ -861,15 +939,25 @@ same document. A stored file is not searchable with search-documents.""",
         title=arguments["title"],
         folder=arguments.get("folder"),
         tags=arguments.get("tags"),
+        search=arguments.get("search") or False,
       )
-      doc = DocumentService(session).complete_file_upload(graph_id, owner_id, request)
-      return {
+      doc = DocumentService(session).complete_file_upload(
+        graph_id,
+        owner_id,
+        request,
+        _resolve_tier(graph_id) if request.search else None,
+      )
+      result = {
         "success": True,
         "document_id": doc.id,
         "title": doc.title,
         "folder": doc.folder,
         "file": _file_summary(doc),
       }
+      queued = _index_request(doc, owner_id)
+      if queued:
+        result[_QUEUE_INDEX] = queued
+      return result
     except ValidationError as e:
       return {"error": "invalid_input", "message": str(e)}
     except DocumentFileNotUploadedError as e:
@@ -913,7 +1001,10 @@ list-documents (they carry a `file` object).
 **RETURNS:** `page_count` and the requested `pages` as text, at most
 {_MAX_PAGES_PER_READ} per call; read further with `first_page`.
 
-**NOTES:** Reads a PDF's text layer. A statement a bank generates has one; a
+**NOTES:** Reads any stored file, searched or not, and every page of it:
+search covers only the first pages of a long file. A search-documents hit in
+a stored file names its `page`; pass it as `first_page`. Reads a PDF's text
+layer. A statement a bank generates has one; a
 scanned PDF does not, and its pages come back empty, and a photo (PNG, JPEG)
 has none to read — ask the user for the figures then. For a text document use
 get-document.""",

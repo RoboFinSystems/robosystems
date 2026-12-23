@@ -12,6 +12,12 @@ EMBEDDING_MODEL_ID = "fastembed"
 # quota and run ~5x slower (measured ~1280 vs ~240 ms/section).
 EMBEDDING_THREADS = 1
 
+# Texts run through the model together. Memory grows with the batch, time does
+# not: 100 page-length texts took 12 s at any size, and peaked at 2.4 GB in
+# one batch (fastembed's default is 256), 790 MB at 16 and 360 MB at 4. The
+# worker that indexes stored files has 1 GB.
+EMBEDDING_BATCH_SIZE = 4
+
 
 class EmbeddingService:
   """Text embedding using fastembed (included, no credits)."""
@@ -33,7 +39,7 @@ class EmbeddingService:
     """Embed a batch of texts, one 384-float vector per input."""
     if not texts:
       return []
-    embeddings = list(self.model.embed(texts))
+    embeddings = list(self.model.embed(texts, batch_size=EMBEDDING_BATCH_SIZE))
     return [emb.tolist() for emb in embeddings]
 
   def embed_single(self, text: str) -> list[float]:

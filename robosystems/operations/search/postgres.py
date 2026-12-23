@@ -37,8 +37,11 @@ from robosystems.models.api.search import (
   SearchResponse,
 )
 from robosystems.models.core.document import (
+  FILE_SOURCE_TYPE,
+  ORIGIN_FILE_PAGE,
   ORIGIN_MARKDOWN,
   TEXT_SEARCH_CONFIG,
+  TEXT_SOURCE_TYPE,
   Document,
   DocumentSectionRow,
   to_tsvector_sql,
@@ -49,7 +52,14 @@ from .client import HIGHLIGHT_FRAGMENT_SIZE, HIGHLIGHT_FRAGMENTS, HYBRID_CANDIDA
 if TYPE_CHECKING:
   from .embeddings import EmbeddingService
 
-USER_SOURCE_TYPE = "uploaded_doc"
+USER_SOURCE_TYPE = TEXT_SOURCE_TYPE
+# What a hit says it came from, by the origin of its row: a section of a text
+# document, or a page of a stored file.
+_SOURCE_TYPE_OF = {
+  ORIGIN_MARKDOWN: TEXT_SOURCE_TYPE,
+  ORIGIN_FILE_PAGE: FILE_SOURCE_TYPE,
+}
+_ORIGIN_OF = {source: origin for origin, source in _SOURCE_TYPE_OF.items()}
 
 # A search shares the platform database with authentication and billing.
 SEARCH_STATEMENT_TIMEOUT_MS = 5_000
@@ -106,12 +116,18 @@ _FILING_FILTERS = (
 
 @dataclass(frozen=True)
 class SectionInput:
-  """One section to store: what the markdown parser returns, and its vector."""
+  """One section to store: what the markdown parser returns, and its vector.
+
+  ``position`` is where the section sits in its document. Left unset, sections
+  are numbered in the order given; a stored file's pages give their page
+  number, so a page with no text leaves a gap and a row's id names its page.
+  """
 
   section_id: str | None
   section_label: str | None
   content: str
   embedding: list[float] | None
+  position: int | None = None
 
 
 def section_row_id(document_id: str, position: int) -> str:
@@ -120,7 +136,11 @@ def section_row_id(document_id: str, position: int) -> str:
 
 
 def replace_sections(
-  session: Session, document: Document, sections: Sequence[SectionInput]
+  session: Session,
+  document: Document,
+  sections: Sequence[SectionInput],
+  *,
+  origin: str = ORIGIN_MARKDOWN,
 ) -> list[str]:
   """Replace a document's sections inside the caller's transaction.
 
@@ -141,7 +161,8 @@ def replace_sections(
     )
   )
   ids: list[str] = []
-  for position, section in enumerate(sections):
+  for index, section in enumerate(sections):
+    position = index if section.position is None else section.position
     row_id = section_row_id(document.id, position)
     ids.append(row_id)
     session.add(
@@ -154,7 +175,7 @@ def replace_sections(
         section_label=section.section_label,
         content=section.content,
         content_length=len(section.content),
-        origin=ORIGIN_MARKDOWN,
+        origin=origin,
         embedding=section.embedding,
       )
     )
@@ -188,6 +209,31 @@ def _min_max(candidates: Sequence[tuple[str, float]]) -> dict[str, float]:
     row_id: max((score - low) / (high - low), HYBRID_FLOOR)
     for row_id, score in candidates
   }
+
+
+@dataclass(frozen=True)
+class _Scope:
+  """The sections one search may read: a graph's, narrowed by what was asked."""
+
+  graph_id: str
+  section: str | None = None
+  origin: str | None = None
+
+  def of(self, statement):
+    statement = statement.where(DocumentSectionRow.graph_id == self.graph_id)
+    if self.section:
+      # Ids are slugs in lower case; a qname asked for keeps its case.
+      statement = statement.where(
+        DocumentSectionRow.section_id.in_(sorted({self.section, self.section.lower()}))
+      )
+    if self.origin:
+      statement = statement.where(DocumentSectionRow.origin == self.origin)
+    return statement
+
+
+def _page_of(row: dict[str, Any]) -> int | None:
+  """The page a stored file's row holds; None for a text document's section."""
+  return row["position"] if row["origin"] == ORIGIN_FILE_PAGE else None
 
 
 def _headline_options(snippet_chars: int | None) -> str:
@@ -237,11 +283,13 @@ class PostgresSectionStore:
     *,
     embedding: list[float] | None = None,
     section: str | None = None,
+    origin: str | None = None,
     size: int = 10,
     offset: int = 0,
     snippet_chars: int | None = None,
   ) -> tuple[int, list[dict[str, Any]]]:
-    """A page of hits, best first, and how many sections matched.
+    """A page of hits, best first, and how many sections matched. ``origin``
+    keeps the sections of one kind (a text document's, or a stored file's).
 
     Keyword only without ``embedding``; with one, the keyword and vector
     candidates are blended (``blend_hybrid``) from a fixed pool a side, so a
@@ -249,14 +297,13 @@ class PostgresSectionStore:
     """
     with self._session() as session:
       tsquery = self._or_query(session, query)
+      scope = _Scope(graph_id, section, origin)
       if embedding is None:
-        total, page = self._keyword_page(
-          session, graph_id, tsquery, section, size, offset
-        )
+        total, page = self._keyword_page(session, scope, tsquery, size, offset)
       else:
         ranked = blend_hybrid(
-          self._keyword_candidates(session, graph_id, tsquery, section),
-          self._vector_candidates(session, graph_id, embedding, section),
+          self._keyword_candidates(session, scope, tsquery),
+          self._vector_candidates(session, scope, embedding),
         )
         total, page = len(ranked), ranked[offset : offset + size]
       rows = self._hydrate(
@@ -277,6 +324,8 @@ class PostgresSectionStore:
           DocumentSectionRow.section_label,
           DocumentSectionRow.content,
           DocumentSectionRow.content_length,
+          DocumentSectionRow.origin,
+          DocumentSectionRow.position,
           Document.title,
           Document.tags,
           Document.folder,
@@ -305,40 +354,30 @@ class PostgresSectionStore:
     return session.execute(_OR_QUERY_SQL, {"query": query}).scalar()
 
   @staticmethod
-  def _scope(statement, graph_id: str, section: str | None):
-    statement = statement.where(DocumentSectionRow.graph_id == graph_id)
-    if section:
-      # Ids are slugs in lower case; a qname asked for keeps its case.
-      statement = statement.where(
-        DocumentSectionRow.section_id.in_(sorted({section, section.lower()}))
-      )
-    return statement
-
-  def _keyword_statement(self, graph_id: str, tsquery: str, section: str | None):
+  def _keyword_statement(scope: _Scope, tsquery: str):
     parsed = cast(literal(tsquery), TSQUERY)
     rank = func.ts_rank(
       _RANK_WEIGHTS, DocumentSectionRow.search_vector, parsed, _RANK_NORMALIZATION
     ).label("score")
-    return self._scope(select(DocumentSectionRow.id, rank), graph_id, section).where(
+    return scope.of(select(DocumentSectionRow.id, rank)).where(
       DocumentSectionRow.search_vector.op("@@")(parsed)
     ), rank
 
   def _keyword_page(
     self,
     session: Session,
-    graph_id: str,
+    scope: _Scope,
     tsquery: str | None,
-    section: str | None,
     size: int,
     offset: int,
   ) -> tuple[int, list[tuple[str, float]]]:
     if tsquery is None:
       return 0, []
-    statement, rank = self._keyword_statement(graph_id, tsquery, section)
+    statement, rank = self._keyword_statement(scope, tsquery)
     # Counted without ranking, and no further than OpenSearch counts: on a
     # large graph an exact count of a common word cost as much as the search.
     matches = (
-      self._scope(select(literal(1)), graph_id, section)
+      scope.of(select(literal(1)))
       .where(DocumentSectionRow.search_vector.op("@@")(cast(literal(tsquery), TSQUERY)))
       .limit(MAX_COUNTED_MATCHES)
     )
@@ -352,11 +391,11 @@ class PostgresSectionStore:
     return total, [(row.id, float(row.score)) for row in rows]
 
   def _keyword_candidates(
-    self, session: Session, graph_id: str, tsquery: str | None, section: str | None
+    self, session: Session, scope: _Scope, tsquery: str | None
   ) -> list[tuple[str, float]]:
     if tsquery is None:
       return []
-    statement, rank = self._keyword_statement(graph_id, tsquery, section)
+    statement, rank = self._keyword_statement(scope, tsquery)
     rows = session.execute(
       statement.order_by(rank.desc(), DocumentSectionRow.id).limit(
         HYBRID_CANDIDATE_DEPTH
@@ -365,7 +404,7 @@ class PostgresSectionStore:
     return [(row.id, float(row.score)) for row in rows]
 
   def _vector_candidates(
-    self, session: Session, graph_id: str, embedding: list[float], section: str | None
+    self, session: Session, scope: _Scope, embedding: list[float]
   ) -> list[tuple[str, float]]:
     """The nearest sections by cosine distance. A row without an embedding is
     never a candidate: it is found by keyword only.
@@ -375,16 +414,17 @@ class PostgresSectionStore:
     index, which is approximate and does not slow down as the graph grows.
     """
     distance = DocumentSectionRow.embedding.cosine_distance(embedding)
-    statement = self._scope(
-      select(DocumentSectionRow.id, distance), graph_id, section
-    ).where(DocumentSectionRow.embedding.is_not(None))
+    graph_id = scope.graph_id
+    statement = scope.of(select(DocumentSectionRow.id, distance)).where(
+      DocumentSectionRow.embedding.is_not(None)
+    )
     # The id as a second key keeps ties stable, and keeps the planner off the
     # vector index: an exact scan must not be answered approximately.
     exact = statement.order_by(distance, DocumentSectionRow.id).limit(
       HYBRID_CANDIDATE_DEPTH
     )
     rows = None
-    if section is None and self._is_large(session, graph_id):
+    if scope.section is None and self._is_large(session, graph_id):
       try:
         # A savepoint, so a server that refuses the settings (a pgvector
         # older than 0.8 has no iterative scan) leaves the session usable
@@ -462,6 +502,8 @@ class PostgresSectionStore:
         DocumentSectionRow.section_id,
         DocumentSectionRow.section_label,
         DocumentSectionRow.content_length,
+        DocumentSectionRow.origin,
+        DocumentSectionRow.position,
         snippet.label("snippet"),
         Document.title,
         Document.tags,
@@ -509,6 +551,7 @@ class PostgresSearchService:
       request.query,
       embedding=embedding,
       section=request.section,
+      origin=_ORIGIN_OF.get(request.source_type or ""),
       size=request.size,
       offset=request.offset,
       snippet_chars=request.snippet_chars,
@@ -517,8 +560,9 @@ class PostgresSearchService:
       SearchHit(
         document_id=row["id"],
         score=row["score"],
-        source_type=USER_SOURCE_TYPE,
+        source_type=_SOURCE_TYPE_OF.get(row["origin"], USER_SOURCE_TYPE),
         parent_document_id=row["document_id"],
+        page=_page_of(row),
         section_label=row["section_label"],
         section_id=row["section_id"],
         snippet=row["snippet"] or "",
@@ -542,8 +586,9 @@ class PostgresSearchService:
     return DocumentSection(
       document_id=row["id"],
       graph_id=graph_id,
-      source_type=USER_SOURCE_TYPE,
+      source_type=_SOURCE_TYPE_OF.get(row["origin"], USER_SOURCE_TYPE),
       parent_document_id=row["document_id"],
+      page=_page_of(row),
       section_label=row["section_label"],
       section_id=row["section_id"],
       content=row["content"],
@@ -555,6 +600,6 @@ class PostgresSearchService:
 
   @staticmethod
   def _can_match(request: SearchRequest) -> bool:
-    if request.source_type and request.source_type != USER_SOURCE_TYPE:
+    if request.source_type and request.source_type not in _ORIGIN_OF:
       return False
     return not any(getattr(request, name) for name in _FILING_FILTERS)

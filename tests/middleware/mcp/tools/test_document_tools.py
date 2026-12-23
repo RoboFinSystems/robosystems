@@ -19,6 +19,7 @@ from robosystems.middleware.mcp.tools.document_tools import (
 
 DOC_MODULE = "robosystems.middleware.mcp.tools.document_tools"
 DOC_SVC = "robosystems.operations.document_service.DocumentService"
+_QUEUE = "robosystems.operations.document_service.queue_file_index"
 
 
 @pytest.fixture
@@ -461,6 +462,8 @@ class TestDocumentFiles:
     doc.file_content_type = "application/pdf"
     doc.file_size_bytes = 2048
     doc.file_sha256 = "ef" * 32
+    doc.file_status = "stored"
+    doc.file_page_count = None
     mock_service = MagicMock()
     mock_service.get_document.return_value = doc
 
@@ -475,6 +478,8 @@ class TestDocumentFiles:
       "content_type": "application/pdf",
       "size_bytes": 2048,
       "sha256": "ef" * 32,
+      "search": "off",
+      "pages_indexed": 0,
     }
 
   @pytest.mark.asyncio
@@ -599,6 +604,108 @@ class TestDocumentFileTools:
     assert result["error"] == "invalid_input"
     assert "not a file that can be stored" in result["message"]
     mock_service.begin_file_upload.assert_not_called()
+
+  def _file(self, status: str) -> MagicMock:
+    doc = MagicMock()
+    doc.id = "doc_1"
+    doc.title = "Annual report"
+    doc.folder = None
+    doc.is_file = True
+    doc.file_name = "report.pdf"
+    doc.file_content_type = "application/pdf"
+    doc.file_size_bytes = 2048
+    doc.file_sha256 = "ef" * 32
+    doc.file_status = status
+    doc.file_page_count = None
+    doc.sections_indexed = 0
+    return doc
+
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize(
+    ("asked", "status", "queued"),
+    [
+      (True, "indexing", True),
+      (True, "limit_reached", False),
+      (False, "stored", False),
+    ],
+  )
+  async def test_complete_upload_queues_the_read_only_for_a_file_to_be_indexed(
+    self, mock_graph_client, asked, status, queued
+  ):
+    mock_service = MagicMock()
+    mock_service.complete_file_upload.return_value = self._file(status)
+    arguments = {"upload_id": "upl_01M4HXRVFZ66AF7CYHHF85AFRR", "title": "Report"}
+    if asked:
+      arguments["search"] = True
+
+    p1, p2, p3, p4 = self._patches(mock_service)
+    with (
+      p1,
+      p2,
+      p3,
+      p4,
+      patch(f"{DOC_MODULE}._resolve_acting_user", return_value="usr_1"),
+      patch(f"{DOC_MODULE}._resolve_tier", return_value="ladybug-standard") as tier,
+      patch(_QUEUE) as queue,
+    ):
+      result = await CompleteDocumentUploadTool(mock_graph_client).execute(arguments)
+
+    request, given_tier = mock_service.complete_file_upload.call_args.args[2:]
+    assert request.search is asked
+    assert given_tier == ("ladybug-standard" if asked else None)
+    assert tier.called is asked
+    assert queue.await_count == (1 if queued else 0)
+    if queued:
+      queue.assert_awaited_once_with(mock_graph_client.graph_id, "doc_1", "usr_1")
+    assert result["success"] is True
+    assert result["file"]["search"] == ("off" if status == "stored" else status)
+    assert not any(key.startswith("_") for key in result)
+
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize(
+    ("search", "status", "queued"),
+    [(True, "indexing", True), (True, "no_text", False), (False, "stored", False)],
+  )
+  async def test_update_document_turns_a_files_search_on_or_off(
+    self, mock_graph_client, search, status, queued
+  ):
+    mock_service = MagicMock()
+    mock_service.update_document.return_value = (self._file(status), MagicMock())
+
+    p1, p2, p3, p4 = self._patches(mock_service)
+    with (
+      p1,
+      p2,
+      p3,
+      p4,
+      patch(f"{DOC_MODULE}._resolve_acting_user", return_value="usr_1"),
+      patch(f"{DOC_MODULE}._resolve_tier", return_value="ladybug-standard"),
+      patch(_QUEUE) as queue,
+    ):
+      result = await UpdateDocumentTool(mock_graph_client).execute(
+        {"document_id": "doc_1", "search": search}
+      )
+
+    _, kwargs = mock_service.update_document.call_args
+    assert (kwargs["search"], kwargs["tier"]) == (search, "ladybug-standard")
+    assert queue.await_count == (1 if queued else 0)
+    assert result["file"]["search"] == ("off" if status == "stored" else status)
+    assert not any(key.startswith("_") for key in result)
+
+  @pytest.mark.asyncio
+  async def test_update_document_refuses_a_search_that_is_not_true_or_false(
+    self, mock_graph_client
+  ):
+    mock_service = MagicMock()
+
+    p1, p2, p3, p4 = self._patches(mock_service)
+    with p1, p2, p3, p4:
+      result = await UpdateDocumentTool(mock_graph_client).execute(
+        {"document_id": "doc_1", "search": "yes"}
+      )
+
+    assert result["error"] == "invalid_input"
+    mock_service.update_document.assert_not_called()
 
   @pytest.mark.asyncio
   @pytest.mark.parametrize(

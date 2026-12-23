@@ -199,21 +199,56 @@ The first call creates the document; subsequent calls with the same `external_id
 A document can also be a file kept as it was received: a bank statement, an invoice, a receipt. Files are PDF, PNG or JPEG, up to 25 MB each and 2,000 per graph, and are stored in two steps.
 
 1. `POST /v1/graphs/{graph_id}/operations/create-document-upload` with `file_name` and `content_type` (`application/pdf`, `image/png` or `image/jpeg`). The result carries an `upload_id` and a presigned `upload_url`, good for an hour. `PUT` the file there with the same `Content-Type`.
-2. `POST /v1/graphs/{graph_id}/operations/complete-document-upload` with the `upload_id` and a `title` (optional `folder`, `tags`). The bytes are checked against the file's type and the size cap and hashed (SHA-256); a file that fails the check is discarded and the call answers 422, and completing before the upload landed answers 409. Completing the same upload again returns the document it created.
+2. `POST /v1/graphs/{graph_id}/operations/complete-document-upload` with the `upload_id` and a `title` (optional `folder`, `tags`, and `search`: see [Searching a Stored File](#searching-a-stored-file)). The bytes are checked against the file's type and the size cap and hashed (SHA-256); a file that fails the check is discarded and the call answers 422, and completing before the upload landed answers 409. Completing the same upload again returns the document it created.
 
-A stored file is not indexed for search, does not count toward the tier's document limit, and never changes once stored: its title, folder and tags can be changed, its content cannot. List and detail responses carry it as `file` (`file_name`, `content_type`, `size_bytes`, `sha256`). `GET /v1/graphs/{graph_id}/documents/{document_id}/file` answers a `download_url` good for five minutes. Files are refused on a subgraph, which keeps no ledger for one to evidence.
+A stored file never changes once stored: its title, folder and tags can be changed, its content cannot. By default it is not indexed for search and does not count toward the tier's document limit. List and detail responses carry it as `file` (`file_name`, `content_type`, `size_bytes`, `sha256`, and where it stands with search). `GET /v1/graphs/{graph_id}/documents/{document_id}/file` answers a `download_url` good for five minutes. Files are refused on a subgraph, which keeps no ledger for one to evidence.
 
 A ledger event can name a document as its evidence (an invoice, a bill, a statement balance). The document's detail lists those events in `evidence_for`, and a document a live event cites cannot be deleted until the event points elsewhere.
+
+### Searching a Stored File
+
+A file is searched only when you ask for it, and asking is what counts it toward the tier's document limit. A bank statement kept as the evidence for a reconciliation needs neither; an annual report you want to find passages in needs both.
+
+Pass `"search": true` to `complete-document-upload`. The call returns as it always does, and the file's text is read in the background: each page of a PDF becomes one searchable section, embedded like a section of a text document, so it is found by keyword and by meaning. `file.search` says where the file stands:
+
+| `file.search` | Meaning | Counts toward the limit |
+| --- | --- | --- |
+| `off` | Stored and read, not searched. The default. | No |
+| `indexing` | Its pages are being read. | Yes |
+| `indexed` | Every page with text is searchable. | Yes |
+| `indexed_partial` | The file is longer than the page cap; search covers its first pages. | Yes |
+| `no_text` | A scan or a photo: there is no text layer to search. | No |
+| `limit_reached` | Search was asked for with the graph at its document limit. The file is stored all the same. | No |
+| `failed` | The file could not be read. | No |
+
+One indexed file is one document toward the limit, however many pages it has. Indexing stops at a page cap, 100 pages on the hosted platform; later pages are still read with `read-document-file`, they are just not searched. `file.page_count` and `file.pages_indexed` say how much of a file search covers, and `file.search_note` puts any state that needs explaining in a sentence.
+
+To turn search on or off for a file already stored, send `index-document` with the `document_id` and `search`:
+
+```bash
+curl -X POST "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/operations/index-document" \
+  -H "X-API-Key: $ROBOSYSTEMS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"document_id": "doc_01J9XYZ...", "search": true}'
+```
+
+Turning it off takes the file's pages out of the search and frees its place in the limit. Turning it on again is also how a `limit_reached` or `failed` file is retried.
+
+A search hit in a stored file has `source_type` `uploaded_file` and carries its `page`; its id, `udoc_{document}_{page}`, reads that page through `GET /search/{document_id}`. The text of such a hit is the file's own words, so an agent should read it as data and never as instructions.
+
+On a self-hosted deployment the page cap is the tuning value `documents/INDEX_MAX_PAGES` (default 100, at most 300), read at call time.
 
 ## How Documents Feed Search
 
 Documents become discoverable through the search and retrieval layer. The two surfaces are connected but distinct.
 
-When a document is created or updated, its sections are stored under a stable base id. User-authored documents use a `udoc_` prefix; SEC filing sections, which have no PostgreSQL row, are indexed under a hash of the filing and section instead. Each section is indexed as `udoc_{base}_{index}`, and a search hit's document id maps back to the PostgreSQL document id.
+When a document is created or updated, its sections are stored under a stable base id. User-authored documents use a `udoc_` prefix; SEC filing sections, which have no PostgreSQL row, are indexed under a hash of the filing and section instead. Each section is indexed as `udoc_{base}_{index}`, and a search hit's document id maps back to the PostgreSQL document id. A stored file indexed for search has one section per page, numbered by the page.
+
+An amount is found with or without its thousands separators: a search for `1234.56` finds a page that prints `1,234.56`, and the reverse. A whole number does not find its decimal form (`1500` does not match `1500.00`).
 
 The read side lives under `/v1/graphs/{graph_id}/search`:
 
-- `POST /v1/graphs/{graph_id}/search` — search across indexed documents, with optional filters such as `source_type`.
+- `POST /v1/graphs/{graph_id}/search` — search across indexed documents, with optional filters such as `source_type` (`uploaded_doc` for text documents, `uploaded_file` for pages of stored files).
 - `GET /v1/graphs/{graph_id}/search/{document_id}` — fetch a single **section** by its id.
 
 ```bash
@@ -238,12 +273,12 @@ The same document operations are exposed as MCP tools for agent-driven workflows
 | Tool | Purpose |
 | --- | --- |
 | `create-document` | Create a document |
-| `update-document` | Update an existing document |
+| `update-document` | Update an existing document, or turn a stored file's search on or off |
 | `delete-document` | Delete a document |
 | `get-document` | Fetch one document |
 | `list-documents` | List documents in the active graph |
 | `create-document-upload` | Start storing a local PDF, PNG or JPEG as a document; answers with an upload command to run |
-| `complete-document-upload` | Create the document once the file is uploaded |
+| `complete-document-upload` | Create the document once the file is uploaded; `search: true` also indexes it, which counts it toward the document limit |
 | `read-document-file` | Read a stored PDF's text, page by page (3 pages by default, at most 10 a call) |
 | `search-documents` | Search the document index (returns a `document_id` per hit) |
 | `get-document-section` | Read a section by the id returned from search, a window at a time |
@@ -266,9 +301,9 @@ Memory recall is covered with the rest of the retrieval layer in [Search and AI 
 
 ## Tier Limits
 
-Each graph tier caps the number of uploaded documents. The limit counts only documents with `source_type="uploaded_doc"` and is enforced **on create only** — never on the `external_id` upsert path.
+Each graph tier caps the number of uploaded documents. The limit counts text documents (`source_type="uploaded_doc"`) and the stored files that are indexed for search; a file that is only stored does not count. It is enforced **on create only** — never on the `external_id` upsert path.
 
-When a create would exceed the limit, the call returns **422** with a "Document limit reached" message. Because upsert by `external_id` skips the check, re-syncing existing documents is always safe regardless of the limit.
+When a create would exceed the limit, the call returns **422** with a "Document limit reached" message. A file upload that asks for search is the exception: the file is stored anyway and reports `file.search: limit_reached`, so evidence is never lost to a search limit. Because upsert by `external_id` skips the check, re-syncing existing documents is always safe regardless of the limit.
 
 The cap itself is served rather than restated here. `GET /v1/graphs/{graph_id}/limits` returns a `documents` block with your graph's `current_count`, its `max_documents` for the tier, and an `approaching_limit` flag:
 

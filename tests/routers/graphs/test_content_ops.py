@@ -568,6 +568,7 @@ async def test_parent_graph_is_unaffected():
 # ── Document files ─────────────────────────────────────────────────────────
 
 _SERVICE = "robosystems.operations.document_service.DocumentService"
+_QUEUE = "robosystems.operations.document_service.queue_file_index"
 
 
 def _stored_file():
@@ -594,6 +595,7 @@ def _stored_file():
     "file_size_bytes": 2048,
     "file_sha256": "cd" * 32,
     "file_status": "stored",
+    "file_page_count": None,
     "created_at": datetime(2026, 10, 9, tzinfo=UTC),
     "updated_at": datetime(2026, 10, 9, tzinfo=UTC),
   }.items():
@@ -720,7 +722,137 @@ async def test_complete_document_upload_returns_the_stored_document():
     "content_type": "application/pdf",
     "size_bytes": 2048,
     "sha256": "cd" * 32,
+    "search": "off",
+    "page_count": None,
+    "pages_indexed": 0,
+    "search_note": None,
   }
+
+
+async def test_a_stored_upload_resolves_no_tier_and_queues_nothing():
+  g1, g2, g3 = _guards()
+  with (
+    g1,
+    g2,
+    g3,
+    patch("robosystems.database.SessionFactory", return_value=MagicMock()),
+    patch(f"{MODULE}._resolve_graph_tier") as tier,
+    patch(_QUEUE) as queue,
+    patch(_SERVICE) as svc,
+  ):
+    svc.return_value.complete_file_upload.return_value = _stored_file()
+    await _run(complete_document_upload_op, _complete_body())
+
+  tier.assert_not_called()
+  queue.assert_not_called()
+  assert svc.return_value.complete_file_upload.call_args.args[-1] is None
+
+
+async def test_an_upload_asking_for_search_is_held_to_the_tier_and_queued():
+  body = CompleteDocumentUploadOp(upload_id=_UPLOAD_ID, title="Report", search=True)
+  doc = _stored_file()
+  doc.file_status = "indexing"
+  g1, g2, g3 = _guards()
+  with (
+    g1,
+    g2,
+    g3,
+    patch("robosystems.database.SessionFactory", return_value=MagicMock()),
+    patch(f"{MODULE}._resolve_graph_tier", return_value="ladybug-standard"),
+    patch(_QUEUE) as queue,
+    patch(_SERVICE) as svc,
+  ):
+    svc.return_value.complete_file_upload.return_value = doc
+    env = await _run(complete_document_upload_op, body)
+
+  assert svc.return_value.complete_file_upload.call_args.args[-1] == "ladybug-standard"
+  queue.assert_awaited_once_with("kg_test", "doc_1", "usr_1")
+  assert env.result["file"]["search"] == "indexing"
+
+
+@pytest.mark.parametrize("status", ["limit_reached", "no_text"])
+async def test_an_upload_that_cannot_be_indexed_is_stored_and_not_queued(status):
+  body = CompleteDocumentUploadOp(upload_id=_UPLOAD_ID, title="Report", search=True)
+  doc = _stored_file()
+  doc.file_status = status
+  g1, g2, g3 = _guards()
+  with (
+    g1,
+    g2,
+    g3,
+    patch("robosystems.database.SessionFactory", return_value=MagicMock()),
+    patch(f"{MODULE}._resolve_graph_tier", return_value="ladybug-standard"),
+    patch(_QUEUE) as queue,
+    patch(_SERVICE) as svc,
+  ):
+    svc.return_value.complete_file_upload.return_value = doc
+    env = await _run(complete_document_upload_op, body)
+
+  queue.assert_not_called()
+  assert env.status == "completed"
+  assert env.result["file"]["search"] == status
+  assert env.result["file"]["search_note"]
+
+
+@pytest.mark.parametrize(
+  ("search", "state", "queued"),
+  [(True, "indexing", True), (True, "limit_reached", False), (False, "off", False)],
+)
+async def test_index_document_turns_a_files_search_on_or_off(search, state, queued):
+  from robosystems.models.api.search import DocumentFileInfo
+
+  body = IndexDocumentOp(document_id="doc_1", search=search)
+  response = _upload_response()
+  response.file = DocumentFileInfo(
+    file_name="r.pdf",
+    content_type="application/pdf",
+    size_bytes=1,
+    sha256="ab" * 32,
+    search=state,
+  )
+  g1, g2, g3 = _guards()
+  with (
+    g1,
+    g2,
+    g3,
+    patch("robosystems.database.SessionFactory", return_value=MagicMock()),
+    patch(f"{MODULE}._resolve_graph_tier", return_value="ladybug-standard"),
+    patch(_QUEUE) as queue,
+    patch(_SERVICE) as svc,
+  ):
+    svc.return_value.update_document.return_value = (MagicMock(), response)
+    env = await index_document_op(
+      body, graph_id="kg_test", user=_user(), idempotency_key=None, cache=MagicMock()
+    )
+
+  _, kwargs = svc.return_value.update_document.call_args
+  assert kwargs == {
+    "graph_id": "kg_test",
+    "document_id": "doc_1",
+    "search": search,
+    "tier": "ladybug-standard",
+  }
+  assert queue.await_count == (1 if queued else 0)
+  assert env.result["file"]["search"] == state
+
+
+async def test_index_document_refuses_search_on_a_new_text_document():
+  body = IndexDocumentOp(title="T", content="C", search=True)
+  g1, g2, g3 = _guards()
+  with (
+    g1,
+    g2,
+    g3,
+    patch("robosystems.database.SessionFactory", return_value=MagicMock()),
+    patch(_SERVICE) as svc,
+  ):
+    with pytest.raises(HTTPException) as e:
+      await index_document_op(
+        body, graph_id="kg_test", user=_user(), idempotency_key=None, cache=MagicMock()
+      )
+
+  assert e.value.status_code == 422
+  svc.return_value.create_document.assert_not_called()
 
 
 @pytest.mark.parametrize(
