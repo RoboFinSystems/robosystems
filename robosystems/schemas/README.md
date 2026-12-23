@@ -101,7 +101,6 @@ are different roles.
 | **Structure** | Named element collection (network) | network_uri, definition, type |
 | **Association** | Element relationships (calculation, presentation) | arcrole, order_value, association_type |
 | **Trait** | FASB us-gaap metamodel vocabulary | identifier, category, type, source |
-| **Classification** | Structural pattern classification for associations | identifier, category, type, source |
 
 Selected relationships:
 

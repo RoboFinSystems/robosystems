@@ -424,8 +424,11 @@ async def get_operator_metadata(
   ),
   operator_type: str = Path(
     ...,
-    description="Operator type identifier: 'analyst', 'mapping' or 'author'",
-    pattern="^[a-zA-Z][a-zA-Z0-9_]{2,32}$",
+    description=(
+      "Operator type identifier, as `GET /v1/graphs/{graph_id}/operator` "
+      "lists it: for example `analyst` or `report-reader`"
+    ),
+    pattern="^[a-zA-Z][a-zA-Z0-9_-]{2,32}$",
   ),
   _current_user: User = Depends(get_current_user_with_graph),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),
@@ -448,11 +451,15 @@ async def get_operator_metadata(
     "curated financial reads, documents, memory, and read-only Cypher; RAG "
     "retrieval is one of its capabilities, not a separate operator; `cypher` "
     "is accepted as its former name), `mapping` (Chart of Accounts → "
-    "rs-gaap mapping, roboledger graphs only) and `author` (makes the change "
+    "rs-gaap mapping, roboledger graphs only), `author` (makes the change "
     "a request asks for, such as metric and forecast blocks, counterparties, "
     "memories, draft reports and inbox classifications, through writes that "
     "are reversible or wait on a person's step; needs write access to the "
-    "graph). `GET /v1/graphs/{graph_id}/operator` lists what is registered. "
+    "graph), `standardize` (maps a received report into a framework; takes "
+    "`report_id` and `target_taxonomy_id` in `context`; roboinvestor graphs "
+    "only) and `report-reader` (reads a stored PDF's statements into a "
+    "received report; takes `document_id` in `context`; roboinvestor graphs "
+    "only). `GET /v1/graphs/{graph_id}/operator` lists what is registered. "
     "The run executes on the background worker: the default answer is 202 "
     "with the operation's `_links` (stream, status, cancel); `?mode=sync` "
     "waits up to 50s and answers 200 with the result."
