@@ -69,9 +69,7 @@ class XBRLSchemaAdapter:
     "AssociationToElements": "ASSOCIATION_HAS_TO_ELEMENT",
     "DimensionHasAxisElement": "DIMENSION_HAS_AXIS_ELEMENT",
     "DimensionHasMemberElement": "DIMENSION_HAS_MEMBER_ELEMENT",
-    # write_dataframe() title-cases underscore filenames:
-    # ASSOCIATION_HAS_CLASSIFICATION → AssociationHasClassification
-    "AssociationHasClassification": "ASSOCIATION_HAS_CLASSIFICATION",
+    # write_dataframe() title-cases underscore filenames.
     "StructureHasFactSet": "STRUCTURE_HAS_FACT_SET",
     "ReportHasFactSet": "REPORT_HAS_FACT_SET",
     "FactSetContainsFact": "FACT_SET_CONTAINS_FACT",

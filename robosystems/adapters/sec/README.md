@@ -55,7 +55,7 @@ There is no path from S3 straight into LadybugDB; staging is always in between.
 projected there and a filing ingested here are the same rows. What stays in the
 adapter is what needs the platform: text-block externalization to the CDN
 (`textblock.py`), semantic enrichment (`enrichment.py`), the schema-aware parquet
-writer (`parquet.py`) and association classification (`classify.py`), all of
+writer (`parquet.py`) and the structure fact sets (`factsets.py`), all of
 which run on top of the projected tables.
 
 Supporting modules: `constants.py` (`SHARED_NODE_TABLES`, `QUARTER_END_DAYS`),
@@ -63,7 +63,7 @@ Supporting modules: `constants.py` (`SHARED_NODE_TABLES`, `QUARTER_END_DAYS`),
 (`consolidate_parquet_from_disk()`, `atomic_s3_upload()`), `ids.py` (naming
 helpers — graph ids are minted by the xbrlkit projection),
 `schema.py`, `dataframe.py`, `parquet.py`, `textblock.py` (S3 externalization
-for oversized text), `classify.py`.
+for oversized text), `factsets.py`.
 
 **Text extraction**
 
@@ -90,57 +90,23 @@ graph holds.
 `SemanticEnricher` (`enrichment.py`) runs during the Process stage and adds
 semantic metadata:
 
-- **Structure classification** — assigns `canonical_type` to Structure nodes:
-  `income_statement`, `balance_sheet`, `cash_flow_statement`,
-  `equity_statement`.
-- **Association classification** — creates Classification nodes linking
-  Associations to disclosure types (AssetsRollUp, RevenueBreakdown, …).
-  `classify_associations()` does this offline via a temporary LadybugDB with
-  Cypher pattern matching.
-- **Confidence refinement** — applies the knowledge artifacts below to structure
-  classifications.
+- **Structure classification** — assigns `canonical_type` to Structure nodes.
+  A Statement is typed from its title by the rule standardization uses
+  (`statement_of`): `income_statement`, `balance_sheet`, `cash_flow_statement`,
+  `comprehensive_income`, plus `equity_statement` and each statement's
+  parenthetical. One statement of operations and comprehensive loss is the
+  income statement. A Disclosure is typed only where its elements say so: a
+  cover page (`DocumentInformation`, `EntityInformation`) or a balance sheet
+  roll-up (`AssetsRollUp`, `LiabilitiesAndEquityRollUp`).
 
-**Embeddings are transient.** Only a Statement whose title the keyword
-heuristic cannot classify is embedded, then the vector is discarded; there is
+After the parquet is written, `build_fact_sets()` (`factsets.py`) adds one
+`FactSet` per structure, through a temporary LadybugDB.
+
+**Embeddings are transient.** Only a Statement whose title the rule
+cannot classify is embedded, then the vector is discarded; there is
 no element-vector search tier. Indexing millions of elements produced long-tail
 noise dominated by single-filing filer extensions, so a plain
 concept is looked up in the fixed tables in `taxonomy/` instead.
-
-## Knowledge artifacts (offline, corpus-level)
-
-Dagster jobs run `ArcExtractor` → graph construction → `StatementClassifier`
-over the full DuckDB corpus to produce three parquet artifacts:
-
-- `element_knowledge.parquet` — pagerank, neighborhood agreement, BFS depth, and
-  statement type per element
-- `structure_profiles.parquet` — element-composition fingerprints per structure
-  type
-- `structure_consensus.parquet` — canonical-type consensus across structures
-
-| Class | Purpose |
-|-------|---------|
-| `ArcExtractor` | Edges, filing counts, disclosure types out of DuckDB |
-| `build_element_graph_from_arrow()` | Zero-copy DuckDB → Arrow → CSR via `Graph.fromCSR()` |
-| `StatementClassifier` | BFS plus heuristic classification into statement types |
-| `ElementKnowledgeBuilder` | Builds `element_knowledge.parquet` |
-| `StructureKnowledgeBuilder` | Builds `structure_profiles.parquet` and `structure_consensus.parquet` |
-| `DuckDBAnalyticsContext` | Sync context manager for analytics over DuckDB staging files |
-
-Graph construction uses [icebug](https://github.com/Ladybug-Memory/icebug), a
-networkit fork optimized for columnar memory. `Graph.fromCSR()` takes zero-copy
-Arrow arrays, so the path is DuckDB SQL (node indexing, edge dedup) →
-`to_arrow_table()` → numpy COO→CSR → `fromCSR()`, with no Python
-per-element loop. That avoids triple-buffering the data across DuckDB, Python
-lists, and the graph.
-
-In production the `sec_knowledge_artifacts` asset downloads the staging DuckDB
-file from `s3://{user-bucket}/shared-repositories/databases/sec.duckdb`, builds
-the artifacts on the Fargate task, and uploads them to
-`s3://{SHARED_PROCESSED_BUCKET}/sec/artifacts/`. The DuckDB file itself is
-published by the staging step of `sec_graph_build`. Locally, artifacts live
-in `data/artifacts/`. `SemanticEnricher` checks local disk first and downloads
-from S3 when missing — a fresh environment with no artifacts still enriches, just
-without confidence refinement.
 
 ## Usage
 
@@ -197,13 +163,11 @@ uv run xbrlkit cache bundle --cache-dir /tmp/arelle-seed --host www.xbrl.org --h
 `config.py` holds the XBRL processing settings —
 `XBRL_COLUMN_STANDARDIZATION` (column name mapping),
 `XBRL_EXTERNALIZATION_THRESHOLD` (size at which text goes to S3), and
-`XBRL_STANDARDIZED_FILENAMES` (output naming) — plus three enrichment flags:
+`XBRL_STANDARDIZED_FILENAMES` (output naming) — plus one enrichment flag:
 
 | Flag | Default | Effect |
 |------|---------|--------|
-| `XBRL_SEMANTIC_ENRICHMENT` | `True` | Structure classification (fastembed only for a Statement the title heuristic misses) |
-| `XBRL_ASSOCIATION_CLASSIFICATION` | `True` | Association-level disclosure classification (creates Classification nodes) |
-| `XBRL_GRAPH_REFINEMENT` | `True` | Knowledge-artifact confidence refinement |
+| `XBRL_SEMANTIC_ENRICHMENT` | `True` | Structure classification (fastembed only for a Statement the title rule misses) |
 
 ## Related
 

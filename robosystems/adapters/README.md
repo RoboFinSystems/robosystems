@@ -45,7 +45,7 @@ the cycle.
 ## The adapters here
 
 **SEC EDGAR** — XBRL financial filings, a shared repository. Clients, XBRL
-processors, inline semantic enrichment, offline knowledge artifacts, canonical
+processors, inline semantic enrichment, canonical
 taxonomy mappings, and a full Dagster pipeline. See
 [`sec/README.md`](sec/README.md).
 

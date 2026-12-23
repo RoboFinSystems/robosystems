@@ -364,7 +364,6 @@ just tables-query sec "SELECT el.qname, f.numeric_value, p.start_date, p.end_dat
 - `Dimension` - Segments and breakdowns
 - `Structure` - XBRL presentation/calculation networks (with `canonical_type`)
 - `Association` - Parent-child element relationships within structures
-- `Classification` - Disclosure type tags on associations (e.g., AssetsRollUp, IncomeStatement)
 - `FactSet` - Logical groupings of facts by structure and statement type
 - `Label` - Human-readable labels for XBRL elements
 - `Reference` - Authoritative references (FASB codification links)

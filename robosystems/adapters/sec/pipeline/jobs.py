@@ -15,7 +15,6 @@ from dagster import (
 
 from robosystems.config import env
 
-from .artifact import sec_knowledge_artifacts
 from .catalog import sec_filing_catalog
 from .configs import sec_quarter_partitions
 from .documents import sec_current_reports, sec_filing_documents
@@ -328,28 +327,5 @@ sec_ixbrl_index_job = define_asset_job(
     "pipeline": "sec",
     "phase": "text_index",
     **SEC_INDEX_ECS_TAGS,
-  },
-)
-
-
-sec_artifact_generation_job = define_asset_job(
-  name="sec_artifact_generation",
-  description="Generate element + structure knowledge artifacts.",
-  selection=AssetSelection.assets(sec_knowledge_artifacts),
-  tags={
-    "pipeline": "sec",
-    "phase": "artifact",
-    # Peak is the DuckDB budget (16 GB, see SECArtifactConfig; un-spillable
-    # block pins OOM'd at 8 GB) plus the Python result on top, so 24 GB leaves
-    # ~8 GB headroom. 4 vCPU unlocks the >16 GB Fargate tier. 200 GB ephemeral
-    # holds the DuckDB file, spill, and artifacts.
-    "ecs/cpu": "4096",
-    "ecs/memory": "24576",
-    "ecs/ephemeral_storage": "200",
-    "ecs/run_task_kwargs": {
-      "capacityProviderStrategy": [
-        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
-      ],
-    },
   },
 )

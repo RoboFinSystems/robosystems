@@ -542,7 +542,7 @@ adapters/
 ├── base.py                 # SharedRepositoryManifest dataclass
 ├── sec/                    # SEC EDGAR adapter (active, self-contained)
 │   ├── manifest.py         # SEC_MANIFEST (plans, rates, endpoints, credits)
-│   ├── enrichment.py       # Canonical-concept matching for elements and structures
+│   ├── enrichment.py       # Statement typing for structures
 │   ├── client/             # EDGAR (xbrlkit's EdgarClient), downloader, 8-K
 │   │                       # discovery over EFTS, xbrlkit's Arelle loader
 │   ├── arelle/bundles/     # Taxonomy cache bundle extracted at image build
@@ -550,12 +550,11 @@ adapters/
 │   │   ├── xbrl_graph.py   # XBRLGraphProcessor — one filing to graph parquet on xbrlkit
 │   │   ├── processing.py   # Single filing processing
 │   │   ├── metadata.py     # SECMetadataLoader
-│   │   ├── classify.py     # Association classification (RollUp, RollForward, ...)
+│   │   ├── factsets.py     # One FactSet per structure
 │   │   ├── textblock.py    # Text-block externalization to the CDN
 │   │   ├── current_reports.py # Which 8-Ks to keep, and which of their files
 │   │   ├── consolidation.py # Parquet consolidation
 │   │   └── ingestion/      # DuckDB staging + LadybugDB materialization
-│   ├── knowledge/          # Statement classification + knowledge artifacts
 │   ├── taxonomy/           # Canonical financial concepts for enrichment
 │   ├── mcp/                # Element and report resolvers for the SEC views
 │   └── pipeline/           # Dagster orchestration (self-contained)

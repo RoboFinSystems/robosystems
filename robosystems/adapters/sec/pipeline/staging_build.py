@@ -2,7 +2,7 @@
 
 The staging database is a DuckDB file. The run stages every processed quarter
 into a new one in its own process and publishes it to S3, where the graph build
-(``sec_graph_built``) and the knowledge artifacts read it.
+(``sec_graph_built``) reads it.
 
 In development the orchestrator and the Graph API share the staging folder, so
 the file is built in place and nothing is published.

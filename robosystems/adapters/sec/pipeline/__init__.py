@@ -2,16 +2,12 @@
 
 Stages: download → process → graph build (DuckDB staging, then the LadybugDB
 file, published to S3), plus the R2 and Hugging Face snapshots, text indexing,
-knowledge artifacts, the public filer catalog, and the filed documents the XBRL
+the public filer catalog, and the filed documents the XBRL
 path does not bring (8-K earnings releases, pre-inline primary documents). See
 README.md in this directory; ``get_dagster_components()`` is what
 dagster/definitions.py collects.
 """
 
-from robosystems.adapters.sec.pipeline.artifact import (
-  SECArtifactConfig,
-  sec_knowledge_artifacts,
-)
 from robosystems.adapters.sec.pipeline.catalog import sec_filing_catalog
 from robosystems.adapters.sec.pipeline.configs import (
   SEC_FORM_TYPE_BATCHES,
@@ -37,7 +33,6 @@ from robosystems.adapters.sec.pipeline.download import sec_raw_filings
 from robosystems.adapters.sec.pipeline.graph_build import sec_graph_built
 from robosystems.adapters.sec.pipeline.hf_publish import sec_lbug_hf_published
 from robosystems.adapters.sec.pipeline.jobs import (
-  sec_artifact_generation_job,
   sec_current_reports_job,
   sec_download_job,
   sec_filing_catalog_job,
@@ -79,7 +74,6 @@ def get_dagster_components():
       sec_graph_built,
       sec_lbug_r2_published,
       sec_lbug_hf_published,
-      sec_knowledge_artifacts,
       sec_narratives_indexed,
       sec_ixbrl_disclosures_indexed,
       sec_filing_catalog,
@@ -92,7 +86,6 @@ def get_dagster_components():
       sec_graph_build_job,
       sec_lbug_r2_publish_job,
       sec_lbug_hf_publish_job,
-      sec_artifact_generation_job,
       sec_narratives_index_job,
       sec_ixbrl_index_job,
       sec_filing_catalog_job,
@@ -119,7 +112,6 @@ __all__ = [
   "SEC_PRIMARY_START_YEAR",
   "SEC_QUARTERS",
   "SEC_START_YEAR",
-  "SECArtifactConfig",
   "SECCurrentReportsConfig",
   "SECDownloadConfig",
   "SECFilingCatalogConfig",
@@ -129,7 +121,6 @@ __all__ = [
   "SECProcessConfig",
   "SECStagingBuildConfig",
   "get_dagster_components",
-  "sec_artifact_generation_job",
   "sec_current_reports",
   "sec_current_reports_intraday_schedule",
   "sec_current_reports_job",
@@ -147,7 +138,6 @@ __all__ = [
   "sec_intraday_download_schedule",
   "sec_ixbrl_disclosures_indexed",
   "sec_ixbrl_index_job",
-  "sec_knowledge_artifacts",
   "sec_lbug_hf_publish_job",
   "sec_lbug_hf_published",
   "sec_lbug_r2_publish_job",

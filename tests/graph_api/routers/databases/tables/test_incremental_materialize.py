@@ -52,9 +52,8 @@ def _load(conn, duck, table_name, select_sql, out_path):
 
   Counts with duckdb rather than ``pyarrow.parquet.read_metadata``: duckdb
   wrote the file, and pyarrow's local-file operations raise
-  ``ArrowKeyError: Attempted to register factory for scheme 'file'`` in any
-  process that has imported networkit (see the SEC knowledge package) —
-  which, in a full-suite run, is this one.
+  ``ArrowKeyError: Attempted to register factory for scheme 'file'`` in a
+  process where another library has loaded its own libarrow.
   """
   esc = str(out_path).replace("'", "''")
   duck.execute(f"COPY ({select_sql}) TO '{esc}' (FORMAT parquet)")

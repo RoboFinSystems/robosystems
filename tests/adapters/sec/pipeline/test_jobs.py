@@ -5,7 +5,6 @@ import json
 import pytest
 
 from robosystems.adapters.sec.pipeline.jobs import (
-  sec_artifact_generation_job,
   sec_current_reports_job,
   sec_download_job,
   sec_filing_catalog_job,
@@ -58,33 +57,6 @@ class TestSECProcessJob:
     """Test process job has ECS resource tags for enhanced profile."""
     assert sec_process_job.tags.get("ecs/cpu") == "4096"
     assert sec_process_job.tags.get("ecs/memory") == "16384"
-
-
-@pytest.mark.unit
-class TestSECArtifactJob:
-  """Tests for sec_artifact_generation_job definition."""
-
-  def test_job_name(self):
-    """Test artifact generation job has correct name."""
-    assert sec_artifact_generation_job.name == "sec_artifact_generation"
-
-  def test_job_has_pipeline_tag(self):
-    """Test artifact generation job has pipeline tag."""
-    assert sec_artifact_generation_job.tags.get("pipeline") == "sec"
-
-  def test_job_has_artifact_phase(self):
-    """Test artifact generation job has artifact phase tag."""
-    assert sec_artifact_generation_job.tags.get("phase") == "artifact"
-
-  def test_job_has_enhanced_ecs_profile(self):
-    """Test artifact generation job has enhanced ECS profile for compute.
-
-    4 vCPU is required to unlock the >16GB Fargate memory tier; 24GB gives the
-    Python-side result materialization headroom while DuckDB stays capped and
-    spills to disk (the 16GB profile OOM-killed as the corpus grew).
-    """
-    assert sec_artifact_generation_job.tags.get("ecs/cpu") == "4096"
-    assert sec_artifact_generation_job.tags.get("ecs/memory") == "24576"
 
 
 @pytest.mark.unit

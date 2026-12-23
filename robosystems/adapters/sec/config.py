@@ -59,8 +59,6 @@ XBRL_TYPE_PREFIXES = False
 XBRL_COLUMN_STANDARDIZATION = False
 
 XBRL_SEMANTIC_ENRICHMENT = True  # structure classification
-XBRL_GRAPH_REFINEMENT = True  # adjust scores with precomputed graph artifacts
-XBRL_ASSOCIATION_CLASSIFICATION = True
 
 SEC_MAX_CONCURRENT_DOWNLOADS = 5
 SEC_VALIDATE_CIK = True

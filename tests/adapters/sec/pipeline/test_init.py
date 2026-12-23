@@ -43,14 +43,14 @@ class TestGetDagsterComponents:
     """Test that the expected number of assets are registered."""
     components = get_dagster_components()
     # download, process, staging build, graph build, R2 and Hugging Face
-    # snapshots, knowledge artifacts, 2 text indexes, filer catalog, 8-K
-    # capture, pre-inline documents
-    assert len(components["assets"]) == 12
+    # snapshots, 2 text indexes, filer catalog, 8-K capture, pre-inline
+    # documents
+    assert len(components["assets"]) == 11
 
   def test_expected_number_of_jobs(self):
     """Test that the expected number of jobs are registered."""
     components = get_dagster_components()
-    assert len(components["jobs"]) == 11
+    assert len(components["jobs"]) == 10
 
   def test_expected_number_of_sensors(self):
     """Test that the expected number of sensors are registered."""
@@ -79,7 +79,6 @@ class TestGetDagsterComponents:
       "sec_graph_built",
       "sec_lbug_r2_published",
       "sec_lbug_hf_published",
-      "sec_knowledge_artifacts",
     }
 
     for expected in expected_assets:

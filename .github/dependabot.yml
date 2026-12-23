@@ -56,12 +56,10 @@ updates:
       - dependency-name: "sqlalchemy"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # Capped by what depends on them, so a bump can never resolve and only
-      # turns the job red: python-quickbooks pins intuit-oauth exactly, fastembed
-      # caps huggingface-hub <2, and icebug 13 needs the held pyarrow 25.
+      # turns the job red: python-quickbooks pins intuit-oauth exactly, and
+      # fastembed caps huggingface-hub <2.
       - dependency-name: "intuit-oauth"
       - dependency-name: "huggingface-hub"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "icebug"
         update-types: ["version-update:semver-major"]
     groups:
       # The opentelemetry-* family is version-coupled (api/sdk/exporters on

@@ -790,9 +790,6 @@ class EnvConfig:
   DUCKDB_MEMORY_LIMIT = get_str_env("DUCKDB_MEMORY_LIMIT", "2GB")
   DUCKDB_MAX_THREADS = get_int_env("DUCKDB_MAX_THREADS", 4)
 
-  # Artifact Storage (precomputed Parquet files for enrichment refinement)
-  ARTIFACT_PATH = get_str_env("ARTIFACT_PATH", "./data/artifacts")
-
   # LadybugDB Admission Control (SSM: /tuning/lbug_admission/)
   LBUG_ADMISSION_MEMORY_THRESHOLD = get_tuning_float(
     "LBUG_ADMISSION_MEMORY_THRESHOLD",
