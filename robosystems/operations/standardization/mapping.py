@@ -102,9 +102,11 @@ def _wider(
 ) -> list[str]:
   """The report lines that make the target's total wider than the total the
   report states: placed under the target's total, and outside the stated one
-  in the report's own tree. Empty unless that is the whole of the difference:
-  where a line under the stated total is not carried into the target's, the
-  two are tied, so that the check fails and a person sees it."""
+  in the report's own tree, beside it under the line it adds into. Empty
+  unless that is the whole of the difference: where a line under the stated
+  total is not carried into the target's, or the report's tree does not place
+  the outside lines, the two are tied as stated, so that a difference fails
+  the check and a person sees it."""
   inside: set[str] = set()
   pending = [total]
   while pending:
@@ -121,7 +123,16 @@ def _wider(
     upto = chain[: chain.index(stated.name)]
     if not any(name in carried for name in upto):
       return []
-  return sorted(carried - under - {stated.name})
+  outside = sorted(carried - under - {stated.name})
+  # The report has to say where the outside lines sit: beside the stated total,
+  # under the line it adds into. A report read from a page often states a total
+  # with no tree under it, and then every line of the statement is "outside".
+  above = stated.calc_parent
+  if not (carried & under) or not above or above not in on_face:
+    return []
+  if any(above not in _ancestors(on_face[name], on_face) for name in outside):
+    return []
+  return outside
 
 
 def _whole(

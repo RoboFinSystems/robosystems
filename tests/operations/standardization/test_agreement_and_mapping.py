@@ -244,6 +244,37 @@ class TestTies:
     ]
     assert out.widened == []
 
+  def test_a_stated_total_with_no_tree_under_it_is_tied_as_stated(self):
+    """A report read from a page: the total is printed, its parts are not
+    linked to it. Nothing says the other lines sit outside it."""
+    rows = [
+      line("Common", statement="balance"),
+      line("Minority", statement="balance"),
+      line("TotalEquity", subtotal=True, statement="balance"),
+    ]
+    agreed = agree(
+      rows,
+      [
+        {
+          "Common": Pick("line", "ToParent"),
+          "Minority": Pick("line", "NonControlling"),
+          "TotalEquity": Pick("total", "AllEquity"),
+        }
+      ],
+    )
+    out = draft(
+      rows,
+      {"balance": resolve(rows, agreed.answers, additive=True)},
+      self.LINES,
+      self.COMPUTED,
+      ADDITIVE,
+      {"balance": agreed.totals},
+    )
+    assert [(t.target, t.reported) for t in out.ties] == [
+      ("AllEquity", (("TotalEquity", 1.0),))
+    ]
+    assert out.widened == []
+
 
 class TestMemberOnlyLine:
   def test_the_stated_total_is_taken_whole(self):
