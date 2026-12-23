@@ -12,9 +12,12 @@ from robosystems.middleware.operations import run_off_loop
 from robosystems.models.api.views import ViewAxisConfig, ViewConfig
 from robosystems.models.api.views.view_config import (
   DEFAULT_FACT_LIMIT,
+  MAX_CONCEPT_NAME_LENGTH,
+  MAX_CONCEPT_NAMES,
   MAX_FACT_LIMIT,
 )
 from robosystems.operations.roboledger.views import (
+  ConceptNamesTooLargeError,
   FactGridBuilder,
   FactGridTooBroadError,
   UnknownConceptError,
@@ -81,7 +84,8 @@ Select by `elements` with `periods` or `period_type`. For income statement items
     if shared:
       properties["canonical_concepts"] = {
         "type": "array",
-        "items": {"type": "string"},
+        "maxItems": MAX_CONCEPT_NAMES,
+        "items": {"type": "string", "maxLength": MAX_CONCEPT_NAME_LENGTH},
         "description": "Plain concept names (e.g., 'revenue', 'net_income', 'total_assets'), answered from the standardized rows and, where a company has none, from its own tags. A name that is not a concept's own is matched to the closest concept, or refused when none is close. Can be combined with elements.",
       }
     properties["periods"] = {
@@ -279,6 +283,8 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       return {"error": "query_too_broad", "message": str(exc)}
     except UnknownConceptError as exc:
       return {"error": "unknown_concept", "message": str(exc)}
+    except ConceptNamesTooLargeError as exc:
+      return {"error": "invalid_concepts", "message": str(exc)}
 
     row_configs = [ViewAxisConfig(**r) for r in rows] if rows else []
     column_configs = [ViewAxisConfig(**c) for c in columns] if columns else []

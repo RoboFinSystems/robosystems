@@ -16,6 +16,10 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Any
 
+from robosystems.models.api.views.view_config import (
+  MAX_CONCEPT_NAME_LENGTH,
+  MAX_CONCEPT_NAMES,
+)
 from robosystems.operations.roboledger.views.concept_values import (
   UnknownConceptError,
 )
@@ -31,6 +35,25 @@ MIN_SIMILARITY = 0.88
 # operating income as net income, and "EPS" as near basic as diluted.
 MIN_LEAD = 0.05
 CLOSEST_SHOWN = 3
+
+
+class ConceptNamesTooLargeError(ValueError):
+  """More names, or a longer name, than one call takes."""
+
+
+def _check_size(names: list[str]) -> None:
+  if len(names) > MAX_CONCEPT_NAMES:
+    raise ConceptNamesTooLargeError(
+      f"canonical_concepts takes at most {MAX_CONCEPT_NAMES} names, got {len(names)}."
+    )
+  for name in names:
+    if not isinstance(name, str):
+      raise ConceptNamesTooLargeError("canonical_concepts takes names as strings.")
+    if len(name) > MAX_CONCEPT_NAME_LENGTH:
+      raise ConceptNamesTooLargeError(
+        f"A name in canonical_concepts is at most {MAX_CONCEPT_NAME_LENGTH} "
+        f"characters, got {len(name)}: {name[:40]}..."
+      )
 
 
 @dataclass(frozen=True)
@@ -111,8 +134,11 @@ def _nearest(names: list[str]) -> list[list[tuple[str, float]]]:
 
 def resolve_concepts(names: list[str]) -> ConceptNames:
   """The concepts the names mean. Raises ``UnknownConceptError`` for a name
-  that matches no concept closely enough, naming the closest."""
+  that matches no concept closely enough, naming the closest, and
+  ``ConceptNamesTooLargeError`` for more or longer names than a call takes."""
   from robosystems.adapters.sec.taxonomy import concept_tags
+
+  _check_size(names)
 
   known = concept_tags()
   by_name = _by_name()

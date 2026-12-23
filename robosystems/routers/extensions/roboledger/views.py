@@ -64,6 +64,7 @@ from robosystems.operations.extensions.staleness import graph_freshness
 from robosystems.operations.roboledger.reads.reports import ANALYSIS_STATEMENT_TYPES
 from robosystems.operations.roboledger.views import (
   BlockNotFoundError,
+  ConceptNamesTooLargeError,
   FactGridBuilder,
   FactGridTooBroadError,
   FilingRef,
@@ -213,7 +214,11 @@ async def build_fact_grid_op(
         period_type=body.period_type,
         limit=body.limit,
       )
-    except (FactGridTooBroadError, UnknownConceptError) as exc:
+    except (
+      FactGridTooBroadError,
+      UnknownConceptError,
+      ConceptNamesTooLargeError,
+    ) as exc:
       raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     builder = FactGridBuilder()

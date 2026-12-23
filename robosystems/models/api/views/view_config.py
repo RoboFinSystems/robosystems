@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # Payload bounds, shared with the ops-layer query and the MCP tool. A single
@@ -6,6 +8,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # caller's token budget.
 DEFAULT_FACT_LIMIT = 250
 MAX_FACT_LIMIT = 5000
+# A name that is not a concept's own id is matched by embedding it, which is
+# work done inside the request, so the list and each name are bounded. The
+# concept table is smaller than the list bound.
+MAX_CONCEPT_NAMES = 100
+MAX_CONCEPT_NAME_LENGTH = 100
 
 
 class ViewAxisConfig(BaseModel):
@@ -94,8 +101,11 @@ class CreateViewRequest(BaseModel):
     default_factory=list,
     description="Element qnames (e.g., 'us-gaap:Assets'). Can combine with canonical_concepts.",
   )
-  canonical_concepts: list[str] = Field(
+  canonical_concepts: list[
+    Annotated[str, Field(max_length=MAX_CONCEPT_NAME_LENGTH)]
+  ] = Field(
     default_factory=list,
+    max_length=MAX_CONCEPT_NAMES,
     description=(
       "Plain concept names (e.g., 'revenue', 'net_income'). Each is answered from "
       "the standardized (`rs-gaap`) rows, and from the company's own tags where it "
