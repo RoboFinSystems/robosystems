@@ -46691,9 +46691,9 @@
       "internalId": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer"
     },
     {
-      "@id": "_:filer-pres-is-insurer-NetIncomeLoss-IncomeTaxExpenseBenefit",
+      "@id": "_:filer-pres-is-insurer-ProfitLoss-IncomeTaxExpenseBenefit",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeTaxExpenseBenefit"
@@ -46705,9 +46705,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-calc-is-insurer-NetIncomeLoss-IncomeTaxExpenseBenefit",
+      "@id": "_:filer-calc-is-insurer-ProfitLoss-IncomeTaxExpenseBenefit",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeTaxExpenseBenefit"
@@ -46778,9 +46778,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-insurer-NetIncomeLoss-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+      "@id": "_:filer-pres-is-insurer-ProfitLoss-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
@@ -46792,9 +46792,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-calc-is-insurer-NetIncomeLoss-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+      "@id": "_:filer-calc-is-insurer-ProfitLoss-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
       "from": {
-        "@id": "rs-gaap:NetIncomeLoss"
+        "@id": "rs-gaap:ProfitLoss"
       },
       "to": {
         "@id": "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"

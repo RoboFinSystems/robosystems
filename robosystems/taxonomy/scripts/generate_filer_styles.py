@@ -13,6 +13,8 @@ from the Styles a ledger renders (the package is in no manifest). Two kinds:
   calculation trees; a total has to be stated by ``TOTAL_SHARE`` of them, a
   smaller one being a plain row. Derived on every other filer, so the rest can
   test it.
+  Where a sector's filers lay a statement out in more than one way, the totals
+  that come out side by side are put in order by hand (``chain_totals``).
 
 A cash flow statement opens on ``ProfitLoss`` in every style
 (``open_on_profit_loss``).
@@ -837,6 +839,87 @@ def open_on_profit_loss(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
   return out
 
 
+# A sector's chain of totals, set by hand: network -> the row -> the total it
+# adds into, and its weight there. A sector's rows and their totals are read
+# from its filers, each row under the total most of them add it into; where
+# they lay a statement out in more than one way, two totals that are the same
+# figure at different filers (income before tax less tax, and profit or loss)
+# come out side by side under one total, and neither adds up. The chain says
+# which is above which, as the corporate style's own networks do.
+_PRETAX = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+_CHAINS: dict[str, dict[str, tuple[str, float]]] = {
+  "IS-insurer": {
+    _PRETAX: ("ProfitLoss", 1.0),
+    "IncomeTaxExpenseBenefit": ("ProfitLoss", -1.0),
+    "ProfitLoss": ("NetIncomeLoss", 1.0),
+  },
+}
+
+
+def chain_totals(
+  nodes: list[dict[str, Any]],
+  chains: dict[str, dict[str, tuple[str, float]]] | None = None,
+) -> list[dict[str, Any]]:
+  """Every sector network with its chain of totals as ``_CHAINS`` sets it.
+
+  A row of the chain is moved under its total, in the presentation and in the
+  calculation, at the weight given; a row the network does not have, or whose
+  total it does not have, is left alone. Run on nodes already so, it changes
+  nothing."""
+  chains = _CHAINS if chains is None else chains
+
+  def network(node: dict[str, Any]) -> str | None:
+    if node.get("@type") != "rs:Association":
+      return None
+    name = str(node.get("role") or "").removeprefix(_PKG).removeprefix("calc/")
+    return name if name in chains else None
+
+  held: dict[str, set[str]] = defaultdict(set)
+  summed: set[tuple[str, str]] = set()
+  for node in nodes:
+    name = network(node)
+    if name is None:
+      continue
+    if node["associationType"] == "presentation":
+      held[name].update((node["from"]["@id"], node["to"]["@id"]))
+    elif node["associationType"] == "calculation":
+      summed.add((name, node["to"]["@id"]))
+  out: list[dict[str, Any]] = []
+  for node in nodes:
+    name = network(node)
+    kind = node.get("associationType")
+    link = chains[name].get(local(node["to"]["@id"])) if name else None
+    if name is None or link is None or kind not in ("presentation", "calculation"):
+      out.append(node)
+      continue
+    total, weight = rs(link[0]), link[1]
+    row = node["to"]["@id"]
+    if total not in held[name]:
+      out.append(node)
+      continue
+    role = _PKG + name
+    old, tag = _arc_tag(role, node["from"]["@id"], row), _arc_tag(role, total, row)
+    moved = node | {"@id": node["@id"].replace(old, tag), "from": {"@id": total}}
+    if kind == "calculation":
+      moved["weight"] = weight
+    out.append(moved)
+    if kind == "presentation" and (name, row) not in summed:
+      out.append(
+        {
+          "@id": f"_:filer-calc-{tag}",
+          "from": {"@id": total},
+          "to": {"@id": row},
+          "associationType": "calculation",
+          "role": f"{_PKG}calc/{name}",
+          "weight": weight,
+          "order": node.get("order"),
+          "@type": "rs:Association",
+          "arcrole": _SUMMATION,
+        }
+      )
+  return out
+
+
 def _anchor(role: str, row: str, name: str) -> dict[str, Any]:
   return {
     "@id": f"_:filer-anchor-{role.removeprefix(_PKG).lower()}-{local(name)}",
@@ -1044,6 +1127,7 @@ def main() -> None:
   for shape, name, code in SECTORS:
     sector(package, name, code, by_shape[shape])
   package.nodes = open_on_profit_loss(package.nodes)
+  package.nodes = chain_totals(package.nodes)
   styles = json.loads(
     (PACKAGES / "rs-gaap-reporting-styles/v1/taxonomy.jsonld").read_text()
   )
