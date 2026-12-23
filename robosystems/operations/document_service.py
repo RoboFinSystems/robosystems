@@ -1165,7 +1165,8 @@ def index_stored_file(
     session.close()
 
 
-def _fail_file_index(graph_id: str, document_id: str) -> None:
+def fail_file_index(graph_id: str, document_id: str) -> None:
+  """Mark a file still waiting to be read as failed; any other state stands."""
   from robosystems.database import SessionFactory
 
   session = SessionFactory()
@@ -1190,7 +1191,7 @@ async def queue_file_index(graph_id: str, document_id: str, user_id: str) -> Non
     await enqueue_task(FILE_INDEX_TASK, graph_id, user_id, {"document_id": document_id})
   except Exception:
     logger.exception(f"Could not queue document {document_id} to be read for search")
-    await asyncio.to_thread(_fail_file_index, graph_id, document_id)
+    await asyncio.to_thread(fail_file_index, graph_id, document_id)
 
 
 @dataclass(frozen=True)

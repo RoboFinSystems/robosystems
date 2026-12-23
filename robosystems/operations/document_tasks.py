@@ -9,10 +9,15 @@ a process whose read slots are not the API's, so indexing a file never makes
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from robosystems.logger import get_logger
-from robosystems.operations.document_service import FILE_INDEX_TASK, index_stored_file
+from robosystems.operations.document_service import (
+  FILE_INDEX_TASK,
+  fail_file_index,
+  index_stored_file,
+)
 from robosystems.worker.tasks import register_task
 from robosystems.worker.tasks.base import BaseTask
 
@@ -30,9 +35,16 @@ class DocumentFileIndexTask(BaseTask):
     await self.report_progress("Reading the file for search...", percent=10)
     # A file that cannot be read is an outcome, not a task failure: its state
     # says so on the document, and the operation completes.
-    outcome = await self.run_blocking(
-      index_stored_file, graph_id, document_id, float(self.budget_seconds)
-    )
+    try:
+      outcome = await self.run_blocking(
+        index_stored_file, graph_id, document_id, float(self.budget_seconds)
+      )
+    except BaseException:
+      # Out of budget, cancelled or broken: a file left `indexing` would hold
+      # its place in the document limit with nothing reading it. A read that
+      # still lands afterwards writes its pages over this.
+      await asyncio.shield(asyncio.to_thread(fail_file_index, graph_id, document_id))
+      raise
     logger.info(
       f"Document {document_id} read for search on {graph_id}: {outcome.status}, "
       f"{outcome.pages_indexed} of {outcome.page_count} pages indexed"

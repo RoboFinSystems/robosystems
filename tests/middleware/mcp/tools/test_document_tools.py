@@ -693,6 +693,36 @@ class TestDocumentFileTools:
     assert not any(key.startswith("_") for key in result)
 
   @pytest.mark.asyncio
+  async def test_search_is_not_turned_on_for_a_graph_whose_plan_cannot_be_read(
+    self, mock_graph_client
+  ):
+    mock_service = MagicMock()
+
+    p1, p2, p3, p4 = self._patches(mock_service)
+    with (
+      p1,
+      p2,
+      p3,
+      p4,
+      patch(f"{DOC_MODULE}._resolve_acting_user", return_value="usr_1"),
+      patch(f"{DOC_MODULE}._resolve_tier", return_value=None),
+    ):
+      completed = await CompleteDocumentUploadTool(mock_graph_client).execute(
+        {
+          "upload_id": "upl_01M4HXRVFZ66AF7CYHHF85AFRR",
+          "title": "Report",
+          "search": True,
+        }
+      )
+      updated = await UpdateDocumentTool(mock_graph_client).execute(
+        {"document_id": "doc_1", "search": True}
+      )
+
+    assert completed["error"] == updated["error"] == "plan_unavailable"
+    mock_service.complete_file_upload.assert_not_called()
+    mock_service.update_document.assert_not_called()
+
+  @pytest.mark.asyncio
   async def test_update_document_refuses_a_search_that_is_not_true_or_false(
     self, mock_graph_client
   ):

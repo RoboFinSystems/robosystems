@@ -118,6 +118,17 @@ def _file_summary(doc) -> dict | None:
   return info.model_dump(exclude_none=True) if info is not None else None
 
 
+# Search counts a file toward the plan's document limit, so it is not turned
+# on for a graph whose plan cannot be read.
+_NO_TIER = {
+  "error": "plan_unavailable",
+  "message": (
+    "The graph's plan could not be read, so the file's search was not turned "
+    "on. Try again, or store the file without search."
+  ),
+  "retryable": True,
+}
+
 # Set by a tool's blocking half on its result when a file's pages are to be
 # read for search; the async half queues the task and removes it.
 _QUEUE_INDEX = "_queue_file_index"
@@ -388,6 +399,8 @@ limit**; `false` takes its pages out of the search and it stops counting.""",
       if search is not None:
         kwargs["search"] = search
         kwargs["tier"] = _resolve_tier(graph_id)
+        if search and kwargs["tier"] is None:
+          return _NO_TIER
 
       if not kwargs:
         return {"error": "invalid_input", "message": "No fields to update"}
@@ -941,11 +954,11 @@ same document.
         tags=arguments.get("tags"),
         search=arguments.get("search") or False,
       )
+      tier = _resolve_tier(graph_id) if request.search else None
+      if request.search and tier is None:
+        return _NO_TIER
       doc = DocumentService(session).complete_file_upload(
-        graph_id,
-        owner_id,
-        request,
-        _resolve_tier(graph_id) if request.search else None,
+        graph_id, owner_id, request, tier
       )
       result = {
         "success": True,

@@ -162,3 +162,17 @@ async def test_a_file_that_cannot_be_queued_is_marked_failed():
   assert doc.file_status == FILE_INDEX_FAILED
   session.commit.assert_called_once()
   session.close.assert_called_once()
+
+
+@pytest.mark.parametrize("error", [RuntimeError("database down"), TimeoutError()])
+async def test_a_task_that_breaks_does_not_leave_the_file_waiting(error):
+  task = _task({"document_id": "doc_1"})
+
+  with (
+    patch("robosystems.operations.document_tasks.index_stored_file", side_effect=error),
+    patch("robosystems.operations.document_tasks.fail_file_index") as fail,
+    pytest.raises(type(error)),
+  ):
+    await task.execute()
+
+  fail.assert_called_once_with(_GRAPH, "doc_1")
