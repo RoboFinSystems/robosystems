@@ -246,6 +246,9 @@ def draft(
         )
       terms[decision.target_line].append((element, sign))
     for line, placed_on in by_member:
+      if line.calc_parent and fed.get(line.calc_parent) == placed_on:
+        # An earlier part stated by member already took this total whole.
+        continue
       whole = _whole(line, placed_on, rows, on_face, fed)
       if whole is None:
         leave(line, "stated by member only; a mapping takes a line the report states")

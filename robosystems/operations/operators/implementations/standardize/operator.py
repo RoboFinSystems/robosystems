@@ -267,6 +267,7 @@ class StandardizeOperator(Operator):
     stated: dict[str, dict[str, str]] = {}
     split: dict[str, dict[str, tuple[Pick | None, ...]]] = {}
     asked = 0
+    unanswered = 0
     stopped: str | None = None
     statements = [
       s
@@ -288,11 +289,12 @@ class StandardizeOperator(Operator):
         ):
           stopped = "credit ceiling reached"
           break
-        runs.append(
-          await self._ask(
-            ctx, request, loaded.company, statement, rows, framework, rules
-          )
+        picks = await self._ask(
+          ctx, request, loaded.company, statement, rows, framework, rules
         )
+        if not picks:
+          unanswered += 1
+        runs.append(picks)
         asked += 1
         await ctx.progress.report(
           f"Asked {asked} of {total_calls} ({statement})",
@@ -330,6 +332,9 @@ class StandardizeOperator(Operator):
       "period_end": loaded.period_end.isoformat(),
       "runs": request.runs,
       "model_calls": asked,
+      # Calls that came back with no readable answer: a statement left
+      # unsettled by these was not a disagreement.
+      "unanswered_calls": unanswered,
       "face_lines": len(lines),
       "placed": sum(len(rule.terms) for rule in drafted.rules),
       "ties": len(drafted.ties),
@@ -375,30 +380,49 @@ class StandardizeOperator(Operator):
       standardize["period_start"] = period_start.isoformat()
     if request.face_sections:
       standardize["face_sections"] = list(request.face_sections)
-    await ctx.progress.report("Checking the mapping", percent=90)
-    checked = _unwrap(
-      await ctx.tools.call_tool(
-        "standardize-report", {**standardize, "dry_run": True}, return_raw=True
-      )
-    )
-    failing = _failing(checked)
-    metadata["checks"] = len(checked.get("checks", []))
-    metadata["checks_held"] = checked.get("checks_held", 0)
-    metadata["failing"] = failing
-    metadata["left"] = [
-      {k: v.get(k) for k in ("element", "name", "value", "is_total")}
-      for v in checked.get("left", [])
-    ]
+    # The draft is stored by now. Whatever stops the rest, the caller is told
+    # where the draft is, so a run is never reported failed with a mapping it
+    # does not name.
     stored: dict[str, Any] | None = None
-    if not failing:
-      await ctx.progress.report("Storing the standardized report", percent=95)
-      stored = _unwrap(
-        await ctx.tools.call_tool("standardize-report", standardize, return_raw=True)
+    try:
+      await ctx.progress.report("Checking the mapping", percent=90)
+      checked = _unwrap(
+        await ctx.tools.call_tool(
+          "standardize-report", {**standardize, "dry_run": True}, return_raw=True
+        )
       )
-      ctx.writes.append(
-        {"tool": "standardize-report", "report_id": stored.get("report_id")}
+      failing = _failing(checked)
+      metadata["checks"] = len(checked.get("checks", []))
+      metadata["checks_held"] = checked.get("checks_held", 0)
+      metadata["failing"] = failing
+      metadata["left"] = [
+        {k: v.get(k) for k in ("element", "name", "value", "is_total")}
+        for v in checked.get("left", [])
+      ]
+      if not failing:
+        await ctx.progress.report("Storing the standardized report", percent=95)
+        stored = _unwrap(
+          await ctx.tools.call_tool("standardize-report", standardize, return_raw=True)
+        )
+        ctx.writes.append(
+          {"tool": "standardize-report", "report_id": stored.get("report_id")}
+        )
+        metadata["standardized_report_id"] = stored.get("report_id")
+    except Exception as exc:
+      logger.warning(
+        "Standardization of %s stopped after the draft was stored: %s",
+        ctx.graph_id,
+        exc,
       )
-      metadata["standardized_report_id"] = stored.get("report_id")
+      metadata["error"] = str(exc)[:1500]
+      return OperatorResult(
+        content=(
+          f"{loaded.company}: draft mapping stored as {mapping.get('mapping_id')}; "
+          f"it could not be checked or standardized: {str(exc)[:500]}"
+        ),
+        metadata=metadata,
+        tools_called=[w["tool"] for w in ctx.writes],
+      )
     await self._reflect(ctx, loaded.company, framework, drafted, failing)
     return OperatorResult(
       content=_summary(loaded.company, drafted, checked, stored),
@@ -440,6 +464,7 @@ class StandardizeOperator(Operator):
       ],
       system=SYSTEM,
       max_tokens=16000,
+      # Agreement means something only between independent answers.
       temperature=1.0,
       model=request.model,
       operator_type=OPERATOR_TYPE,

@@ -292,6 +292,7 @@ class TestRun:
     ai, tools = FakeAI([{"lines": RIGHT}, None, {"lines": RIGHT}]), FakeTools()
     result = await StandardizeOperator().run(context(ai, tools))
     assert len(result.metadata["unsettled"]) == 2
+    assert result.metadata["unanswered_calls"] == 1
     assert result.metadata["placed"] == 0
 
   async def test_a_failed_check_stores_the_draft_and_no_report(self, stage):
@@ -303,6 +304,21 @@ class TestRun:
       "remember",
     ]
     assert result.metadata["failing"] == ["tie-back: x vs y"]
+    assert "standardized_report_id" not in result.metadata
+
+  async def test_a_tool_that_raises_after_the_draft_still_names_the_draft(self, stage):
+    class Raising(FakeTools):
+      async def call_tool(self, name, arguments, return_raw=False):
+        if name == "standardize-report":
+          self.calls.append((name, arguments))
+          raise RuntimeError("the worker lost its connection")
+        return await super().call_tool(name, arguments, return_raw)
+
+    ai, tools = FakeAI([{"lines": RIGHT}] * 3), Raising()
+    result = await StandardizeOperator().run(context(ai, tools))
+    assert result.metadata["mapping_id"] == "map_1"
+    assert "lost its connection" in result.metadata["error"]
+    assert "map_1" in result.content
     assert "standardized_report_id" not in result.metadata
 
   async def test_store_off_writes_nothing_and_returns_the_mapping(self, stage):

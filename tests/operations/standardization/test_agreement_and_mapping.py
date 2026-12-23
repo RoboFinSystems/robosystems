@@ -302,6 +302,30 @@ class TestMemberOnlyLine:
     assert out.unsettled == []
     assert "taken whole" in (out.rules[0].note or "")
 
+  def test_two_parts_by_member_under_one_total_take_it_once(self):
+    rows = [
+      line("ClassA", "Equity", statement="balance", derived_from=("Class=A",)),
+      line("ClassB", "Equity", statement="balance", derived_from=("Class=B",)),
+      line("Retained", "Equity", statement="balance"),
+      line("Equity", subtotal=True, statement="balance"),
+    ]
+    picks = {
+      "ClassA": Pick("line", "ToParent"),
+      "ClassB": Pick("line", "ToParent"),
+      "Retained": Pick("line", "ToParent"),
+      "Equity": Pick("none"),
+    }
+    agreed = agree(rows, [picks])
+    out = draft(
+      rows,
+      {"balance": resolve(rows, agreed.answers, additive=True)},
+      {"ToParent": "balance"},
+      {},
+      ADDITIVE,
+    )
+    assert out.rules[0].terms == (("Equity", 1.0),)
+    assert out.unsettled == []
+
   def test_it_is_left_where_its_siblings_went_elsewhere(self):
     rows = [
       line("Common", "Equity", statement="balance", derived_from=("Class=A",)),
