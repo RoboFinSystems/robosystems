@@ -323,6 +323,7 @@ class StandardizeOperator(Operator):
       framework.target.additive,
       stated,
       split,
+      framework.outflows,
     )
     metadata: dict[str, Any] = {
       "report_id": request.report_id,

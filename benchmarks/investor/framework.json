@@ -393,6 +393,7 @@
   },
   {
    "id": "CapitalExpenditure",
+   "balance": "credit",
    "label": "Capital expenditure on property, plant and equipment",
    "statement": "cashflow",
    "kind": "line",
@@ -407,6 +408,7 @@
   },
   {
    "id": "InterestPaid",
+   "balance": "credit",
    "label": "Interest paid",
    "statement": "cashflow",
    "kind": "line",
@@ -414,6 +416,7 @@
   },
   {
    "id": "DividendsPaid",
+   "balance": "credit",
    "label": "Dividends paid to shareholders of the parent",
    "statement": "cashflow",
    "kind": "line",
@@ -421,6 +424,7 @@
   },
   {
    "id": "ShareRepurchases",
+   "balance": "credit",
    "label": "Share repurchases",
    "statement": "cashflow",
    "kind": "line",

@@ -150,21 +150,64 @@ class TestDraft:
     assert revenue.terms == (("Sales", 1.0),)
     assert "Unsettled" in (revenue.note or "")
 
-  def test_off_an_additive_statement_a_line_enters_as_stated(self):
+  @pytest.mark.parametrize(
+    ("value", "weight", "wanted"),
+    [
+      # A filing: the payment stated positive, subtracted in the tree.
+      (500.0, -1.0, 1.0),
+      # A page: the payment printed negative, every line adding.
+      (-500.0, 1.0, -1.0),
+    ],
+  )
+  def test_an_outflow_line_comes_out_positive_however_the_report_states_it(
+    self, value, weight, wanted
+  ):
     rows = [
-      line("Capex", "Investing", -1.0, statement="cashflow"),
+      line("Capex", "Investing", weight, statement="cashflow", value=value),
+      line("Receipts", "Investing", statement="cashflow"),
       line("Investing", subtotal=True, statement="cashflow"),
     ]
-    picks = {"Capex": Pick("line", "CapitalSpend"), "Investing": Pick("none")}
+    picks = {
+      "Capex": Pick("line", "CapitalSpend"),
+      "Receipts": Pick("line", "OtherFlows"),
+      "Investing": Pick("none"),
+    }
     agreed = agree(rows, [picks])
     out = draft(
       rows,
       {"cashflow": resolve(rows, agreed.answers, additive=False)},
-      {"CapitalSpend": "cashflow"},
+      {"CapitalSpend": "cashflow", "OtherFlows": "cashflow"},
       {},
       ADDITIVE,
+      outflows=frozenset({"CapitalSpend"}),
     )
-    assert out.rules[0].terms == (("Capex", 1.0),)
+    terms = {rule.target: rule.terms for rule in out.rules}
+    assert terms["CapitalSpend"] == (("Capex", wanted),)
+    assert value * wanted == 500.0
+    # A line of the same statement on a line that is no outflow keeps its sign.
+    assert terms["OtherFlows"] == (("Receipts", 1.0),)
+
+  def test_a_line_in_no_total_enters_as_stated(self):
+    rows = [
+      line("InterestPaid", statement="cashflow"),
+      line("Minority", statement="income"),
+    ]
+    out = draft(
+      rows,
+      {
+        "cashflow": {"InterestPaid": _decision("InterestPaid", "Interest")},
+        "income": {"Minority": _decision("Minority", "Costs")},
+      },
+      {"Interest": "cashflow", "Costs": "income"},
+      TOTALS,
+      ADDITIVE,
+      outflows=frozenset({"Interest"}),
+    )
+    terms = {rule.target: rule.terms for rule in out.rules}
+    assert terms["Interest"] == (("InterestPaid", 1.0),)
+    # "Costs" is subtracted in the framework, but nothing in the report says
+    # how the line adds, so it is not turned round.
+    assert terms["Costs"] == (("Minority", 1.0),)
 
   def test_one_element_feeds_one_line_across_statements(self):
     rows = [
