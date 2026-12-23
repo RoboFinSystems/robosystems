@@ -195,6 +195,25 @@ just bench-investor run --dry-run --planted  # the planted trial's plumbing, no 
 just bench-investor run --model claude-haiku-5-5 --rung S2 --planted
 ```
 
+### The operator
+
+The same keyed companies through the standardization operator
+(`robosystems/operations/operators/implementations/standardize/`), which runs
+on the stack's worker with the model the stack's operators are configured for:
+
+```bash
+uv run python -m benchmarks.investor.operator            # the four keyed companies
+uv run python -m benchmarks.investor.operator MDLZ --model claude-opus-5-5
+uv run python -m benchmarks.investor.operator KHC --skill --runs 3
+```
+
+Each company gets a new fund graph, the stand-in framework and its holon, then
+one operator run queued through the API and scored by `score.py`, the same
+code that scores a rung. Records are written under `runs/operator/`. The
+operator reads the face of the statements only, so a framework line the key
+fills from a note (interest paid, for a filer that states it nowhere on the
+face) comes out as not placed.
+
 ### Other models
 
 An open-weight model runs through any OpenAI-compatible endpoint, as in the
