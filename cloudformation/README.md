@@ -397,7 +397,7 @@ The graph database system uses a modular architecture with separate templates fo
 **Key Resources**:
 - `AWS::StepFunctions::StateMachine` - `robosystems-secrets-rotation-{env}`: preflight, the three keys in parallel, PostgreSQL, the restart (ECS services and graph writers), the report
 - `AWS::Lambda::Function` - `{StackName}-rotation`, one short step per call (`bin/lambda/secrets_rotation.py`)
-- `AWS::Events::Rule` × 2 - the monthly run (staging on the 1st, prod on the 2nd, 06:07 UTC) and a check on the 3rd that every secret rotated that month
+- `AWS::Events::Rule` × 2 - the monthly run (staging on the 1st, prod on the 2nd, 09:07 UTC) and a check on the 3rd that every secret rotated that month
 - 2 CloudWatch alarms - any run that failed, timed out or was aborted, and errors in the worker
 
 **Operation**: a scheduled run rotates only while `/robosystems/{env}/features/SECRETS_ROTATION_ENABLED` is `true`. A run waits up to two hours for in-flight Dagster runs to finish and alerts instead of rotating if they do not. Start a run by hand with `just admin <env> maintenance rotate-secrets`, or directly with `aws stepfunctions start-execution --state-machine-arn <RotationStateMachineArn> --input '{"trigger": "manual"}'` (input fields: `secrets`, `skip_refresh`, `ignore_busy`); `aws stepfunctions list-executions` shows recent runs, and every run emails a report.
