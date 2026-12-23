@@ -252,6 +252,16 @@ class TestRun:
     assert cls.spec.read_only is False
     assert cls().can_handle("standardize this report") == 0.0
 
+  def test_it_runs_on_the_quality_profile_unless_a_model_is_named(self):
+    from robosystems.config.operators import ModelProfile, OperatorConfig
+
+    assert (
+      OperatorConfig.OPERATOR_MODEL_OVERRIDES["standardize"] is ModelProfile.QUALITY
+    )
+    assert OperatorConfig.resolve_model(
+      None, "standardize"
+    ) == OperatorConfig.resolve_model(ModelProfile.QUALITY)
+
   async def test_agreed_runs_store_a_draft_and_the_standardized_report(self, stage):
     ai, tools = FakeAI([{"lines": RIGHT}] * 3), FakeTools()
     result = await StandardizeOperator().run(context(ai, tools))
