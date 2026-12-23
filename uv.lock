@@ -3999,7 +3999,7 @@ dependencies = [
     { name = "uvicorn" },
     { name = "uvloop", marker = "sys_platform != 'win32'" },
     { name = "webauthn" },
-    { name = "xbrlkit", extra = ["xlsx"] },
+    { name = "xbrlkit", extra = ["pdf", "xlsx"] },
     { name = "zstandard" },
 ]
 
@@ -4017,7 +4017,6 @@ dev = [
     { name = "rich" },
     { name = "robosystems-client" },
     { name = "ruff" },
-    { name = "xbrlkit", extra = ["pdf"] },
 ]
 
 [package.dev-dependencies]
@@ -4108,8 +4107,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.48.0,<1.0" },
     { name = "uvloop", marker = "sys_platform != 'win32'", specifier = ">=0.21.0,<1.0" },
     { name = "webauthn", specifier = ">=2.7.0,<3.0" },
-    { name = "xbrlkit", extras = ["pdf"], marker = "extra == 'dev'", specifier = ">=0.32.0,<0.33.0" },
-    { name = "xbrlkit", extras = ["xlsx"], specifier = ">=0.32.0,<0.33.0" },
+    { name = "xbrlkit", extras = ["xlsx", "pdf"], specifier = ">=0.32.0,<0.33.0" },
     { name = "zstandard", specifier = ">=0.23,<1" },
 ]
 provides-extras = ["dev"]

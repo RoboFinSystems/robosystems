@@ -1,0 +1,592 @@
+"""ReportReaderOperator: a stored PDF's primary statements into a received report.
+
+The model types the statements as printed and nothing else. Code finds every
+value on its page and draws its box, checks that every printed total foots and
+that the scale agrees with what the pages say, and sends back what is wrong
+for the model to correct. Only a reading with nothing left to correct is
+loaded, through `ingest-report`. What a line means is not decided here: that
+is the standardization operator's, which a run can queue to follow.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
+
+from robosystems.operations.operators.ai_client import AIMessage, AIResponse
+from robosystems.operations.operators.base import (
+  ExecutionProfile,
+  GraphScope,
+  Operator,
+  OperatorCapability,
+  OperatorMode,
+  OperatorResult,
+  OperatorSpec,
+)
+from robosystems.operations.operators.implementations.report_reader.pages import (
+  openings,
+  page_texts,
+  pages_pdf,
+  stated_scales,
+)
+from robosystems.operations.operators.operator_context import OperatorContext
+from robosystems.operations.operators.operator_registry import register_operator
+from robosystems.operations.roboinvestor.reading import (
+  Built,
+  Reading,
+  build_report,
+  report_id,
+)
+
+logger = logging.getLogger(__name__)
+
+OPERATOR_TYPE = "report-reader"
+PAGES_TOOL = "statement_pages"
+READING_TOOL = "reading"
+DEFAULT_REPAIRS = 2
+MAX_REPAIRS = 4
+# The three statements seldom run past six pages; more than this is a sign the
+# notes were taken for statements.
+MAX_STATEMENT_PAGES = 12
+MAX_DOCUMENT_PAGES = 600
+_PROBLEMS_SENT = 60
+# The answer is one call's whole output, and the route does not stream.
+_READ_MAX_TOKENS = 21000
+
+PAGES_SYSTEM = "You find the primary financial statements in a company's report."
+
+READ_SYSTEM = """\
+You read a company's primary financial statements out of a PDF, exactly as \
+printed. You make no judgement about what a line means: every line keeps the \
+document's own wording, and nothing is renamed, merged, netted or reclassified.
+
+What to capture, for the consolidated income statement, balance sheet and cash \
+flow statement:
+- Every printed line that has a number, top to bottom, subtotals and totals \
+included, with its value in every column.
+- Values as printed, in the unit the page states. A figure in parentheses is \
+negative. Do not multiply by the scale; state the scale once.
+- A column of note references is not a column of values.
+- For each line, the printed total it adds into (`parent`). The lines under a \
+total, each at its weight, must sum to the total in every column: check the \
+arithmetic before you answer.
+- Where a statement opens with a line from another statement (profit at the \
+top of the cash flow statement), list it under `borrowed` and do not repeat \
+its values.
+- Balances printed on the cash flow statement (cash at the beginning and end \
+of the year) are `instant` lines with the date of each column in `ends`.
+- Per-share lines are `per_share`. Leave out share counts.
+- A breakdown printed beside a total (profit attributable to shareholders and \
+to non-controlling interests) goes in `sums`, and those lines have no parent.
+
+Every value you give is then searched for on its page by a program. A value \
+that is not on the page as you typed it, or a total that does not foot, comes \
+back to you to correct.
+
+Answer by calling `reading` once, with the whole reading. Write no prose."""
+
+
+class ReportReaderError(ValueError):
+  """The run cannot start or cannot go on; the message is for the caller."""
+
+
+@dataclass(frozen=True)
+class _Request:
+  document_id: str
+  entity_id: str | None
+  pages: tuple[int, ...]
+  repairs: int
+  model: str | None
+  max_credits: float | None
+  store: bool
+  standardize: dict[str, Any] | None
+
+
+def _request(extra: dict[str, Any]) -> _Request:
+  document_id = extra.get("document_id")
+  if not isinstance(document_id, str) or not document_id:
+    raise ReportReaderError(
+      "context needs `document_id`: a PDF stored in this graph "
+      "(`create-document-upload`, then `complete-document-upload`)."
+    )
+  pages = extra.get("pages") or []
+  if not isinstance(pages, list) or not all(
+    isinstance(p, int) and not isinstance(p, bool) and p >= 1 for p in pages
+  ):
+    raise ReportReaderError("`pages` is a list of page numbers, from 1.")
+  repairs = extra.get("repairs", DEFAULT_REPAIRS)
+  if (
+    not isinstance(repairs, int)
+    or isinstance(repairs, bool)
+    or not (0 <= repairs <= MAX_REPAIRS)
+  ):
+    raise ReportReaderError(f"`repairs` is a whole number from 0 to {MAX_REPAIRS}.")
+  then = extra.get("standardize")
+  if then is not None and not (
+    isinstance(then, dict) and isinstance(then.get("target_taxonomy_id"), str)
+  ):
+    raise ReportReaderError(
+      "`standardize` is the standardization operator's context without "
+      "`report_id`: at least `target_taxonomy_id`."
+    )
+  ceiling = extra.get("max_credits")
+  return _Request(
+    document_id=document_id,
+    entity_id=extra.get("entity_id")
+    if isinstance(extra.get("entity_id"), str)
+    else None,
+    pages=tuple(sorted(set(pages))),
+    repairs=repairs,
+    model=extra.get("model") if isinstance(extra.get("model"), str) else None,
+    max_credits=float(ceiling) if isinstance(ceiling, (int, float)) else None,
+    store=extra.get("store", True) is not False,
+    standardize=dict(then) if then else None,
+  )
+
+
+def _fetch(graph_id: str, document_id: str, into: Path) -> str:
+  """The stored PDF written to ``into``; returns its file name."""
+  from robosystems.database import SessionFactory
+  from robosystems.operations.document_service import (
+    DocumentFileError,
+    DocumentService,
+  )
+
+  session = SessionFactory()
+  try:
+    with into.open("wb+") as handle:
+      doc = DocumentService(session).download_pdf(graph_id, document_id, handle)
+    return str(doc.file_name or document_id)
+  except KeyError as exc:
+    raise ReportReaderError(f"Document '{document_id}' is not in this graph.") from exc
+  except DocumentFileError as exc:
+    raise ReportReaderError(str(exc)) from exc
+  finally:
+    session.close()
+
+
+def _issuer(graph_id: str, company: str) -> str | None:
+  """An entity already in the graph under the company's name, if there is one."""
+  from sqlalchemy import select
+
+  from robosystems.db.extensions import extensions_session
+  from robosystems.models.extensions.entity import Entity
+
+  with extensions_session(graph_id) as session:
+    found = session.execute(
+      select(Entity.id).where(Entity.name == company).limit(1)
+    ).scalar_one_or_none()
+  return str(found) if found else None
+
+
+def _unwrap(answer: Any) -> dict[str, Any]:
+  if not isinstance(answer, dict):
+    raise ReportReaderError(f"unexpected tool answer: {str(answer)[:300]}")
+  if answer.get("error"):
+    detail = answer.get("message") or answer.get("detail") or answer["error"]
+    raise ReportReaderError(str(detail)[:1500])
+  result = answer.get("result", answer)
+  return result if isinstance(result, dict) else answer
+
+
+def _tool(name: str, description: str, schema: dict[str, Any]) -> dict[str, Any]:
+  return {"name": name, "description": description, "inputSchema": schema}
+
+
+def _answer(response: AIResponse, tool: str) -> tuple[str, dict[str, Any]] | None:
+  for call in response.tool_calls:
+    if call.name == tool:
+      return call.id, call.input
+  return None
+
+
+def scale_problems(reading: Reading, texts: list[str], pages: list[int]) -> list[str]:
+  """What is wrong with the reading's scale, checked against the words the
+  statement pages use. A page in millions read as units passes every footing
+  check, so this is checked apart from them."""
+  if reading.scale not in (1.0, 1e3, 1e6, 1e9):
+    return [
+      f"scale is {reading.scale:g}: it is what one printed unit is worth, one of "
+      "1, 1000, 1000000 or 1000000000"
+    ]
+  named = stated_scales(texts, pages)
+  if named and reading.scale not in named:
+    words = ", ".join(f"{scale:,.0f}" for scale in sorted(named))
+    return [
+      f"scale is {reading.scale:,.0f} and the statement pages name {words}: "
+      "state the scale the statements are printed in"
+    ]
+  return []
+
+
+@register_operator(OPERATOR_TYPE)
+class ReportReaderOperator(Operator):
+  spec = OperatorSpec(
+    name="Report Reader Operator",
+    description=(
+      "Reads the primary statements of a PDF stored in the graph into a "
+      "received report: every value boxed on its page, every total checked"
+    ),
+    capabilities=[OperatorCapability.FINANCIAL_ANALYSIS],
+    version="0.1.0",
+    requires_credits=True,
+    supported_modes=[OperatorMode.EXTENDED],
+    graph_scope=GraphScope(schema_extension="roboinvestor"),
+    execution_profile={
+      OperatorMode.EXTENDED: ExecutionProfile(
+        min_time=60, max_time=1500, avg_time=300, tool_calls=3
+      ),
+    },
+  )
+
+  def can_handle(self, query: str, context: dict[str, Any] | None = None) -> float:
+    # Chosen by name only: it writes, and it needs a stored document.
+    return 0.0
+
+  async def run(self, ctx: OperatorContext) -> OperatorResult:
+    try:
+      request = _request(ctx.extra)
+      with tempfile.TemporaryDirectory() as folder:
+        return await self._run(ctx, request, Path(folder) / "document.pdf")
+    except ReportReaderError as exc:
+      return OperatorResult(
+        content=f"Reading stopped: {exc}", metadata={"error": str(exc)}
+      )
+
+  async def _run(
+    self, ctx: OperatorContext, request: _Request, pdf: Path
+  ) -> OperatorResult:
+    await ctx.progress.report("Fetching the document", percent=2)
+    file_name = await asyncio.to_thread(_fetch, ctx.graph_id, request.document_id, pdf)
+    try:
+      texts = await asyncio.to_thread(page_texts, pdf)
+    except Exception as exc:
+      raise ReportReaderError(f"The file could not be read as a PDF: {exc}") from exc
+    if not any(text.strip() for text in texts):
+      raise ReportReaderError(
+        "The PDF has no text layer (a scan). There is nothing to find a value "
+        "on, so it cannot be read."
+      )
+    if len(texts) > MAX_DOCUMENT_PAGES:
+      raise ReportReaderError(
+        f"The PDF has {len(texts)} pages; give `pages` for one this long."
+      )
+    metadata: dict[str, Any] = {
+      "document_id": request.document_id,
+      "file_name": file_name,
+      "document_pages": len(texts),
+    }
+
+    pages = [p for p in request.pages if p <= len(texts)]
+    if not pages:
+      await self._stop_if_asked(ctx, request)
+      await ctx.progress.report("Finding the statements", percent=8)
+      pages = await self._find_pages(ctx, request, texts)
+    metadata["pages"] = pages
+
+    reading, built, problems, attempts = await self._read(
+      ctx, request, pdf, file_name, texts, pages
+    )
+    metadata["attempts"] = attempts
+    if reading is None or built is None or problems:
+      metadata["problems"] = problems[:_PROBLEMS_SENT]
+      return OperatorResult(
+        content=(
+          f"{file_name}: the statements on pages {pages} could not be read "
+          f"cleanly in {attempts} attempt(s); {len(problems)} problem(s) left, "
+          "and nothing was loaded."
+        ),
+        metadata=metadata,
+      )
+    values = sum(
+      1
+      for statement in reading.statements
+      for page in statement.pages
+      for line in page.lines
+      for value in line.values
+      if value is not None
+    )
+    metadata |= {
+      "company": reading.company,
+      "currency": reading.currency,
+      "scale": reading.scale,
+      "periods": [p.end.isoformat() for p in reading.periods],
+      "values": values,
+      "facts": built.facts,
+      "boxed": built.boxed,
+      "totals_checked": built.calculations_checked,
+      "totals_off_by_rounding": built.rounded,
+      "scale_named_on_pages": sorted(stated_scales(texts, pages)),
+    }
+    if not request.store:
+      metadata["reading"] = reading.model_dump(mode="json")
+      return OperatorResult(
+        content=(
+          f"{reading.company}: {values} values read from pages {pages}, "
+          f"{built.boxed} boxed. Nothing loaded (store was off)."
+        ),
+        metadata=metadata,
+      )
+
+    await ctx.progress.report("Loading the report", percent=90)
+    entity_id = request.entity_id or await asyncio.to_thread(
+      _issuer, ctx.graph_id, reading.company
+    )
+    if entity_id is None:
+      issuer: dict[str, Any] = {"name": reading.company}
+      if reading.lei:
+        issuer["lei"] = reading.lei
+      created = _unwrap(
+        await ctx.tools.call_tool("create-issuer", issuer, return_raw=True)
+      )
+      entity_id = str(created["id"])
+      ctx.writes.append({"tool": "create-issuer", "entity_id": entity_id})
+    received = _unwrap(
+      await ctx.tools.call_tool(
+        "ingest-report",
+        {
+          "entity_id": entity_id,
+          "holon": built.holon,
+          "require_source": True,
+          # A total the document itself rounds away from its lines is kept on
+          # the report as a difference; the report still loads, unchanged.
+          "record_footing_differences": True,
+        },
+        return_raw=True,
+      )
+    )
+    ctx.writes.append({"tool": "ingest-report", "report_id": received.get("report_id")})
+    metadata |= {"entity_id": entity_id, "report_id": received.get("report_id")}
+    content = (
+      f"{reading.company}: {values} values read from pages {pages}, "
+      f"{built.boxed} boxed on their page, {built.calculations_checked} totals "
+      f"checked. Loaded as report {received.get('report_id')}."
+    )
+
+    if request.standardize and received.get("report_id"):
+      queued = await self._queue_standardize(ctx, request, str(received["report_id"]))
+      metadata["standardize_operation_id"] = queued
+      content += (
+        f" Standardization queued as operation {queued}."
+        if queued
+        else " Standardization could not be queued."
+      )
+    return OperatorResult(
+      content=content,
+      metadata=metadata,
+      tools_called=[w["tool"] for w in ctx.writes],
+    )
+
+  async def _stop_if_asked(self, ctx: OperatorContext, request: _Request) -> None:
+    if await ctx.progress.is_cancelled():
+      raise ReportReaderError("cancelled; nothing was loaded")
+    if (
+      request.max_credits is not None
+      and getattr(ctx.ai, "total_credits", 0.0) >= request.max_credits
+    ):
+      raise ReportReaderError("credit ceiling reached; nothing was loaded")
+
+  async def _find_pages(
+    self, ctx: OperatorContext, request: _Request, texts: list[str]
+  ) -> list[int]:
+    response = await ctx.ai.create_message(
+      messages=[
+        AIMessage(
+          role="user",
+          content=(
+            "Below is the opening text of every page of a PDF. Name the pages "
+            "that print the consolidated income statement, the consolidated "
+            "balance sheet and the consolidated cash flow statement "
+            "themselves, by calling `statement_pages`. Not the notes, not a "
+            "summary or highlights table, not the statement of comprehensive "
+            "income or of changes in equity, not the parent company's own "
+            "statements.\n\n" + openings(texts)
+          ),
+        )
+      ],
+      system=PAGES_SYSTEM,
+      max_tokens=1000,
+      temperature=0.0,
+      model=request.model,
+      operator_type=OPERATOR_TYPE,
+      operation_description="Report reader: find the statement pages",
+      tools=[
+        _tool(
+          PAGES_TOOL,
+          "Name the pages that print the three primary statements.",
+          {
+            "type": "object",
+            "properties": {
+              "pages": {
+                "type": "array",
+                "items": {"type": "integer", "minimum": 1, "maximum": len(texts)},
+                "description": "Page numbers, from 1, in order.",
+              }
+            },
+            "required": ["pages"],
+          },
+        )
+      ],
+    )
+    answer = _answer(response, PAGES_TOOL)
+    found = answer[1].get("pages") if answer else None
+    pages = sorted(
+      {p for p in found or [] if isinstance(p, int) and 1 <= p <= len(texts)}
+    )
+    if not pages:
+      raise ReportReaderError("No statement pages were found; give them as `pages`.")
+    if len(pages) > MAX_STATEMENT_PAGES:
+      raise ReportReaderError(
+        f"{len(pages)} pages were named as statement pages ({pages}), more than "
+        f"{MAX_STATEMENT_PAGES}; give the right ones as `pages`."
+      )
+    return pages
+
+  async def _read(
+    self,
+    ctx: OperatorContext,
+    request: _Request,
+    pdf: Path,
+    file_name: str,
+    texts: list[str],
+    pages: list[int],
+  ) -> tuple[Reading | None, Built | None, list[str], int]:
+    """The statements as printed, corrected until nothing is left to correct
+    or the attempts run out. Returns the last reading, what it built into,
+    what is still wrong, and the attempts made."""
+    order = ", ".join(f"its page {n + 1} is page {p}" for n, p in enumerate(pages))
+    subset = await asyncio.to_thread(pages_pdf, pdf, pages)
+    messages = [
+      AIMessage(
+        role="user",
+        content=[
+          {
+            "document": {
+              "format": "pdf",
+              "name": "statements",
+              "source": {"bytes": subset},
+            }
+          },
+          {
+            "text": (
+              f"These are pages {pages} of a longer report: in the attached file "
+              f"{order} of the report. Give each line the report's own page "
+              "number. Read the three primary statements."
+            )
+          },
+        ],
+      )
+    ]
+    schema = Reading.model_json_schema()
+    tools = [_tool(READING_TOOL, "Give the whole reading.", schema)]
+    reading: Reading | None = None
+    built: Built | None = None
+    problems: list[str] = ["the model gave no reading"]
+    attempts = 0
+    for attempt in range(request.repairs + 1):
+      await self._stop_if_asked(ctx, request)
+      await ctx.progress.report(
+        f"Reading pages {pages} (attempt {attempt + 1})",
+        percent=15 + 70 * attempt / (request.repairs + 1),
+      )
+      response = await ctx.ai.create_message(
+        messages=messages,
+        system=READ_SYSTEM,
+        max_tokens=_READ_MAX_TOKENS,
+        temperature=0.0,
+        model=request.model,
+        operator_type=OPERATOR_TYPE,
+        operation_description="Report reader: read the statements",
+        tools=tools,
+      )
+      attempts = attempt + 1
+      if response.stop_reason == "max_tokens":
+        raise ReportReaderError(
+          "The reading was cut off: the statements are longer than one answer "
+          "holds. Give fewer `pages` a run."
+        )
+      answer = _answer(response, READING_TOOL)
+      if answer is None:
+        problems = ["no reading was given: call `reading` with the whole reading"]
+        call_id = None
+      else:
+        call_id, raw = answer
+        try:
+          reading = Reading.model_validate(raw)
+        except ValidationError as exc:
+          reading, built = None, None
+          problems = [f"the reading does not fit its shape: {str(exc)[:1500]}"]
+        else:
+          try:
+            built = await asyncio.to_thread(
+              build_report, reading, pdf, file_name, report_id(reading)
+            )
+            problems = (
+              built.problems + built.not_boxed + scale_problems(reading, texts, pages)
+            )
+          except Exception as exc:  # a reading the report builder cannot take
+            built = None
+            problems = [f"the reading could not be built into a report: {exc}"]
+      if not problems:
+        return reading, built, [], attempts
+      if attempt == request.repairs:
+        break
+      correction = (
+        "A program checked the reading against the pages. Correct these and "
+        "give the whole reading again:\n"
+        + "\n".join(f"- {problem}" for problem in problems[:_PROBLEMS_SENT])
+      )
+      messages.append(AIMessage(role="assistant", content=response.content_blocks))
+      messages.append(
+        AIMessage(
+          role="user",
+          content=(
+            [
+              {
+                "toolResult": {
+                  "toolUseId": call_id,
+                  "content": [{"text": correction}],
+                  "status": "error",
+                }
+              }
+            ]
+            if call_id
+            else correction
+          ),
+        )
+      )
+    return reading, built, problems, attempts
+
+  async def _queue_standardize(
+    self, ctx: OperatorContext, request: _Request, report: str
+  ) -> str | None:
+    """Queue the standardization operator on the report as its own run, with
+    its own record, ceiling and cancel. Returns its operation id."""
+    from robosystems.worker.client import enqueue_task
+
+    assert request.standardize is not None
+    try:
+      queued = await enqueue_task(
+        "operator",
+        ctx.graph_id,
+        ctx.user_id,
+        {
+          "operator_type": "standardize",
+          "query": "Standardize the report the reader loaded.",
+          "mode": OperatorMode.EXTENDED.value,
+          "history": [],
+          "thread_id": None,
+          "context": {**request.standardize, "report_id": report},
+          "enable_rag": False,
+        },
+      )
+    except Exception as exc:
+      logger.warning("Standardization not queued for %s: %s", ctx.graph_id, exc)
+      return None
+    return str(queued.get("operation_id") or "") or None

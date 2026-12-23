@@ -521,6 +521,26 @@ class DocumentService:
       )
     return FileText(document=doc, page_count=page_count, pages=pages)
 
+  def download_pdf(self, graph_id: str, document_id: str, into: IO[bytes]) -> Document:
+    """A stored PDF's bytes written to ``into``, for a reader that needs the
+    file itself and not its text. The caller holds ``into`` open for as long
+    as it reads the file.
+
+    Raises KeyError when the document is not in this graph, and
+    `DocumentFileError` when it has no stored file or the file is not a PDF.
+    Closes the session once the document is found.
+    """
+    doc = self._stored_file(graph_id, document_id)
+    if doc.file_content_type != PDF:
+      raise DocumentFileError(
+        f"Document {document_id} is a {doc.file_content_type} file, not a PDF."
+      )
+    key = str(doc.file_s3_key)
+    self.session.expunge(doc)
+    self.session.close()
+    _download(key, into)
+    return doc
+
   def _stored_file(self, graph_id: str, document_id: str) -> Document:
     doc = Document.get_by_id_and_graph(document_id, graph_id, self.session)
     if doc is None:

@@ -405,6 +405,9 @@ class OperatorConfig:
     # balanced model placed a filer's lease lines against the framework's
     # definitions in all three runs.
     "standardize": ModelProfile.QUALITY,
+    # A value typed wrong is a wrong number in a report, and every correction
+    # round sends the pages again.
+    "report-reader": ModelProfile.QUALITY,
   }
 
   ORCHESTRATOR_CONFIG = {
