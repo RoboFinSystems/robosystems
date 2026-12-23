@@ -154,6 +154,18 @@ class LimitsDefaults:
   ORG_GRAPHS_DEFAULT = 1  # Default max graphs per organization
 
 
+class DocumentDefaults:
+  """Stored document files that are indexed for search."""
+
+  # Pages of one file that are read, embedded and searched; later pages stay
+  # readable and are not searched. One indexed file is one document toward the
+  # tier's limit however long it is, so this is what bounds the vectors a
+  # graph can hold: at 100, every slot of the 1,000-document tier filled with
+  # a full-length file is 100,000 sections. A deployment with a database of
+  # its own can raise it for long reports.
+  INDEX_MAX_PAGES = 100
+
+
 class MaterializationDefaults:
   """Cadence and per-table timeouts of extensions rebuilds (seconds).
 
@@ -242,6 +254,8 @@ SSM_TUNING_PATHS = {
   "sse/QUEUE_SIZE": SSEDefaults.QUEUE_SIZE,
   # Limits
   "limits/ORG_GRAPHS_DEFAULT": LimitsDefaults.ORG_GRAPHS_DEFAULT,
+  # Documents
+  "documents/INDEX_MAX_PAGES": DocumentDefaults.INDEX_MAX_PAGES,
   # Materialization cadence
   "graph_build/VOLUME_GB": GraphBuildDefaults.VOLUME_GB,
   "materialization/MIN_STALE_AGE": MaterializationDefaults.MIN_STALE_AGE,

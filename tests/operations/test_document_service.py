@@ -44,7 +44,7 @@ def _mock_document(**overrides):
 @pytest.mark.unit
 class TestCreateDocument:
   @patch("robosystems.config.billing.core.get_tier_max_documents", return_value=5)
-  @patch.object(Document, "count_by_graph", return_value=5)
+  @patch.object(Document, "count_toward_limit", return_value=5)
   def test_raises_on_tier_limit(self, mock_count, mock_max):
     session = MagicMock()
     service = DocumentService(session)

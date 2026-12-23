@@ -1,7 +1,9 @@
 """Document CRUD: PostgreSQL holds a document and the sections search reads.
 
 A document and its sections are written in one commit, so a saved document is
-searchable at once.
+searchable at once. A stored file is searched only when its uploader asks:
+its pages are then read and embedded in the background (``index_file``, run
+by the worker) and written the same way, one section a page.
 """
 
 from __future__ import annotations
@@ -13,20 +15,22 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import EllipsisType
 from typing import IO
 from urllib.parse import quote
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from robosystems.config.constants import (
   DOCUMENT_DOWNLOAD_EXPIRY_SECONDS,
+  DOCUMENT_INDEX_SLOT_WAIT_SECONDS,
   DOCUMENT_READ_CHARS_PER_CALL,
   DOCUMENT_READ_CHARS_PER_PAGE,
   DOCUMENT_READ_MEMORY_MARGIN_MB,
@@ -43,12 +47,22 @@ from robosystems.models.api.graphs.operations import (
   CreateDocumentUploadOp,
 )
 from robosystems.models.api.search import (
+  DocumentFileInfo,
   DocumentUploadRequest,
   DocumentUploadResponse,
 )
 from robosystems.models.core.document import (
+  FILE_COUNTED_STATES,
+  FILE_INDEX_FAILED,
+  FILE_INDEXABLE_STATES,
+  FILE_INDEXED,
+  FILE_INDEXED_PARTIAL,
+  FILE_INDEXING,
+  FILE_LIMIT_REACHED,
+  FILE_NO_TEXT,
   FILE_SOURCE_TYPE,
   FILE_STORED,
+  ORIGIN_FILE_PAGE,
   Document,
 )
 from robosystems.operations.search.postgres import (
@@ -78,6 +92,14 @@ _PDF_TEXT_READER = Path(__file__).with_name("pdf_text.py")
 _DOWNLOAD_CHUNK_BYTES = 1024 * 1024
 _CGROUP = Path("/sys/fs/cgroup")
 _NO_LIMIT = 1 << 60
+
+# The worker task that reads a stored file for search.
+FILE_INDEX_TASK = "document_file_index"
+# The share of that task's budget its reads may take; embedding and the write
+# take the rest.
+_INDEX_READ_SHARE = 0.65
+# A read that runs out of time is tried again on this fraction of its pages.
+_INDEX_SMALLER_READ = 4
 
 
 class DocumentFileError(ValueError):
@@ -347,7 +369,11 @@ class DocumentService:
     return upload_id, url
 
   def complete_file_upload(
-    self, graph_id: str, user_id: str, request: CompleteDocumentUploadOp
+    self,
+    graph_id: str,
+    user_id: str,
+    request: CompleteDocumentUploadOp,
+    tier: str | None = None,
   ) -> Document:
     """Check an uploaded file and store it as a document.
 
@@ -356,9 +382,16 @@ class DocumentService:
     copied to the stored file's key, on the condition that the upload has not
     changed since it was read, and the upload is removed. A file that fails
     the check is discarded. Completing the same upload again returns its
-    document. Nothing is indexed, and the plan's document limit does not
-    apply: that limit counts the sections a search index pays for, and a
-    stored file has none; files have a count of their own.
+    document.
+
+    Nothing is indexed unless ``request.search`` asks for it, and the plan's
+    document limit does not apply to a file that is only stored: that limit
+    counts the sections a search index pays for, and such a file has none;
+    files have a count of their own. With search asked for, the file's
+    ``file_status`` says where it stands: ``indexing`` when its pages are to
+    be read (the caller queues ``FILE_INDEX_TASK``), and it then counts toward
+    the limit of ``tier``; ``limit_reached`` when the graph is at that limit,
+    or ``no_text`` for a photo, and it is stored all the same.
 
     Raises `DocumentFileNotUploadedError` before anything has been uploaded
     or when the upload changed while being checked, and `DocumentFileError`
@@ -454,7 +487,11 @@ class DocumentService:
       file_content_type=content_type,
       file_size_bytes=len(body),
       file_sha256=hashlib.sha256(body).hexdigest(),
-      file_status=FILE_STORED,
+      file_status=(
+        self._search_lane(graph_id, content_type, tier)
+        if request.search
+        else FILE_STORED
+      ),
     )
     self.session.add(doc)
     try:
@@ -581,8 +618,13 @@ class DocumentService:
     content: str | None = None,
     tags: list[str] | EllipsisType | None = ...,
     folder: str | EllipsisType | None = ...,
+    search: bool | None = None,
+    tier: str | None = None,
   ) -> tuple[Document, DocumentUploadResponse]:
     """Update a document and re-index it, returning ``(Document, response)``.
+
+    ``search`` turns a stored file's search on or off (``set_file_search``);
+    ``tier`` is the plan whose document limit turning it on is held to.
 
     Raises KeyError when the document is not in this graph, ValueError when the
     new content yields no indexable sections.
@@ -593,6 +635,11 @@ class DocumentService:
     if doc.is_file and content is not None:
       raise DocumentFileError(
         "A stored file cannot be edited. Upload the new file as a new document."
+      )
+    if search is not None and not doc.is_file:
+      raise DocumentFileError(
+        "Only a stored file's search is turned on or off; a text document is "
+        "always searched."
       )
 
     # The MCP `update-document` tool bypasses the Pydantic cap, so enforce it here.
@@ -606,6 +653,8 @@ class DocumentService:
 
     if doc.is_file:
       doc.update(self.session, title=title, tags=tags, folder=folder)
+      if search is not None:
+        doc = self.set_file_search(graph_id, document_id, search, tier=tier)
       return doc, _no_sections(doc)
 
     sections = self._prepare_sections(
@@ -665,23 +714,176 @@ class DocumentService:
 
     max_docs = get_tier_max_documents(tier)
     if max_docs is not None:
-      current_count = Document.count_by_graph(
-        graph_id, self.session, source_type="uploaded_doc"
-      )
+      # Text documents and the stored files indexed for search.
+      current_count = Document.count_toward_limit(graph_id, self.session)
       if current_count >= max_docs:
         raise ValueError(
           f"Document limit reached ({current_count}/{max_docs}). "
           f"Upgrade your plan for more capacity."
         )
 
+  def _search_lane(self, graph_id: str, content_type: str, tier: str | None) -> str:
+    """Where a file whose search was asked for starts: ``indexing`` for a PDF
+    the plan has room for. Advisory, as the file limit is: concurrent uploads
+    can pass it together and overshoot by a few."""
+    if content_type != PDF:
+      return FILE_NO_TEXT
+    if tier:
+      try:
+        self._check_tier_limit(graph_id, tier)
+      except ValueError:
+        return FILE_LIMIT_REACHED
+    return FILE_INDEXING
+
+  def set_file_search(
+    self, graph_id: str, document_id: str, search: bool, tier: str | None = None
+  ) -> Document:
+    """Turn a stored file's search on or off.
+
+    On, a file not already indexed starts where an upload asking for search
+    does (``_search_lane``); the caller queues ``FILE_INDEX_TASK`` when that
+    is ``indexing``. Off, its pages leave the search and it stops counting
+    toward the document limit. Raises KeyError when the document is not in
+    this graph, and `DocumentFileError` when it is not a stored file.
+    """
+    doc = self._stored_file(graph_id, document_id)
+    if search and doc.file_status in FILE_COUNTED_STATES:
+      return doc
+    try:
+      if search:
+        doc.file_status = self._search_lane(graph_id, str(doc.file_content_type), tier)
+      else:
+        replace_sections(self.session, doc, [])
+        doc.file_status = FILE_STORED
+        doc.sections_indexed = 0
+      self.session.commit()
+      self.session.refresh(doc)
+    except SQLAlchemyError:
+      self.session.rollback()
+      raise
+    return doc
+
+  def index_file(
+    self, graph_id: str, document_id: str, *, budget_seconds: float
+  ) -> FileIndexOutcome:
+    """Read a stored PDF's pages, embed them and store one section a page.
+
+    Only for a file whose search was asked for (``FILE_INDEXABLE_STATES``);
+    any other is left as it is. Pages are read up to the page cap
+    (``documents/INDEX_MAX_PAGES``); a page with no text gets no section, and
+    a file with none at all (a scan) ends ``no_text``. The reads may take
+    ``budget_seconds`` between them. The sections and the file's state are
+    written in one commit, and nothing is written if search was turned off
+    or the document deleted while the file was read.
+
+    A file that cannot be read as a PDF ends ``failed`` with no sections. One
+    whose read could not start or finish in time ends ``failed`` only if it
+    had never been read; a file indexed before keeps what it had.
+
+    Raises KeyError when the document is not in this graph, and
+    `DocumentFileError` when it is not a stored file. No database connection
+    is held while the file is read and embedded.
+    """
+    from robosystems.config.tuning import TuningConfig
+    from robosystems.operations.search import get_embedding_service
+
+    doc = self._stored_file(graph_id, document_id)
+    before = str(doc.file_status)
+    if before not in FILE_INDEXABLE_STATES:
+      return FileIndexOutcome(document_id, before, doc.sections_indexed)
+    if doc.file_content_type != PDF:
+      return self._store_file_pages(graph_id, document_id, FILE_NO_TEXT, [], None)
+    key = str(doc.file_s3_key)
+    max_pages = TuningConfig.get_document_index_max_pages()
+    self.session.commit()
+
+    try:
+      page_count, pages = _read_pages_to_index(
+        graph_id,
+        document_id,
+        key,
+        max_pages=max_pages,
+        deadline=time.monotonic() + budget_seconds,
+      )
+    except DocumentReadBusyError as exc:
+      logger.warning(f"Document {document_id} was not read for search: {exc}")
+      if before != FILE_INDEXING:
+        return FileIndexOutcome(document_id, before)
+      return self._store_file_pages(graph_id, document_id, FILE_INDEX_FAILED, [], None)
+    except DocumentFileError:
+      return self._store_file_pages(graph_id, document_id, FILE_INDEX_FAILED, [], None)
+
+    # PostgreSQL text holds no NUL, which a PDF's text layer can.
+    texts = [(number, body.replace("\x00", "").strip()) for number, body in pages]
+    texts = [(number, body) for number, body in texts if body]
+    if not texts:
+      return self._store_file_pages(graph_id, document_id, FILE_NO_TEXT, [], page_count)
+    embeddings = get_embedding_service().embed_batch([body for _, body in texts])
+    sections = [
+      SectionInput(
+        section_id=f"page-{number}",
+        section_label=f"Page {number}",
+        content=body,
+        embedding=embedding,
+        position=number,
+      )
+      for (number, body), embedding in zip(texts, embeddings, strict=True)
+    ]
+    status = FILE_INDEXED_PARTIAL if page_count > max_pages else FILE_INDEXED
+    return self._store_file_pages(graph_id, document_id, status, sections, page_count)
+
+  def _store_file_pages(
+    self,
+    graph_id: str,
+    document_id: str,
+    status: str,
+    sections: list[SectionInput],
+    page_count: int | None,
+  ) -> FileIndexOutcome:
+    """Write what reading a file for search came to, unless its search was
+    turned off or it was deleted meanwhile."""
+    try:
+      doc = self.session.execute(
+        select(Document)
+        .where(Document.id == document_id, Document.graph_id == graph_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+      ).scalar_one_or_none()
+      if doc is None or doc.file_status not in FILE_INDEXABLE_STATES:
+        self.session.rollback()
+        return FileIndexOutcome(
+          document_id, str(doc.file_status) if doc is not None else "deleted"
+        )
+      replace_sections(self.session, doc, sections, origin=ORIGIN_FILE_PAGE)
+      doc.file_status = status
+      doc.sections_indexed = len(sections)
+      if page_count is not None:
+        doc.file_page_count = page_count
+      self.session.commit()
+    except SQLAlchemyError:
+      self.session.rollback()
+      raise
+    return FileIndexOutcome(document_id, status, len(sections), page_count)
+
   def resync_document(self, doc: Document) -> DocumentUploadResponse:
     """Re-section, re-embed and re-store one document from its row.
 
-    The primitive behind ``rebuild_documents_job``. A stored file has no text
-    to index.
+    The primitive behind ``rebuild_documents_job``. A stored file is read
+    again when it is indexed for search, and has nothing to index otherwise.
     """
     if doc.is_file:
-      return _no_sections(doc)
+      if doc.file_status not in FILE_INDEXABLE_STATES:
+        return _no_sections(doc)
+      from robosystems.worker.constants import TASK_TIMEOUTS
+
+      outcome = self.index_file(
+        str(doc.graph_id),
+        str(doc.id),
+        budget_seconds=TASK_TIMEOUTS[FILE_INDEX_TASK] * _INDEX_READ_SHARE,
+      )
+      response = _no_sections(doc)
+      response.sections_indexed = outcome.pages_indexed
+      return response
     sections = self._prepare_sections(doc.title, doc.content)
     replace_sections(self.session, doc, sections)
     doc.update(self.session, sections_indexed=len(sections))
@@ -753,6 +955,7 @@ def _no_sections(doc: Document) -> DocumentUploadResponse:
     sections_indexed=0,
     total_content_length=0,
     section_ids=[],
+    file=file_info(doc),
   )
 
 
@@ -817,6 +1020,178 @@ def _read_pdf_pages(
   except (ValueError, KeyError, TypeError) as exc:
     logger.warning(f"Document {document_id} read back malformed text: {exc!r}")
     raise unreadable from exc
+
+
+def _read_pages_to_index(
+  graph_id: str, document_id: str, key: str, *, max_pages: int, deadline: float
+) -> tuple[int, list[tuple[int, str]]]:
+  """A stored PDF's page count and the text of its first ``max_pages`` pages.
+
+  The file is downloaded once and read in as many bounded reads as its text
+  takes, under one read slot, which is waited for until ``deadline``. Raises
+  what ``_read_pdf_pages`` does, and `DocumentReadBusyError` when the slot or
+  the reads do not fit before the deadline.
+  """
+  with ExitStack() as stack:
+    while True:
+      try:
+        stack.enter_context(_READ_SLOTS.take(graph_id))
+        break
+      except DocumentReadBusyError:
+        if time.monotonic() + DOCUMENT_INDEX_SLOT_WAIT_SECONDS >= deadline:
+          raise
+        time.sleep(DOCUMENT_INDEX_SLOT_WAIT_SECONDS)
+    pdf = stack.enter_context(tempfile.TemporaryFile())
+    _download(key, pdf)
+
+    pages: list[tuple[int, str]] = []
+    page_count = 0
+    first = 1
+    at_most = max_pages
+    while first <= max_pages:
+      if time.monotonic() >= deadline:
+        raise DocumentReadBusyError(
+          f"Document {document_id} was not read within its time."
+        )
+      pdf.seek(0)
+      asked = min(at_most, max_pages - first + 1)
+      try:
+        page_count, batch = _read_pdf_pages(
+          document_id, pdf, first_page=first, max_pages=asked
+        )
+      except DocumentReadBusyError:
+        # The read ran out of its own time: fewer pages a read, down to one.
+        if asked == 1:
+          raise
+        at_most = max(1, asked // _INDEX_SMALLER_READ)
+        continue
+      read = sum(len(body) for _, body in batch)
+      if len(batch) > 1 and read >= DOCUMENT_READ_CHARS_PER_CALL:
+        # The call's budget ran out inside its last page; read it again whole.
+        batch = batch[:-1]
+      if not batch:
+        break
+      pages.extend(batch)
+      first = batch[-1][0] + 1
+      if first > page_count:
+        break
+  return page_count, pages
+
+
+@dataclass(frozen=True)
+class FileIndexOutcome:
+  """What reading a stored file for search came to: the file's state, the
+  pages that got a section, and the pages the file has when it was read."""
+
+  document_id: str
+  status: str
+  pages_indexed: int = 0
+  page_count: int | None = None
+
+
+# What a file's `file_status` reads as outside the service.
+_SEARCH_STATE = {FILE_STORED: "off"}
+_SEARCH_NOTES = {
+  FILE_INDEXING: (
+    "The file is being read for search; its pages appear in search results "
+    "when that finishes."
+  ),
+  FILE_INDEXED_PARTIAL: (
+    "Search covers the first pages of this file only. Later pages can still "
+    "be read with read-document-file."
+  ),
+  FILE_NO_TEXT: (
+    "The file has no text layer (a scan or a photo), so there is nothing to "
+    "search and it does not count toward the document limit."
+  ),
+  FILE_LIMIT_REACHED: (
+    "Search was asked for with the graph at its plan's document limit: the "
+    "file is stored and is not searched. Make room, then turn its search on "
+    "again."
+  ),
+  FILE_INDEX_FAILED: (
+    "The file could not be read for search. It is stored and can be "
+    "downloaded; turn its search on again to retry."
+  ),
+}
+
+
+def file_search_state(doc: Document) -> dict[str, str | int | None]:
+  """Where a stored file stands with search: ``search`` is ``off`` for a file
+  that is only stored, else its state; ``page_count`` is known once the file
+  has been read; ``pages_indexed`` are the pages search can find; and
+  ``search_note`` says, in a sentence, what a state other than off or indexed
+  means for the reader."""
+  status = str(doc.file_status or FILE_STORED)
+  return {
+    "search": _SEARCH_STATE.get(status, status),
+    "page_count": doc.file_page_count,
+    "pages_indexed": doc.sections_indexed if status in FILE_COUNTED_STATES else 0,
+    "search_note": _SEARCH_NOTES.get(status),
+  }
+
+
+def file_info(doc: Document) -> DocumentFileInfo | None:
+  """The stored file behind a document, and where it stands with search;
+  None for a text document."""
+  if not doc.is_file:
+    return None
+  return DocumentFileInfo.model_validate(
+    {
+      "file_name": str(doc.file_name),
+      "content_type": str(doc.file_content_type),
+      "size_bytes": int(doc.file_size_bytes or 0),
+      "sha256": str(doc.file_sha256),
+      **file_search_state(doc),
+    }
+  )
+
+
+def index_stored_file(
+  graph_id: str, document_id: str, budget_seconds: float
+) -> FileIndexOutcome:
+  """Read one stored file for search on a session of its own: what the worker
+  task runs. A document deleted since it was queued is not an error."""
+  from robosystems.database import SessionFactory
+
+  session = SessionFactory()
+  try:
+    return DocumentService(session).index_file(
+      graph_id, document_id, budget_seconds=budget_seconds * _INDEX_READ_SHARE
+    )
+  except KeyError:
+    return FileIndexOutcome(document_id, "deleted")
+  finally:
+    session.close()
+
+
+def fail_file_index(graph_id: str, document_id: str) -> None:
+  """Mark a file still waiting to be read as failed; any other state stands."""
+  from robosystems.database import SessionFactory
+
+  session = SessionFactory()
+  try:
+    doc = Document.get_by_id_and_graph(document_id, graph_id, session)
+    if doc is not None and doc.file_status == FILE_INDEXING:
+      doc.file_status = FILE_INDEX_FAILED
+      session.commit()
+  finally:
+    session.close()
+
+
+async def queue_file_index(graph_id: str, document_id: str, user_id: str) -> None:
+  """Queue the reading of a file whose search was just asked for (its
+  ``file_status`` is ``indexing``). A file that cannot be queued is marked
+  failed, so it never waits on a task that does not exist."""
+  import asyncio
+
+  from robosystems.worker.client import enqueue_task
+
+  try:
+    await enqueue_task(FILE_INDEX_TASK, graph_id, user_id, {"document_id": document_id})
+  except Exception:
+    logger.exception(f"Could not queue document {document_id} to be read for search")
+    await asyncio.to_thread(fail_file_index, graph_id, document_id)
 
 
 @dataclass(frozen=True)

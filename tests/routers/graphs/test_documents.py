@@ -158,6 +158,7 @@ def _mock_file(**overrides):
       "file_size_bytes": 1024,
       "file_sha256": "ab" * 32,
       "file_status": "stored",
+      "file_page_count": None,
       **overrides,
     }
   )

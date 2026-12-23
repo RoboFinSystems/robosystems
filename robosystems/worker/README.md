@@ -63,6 +63,7 @@ A `task_type` + `graph_id` + `user_id` + `params` combination is deduplicated wi
 | `extensions_materialize` | `operations/graph/tasks/extensions_materialize.py` | OLTP→OLAP materialization for a tenant |
 | `graph_tier_upgrade` | `operations/graph/tasks/graph_tier_upgrade.py` | Move a graph to another tier |
 | `dagster_job_monitor` | `worker/tasks/dagster_monitoring.py` | Submit a Dagster job and relay its status to SSE |
+| `document_file_index` | `operations/document_tasks.py` | Read a stored PDF's pages and index them for search |
 
 Per-task-type timeouts live in `constants.py`, shared by the consumer and the reaper sensor. An unrecognized `task_type` falls back to `DEFAULT_TASK_TIMEOUT`.
 

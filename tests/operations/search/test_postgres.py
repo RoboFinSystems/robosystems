@@ -16,6 +16,7 @@ from robosystems.operations.search.postgres import (
   PostgresSearchService,
   PostgresSectionStore,
   SectionInput,
+  _Scope,
   blend_hybrid,
   replace_sections,
 )
@@ -205,6 +206,32 @@ class TestKeywordSearch:
 
     assert _labels(_search(service, graph_id, query)) == ["Invoice"]
 
+  @pytest.mark.parametrize(
+    "query",
+    ["1,234.56", "1234.56", "1,500.00", "1500.00", "4,000,000", "4000000"],
+  )
+  def test_an_amount_matches_with_or_without_its_grouping(
+    self, service, graph_id, save, query
+  ):
+    save(
+      graph_id,
+      "Statement",
+      [
+        ("Page 1", "Deposit $1,234.56, fee (1,500.00), closing balance 4,000,000"),
+        ("Page 2", "Item 1, then 234 units; see pages 3, 4 and 5."),
+      ],
+    )
+
+    assert _labels(_search(service, graph_id, query)) == ["Page 1"]
+
+  def test_a_comma_between_words_and_numbers_still_parts_them(
+    self, service, graph_id, save
+  ):
+    save(graph_id, "Notes", [("List", "Accounts 4000,5000 and 12,34 are reviewed.")])
+
+    for query in ("4000", "5000", "12", "34"):
+      assert _labels(_search(service, graph_id, query)) == ["List"], query
+
   def test_a_page_is_a_slice_of_the_ranking(self, service, graph_id, save):
     save(graph_id, "Long", [(f"S{n}", f"revenue note {n}") for n in range(6)])
 
@@ -316,7 +343,7 @@ class TestHybridSearch:
     save(graph_id, "Statement", [("Page 1", "Payroll transfer 4,200.00")], embed=False)
     save(graph_id, "Policies", [("Leases", "Office leases are operating leases.")])
 
-    candidates = store._vector_candidates(test_db, graph_id, _vector("payroll"), None)
+    candidates = store._vector_candidates(test_db, _Scope(graph_id), _vector("payroll"))
     labels = {
       test_db.get(DocumentSectionRow, row_id).section_label for row_id, _ in candidates
     }
@@ -402,7 +429,7 @@ class TestLargeGraph:
     save(graph_id, "Statement", [("Page 1", "Payroll transfer")], embed=False)
     save(graph_id, "Policies", [(f"S{n}", f"payroll {n}") for n in range(3)])
 
-    candidates = store._vector_candidates(test_db, graph_id, _vector("payroll"), None)
+    candidates = store._vector_candidates(test_db, _Scope(graph_id), _vector("payroll"))
 
     assert len(candidates) == 3
 
@@ -430,7 +457,9 @@ class TestLargeGraph:
     them; scanned, they are simply the nearest of the few."""
     save(graph_id, "Policies", [(f"S{n}", f"payroll {n}") for n in range(4)])
 
-    candidates = store._vector_candidates(test_db, graph_id, _vector("payroll"), "s2")
+    candidates = store._vector_candidates(
+      test_db, _Scope(graph_id, "s2"), _vector("payroll")
+    )
 
     assert [row_id.rsplit("_", 1)[1] for row_id, _ in candidates] == ["2"]
 

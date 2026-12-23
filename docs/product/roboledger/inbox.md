@@ -51,7 +51,7 @@ Your assistant can do the same from the Inbox's lines: ask it to take the learne
 
 An event can keep the document it rests on: the bill, the receipt or the invoice. Open the event and, under **Document**, attach a PDF or a photo (PNG or JPEG) up to 25 MB. Once it's attached, **Download** gets it back and **Detach** unlinks it; the document itself stays stored.
 
-You can attach one to any event that hasn't been rejected or replaced, so a bill that's already posted or paid can still get its receipt. A stored document can't be deleted while an event still rests on it, and it isn't searchable.
+You can attach one to any event that hasn't been rejected or replaced, so a bill that's already posted or paid can still get its receipt. A stored document can't be deleted while an event still rests on it, and a document attached here isn't searched.
 
 ## Statuses
 

@@ -5,8 +5,10 @@ in PostgreSQL as the source of truth. Search reads the sections derived from
 it (``section.py``).
 
 A document can instead be a stored file (a bank statement PDF): the bytes
-live in the user-data bucket under the graph's prefix, the row carries what
-identifies them, and nothing is indexed. A stored file never changes.
+live in the user-data bucket under the graph's prefix and the row carries what
+identifies them. Nothing is indexed unless its uploader asks for search, which
+writes one section per page and counts the file toward the document limit. A
+stored file never changes.
 """
 
 from collections.abc import Sequence
@@ -23,6 +25,8 @@ from sqlalchemy import (
   String,
   Text,
   UniqueConstraint,
+  and_,
+  or_,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import SQLAlchemyError
@@ -32,7 +36,26 @@ from robosystems.database import Model
 from robosystems.utils.ulid import generate_prefixed_ulid
 
 FILE_SOURCE_TYPE = "uploaded_file"
+# A stored file's `file_status`. `stored` is the default lane: kept, not
+# searched, outside the document limit. Every other state is a file whose
+# uploader asked for search.
 FILE_STORED = "stored"
+FILE_INDEXING = "indexing"
+FILE_INDEXED = "indexed"
+# Indexed up to the page cap; later pages are read, not searched.
+FILE_INDEXED_PARTIAL = "indexed_partial"
+# A scan or a photo: no text layer, so no rows.
+FILE_NO_TEXT = "no_text"
+FILE_INDEX_FAILED = "failed"
+# Search was asked for with the graph at its document limit: stored, not read.
+FILE_LIMIT_REACHED = "limit_reached"
+# The states that hold a place in the tier's document limit: the file has
+# searchable pages, or is about to.
+FILE_COUNTED_STATES = (FILE_INDEXING, FILE_INDEXED, FILE_INDEXED_PARTIAL)
+# The states a file can be read for search from: asked for and not yet read,
+# read before (a rebuild), or a read that failed (a retry).
+FILE_INDEXABLE_STATES = (*FILE_COUNTED_STATES, FILE_INDEX_FAILED)
+TEXT_SOURCE_TYPE = "uploaded_doc"
 
 
 class Document(Model):
@@ -74,8 +97,10 @@ class Document(Model):
   file_size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
   # Hex SHA-256 of the bytes, taken from the stored object, not the client.
   file_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
-  # `stored` for every file today; room for a state a later step adds.
+  # `stored`, or where a file indexed for search stands (the FILE_* states).
   file_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
+  # Pages in the PDF, known once it has been read for search.
+  file_page_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
   created_at: Mapped[datetime] = mapped_column(
     DateTime, default=lambda: datetime.now(UTC), nullable=False
   )
@@ -174,8 +199,8 @@ class Document(Model):
     so that it never holds every document's content at once.
 
     ``without_sections`` keeps only the text documents search cannot find:
-    those with no section rows. A stored file never has any, so it is left
-    out.
+    those with no section rows. A stored file is left out: one that is not
+    indexed for search has none by design.
     """
     query = session.query(cls.id).filter(cls.graph_id == graph_id)
     if without_sections:
@@ -211,6 +236,25 @@ class Document(Model):
     if folder:
       query = query.filter(cls.folder == folder)
     return query.count()
+
+  @classmethod
+  def count_toward_limit(cls, graph_id: str, session: Session) -> int:
+    """The documents a graph's tier limit counts: its text documents, and
+    the stored files indexed for search."""
+    return (
+      session.query(cls)
+      .filter(
+        cls.graph_id == graph_id,
+        or_(
+          cls.source_type == TEXT_SOURCE_TYPE,
+          and_(
+            cls.source_type == FILE_SOURCE_TYPE,
+            cls.file_status.in_(FILE_COUNTED_STATES),
+          ),
+        ),
+      )
+      .count()
+    )
 
   def update(
     self,
