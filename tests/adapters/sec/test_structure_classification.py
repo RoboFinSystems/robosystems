@@ -77,6 +77,7 @@ class TestClassifyStatement:
       "Consolidated Statements of Shareholders\u2019 Equity",
       "Statements of Changes in Stockholders' Deficit",
       "Consolidated Statements of Changes in Equity",
+      "Statements of Changes in Equity and Comprehensive Income",
     ],
   )
   def test_equity_statements(self, title):

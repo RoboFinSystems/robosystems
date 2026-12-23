@@ -8,6 +8,7 @@ from xbrlkit.serialize.lpg import (
 )
 
 from robosystems.logger import logger
+from robosystems.operations.standardization.report_lines import statement_of
 
 
 def compose_structure_text(name: str | None, definition: str | None) -> str:
@@ -42,8 +43,6 @@ def classify_statement(definition: str | None) -> str | None:
   parenthetical takes its statement's type, and a statement of stockholders'
   equity or deficit is ``equity_statement``.
   """
-  from robosystems.operations.standardization.report_lines import statement_of
-
   text = (definition or "").lower()
   if _STATEMENT_MARK not in text:
     return None
