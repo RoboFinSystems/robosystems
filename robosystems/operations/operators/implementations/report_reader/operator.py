@@ -56,6 +56,7 @@ MAX_REPAIRS = 4
 MAX_STATEMENT_PAGES = 12
 MAX_DOCUMENT_PAGES = 600
 _PROBLEMS_SENT = 60
+_PROBLEMS_KEPT = 20
 # The answer is one call's whole output, and the route does not stream.
 _READ_MAX_TOKENS = 21000
 
@@ -96,6 +97,15 @@ class ReportReaderError(ValueError):
   """The run cannot start or cannot go on; the message is for the caller."""
 
 
+class _Stopped(Exception):
+  """The caller stopped the run, or its own ceiling did."""
+
+  def __init__(self, reason: str, cancelled: bool = False) -> None:
+    super().__init__(reason)
+    self.reason = reason
+    self.cancelled = cancelled
+
+
 @dataclass(frozen=True)
 class _Request:
   document_id: str
@@ -120,6 +130,11 @@ def _request(extra: dict[str, Any]) -> _Request:
     isinstance(p, int) and not isinstance(p, bool) and p >= 1 for p in pages
   ):
     raise ReportReaderError("`pages` is a list of page numbers, from 1.")
+  if len(set(pages)) > MAX_STATEMENT_PAGES:
+    raise ReportReaderError(
+      f"`pages` names {len(set(pages))} pages; the statements are read "
+      f"{MAX_STATEMENT_PAGES} pages at most a run."
+    )
   repairs = extra.get("repairs", DEFAULT_REPAIRS)
   if (
     not isinstance(repairs, int)
@@ -250,13 +265,28 @@ class ReportReaderOperator(Operator):
     return 0.0
 
   async def run(self, ctx: OperatorContext) -> OperatorResult:
+    """A run that cannot be made (no such document, a scan, an answer cut
+    off, a load the platform refuses) raises, so its operation is recorded as
+    failed with the reason. A run that was made ends as completed, and
+    ``outcome`` says how: ``loaded``, ``not_loaded`` (read, never clean),
+    ``read`` (``store`` was off) or ``stopped`` (cancelled, or the ceiling)."""
     try:
       request = _request(ctx.extra)
       with tempfile.TemporaryDirectory() as folder:
         return await self._run(ctx, request, Path(folder) / "document.pdf")
     except ReportReaderError as exc:
+      # A plain ValueError is the one error whose message a failed operation
+      # shows its caller, and these messages are written for the caller.
+      raise ValueError(str(exc)) from exc
+    except _Stopped as stop:
       return OperatorResult(
-        content=f"Reading stopped: {exc}", metadata={"error": str(exc)}
+        content=f"Reading stopped ({stop.reason}); nothing was loaded.",
+        metadata={
+          "outcome": "stopped",
+          "stop_reason": stop.reason,
+          "cancelled": stop.cancelled,
+          "document_id": ctx.extra.get("document_id"),
+        },
       )
 
   async def _run(
@@ -267,7 +297,8 @@ class ReportReaderOperator(Operator):
     try:
       texts = await asyncio.to_thread(page_texts, pdf)
     except Exception as exc:
-      raise ReportReaderError(f"The file could not be read as a PDF: {exc}") from exc
+      logger.warning("Stored file of %s not read as a PDF: %s", ctx.graph_id, exc)
+      raise ReportReaderError("The file could not be read as a PDF.") from exc
     if not any(text.strip() for text in texts):
       raise ReportReaderError(
         "The PDF has no text layer (a scan). There is nothing to find a value "
@@ -290,12 +321,17 @@ class ReportReaderOperator(Operator):
       pages = await self._find_pages(ctx, request, texts)
     metadata["pages"] = pages
 
-    reading, built, problems, attempts = await self._read(
+    reading, built, problems, history = await self._read(
       ctx, request, pdf, file_name, texts, pages
     )
+    attempts = len(history)
     metadata["attempts"] = attempts
+    # What code found wrong after each attempt, the last one included: the
+    # record of how a reading was corrected, or why it never came clean.
+    metadata["attempt_problems"] = history
     if reading is None or built is None or problems:
       metadata["problems"] = problems[:_PROBLEMS_SENT]
+      metadata["outcome"] = "not_loaded"
       return OperatorResult(
         content=(
           f"{file_name}: the statements on pages {pages} could not be read "
@@ -326,6 +362,7 @@ class ReportReaderOperator(Operator):
     }
     if not request.store:
       metadata["reading"] = reading.model_dump(mode="json")
+      metadata["outcome"] = "read"
       return OperatorResult(
         content=(
           f"{reading.company}: {values} values read from pages {pages}, "
@@ -362,7 +399,11 @@ class ReportReaderOperator(Operator):
       )
     )
     ctx.writes.append({"tool": "ingest-report", "report_id": received.get("report_id")})
-    metadata |= {"entity_id": entity_id, "report_id": received.get("report_id")}
+    metadata |= {
+      "entity_id": entity_id,
+      "report_id": received.get("report_id"),
+      "outcome": "loaded",
+    }
     content = (
       f"{reading.company}: {values} values read from pages {pages}, "
       f"{built.boxed} boxed on their page, {built.calculations_checked} totals "
@@ -385,12 +426,12 @@ class ReportReaderOperator(Operator):
 
   async def _stop_if_asked(self, ctx: OperatorContext, request: _Request) -> None:
     if await ctx.progress.is_cancelled():
-      raise ReportReaderError("cancelled; nothing was loaded")
+      raise _Stopped("cancelled", cancelled=True)
     if (
       request.max_credits is not None
       and getattr(ctx.ai, "total_credits", 0.0) >= request.max_credits
     ):
-      raise ReportReaderError("credit ceiling reached; nothing was loaded")
+      raise _Stopped("credit ceiling reached")
 
   async def _find_pages(
     self, ctx: OperatorContext, request: _Request, texts: list[str]
@@ -456,10 +497,10 @@ class ReportReaderOperator(Operator):
     file_name: str,
     texts: list[str],
     pages: list[int],
-  ) -> tuple[Reading | None, Built | None, list[str], int]:
+  ) -> tuple[Reading | None, Built | None, list[str], list[list[str]]]:
     """The statements as printed, corrected until nothing is left to correct
     or the attempts run out. Returns the last reading, what it built into,
-    what is still wrong, and the attempts made."""
+    what is still wrong, and what was wrong after each attempt."""
     order = ", ".join(f"its page {n + 1} is page {p}" for n, p in enumerate(pages))
     subset = await asyncio.to_thread(pages_pdf, pdf, pages)
     messages = [
@@ -488,7 +529,7 @@ class ReportReaderOperator(Operator):
     reading: Reading | None = None
     built: Built | None = None
     problems: list[str] = ["the model gave no reading"]
-    attempts = 0
+    history: list[list[str]] = []
     for attempt in range(request.repairs + 1):
       await self._stop_if_asked(ctx, request)
       await ctx.progress.report(
@@ -505,7 +546,6 @@ class ReportReaderOperator(Operator):
         operation_description="Report reader: read the statements",
         tools=tools,
       )
-      attempts = attempt + 1
       if response.stop_reason == "max_tokens":
         raise ReportReaderError(
           "The reading was cut off: the statements are longer than one answer "
@@ -533,8 +573,9 @@ class ReportReaderOperator(Operator):
           except Exception as exc:  # a reading the report builder cannot take
             built = None
             problems = [f"the reading could not be built into a report: {exc}"]
+      history.append(problems[:_PROBLEMS_KEPT])
       if not problems:
-        return reading, built, [], attempts
+        return reading, built, [], history
       if attempt == request.repairs:
         break
       correction = (
@@ -561,7 +602,7 @@ class ReportReaderOperator(Operator):
           ),
         )
       )
-    return reading, built, problems, attempts
+    return reading, built, problems, history
 
   async def _queue_standardize(
     self, ctx: OperatorContext, request: _Request, report: str

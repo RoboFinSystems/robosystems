@@ -113,6 +113,10 @@ class TestRequest:
     with pytest.raises(ReportReaderError, match="target_taxonomy_id"):
       _request({"document_id": "d", "standardize": {"runs": 3}})
 
+  def test_pages_given_are_held_to_the_same_limit_as_pages_found(self):
+    with pytest.raises(ReportReaderError, match="12 pages at most"):
+      _request({"document_id": "d", "pages": list(range(1, 14))})
+
   def test_defaults(self):
     request = _request({"document_id": "d", "pages": [9, 4, 4]})
     assert request.pages == (4, 9) and request.repairs == 2 and request.store
@@ -243,7 +247,8 @@ class TestRun:
     ingest = tools.calls[1][1]
     assert ingest["entity_id"] == "ent_new" and ingest["require_source"] is True
     assert seen == [("Example Foods plc", "report-2024.pdf", "exf-2024-annual")]
-    assert result.metadata["pages"] == [4]
+    assert result.metadata["pages"] == [4] and result.metadata["outcome"] == "loaded"
+    assert result.metadata["attempt_problems"] == [[]]
     assert result.metadata["report_id"] == "rpt_1" and result.metadata["values"] == 3
     # The pages go to the model as a file; the reading comes back through one tool.
     read = ai.calls[1]
@@ -273,6 +278,8 @@ class TestRun:
     tools = FakeTools()
     result = await ReportReaderOperator().run(context(ai, tools, pages=[4]))
     assert result.metadata["attempts"] == 2 and result.metadata["report_id"] == "rpt_1"
+    kept = result.metadata["attempt_problems"]
+    assert len(kept) == 2 and "not found" in kept[0][0] and kept[1] == []
     second = ai.calls[1]["messages"]
     assert [m.role for m in second] == ["user", "assistant", "user"]
     back = second[2].content[0]["toolResult"]
@@ -299,6 +306,8 @@ class TestRun:
     result = await ReportReaderOperator().run(context(ai, tools, pages=[4], repairs=1))
     assert tools.calls == []
     assert result.metadata["problems"] == ["Profit does not foot"]
+    assert result.metadata["outcome"] == "not_loaded"
+    assert result.metadata["attempt_problems"] == [["Profit does not foot"]] * 2
     assert "nothing was loaded" in result.content
 
   async def test_a_reading_that_does_not_fit_its_shape_is_a_problem_not_a_crash(
@@ -311,16 +320,37 @@ class TestRun:
     )
     assert "does not fit its shape" in result.metadata["problems"][0]
 
-  async def test_an_answer_cut_off_is_said_plainly(self, stage):
+  async def test_an_answer_cut_off_fails_the_run_and_says_why(self, stage):
     ai = FakeAI([call(READING_TOOL, READING, stop="max_tokens")])
-    result = await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4]))
-    assert "cut off" in result.metadata["error"]
+    with pytest.raises(ValueError, match="cut off"):
+      await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4]))
 
-  async def test_a_scan_is_refused_before_any_model_call(self, stage, monkeypatch):
+  async def test_a_scan_fails_the_run_before_any_model_call(self, stage, monkeypatch):
     monkeypatch.setattr(module, "page_texts", lambda pdf: ["", "  "])
     ai = FakeAI([])
-    result = await ReportReaderOperator().run(context(ai, FakeTools()))
-    assert "no text layer" in result.metadata["error"] and ai.calls == []
+    with pytest.raises(ValueError, match="no text layer"):
+      await ReportReaderOperator().run(context(ai, FakeTools()))
+    assert ai.calls == []
+
+  async def test_a_request_that_cannot_be_made_fails_the_run(self):
+    with pytest.raises(ValueError, match="document_id"):
+      await ReportReaderOperator().run(
+        OperatorContext(
+          graph_id="kg1", user_id="u", query="", mode=OperatorMode.EXTENDED, extra={}
+        )
+      )
+
+  async def test_a_cancel_ends_the_run_as_stopped_with_nothing_loaded(self, stage):
+    class Cancelled(FakeProgress):
+      async def is_cancelled(self) -> bool:
+        return True
+
+    tools = FakeTools()
+    ctx = context(FakeAI([]), tools, pages=[4])
+    ctx.progress = Cancelled()
+    result = await ReportReaderOperator().run(ctx)
+    assert result.metadata["outcome"] == "stopped" and result.metadata["cancelled"]
+    assert tools.calls == []
 
   async def test_store_off_returns_the_reading_and_writes_nothing(self, stage):
     builds, _ = stage
@@ -332,6 +362,7 @@ class TestRun:
     assert (
       tools.calls == [] and result.metadata["reading"]["company"] == "Example Foods plc"
     )
+    assert result.metadata["outcome"] == "read"
 
   async def test_standardization_is_queued_as_its_own_run(self, stage, monkeypatch):
     builds, _ = stage
