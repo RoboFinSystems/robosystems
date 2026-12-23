@@ -17,6 +17,8 @@ from robosystems.operations.standardization.rollup import rollup
 from robosystems.operations.standardization.styles import load_style, read_style
 from robosystems.taxonomy.scripts.generate_filer_styles import (
   OUT,
+  chain_totals,
+  merge_totals,
   open_on_profit_loss,
 )
 
@@ -329,3 +331,229 @@ def test_lines_that_add_into_each_other_do_not_loop():
     line("abc:Two", 1e6, "abc:One", "income"),
   ]
   assert place(lines, read_style("BankFiler"))[NET_INTEREST].how == TOTAL
+
+
+PRETAX = (
+  "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxes"
+  "ExtraordinaryItemsNoncontrollingInterest"
+)
+
+
+def test_the_shipped_styles_hold_the_chains_of_totals():
+  nodes = json.loads(OUT.read_text())["@graph"]
+  assert chain_totals(nodes) == nodes
+
+
+def test_an_insurer_profit_is_income_before_tax_less_tax():
+  totals = read_style("InsurerFiler").totals["income"]
+  profit = dict(totals["rs-gaap:ProfitLoss"])
+  assert profit[PRETAX] == 1.0
+  assert profit["rs-gaap:IncomeTaxExpenseBenefit"] == -1.0
+  # Net income is profit less the minority's share, and nothing counted twice.
+  net = dict(totals["rs-gaap:NetIncomeLoss"])
+  assert net["rs-gaap:ProfitLoss"] == 1.0
+  assert PRETAX not in net and "rs-gaap:IncomeTaxExpenseBenefit" not in net
+
+
+def test_a_chain_moves_a_row_under_its_total():
+  role = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/"
+  top, net, profit = "rs-gaap:Top", "rs-gaap:NetIncomeLoss", "rs-gaap:ProfitLoss"
+  tax, loose = "rs-gaap:IncomeTaxExpenseBenefit", "rs-gaap:Loose"
+
+  def arc(up, down, kind="presentation", network="IS-x", weight=None):
+    node = {
+      "@id": f"_:filer-{kind[:4]}-{network.lower()}-{up[8:]}-{down[8:]}",
+      "@type": "rs:Association",
+      "from": {"@id": up},
+      "to": {"@id": down},
+      "associationType": kind,
+      "role": role + ("calc/" if kind == "calculation" else "") + network,
+      "order": 10.0,
+    }
+    return node | ({"weight": weight} if weight is not None else {})
+
+  nodes = [
+    arc(top, net),
+    arc(net, profit),
+    arc(net, profit, "calculation", weight=1.0),
+    arc(net, tax),
+    arc(net, tax, "calculation", weight=-1.0),
+    arc(top, loose),
+    arc(net, tax, network="IS-y"),
+  ]
+  chains = {
+    "IS-x": {
+      "IncomeTaxExpenseBenefit": ("ProfitLoss", -1.0),
+      "Loose": ("ProfitLoss", 1.0),
+      "ProfitLoss": ("Missing", 1.0),
+    }
+  }
+  moved = chain_totals(nodes, chains)
+  found = [
+    (
+      n["from"]["@id"],
+      n["to"]["@id"],
+      n["associationType"],
+      n.get("weight"),
+      n["role"].rsplit("/", 1)[-1],
+    )
+    for n in moved
+  ]
+  assert found == [
+    (top, net, "presentation", None, "IS-x"),
+    # Its total is not in the network, so the row stays where it was.
+    (net, profit, "presentation", None, "IS-x"),
+    (net, profit, "calculation", 1.0, "IS-x"),
+    (profit, tax, "presentation", None, "IS-x"),
+    (profit, tax, "calculation", -1.0, "IS-x"),
+    # A row that added into nothing now adds into its total.
+    (profit, loose, "presentation", None, "IS-x"),
+    (profit, loose, "calculation", 1.0, "IS-x"),
+    # Another network is not this chain's.
+    (net, tax, "presentation", None, "IS-y"),
+  ]
+  assert moved[3]["@id"] == "_:filer-pres-is-x-ProfitLoss-IncomeTaxExpenseBenefit"
+  assert chain_totals(moved, chains) == moved
+
+
+def test_a_real_estate_trust_adds_up_through_income_before_tax():
+  totals = read_style("ReitFiler").totals["income"]
+  profit = dict(totals["rs-gaap:ProfitLoss"])
+  assert profit[PRETAX] == 1.0
+  assert profit["rs-gaap:IncomeTaxExpenseBenefit"] == -1.0
+  # Operating income is a part of income before tax, and of nothing above it.
+  assert "rs-gaap:OperatingIncomeLoss" not in profit
+  assert dict(totals[PRETAX])["rs-gaap:OperatingIncomeLoss"] == 1.0
+  # Operating expenses are inside costs and expenses, and hold the named costs.
+  costs = dict(totals["rs-gaap:CostsAndExpenses"])
+  assert costs["rs-gaap:OperatingExpenses"] == 1.0
+  assert "rs-gaap:GeneralAndAdministrativeExpense" not in costs
+  operating = dict(totals["rs-gaap:OperatingExpenses"])
+  assert operating["rs-gaap:GeneralAndAdministrativeExpense"] == 1.0
+  assert "rs-gaap:OperatingExpenses" not in dict(totals["rs-gaap:OperatingIncomeLoss"])
+
+
+def test_rows_added_into_an_outer_total_move_under_the_inner_one():
+  role = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/"
+
+  def arcs(up, down, weight):
+    ends = {"from": {"@id": f"rs-gaap:{up}"}, "to": {"@id": f"rs-gaap:{down}"}}
+    return [
+      {
+        "@id": f"_:filer-pres-is-x-{up}-{down}",
+        "@type": "rs:Association",
+        "associationType": "presentation",
+        "role": role + "IS-x",
+      }
+      | ends,
+      {
+        "@id": f"_:filer-calc-is-x-{up}-{down}",
+        "@type": "rs:Association",
+        "associationType": "calculation",
+        "role": role + "calc/IS-x",
+        "weight": weight,
+      }
+      | ends,
+    ]
+
+  nodes = [
+    *arcs("Outer", "Inner", 1.0),
+    *arcs("Outer", "Cost", -1.0),
+    *arcs("Outer", "Kept", 1.0),
+    *arcs("Outer", "OuterNotSeparatelyReported", 1.0),
+    *arcs("Inner", "Other", 1.0),
+  ]
+  within = {"IS-x": {"Outer": ("Inner", ("Kept",))}}
+  moved = chain_totals(nodes, {}, within)
+  assert [
+    (n["from"]["@id"][8:], n["to"]["@id"][8:], n.get("weight"))
+    for n in moved
+    if n["associationType"] == "calculation"
+  ] == [
+    ("Outer", "Inner", 1.0),
+    ("Inner", "Cost", -1.0),
+    ("Outer", "Kept", 1.0),
+    ("Outer", "OuterNotSeparatelyReported", 1.0),
+    ("Inner", "Other", 1.0),
+  ]
+  assert [n["@id"] for n in moved][2:4] == [
+    "_:filer-pres-is-x-Inner-Cost",
+    "_:filer-calc-is-x-Inner-Cost",
+  ]
+  assert chain_totals(moved, {}, within) == moved
+
+
+@pytest.mark.parametrize("name", ["BankFiler", "InsurerFiler", "ReitFiler"])
+def test_shareholders_equity_is_inside_equity_with_the_minority_share(name):
+  totals = read_style(name).totals["balance"]
+  whole = (
+    "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+  )
+  assert dict(totals[whole])["rs-gaap:StockholdersEquity"] == 1.0
+  both = dict(totals["rs-gaap:LiabilitiesAndStockholdersEquity"])
+  assert both[whole] == 1.0
+  assert "rs-gaap:StockholdersEquity" not in both
+
+
+def test_the_shipped_styles_hold_each_total_on_one_row():
+  nodes = json.loads(OUT.read_text())["@graph"]
+  assert merge_totals(nodes) == nodes
+
+
+def test_an_insurer_total_of_expenses_is_one_row_under_three_names():
+  insurer = read_style("InsurerFiler")
+  row = "rs-gaap:BenefitsLossesAndExpenses"
+  assert row in insurer.rows["income"]
+  for name in ("rs-gaap:OperatingExpenses", "rs-gaap:CostsAndExpenses"):
+    assert name not in insurer.rows["income"]
+    assert insurer.options[("income", name)] == row
+    assert insurer.row_for(name.replace("rs-gaap", "us-gaap"), "income")[0] == row
+  # A real estate trust keeps both: there one is inside the other.
+  assert "rs-gaap:OperatingExpenses" in read_style("ReitFiler").rows["income"]
+
+
+def test_a_total_under_a_second_name_is_merged_into_its_row():
+  role = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/"
+
+  def arcs(up, down, weight=1.0):
+    ends = {"from": {"@id": f"rs-gaap:{up}"}, "to": {"@id": f"rs-gaap:{down}"}}
+    base = {"@type": "rs:Association"} | ends
+    return [
+      base
+      | {
+        "@id": f"_:filer-pres-is-x-{up}-{down}",
+        "associationType": "presentation",
+        "role": role + "IS-x",
+      },
+      base
+      | {
+        "@id": f"_:filer-calc-is-x-{up}-{down}",
+        "associationType": "calculation",
+        "role": role + "calc/IS-x",
+        "weight": weight,
+      },
+    ]
+
+  nodes = [
+    *arcs("Top", "Row"),
+    *arcs("Top", "Name", -1.0),
+    *arcs("Row", "Shared"),
+    *arcs("Name", "Shared"),
+    *arcs("Name", "Part"),
+    *arcs("Name", "NameNotSeparatelyReported"),
+  ]
+  merged = merge_totals(nodes, {"IS-x": {"Name": "Row"}})
+  assert [
+    (n["from"]["@id"][8:], n["to"]["@id"][8:], n["associationType"]) for n in merged
+  ] == [
+    ("Top", "Row", "presentation"),
+    ("Top", "Row", "calculation"),
+    ("Row", "Shared", "presentation"),
+    ("Row", "Shared", "calculation"),
+    ("Row", "Part", "presentation"),
+    ("Row", "Part", "calculation"),
+    ("Row", "Name", "definition"),
+  ]
+  assert merged[4]["@id"] == "_:filer-pres-is-x-Row-Part"
+  assert merged[-1]["arcrole"].endswith("/placement-option")
+  assert merge_totals(merged, {"IS-x": {"Name": "Row"}}) == merged

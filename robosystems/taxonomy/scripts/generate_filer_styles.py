@@ -13,6 +13,8 @@ from the Styles a ledger renders (the package is in no manifest). Two kinds:
   calculation trees; a total has to be stated by ``TOTAL_SHARE`` of them, a
   smaller one being a plain row. Derived on every other filer, so the rest can
   test it.
+  Where a sector's filers lay a statement out in more than one way, the totals
+  that come out side by side are put in order by hand (``chain_totals``).
 
 A cash flow statement opens on ``ProfitLoss`` in every style
 (``open_on_profit_loss``).
@@ -67,6 +69,7 @@ _PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
 _SUMMATION = "http://www.xbrl.org/2003/arcrole/summation-item"
 _OTHER = "https://robosystems.ai/arcrole/placement-other"
 _BREAKDOWN = "https://robosystems.ai/arcrole/placement-breakdown"
+_OPTION = "https://robosystems.ai/arcrole/placement-option"
 _LABEL = "http://www.xbrl.org/2003/role/label"
 _DOCUMENTATION = "http://www.xbrl.org/2003/role/documentation"
 
@@ -837,6 +840,224 @@ def open_on_profit_loss(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
   return out
 
 
+# A sector's chain of totals, set by hand: network -> the row -> the total it
+# adds into, and its weight there. A sector's rows and their totals are read
+# from its filers, each row under the total most of them add it into; where
+# they lay a statement out in more than one way, two totals that are the same
+# figure at different filers (income before tax less tax, and profit or loss)
+# come out side by side under one total, and neither adds up. The chain says
+# which is above which, as the corporate style's own networks do.
+_PRETAX = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+_ALL_EQUITY = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+_CHAINS: dict[str, dict[str, tuple[str, float]]] = {
+  "IS-insurer": {
+    _PRETAX: ("ProfitLoss", 1.0),
+    "IncomeTaxExpenseBenefit": ("ProfitLoss", -1.0),
+    "ProfitLoss": ("NetIncomeLoss", 1.0),
+    # An insurer's total of expenses takes its cost of services and the
+    # interest it states beside its benefits.
+    "CostOfGoodsAndServicesSold": ("BenefitsLossesAndExpenses", 1.0),
+    "InterestExpenseNonoperating": ("BenefitsLossesAndExpenses", 1.0),
+  },
+  "IS-reit": {
+    _PRETAX: ("ProfitLoss", 1.0),
+    "OperatingExpenses": ("CostsAndExpenses", 1.0),
+  },
+  # Equity with the minority's share is shareholders' equity and that share:
+  # the two totals of equity are one above the other, never side by side.
+  "BS-insurer": {"StockholdersEquity": (_ALL_EQUITY, 1.0)},
+  "BS-bank": {
+    "StockholdersEquity": (_ALL_EQUITY, 1.0),
+    "MinorityInterest": (_ALL_EQUITY, 1.0),
+  },
+}
+# And where the rows filers add straight into one total belong under a total
+# inside it: network -> the outer total -> (the inner one, the rows that stay).
+# A real estate trust's profit or loss is income before tax less tax, with the
+# operating and other lines in income before tax; its total of costs and
+# expenses is its operating expenses and the interest beside them. The row for
+# an outer total's remainder stays with it.
+_WITHIN: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
+  "IS-reit": {
+    "ProfitLoss": (
+      _PRETAX,
+      (
+        "IncomeTaxExpenseBenefit",
+        "IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+      ),
+    ),
+    "CostsAndExpenses": (
+      "OperatingExpenses",
+      ("OtherCostAndExpenseOperating", "InterestExpenseOperating"),
+    ),
+  },
+}
+_REMAINDER = "NotSeparatelyReported"
+
+
+def chain_totals(
+  nodes: list[dict[str, Any]],
+  chains: dict[str, dict[str, tuple[str, float]]] | None = None,
+  within: dict[str, dict[str, tuple[str, tuple[str, ...]]]] | None = None,
+) -> list[dict[str, Any]]:
+  """Every sector network with its chain of totals as ``_CHAINS`` and
+  ``_WITHIN`` set it.
+
+  A row of the chain is moved under its total, in the presentation and in the
+  calculation, at the weight given; a row the network does not have, or whose
+  total it does not have, is left alone. A row that adds straight into an
+  outer total of ``_WITHIN`` is moved under the inner one at the weight it
+  had. Run on nodes already so, it changes nothing."""
+  given = _CHAINS if chains is None else chains
+  within = (_WITHIN if chains is None else {}) if within is None else within
+  chains = {name: dict(given.get(name, {})) for name in {*given, *within}}
+  for node in nodes:
+    if (
+      node.get("@type") != "rs:Association"
+      or node.get("associationType") != "calculation"
+    ):
+      continue
+    name = str(node.get("role") or "").removeprefix(_PKG).removeprefix("calc/")
+    rule = within.get(name, {}).get(local(node["from"]["@id"]))
+    row = local(node["to"]["@id"])
+    if rule is None or row in chains[name]:
+      continue
+    inner, stay = rule
+    if row != inner and row not in stay and not row.endswith(_REMAINDER):
+      chains[name][row] = (inner, node["weight"])
+
+  def network(node: dict[str, Any]) -> str | None:
+    if node.get("@type") != "rs:Association":
+      return None
+    name = str(node.get("role") or "").removeprefix(_PKG).removeprefix("calc/")
+    return name if name in chains else None
+
+  held: dict[str, set[str]] = defaultdict(set)
+  summed: set[tuple[str, str]] = set()
+  for node in nodes:
+    name = network(node)
+    if name is None:
+      continue
+    if node["associationType"] == "presentation":
+      held[name].update((node["from"]["@id"], node["to"]["@id"]))
+    elif node["associationType"] == "calculation":
+      summed.add((name, node["to"]["@id"]))
+  out: list[dict[str, Any]] = []
+  for node in nodes:
+    name = network(node)
+    kind = node.get("associationType")
+    link = chains[name].get(local(node["to"]["@id"])) if name else None
+    if name is None or link is None or kind not in ("presentation", "calculation"):
+      out.append(node)
+      continue
+    total, weight = rs(link[0]), link[1]
+    row = node["to"]["@id"]
+    if total not in held[name]:
+      out.append(node)
+      continue
+    role = _PKG + name
+    old, tag = _arc_tag(role, node["from"]["@id"], row), _arc_tag(role, total, row)
+    moved = node | {"@id": node["@id"].replace(old, tag), "from": {"@id": total}}
+    if kind == "calculation":
+      moved["weight"] = weight
+    out.append(moved)
+    if kind == "presentation" and (name, row) not in summed:
+      out.append(
+        {
+          "@id": f"_:filer-calc-{tag}",
+          "from": {"@id": total},
+          "to": {"@id": row},
+          "associationType": "calculation",
+          "role": f"{_PKG}calc/{name}",
+          "weight": weight,
+          "order": node.get("order"),
+          "@type": "rs:Association",
+          "arcrole": _SUMMATION,
+        }
+      )
+  return out
+
+
+# Two names a sector's filers give one total: network -> the name -> the row
+# that is the total. An insurer's total of expenses is benefits, losses and
+# expenses; some tag it costs and expenses, some operating expenses, and as
+# three rows each held a part of what the others should.
+_SAME: dict[str, dict[str, str]] = {
+  "IS-insurer": {
+    "OperatingExpenses": "BenefitsLossesAndExpenses",
+    "CostsAndExpenses": "BenefitsLossesAndExpenses",
+  },
+}
+
+
+def merge_totals(
+  nodes: list[dict[str, Any]], same: dict[str, dict[str, str]] | None = None
+) -> list[dict[str, Any]]:
+  """Every sector network with each total of ``_SAME`` on one row.
+
+  The name stops being a row: what added into it adds into the row at the
+  weight it had, its own row for the remainder goes, and a placement-option
+  arc says the name is another form of the row, so a report that states the
+  total under that name is read as stating the row. Run on nodes already so,
+  it changes nothing."""
+  same = _SAME if same is None else same
+
+  def network(node: dict[str, Any]) -> str | None:
+    if node.get("@type") != "rs:Association":
+      return None
+    name = str(node.get("role") or "").removeprefix(_PKG).removeprefix("calc/")
+    return name if name in same else None
+
+  have: set[tuple[str, str, str, str]] = set()
+  rows: dict[str, set[str]] = defaultdict(set)
+  for node in nodes:
+    name = network(node)
+    if name is not None:
+      up, down = node["from"]["@id"], node["to"]["@id"]
+      have.add((name, node["associationType"], up, down))
+      if node["associationType"] == "presentation":
+        rows[name].update((up, down))
+  out: list[dict[str, Any]] = []
+  for node in nodes:
+    name = network(node)
+    if name is None:
+      out.append(node)
+      continue
+    kind = node["associationType"]
+    up, down = node["from"]["@id"], node["to"]["@id"]
+    merged = {rs(q): rs(row) for q, row in same[name].items() if rs(row) in rows[name]}
+    if down in merged and kind != "definition":
+      continue
+    if up not in merged:
+      out.append(node)
+      continue
+    row = merged[up]
+    if local(down).endswith(_REMAINDER) or (name, kind, row, down) in have:
+      continue
+    role = _PKG + name
+    old, tag = _arc_tag(role, up, down), _arc_tag(role, row, down)
+    out.append(node | {"@id": node["@id"].replace(old, tag), "from": {"@id": row}})
+  for name, names in same.items():
+    for q, row in names.items():
+      known = (name, "presentation", rs(row), rs(q)) in have or any(
+        (name, "presentation", up, rs(q)) in have for up in rows[name]
+      )
+      if known and (name, "definition", rs(row), rs(q)) not in have:
+        out.append(
+          {
+            "@id": f"_:filer-option-{_arc_tag(_PKG + name, row, q)}",
+            "@type": "rs:Association",
+            "from": {"@id": rs(row)},
+            "to": {"@id": rs(q)},
+            "associationType": "definition",
+            "arcrole": _OPTION,
+            "role": _PKG + name,
+          }
+        )
+  return out
+
+
 def _anchor(role: str, row: str, name: str) -> dict[str, Any]:
   return {
     "@id": f"_:filer-anchor-{role.removeprefix(_PKG).lower()}-{local(name)}",
@@ -1044,6 +1265,8 @@ def main() -> None:
   for shape, name, code in SECTORS:
     sector(package, name, code, by_shape[shape])
   package.nodes = open_on_profit_loss(package.nodes)
+  package.nodes = chain_totals(package.nodes)
+  package.nodes = merge_totals(package.nodes)
   styles = json.loads(
     (PACKAGES / "rs-gaap-reporting-styles/v1/taxonomy.jsonld").read_text()
   )
