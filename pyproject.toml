@@ -1,6 +1,6 @@
 [project]
 name = "robosystems"
-version = "1.29.0"
+version = "1.29.1"
 description = "The open-source knowledge graph for finance: the knowledge layer for finance AI"
 requires-python = ">=3.14"
 authors = [
