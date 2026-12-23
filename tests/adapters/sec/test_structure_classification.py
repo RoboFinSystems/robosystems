@@ -23,6 +23,11 @@ class TestClassifyStatement:
       ("CONSOLIDATED STATEMENTS OF CASH FLOWS", "cash_flow_statement"),
       ("CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME", "comprehensive_income"),
       ("Consolidated Statements of Comprehensive Loss", "comprehensive_income"),
+      ("Consolidated Statements of Comprehensive Earnings", "comprehensive_income"),
+      (
+        "Consolidated Statements of Comprehensive (Loss) Income",
+        "comprehensive_income",
+      ),
       ("CONSOLIDATED STATEMENTS OF STOCKHOLDERS' EQUITY", "equity_statement"),
     ],
   )

@@ -25,7 +25,10 @@ from robosystems.operations.standardization.types import (
 
 # What a statement's title says, most specific first: comprehensive income is
 # not the income statement, and "operations" alone is too broad to be one.
-_COMPREHENSIVE = ("comprehensive income", "comprehensive loss")
+# Filers word the comprehensive statement many ways (comprehensive earnings,
+# comprehensive (loss) income, comprehensive operations), so the word alone
+# marks it.
+_COMPREHENSIVE = "comprehensive"
 _TITLES: tuple[tuple[str, tuple[str, ...]], ...] = (
   ("balance", ("balance sheet", "financial position", "financial condition")),
   ("cashflow", ("cash flow",)),
@@ -65,7 +68,7 @@ def statement_of(definition: str | None) -> str | None:
     if any(word in title for word in words):
       # A statement of comprehensive income alone is not the income statement;
       # one statement of income and comprehensive income is.
-      if statement == "income" and any(word in title for word in _COMPREHENSIVE):
+      if statement == "income" and _COMPREHENSIVE in title:
         joined = " and comprehensive" in title or " and other comprehensive" in title
         return "income" if joined else "comprehensive"
       return statement

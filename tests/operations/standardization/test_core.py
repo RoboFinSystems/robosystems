@@ -21,6 +21,7 @@ from robosystems.operations.standardization import (
   resolve,
   statement_of,
 )
+from robosystems.operations.standardization.report_lines import _faces
 
 pytestmark = pytest.mark.unit
 
@@ -184,6 +185,18 @@ class TestStatementOf:
       ("Consolidated Statements of Loss", "income"),
       ("Consolidated Statements of Net Loss and Comprehensive Loss", "income"),
       ("Consolidated Statements of Comprehensive Loss", "comprehensive"),
+      ("Consolidated Statements of Comprehensive Earnings", "comprehensive"),
+      ("Consolidated Statements of Comprehensive (Loss) Income", "comprehensive"),
+      ("Consolidated Statements of Comprehensive (Loss)/Income", "comprehensive"),
+      (
+        "Condensed Consolidated Statements of Comprehensive Operations",
+        "comprehensive",
+      ),
+      ("Consolidated Statements of Earnings and Comprehensive Earnings", "income"),
+      (
+        "Consolidated Statements of Operations and Comprehensive (Loss) Income",
+        "income",
+      ),
       ("Consolidated Statements of Stockholders' Equity (Deficit)", None),
       ("Consolidated Statements of Allowance for Loan Losses", None),
       ("Statement of Changes in Loss Reserves", None),
@@ -196,6 +209,27 @@ class TestStatementOf:
 
   def test_a_disclosure_is_not_a_statement(self):
     assert statement_of("0000030 - Disclosure - Income Taxes") is None
+
+
+class TestWhichStatementIsRead:
+  @staticmethod
+  def _net(definition: str):
+    return NS(kind="presentation", definition=definition)
+
+  def test_a_comprehensive_statement_filed_first_is_not_the_income_statement(self):
+    comprehensive = self._net(
+      "100030 - Statement - Consolidated Statements of Comprehensive (Loss) Income"
+    )
+    operations = self._net("100040 - Statement - Consolidated Statements of Operations")
+    taken = _faces(NS(networks=[comprehensive, operations]))
+    assert taken["income"] is operations
+    assert taken["comprehensive"] is comprehensive
+
+  def test_with_no_income_statement_the_comprehensive_one_is_read_as_it(self):
+    only = self._net(
+      "100030 - Statement - Consolidated Statements of Comprehensive Earnings"
+    )
+    assert _faces(NS(networks=[only]))["income"] is only
 
 
 def _model():
