@@ -40,6 +40,8 @@ class TestClassifyStatement:
       "Consolidated Statements of Operations and Comprehensive Loss",
       "Consolidated Statements of Income and Comprehensive Income",
       "Statements of Operations and Other Comprehensive Income",
+      "Consolidated Statements of Operations & Comprehensive Income (Loss)",
+      "Condensed Consolidated Statements of Income and Total Comprehensive Income",
     ],
   )
   def test_one_combined_statement_is_the_income_statement(self, title):

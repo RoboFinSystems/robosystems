@@ -69,10 +69,20 @@ def statement_of(definition: str | None) -> str | None:
       # A statement of comprehensive income alone is not the income statement;
       # one statement of income and comprehensive income is.
       if statement == "income" and _COMPREHENSIVE in title:
-        joined = " and comprehensive" in title or " and other comprehensive" in title
-        return "income" if joined else "comprehensive"
+        return "income" if _joined(title, words) else "comprehensive"
       return statement
   return None
+
+
+def _joined(title: str, income_words: tuple[str, ...]) -> bool:
+  """One statement of income and comprehensive income, whatever joins the two
+  (and, an ampersand, a comma, "and total"): an income word comes before
+  "comprehensive". Retained earnings ahead of it is a statement of equity's
+  wording, not an income statement's."""
+  if " and comprehensive" in title or " and other comprehensive" in title:
+    return True
+  head = title.split(_COMPREHENSIVE, 1)[0].replace("retained earnings", "")
+  return any(word in head for word in income_words)
 
 
 def _is_heading(label: str) -> bool:

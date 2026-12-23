@@ -193,6 +193,17 @@ class TestStatementOf:
         "comprehensive",
       ),
       ("Consolidated Statements of Earnings and Comprehensive Earnings", "income"),
+      ("Statements of Earnings and Total Comprehensive Earnings", "income"),
+      ("Consolidated Statements of Operations & Comprehensive Income (Loss)", "income"),
+      ("Consolidated Statements of Income and of Comprehensive Income", "income"),
+      ("Statements of Earnings, Comprehensive Income and Retained Earnings", "income"),
+      ("Consolidated Statements of Profit and Other Comprehensive Income", "income"),
+      ("Income Statements and Statements of Comprehensive Income", "income"),
+      (
+        "Statements of Changes in Retained Earnings, Accumulated Other "
+        "Comprehensive Loss",
+        "comprehensive",
+      ),
       (
         "Consolidated Statements of Operations and Comprehensive (Loss) Income",
         "income",
