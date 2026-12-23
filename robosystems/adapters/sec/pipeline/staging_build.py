@@ -377,6 +377,34 @@ def _free_gb(path: Path) -> float:
   return round(shutil.disk_usage(folder).free / (1024**3), 1)
 
 
+def cpu_model(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
+  """The processors this task was given, to tell one build's host from another's.
+
+  Fargate does not fix a CPU model, so two runs of one build can differ by the
+  host alone. x86 names its model; ARM gives an implementer and a part number.
+  """
+  try:
+    lines = cpuinfo.read_text().splitlines()
+  except OSError:
+    return "unknown"
+  fields: dict[str, list[str]] = {}
+  for line in lines:
+    key, found, value = line.partition(":")
+    if found:
+      fields.setdefault(key.strip(), []).append(value.strip())
+  names = fields.get("model name")
+  if not names:
+    parts = fields.get("CPU part", [])
+    implementers = fields.get("CPU implementer", [])
+    names = [
+      f"ARM implementer {implementer} part {part}"
+      for implementer, part in zip(implementers, parts, strict=False)
+    ]
+  if not names:
+    return "unknown"
+  return ", ".join(f"{names.count(name)} x {name}" for name in dict.fromkeys(names))
+
+
 @asset(
   group_name="sec_pipeline",
   description="Build the SEC staging database on the orchestrator and publish it",
@@ -420,6 +448,7 @@ def sec_staging_built(
   memory_mb = _limit_mb(config.duckdb_memory_limit)
   free_gb = {"start": _free_gb(path)}
   context.log.info(f"Free disk at start: {free_gb['start']} GB")
+  context.log.info(f"CPU: {cpu_model()}")
 
   destination: dict[str, str] = {}
   s3: Any = None

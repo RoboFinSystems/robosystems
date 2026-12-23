@@ -511,6 +511,12 @@ class TestReadEndpoints:
     assert data["name"] == "Financial Operator"
     assert "financial_analysis" in data["capabilities"]
 
+  def test_a_hyphenated_operator_name_reaches_the_registry(self, client):
+    # `report-reader` is a registered name; the path must not refuse its hyphen.
+    response = client.get(f"/v1/graphs/{VALID_TEST_GRAPH_ID}/operator/report-reader")
+
+    assert response.status_code == 404
+
   def test_openapi_documents_the_operator_endpoints(self, client):
     response = client.get("/openapi.json")
 

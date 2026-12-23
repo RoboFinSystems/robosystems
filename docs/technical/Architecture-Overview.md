@@ -595,7 +595,7 @@ The manifest registry (`config/shared_repositories.py`) lazy-loads all manifests
 
 **SEC Adapter Details:**
 - **EDGAR client**: xbrlkit's `EdgarClient`, bound to the platform's User-Agent, rate limits, and retry policy
-- **XBRLGraphProcessor**: Loads, parses, and projects one filing on xbrlkit (Arelle underneath), then adds text-block externalization, semantic enrichment, and association classification
+- **XBRLGraphProcessor**: Loads, parses, and projects one filing on xbrlkit (Arelle underneath), then adds text-block externalization and semantic enrichment
 - **XBRLDuckDBGraphProcessor**: Orchestrates S3 → DuckDB → LadybugDB flow
 - Creates nodes: Entity, Report, Fact, Element, Period, Unit, Taxonomy
 - Outputs quarter-partitioned Parquet files to S3

@@ -26,6 +26,7 @@ from .staging_build import (
   _destination,
   _free_gb,
   _s3_client,
+  cpu_model,
   fetch_published_file,
   publish_staging_file,
   refuse_outside_its_job,
@@ -271,6 +272,7 @@ def sec_graph_built(
   source = _destination(graph_id, config.staging_trial)
   s3 = _s3_client()
   free_gb = {"start": _free_gb(staged_file)}
+  context.log.info(f"CPU: {cpu_model()}")
   size = fetch_published_file(s3, source["bucket"], source["s3_key"], staged_file)
   if size is None:
     raise Failure(
