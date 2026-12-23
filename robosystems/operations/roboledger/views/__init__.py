@@ -7,6 +7,7 @@ extensions OLTP database live in `reads/`.
 
 from robosystems.operations.roboledger.views.concept_names import (
   ConceptNames,
+  ConceptNamesTooLargeError,
   resolve_concepts,
 )
 from robosystems.operations.roboledger.views.concept_values import (
@@ -58,6 +59,7 @@ from robosystems.operations.roboledger.views.information_blocks import (
 __all__ = [
   "BlockNotFoundError",
   "ConceptNames",
+  "ConceptNamesTooLargeError",
   "FactGridBuilder",
   "FactGridTooBroadError",
   "FilingRef",

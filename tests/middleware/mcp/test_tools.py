@@ -262,6 +262,29 @@ class TestBuildFactGridTool:
 
   @pytest.mark.asyncio
   @pytest.mark.unit
+  async def test_more_concept_names_than_a_call_takes_are_refused(
+    self, mock_graph_client
+  ):
+    mock_graph_client.graph_id = "sec"
+    tool = BuildFactGridTool(mock_graph_client)
+
+    with patch(
+      "robosystems.middleware.mcp.tools.fact_grid_tool.query_fact_grid",
+      new_callable=AsyncMock,
+    ) as query:
+      result = await tool.execute(
+        {
+          "canonical_concepts": [f"measure {i}" for i in range(500)],
+          "entity": "NVDA",
+          "fiscal_year": 2025,
+        }
+      )
+
+    assert result["error"] == "invalid_concepts"
+    query.assert_not_awaited()
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
   async def test_build_fact_grid_missing_elements(self, mock_graph_client):
     """Fails validation without elements or canonical_concepts."""
     tool = BuildFactGridTool(mock_graph_client)

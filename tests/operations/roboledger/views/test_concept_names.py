@@ -1,8 +1,15 @@
 """Which concept a name given in ``canonical_concepts`` means."""
 
 import pytest
+from pydantic import ValidationError
 
+from robosystems.models.api.views.view_config import (
+  MAX_CONCEPT_NAME_LENGTH,
+  MAX_CONCEPT_NAMES,
+  CreateViewRequest,
+)
 from robosystems.operations.roboledger.views import (
+  ConceptNamesTooLargeError,
   UnknownConceptError,
   concept_names,
   resolve_concepts,
@@ -153,3 +160,39 @@ def test_the_names_are_embedded_once(model):
   resolve_concepts(["buybacks"])
 
   assert Counting.calls == 1
+
+
+@pytest.mark.unit
+def test_more_names_than_a_call_takes_are_refused_before_the_model(model):
+  model(_NoModel())
+  names = [f"made up measure {i}" for i in range(MAX_CONCEPT_NAMES + 1)]
+  with pytest.raises(ConceptNamesTooLargeError, match="at most"):
+    resolve_concepts(names)
+
+
+@pytest.mark.unit
+def test_a_name_longer_than_a_call_takes_is_refused_before_the_model(model):
+  model(_NoModel())
+  with pytest.raises(ConceptNamesTooLargeError, match="characters"):
+    resolve_concepts(["x" * (MAX_CONCEPT_NAME_LENGTH + 1)])
+
+
+@pytest.mark.unit
+def test_the_whole_table_fits_in_one_call(model):
+  model(_NoModel())
+  ids = sorted({concept for _, concept in concept_names._names()})
+  assert len(ids) <= MAX_CONCEPT_NAMES
+  assert resolve_concepts(ids).concepts == ids
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+  "names",
+  [
+    [f"made up measure {i}" for i in range(MAX_CONCEPT_NAMES + 1)],
+    ["x" * (MAX_CONCEPT_NAME_LENGTH + 1)],
+  ],
+)
+def test_the_request_refuses_what_the_resolver_would(names):
+  with pytest.raises(ValidationError):
+    CreateViewRequest(canonical_concepts=names, entity="NVDA", fiscal_year=2025)
