@@ -52,6 +52,7 @@ from robosystems.models.api.extensions.reports import (
   SearchTextResponse,
 )
 from robosystems.models.api.views import (
+  ConceptMatch,
   CreateViewRequest,
   ElementSummary,
   FactRecord,
@@ -84,6 +85,7 @@ from robosystems.operations.roboledger.views import (
   query_read_text,
   query_search_text,
   report_coordinates,
+  resolve_concepts,
   resolve_filing,
   resolve_report,
   resolved_report_info,
@@ -193,11 +195,15 @@ async def build_fact_grid_op(
 
   async def _runner():
     start_time = time.time()
+    concepts, concept_matches = body.canonical_concepts, []
     try:
+      if concepts:
+        names = await run_off_loop(resolve_concepts, concepts)
+        concepts, concept_matches = names.concepts, names.matches
       fact_data, truncated = await query_fact_grid(
         graph_id=graph_id,
         elements=body.elements or None,
-        canonical_concepts=body.canonical_concepts or None,
+        canonical_concepts=concepts or None,
         periods=body.periods or None,
         entity=body.entity,
         entities=body.entities or None,
@@ -223,12 +229,13 @@ async def build_fact_grid_op(
       source="fact_grid",
       truncated=truncated,
       elements_not_found=elements_not_found(
-        [*body.elements, *body.canonical_concepts], fact_data, truncated=truncated
+        [*body.elements, *concepts], fact_data, truncated=truncated
       ),
+      concept_matches=[ConceptMatch(**match) for match in concept_matches],
       fiscal_year_note=fiscal_year_note(
         graph_id,
         body.elements,
-        concepts=body.canonical_concepts,
+        concepts=concepts,
         form=body.form,
         fiscal_year=body.fiscal_year,
       ),

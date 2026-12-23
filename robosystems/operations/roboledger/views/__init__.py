@@ -5,6 +5,10 @@ so the same reads serve either graph_id. Transactional lookups against the
 extensions OLTP database live in `reads/`.
 """
 
+from robosystems.operations.roboledger.views.concept_names import (
+  ConceptNames,
+  resolve_concepts,
+)
 from robosystems.operations.roboledger.views.concept_values import (
   UnknownConceptError,
   source_note,
@@ -53,6 +57,7 @@ from robosystems.operations.roboledger.views.information_blocks import (
 
 __all__ = [
   "BlockNotFoundError",
+  "ConceptNames",
   "FactGridBuilder",
   "FactGridTooBroadError",
   "FilingRef",
@@ -76,6 +81,7 @@ __all__ = [
   "query_read_text",
   "query_search_text",
   "report_coordinates",
+  "resolve_concepts",
   "resolve_filing",
   "resolve_report",
   "resolved_report_info",

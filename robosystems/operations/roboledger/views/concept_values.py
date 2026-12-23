@@ -32,9 +32,20 @@ _YEAR_DAYS, _ROUNDING = 350, 15
 class UnknownConceptError(ValueError):
   """A concept the table does not have."""
 
-  def __init__(self, unknown: list[str], known: Iterable[str]) -> None:
+  def __init__(
+    self,
+    unknown: list[str],
+    known: Iterable[str],
+    closest: dict[str, list[str]] | None = None,
+  ) -> None:
+    named = [
+      f"{name} (closest: {', '.join(closest[name])})"
+      if closest and closest.get(name)
+      else name
+      for name in unknown
+    ]
     super().__init__(
-      f"Unknown canonical_concepts: {', '.join(unknown)}. The concepts are: "
+      f"Unknown canonical_concepts: {'; '.join(named)}. The concepts are: "
       f"{', '.join(sorted(known))}. For any other line, pass its qname in elements."
     )
 

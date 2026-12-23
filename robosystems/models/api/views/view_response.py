@@ -57,7 +57,7 @@ class FactRecord(BaseModel):
   )
   concept: str | None = Field(
     default=None,
-    description="The entry of `canonical_concepts` this value answers; null for a value asked for by element.",
+    description="The concept this value answers, as `canonical_concepts` asked for it or as the name given there was matched; null for a value asked for by element.",
   )
   source: str | None = Field(
     default=None,
@@ -137,6 +137,24 @@ class ElementSummary(BaseModel):
   max: float = Field(..., description="Maximum value across the returned facts")
 
 
+class ConceptMatch(BaseModel):
+  """What a name given in `canonical_concepts` was read as."""
+
+  asked: str = Field(..., description="The name as it was given")
+  concept: str = Field(..., description="The concept it was read as")
+  match: str = Field(
+    ...,
+    description=(
+      "'alias' when the name is one the concept goes by; 'nearest' when it was "
+      "the closest concept by meaning, which is worth checking"
+    ),
+  )
+  similarity: float | None = Field(
+    default=None,
+    description="How close the name is to the concept, 0 to 1; set with 'nearest'.",
+  )
+
+
 class ViewMetadata(BaseModel):
   view_id: str = Field(..., description="Unique view identifier")
   facts_processed: int = Field(..., description="Number of facts processed")
@@ -160,6 +178,13 @@ class ViewMetadata(BaseModel):
       "Requested elements and concepts that no returned fact is on, for any entity or "
       "period asked for. Empty when the result was truncated, since the facts "
       "left out may have been on them."
+    ),
+  )
+  concept_matches: list[ConceptMatch] = Field(
+    default_factory=list,
+    description=(
+      "One entry for each name in `canonical_concepts` that is not a concept's "
+      "own: the concept it was read as. Empty when every name was a concept."
     ),
   )
   fiscal_year_note: str | None = Field(

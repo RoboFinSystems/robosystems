@@ -10,6 +10,7 @@ from robosystems.models.api.views.view_config import (
   ViewConfig,
 )
 from robosystems.models.api.views.view_response import (
+  ConceptMatch,
   ElementSummary,
   FactRecord,
   GraphFreshness,
@@ -18,6 +19,7 @@ from robosystems.models.api.views.view_response import (
 )
 
 __all__ = [
+  "ConceptMatch",
   "CreateViewRequest",
   "Dimension",
   "DimensionType",

@@ -191,7 +191,7 @@ Other optional fields scope the query further: `entity`, `entities[]`, `form`, `
 
 On SEC, `rs-gaap` elements are the standardized rows: one element per concept, whichever tag each filer used. Not every filer has them. With `form`, a standardized value is matched by the filing it was read from. Without it, `fiscal_year` is the calendar year the fiscal year ends in, so read `period_end` for a filer whose year ends in January or February. Where the income statement and the cash flow statement put different values on one row, as net income before and after noncontrolling interests, the income statement's is returned.
 
-`canonical_concepts` is the short way to those rows: `revenue` is answered from `rs-gaap:Revenues` for every company that has it. Where a company has no standardized value, the figure it tagged is returned instead, from a curated table of `us-gaap` and `ifrs-full` elements. An unknown name returns `400` with the full list of names. On SEC each fact carries:
+`canonical_concepts` is the short way to those rows: `revenue` is answered from `rs-gaap:Revenues` for every company that has it. Where a company has no standardized value, the figure it tagged is returned instead, from a curated table of `us-gaap` and `ifrs-full` elements. A name that is not a concept's own is matched to one: a name the concept goes by (`sales`, `capex`, `COGS`) always, and any other name only when one concept is clearly the closest in meaning. `metadata.concept_matches` lists what each such name was read as, with `match` set to `alias` or `nearest`. A name that matches no concept closely returns `400` with the closest concepts and the full list of names. On SEC each fact carries:
 
 | Field | Meaning |
 |---|---|
