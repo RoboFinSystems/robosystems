@@ -289,6 +289,14 @@ class IndexDocumentOp(BaseModel):
   external_id: str | None = Field(
     default=None, description="Upsert key (create): re-indexing the same id replaces"
   )
+  search: bool | None = Field(
+    default=None,
+    description=(
+      "For a stored file (update only): turn its search on or off. On, its "
+      "pages are read in the background and the file counts toward the plan's "
+      "document limit; off, its pages leave the search and it stops counting."
+    ),
+  )
 
 
 class DeleteDocumentOp(BaseModel):
@@ -339,6 +347,16 @@ class CompleteDocumentUploadOp(BaseModel):
   title: str = Field(..., min_length=1, max_length=500, description="Document title")
   tags: list[str] | None = Field(default=None, description="Optional labels")
   folder: str | None = Field(default=None, description="Optional folder")
+  search: bool = Field(
+    default=False,
+    description=(
+      "Index the file's pages for search. Off by default: the file is stored "
+      "and read, not searched, and does not count toward the plan's document "
+      "limit. On, a PDF's text is read in the background, each page becomes "
+      "searchable, and **the file counts as one document toward that limit**. "
+      "At the limit the file is still stored, and is not indexed."
+    ),
+  )
 
 
 class IngestFileOp(BaseModel):

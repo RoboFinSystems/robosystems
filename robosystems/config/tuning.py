@@ -13,6 +13,7 @@ from .defaults import (
   CacheDefaults,
   CircuitBreakerDefaults,
   DatabaseDefaults,
+  DocumentDefaults,
   LimitsDefaults,
   LoadSheddingDefaults,
   MaterializationDefaults,
@@ -376,6 +377,19 @@ class TuningConfig:
   def get_org_graphs_default_limit(cls) -> int:
     """Get default maximum graphs per organization."""
     return cls.get_int("limits/ORG_GRAPHS_DEFAULT", LimitsDefaults.ORG_GRAPHS_DEFAULT)
+
+  # =========================================================================
+  # DOCUMENT ACCESSORS
+  # =========================================================================
+
+  @classmethod
+  def get_document_index_max_pages(cls) -> int:
+    """Pages of one stored file that are indexed for search, held between 1
+    and the most the indexing task's budget covers."""
+    from .constants import DOCUMENT_INDEX_PAGE_CEILING
+
+    pages = cls.get_int("documents/INDEX_MAX_PAGES", DocumentDefaults.INDEX_MAX_PAGES)
+    return max(1, min(pages, DOCUMENT_INDEX_PAGE_CEILING))
 
   # =========================================================================
   # MATERIALIZATION ACCESSORS

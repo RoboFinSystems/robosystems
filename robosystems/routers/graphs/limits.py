@@ -220,7 +220,8 @@ async def get_graph_limits(
         # Credits are optional in the response, but the failure must be visible.
         logger.warning(f"Could not get credit limits for {graph_id}: {e}")
 
-    # Mirrors DocumentService._check_tier_limit: only uploaded documents count.
+    # Mirrors DocumentService._check_tier_limit: text documents and the stored
+    # files indexed for search count.
     document_limits = None
     if not is_shared:
       try:
@@ -228,9 +229,7 @@ async def get_graph_limits(
         from robosystems.models.core import Document
 
         max_documents = get_tier_max_documents(graph_tier)
-        document_count = Document.count_by_graph(
-          graph_id, session, source_type="uploaded_doc"
-        )
+        document_count = Document.count_toward_limit(graph_id, session)
         document_limits = DocumentLimits(
           current_count=document_count,
           max_documents=max_documents,

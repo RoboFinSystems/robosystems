@@ -6,6 +6,11 @@ row through the same section → embed → store path a save takes. Run it to
 fill the sections of documents saved before the table existed (an upgrade
 from a release that kept them in OpenSearch does this), or to repair a graph.
 
+A stored file is rebuilt too when it is indexed for search: its PDF is read
+again and its pages re-embedded. A file that is only stored has no sections
+and is passed over, as it is by ``only_missing``, which looks for text
+documents alone.
+
 SEC content is not rebuilt here; that is the SEC text-index pipeline.
 """
 

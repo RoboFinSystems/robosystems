@@ -313,8 +313,11 @@ async def forget_op(
   operation_id="indexDocument",
   summary="Index a Document",
   description="Create a document (omit `document_id`) or update one (provide it). "
-  "Stored in PostgreSQL with the sections search reads. Not available on a "
-  "subgraph: store the document on the parent graph.",
+  "Stored in PostgreSQL with the sections search reads. For a stored file, "
+  "`search` turns its search on or off: on, its pages are read in the "
+  "background and the file counts as one document toward the plan's document "
+  "limit; off, its pages leave the search and it stops counting. Not "
+  "available on a subgraph: store the document on the parent graph.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},
@@ -332,8 +335,13 @@ async def index_document_op(
   cache: IdempotencyCache = Depends(get_idempotency_cache),
 ) -> OperationEnvelope:
   from robosystems.database import SessionFactory
+  from robosystems.middleware.operations import run_off_loop
   from robosystems.models.api.search import DocumentUploadRequest
-  from robosystems.operations.document_service import DocumentService
+  from robosystems.models.core.document import FILE_INDEXING
+  from robosystems.operations.document_service import (
+    DocumentService,
+    queue_file_index,
+  )
 
   _require_search_enabled()
   _block_shared_repo(graph_id)
@@ -352,9 +360,9 @@ async def index_document_op(
     body=body,
   )
 
-  # A sync runner goes to a worker thread: the service blocks (it embeds and
-  # indexes), and the API has one event loop.
-  def _runner():
+  # Off the event loop: the service blocks (it embeds and indexes), and the
+  # API has one loop.
+  def _save():
     session = SessionFactory()
     try:
       service = DocumentService(session)
@@ -364,10 +372,19 @@ async def index_document_op(
           for f in ("title", "content", "tags", "folder")
           if f in body.model_fields_set
         }
+        if body.search is not None:
+          kwargs["search"] = body.search
+          kwargs["tier"] = _resolve_graph_tier(graph_id, session)
         _doc, response = service.update_document(
           graph_id=graph_id, document_id=body.document_id, **kwargs
         )
       else:
+        if body.search is not None:
+          raise HTTPException(
+            status_code=422,
+            detail="search is set on a stored file; a text document is always "
+            "searched. Ask for a file's search when completing its upload.",
+          )
         if not body.title or body.content is None:
           raise HTTPException(
             status_code=422,
@@ -384,7 +401,7 @@ async def index_document_op(
         _doc, response = service.create_document(
           graph_id=graph_id, user_id=user.id, request=request, tier=tier
         )
-      return response.model_dump(mode="json")
+      return response
     except HTTPException:
       raise
     except KeyError as e:
@@ -393,6 +410,12 @@ async def index_document_op(
       raise HTTPException(status_code=422, detail=str(e))
     finally:
       session.close()
+
+  async def _runner():
+    response = await run_off_loop(_save)
+    if body.search and response.file and response.file.search == FILE_INDEXING:
+      await queue_file_index(graph_id, response.id, user_id)
+    return response.model_dump(mode="json")
 
   return await _dispatch(ctx, _runner, cache)
 
@@ -408,8 +431,10 @@ async def index_document_op(
   "presigned URL: PUT the file there with the same Content-Type (and "
   "Content-Length, if declared), then call `complete-document-upload`, which "
   "creates the document. Nothing is recorded until then, and an upload never "
-  "completed expires. A stored file is not indexed for search, does not count "
-  "toward the plan's document limit, and never changes once stored.",
+  "completed expires. A stored file never changes once stored. By default it "
+  "is not indexed for search and does not count toward the plan's document "
+  "limit; `complete-document-upload` takes `search` to index it, which is "
+  "what makes it count.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},
@@ -476,7 +501,14 @@ async def create_document_upload_op(
   description="Store an uploaded file as a document. The uploaded bytes are "
   "checked against the file's type and size cap and hashed (SHA-256); a file "
   "that fails the check is discarded. Completing the same upload again "
-  "returns the document it created. Returns the document.",
+  "returns the document it created. Returns the document.\n\n"
+  "With `search` set, the file is also indexed: a PDF's text is read in the "
+  "background, each page becomes searchable (`file.search` goes from "
+  "`indexing` to `indexed`), and the file counts as one document toward the "
+  "plan's document limit. Left unset, the file is stored and read, not "
+  "searched, and does not count. At the limit the file is still stored and "
+  "`file.search` reads `limit_reached`; a scan or a photo has no text to "
+  "index and reads `no_text`, and neither counts.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},
@@ -495,10 +527,12 @@ async def complete_document_upload_op(
 ) -> OperationEnvelope:
   from robosystems.database import SessionFactory
   from robosystems.middleware.operations import run_off_loop
+  from robosystems.models.core.document import FILE_INDEXING
   from robosystems.operations.document_service import (
     DocumentFileError,
     DocumentFileNotUploadedError,
     DocumentService,
+    queue_file_index,
   )
   from robosystems.routers.graphs.documents import document_to_detail
 
@@ -519,10 +553,18 @@ async def complete_document_upload_op(
     session = SessionFactory()
     try:
       # Reads and hashes up to the file cap, so not on the event loop.
+      tier = _resolve_graph_tier(graph_id, session) if body.search else None
       doc = await run_off_loop(
-        DocumentService(session).complete_file_upload, graph_id, str(user.id), body
+        DocumentService(session).complete_file_upload,
+        graph_id,
+        str(user.id),
+        body,
+        tier,
       )
-      return document_to_detail(doc).model_dump(mode="json")
+      detail = document_to_detail(doc)
+      if doc.file_status == FILE_INDEXING:
+        await queue_file_index(graph_id, str(doc.id), str(user.id))
+      return detail.model_dump(mode="json")
     except DocumentFileNotUploadedError as e:
       raise HTTPException(status_code=409, detail=str(e))
     except DocumentFileError as e:

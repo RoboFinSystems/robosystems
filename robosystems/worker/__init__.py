@@ -3,6 +3,7 @@ SSE. Task handlers register via the side-effect imports below.
 """
 
 # Side-effect imports: @register_task.
+import robosystems.operations.document_tasks as document_tasks  # noqa: F401
 import robosystems.operations.graph.tasks as graph_tasks  # noqa: F401
 import robosystems.operations.operators.adapters.worker_task as worker_task  # noqa: F401
 import robosystems.operations.roboledger.tasks as roboledger_tasks  # noqa: F401

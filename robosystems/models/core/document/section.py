@@ -17,8 +17,7 @@ EMBEDDING_DIM = 384
 
 # A section of a text document.
 ORIGIN_MARKDOWN = "markdown"
-# One page of a stored file. No row has it yet; it is here so that searching
-# stored files needs no migration.
+# One page of a stored file that is indexed for search.
 ORIGIN_FILE_PAGE = "file_page"
 
 # The text search configuration every statement must share with the column.
@@ -28,12 +27,16 @@ TEXT_SEARCH_CONFIG = "english"
 def searchable_text_sql(expression: str) -> str:
   """SQL for the text Postgres parses, from a column or a bind parameter.
 
-  The default parser reads a hyphen before a digit as a sign, so the 2024 of
-  INV-2024-001 is stored as -2024 and a search for 2024 misses it. Parted
-  there, an identifier or a date matches on any of its numbers. A query must
-  go through the same expression as the column.
+  Two things the default parser reads badly are rewritten first. A comma that
+  groups thousands splits a number, so 1,234.56 is stored as 1 and 234.56 and
+  a search for 1234.56 misses it: the comma is dropped. A hyphen before a
+  digit is read as a sign, so the 2024 of INV-2024-001 is stored as -2024 and
+  a search for 2024 misses it: parted there, an identifier or a date matches
+  on any of its numbers. A query must go through the same expression as the
+  column.
   """
-  return f"regexp_replace({expression}, '(\\w)-(?=\\d)', '\\1 ', 'g')"
+  ungrouped = f"regexp_replace({expression}, '(\\d),(?=\\d{{3}}(\\D|$))', '\\1', 'g')"
+  return f"regexp_replace({ungrouped}, '(\\w)-(?=\\d)', '\\1 ', 'g')"
 
 
 def to_tsvector_sql(expression: str) -> str:

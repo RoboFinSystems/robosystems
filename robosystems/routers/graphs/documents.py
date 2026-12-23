@@ -2,7 +2,8 @@
 document file's download link.
 
 Source of truth is PostgreSQL, which also holds the sections search reads; a
-stored file lives in the user-data bucket and is not indexed.
+stored file lives in the user-data bucket and is indexed only when its
+uploader asks for search.
 """
 
 import logging
@@ -60,16 +61,16 @@ def _enforce_graph_access(graph_id: str, require_write: bool = False) -> None:
 
 
 def _file_info(doc: Document) -> DocumentFileInfo | None:
-  return _stored_file(doc) if doc.is_file else None
+  from robosystems.operations.document_service import file_info
+
+  return file_info(doc)
 
 
 def _stored_file(doc: Document) -> DocumentFileInfo:
-  return DocumentFileInfo(
-    file_name=str(doc.file_name),
-    content_type=str(doc.file_content_type),
-    size_bytes=int(doc.file_size_bytes or 0),
-    sha256=str(doc.file_sha256),
-  )
+  info = _file_info(doc)
+  if info is None:
+    raise ValueError(f"Document {doc.id} has no stored file")
+  return info
 
 
 def _document_to_list_item(doc: Document) -> DocumentListItem:

@@ -65,6 +65,11 @@ DOCUMENT_READS_PER_PROCESS = 2
 # A read starts only while the container has this much to spare beyond the
 # memory of every read running, its own included.
 DOCUMENT_READ_MEMORY_MARGIN_MB = 128
+# The most pages of one file the indexing task's budget covers, whatever the
+# tuning value (documents/INDEX_MAX_PAGES) says.
+DOCUMENT_INDEX_PAGE_CEILING = 300
+# How long the indexing task waits between tries for a read slot.
+DOCUMENT_INDEX_SLOT_WAIT_SECONDS = 5
 
 # Below this, files stage inline in the request; above it, via Dagster.
 SMALL_FILE_STAGING_THRESHOLD_MB = 50

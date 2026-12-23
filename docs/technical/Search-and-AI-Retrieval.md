@@ -183,7 +183,7 @@ AI Operators interact with the index through MCP tools. All of them require docu
 - `list-documents` — browse documents by metadata; filter by `folder` or `source_type`.
 - `update-document` — update an existing document.
 - `delete-document` — remove a document and its sections together.
-- `create-document-upload` / `complete-document-upload` — store a PDF, PNG or JPEG as a document. A stored file is not indexed, so it never appears in search.
+- `create-document-upload` / `complete-document-upload` — store a PDF, PNG or JPEG as a document. A stored file appears in search only when `search` is asked for, which also counts it toward the document limit; see [Document Management](Document-Management.md#searching-a-stored-file).
 - `read-document-file` — read a stored PDF's text, page by page.
 
 **Note:** The document tools register only on your own graphs, not on shared repositories. The write tools (`create-document`, `update-document`, `delete-document`, and the two upload tools) additionally require a writable graph. The search tools (`search-documents`, `get-document-section`) work against both your graphs and shared repositories like `sec`.
