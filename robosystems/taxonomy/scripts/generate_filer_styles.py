@@ -847,6 +847,7 @@ def open_on_profit_loss(nodes: list[dict[str, Any]]) -> list[dict[str, Any]]:
 # come out side by side under one total, and neither adds up. The chain says
 # which is above which, as the corporate style's own networks do.
 _PRETAX = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+_ALL_EQUITY = "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
 _CHAINS: dict[str, dict[str, tuple[str, float]]] = {
   "IS-insurer": {
     _PRETAX: ("ProfitLoss", 1.0),
@@ -856,6 +857,13 @@ _CHAINS: dict[str, dict[str, tuple[str, float]]] = {
   "IS-reit": {
     _PRETAX: ("ProfitLoss", 1.0),
     "OperatingExpenses": ("CostsAndExpenses", 1.0),
+  },
+  # Equity with the minority's share is shareholders' equity and that share:
+  # the two totals of equity are one above the other, never side by side.
+  "BS-insurer": {"StockholdersEquity": (_ALL_EQUITY, 1.0)},
+  "BS-bank": {
+    "StockholdersEquity": (_ALL_EQUITY, 1.0),
+    "MinorityInterest": (_ALL_EQUITY, 1.0),
   },
 }
 # And where the rows filers add straight into one total belong under a total

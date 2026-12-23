@@ -33604,9 +33604,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-bank-LiabilitiesAndStockholdersEquity-StockholdersEquity",
+      "@id": "_:filer-pres-bs-bank-StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest-StockholdersEquity",
       "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+        "@id": "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
       },
       "to": {
         "@id": "rs-gaap:StockholdersEquity"
@@ -33618,9 +33618,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-calc-bs-bank-LiabilitiesAndStockholdersEquity-StockholdersEquity",
+      "@id": "_:filer-calc-bs-bank-StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest-StockholdersEquity",
       "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+        "@id": "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
       },
       "to": {
         "@id": "rs-gaap:StockholdersEquity"
@@ -35257,9 +35257,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-bank-LiabilitiesAndStockholdersEquity-MinorityInterest",
+      "@id": "_:filer-pres-bs-bank-StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest-MinorityInterest",
       "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+        "@id": "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
       },
       "to": {
         "@id": "rs-gaap:MinorityInterest"
@@ -35271,9 +35271,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-calc-bs-bank-LiabilitiesAndStockholdersEquity-MinorityInterest",
+      "@id": "_:filer-calc-bs-bank-StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest-MinorityInterest",
       "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+        "@id": "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
       },
       "to": {
         "@id": "rs-gaap:MinorityInterest"
@@ -43964,9 +43964,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-bs-insurer-LiabilitiesAndStockholdersEquity-StockholdersEquity",
+      "@id": "_:filer-pres-bs-insurer-StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest-StockholdersEquity",
       "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+        "@id": "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
       },
       "to": {
         "@id": "rs-gaap:StockholdersEquity"
@@ -43978,9 +43978,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-calc-bs-insurer-LiabilitiesAndStockholdersEquity-StockholdersEquity",
+      "@id": "_:filer-calc-bs-insurer-StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest-StockholdersEquity",
       "from": {
-        "@id": "rs-gaap:LiabilitiesAndStockholdersEquity"
+        "@id": "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
       },
       "to": {
         "@id": "rs-gaap:StockholdersEquity"

@@ -480,3 +480,15 @@ def test_rows_added_into_an_outer_total_move_under_the_inner_one():
     "_:filer-calc-is-x-Inner-Cost",
   ]
   assert chain_totals(moved, {}, within) == moved
+
+
+@pytest.mark.parametrize("name", ["BankFiler", "InsurerFiler", "ReitFiler"])
+def test_shareholders_equity_is_inside_equity_with_the_minority_share(name):
+  totals = read_style(name).totals["balance"]
+  whole = (
+    "rs-gaap:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+  )
+  assert dict(totals[whole])["rs-gaap:StockholdersEquity"] == 1.0
+  both = dict(totals["rs-gaap:LiabilitiesAndStockholdersEquity"])
+  assert both[whole] == 1.0
+  assert "rs-gaap:StockholdersEquity" not in both
