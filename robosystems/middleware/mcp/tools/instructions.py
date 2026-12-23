@@ -386,6 +386,24 @@ def build_instructions(
       "this document puts it under; a line given replaces the library's "
       "placement. Never drop or change a value to make a total agree."
     )
+    if has("create-report-upload"):
+      receive_lines.append(
+        "- A report that is already a file (a holon or Tavi JSON) is not typed "
+        "out: `create-report-upload`, run the command it returns, then "
+        "`ingest-report` with the `upload_id`. A filing's own totals do not "
+        "always foot; where `does_not_foot` is the only refusal, load it with "
+        "`record_footing_differences: true` and change nothing."
+      )
+    if has("set-report-mapping") and has("standardize-report"):
+      receive_lines.append(
+        "- Into a fund's own framework → read the framework "
+        "(`get-taxonomy-block`), write the company's mapping "
+        "(`set-report-mapping`; every call returns a new `mapping_id`), then "
+        "`standardize-report` with `dry_run: true`. Read every check and "
+        "every value in `left` before storing. A term's weight applies to the "
+        "value as reported: `information-block` shows a `negated` row with "
+        "its sign reversed."
+      )
     if has("list-reports") and has("information-block"):
       receive_lines.append(
         "- Read it back → `list-reports(entity_id)` for its id, `disclosures` "

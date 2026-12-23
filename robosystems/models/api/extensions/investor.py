@@ -1551,7 +1551,8 @@ class IngestReportRequest(BaseModel):
     default=False,
     description=(
       "Load a report whose only failures are totals that differ from the "
-      "terms its calculation lists. For a filing taken as filed, whose own "
+      "terms its calculation lists. For a filing taken as filed, by name "
+      "(`filing`) or as an uploaded file (`upload_id`), whose own "
       "arithmetic is the filer's. Each such total is then a failed check on "
       "the section it is in (`totals_failed`), so the report loads and says "
       "where it is broken. Every other check still refuses, a balance sheet "
@@ -1714,7 +1715,12 @@ class MappingTerm(BaseModel):
   weight: float = Field(
     default=1.0,
     allow_inf_nan=False,
-    description="1 adds, -1 subtracts. Never 0.",
+    description=(
+      "1 adds, -1 subtracts. Never 0. It applies to the value as the report "
+      "states it. `information-block` shows a `negated` row with its sign "
+      "reversed, so take a line's direction from the block's calculation "
+      "weights, not from the sign a negated row is shown with."
+    ),
   )
 
   @field_validator("weight")
@@ -1753,8 +1759,11 @@ class FrameworkLine(_Row):
     ...,
     description=(
       "How the value was reached, or why there is none: `mapped`, "
-      "`computed`, `remainder`, `none reported`, `not read yet`, `not "
-      "stated`, `no rule`, or `not available: needs …`."
+      "`computed`, `remainder`, `none reported` (the rule says the company "
+      "has none, in a statement the period states), `not read yet` (the rule "
+      "names no reported line), `not stated` (the period does not state the "
+      "statement and not every reported line of the rule has a value), `no "
+      "rule`, or `not available: needs …`."
     ),
   )
 
@@ -2122,7 +2131,10 @@ class StandardizeReportRequest(BaseModel):
     max_length=20,
     description=(
       "Names of the report's primary statements, for a report whose "
-      "sections do not say which they are."
+      "sections do not say which they are. A section typed as a statement, or "
+      "titled as one the way a filing's are, is found without being named. With "
+      "no primary statement found, `coverage` and `left` are empty and a "
+      "warning says they were not checked."
     ),
   )
   store_with_failures: bool = Field(
@@ -2169,7 +2181,8 @@ class StandardizeReportResponse(BaseModel):
     default_factory=list,
     description=(
       "Lines mapped or tied to that the received report itself does not "
-      "foot. The result is still stored; the weak point is named."
+      "foot, and a note when no primary statement was identified, so `left` "
+      "was not checked. The result is still stored; the weak point is named."
     ),
   )
   metrics: list[MetricValue] = Field(
