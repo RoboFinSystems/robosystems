@@ -400,6 +400,11 @@ class OperatorConfig:
   OPERATOR_MODEL_OVERRIDES: dict[str, ModelProfile | OperatorModel] = {
     # Writes are rarer than questions and costlier to get wrong.
     "author": ModelProfile.QUALITY,
+    # A placement every run agrees on is stored with no one looking, so the
+    # reading has to be the best one available: on the keyed companies the
+    # balanced model placed a filer's lease lines against the framework's
+    # definitions in all three runs.
+    "standardize": ModelProfile.QUALITY,
   }
 
   ORCHESTRATOR_CONFIG = {
