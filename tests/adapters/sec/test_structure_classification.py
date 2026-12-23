@@ -23,6 +23,11 @@ class TestClassifyStatement:
       ("CONSOLIDATED STATEMENTS OF CASH FLOWS", "cash_flow_statement"),
       ("CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME", "comprehensive_income"),
       ("Consolidated Statements of Comprehensive Loss", "comprehensive_income"),
+      ("Consolidated Statements of Comprehensive Earnings", "comprehensive_income"),
+      (
+        "Consolidated Statements of Comprehensive (Loss) Income",
+        "comprehensive_income",
+      ),
       ("CONSOLIDATED STATEMENTS OF STOCKHOLDERS' EQUITY", "equity_statement"),
     ],
   )
@@ -35,6 +40,8 @@ class TestClassifyStatement:
       "Consolidated Statements of Operations and Comprehensive Loss",
       "Consolidated Statements of Income and Comprehensive Income",
       "Statements of Operations and Other Comprehensive Income",
+      "Consolidated Statements of Operations & Comprehensive Income (Loss)",
+      "Condensed Consolidated Statements of Income and Total Comprehensive Income",
     ],
   )
   def test_one_combined_statement_is_the_income_statement(self, title):
