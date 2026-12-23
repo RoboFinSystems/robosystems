@@ -99,8 +99,11 @@ class CreateViewRequest(BaseModel):
     description=(
       "Plain concept names (e.g., 'revenue', 'net_income'). Each is answered from "
       "the standardized (`rs-gaap`) rows, and from the company's own tags where it "
-      "has no standardized value; `source` on each fact says which. An unknown name "
-      "is refused with the list of names. Shared repositories only."
+      "has no standardized value; `source` on each fact says which. A name that is "
+      "not a concept's own (`sales`, `capex`) is matched to the closest concept, "
+      "and `metadata.concept_matches` says what it was read as; a name that matches "
+      "none closely is refused with the closest concepts and the list of names. "
+      "Shared repositories only."
     ),
   )
   periods: list[str] = Field(

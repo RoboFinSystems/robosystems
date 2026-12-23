@@ -8,6 +8,7 @@ from typing import Any
 
 from robosystems.config.shared_repositories import is_shared_repository_or_subgraph
 from robosystems.logger import logger
+from robosystems.middleware.operations import run_off_loop
 from robosystems.models.api.views import ViewAxisConfig, ViewConfig
 from robosystems.models.api.views.view_config import (
   DEFAULT_FACT_LIMIT,
@@ -22,6 +23,7 @@ from robosystems.operations.roboledger.views import (
   mixed_units_note,
   period_scope_hint,
   query_fact_grid,
+  resolve_concepts,
   shared_only_selectors,
   source_note,
   summarize_by_element,
@@ -45,7 +47,7 @@ class BuildFactGridTool:
 - financial-statement-analysis returns ALL line items for a standard statement of one filing
 - build-fact-grid returns SPECIFIC elements you choose, across any combination of periods and entities"""
       element_hint = "For a statement line, pass canonical_concepts instead; for anything else, take the qname from the company's own financial-statement-analysis or information-block rows."
-      canonical = "- canonical_concepts: START HERE for a statement line. Plain names: 'revenue', 'gross_profit', 'operating_income', 'net_income', 'eps_diluted', 'total_assets', 'cash_and_equivalents', 'long_term_debt', 'stockholders_equity', 'operating_cash_flow', 'capital_expenditures'. No qname lookup is needed. Each is answered from the standardized row, whatever tag the company used, or from the company's own tag where it has no standardized value. An unknown name returns the full list.\n"
+      canonical = "- canonical_concepts: START HERE for a statement line. Plain names: 'revenue', 'gross_profit', 'operating_income', 'net_income', 'eps_diluted', 'total_assets', 'cash_and_equivalents', 'long_term_debt', 'stockholders_equity', 'operating_cash_flow', 'capital_expenditures'. No qname lookup is needed. Each is answered from the standardized row, whatever tag the company used, or from the company's own tag where it has no standardized value. Another name for a concept ('sales', 'capex', 'COGS') is matched to it, and `concept_matches` in the result says what each such name was read as: check it. A name that matches no concept closely is refused with the closest concepts and the full list.\n"
       filters = """- entity/entities: Filter by ticker, CIK, or name. Use 'entities' array for multi-company.
 - period_type: 'annual', 'quarterly', or 'instant'. Important for duration elements (revenue, net income).
 - form: SEC filing type ('10-K', '10-Q')
@@ -80,7 +82,7 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       properties["canonical_concepts"] = {
         "type": "array",
         "items": {"type": "string"},
-        "description": "Plain concept names (e.g., 'revenue', 'net_income', 'total_assets'), answered from the standardized rows and, where a company has none, from its own tags. Can be combined with elements.",
+        "description": "Plain concept names (e.g., 'revenue', 'net_income', 'total_assets'), answered from the standardized rows and, where a company has none, from its own tags. A name that is not a concept's own is matched to the closest concept, or refused when none is close. Can be combined with elements.",
       }
     properties["periods"] = {
       "type": "array",
@@ -255,7 +257,11 @@ Select by `elements` with `periods` or `period_type`. For income statement items
 
     start_time = time.time()
 
+    concept_matches: list[dict[str, Any]] = []
     try:
+      if canonical_concepts:
+        names = await run_off_loop(resolve_concepts, canonical_concepts)
+        canonical_concepts, concept_matches = names.concepts, names.matches
       fact_data, truncated = await query_fact_grid(
         graph_id=self.client.graph_id,
         elements=elements or None,
@@ -322,6 +328,9 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       [*elements, *canonical_concepts], fact_data, truncated=truncated
     ):
       response["elements_not_found"] = not_found
+
+    if concept_matches:
+      response["concept_matches"] = concept_matches
 
     if year_note := fiscal_year_note(
       self.client.graph_id,
