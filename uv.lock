@@ -15,9 +15,6 @@ ladybug = false
 robosystems-client = false
 xbrlkit = false
 
-[manifest]
-overrides = [{ name = "pillow", specifier = ">=13.0.0" }]
-
 [[package]]
 name = "actionlint-py"
 version = "1.7.12.25"
