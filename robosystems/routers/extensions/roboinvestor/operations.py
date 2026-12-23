@@ -493,7 +493,8 @@ set_report_mapping_op = _registrar.register(
       "states it somewhere not read yet. `ties` name the totals the company "
       "reported that the framework also computes, which must agree. Setting "
       "a mapping again replaces the company's earlier one for the framework "
-      "and counts its version up. A version is a draft until a person "
+      "and counts its version up; the new version has a new `mapping_id` and "
+      "the earlier id no longer names a mapping. A version is a draft until a person "
       "reviews it (`review-report-mapping`)."
     ),
     command=cmd_set_report_mapping,
@@ -517,13 +518,15 @@ standardize_report_op = _registrar.register(
       "is counted inside another the framework adds to it, the framework's "
       "identities hold, each total the company reported ties to the one "
       "computed, and every value on the face of the report is accounted "
-      "for or listed. A check allows the rounding the report's own values "
+      "for or listed. The face is the report's primary statements, known by "
+      "their type or, in a filing, by their titles; where none is found a "
+      "warning says the first and last of these were not checked. A check allows the rounding the report's own values "
       "state. In a statement the period does not state, a line with no "
       "reported value is not available, never zero. A result that passes is stored as a second report on "
       "the company, in the framework's names, each fact naming the received "
       "facts it was made from. The framework's metrics are computed over "
       "the stored values in the same call, for each period stored, and "
-      "returned."
+      "returned; a dry run stores nothing and returns none."
     ),
     command=cmd_standardize_report,
     request_model=StandardizeReportRequest,

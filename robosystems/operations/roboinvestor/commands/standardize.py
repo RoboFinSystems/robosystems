@@ -64,10 +64,20 @@ from robosystems.models.extensions.entity import Entity
 from robosystems.operations.information_block.metrics import cmd_compute_metrics
 from robosystems.operations.roboledger.commands.report_import import import_report
 from robosystems.operations.roboledger.report_budget import rehearse
+from robosystems.operations.standardization import statement_of
 
 MAPPING_KIND = "report_mapping"
 STATEMENT_BLOCK_TYPES = ("income_statement", "balance_sheet", "cash_flow_statement")
 COMPUTATION = "report-standardization"
+# What the shared title rule calls the three statements a mapping is checked
+# against. A filing's sections arrive typed as disclosures, so its statements
+# are known by their titles, as the standardization operator knows them.
+_FACE_STATEMENTS = frozenset({"income", "balance", "cashflow"})
+NO_FACE = (
+  "No primary statement was identified in this report, so which face values the "
+  "mapping leaves out and whether it counts a line twice were not checked. Name "
+  "the statements in face_sections."
+)
 
 
 class StandardizeError(ValueError):
@@ -550,6 +560,7 @@ def standardize_report(
     ).scalars()
     if s.block_type in STATEMENT_BLOCK_TYPES
     or any(s.name.endswith(name) for name in body.face_sections)
+    or statement_of(s.description) in _FACE_STATEMENTS
   }
   qname_of = _names(
     session,
@@ -886,6 +897,8 @@ def standardize_report(
       + (f"feeds {used[qname]}" if qname in used else "is what a total here ties to")
       for qname in sorted(broken & (set(used) | tied))
     ]
+    if not face_ids:
+      warnings.append(NO_FACE)
 
     lines_out = [
       {

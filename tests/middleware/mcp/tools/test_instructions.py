@@ -522,3 +522,17 @@ class TestReceivingReports:
 
   def test_a_graph_that_cannot_ingest_is_told_nothing(self) -> None:
     assert "RECEIVING REPORTS" not in self._build(_PORTFOLIO)
+
+  def test_a_file_and_a_framework_each_get_their_route(self) -> None:
+    plain = self._build(self._RECEIVE)
+    assert "`create-report-upload`" not in plain
+    assert "`set-report-mapping`" not in plain
+
+    out = self._build(
+      self._RECEIVE
+      | {"create-report-upload", "set-report-mapping", "standardize-report"}
+    )
+    assert "`ingest-report` with the `upload_id`" in out
+    assert "`record_footing_differences: true`" in out
+    assert "every call returns a new `mapping_id`" in out
+    assert "every value in `left`" in out

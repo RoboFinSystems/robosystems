@@ -250,6 +250,40 @@ async def test_a_completed_run_is_recorded_with_its_transcript():
 
 
 @pytest.mark.asyncio
+async def test_writes_an_operator_made_in_code_are_recorded():
+  """A pipeline operator writes by name, with no tool loop to report it."""
+
+  async def run(ctx):
+    ctx.writes.append({"tool": "set-report-mapping", "mapping_id": "struct_1"})
+    ctx.writes.append({"tool": "remember"})
+    return OperatorResult(content="stored", metadata={"outcome": "stored"})
+
+  operator = _operator(OperatorResult(content=""))
+  operator.run = AsyncMock(side_effect=run)
+  tools = MagicMock()
+  tools.close = AsyncMock()
+
+  with ExitStack() as stack:
+    _patched_adapter(stack, _tracked_ai(), tools)
+    recorder = stack.enter_context(patch.object(adapter, "record_operator_run"))
+    response = await adapter.run_operator_worker(
+      operator=operator,
+      task_id="op_01WRITES",
+      graph_id=GRAPH_ID,
+      user_id=USER_ID,
+      params={"operator_type": "standardize", "query": "go", "mode": "extended"},
+      manager=AsyncMock(),
+    )
+
+  wrote = [
+    {"operation": "set-report-mapping", "id": "struct_1", "name": None},
+    {"operation": "remember", "id": None, "name": None},
+  ]
+  assert _recorded(recorder).result["writes"] == wrote
+  assert response["metadata"]["writes"] == wrote
+
+
+@pytest.mark.asyncio
 async def test_a_cancelled_run_is_recorded_as_cancelled():
   operator = _operator(
     OperatorResult(content="Cancelled before an answer.", metadata={"cancelled": True})
