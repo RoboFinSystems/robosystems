@@ -1277,7 +1277,7 @@ Resources:
     Properties:
       Name: !Sub "${AWS::StackName}-ami-update"
       Description: Pin the latest graph AMI once a month
-      ScheduleExpression: !If [IsProd, "cron(0 7 2 * ? *)", "cron(0 7 1 * ? *)"]
+      ScheduleExpression: !If [IsProd, "cron(7 10 2 * ? *)", "cron(7 10 1 * ? *)"]
       State: ENABLED
       Targets:
         - Id: graph-maintenance
