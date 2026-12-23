@@ -31,6 +31,32 @@ class UnbilledAICallError(Exception):
     )
 
 
+def _recorded(content: str | list[dict[str, Any]]) -> str | list[dict[str, Any]]:
+  """Message content as the transcript keeps it. A document's bytes are not
+  kept: the file is in the graph's own storage, and its size and hash say
+  which one was sent."""
+  if isinstance(content, str):
+    return content
+  out: list[dict[str, Any]] = []
+  for block in content:
+    document = block.get("document") if isinstance(block, dict) else None
+    data = document.get("source", {}).get("bytes") if document else None
+    if document and isinstance(data, (bytes, bytearray)):
+      out.append(
+        {
+          "document": {
+            "name": document.get("name"),
+            "format": document.get("format"),
+            "bytes": len(data),
+            "sha256": hashlib.sha256(bytes(data)).hexdigest(),
+          }
+        }
+      )
+    else:
+      out.append(block)
+  return out
+
+
 class TrackedAIClient:
   """One instance per operator run: totals, the transcript and the unbilled
   latch are per run."""
@@ -169,7 +195,7 @@ class TrackedAIClient:
       "call": self.call_count,
       "model": response.model,
       "continues": continues,
-      "input": [{"role": m.role, "content": m.content} for m in new_input],
+      "input": [{"role": m.role, "content": _recorded(m.content)} for m in new_input],
       "output": output,
       "stop_reason": response.stop_reason,
       "usage": {

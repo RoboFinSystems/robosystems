@@ -180,6 +180,7 @@ def framework_block() -> dict[str, Any]:
         ),
         "metadata": {"kind": e["kind"]},
         **({"description": e["definition"]} if e.get("definition") else {}),
+        **({"balance_type": e["balance"]} if e.get("balance") else {}),
       }
     )
   measures = (x for x in spec["elements"] if x["statement"] == "measures")

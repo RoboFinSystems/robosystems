@@ -4,6 +4,7 @@ stays the canonical transcript; this module translates at the edge in both
 directions."""
 
 import asyncio
+import base64
 import functools
 import inspect
 from typing import Any
@@ -206,8 +207,29 @@ def to_messages_content(content: str | list[dict[str, Any]]) -> list[dict[str, A
       )
     elif "reasoningContent" in block:
       out.append(_thinking_block(block["reasoningContent"]))
+    elif "document" in block:
+      out.append(_document_block(block["document"]))
     # A cachePoint is Bedrock's marker; this route sets its own.
   return out
+
+
+def _document_block(document: dict[str, Any]) -> dict[str, Any]:
+  """A Converse document block (a PDF, as bytes) as a Messages API one."""
+  if document.get("format") != "pdf":
+    raise AIProviderError(
+      f"only a PDF is sent as a document; got {document.get('format')!r}"
+    )
+  data = (document.get("source") or {}).get("bytes")
+  if not isinstance(data, (bytes, bytearray)):
+    raise AIProviderError("a document block carries its bytes in `source.bytes`")
+  return {
+    "type": "document",
+    "source": {
+      "type": "base64",
+      "media_type": "application/pdf",
+      "data": base64.standard_b64encode(bytes(data)).decode("ascii"),
+    },
+  }
 
 
 def _thinking_block(reasoning: dict[str, Any]) -> dict[str, Any]:

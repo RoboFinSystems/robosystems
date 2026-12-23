@@ -285,6 +285,7 @@ class TestRun:
     assert tools.calls[1][1]["dry_run"] is True
     assert "dry_run" not in tools.calls[2][1]
     assert result.metadata["standardized_report_id"] == "rpt_std"
+    assert result.metadata["outcome"] == "stored"
     assert result.metadata["model_calls"] == 3 and result.metadata["unsettled"] == []
     assert len(ai.calls) == 3 and len(ai.calls[0]["tools"]) == 1
 
@@ -314,6 +315,7 @@ class TestRun:
       "remember",
     ]
     assert result.metadata["failing"] == ["tie-back: x vs y"]
+    assert result.metadata["outcome"] == "draft_only"
     assert "standardized_report_id" not in result.metadata
 
   async def test_a_tool_that_raises_after_the_draft_still_names_the_draft(self, stage):
@@ -336,6 +338,7 @@ class TestRun:
     result = await StandardizeOperator().run(context(ai, tools, runs=1, store=False))
     assert tools.calls == []
     assert result.metadata["mapping"]["entity_id"] == "ent_1"
+    assert result.metadata["outcome"] == "not_stored"
 
   async def test_a_cancel_stops_before_the_next_model_call(self, stage):
     ai, tools = FakeAI([{"lines": RIGHT}] * 3), FakeTools()
@@ -344,17 +347,19 @@ class TestRun:
     )
     assert len(ai.calls) == 1 and tools.calls == []
     assert result.metadata["stop_reason"] == "cancelled"
+    assert result.metadata["outcome"] == "stopped" and result.metadata["cancelled"]
 
   async def test_the_credit_ceiling_stops_the_run(self, stage):
     ai, tools = FakeAI([{"lines": RIGHT}] * 3), FakeTools()
     result = await StandardizeOperator().run(context(ai, tools, max_credits=2))
     assert len(ai.calls) == 2 and tools.calls == []
     assert result.metadata["stop_reason"] == "credit ceiling reached"
+    assert result.metadata["cancelled"] is False
 
-  async def test_a_bad_request_is_answered_not_raised(self):
-    result = await StandardizeOperator().run(
-      OperatorContext(
-        graph_id="kg1", user_id="u", query="", mode=OperatorMode.EXTENDED, extra={}
+  async def test_a_request_that_cannot_be_made_fails_the_run(self):
+    with pytest.raises(ValueError, match="report_id"):
+      await StandardizeOperator().run(
+        OperatorContext(
+          graph_id="kg1", user_id="u", query="", mode=OperatorMode.EXTENDED, extra={}
+        )
       )
-    )
-    assert "report_id" in result.metadata["error"]

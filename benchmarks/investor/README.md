@@ -214,6 +214,13 @@ operator reads the face of the statements only, so a framework line the key
 fills from a note (interest paid, for a filer that states it nowhere on the
 face) comes out as not placed.
 
+`framework.json` gives four cash flow lines a `credit` balance (capital
+expenditure, interest paid, dividends paid, share repurchases): they state
+cash going out as a positive amount. The operator reads that to sign a cash
+flow line from a report that prints payments as negative numbers, as a
+statement read from a PDF does; the keys, made from filings, are unchanged
+by it.
+
 ### Other models
 
 An open-weight model runs through any OpenAI-compatible endpoint, as in the

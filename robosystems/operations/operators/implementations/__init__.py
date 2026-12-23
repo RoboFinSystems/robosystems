@@ -10,5 +10,6 @@ __all__ = ["analyst", "author", "mapping"]
 # deployment does not list an operator it cannot run.
 if env.ROBOINVESTOR_ENABLED:
   from robosystems.operations.operators.implementations import (
+    report_reader,  # noqa: F401
     standardize,  # noqa: F401
   )

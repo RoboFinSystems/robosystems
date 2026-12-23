@@ -30,6 +30,9 @@ class Framework:
   totals: dict[str, dict[str, str]] = field(default_factory=dict)
   # statement -> total -> (term, weight), for the totals computed inside it
   computed: dict[str, dict[str, list[tuple[str, float]]]] = field(default_factory=dict)
+  # Cash flow lines that state cash going out as a positive amount: the ones
+  # the framework declares with a credit balance.
+  outflows: frozenset[str] = frozenset()
 
 
 def load_framework(session: Session, taxonomy_id: str) -> Framework:
@@ -43,6 +46,7 @@ def load_framework(session: Session, taxonomy_id: str) -> Framework:
   rows: list[TargetLine] = []
   totals: dict[str, dict[str, str]] = {}
   computed: dict[str, dict[str, list[tuple[str, float]]]] = {}
+  outflows: set[str] = set()
   for structure, listed in held.statements:
     statement = _STATEMENT.get(structure.block_type)
     if statement is None:
@@ -54,6 +58,8 @@ def load_framework(session: Session, taxonomy_id: str) -> Framework:
         totals.setdefault(statement, {})[qname] = element.name
       elif qname in held.lines and qname not in lines:
         lines[qname] = statement
+        if statement == "cashflow" and element.balance_type == "credit":
+          outflows.add(qname)
         rows.append(
           TargetLine(qname, element.name, statement, element.description or "")
         )
@@ -70,4 +76,5 @@ def load_framework(session: Session, taxonomy_id: str) -> Framework:
     lines=lines,
     totals=totals,
     computed=computed,
+    outflows=frozenset(outflows),
   )

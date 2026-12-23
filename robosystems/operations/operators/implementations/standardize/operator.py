@@ -218,12 +218,18 @@ class StandardizeOperator(Operator):
     return 0.0
 
   async def run(self, ctx: OperatorContext) -> OperatorResult:
+    """A run that cannot be made (no such report or framework, a report that
+    cannot be read, a draft the platform refuses) raises, so its operation is
+    recorded as failed with the reason. A run that was made ends as completed,
+    and ``outcome`` says how: ``stored`` (the standardized report is stored),
+    ``draft_only`` (the draft mapping is stored; a check failed or the rest
+    could not run), ``not_stored`` (``store`` was off) or ``stopped``."""
     try:
       return await self._run(ctx)
     except StandardizeRunError as exc:
-      return OperatorResult(
-        content=f"Standardization stopped: {exc}", metadata={"error": str(exc)}
-      )
+      # A plain ValueError is the one error whose message a failed operation
+      # shows its caller, and these messages are written for the caller.
+      raise ValueError(str(exc)) from exc
 
   async def _run(self, ctx: OperatorContext) -> OperatorResult:
     from robosystems.operations.roboinvestor.commands.standardize import (
@@ -242,7 +248,11 @@ class StandardizeOperator(Operator):
     try:
       model, _ = await load_report_model(ctx.graph_id, request.report_id)
     except Exception as exc:
-      raise StandardizeRunError(f"The report could not be read whole: {exc}") from exc
+      logger.warning("Report %s not read whole: %s", request.report_id, exc)
+      raise StandardizeRunError(
+        "The report could not be read whole: its stored publication is missing "
+        "or cannot be read. Have it ingested again."
+      ) from exc
     period_start = request.period_start or _period_start(model, loaded.period_end)
     lines = await asyncio.to_thread(face_lines, model, loaded.period_end, period_start)
     if not lines:
@@ -312,7 +322,12 @@ class StandardizeOperator(Operator):
       return OperatorResult(
         content=f"Standardization stopped ({stopped}) after {asked} model calls; "
         "nothing was stored.",
-        metadata={"stop_reason": stopped, "model_calls": asked},
+        metadata={
+          "outcome": "stopped",
+          "stop_reason": stopped,
+          "cancelled": stopped == "cancelled",
+          "model_calls": asked,
+        },
       )
 
     drafted = draft(
@@ -323,6 +338,7 @@ class StandardizeOperator(Operator):
       framework.target.additive,
       stated,
       split,
+      framework.outflows,
     )
     metadata: dict[str, Any] = {
       "report_id": request.report_id,
@@ -353,6 +369,7 @@ class StandardizeOperator(Operator):
     }
     if not request.store:
       metadata["mapping"] = _body(loaded.entity_id, framework.taxonomy_id, drafted)
+      metadata["outcome"] = "not_stored"
       return OperatorResult(
         content=_summary(loaded.company, drafted, None, None), metadata=metadata
       )
@@ -395,6 +412,7 @@ class StandardizeOperator(Operator):
       metadata["checks"] = len(checked.get("checks", []))
       metadata["checks_held"] = checked.get("checks_held", 0)
       metadata["failing"] = failing
+      metadata["outcome"] = "draft_only"
       metadata["left"] = [
         {k: v.get(k) for k in ("element", "name", "value", "is_total")}
         for v in checked.get("left", [])
@@ -408,6 +426,7 @@ class StandardizeOperator(Operator):
           {"tool": "standardize-report", "report_id": stored.get("report_id")}
         )
         metadata["standardized_report_id"] = stored.get("report_id")
+        metadata["outcome"] = "stored"
     except Exception as exc:
       logger.warning(
         "Standardization of %s stopped after the draft was stored: %s",
@@ -415,6 +434,7 @@ class StandardizeOperator(Operator):
         exc,
       )
       metadata["error"] = str(exc)[:1500]
+      metadata["outcome"] = "draft_only"
       return OperatorResult(
         content=(
           f"{loaded.company}: draft mapping stored as {mapping.get('mapping_id')}; "

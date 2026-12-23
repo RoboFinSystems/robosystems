@@ -83,6 +83,25 @@ def _target_sign(
   return sign
 
 
+def _sign(
+  line: ReportLine,
+  target: str,
+  additive: bool,
+  on_face: Mapping[str, ReportLine],
+  parent_of: Mapping[str, tuple[str, float]],
+  outflows: frozenset[str],
+) -> float:
+  """The sign a report line enters its target line at (see ``draft``)."""
+  in_a_total = line.calc_parent in on_face or any(
+    other.calc_parent == line.name for other in on_face.values()
+  )
+  if not in_a_total:
+    return 1.0
+  if additive:
+    return _report_sign(line, on_face) * _target_sign(target, parent_of)
+  return _report_sign(line, on_face) * (-1.0 if target in outflows else 1.0)
+
+
 def _ancestors(line: ReportLine, on_face: Mapping[str, ReportLine]) -> list[str]:
   out: list[str] = []
   at = line
@@ -175,6 +194,7 @@ def draft(
   additive: frozenset[str],
   stated_totals: Mapping[str, Mapping[str, str]] | None = None,
   split: Mapping[str, Mapping[str, Sequence[Pick | None]]] | None = None,
+  outflows: frozenset[str] = frozenset(),
 ) -> Drafted:
   """The mapping the decisions make.
 
@@ -183,11 +203,23 @@ def draft(
   statement, in the target's order; ``statement_totals`` the totals each
   statement of the target computes inside itself, as (term, weight).
 
-  On an additive statement a line enters at the product of two signs: how it
-  adds into the top of the report's statement, and how its target line adds
-  into the top of the target's. A cost the report subtracts, placed on a line
-  the target subtracts, enters as it is stated; placed on a line the target
-  adds, it enters negated. Elsewhere a line enters as stated.
+  ``outflows`` names the target lines that state cash going out as a positive
+  amount (capital expenditure, dividends paid).
+
+  A report states a line's direction in one of two ways. A filing's tags state
+  every amount positive and put the direction in the tree's weights; a
+  statement read from a page states it in the printed sign, with every line
+  adding. Either way the amount times the weights up to the top of the
+  statement is the line's effect on that top, so the sign a line enters at is
+  worked from the tree, never from the look of the value:
+
+  - On an additive statement: how the line adds into the top of the report's
+    statement, times how its target line adds into the top of the target's. A
+    cost the report subtracts, placed on a line the target subtracts, enters
+    as it is stated; placed on a line the target adds, it enters negated.
+  - On any other statement: how the line adds into the top of the report's
+    statement, negated for a target line in ``outflows``.
+  - A line the report puts in no total enters as stated: nothing says more.
   """
   stated_totals = stated_totals or {}
   split = split or {}
@@ -239,11 +271,9 @@ def draft(
       if element in fed:
         continue
       fed[element] = decision.target_line
-      sign = 1.0
-      if statement in additive:
-        sign = _report_sign(line, on_face) * _target_sign(
-          decision.target_line, parent_of
-        )
+      sign = _sign(
+        line, decision.target_line, statement in additive, on_face, parent_of, outflows
+      )
       terms[decision.target_line].append((element, sign))
     for line, placed_on in by_member:
       if line.calc_parent and fed.get(line.calc_parent) == placed_on:
@@ -258,9 +288,9 @@ def draft(
           del fed[part.name]
           terms[placed_on] = [t for t in terms[placed_on] if t[0] != part.name]
       fed[whole.name] = placed_on
-      sign = 1.0
-      if statement in additive:
-        sign = _report_sign(whole, on_face) * _target_sign(placed_on, parent_of)
+      sign = _sign(
+        whole, placed_on, statement in additive, on_face, parent_of, outflows
+      )
       terms[placed_on].append((whole.name, sign))
       notes[placed_on].append(
         f'The report states "{line.label}" by member only, so the total it adds '
