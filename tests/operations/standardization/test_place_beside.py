@@ -413,3 +413,70 @@ def test_a_chain_moves_a_row_under_its_total():
   ]
   assert moved[3]["@id"] == "_:filer-pres-is-x-ProfitLoss-IncomeTaxExpenseBenefit"
   assert chain_totals(moved, chains) == moved
+
+
+def test_a_real_estate_trust_adds_up_through_income_before_tax():
+  totals = read_style("ReitFiler").totals["income"]
+  profit = dict(totals["rs-gaap:ProfitLoss"])
+  assert profit[PRETAX] == 1.0
+  assert profit["rs-gaap:IncomeTaxExpenseBenefit"] == -1.0
+  # Operating income is a part of income before tax, and of nothing above it.
+  assert "rs-gaap:OperatingIncomeLoss" not in profit
+  assert dict(totals[PRETAX])["rs-gaap:OperatingIncomeLoss"] == 1.0
+  # Operating expenses are inside costs and expenses, and hold the named costs.
+  costs = dict(totals["rs-gaap:CostsAndExpenses"])
+  assert costs["rs-gaap:OperatingExpenses"] == 1.0
+  assert "rs-gaap:GeneralAndAdministrativeExpense" not in costs
+  operating = dict(totals["rs-gaap:OperatingExpenses"])
+  assert operating["rs-gaap:GeneralAndAdministrativeExpense"] == 1.0
+  assert "rs-gaap:OperatingExpenses" not in dict(totals["rs-gaap:OperatingIncomeLoss"])
+
+
+def test_rows_added_into_an_outer_total_move_under_the_inner_one():
+  role = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/"
+
+  def arcs(up, down, weight):
+    ends = {"from": {"@id": f"rs-gaap:{up}"}, "to": {"@id": f"rs-gaap:{down}"}}
+    return [
+      {
+        "@id": f"_:filer-pres-is-x-{up}-{down}",
+        "@type": "rs:Association",
+        "associationType": "presentation",
+        "role": role + "IS-x",
+      }
+      | ends,
+      {
+        "@id": f"_:filer-calc-is-x-{up}-{down}",
+        "@type": "rs:Association",
+        "associationType": "calculation",
+        "role": role + "calc/IS-x",
+        "weight": weight,
+      }
+      | ends,
+    ]
+
+  nodes = [
+    *arcs("Outer", "Inner", 1.0),
+    *arcs("Outer", "Cost", -1.0),
+    *arcs("Outer", "Kept", 1.0),
+    *arcs("Outer", "OuterNotSeparatelyReported", 1.0),
+    *arcs("Inner", "Other", 1.0),
+  ]
+  within = {"IS-x": {"Outer": ("Inner", ("Kept",))}}
+  moved = chain_totals(nodes, {}, within)
+  assert [
+    (n["from"]["@id"][8:], n["to"]["@id"][8:], n.get("weight"))
+    for n in moved
+    if n["associationType"] == "calculation"
+  ] == [
+    ("Outer", "Inner", 1.0),
+    ("Inner", "Cost", -1.0),
+    ("Outer", "Kept", 1.0),
+    ("Outer", "OuterNotSeparatelyReported", 1.0),
+    ("Inner", "Other", 1.0),
+  ]
+  assert [n["@id"] for n in moved][2:4] == [
+    "_:filer-pres-is-x-Inner-Cost",
+    "_:filer-calc-is-x-Inner-Cost",
+  ]
+  assert chain_totals(moved, {}, within) == moved

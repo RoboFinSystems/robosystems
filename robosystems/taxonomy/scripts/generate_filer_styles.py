@@ -853,20 +853,66 @@ _CHAINS: dict[str, dict[str, tuple[str, float]]] = {
     "IncomeTaxExpenseBenefit": ("ProfitLoss", -1.0),
     "ProfitLoss": ("NetIncomeLoss", 1.0),
   },
+  "IS-reit": {
+    _PRETAX: ("ProfitLoss", 1.0),
+    "OperatingExpenses": ("CostsAndExpenses", 1.0),
+  },
 }
+# And where the rows filers add straight into one total belong under a total
+# inside it: network -> the outer total -> (the inner one, the rows that stay).
+# A real estate trust's profit or loss is income before tax less tax, with the
+# operating and other lines in income before tax; its total of costs and
+# expenses is its operating expenses and the interest beside them. The row for
+# an outer total's remainder stays with it.
+_WITHIN: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
+  "IS-reit": {
+    "ProfitLoss": (
+      _PRETAX,
+      (
+        "IncomeTaxExpenseBenefit",
+        "IncomeLossFromContinuingOperationsIncludingPortionAttributableToNoncontrollingInterest",
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+      ),
+    ),
+    "CostsAndExpenses": (
+      "OperatingExpenses",
+      ("OtherCostAndExpenseOperating", "InterestExpenseOperating"),
+    ),
+  },
+}
+_REMAINDER = "NotSeparatelyReported"
 
 
 def chain_totals(
   nodes: list[dict[str, Any]],
   chains: dict[str, dict[str, tuple[str, float]]] | None = None,
+  within: dict[str, dict[str, tuple[str, tuple[str, ...]]]] | None = None,
 ) -> list[dict[str, Any]]:
-  """Every sector network with its chain of totals as ``_CHAINS`` sets it.
+  """Every sector network with its chain of totals as ``_CHAINS`` and
+  ``_WITHIN`` set it.
 
   A row of the chain is moved under its total, in the presentation and in the
   calculation, at the weight given; a row the network does not have, or whose
-  total it does not have, is left alone. Run on nodes already so, it changes
-  nothing."""
-  chains = _CHAINS if chains is None else chains
+  total it does not have, is left alone. A row that adds straight into an
+  outer total of ``_WITHIN`` is moved under the inner one at the weight it
+  had. Run on nodes already so, it changes nothing."""
+  given = _CHAINS if chains is None else chains
+  within = (_WITHIN if chains is None else {}) if within is None else within
+  chains = {name: dict(given.get(name, {})) for name in {*given, *within}}
+  for node in nodes:
+    if (
+      node.get("@type") != "rs:Association"
+      or node.get("associationType") != "calculation"
+    ):
+      continue
+    name = str(node.get("role") or "").removeprefix(_PKG).removeprefix("calc/")
+    rule = within.get(name, {}).get(local(node["from"]["@id"]))
+    row = local(node["to"]["@id"])
+    if rule is None or row in chains[name]:
+      continue
+    inner, stay = rule
+    if row != inner and row not in stay and not row.endswith(_REMAINDER):
+      chains[name][row] = (inner, node["weight"])
 
   def network(node: dict[str, Any]) -> str | None:
     if node.get("@type") != "rs:Association":
