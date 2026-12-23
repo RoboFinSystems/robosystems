@@ -39,8 +39,12 @@ def _write_made(write: dict[str, Any]) -> dict[str, Any]:
   one: the operation, the object it made or changed, and a name."""
   if "operation" in write:
     return write
-  made = next((str(v) for k, v in write.items() if k != "tool" and v), None)
-  return {"operation": write.get("tool"), "id": made, "name": None}
+  # The object is the one the operator named by id; anything else it noted
+  # beside the tool (a count, a label) is not what the write made.
+  made = next(
+    (str(v) for k, v in write.items() if (k == "id" or k.endswith("_id")) and v), None
+  )
+  return {"operation": write.get("tool"), "id": made, "name": write.get("name")}
 
 
 async def run_operator_worker(

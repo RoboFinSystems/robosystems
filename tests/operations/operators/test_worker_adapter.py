@@ -256,6 +256,7 @@ async def test_writes_an_operator_made_in_code_are_recorded():
   async def run(ctx):
     ctx.writes.append({"tool": "set-report-mapping", "mapping_id": "struct_1"})
     ctx.writes.append({"tool": "remember"})
+    ctx.writes.append({"tool": "ingest-report", "facts": 200, "report_id": "rpt_1"})
     return OperatorResult(content="stored", metadata={"outcome": "stored"})
 
   operator = _operator(OperatorResult(content=""))
@@ -278,6 +279,8 @@ async def test_writes_an_operator_made_in_code_are_recorded():
   wrote = [
     {"operation": "set-report-mapping", "id": "struct_1", "name": None},
     {"operation": "remember", "id": None, "name": None},
+    # The id is the object's, not the first thing noted beside the tool.
+    {"operation": "ingest-report", "id": "rpt_1", "name": None},
   ]
   assert _recorded(recorder).result["writes"] == wrote
   assert response["metadata"]["writes"] == wrote
