@@ -34,6 +34,15 @@ if TYPE_CHECKING:
   from robosystems.operations.operators.base import Operator
 
 
+def _write_made(write: dict[str, Any]) -> dict[str, Any]:
+  """A write an operator noted for itself, in the shape the tool loop records
+  one: the operation, the object it made or changed, and a name."""
+  if "operation" in write:
+    return write
+  made = next((str(v) for k, v in write.items() if k != "tool" and v), None)
+  return {"operation": write.get("tool"), "id": made, "name": None}
+
+
 async def run_operator_worker(
   operator: Operator,
   task_id: str,
@@ -129,6 +138,10 @@ async def run_operator_worker(
       "tokens_used": tokens_used,
       "call_count": tracked_ai.call_count,
     }
+    if "writes" not in metadata and ctx.writes:
+      # A pipeline operator makes its writes in code, outside the tool loop
+      # that reports them; the record counts them all the same.
+      metadata["writes"] = [_write_made(write) for write in ctx.writes]
     status = "cancelled" if result.metadata.get("cancelled") else "completed"
     answer = result.content
     recorded_result = {
