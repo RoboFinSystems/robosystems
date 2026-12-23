@@ -18,6 +18,7 @@ from robosystems.operations.standardization.styles import load_style, read_style
 from robosystems.taxonomy.scripts.generate_filer_styles import (
   OUT,
   chain_totals,
+  merge_totals,
   open_on_profit_loss,
 )
 
@@ -492,3 +493,67 @@ def test_shareholders_equity_is_inside_equity_with_the_minority_share(name):
   both = dict(totals["rs-gaap:LiabilitiesAndStockholdersEquity"])
   assert both[whole] == 1.0
   assert "rs-gaap:StockholdersEquity" not in both
+
+
+def test_the_shipped_styles_hold_each_total_on_one_row():
+  nodes = json.loads(OUT.read_text())["@graph"]
+  assert merge_totals(nodes) == nodes
+
+
+def test_an_insurer_total_of_expenses_is_one_row_under_three_names():
+  insurer = read_style("InsurerFiler")
+  row = "rs-gaap:BenefitsLossesAndExpenses"
+  assert row in insurer.rows["income"]
+  for name in ("rs-gaap:OperatingExpenses", "rs-gaap:CostsAndExpenses"):
+    assert name not in insurer.rows["income"]
+    assert insurer.options[("income", name)] == row
+    assert insurer.row_for(name.replace("rs-gaap", "us-gaap"), "income")[0] == row
+  # A real estate trust keeps both: there one is inside the other.
+  assert "rs-gaap:OperatingExpenses" in read_style("ReitFiler").rows["income"]
+
+
+def test_a_total_under_a_second_name_is_merged_into_its_row():
+  role = "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/"
+
+  def arcs(up, down, weight=1.0):
+    ends = {"from": {"@id": f"rs-gaap:{up}"}, "to": {"@id": f"rs-gaap:{down}"}}
+    base = {"@type": "rs:Association"} | ends
+    return [
+      base
+      | {
+        "@id": f"_:filer-pres-is-x-{up}-{down}",
+        "associationType": "presentation",
+        "role": role + "IS-x",
+      },
+      base
+      | {
+        "@id": f"_:filer-calc-is-x-{up}-{down}",
+        "associationType": "calculation",
+        "role": role + "calc/IS-x",
+        "weight": weight,
+      },
+    ]
+
+  nodes = [
+    *arcs("Top", "Row"),
+    *arcs("Top", "Name", -1.0),
+    *arcs("Row", "Shared"),
+    *arcs("Name", "Shared"),
+    *arcs("Name", "Part"),
+    *arcs("Name", "NameNotSeparatelyReported"),
+  ]
+  merged = merge_totals(nodes, {"IS-x": {"Name": "Row"}})
+  assert [
+    (n["from"]["@id"][8:], n["to"]["@id"][8:], n["associationType"]) for n in merged
+  ] == [
+    ("Top", "Row", "presentation"),
+    ("Top", "Row", "calculation"),
+    ("Row", "Shared", "presentation"),
+    ("Row", "Shared", "calculation"),
+    ("Row", "Part", "presentation"),
+    ("Row", "Part", "calculation"),
+    ("Row", "Name", "definition"),
+  ]
+  assert merged[4]["@id"] == "_:filer-pres-is-x-Row-Part"
+  assert merged[-1]["arcrole"].endswith("/placement-option")
+  assert merge_totals(merged, {"IS-x": {"Name": "Row"}}) == merged

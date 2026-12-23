@@ -63,7 +63,8 @@ STANDARDIZED_ROWS: dict[str, StandardizedRows] = {
   "goodwill_impairment": _income("GoodwillImpairmentLoss"),
   "other_operating_expense": _income("OtherCostAndExpenseOperating"),
   "operating_expenses": _income("OperatingExpenses"),
-  "total_costs_and_expenses": _income("CostsAndExpenses"),
+  # An insurer's total of expenses is on its own row, whatever it tags it.
+  "total_costs_and_expenses": _income("CostsAndExpenses", "BenefitsLossesAndExpenses"),
   "operating_income": _income("OperatingIncomeLoss"),
   "interest_income": _income("InvestmentIncomeInterest"),
   "interest_expense": _income(

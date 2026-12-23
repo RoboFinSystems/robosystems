@@ -69,6 +69,7 @@ _PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
 _SUMMATION = "http://www.xbrl.org/2003/arcrole/summation-item"
 _OTHER = "https://robosystems.ai/arcrole/placement-other"
 _BREAKDOWN = "https://robosystems.ai/arcrole/placement-breakdown"
+_OPTION = "https://robosystems.ai/arcrole/placement-option"
 _LABEL = "http://www.xbrl.org/2003/role/label"
 _DOCUMENTATION = "http://www.xbrl.org/2003/role/documentation"
 
@@ -853,6 +854,10 @@ _CHAINS: dict[str, dict[str, tuple[str, float]]] = {
     _PRETAX: ("ProfitLoss", 1.0),
     "IncomeTaxExpenseBenefit": ("ProfitLoss", -1.0),
     "ProfitLoss": ("NetIncomeLoss", 1.0),
+    # An insurer's total of expenses takes its cost of services and the
+    # interest it states beside its benefits.
+    "CostOfGoodsAndServicesSold": ("BenefitsLossesAndExpenses", 1.0),
+    "InterestExpenseNonoperating": ("BenefitsLossesAndExpenses", 1.0),
   },
   "IS-reit": {
     _PRETAX: ("ProfitLoss", 1.0),
@@ -971,6 +976,85 @@ def chain_totals(
           "arcrole": _SUMMATION,
         }
       )
+  return out
+
+
+# Two names a sector's filers give one total: network -> the name -> the row
+# that is the total. An insurer's total of expenses is benefits, losses and
+# expenses; some tag it costs and expenses, some operating expenses, and as
+# three rows each held a part of what the others should.
+_SAME: dict[str, dict[str, str]] = {
+  "IS-insurer": {
+    "OperatingExpenses": "BenefitsLossesAndExpenses",
+    "CostsAndExpenses": "BenefitsLossesAndExpenses",
+  },
+}
+
+
+def merge_totals(
+  nodes: list[dict[str, Any]], same: dict[str, dict[str, str]] | None = None
+) -> list[dict[str, Any]]:
+  """Every sector network with each total of ``_SAME`` on one row.
+
+  The name stops being a row: what added into it adds into the row at the
+  weight it had, its own row for the remainder goes, and a placement-option
+  arc says the name is another form of the row, so a report that states the
+  total under that name is read as stating the row. Run on nodes already so,
+  it changes nothing."""
+  same = _SAME if same is None else same
+
+  def network(node: dict[str, Any]) -> str | None:
+    if node.get("@type") != "rs:Association":
+      return None
+    name = str(node.get("role") or "").removeprefix(_PKG).removeprefix("calc/")
+    return name if name in same else None
+
+  have: set[tuple[str, str, str, str]] = set()
+  rows: dict[str, set[str]] = defaultdict(set)
+  for node in nodes:
+    name = network(node)
+    if name is not None:
+      up, down = node["from"]["@id"], node["to"]["@id"]
+      have.add((name, node["associationType"], up, down))
+      if node["associationType"] == "presentation":
+        rows[name].update((up, down))
+  out: list[dict[str, Any]] = []
+  for node in nodes:
+    name = network(node)
+    if name is None:
+      out.append(node)
+      continue
+    kind = node["associationType"]
+    up, down = node["from"]["@id"], node["to"]["@id"]
+    merged = {rs(q): rs(row) for q, row in same[name].items() if rs(row) in rows[name]}
+    if down in merged and kind != "definition":
+      continue
+    if up not in merged:
+      out.append(node)
+      continue
+    row = merged[up]
+    if local(down).endswith(_REMAINDER) or (name, kind, row, down) in have:
+      continue
+    role = _PKG + name
+    old, tag = _arc_tag(role, up, down), _arc_tag(role, row, down)
+    out.append(node | {"@id": node["@id"].replace(old, tag), "from": {"@id": row}})
+  for name, names in same.items():
+    for q, row in names.items():
+      known = (name, "presentation", rs(row), rs(q)) in have or any(
+        (name, "presentation", up, rs(q)) in have for up in rows[name]
+      )
+      if known and (name, "definition", rs(row), rs(q)) not in have:
+        out.append(
+          {
+            "@id": f"_:filer-option-{_arc_tag(_PKG + name, row, q)}",
+            "@type": "rs:Association",
+            "from": {"@id": rs(row)},
+            "to": {"@id": rs(q)},
+            "associationType": "definition",
+            "arcrole": _OPTION,
+            "role": _PKG + name,
+          }
+        )
   return out
 
 
@@ -1182,6 +1266,7 @@ def main() -> None:
     sector(package, name, code, by_shape[shape])
   package.nodes = open_on_profit_loss(package.nodes)
   package.nodes = chain_totals(package.nodes)
+  package.nodes = merge_totals(package.nodes)
   styles = json.loads(
     (PACKAGES / "rs-gaap-reporting-styles/v1/taxonomy.jsonld").read_text()
   )

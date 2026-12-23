@@ -47169,35 +47169,6 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-insurer-BenefitsLossesAndExpenses-OperatingExpenses",
-      "from": {
-        "@id": "rs-gaap:BenefitsLossesAndExpenses"
-      },
-      "to": {
-        "@id": "rs-gaap:OperatingExpenses"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
-      "order": 180.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-is-insurer-BenefitsLossesAndExpenses-OperatingExpenses",
-      "from": {
-        "@id": "rs-gaap:BenefitsLossesAndExpenses"
-      },
-      "to": {
-        "@id": "rs-gaap:OperatingExpenses"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
-      "weight": 1.0,
-      "order": 180.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
       "@id": "_:filer-pres-is-insurer-Revenues-GainLossOnInvestments",
       "from": {
         "@id": "rs-gaap:Revenues"
@@ -47285,9 +47256,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-insurer-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest-InterestExpenseNonoperating",
+      "@id": "_:filer-pres-is-insurer-BenefitsLossesAndExpenses-InterestExpenseNonoperating",
       "from": {
-        "@id": "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
       },
       "to": {
         "@id": "rs-gaap:InterestExpenseNonoperating"
@@ -47299,16 +47270,16 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-calc-is-insurer-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest-InterestExpenseNonoperating",
+      "@id": "_:filer-calc-is-insurer-BenefitsLossesAndExpenses-InterestExpenseNonoperating",
       "from": {
-        "@id": "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
       },
       "to": {
         "@id": "rs-gaap:InterestExpenseNonoperating"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
-      "weight": -1.0,
+      "weight": 1.0,
       "order": 220.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -47411,35 +47382,6 @@
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
       "weight": -1.0,
       "order": 260.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-pres-is-insurer-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest-CostsAndExpenses",
-      "from": {
-        "@id": "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
-      },
-      "to": {
-        "@id": "rs-gaap:CostsAndExpenses"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
-      "order": 270.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-is-insurer-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest-CostsAndExpenses",
-      "from": {
-        "@id": "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
-      },
-      "to": {
-        "@id": "rs-gaap:CostsAndExpenses"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
-      "weight": -1.0,
-      "order": 270.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
@@ -47821,9 +47763,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-insurer-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest-CostOfGoodsAndServicesSold",
+      "@id": "_:filer-pres-is-insurer-BenefitsLossesAndExpenses-CostOfGoodsAndServicesSold",
       "from": {
-        "@id": "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
       },
       "to": {
         "@id": "rs-gaap:CostOfGoodsAndServicesSold"
@@ -47835,16 +47777,16 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-calc-is-insurer-IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest-CostOfGoodsAndServicesSold",
+      "@id": "_:filer-calc-is-insurer-BenefitsLossesAndExpenses-CostOfGoodsAndServicesSold",
       "from": {
-        "@id": "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
       },
       "to": {
         "@id": "rs-gaap:CostOfGoodsAndServicesSold"
       },
       "associationType": "calculation",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
-      "weight": -1.0,
+      "weight": 1.0,
       "order": 410.0,
       "@type": "rs:Association",
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
@@ -48154,9 +48096,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
     },
     {
-      "@id": "_:filer-pres-is-insurer-OperatingExpenses-GoodwillImpairmentLoss",
+      "@id": "_:filer-pres-is-insurer-BenefitsLossesAndExpenses-GoodwillImpairmentLoss",
       "from": {
-        "@id": "rs-gaap:OperatingExpenses"
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
       },
       "to": {
         "@id": "rs-gaap:GoodwillImpairmentLoss"
@@ -48168,9 +48110,9 @@
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
     },
     {
-      "@id": "_:filer-calc-is-insurer-OperatingExpenses-GoodwillImpairmentLoss",
+      "@id": "_:filer-calc-is-insurer-BenefitsLossesAndExpenses-GoodwillImpairmentLoss",
       "from": {
-        "@id": "rs-gaap:OperatingExpenses"
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
       },
       "to": {
         "@id": "rs-gaap:GoodwillImpairmentLoss"
@@ -48600,48 +48542,6 @@
       },
       "to": {
         "@id": "rs-gaap:OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent"
-      },
-      "associationType": "definition",
-      "arcrole": "https://robosystems.ai/arcrole/placement-other",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
-    },
-    {
-      "@id": "_:filer-pres-is-insurer-OperatingExpenses-OperatingExpensesNotSeparatelyReported",
-      "from": {
-        "@id": "rs-gaap:OperatingExpenses"
-      },
-      "to": {
-        "@id": "rs-gaap:OperatingExpensesNotSeparatelyReported"
-      },
-      "associationType": "presentation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer",
-      "order": 650.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child"
-    },
-    {
-      "@id": "_:filer-calc-is-insurer-OperatingExpenses-OperatingExpensesNotSeparatelyReported",
-      "from": {
-        "@id": "rs-gaap:OperatingExpenses"
-      },
-      "to": {
-        "@id": "rs-gaap:OperatingExpensesNotSeparatelyReported"
-      },
-      "associationType": "calculation",
-      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/calc/IS-insurer",
-      "weight": 1.0,
-      "order": 650.0,
-      "@type": "rs:Association",
-      "arcrole": "http://www.xbrl.org/2003/arcrole/summation-item"
-    },
-    {
-      "@id": "_:filer-other-is-insurer-OperatingExpenses-OperatingExpensesNotSeparatelyReported",
-      "@type": "rs:Association",
-      "from": {
-        "@id": "rs-gaap:OperatingExpenses"
-      },
-      "to": {
-        "@id": "rs-gaap:OperatingExpensesNotSeparatelyReported"
       },
       "associationType": "definition",
       "arcrole": "https://robosystems.ai/arcrole/placement-other",
@@ -62566,6 +62466,32 @@
         }
       ],
       "internalId": "https://robosystems.ai/seattle/cm-roles/roles/styles/ReitFiler"
+    },
+    {
+      "@id": "_:filer-option-is-insurer-BenefitsLossesAndExpenses-OperatingExpenses",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
+      },
+      "to": {
+        "@id": "rs-gaap:OperatingExpenses"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
+    },
+    {
+      "@id": "_:filer-option-is-insurer-BenefitsLossesAndExpenses-CostsAndExpenses",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-gaap:BenefitsLossesAndExpenses"
+      },
+      "to": {
+        "@id": "rs-gaap:CostsAndExpenses"
+      },
+      "associationType": "definition",
+      "arcrole": "https://robosystems.ai/arcrole/placement-option",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-styles/IS-insurer"
     }
   ]
 }
