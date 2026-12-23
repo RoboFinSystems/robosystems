@@ -16,6 +16,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from pydantic import ValidationError
 
@@ -165,6 +166,13 @@ def _request(extra: dict[str, Any]) -> _Request:
   )
 
 
+def _source_name(file_name: str) -> str:
+  """A stored file's name as the document part of a value's place. A place is
+  `document#page=N&box=...` with no space in it, so a name with a space or a
+  `#` is percent-encoded; the reader of a place decodes it."""
+  return quote(file_name, safe="")
+
+
 def _fetch(graph_id: str, document_id: str, into: Path) -> str:
   """The stored PDF written to ``into``; returns its file name."""
   from robosystems.database import SessionFactory
@@ -304,7 +312,12 @@ class ReportReaderOperator(Operator):
         "The PDF has no text layer (a scan). There is nothing to find a value "
         "on, so it cannot be read."
       )
-    if len(texts) > MAX_DOCUMENT_PAGES:
+    past_end = [p for p in request.pages if p > len(texts)]
+    if past_end:
+      raise ReportReaderError(
+        f"The PDF has {len(texts)} pages; `pages` names {past_end}, past its end."
+      )
+    if not request.pages and len(texts) > MAX_DOCUMENT_PAGES:
       raise ReportReaderError(
         f"The PDF has {len(texts)} pages; give `pages` for one this long."
       )
@@ -314,7 +327,7 @@ class ReportReaderOperator(Operator):
       "document_pages": len(texts),
     }
 
-    pages = [p for p in request.pages if p <= len(texts)]
+    pages = list(request.pages)
     if not pages:
       await self._stop_if_asked(ctx, request)
       await ctx.progress.report("Finding the statements", percent=8)
@@ -565,7 +578,7 @@ class ReportReaderOperator(Operator):
         else:
           try:
             built = await asyncio.to_thread(
-              build_report, reading, pdf, file_name, report_id(reading)
+              build_report, reading, pdf, _source_name(file_name), report_id(reading)
             )
             problems = (
               built.problems + built.not_boxed + scale_problems(reading, texts, pages)

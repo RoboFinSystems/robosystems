@@ -290,6 +290,35 @@ def test_a_build_reports_the_free_disk_it_saw(build):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+  ("cpuinfo", "said"),
+  [
+    (
+      "processor\t: 0\nmodel name\t: Intel(R) Xeon(R) Platinum 8375C\n\n"
+      "processor\t: 1\nmodel name\t: Intel(R) Xeon(R) Platinum 8375C\n",
+      "2 x Intel(R) Xeon(R) Platinum 8375C",
+    ),
+    (
+      "processor\t: 0\nCPU implementer\t: 0x41\nCPU part\t: 0xd40\n\n"
+      "processor\t: 1\nCPU implementer\t: 0x41\nCPU part\t: 0xd40\n",
+      "2 x ARM implementer 0x41 part 0xd40",
+    ),
+    ("processor\t: 0\n", "unknown"),
+  ],
+)
+def test_a_build_names_the_processors_it_ran_on(tmp_path, cpuinfo, said):
+  path = tmp_path / "cpuinfo"
+  path.write_text(cpuinfo)
+
+  assert staging_build.cpu_model(path) == said
+
+
+@pytest.mark.unit
+def test_a_machine_with_no_cpuinfo_is_unknown(tmp_path):
+  assert staging_build.cpu_model(tmp_path / "missing") == "unknown"
+
+
+@pytest.mark.unit
 @pytest.mark.parametrize("limit", ["48G", "lots", "2TB"])
 def test_a_memory_limit_duckdb_sizing_cannot_read_is_refused(limit):
   with pytest.raises(ValueError):

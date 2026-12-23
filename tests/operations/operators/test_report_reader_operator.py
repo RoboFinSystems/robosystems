@@ -286,6 +286,36 @@ class TestRun:
     assert back["toolUseId"] == f"id-{READING_TOOL}" and back["status"] == "error"
     assert "not found" in back["content"][0]["text"]
 
+  async def test_a_file_name_with_a_space_or_a_hash_is_encoded_in_the_place(
+    self, stage, monkeypatch
+  ):
+    builds, seen = stage
+    builds.append(built())
+    monkeypatch.setattr(
+      module, "_fetch", lambda graph, doc, into: "Annual Report 2024 #2.pdf"
+    )
+    ai = FakeAI([call(READING_TOOL, READING)])
+    result = await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4]))
+    assert seen[0][1] == "Annual%20Report%202024%20%232.pdf"
+    assert result.metadata["file_name"] == "Annual Report 2024 #2.pdf"
+
+  async def test_a_long_pdf_is_read_when_its_pages_are_given(self, stage, monkeypatch):
+    builds, _ = stage
+    builds.append(built())
+    long = [*TEXTS, *[""] * module.MAX_DOCUMENT_PAGES]
+    monkeypatch.setattr(module, "page_texts", lambda pdf: list(long))
+    ai = FakeAI([call(READING_TOOL, READING)])
+    result = await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4]))
+    assert result.metadata["outcome"] == "loaded"
+    with pytest.raises(ValueError, match="give `pages`"):
+      await ReportReaderOperator().run(context(FakeAI([]), FakeTools()))
+
+  async def test_a_page_past_the_end_is_refused_before_any_call(self, stage):
+    ai = FakeAI([])
+    with pytest.raises(ValueError, match="past its end"):
+      await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4, 99]))
+    assert ai.calls == []
+
   async def test_a_wrong_scale_is_sent_back_like_any_other_problem(self, stage):
     builds, _ = stage
     builds += [built(), built()]

@@ -76,11 +76,15 @@ class DocumentLimits(BaseModel):
   """Knowledge-base document usage against the tier's cap."""
 
   current_count: int = Field(
-    ..., description="Uploaded documents currently stored for this graph"
+    ...,
+    description=(
+      "Documents counted against the cap: text documents, plus stored files "
+      "whose search is on"
+    ),
   )
   max_documents: int | None = Field(
     default=None,
-    description="Maximum uploaded documents for this tier (null when uncapped)",
+    description="Maximum counted documents for this tier (null when uncapped)",
   )
   approaching_limit: bool = Field(
     ..., description="Whether approaching document limit (>80%)"
