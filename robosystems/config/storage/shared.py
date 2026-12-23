@@ -184,33 +184,6 @@ def is_source_enabled(source: DataSourceType) -> bool:
 
 
 # =============================================================================
-# Artifact Path Helpers
-# =============================================================================
-
-
-def get_artifact_path(name: str) -> str:
-  """Get local path to a precomputed artifact Parquet file.
-
-  Example:
-      >>> get_artifact_path("element_knowledge")
-      './data/artifacts/element_knowledge.parquet'
-  """
-  from robosystems.config import env
-
-  return f"{env.ARTIFACT_PATH}/{name}.parquet"
-
-
-def get_artifact_r2_key(name: str) -> str:
-  """Get R2 key for a precomputed artifact Parquet file.
-
-  Example:
-      >>> get_artifact_r2_key("element_knowledge")
-      'sec/artifacts/element_knowledge.parquet'
-  """
-  return f"sec/artifacts/{name}.parquet"
-
-
-# =============================================================================
 # Public Data URL Helpers
 # =============================================================================
 

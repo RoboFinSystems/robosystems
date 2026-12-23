@@ -132,7 +132,6 @@ The graph holds each filing as XBRL facts linked to the aspects that give them m
 | **`Structure`** | One network of a filing (a statement, note, table or detail) | `name`, `definition`, `network_uri`, `canonical_type` |
 | **`FactSet`** | The facts one structure produced for its filing | `factset_type`, `provenance` |
 | **`Association`** | A parent–child arc within a structure | `association_type`, `weight`, `order_value`, `preferred_label` |
-| **`Classification`** | The pattern an arrangement forms (e.g. a roll-up) | `category`, `type` |
 
 **Classification nodes** — where a filer sits among other companies: **`Industry`**, one node of the industry classification, a tree of sector > subsector > industry > sub-industry. `identifier` is the node's path (`health-care/biotechnology/clinical-stage`), so a branch is every identifier that starts with it; `label` is its name, `level` its depth, `parent` the node above, and `sector`, `subsector` and `industry` its ancestors' names.
 
@@ -161,7 +160,6 @@ A `Period` places a fact on the calendar, not on the filer's fiscal calendar: `c
 | `STRUCTURE_HAS_ASSOCIATION` | `Structure` → `Association` |
 | `STRUCTURE_HAS_TAXONOMY` | `Structure` → `Taxonomy` |
 | `ASSOCIATION_HAS_FROM_ELEMENT` / `ASSOCIATION_HAS_TO_ELEMENT` | `Association` → `Element` (parent / child) |
-| `ASSOCIATION_HAS_CLASSIFICATION` | `Association` → `Classification` |
 | `DIMENSION_HAS_AXIS_ELEMENT` / `DIMENSION_HAS_MEMBER_ELEMENT` | `Dimension` → `Element` |
 | `ELEMENT_HAS_LABEL` / `ELEMENT_HAS_REFERENCE` | `Element` → `Label` / `Reference` |
 | `TAXONOMY_HAS_LABEL` / `TAXONOMY_HAS_REFERENCE` | `Taxonomy` → `Label` / `Reference` |
@@ -199,7 +197,7 @@ Three things are added during processing, beyond what the filings carry:
 
 - **Standardized rows** — `rs-gaap` elements hold one row per concept across US GAAP filers, whatever tag each used: `rs-gaap:Revenues`, `rs-gaap:OperatingIncomeLoss`, `rs-gaap:Assets`. Filter `e.qname` on one and add `f.fiscal_period = 'FY'` (or `'Q1'` to `'Q4'`) to read the company's series, one value per period. IFRS filers and some US filers have none. `build-fact-grid` reads the same rows under plain names (`revenue`, `total_assets`) and falls back to the filer's own tag.
 - **`Entity.industry`** and the **`ENTITY_HAS_INDUSTRY`** edges — each filer placed in the industry classification. A filer has one edge with `is_primary` (and `Entity.industry` repeats that node's identifier) and may have others where it earns a material share of revenue elsewhere. The edge says how the filer was placed: `method` is `filing` (read from its annual report), `recall` or `crosswalk` (its SIC code alone), `confidence` is `high`, `medium` or `low`, and `review` marks a placement two readings disagreed on. A filer not yet placed has no edge and a null `industry`. `sic` and `sic_description` are the SEC's own, coarser assignment and are unchanged.
-- **`Structure.canonical_type`** — the statement a structure is: `income_statement`, `balance_sheet`, `cash_flow_statement`, `equity_statement` or `comprehensive_income`. Other structures carry a pattern label or null.
+- **`Structure.canonical_type`** — the statement a structure is: `income_statement`, `balance_sheet`, `cash_flow_statement`, `equity_statement` or `comprehensive_income`, read from its title. One statement of operations and comprehensive income is `income_statement`. A cover page carries `DocumentInformation` or `EntityInformation`, a balance sheet roll-up in a note `AssetsRollUp` or `LiabilitiesAndEquityRollUp`; every other structure carries null.
 
 ## The Four Rules
 

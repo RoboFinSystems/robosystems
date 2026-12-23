@@ -77,8 +77,7 @@ def write_raw_tables(
   counts: dict[str, int] = {}
   for name, columns in RAW_TABLES.items():
     table = raw_table(columns, tables.get(name, ()))
-    # Through an open handle, never a path: the QuickBooks writer's note on
-    # pyarrow's LocalFileSystem once networkit has loaded its own libarrow.
+    # Through an open handle, as the QuickBooks writer does.
     with open(output_dir / f"{name}.parquet", "wb") as f:
       pq.write_table(table, f)
     counts[name] = table.num_rows

@@ -119,7 +119,7 @@ def consolidate_parquet_from_disk(
   tables = []
   for pq_file in parquet_files:
     try:
-      # Handle, not a path — see adapters/sec/knowledge/__init__.py.
+      # Handle, not a path: a path makes pyarrow construct LocalFileSystem().
       with open(pq_file, "rb") as f:
         table = pq.read_table(f)
       tables.append(table)

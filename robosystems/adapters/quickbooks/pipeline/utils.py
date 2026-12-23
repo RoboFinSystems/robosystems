@@ -600,8 +600,8 @@ def write_extract_parquet(
     "raw_purchase_headers": _to_dataframe(purchase_headers or [], _TXN_HEADER_SCHEMA),
   }
   # Through an open handle, never a path: a path makes pyarrow construct
-  # ``LocalFileSystem()``, which raises ``ArrowKeyError`` once networkit has
-  # loaded its own libarrow into the process (the SEC writers' convention).
+  # ``LocalFileSystem()``, which raises ``ArrowKeyError`` when another library
+  # in the process has loaded its own libarrow (the SEC writers' convention).
   # pandas' ``to_parquet`` hands pyarrow a handle's ``.name`` back as a path,
   # so the table is written with pyarrow itself.
   for name, frame in frames.items():

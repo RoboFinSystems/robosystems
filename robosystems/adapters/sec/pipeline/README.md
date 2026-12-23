@@ -207,9 +207,6 @@ copies for the public:
   and those stats. A missing or mismatched stats file stops the run before the
   copy starts; re-run the R2 publish to fix it
 
-`sec_knowledge_artifacts` builds the corpus-level artifacts from the published
-DuckDB file.
-
 ### 7. Catalog — `sec_filing_catalog`
 
 The public pages' index, without a database. Folds the processed Report,
@@ -400,10 +397,10 @@ when you want the automated chain; nothing runs on its own after a fresh deploy.
 
 ## Jobs
 
-Eleven jobs are exported. The nightly path uses `sec_download_job`,
+Ten jobs are exported. The nightly path uses `sec_download_job`,
 `sec_process_job`, `sec_graph_build_job`, the two index jobs,
 `sec_filing_catalog_job` and `sec_current_reports_job`. The rest are run by
-hand: `sec_filing_documents_job` (a backfill), `sec_artifact_generation_job`, and
+hand: `sec_filing_documents_job` (a backfill) and
 the snapshots to R2 and Hugging Face (`sec_lbug_r2_publish_job`,
 `sec_lbug_hf_publish_job`).
 
@@ -417,7 +414,6 @@ All in `configs.py`:
 | `SECProcessConfig` | `sec_processed_filings` | `batch_size`, `continue_on_error`, `form_types` |
 | `SECStagingBuildConfig` | `sec_staging_built` | `graph_id`, `start_year`/`end_year`, `duckdb_memory_limit`, `duckdb_threads`, `trial`, `replace_published` |
 | `SECGraphBuildConfig` | `sec_graph_built` | `graph_id`, `staging_trial`, `trial`, `replace_published`, `standardize`, `ladybug_memory_mb` |
-| `SECArtifactConfig` | `sec_knowledge_artifacts` | artifact build options |
 | `SECNarrativeIndexConfig` | `sec_narratives_indexed` | `graph_id`, `part_size`, `form_types`, `force_reindex`, `skip_embeddings` |
 | `SECiXBRLIndexConfig` | `sec_ixbrl_disclosures_indexed` | `graph_id`, `part_size`, `form_types`, `force_reindex`, `skip_embeddings` |
 

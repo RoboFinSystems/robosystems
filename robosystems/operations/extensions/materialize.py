@@ -273,12 +273,10 @@ _UNMATERIALIZED_TABLES: frozenset[str] = frozenset(
     # Written only by SEC XBRL ingestion
     "Label",
     "Reference",
-    "Classification",
     "ELEMENT_HAS_LABEL",
     "ELEMENT_HAS_REFERENCE",
     "TAXONOMY_HAS_LABEL",
     "TAXONOMY_HAS_REFERENCE",
-    "ASSOCIATION_HAS_CLASSIFICATION",
     # Written only by the SEC corpus's standardization: a filer's series
     "ENTITY_HAS_FACT_SET",
     # roboinvestor schema-declared, OLTP not yet wired
@@ -720,7 +718,6 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
       'ChartOfAccounts'               AS type,
       'Chart of Accounts'             AS name,
       'ChartOfAccounts'               AS canonical_type,
-      1.0::DOUBLE                     AS canonical_confidence,
       NULL::FLOAT[384]                AS embedding
     UNION ALL
     -- Seed reporting structures (income_statement, balance_sheet)
@@ -733,7 +730,6 @@ def _staging_sql(graph_id: str, entity_id: str, connstr: str) -> dict[str, str]:
       block_type                  AS type,
       name,
       block_type                  AS canonical_type,
-      1.0::DOUBLE                     AS canonical_confidence,
       NULL::FLOAT[384]                AS embedding
     FROM postgres_scan('{c}', '{s}', 'structures')
     -- Exclude only the real chart_of_accounts structure — the synthetic

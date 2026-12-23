@@ -448,7 +448,7 @@ class ParquetWriter:
     self.write_dataframe(processor.associations_df, "nodes/Association.parquet")
     self.write_dataframe(processor.periods_df, "nodes/Period.parquet")
     self.write_dataframe(processor.taxonomies_df, "nodes/Taxonomy.parquet")
-    # FactSet nodes are written by classify_associations()
+    # FactSet nodes are written by build_fact_sets()
     self.write_dataframe(processor.taxonomy_labels_df, "nodes/Label.parquet")
     self.write_dataframe(processor.taxonomy_references_df, "nodes/Reference.parquet")
 
@@ -458,7 +458,7 @@ class ParquetWriter:
     self.write_dataframe(
       processor.report_facts_df, "relationships/REPORT_HAS_FACT.parquet"
     )
-    # FactSets and STRUCTURE_HAS_FACT_SET are written by classify_associations()
+    # FactSets and STRUCTURE_HAS_FACT_SET are written by build_fact_sets()
     self.write_dataframe(
       processor.report_uses_taxonomy_df, "relationships/REPORT_USES_TAXONOMY.parquet"
     )
@@ -481,7 +481,7 @@ class ParquetWriter:
     self.write_dataframe(
       processor.fact_periods_df, "relationships/FACT_HAS_PERIOD.parquet"
     )
-    # FACT_SET_CONTAINS_FACT is written by classify_associations()
+    # FACT_SET_CONTAINS_FACT is written by build_fact_sets()
     self.write_dataframe(
       processor.element_labels_df, "relationships/ELEMENT_HAS_LABEL.parquet"
     )

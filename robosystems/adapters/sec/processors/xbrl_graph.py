@@ -3,7 +3,7 @@
 xbrlkit loads, parses and projects the filing (so its rows match
 ``xbrlkit build --format lpg``); this module adds the platform steps on top:
 text-block externalization to the CDN, semantic enrichment, the schema-aware
-parquet writer, and association classification.
+parquet writer, and the structure fact sets.
 """
 
 import gc
@@ -210,7 +210,7 @@ class XBRLGraphProcessor:
       logger.info("Outputting parquet files")
       self.output_parquet_files()
 
-      self.classify_associations()
+      self.build_fact_sets()
 
       logger.info("XBRL processing completed successfully")
     except Exception as e:
@@ -235,23 +235,17 @@ class XBRLGraphProcessor:
     """Write every DataFrame to ``nodes/`` and ``relationships/``."""
     self.parquet_writer.write_all_dataframes(self.schema_to_dataframe_mapping, self)
 
-  def classify_associations(self):
-    """Classify the written parquet and add Classification and FactSet parquets.
+  def build_fact_sets(self):
+    """Add each structure's FactSet to the written parquet.
 
     Runs after parquet output; failures are logged, never raised.
     """
-    from robosystems.adapters.sec.config import XBRL_ASSOCIATION_CLASSIFICATION
-
-    if not XBRL_ASSOCIATION_CLASSIFICATION:
-      return
-
     try:
-      from robosystems.adapters.sec.processors.classify import (
-        AssociationClassifier,
+      from robosystems.adapters.sec.processors.factsets import (
         FilingMeta,
+        StructureFactSetBuilder,
       )
 
-      classifier = AssociationClassifier()
       filing_meta = FilingMeta(
         report_id=self.report_data.get("identifier") if self.report_data else None,
         accession=self.report_data.get("accession_number")
@@ -261,19 +255,7 @@ class XBRLGraphProcessor:
         form=self.report_data.get("form") if self.report_data else None,
         filer_cik=self.entity_data.get("cik") if self.entity_data else None,
       )
-      result = classifier.classify(self.output_dir, filing_meta)
-
-      if not result.classifications_df.empty:
-        self.parquet_writer.write_dataframe(
-          result.classifications_df, "nodes/Classification.parquet"
-        )
-        self.parquet_writer.write_dataframe(
-          result.assoc_classifications_df,
-          "relationships/ASSOCIATION_HAS_CLASSIFICATION.parquet",
-        )
-        logger.info(
-          f"Wrote {len(result.classifications_df)} association classifications"
-        )
+      result = StructureFactSetBuilder().build(self.output_dir, filing_meta)
 
       if not result.factsets_df.empty:
         self.parquet_writer.write_dataframe(result.factsets_df, "nodes/FactSet.parquet")
@@ -296,16 +278,18 @@ class XBRLGraphProcessor:
         )
 
     except Exception as e:
-      logger.warning(f"Association classification failed (non-critical): {e}")
+      logger.warning(f"Structure fact sets failed (non-critical): {e}")
 
   def enrich_dataframes(self):
-    """Canonical enrichment of the Structure DataFrame.
+    """Give each Structure its canonical type.
 
-    A Statement the title heuristic cannot classify falls back to an embedding,
-    computed transiently and never persisted."""
+    A Statement is typed from its title; one the title rule cannot read falls
+    back to an embedding, computed transiently and never persisted. A
+    Disclosure is typed only by the cover-page rule and the balance sheet
+    roll-up rule, both read from its elements."""
     from robosystems.adapters.sec.enrichment import (
       SemanticEnricher,
-      classify_structure_heuristic,
+      classify_statement,
       compose_structure_text,
       parse_structure_definition,
     )
@@ -314,14 +298,13 @@ class XBRLGraphProcessor:
       logger.info(f"Enriching {len(self.structures_df)} structures")
 
       # The fastembed model loads on first embed, so a filing whose statements
-      # all match the heuristic never loads it.
+      # all match the title rule never loads it.
       if self._enricher is None:
         self._enricher = SemanticEnricher()
       enricher = self._enricher
 
-      for col in ("canonical_type", "canonical_confidence"):
-        if col not in self.structures_df.columns:
-          self.structures_df[col] = None
+      if "canonical_type" not in self.structures_df.columns:
+        self.structures_df["canonical_type"] = None
 
       # Re-parse definitions to fill names the stored row left empty.
       texts = []
@@ -338,151 +321,79 @@ class XBRLGraphProcessor:
             name
           )
 
-      heuristics = [
-        classify_structure_heuristic(
-          parsed_names[idx], row.get("definition", ""), block_type=row.get("type")
-        )
-        for idx, (_, row) in enumerate(self.structures_df.iterrows())
+      rows = [row for _, row in self.structures_df.iterrows()]
+      titled = [
+        classify_statement(row.get("definition", ""))
+        if row.get("type") == "Statement"
+        else None
+        for row in rows
       ]
 
-      # Only a Statement the heuristic missed reads an embedding.
+      # Only a Statement the title rule missed reads an embedding.
       needs_embedding = [
         idx
-        for idx, (_, row) in enumerate(self.structures_df.iterrows())
-        if heuristics[idx][0] is None
-        and row.get("type") == "Statement"
-        and texts[idx].strip()
+        for idx, row in enumerate(rows)
+        if titled[idx] is None and row.get("type") == "Statement" and texts[idx].strip()
       ]
-      all_embeddings: list[list[float] | None] = [None] * len(texts)
+      embeddings: dict[int, list[float]] = {}
       if needs_embedding:
         embedded = enricher.embed_batch([texts[i] for i in needs_embedding])
-        for idx, embedding in zip(needs_embedding, embedded, strict=True):
-          all_embeddings[idx] = embedding
+        embeddings = dict(zip(needs_embedding, embedded, strict=True))
 
-      # structure id → element qnames, and definition hashes, for refinement.
-      from robosystems.adapters.sec.config import XBRL_GRAPH_REFINEMENT
+      structure_elements = self._structure_element_qnames()
 
-      structure_element_map: dict[str, list[str]] = {}
-      structure_def_hashes: dict[str, str] = {}
-      if XBRL_GRAPH_REFINEMENT and (
-        hasattr(self, "structure_associations_df")
-        and not self.structure_associations_df.empty
-        and hasattr(self, "association_to_elements_df")
-        and not self.association_to_elements_df.empty
-        and hasattr(self, "elements_df")
-        and not self.elements_df.empty
-      ):
-        import hashlib
-
-        assoc_to_qname: dict[str, str] = {}
-        elem_id_to_qname: dict[str, str] = {}
-        for _, erow in self.elements_df.iterrows():
-          eid = erow.get("identifier")
-          eq = erow.get("qname")
-          if eid and eq:
-            elem_id_to_qname[eid] = eq
-
-        for _, arow in self.association_to_elements_df.iterrows():
-          assoc_id = arow.get("from")
-          elem_id = arow.get("to")
-          if assoc_id and elem_id and elem_id in elem_id_to_qname:
-            assoc_to_qname[assoc_id] = elem_id_to_qname[elem_id]
-
-        for _, srow in self.structure_associations_df.iterrows():
-          struct_id = srow.get("from")
-          assoc_id = srow.get("to")
-          if struct_id and assoc_id and assoc_id in assoc_to_qname:
-            structure_element_map.setdefault(struct_id, []).append(
-              assoc_to_qname[assoc_id]
-            )
-
-        for _, row in self.structures_df.iterrows():
-          struct_id = row.get("identifier")
-          definition = row.get("definition", "") or ""
-          if struct_id:
-            structure_def_hashes[struct_id] = hashlib.md5(
-              definition.encode()
-            ).hexdigest()
-
-      # Keyword heuristic first. Disclosures then try DEI, balance-sheet
-      # rollup, and composition profiles; Statements fall back to embeddings.
-      canonical_types = []
-      canonical_confidences = []
-
-      for _, row in self.structures_df.iterrows():
+      canonical_types: list[str | None] = []
+      for idx, row in enumerate(rows):
         block_type = row.get("type")
-        heuristic_type, heuristic_conf = heuristics[len(canonical_types)]
-        if heuristic_type:
-          canonical_types.append(heuristic_type)
-          canonical_confidences.append(heuristic_conf)
-        elif block_type != "Statement":
-          disc_type = None
-          disc_conf = None
-          if block_type == "Disclosure" and XBRL_GRAPH_REFINEMENT:
-            struct_id = row.get("identifier")
-            elements = structure_element_map.get(struct_id, []) if struct_id else []
-            if elements:
-              dei_type, dei_conf = enricher.detect_dei_structure(elements)
-              if dei_type:
-                disc_type, disc_conf = dei_type, dei_conf
-              else:
-                bs_type, bs_conf = enricher.detect_balance_sheet_rollup(elements)
-                if bs_type:
-                  disc_type, disc_conf = bs_type, bs_conf
-                else:
-                  d_type, d_score = enricher.classify_disclosure_by_composition(
-                    elements
-                  )
-                  if d_type and d_score >= 0.3:
-                    disc_type, disc_conf = d_type, d_score
-          canonical_types.append(disc_type)
-          canonical_confidences.append(disc_conf)
-        elif (embedding := all_embeddings[len(canonical_types)]) is not None:
-          emb_type, emb_conf = enricher.match_structure_canonical(embedding)
-          canonical_types.append(emb_type)
-          canonical_confidences.append(emb_conf if emb_type else None)
-        else:
-          canonical_types.append(None)
-          canonical_confidences.append(None)
-
-      statement_types = {
-        "income_statement",
-        "balance_sheet",
-        "cash_flow_statement",
-        "equity_statement",
-        "comprehensive_income",
-      }
-
-      if XBRL_GRAPH_REFINEMENT:
-        for i, row in enumerate(self.structures_df.itertuples()):
-          ct = canonical_types[i]
-          cc = canonical_confidences[i]
-          if cc is None:
-            continue
-          struct_id = getattr(row, "identifier", None)
-          if struct_id is None:
-            continue
-          elements = structure_element_map.get(struct_id, [])
-          def_hash = structure_def_hashes.get(struct_id, "")
-
-          if ct in statement_types:
-            refined_type, refined_conf = enricher.refine_structure_confidence(
-              ct, cc, elements, def_hash
-            )
-          else:
-            refined_type, refined_conf = enricher.refine_disclosure_confidence(
-              ct, cc, elements, def_hash
-            )
-          canonical_types[i] = refined_type
-          canonical_confidences[i] = refined_conf
+        canonical_type = titled[idx]
+        if canonical_type is None and block_type == "Statement":
+          if idx in embeddings:
+            canonical_type = enricher.match_structure_canonical(embeddings[idx])
+        elif canonical_type is None and block_type == "Disclosure":
+          elements = structure_elements.get(str(row.get("identifier")), [])
+          if elements:
+            canonical_type = enricher.detect_dei_structure(
+              elements
+            ) or enricher.detect_balance_sheet_rollup(elements)
+        canonical_types.append(canonical_type)
 
       self.structures_df["canonical_type"] = canonical_types
-      self.structures_df["canonical_confidence"] = canonical_confidences
 
       classified = sum(1 for c in canonical_types if c is not None)
       logger.info(
         f"Structure enrichment complete: {classified}/{len(self.structures_df)} classified"
       )
+
+  def _structure_element_qnames(self) -> dict[str, list[str]]:
+    """Structure id → the qnames its associations lead from."""
+    for name in (
+      "structure_associations_df",
+      "association_to_elements_df",
+      "elements_df",
+    ):
+      if not hasattr(self, name) or getattr(self, name).empty:
+        return {}
+
+    element_qnames: dict[str, str] = {}
+    for _, row in self.elements_df.iterrows():
+      identifier, qname = row.get("identifier"), row.get("qname")
+      if identifier and qname:
+        element_qnames[identifier] = qname
+
+    association_qnames: dict[str, str] = {}
+    for _, row in self.association_to_elements_df.iterrows():
+      association_id, element_id = row.get("from"), row.get("to")
+      if association_id and element_id in element_qnames:
+        association_qnames[association_id] = element_qnames[element_id]
+
+    by_structure: dict[str, list[str]] = {}
+    for _, row in self.structure_associations_df.iterrows():
+      structure_id, association_id = row.get("from"), row.get("to")
+      if structure_id and association_id in association_qnames:
+        by_structure.setdefault(structure_id, []).append(
+          association_qnames[association_id]
+        )
+    return by_structure
 
   # ---- the filing's coordinates ------------------------------------------
 

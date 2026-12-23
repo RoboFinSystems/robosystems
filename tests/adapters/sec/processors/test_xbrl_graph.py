@@ -280,12 +280,12 @@ def model(sec_report):
 
 @pytest.fixture(autouse=True)
 def platform_steps_off(monkeypatch):
-  """Externalization, enrichment and classification are opt-in per test."""
+  """Externalization, enrichment and the fact sets are opt-in per test."""
   monkeypatch.setattr(xbrl_graph, "XBRL_EXTERNALIZE_LARGE_VALUES", False)
   monkeypatch.setattr(xbrl_graph, "XBRL_SEMANTIC_ENRICHMENT", False)
   monkeypatch.setattr(xbrl_graph, "XBRL_SKIP_TEXTBLOCK_FACTS", False)
   monkeypatch.setattr(
-    "robosystems.adapters.sec.config.XBRL_ASSOCIATION_CLASSIFICATION", False
+    xbrl_graph.XBRLGraphProcessor, "build_fact_sets", lambda self: None
   )
 
 
@@ -747,7 +747,6 @@ class TestEnrichment:
   def test_a_titled_statement_skips_embedding(
     self, tmp_path, sec_filer, sec_report, model, monkeypatch
   ):
-    monkeypatch.setattr("robosystems.adapters.sec.config.XBRL_GRAPH_REFINEMENT", False)
     enricher = MagicMock(name="SemanticEnricher")
 
     processor = _processor(tmp_path, sec_filer, sec_report, enricher=enricher)
@@ -763,10 +762,9 @@ class TestEnrichment:
   def test_only_an_unrecognised_statement_is_embedded(
     self, tmp_path, sec_filer, sec_report, monkeypatch
   ):
-    monkeypatch.setattr("robosystems.adapters.sec.config.XBRL_GRAPH_REFINEMENT", False)
     enricher = MagicMock(name="SemanticEnricher")
     enricher.embed_batch.side_effect = lambda texts: [[0.1, 0.2]] * len(texts)
-    enricher.match_structure_canonical.return_value = ("income_statement", 0.8)
+    enricher.match_structure_canonical.return_value = "income_statement"
 
     processor = _processor(tmp_path, sec_filer, sec_report, enricher=enricher)
     processor.structures_df = pd.DataFrame(
@@ -803,27 +801,15 @@ class TestEnrichment:
 
 
 @pytest.mark.unit
-class TestClassification:
-  def test_classifier_receives_the_filing_and_its_output_is_written(
+class TestFactSets:
+  def test_builder_receives_the_filing_and_its_output_is_written(
     self, tmp_path, sec_filer, sec_report, model, monkeypatch
   ):
-    monkeypatch.setattr(
-      "robosystems.adapters.sec.config.XBRL_ASSOCIATION_CLASSIFICATION", True
-    )
+    monkeypatch.undo()
+    monkeypatch.setattr(xbrl_graph, "XBRL_EXTERNALIZE_LARGE_VALUES", False)
+    monkeypatch.setattr(xbrl_graph, "XBRL_SEMANTIC_ENRICHMENT", False)
     factset_id = "fs-1"
     result = MagicMock()
-    result.classifications_df = pd.DataFrame(
-      [
-        {
-          "identifier": "cls-1",
-          "category": "concept_arrangement",
-          "type": "RollUp",
-          "source": "structural",
-          "confidence": 1.0,
-        }
-      ]
-    )
-    result.assoc_classifications_df = pd.DataFrame([{"from": "assoc-1", "to": "cls-1"}])
     result.factsets_df = pd.DataFrame(
       [{"identifier": factset_id, "factset_type": "report", "provenance": "{}"}]
     )
@@ -837,12 +823,12 @@ class TestClassification:
 
     processor = _processor(tmp_path, sec_filer, sec_report)
     with patch(
-      "robosystems.adapters.sec.processors.classify.AssociationClassifier"
-    ) as classifier_cls:
-      classifier_cls.return_value.classify.return_value = result
+      "robosystems.adapters.sec.processors.factsets.StructureFactSetBuilder"
+    ) as builder_cls:
+      builder_cls.return_value.build.return_value = result
       _run(processor, model)
 
-    (output_dir, filing_meta), _ = classifier_cls.return_value.classify.call_args
+    (output_dir, filing_meta), _ = builder_cls.return_value.build.call_args
     assert output_dir == processor.output_dir
     assert filing_meta.report_id == graph_id("report", REPORT_URI)
     assert filing_meta.accession == "0001045810-24-000029"
@@ -851,20 +837,19 @@ class TestClassification:
     assert filing_meta.filer_cik == CIK
 
     assert _rows(processor, "FactSet")[0]["identifier"] == factset_id
-    assert _rows(processor, "Classification")[0]["type"] == "RollUp"
     assert len(_rows(processor, "REPORT_HAS_FACT_SET")) == 1
 
-  def test_classifier_failure_is_non_critical(
+  def test_builder_failure_is_non_critical(
     self, tmp_path, sec_filer, sec_report, model, monkeypatch
   ):
-    monkeypatch.setattr(
-      "robosystems.adapters.sec.config.XBRL_ASSOCIATION_CLASSIFICATION", True
-    )
+    monkeypatch.undo()
+    monkeypatch.setattr(xbrl_graph, "XBRL_EXTERNALIZE_LARGE_VALUES", False)
+    monkeypatch.setattr(xbrl_graph, "XBRL_SEMANTIC_ENRICHMENT", False)
     processor = _processor(tmp_path, sec_filer, sec_report)
     with patch(
-      "robosystems.adapters.sec.processors.classify.AssociationClassifier"
-    ) as classifier_cls:
-      classifier_cls.return_value.classify.side_effect = RuntimeError("no ladybug")
+      "robosystems.adapters.sec.processors.factsets.StructureFactSetBuilder"
+    ) as builder_cls:
+      builder_cls.return_value.build.side_effect = RuntimeError("no ladybug")
       _run(processor, model)
     assert len(_rows(processor, "Fact")) == 3
 

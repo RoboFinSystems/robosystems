@@ -22,7 +22,7 @@ uv sync --frozen --all-extras --no-install-package actionlint-py --quiet \
   || echo "uv sync failed; see $LOG" >&2
 
 # Docker would create these bind mounts as root; the containers run as uid 1000
-mkdir -p data/lbug-dbs data/staging data/artifacts
+mkdir -p data/lbug-dbs data/staging
 chown -R 1000:1000 data
 
 pgrep -x dockerd > /dev/null || (dockerd >> "$LOG" 2>&1 &)

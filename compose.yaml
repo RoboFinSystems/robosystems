@@ -67,7 +67,6 @@ services:
       - ./robosystems:${ROBOSYSTEMS_IMAGE:+/mnt/checkout}/app/robosystems
       - ./data/lbug-dbs:/app/data/lbug-dbs
       - ./data/staging:/app/data/staging
-      - ./data/artifacts:/app/data/artifacts
     healthcheck:
       test: ["CMD", "python3", "/app/bin/healthcheck.py", "http://localhost:8001/health"]
       interval: 30s
@@ -108,7 +107,6 @@ services:
       # dagster.yaml itself comes from the image.
       - ./dagster_home/storage:/app/dagster_home/storage
       - ./data/staging:/app/data/staging
-      - ./data/artifacts:/app/data/artifacts
     depends_on:
       pg:
         condition: service_healthy
@@ -151,7 +149,6 @@ services:
       - ./frameworks:${ROBOSYSTEMS_IMAGE:+/mnt/checkout}/app/frameworks
       - ./dagster_home/storage:/app/dagster_home/storage
       - ./data/staging:/app/data/staging
-      - ./data/artifacts:/app/data/artifacts
     depends_on:
       pg:
         condition: service_healthy

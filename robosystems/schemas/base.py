@@ -77,7 +77,7 @@ BASE_NODES = [
     "dimensions.",
     properties=xbrl_node_properties("Dimension"),
   ),
-  # XBRL Taxonomy Infrastructure — Structure, Association, Trait, Classification
+  # XBRL Taxonomy Infrastructure — Structure, Association, Trait
   Node(
     name="Structure",
     description="XBRL taxonomy structure",
@@ -100,13 +100,6 @@ BASE_NODES = [
       Property(name="source", type="STRING"),
       Property(name="confidence", type="DOUBLE"),
     ],
-  ),
-  Node(
-    name="Classification",
-    description="Structural pattern classification for associations — describes what KIND OF PATTERN "
-    "a set of associations forms (RollUp, RollForward, AssetsRollUp, etc.). "
-    "Covers 3 association-side categories: concept_arrangement, member_arrangement, named_disclosure.",
-    properties=xbrl_node_properties("Classification"),
   ),
   # ── REA primitives ──────────────────────────────────────────────────
   # In base per INVARIANT 1; reporting-only graphs exclude them (see below).
@@ -243,7 +236,7 @@ BASE_RELATIONSHIPS = [
     description="Dimension member element reference (defines the specific slice value)",
     properties=xbrl_relationship_properties("DIMENSION_HAS_MEMBER_ELEMENT"),
   ),
-  # Taxonomy Structure / Association / Classification infrastructure
+  # Taxonomy Structure / Association infrastructure
   Relationship(
     name="STRUCTURE_HAS_TAXONOMY",
     from_node="Structure",
@@ -278,13 +271,6 @@ BASE_RELATIONSHIPS = [
     to_node="Trait",
     description="Element has FASB metamodel trait assignment (many-to-many; one edge per axis category)",
     properties=[],
-  ),
-  Relationship(
-    name="ASSOCIATION_HAS_CLASSIFICATION",
-    from_node="Association",
-    to_node="Classification",
-    description="Association has structural pattern classification (many-to-many)",
-    properties=xbrl_relationship_properties("ASSOCIATION_HAS_CLASSIFICATION"),
   ),
   # Entity ↔ Taxonomy — the core "entity reports under a taxonomy" link
   Relationship(
