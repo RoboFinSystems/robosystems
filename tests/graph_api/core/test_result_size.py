@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from fastapi import HTTPException
 
+from robosystems.graph_api.core import result_size
 from robosystems.graph_api.core.duckdb.manager import DuckDBTableManager
 from robosystems.graph_api.core.duckdb.pool import DuckDBConnectionPool
 from robosystems.graph_api.core.ladybug import LadybugService
@@ -110,3 +111,47 @@ class TestCypher:
       approximate_size(c["data"]) <= MAX_BUFFERED_RESULT_BYTES + 2 * MB for c in chunks
     )
     assert chunks[-1]["is_last_chunk"]
+
+
+@pytest.mark.parametrize(
+  "row",
+  [
+    [1, "two", None, 3.5, True],
+    [[1, 2, 3], ["a", "bb"], [], [None, 1, "x"], [[1], [2, [3, "four"]]]],
+    [{"_ID": {"offset": 1, "table": 0}, "_LABEL": "T", "name": "n", "tags": ["a"]}],
+    [b"raw", ("t", 1), {"k": {"nested": [1, {"deep": "x" * 50}]}}],
+  ],
+)
+def test_measuring_a_row_counts_what_approximate_size_counts(row):
+  assert result_size.measure(row)[0] == approximate_size(row)
+
+
+def test_measuring_a_row_counts_its_values():
+  assert result_size.measure([1, "two", None])[1] == 4
+  assert result_size.measure([[1, 2, 3], {"a": 1, "b": ["x", "y"]}])[1] == 10
+  assert result_size.measure([list(range(5000))])[1] == 5002
+
+
+def test_the_values_of_the_row_being_read_are_charged_for_that_row_only():
+  row = [list(range(1000))]
+  nbytes, values = result_size.measure(row)
+  limit = nbytes + values * result_size.ROW_VALUE_CHARGE
+
+  size = ResultSizeLimit(limit=limit)
+  size.charge(nbytes, values)
+  assert size.size == nbytes
+
+  with pytest.raises(HTTPException) as refused:
+    ResultSizeLimit(limit=limit - 1).charge(nbytes, values)
+  assert refused.value.status_code == 400
+
+  ResultSizeLimit(limit=limit - 1).charge(nbytes)
+
+
+def test_a_refusal_after_a_write_says_the_write_stands():
+  assert result_size.result_too_large_detail().startswith(
+    "The result is larger than 25 MB."
+  )
+  applied = result_size.result_too_large_detail(applied=True)
+  assert applied.startswith("The statement was applied")
+  assert "25 MB" in applied

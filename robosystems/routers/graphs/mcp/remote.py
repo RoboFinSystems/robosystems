@@ -594,7 +594,7 @@ async def _stream_tool_call(
       }
     except Exception as e:
       outcome = "error"
-      circuit_breaker.record_failure(graph_id, tool_call.name)
+      circuit_breaker.record_failure(graph_id, tool_call.name, error=e)
       record_shared_query_outcome(
         graph_id,
         user_id,
@@ -761,7 +761,11 @@ async def _stream_queued_call(
             query_settled = True
             outcome = f"queue_{state}"
             error = status.get("error") or f"Query {state}"
-            if state == "failed":
+            if state == "failed" and status.get("refused"):
+              # The engine refused the statement: the backend answered.
+              outcome = "tool_error"
+              circuit_breaker.record_success(graph_id, tool_call.name)
+            elif state == "failed":
               circuit_breaker.record_failure(graph_id, tool_call.name)
               record_shared_query_outcome(
                 graph_id,
@@ -793,7 +797,7 @@ async def _stream_queued_call(
       )
     except Exception as e:
       outcome = "error"
-      circuit_breaker.record_failure(graph_id, tool_call.name)
+      circuit_breaker.record_failure(graph_id, tool_call.name, error=e)
       record_shared_query_outcome(
         graph_id,
         current_user.id,
@@ -994,7 +998,7 @@ async def _handle_tools_call(
     detail = e.detail if isinstance(e.detail, str) else json.dumps(e.detail)
     return _tool_error_result(msg_id, detail)
   except Exception as e:
-    circuit_breaker.record_failure(graph_id, name)
+    circuit_breaker.record_failure(graph_id, name, error=e)
     record_shared_query_outcome(
       graph_id,
       current_user.id,

@@ -33,8 +33,12 @@ from robosystems.exceptions import (
 from robosystems.graph_api.core.metrics_collector import LadybugMetricsCollector
 from robosystems.graph_api.core.result_size import (
   MAX_BUFFERED_RESULT_BYTES,
+  RESULT_TOO_LARGE,
+  ROW_VALUE_CHARGE,
   ResultSizeLimit,
   approximate_size,
+  measure,
+  result_too_large_detail,
 )
 from robosystems.graph_api.core.utils import (
   validate_database_name,
@@ -109,6 +113,57 @@ def _raise_database_not_found(graph_id: str) -> None:
     status_code=status.HTTP_404_NOT_FOUND,
     detail=f"Database '{graph_id}' not found",
   )
+
+
+def _column_name_bytes(columns: list[str]) -> int:
+  """What a row is charged for carrying its column names."""
+  return sum(approximate_size(column) for column in columns)
+
+
+# ``error_type`` of a stream's closing chunk when a value in the statement
+# could not be computed.
+STATEMENT_VALUE_ERROR = "StatementValueError"
+
+# The engine's errors about a value the statement computes or writes: a cast,
+# an overflow, a division, an index, a row count, a key already present. They
+# arrive as a ``RuntimeError`` with the engine's text, matched at its start.
+# The first two are whole error classes; of ``Runtime exception`` only these
+# messages are sorted here.
+_STATEMENT_VALUE_ERRORS = (
+  "Conversion exception:",
+  "Overflow exception:",
+  "Runtime exception: Divide by zero.",
+  "Runtime exception: Modulo by zero.",
+  "Runtime exception: list_extract(list, index):",
+  "Runtime exception: List extract takes 1-based position.",
+  "Runtime exception: Found duplicated primary key value",
+  "Runtime exception: Found NULL, which violates the non-null constraint",
+  "Runtime exception: The number of rows to skip/limit must be",
+  "Runtime exception: Cannot evaluate $",
+  "Runtime exception: Step of range cannot be 0.",
+  "Runtime exception: Cannot execute list_reduce on an empty list.",
+  "Runtime exception: Unmatched map key type",
+  "Runtime exception: Regex match group index is out of range",
+  "Runtime exception: Failure in decode:",
+  "Runtime exception: Node(nodeOffset:",
+  "Runtime exception: repeat():",
+  "Runtime exception: lpad()/rpad():",
+)
+
+# The engine's refusal of a write on a database it holds read-only.
+_READ_ONLY_DATABASE = (
+  "Connection exception: Cannot execute write operations in a read-only database"
+)
+
+
+def _is_statement_value_error(error_msg: str) -> bool:
+  return error_msg.startswith(_STATEMENT_VALUE_ERRORS)
+
+
+def _writes(cypher: str) -> bool:
+  from robosystems.security.cypher_analyzer import is_write_operation
+
+  return is_write_operation(cypher)
 
 
 def _extract_column_aliases_from_cypher(cypher_query: str) -> list[str]:
@@ -313,6 +368,11 @@ class LadybugService:
     """Get node uptime in seconds."""
     return time.time() - self.start_time
 
+  def _applied_a_write(self, cypher: str) -> bool:
+    """Whether running ``cypher`` here changed the graph: a refusal of its
+    result then says the write stands."""
+    return not self.read_only and _writes(cypher)
+
   def execute_query_streaming(self, request: QueryRequest, chunk_size: int = 1000):
     """Execute a query and yield ``chunk_size`` rows at a time.
 
@@ -419,7 +479,9 @@ class LadybugService:
                 "execution_time_ms": (time.time() - start_time) * 1000,
               }
               return
-            elif "read-only transaction" in error_msg:
+            elif "read-only transaction" in error_msg or error_msg.startswith(
+              _READ_ONLY_DATABASE
+            ):
               logger.warning(
                 f"Write refused in a read for {validated_graph_id}: {error_msg}"
               )
@@ -438,6 +500,18 @@ class LadybugService:
               yield {
                 "error": error_msg,
                 "error_type": "CatalogException",
+                "chunk_index": 0,
+                "is_last_chunk": True,
+                "row_count": 0,
+                "total_rows_sent": 0,
+                "execution_time_ms": (time.time() - start_time) * 1000,
+              }
+              return
+            elif _is_statement_value_error(error_msg):
+              logger.warning(f"Value error for {validated_graph_id}: {error_msg}")
+              yield {
+                "error": error_msg,
+                "error_type": STATEMENT_VALUE_ERROR,
                 "chunk_index": 0,
                 "is_last_chunk": True,
                 "row_count": 0,
@@ -490,6 +564,7 @@ class LadybugService:
         total_rows_sent = 0
         rows_buffer = []
         buffered_bytes = 0
+        name_bytes = _column_name_bytes(columns)
         truncated = False
 
         while query_result.has_next():
@@ -498,19 +573,38 @@ class LadybugService:
             if hasattr(query_result, "close"):
               query_result.close()
             break
-          row = integral_decimals_as_int(list(query_result.get_next()))
+          engine_row = query_result.get_next()
+          row_bytes, row_values = measure(engine_row)
+          if not columns:
+            columns = [f"col{i}" for i in range(len(engine_row))]
+            name_bytes = _column_name_bytes(columns)
+          row_bytes += name_bytes
 
-          if columns:
-            row_dict = {
-              columns[i]: row[i] if i < len(row) else None for i in range(len(columns))
+          # A chunk can be cut short, a row cannot: one past the limit on its
+          # own ends the stream. A statement that wrote has been applied by
+          # now: its rows are sent.
+          if (
+            row_bytes + row_values * ROW_VALUE_CHARGE > MAX_BUFFERED_RESULT_BYTES
+            and not self._applied_a_write(translated_cypher)
+          ):
+            if hasattr(query_result, "close"):
+              query_result.close()
+            yield {
+              "error": result_too_large_detail(),
+              "error_type": RESULT_TOO_LARGE,
+              "chunk_index": chunk_index,
+              "is_last_chunk": True,
+              "row_count": 0,
+              "total_rows_sent": total_rows_sent,
+              "execution_time_ms": (time.time() - start_time) * 1000,
             }
-          else:
-            row_dict = {f"col{i}": val for i, val in enumerate(row)}
-            if not columns:
-              columns = list(row_dict.keys())
+            return
 
-          rows_buffer.append(row_dict)
-          buffered_bytes += approximate_size(row_dict)
+          row = integral_decimals_as_int(list(engine_row))
+          rows_buffer.append(
+            {columns[i]: row[i] if i < len(row) else None for i in range(len(columns))}
+          )
+          buffered_bytes += row_bytes
 
           if (
             len(rows_buffer) >= chunk_size
@@ -677,7 +771,9 @@ class LadybugService:
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Catalog error: {error_msg}",
               )
-            elif "read-only transaction" in error_msg:
+            elif "read-only transaction" in error_msg or error_msg.startswith(
+              _READ_ONLY_DATABASE
+            ):
               logger.warning(
                 f"Write refused in a read for {validated_graph_id}: {error_msg}"
               )
@@ -686,6 +782,14 @@ class LadybugService:
               raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="This statement writes and was submitted as a read.",
+              )
+            elif _is_statement_value_error(error_msg):
+              logger.warning(f"Value error for {validated_graph_id}: {error_msg}")
+              span.set_attribute("error", True)
+              span.set_attribute("error.type", STATEMENT_VALUE_ERROR)
+              raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Query execution error: {error_msg}",
               )
             else:
               logger.error(
@@ -736,24 +840,33 @@ class LadybugService:
           # Non-streaming results are fully buffered, so the row and size caps
           # are what keep a broad query from exhausting the instance's memory.
           size = ResultSizeLimit()
+          name_bytes = _column_name_bytes(columns)
           while query_result.has_next() and len(rows) < MAX_BUFFERED_ROWS:
-            row = integral_decimals_as_int(list(query_result.get_next()))
-            if columns:
-              row_dict = {}
-              for i, col in enumerate(columns):
-                row_dict[col] = row[i] if i < len(row) else None
-              rows.append(row_dict)
-            else:
-              row_dict = {f"col{i}": val for i, val in enumerate(row)}
-              rows.append(row_dict)
-              if not columns:
-                columns = list(row_dict.keys())
+            engine_row = query_result.get_next()
+            # A row is charged as it is read.
+            row_bytes, row_values = measure(engine_row)
             try:
-              size.add(row_dict)
+              size.charge(row_bytes + name_bytes, row_values)
             except HTTPException:
-              if hasattr(query_result, "close"):
-                query_result.close()
-              raise
+              # A statement that wrote has been applied by now: a refusal says
+              # the write stands.
+              applied = self._applied_a_write(translated_cypher)
+              if not applied or size.size > size.limit:
+                if hasattr(query_result, "close"):
+                  query_result.close()
+                if applied:
+                  raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=result_too_large_detail(applied=True),
+                  )
+                raise
+            row = integral_decimals_as_int(list(engine_row))
+            if not columns:
+              columns = [f"col{i}" for i in range(len(row))]
+              name_bytes = _column_name_bytes(columns)
+            rows.append(
+              {col: row[i] if i < len(row) else None for i, col in enumerate(columns)}
+            )
 
           # Abandoning a partially consumed result keeps its Arrow buffers
           # alive; closing releases them.

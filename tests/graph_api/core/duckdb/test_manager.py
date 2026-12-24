@@ -2,6 +2,7 @@
 
 from unittest.mock import MagicMock, patch
 
+import duckdb
 import pytest
 from fastapi import HTTPException
 
@@ -355,6 +356,45 @@ class TestDuckDBTableManagerQueryTable:
     with pytest.raises(HTTPException) as exc_info:
       self.manager.query_table(request)
     assert exc_info.value.status_code == 400
+
+  @pytest.mark.parametrize(
+    "fault",
+    [
+      duckdb.IOException("could not read the file"),
+      duckdb.InternalException("internal"),
+      duckdb.FatalException("fatal"),
+      duckdb.ConnectionException("connection"),
+      duckdb.SerializationException("serialization"),
+      duckdb.InterruptException("interrupted"),
+      OSError("disk"),
+      MemoryError(),
+    ],
+  )
+  @patch("robosystems.graph_api.core.duckdb.manager.get_duckdb_pool")
+  def test_engine_fault_raises_500(self, mock_get_pool, fault):
+    """Should raise 500 when the failure is the engine's own."""
+    mock_pool = MagicMock()
+    mock_get_pool.return_value = mock_pool
+    mock_conn = MagicMock()
+    mock_conn.execute.side_effect = fault
+    mock_pool.get_readonly_connection.return_value.__enter__.return_value = mock_conn
+
+    with pytest.raises(HTTPException) as exc_info:
+      self.manager.query_table(TableQueryRequest(graph_id="g1", sql="SELECT 1"))
+    assert exc_info.value.status_code == 500
+
+  @patch("robosystems.graph_api.core.duckdb.manager.get_duckdb_pool")
+  def test_failure_to_open_the_database_raises_500(self, mock_get_pool):
+    """Should raise 500 when the staging database cannot be opened."""
+    mock_pool = MagicMock()
+    mock_get_pool.return_value = mock_pool
+    mock_pool.get_readonly_connection.return_value.__enter__.side_effect = ValueError(
+      "Path escapes base directory"
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+      self.manager.query_table(TableQueryRequest(graph_id="g1", sql="SELECT 1"))
+    assert exc_info.value.status_code == 500
 
 
 @pytest.mark.unit

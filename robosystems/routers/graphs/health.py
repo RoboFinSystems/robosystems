@@ -227,7 +227,7 @@ async def get_database_health(
         detail="Health check timed out",
       )
     except Exception as e:
-      circuit_breaker.record_failure(graph_id, "database_health")
+      circuit_breaker.record_failure(graph_id, "database_health", error=e)
       if "not found" in str(e).lower():
         raise HTTPException(
           status_code=status.HTTP_404_NOT_FOUND,
@@ -243,7 +243,7 @@ async def get_database_health(
   except HTTPException:
     raise
   except Exception as e:
-    circuit_breaker.record_failure(graph_id, "database_health")
+    circuit_breaker.record_failure(graph_id, "database_health", error=e)
     logger.error(f"Unexpected error getting health for graph {graph_id}: {e!s}")
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

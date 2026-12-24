@@ -122,6 +122,13 @@ write and DDL paths use `execute_write(request)` on the read-write connection
 instead — that is what backs `POST /tables/execute`, and it is not exposed to
 tenant SQL.
 
+A failed tenant query is answered by whose failure it is. A failure to open
+the staging database, and the engine's own failures while the statement runs
+(`_ENGINE_FAULTS`: reading its file, its connection, its internals), are a
+500. A statement past the time limit is a 408. Anything else raised while the
+statement runs is about the statement: a 400 with the engine's message, as is
+a result past the size limit.
+
 ## Two connections, two threat models
 
 `pool.get_connection(graph_id)` returns the pooled read-write connection, with

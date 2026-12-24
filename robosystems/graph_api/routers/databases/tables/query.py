@@ -193,10 +193,13 @@ async def query_tables(
     else:
       return table_manager.query_table(request)
 
+  except HTTPException:
+    # The table manager has already said whose error it is.
+    raise
   except Exception as e:
     logger.error(f"Query failed for graph {graph_id}: {e}")
     raise HTTPException(
-      status_code=http_status.HTTP_400_BAD_REQUEST,
+      status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
       detail=f"Query failed: {e!s}",
     )
 

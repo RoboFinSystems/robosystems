@@ -6,6 +6,7 @@ from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from typing import Any
 
+from robosystems.graph_api.client.exceptions import CALLER_STREAM_ERROR_TYPES
 from robosystems.logger import logger
 from robosystems.middleware.mcp import GraphQueryComplexityError
 from robosystems.middleware.mcp.tools.sensitive import mask_tax_ids_for_graph
@@ -107,6 +108,14 @@ async def stream_mcp_tool_execution(
     }
 
 
+def _stream_error_kind(error_type: str) -> str:
+  """A refused statement is the caller's to change (``constraint``); only a
+  timeout or a fault counts against the graph."""
+  if error_type in CALLER_STREAM_ERROR_TYPES:
+    return "constraint"
+  return "timeout" if "Timeout" in error_type else "backend"
+
+
 async def stream_cypher_query(
   handler: Any,
   arguments: dict[str, Any],
@@ -153,7 +162,7 @@ async def stream_cypher_query(
             "tool": "read-graph-cypher",
             "error": str(chunk["error"]),
             "error_type": error_type,
-            "error_kind": "timeout" if "Timeout" in error_type else "backend",
+            "error_kind": _stream_error_kind(error_type),
           },
         }
         return

@@ -4,8 +4,10 @@ from contextlib import contextmanager
 from functools import wraps
 from typing import Any
 
+import duckdb
 from fastapi import HTTPException, status
 
+from robosystems.config.constants import STAGING_QUERY_TIMEOUT_SECONDS
 from robosystems.graph_api.core.duckdb.pool import get_duckdb_pool
 from robosystems.graph_api.core.result_size import ResultSizeLimit
 from robosystems.graph_api.models.tables import (
@@ -96,7 +98,20 @@ def validate_table_name_decorator(func):
 # Tenant read-query safety limits, enforced alongside the hardened read-only
 # sandbox connection.
 MAX_QUERY_ROWS = 10_000
-QUERY_TIMEOUT_SECONDS = 30
+QUERY_TIMEOUT_SECONDS = STAGING_QUERY_TIMEOUT_SECONDS
+
+# The engine's own failures: reading its file, its connection, its internals.
+# Anything else raised while a tenant's statement runs is about the statement.
+_ENGINE_FAULTS = (
+  duckdb.IOException,
+  duckdb.ConnectionException,
+  duckdb.SerializationException,
+  duckdb.InternalError,
+  duckdb.FatalException,
+  duckdb.InterruptException,
+  OSError,
+  MemoryError,
+)
 
 
 def _strip_sql_noise(sql: str) -> str:
@@ -801,8 +816,10 @@ class DuckDBTableManager:
     validate_read_only_sql(request.sql)
     pool = get_duckdb_pool()
     timed_out = {"v": False}
+    running = False
     try:
       with pool.get_readonly_connection(request.graph_id) as conn:
+        running = True
         with _interrupt_after(conn, QUERY_TIMEOUT_SECONDS, timed_out):
           if request.parameters:
             cursor = conn.execute(request.sql, request.parameters)
@@ -834,7 +851,15 @@ class DuckDBTableManager:
           status_code=status.HTTP_408_REQUEST_TIMEOUT,
           detail=f"Query exceeded {QUERY_TIMEOUT_SECONDS}s time limit.",
         )
-      logger.error(f"Query failed for graph {request.graph_id}: {e}")
+      # A failure to open the staging database, or one of the engine's own, is
+      # a fault. Once the statement is running, anything else is about it.
+      if not running or isinstance(e, _ENGINE_FAULTS):
+        logger.error(f"Query failed for graph {request.graph_id}: {e}")
+        raise HTTPException(
+          status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+          detail=f"Query failed: {e!s}",
+        )
+      logger.warning(f"Query refused for graph {request.graph_id}: {e}")
       raise HTTPException(
         status_code=status.HTTP_400_BAD_REQUEST,
         detail=f"Query failed: {e!s}",

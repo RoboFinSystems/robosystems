@@ -19,6 +19,7 @@ from robosystems.logger import logger
 from .base import BaseGraphClient
 from .config import GraphClientConfig
 from .exceptions import (
+  GraphClientError,
   GraphTimeoutError,
   GraphTransientError,
 )
@@ -103,7 +104,9 @@ class GraphClient(BaseGraphClient):
           last_error = GraphTransientError(f"Request error: {e}", cause=e)
 
         if not self._should_retry(last_error, attempt):
-          self._record_failure()
+          # A request the instance refused was answered: the instance is up.
+          if not isinstance(last_error, GraphClientError):
+            self._record_failure()
           raise last_error
 
         if attempt < self.config.max_retries:

@@ -162,6 +162,22 @@ reach the engine, and string interpolation both defeats that and prevents plan
 reuse. Lead the `MATCH` with a selective, indexed anchor — LadybugDB does not
 reorder a scan into an index lookup for you.
 
+A buffered result stops at `MAX_BUFFERED_ROWS` and at the result size limit
+(`core/result_size.py`). Each row is charged as it is read, and a read is
+also charged for every value in the row it is reading. A result past the
+limit is a 400; a stream
+sends chunks under the limit and ends with a `ResultTooLarge` error chunk at a
+single row past it. A statement that wrote has been applied by the time its
+result is read: its refusal says the write stands.
+
+Errors are sorted by whose they are. The engine's parser, binder and catalog
+errors, and its errors about a value the statement computes or writes
+(`_STATEMENT_VALUE_ERRORS`: a failed cast, an overflow, a division by zero, an
+index out of range, a row count that is not a number, a key already present),
+are a 400; a write sent as a read, or to a database held read-only, is a 403. Anything else the engine raises is a 500. The engine reports all of
+them as one exception type with a message, so the sorting is by the message's
+prefix.
+
 ## Blue-green materialization
 
 Rebuilding a graph in place would take it offline for the duration. Instead, the
