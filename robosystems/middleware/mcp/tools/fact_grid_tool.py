@@ -117,7 +117,7 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       }
       properties["fiscal_period"] = {
         "type": "string",
-        "description": "Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Uses Report.fiscal_period_focus; for rs-gaap elements without form, the fact's own period, 'Q4' included.",
+        "description": "Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Uses Report.fiscal_period_focus; for rs-gaap elements without form, the fact's own period, 'Q4' included, and 'Q1TTM' to 'Q4TTM' for the trailing twelve months to that quarter's end, or 'TTM' for every quarter's end (income statement and cash flow lines; 'Q4TTM' is the fiscal year).",
       }
     properties.update(
       {

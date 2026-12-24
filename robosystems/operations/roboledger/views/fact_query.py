@@ -42,6 +42,11 @@ from robosystems.operations.roboledger.views.fact_dedup import (
   precision_rank,
 )
 from robosystems.operations.roboledger.views.fact_value import fact_number
+from robosystems.operations.standardization.trailing import (
+  TRAILING_PERIOD,
+  TRAILING_PERIODS,
+  YEAR_END_TRAILING,
+)
 
 _INVALID_SCHEMA_NAME = "3F000"
 
@@ -494,7 +499,9 @@ async def _standardized_rows(
   way. A value is held twice: in its filing's own set, which names the filing
   and carries no fiscal label, and in the filer's series, which carries the
   label and no filing. So ``form`` selects by filing, and a fiscal filter
-  without it reads the label on the fact.
+  without it reads the label on the fact. The series also holds the trailing
+  twelve months at each quarter's end, which only a trailing ``fiscal_period``
+  returns: ``Q1TTM`` to ``Q4TTM`` for one point of the year, ``TTM`` for all.
 
   ``form`` is resolved in a query of its own: joining the reports into the
   read of the facts times out on the full repository.
@@ -526,13 +533,28 @@ async def _standardized_rows(
     if fiscal_year is not None:
       label_where.append("f.fiscal_year = $fiscal_year")
       parameters["fiscal_year"] = fiscal_year
-    if fiscal_period:
+    trailing = ", ".join(f"'{name}'" for name in TRAILING_PERIODS)
+    # The twelve months a year ends with are the year, under its own label.
+    year = "(f.fiscal_period = 'FY' AND p.period_type <> 'instant')"
+    if fiscal_period == TRAILING_PERIOD:
+      label_where.append(f"(f.fiscal_period IN [{trailing}] OR {year})")
+    elif fiscal_period == YEAR_END_TRAILING:
+      label_where.append(year)
+    elif fiscal_period:
       label = "f.fiscal_period = $fiscal_period"
       if fiscal_period == "Q4":
         # The balance sheet a year ends on is labelled the year's, never Q4's.
         label = f"({label} OR (f.fiscal_period = 'FY' AND p.period_type = 'instant'))"
       label_where.append(label)
       parameters["fiscal_period"] = fiscal_period
+    if fiscal_period not in (TRAILING_PERIOD, YEAR_END_TRAILING, *TRAILING_PERIODS):
+      # Twelve trailing months that are not a fiscal year run as long as one,
+      # and would come back as a year's figure at every quarter's end. A fact
+      # with no label is kept: the build writes an empty one, never none, and
+      # this must not come to rest on that.
+      label_where.append(
+        f"(f.fiscal_period IS NULL OR NOT f.fiscal_period IN [{trailing}])"
+      )
 
   query = _fact_query(
     match_parts,

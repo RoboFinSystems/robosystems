@@ -15,11 +15,14 @@ What goes into the graph, beside the filings already there:
   filer, hung off the filer (``ENTITY_HAS_FACT_SET``) and off the style's
   structure, holding every period of that statement: each fiscal year an
   annual report states, each quarter ``derive_quarters`` found, and the
-  balance sheet at each of their ends. One period, one filing: every row of
-  a period comes from the same statement, so the column adds up as that
-  filing's does. Where two annual reports state the same period the one
-  filed first is taken (as first reported; an annual report's comparative
-  columns are not compiled, so nothing restated is on hand to prefer). Only
+  balance sheet at each of their ends, and the trailing twelve months of a
+  flow statement at the end of each span to date. One period, one filing:
+  every row of a period comes from the same statement, so the column adds up
+  as that filing's does (a difference from two, trailing twelve months from
+  three, row by row the same ones). Where two annual reports state the same
+  period the one filed first is taken (as first reported; an annual report's
+  comparative columns are not compiled, so nothing restated is on hand to
+  prefer). Only
   a ``10-K`` supplies a fiscal year: an amended or a transition-period
   report is another form and is not read for one. A
   corrected series is written for a statement with a correction in any
@@ -29,8 +32,9 @@ What goes into the graph, beside the filings already there:
 - **The way back.** ``FACT_DERIVED_FROM_FACT`` from every standardized fact to
   what it was made from, with the weight it entered at: the filed facts placed
   on a row, the filed fact a stated total is, the rows a derived total sums,
-  and for a fact of a series the one statement fact it was taken from, or the
-  two a quarter is the difference of. Followed repeatedly it ends at facts a
+  and for a fact of a series the one statement fact it was taken from, the
+  two a quarter is the difference of, or the three its trailing twelve months
+  are made of. Followed repeatedly it ends at facts a
   filing states.
 
 Nothing filed is rewritten: no ``Fact`` a report states is touched, and the
@@ -50,7 +54,14 @@ for a total the filer states: ``holds``, ``reclassified``, ``fails`` or
 ``given``. And on a fact of a series, ``fiscal_year`` and ``fiscal_period``
 (``FY``, ``Q1`` to ``Q4``): the filer's own year, named for the calendar year
 it ends in, so the same year can be asked of filers whose years end in
-different months. A balance sheet at a year's end is ``FY``. A fact in a
+different months. A balance sheet at a year's end is ``FY``. The twelve months
+to the end of a span to date are ``Q1TTM``, ``Q2TTM`` or ``Q3TTM``, by the
+quarter of the year they end with, of the year they end in, with ``basis``
+``trailing``: the year before, plus the span, less the same span a year
+earlier, each a fact of a filing it leads back to. A balance on a flow
+statement (the cash a cash flow statement ends on) has the same period and
+label and is no sum: it is the span to date's own figure, with that fact's
+``basis``. At a year end the trailing twelve months are the ``FY`` fact. A fact in a
 filing's own set carries neither, and neither does a quarter whose place in
 its year was a guess.
 
@@ -84,6 +95,7 @@ from xbrlkit.schema import NODE_TABLES, REL_TABLES
 from xbrlkit.serialize.lpg import ISO_8601_URI, graph_id
 
 from robosystems.operations.standardization.styles import style_networks
+from robosystems.operations.standardization.trailing import TRAILING_PERIOD
 from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
 
 PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
@@ -519,7 +531,11 @@ AS_FIRST_REPORTED = "as first reported"
 _SERIES_COLUMNS = (
   'cik VARCHAR, style VARCHAR, statement VARCHAR, reading VARCHAR, "row" VARCHAR, '
   "period_start DATE, period_end DATE, value DOUBLE, how VARCHAR, filing VARCHAR, "
-  "less_filing VARCHAR, from_start DATE, fiscal_year INTEGER, fiscal_period VARCHAR"
+  "less_filing VARCHAR, from_start DATE, fiscal_year INTEGER, fiscal_period VARCHAR, "
+  # Of a value for trailing twelve months: the year added, and the first day
+  # of the span taken off. Of a quarter that is a difference the span taken
+  # off starts where the longer one does, and this is empty.
+  "year_filing VARCHAR, year_from DATE, year_to DATE, less_from DATE"
 )
 # A fiscal year is named for the calendar year it ends in, read from the day
 # it starts: a year of fifty-two or fifty-three weeks may end a few days into
@@ -552,6 +568,11 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
         f"{quarters} was written before a quarter named the start of the span "
         "it was read from; run derive_quarters again"
       )
+    if "trailing" not in have:
+      raise ValueError(
+        f"{quarters} was written before it held the trailing twelve months; "
+        "run derive_quarters again"
+      )
     con.execute(
       """
       INSERT INTO series_rows
@@ -559,17 +580,24 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
              q.period_end, q.value, q.how, q.filing, q.less_filing, q.from_start,
              -- A year and a period together or neither: a period with no
              -- year to be in names nothing.
-             CASE WHEN q.quarter IS NULL OR q.quarter_inferred
+             -- Trailing twelve months are named for the year they end in.
+             CASE WHEN coalesce(q."trailing", false) THEN {year}
+                  WHEN q.quarter IS NULL OR q.quarter_inferred
                     OR q.year_start IS NULL THEN NULL
                   ELSE {year} END,
              -- The balance sheet a year ends on is the year's.
-             CASE WHEN q.quarter IS NULL OR q.quarter_inferred
+             CASE WHEN coalesce(q."trailing", false)
+                    THEN coalesce('Q' || q.quarter, '') || '{trailing}'
+                  WHEN q.quarter IS NULL OR q.quarter_inferred
                     OR q.year_start IS NULL THEN NULL
                   WHEN q.period_start IS NULL AND q.quarter = 4 THEN 'FY'
-                  ELSE 'Q' || q.quarter END
+                  ELSE 'Q' || q.quarter END,
+             q.year_filing, q.year_from, q.year_to, q.less_from
       FROM read_parquet(?) q
       WHERE q.value IS NOT NULL AND q.cik IN (SELECT cik FROM stated)
-      """.format(year=_FISCAL_YEAR.format(start="q.year_start")),
+      """.format(
+        year=_FISCAL_YEAR.format(start="q.year_start"), trailing=TRAILING_PERIOD
+      ),
       [str(quarters)],
     )
   # The periods an annual report states that the quarters do not already
@@ -601,7 +629,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
                 ELSE {_FISCAL_YEAR.format(start="y.year_start")} END,
            CASE WHEN y.year_start IS NULL THEN NULL
                 WHEN s.period_start IS NULL OR s.period_start = y.year_start THEN 'FY'
-           END
+           END, NULL, NULL, NULL, NULL
     FROM stated s
     JOIN first f ON f.filing = s.filing AND f.statement = s.statement
       AND f.period_end = s.period_end
@@ -626,7 +654,8 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     series AS (SELECT DISTINCT cik, style, statement FROM corrected)
     SELECT s.cik, s.style, s.statement, 'corrected', s."row", s.period_start,
            s.period_end, s.value, s.how, s.filing, s.less_filing, s.from_start,
-           s.fiscal_year, s.fiscal_period
+           s.fiscal_year, s.fiscal_period, s.year_filing, s.year_from, s.year_to,
+           s.less_from
     FROM series_rows s
     JOIN series y USING (cik, style, statement)
     WHERE s.reading = 'standardized' AND NOT EXISTS (
@@ -644,6 +673,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     SELECT DISTINCT named FROM (
       SELECT filing AS named FROM series_rows
       UNION SELECT less_filing FROM series_rows WHERE less_filing IS NOT NULL
+      UNION SELECT year_filing FROM series_rows WHERE year_filing IS NOT NULL
     ) WHERE named NOT IN (SELECT DISTINCT filing FROM stated) ORDER BY named
     """
   ).fetchall()
@@ -688,11 +718,16 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     return f"'standardized:' || {filing} || '#' || q.statement || '#' || {at}"
 
   whole = source("q.filing", "q.from_start", "q.period_end")
-  part = source("q.less_filing", "q.from_start", "q.period_start - INTERVAL 1 DAY")
+  part = source(
+    "q.less_filing",
+    "coalesce(q.less_from, q.from_start)",
+    "q.period_start - INTERVAL 1 DAY",
+  )
   part = part.replace(
     "CAST(q.period_start - INTERVAL 1 DAY AS VARCHAR)",
     "CAST(CAST(q.period_start - INTERVAL 1 DAY AS DATE) AS VARCHAR)",
   )
+  year = source("q.year_filing", "q.year_from", "q.year_to")
   # The filing's fact in the series' own reading where it has one, else its
   # standardized fact (a corrected quarter may have one side uncorrected).
   con.execute(
@@ -700,12 +735,18 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     CREATE TABLE series_sources AS
     WITH sides AS (
       SELECT q.fact_id, q.reading, q."row", {whole} AS at, 1.0 AS weight,
-             CASE WHEN q.how = 'difference' THEN 'difference of spans'
-                  ELSE 'as stated' END AS computation
+             CASE q.how WHEN 'difference' THEN 'difference of spans'
+                        WHEN 'trailing' THEN 'trailing twelve months'
+                        ELSE 'as stated' END AS computation
       FROM series_facts q
       UNION ALL
-      SELECT q.fact_id, q.reading, q."row", {part}, -1.0, 'difference of spans'
+      SELECT q.fact_id, q.reading, q."row", {part}, -1.0,
+             CASE q.how WHEN 'trailing' THEN 'trailing twelve months'
+                        ELSE 'difference of spans' END
       FROM series_facts q WHERE q.less_filing IS NOT NULL
+      UNION ALL
+      SELECT q.fact_id, q.reading, q."row", {year}, 1.0, 'trailing twelve months'
+      FROM series_facts q WHERE q.year_filing IS NOT NULL
     )
     SELECT s.fact_id, coalesce(own.fact_id, plain.fact_id) AS source_id, s.weight,
            s.computation, coalesce(own.basis, plain.basis) AS basis,
@@ -721,22 +762,24 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     "SELECT fact_id, source_id, weight, computation FROM series_sources"
   )
   # A fact taken from a filing as stated is what that filing's fact is; a
-  # difference is its own basis, and no total of the filer's tests it.
+  # difference or twelve trailing months are their own basis, and no total of
+  # the filer's tests either.
   con.execute(
     """
     INSERT INTO facts
     SELECT q.set_key, q.set_id, q.fact_key, q.fact_id, q."row", q.value,
            q.period_start, q.period_end, q.entity_id, q.unit_id, q.filing,
            q.statement, q.reading, NULL, NULL,
-           CASE WHEN q.how = 'difference' THEN 'difference' ELSE s.basis END,
-           CASE WHEN q.how = 'difference' THEN NULL ELSE s.check_status END,
+           CASE WHEN q.how IN ('difference', 'trailing') THEN q.how ELSE s.basis END,
+           CASE WHEN q.how IN ('difference', 'trailing') THEN NULL
+                ELSE s.check_status END,
            q.fiscal_year, q.fiscal_period
     FROM series_facts q
-    -- One row a fact: each has one source at 1, the fact it is or the longer
-    -- of the two spans it is the difference of. Joined on the identifier
-    -- alone: a condition on this side of the join would cost the hash join.
+    -- One row a fact: one taken as stated has one source, the fact it is.
+    -- Joined on the identifier alone: a condition on this side of the join
+    -- would cost the hash join.
     LEFT JOIN (SELECT fact_id, basis, check_status FROM series_sources
-               WHERE weight = 1.0) s USING (fact_id)
+               WHERE computation = 'as stated') s USING (fact_id)
     """
   )
 

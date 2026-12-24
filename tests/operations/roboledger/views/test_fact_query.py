@@ -1038,6 +1038,32 @@ class TestStandardizedRows:
 
   @pytest.mark.asyncio
   @pytest.mark.unit
+  @pytest.mark.parametrize(
+    "period, left_out",
+    [(None, True), ("FY", True), ("TTM", False), ("Q2TTM", False), ("Q4TTM", False)],
+  )
+  async def test_trailing_twelve_months_come_back_only_when_asked_for(
+    self, mock_repository, period, left_out
+  ):
+    with patch(PATCH_REPO, return_value=mock_repository):
+      await query_fact_grid(
+        "sec",
+        elements=["rs-gaap:Revenues"],
+        entities=["AAA", "BBB"],
+        fiscal_period=period,
+      )
+    query, params = mock_repository.execute_query.call_args[0]
+    trailing = "f.fiscal_period IN ['Q1TTM', 'Q2TTM', 'Q3TTM', 'TTM']"
+    year = "(f.fiscal_period = 'FY' AND p.period_type <> 'instant')"
+    # A fact with no label at all is not one of them.
+    assert (f"(f.fiscal_period IS NULL OR NOT {trailing})" in query) is left_out
+    # Every quarter's end, the year's included; one quarter's; the year's.
+    assert (f"({trailing} OR {year})" in query) is (period == "TTM")
+    assert (params.get("fiscal_period") == "Q2TTM") is (period == "Q2TTM")
+    assert (year in query) is (period in ("TTM", "Q4TTM"))
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
   @pytest.mark.parametrize("period, year_end", [("Q4", True), ("Q3", False)])
   async def test_q4_takes_the_year_end_balance_sheet(
     self, mock_repository, period, year_end

@@ -8,7 +8,9 @@ from xbrlkit.schema import node_table
 from xbrlkit.serialize.lpg import graph_id
 
 from robosystems.operations.standardization.styles import style_networks
+from robosystems.operations.standardization.trailing import TrailingValue
 from robosystems.taxonomy.scripts.compile_standardized import write
+from robosystems.taxonomy.scripts.derive_quarters import _place, derive_folders
 from robosystems.taxonomy.scripts.derive_quarters import write as write_quarters
 from robosystems.taxonomy.scripts.project_standardized import (
   element_id,
@@ -529,3 +531,80 @@ def test_projecting_twice_writes_the_same_rows(compiled, projected, tmp_path):
     assert sorted(_read(projected, table), key=key) == sorted(
       _read(again, table), key=key
     )
+
+
+def test_trailing_twelve_months_are_a_series_fact_made_of_three(tmp_path):
+  def stated(filing: str, start: date, end: date, value: float) -> dict:
+    return _value(filing, end, REVENUE, value, period_start=start, months=None)
+
+  year_24, half_24, half_25 = "k-24", "q2-24", "q2-25"
+  folder = _folder(
+    tmp_path,
+    [_filing(year_24, "10-K"), _filing(half_24, "10-Q"), _filing(half_25, "10-Q")],
+    [
+      stated(year_24, date(2024, 1, 1), date(2024, 12, 31), 500.0),
+      stated(half_24, date(2024, 1, 1), date(2024, 6, 30), 200.0),
+      stated(half_25, date(2025, 1, 1), date(2025, 6, 30), 260.0),
+    ],
+  )
+  rows, counts = derive_folders([folder])
+  assert counts["income, standardized: trailing twelve months"] == 1
+  quarters = write_quarters(tmp_path / "quarters.parquet", rows)
+  out = tmp_path / "out"
+  project(out, [folder], quarters)
+
+  assert _series_values(out)[("2025-06-30", REVENUE)] == 560.0
+  twelve = _in_series(date(2024, 7, 1), date(2025, 6, 30), REVENUE)
+  (fact,) = [row for row in _read(out, "Fact") if row["identifier"] == twelve]
+  assert (fact["fiscal_year"], fact["fiscal_period"]) == (2025, "Q2TTM")
+  assert (fact["basis"], fact["check_status"]) == ("trailing", "")
+
+  def filed(filing: str, start: date, end: date) -> str:
+    return graph_id(
+      "fact", f"standardized:{filing}#income#{start}/{end}#standardized#{REVENUE}"
+    )
+
+  made_from = {
+    row["to"]: (row["weight"], row["computation"])
+    for row in _read(out, "FACT_DERIVED_FROM_FACT")
+    if row["from"] == twelve
+  }
+  said = "trailing twelve months"
+  assert made_from == {
+    filed(half_25, date(2025, 1, 1), date(2025, 6, 30)): (1.0, said),
+    filed(year_24, date(2024, 1, 1), date(2024, 12, 31)): (1.0, said),
+    filed(half_24, date(2024, 1, 1), date(2024, 6, 30)): (-1.0, said),
+  }
+  # The year the annual report states is the series' own year, once.
+  years = [r for r in _read(out, "Fact") if r["fiscal_period"] == "FY"]
+  assert [r["numeric_value"] for r in years] == [500.0]
+
+
+def test_quarters_written_before_the_trailing_twelve_months_are_refused(
+  compiled, tmp_path
+):
+  folder, quarters = compiled
+  old = tmp_path / "old.parquet"
+  duckdb.connect().execute(
+    f"COPY (SELECT * EXCLUDE (\"trailing\") FROM '{quarters}') TO '{old}' (FORMAT parquet)"
+  )
+  with pytest.raises(ValueError, match="trailing twelve months"):
+    project(tmp_path / "out", [folder], old)
+
+
+@pytest.mark.parametrize(
+  "opened, end, place",
+  [
+    # A first quarter of fourteen weeks, in a year of fifty-three.
+    (date(2024, 9, 29), date(2025, 1, 4), 1),
+    (date(2025, 1, 1), date(2025, 6, 30), 2),
+    (date(2025, 1, 1), date(2025, 9, 30), 3),
+    # Past the third quarter's end the label names no quarter.
+    (date(2025, 1, 1), date(2025, 11, 30), 4),
+  ],
+)
+def test_trailing_twelve_months_are_placed_by_how_far_into_the_year_they_end(
+  opened, end, place
+):
+  value = TrailingValue(REVENUE, date(2024, 7, 1), end, 1.0, "trailing", "q", opened)
+  assert _place(value) == place
