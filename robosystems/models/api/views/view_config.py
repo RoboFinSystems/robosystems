@@ -143,7 +143,13 @@ class CreateViewRequest(BaseModel):
   )
   fiscal_period: str | None = Field(
     default=None,
-    description="Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Shared repositories only.",
+    description=(
+      "Filter by fiscal period (e.g., 'FY', 'Q1', 'Q2', 'Q3'). Without form, "
+      "'Q1TTM' to 'Q4TTM' return the trailing twelve months to that quarter's "
+      "end for standardized income statement and cash flow lines, and 'TTM' "
+      "returns them at every quarter's end; 'Q4TTM' is the fiscal year. "
+      "Shared repositories only."
+    ),
   )
   period_type: str | None = Field(
     default=None,

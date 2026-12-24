@@ -42,6 +42,15 @@ from robosystems.operations.standardization.quarters import (
 )
 
 TRAILING = "trailing"
+# What a fact for twelve trailing months gives as its fiscal period, in a
+# graph: the quarter of the fiscal year they end with, so the same point of
+# the year can be asked of filers whose years end in different months.
+TRAILING_PERIOD = "TTM"
+# Those that end where a quarter does but a year does not, and the last for
+# one whose place in its year is not known. The twelve months a year ends
+# with are the year, and carry its own name.
+TRAILING_PERIODS = ("Q1TTM", "Q2TTM", "Q3TTM", TRAILING_PERIOD)
+YEAR_END_TRAILING = "Q4TTM"
 
 # How far the span to date a year earlier may differ in length from this
 # year's: a week, where one of the two years has fifty-three.

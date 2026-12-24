@@ -7,6 +7,7 @@ import pytest
 
 from robosystems.operations.standardization.quarters import STATED, Span
 from robosystems.operations.standardization.trailing import TRAILING, trailing
+from robosystems.taxonomy.scripts.derive_quarters import derive_trailing
 
 pytestmark = pytest.mark.unit
 
@@ -143,3 +144,19 @@ def test_a_year_end_that_moved_leaves_no_twelve_months_that_are_not_a_year():
     span("q-25", (2025, 4, 1), (2025, 9, 30), 260.0),
   ]
   assert {value.end for value in trailing(flows)} == {date(2024, 12, 31)}
+
+
+def _read(flows):
+  return {(s.filing, s.start, s.end): dict(s.rows) for s in flows}
+
+
+def test_the_derive_step_leaves_a_stated_year_to_its_filing():
+  found = derive_trailing(_read(two_years()), {})
+  assert [value.end for value in found["standardized"]] == [date(2025, 6, 30)]
+  assert "corrected" not in found
+
+
+def test_a_correction_to_any_of_the_three_spans_corrects_the_twelve_months():
+  corrected = {("q2-24", date(2024, 1, 1), date(2024, 6, 30)): {REVENUE: 190.0}}
+  (value,) = derive_trailing(_read(two_years()), corrected)["corrected"]
+  assert (value.end, value.value) == (date(2025, 6, 30), 570.0)

@@ -7,7 +7,11 @@ those tables for every form and year given and writes one more, ``quarters``:
 every row of every statement for each quarter of each filer's year, whether
 the filer states it or it is the difference of two spans it does state (the
 fourth quarter; cash flow after the first), and the balance sheet at each
-quarter's end.
+quarter's end. Beside them, in the same table, each flow statement's trailing
+twelve months at the end of every span to date (``trailing``): the year
+before, plus the span, less the same span a year earlier. At a year end the
+trailing twelve months are the year, which a filing states and this leaves
+to it.
 
 A filer is its CIK, and a quarter is placed by dates alone: the spans a filer
 states say where its year starts, so nothing rests on the fiscal year and
@@ -46,8 +50,13 @@ from robosystems.operations.standardization.standardized import (
   CORRECTED,
   STANDARDIZED,
 )
+from robosystems.operations.standardization.trailing import (
+  TRAILING,
+  TrailingValue,
+  trailing,
+)
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 _TEXT = pa.string()
 QUARTERS = pa.schema(
   [
@@ -70,6 +79,16 @@ QUARTERS = pa.schema(
     ("quarter_inferred", pa.bool_()),
     ("from_start", pa.date32()),
     ("year_gap", pa.float64()),
+    # A value for the twelve months to ``period_end`` that are not a year the
+    # filer states. ``year_start`` is then the first day of the year it ends
+    # in, and the three statements it was read from are ``filing`` from
+    # ``from_start``, ``year_filing`` over ``year_from`` to ``year_to``, and
+    # ``less_filing`` from ``less_from`` to the day before ``period_start``.
+    ("trailing", pa.bool_()),
+    ("year_filing", _TEXT),
+    ("year_from", pa.date32()),
+    ("year_to", pa.date32()),
+    ("less_from", pa.date32()),
   ]
 )
 
@@ -114,6 +133,46 @@ def derive(
     }
     out[CORRECTED] = [value for value in found if (value.start, value.end) in touched]
   return out
+
+
+def derive_trailing(
+  standardized: _Read,
+  corrected: _Read,
+  balance_rows: frozenset[str] = frozenset(),
+  filed: Mapping[str, date] | None = None,
+) -> dict[str, list[TrailingValue]]:
+  """reading -> the trailing twelve months of one filer's one flow statement,
+  less the years its filings state. Corrected as a quarter is: whole, where
+  any of the three spans has a corrected reading."""
+
+  def found(read: _Read) -> list[TrailingValue]:
+    return [
+      value
+      for value in trailing(
+        Span(filing, start, end, rows, balance_rows, (filed or {}).get(filing))
+        for (filing, start, end), rows in read.items()
+        if start is not None
+      )
+      # A year a filing states is its own fact already.
+      if value.how == TRAILING or value.from_start != value.start
+    ]
+
+  out = {STANDARDIZED: found(standardized)}
+  if corrected:
+    changed = {filing for filing, _, _ in corrected}
+    values = found({**standardized, **corrected})
+    touched = {
+      (value.start, value.end)
+      for value in values
+      if {value.filing, value.year_filing, value.less} & changed
+    }
+    out[CORRECTED] = [value for value in values if (value.start, value.end) in touched]
+  return out
+
+
+def _place(value: TrailingValue) -> int:
+  """How many quarters into its year a trailing value's span to date ends."""
+  return round(((value.end - value.from_start).days + 1) / 91.31)
 
 
 def write(path: Path, rows: list[dict]) -> Path:
@@ -254,6 +313,48 @@ def derive_folders(
               "quarter_inferred": value.inferred,
               "from_start": value.from_start,
               "year_gap": value.year_gap,
+              "trailing": False,
+            }
+          )
+      if statement == "balance":
+        continue
+      twelve_months = derive_trailing(
+        by_reading[STANDARDIZED],
+        by_reading[CORRECTED],
+        frozenset(kept_balances[(style, statement)]),
+        filed,
+      )
+      for reading, trailing_values in twelve_months.items():
+        counts[f"{statement}, {reading}: trailing twelve months"] += len(
+          {value.end for value in trailing_values}
+        )
+        for value in trailing_values:
+          rows.append(
+            {
+              "schema_version": SCHEMA_VERSION,
+              "cik": cik,
+              "style": style,
+              "statement": statement,
+              "reading": reading,
+              "row": value.row,
+              "is_total": (style, statement, value.row) in totals,
+              "year_start": value.from_start,
+              # The quarter of that year the twelve months end with.
+              "quarter": place if 1 <= (place := _place(value)) <= 3 else None,
+              "period_start": value.start,
+              "period_end": value.end,
+              "value": value.value,
+              "how": value.how,
+              "one_sided": value.one_sided,
+              "filing": value.filing,
+              "less_filing": value.less,
+              "quarter_inferred": False,
+              "from_start": value.from_start,
+              "trailing": True,
+              "year_filing": value.year_filing,
+              "year_from": value.year_start,
+              "year_to": value.year_end,
+              "less_from": value.less_start,
             }
           )
   con.close()
