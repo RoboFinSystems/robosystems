@@ -659,7 +659,7 @@ def test_a_metric_package_is_a_structure_that_lists_its_metrics(projected):
     for row in _read(projected, "STRUCTURE_HAS_ASSOCIATION")
     if row["from"] == structures["Filer Metrics"]["identifier"]
   }
-  assert len(listed) == 10
+  assert len(listed) == 14
 
 
 def test_a_metric_with_no_balance_before_its_year_is_not_written(projected):

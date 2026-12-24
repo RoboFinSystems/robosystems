@@ -72,4 +72,18 @@ def test_a_figure_at_a_date_is_told_from_one_over_a_span(metrics):
     "rs-metric:CurrentRatio",
     "rs-metric:QuickRatio",
     "rs-metric:DebtToEquity",
+    "rs-filer-metric:TotalDebt",
   }
+
+
+def test_a_measure_is_computed_once_and_the_metrics_on_it_name_it(metrics):
+  by_name = {metric.qname: metric for metric in metrics}
+  free = by_name["rs-filer-metric:FreeOperatingCashFlow"]
+  assert "rs-filer-metric:CapitalExpenditures" in free.operands.values()
+  # Rows a filer may have only some of count as nothing where it has none.
+  spending = by_name["rs-filer-metric:CapitalExpenditures"]
+  assert set(spending.fallbacks.values()) == {0.0} and len(spending.fallbacks) == 2
+  debt = by_name["rs-filer-metric:TotalDebt"]
+  assert len(debt.fallbacks) == 4
+  for name in ("CashFromOperationsToTotalDebt", "FreeOperatingCashFlowToTotalDebt"):
+    assert debt.qname in by_name[f"rs-filer-metric:{name}"].operands.values()

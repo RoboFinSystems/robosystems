@@ -140,6 +140,32 @@
       "internalId": "rs-filer-metric:FilerMetrics"
     },
     {
+      "@id": "rs-filer-metric:CapitalExpenditures",
+      "@type": "rs:Element",
+      "label": "Capital Expenditures",
+      "documentation": "Payments to acquire property, plant and equipment, and payments to acquire productive assets: the two rows a filer's capital spending is reported on. A filer reports on one or the other, or on both where the second is equipment bought to lease out, which is counted here. A row the filer has none of counts as zero; with neither there is no figure.",
+      "elementType": "concept",
+      "periodType": "duration",
+      "balance": "debit",
+      "monetary": true,
+      "itemType": "monetary",
+      "abstract": false,
+      "internalId": "rs-filer-metric:CapitalExpenditures"
+    },
+    {
+      "@id": "rs-filer-metric:TotalDebt",
+      "@type": "rs:Element",
+      "label": "Total Debt",
+      "documentation": "Borrowings: short-term debt, the current portion of long-term debt, long-term debt, and long-term debt reported together with capital lease obligations. One figure and not two, because filers put the current maturities of long-term debt on either of the first two rows. Lease liabilities a filer reports on lines of their own are left out. A row the filer has none of counts as zero; a filer with none of the four has no figure, which is not the same as a debt of zero.",
+      "elementType": "concept",
+      "periodType": "instant",
+      "balance": "debit",
+      "monetary": true,
+      "itemType": "monetary",
+      "abstract": false,
+      "internalId": "rs-filer-metric:TotalDebt"
+    },
+    {
       "@id": "rs-filer-metric:GrossProfitMargin",
       "@type": "rs:Element",
       "label": "Gross Profit Margin",
@@ -251,7 +277,7 @@
       "@id": "rs-filer-metric:FreeOperatingCashFlow",
       "@type": "rs:Element",
       "label": "Free Operating Cash Flow",
-      "documentation": "Cash from operating activities less payments to acquire property, plant and equipment.",
+      "documentation": "Cash from operating activities less capital expenditures.",
       "elementType": "concept",
       "periodType": "duration",
       "balance": "debit",
@@ -261,13 +287,37 @@
       "internalId": "rs-filer-metric:FreeOperatingCashFlow"
     },
     {
+      "@id": "rs-filer-metric:CashFromOperationsToTotalDebt",
+      "@type": "rs:Element",
+      "label": "Cash from Operations to Total Debt",
+      "documentation": "Cash from operating activities over total debt at the end of the span: the share of its borrowings a filer's operations would repay in the span.",
+      "elementType": "concept",
+      "periodType": "duration",
+      "monetary": false,
+      "itemType": "ratio",
+      "abstract": false,
+      "internalId": "rs-filer-metric:CashFromOperationsToTotalDebt"
+    },
+    {
+      "@id": "rs-filer-metric:FreeOperatingCashFlowToTotalDebt",
+      "@type": "rs:Element",
+      "label": "Free Operating Cash Flow to Total Debt",
+      "documentation": "Free operating cash flow over total debt at the end of the span.",
+      "elementType": "concept",
+      "periodType": "duration",
+      "monetary": false,
+      "itemType": "ratio",
+      "abstract": false,
+      "internalId": "rs-filer-metric:FreeOperatingCashFlowToTotalDebt"
+    },
+    {
       "@id": "_:rs-filer-metric-pres-arc-1",
       "@type": "rs:Association",
       "from": {
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:GrossProfitMargin"
+        "@id": "rs-filer-metric:CapitalExpenditures"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -281,7 +331,7 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:OperatingExpenseMargin"
+        "@id": "rs-filer-metric:TotalDebt"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -295,7 +345,7 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:OperatingMargin"
+        "@id": "rs-filer-metric:GrossProfitMargin"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -309,7 +359,7 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:AccountsReceivableTurnover"
+        "@id": "rs-filer-metric:OperatingExpenseMargin"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -323,7 +373,7 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:InventoryTurnover"
+        "@id": "rs-filer-metric:OperatingMargin"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -337,7 +387,7 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:AccountsPayableTurnover"
+        "@id": "rs-filer-metric:AccountsReceivableTurnover"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -351,7 +401,7 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:PropertyPlantAndEquipmentTurnover"
+        "@id": "rs-filer-metric:InventoryTurnover"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -365,7 +415,7 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:AverageCollectionPeriod"
+        "@id": "rs-filer-metric:AccountsPayableTurnover"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -379,7 +429,7 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:InventoryDaysOutstanding"
+        "@id": "rs-filer-metric:PropertyPlantAndEquipmentTurnover"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
@@ -393,12 +443,136 @@
         "@id": "rs-filer-metric:FilerMetrics"
       },
       "to": {
-        "@id": "rs-filer-metric:FreeOperatingCashFlow"
+        "@id": "rs-filer-metric:AverageCollectionPeriod"
       },
       "associationType": "presentation",
       "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
       "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-metrics/FilerMetrics",
       "order": 10.0
+    },
+    {
+      "@id": "_:rs-filer-metric-pres-arc-11",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-filer-metric:FilerMetrics"
+      },
+      "to": {
+        "@id": "rs-filer-metric:InventoryDaysOutstanding"
+      },
+      "associationType": "presentation",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-metrics/FilerMetrics",
+      "order": 11.0
+    },
+    {
+      "@id": "_:rs-filer-metric-pres-arc-12",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-filer-metric:FilerMetrics"
+      },
+      "to": {
+        "@id": "rs-filer-metric:FreeOperatingCashFlow"
+      },
+      "associationType": "presentation",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-metrics/FilerMetrics",
+      "order": 12.0
+    },
+    {
+      "@id": "_:rs-filer-metric-pres-arc-13",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-filer-metric:FilerMetrics"
+      },
+      "to": {
+        "@id": "rs-filer-metric:CashFromOperationsToTotalDebt"
+      },
+      "associationType": "presentation",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-metrics/FilerMetrics",
+      "order": 13.0
+    },
+    {
+      "@id": "_:rs-filer-metric-pres-arc-14",
+      "@type": "rs:Association",
+      "from": {
+        "@id": "rs-filer-metric:FilerMetrics"
+      },
+      "to": {
+        "@id": "rs-filer-metric:FreeOperatingCashFlowToTotalDebt"
+      },
+      "associationType": "presentation",
+      "arcrole": "http://www.xbrl.org/2003/arcrole/parent-child",
+      "role": "https://robosystems.ai/seattle/cm-roles/roles/rs-gaap-filer-metrics/FilerMetrics",
+      "order": 14.0
+    },
+    {
+      "@id": "_:rs-filer-metric-derive-capital-expenditures",
+      "ruleCategory": "ReportingSystemSpecificRule",
+      "rulePattern": "Derive",
+      "ruleExpression": "$CapitalExpenditures = ($PaymentsToAcquirePropertyPlantAndEquipment + $PaymentsToAcquireProductiveAssets)",
+      "ruleTarget": {
+        "targetKind": "element",
+        "targetRef": "rs-filer-metric:CapitalExpenditures"
+      },
+      "ruleVariables": [
+        {
+          "variableName": "CapitalExpenditures",
+          "variableQname": "rs-filer-metric:CapitalExpenditures"
+        },
+        {
+          "variableName": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "variableQname": "rs-gaap:PaymentsToAcquirePropertyPlantAndEquipment",
+          "variableFallbackValue": 0
+        },
+        {
+          "variableName": "PaymentsToAcquireProductiveAssets",
+          "variableQname": "rs-gaap:PaymentsToAcquireProductiveAssets",
+          "variableFallbackValue": 0
+        }
+      ],
+      "ruleMessage": "Capital Expenditures = Payments to Acquire Property, Plant and Equipment + Payments to Acquire Productive Assets",
+      "ruleSeverity": "info",
+      "ruleOrigin": "native"
+    },
+    {
+      "@id": "_:rs-filer-metric-derive-total-debt",
+      "ruleCategory": "ReportingSystemSpecificRule",
+      "rulePattern": "Derive",
+      "ruleExpression": "$TotalDebt = ($DebtCurrent + $LongTermDebtCurrent + $LongTermDebtNoncurrent + $LongTermDebtAndCapitalLeaseObligations)",
+      "ruleTarget": {
+        "targetKind": "element",
+        "targetRef": "rs-filer-metric:TotalDebt"
+      },
+      "ruleVariables": [
+        {
+          "variableName": "TotalDebt",
+          "variableQname": "rs-filer-metric:TotalDebt"
+        },
+        {
+          "variableName": "DebtCurrent",
+          "variableQname": "rs-gaap:DebtCurrent",
+          "variableFallbackValue": 0
+        },
+        {
+          "variableName": "LongTermDebtCurrent",
+          "variableQname": "rs-gaap:LongTermDebtCurrent",
+          "variableFallbackValue": 0
+        },
+        {
+          "variableName": "LongTermDebtNoncurrent",
+          "variableQname": "rs-gaap:LongTermDebtNoncurrent",
+          "variableFallbackValue": 0
+        },
+        {
+          "variableName": "LongTermDebtAndCapitalLeaseObligations",
+          "variableQname": "rs-gaap:LongTermDebtAndCapitalLeaseObligations",
+          "variableFallbackValue": 0
+        }
+      ],
+      "ruleMessage": "Total Debt = Short-Term Debt + Current Portion of Long-Term Debt + Long-Term Debt + Long-Term Debt and Capital Lease Obligations",
+      "ruleSeverity": "info",
+      "ruleOrigin": "native"
     },
     {
       "@id": "_:rs-filer-metric-derive-gross-profit-margin",
@@ -647,7 +821,7 @@
       "@id": "_:rs-filer-metric-derive-free-operating-cash-flow",
       "ruleCategory": "ReportingSystemSpecificRule",
       "rulePattern": "Derive",
-      "ruleExpression": "$FreeOperatingCashFlow = ($NetCashProvidedByUsedInOperatingActivities - $PaymentsToAcquirePropertyPlantAndEquipment)",
+      "ruleExpression": "$FreeOperatingCashFlow = ($NetCashProvidedByUsedInOperatingActivities - $CapitalExpenditures)",
       "ruleTarget": {
         "targetKind": "element",
         "targetRef": "rs-filer-metric:FreeOperatingCashFlow"
@@ -662,11 +836,65 @@
           "variableQname": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
         },
         {
-          "variableName": "PaymentsToAcquirePropertyPlantAndEquipment",
-          "variableQname": "rs-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+          "variableName": "CapitalExpenditures",
+          "variableQname": "rs-filer-metric:CapitalExpenditures"
         }
       ],
-      "ruleMessage": "Free Operating Cash Flow = Cash from Operating Activities - Payments to Acquire Property, Plant and Equipment",
+      "ruleMessage": "Free Operating Cash Flow = Cash from Operating Activities - Capital Expenditures",
+      "ruleSeverity": "info",
+      "ruleOrigin": "native"
+    },
+    {
+      "@id": "_:rs-filer-metric-derive-cash-from-operations-to-total-debt",
+      "ruleCategory": "ReportingSystemSpecificRule",
+      "rulePattern": "Derive",
+      "ruleExpression": "$CashFromOperationsToTotalDebt = ($NetCashProvidedByUsedInOperatingActivities / $TotalDebt)",
+      "ruleTarget": {
+        "targetKind": "element",
+        "targetRef": "rs-filer-metric:CashFromOperationsToTotalDebt"
+      },
+      "ruleVariables": [
+        {
+          "variableName": "CashFromOperationsToTotalDebt",
+          "variableQname": "rs-filer-metric:CashFromOperationsToTotalDebt"
+        },
+        {
+          "variableName": "NetCashProvidedByUsedInOperatingActivities",
+          "variableQname": "rs-gaap:NetCashProvidedByUsedInOperatingActivities"
+        },
+        {
+          "variableName": "TotalDebt",
+          "variableQname": "rs-filer-metric:TotalDebt"
+        }
+      ],
+      "ruleMessage": "Cash from Operations to Total Debt = Cash from Operating Activities / Total Debt",
+      "ruleSeverity": "info",
+      "ruleOrigin": "native"
+    },
+    {
+      "@id": "_:rs-filer-metric-derive-free-operating-cash-flow-to-total-debt",
+      "ruleCategory": "ReportingSystemSpecificRule",
+      "rulePattern": "Derive",
+      "ruleExpression": "$FreeOperatingCashFlowToTotalDebt = ($FreeOperatingCashFlow / $TotalDebt)",
+      "ruleTarget": {
+        "targetKind": "element",
+        "targetRef": "rs-filer-metric:FreeOperatingCashFlowToTotalDebt"
+      },
+      "ruleVariables": [
+        {
+          "variableName": "FreeOperatingCashFlowToTotalDebt",
+          "variableQname": "rs-filer-metric:FreeOperatingCashFlowToTotalDebt"
+        },
+        {
+          "variableName": "FreeOperatingCashFlow",
+          "variableQname": "rs-filer-metric:FreeOperatingCashFlow"
+        },
+        {
+          "variableName": "TotalDebt",
+          "variableQname": "rs-filer-metric:TotalDebt"
+        }
+      ],
+      "ruleMessage": "Free Operating Cash Flow to Total Debt = Free Operating Cash Flow / Total Debt",
       "ruleSeverity": "info",
       "ruleOrigin": "native"
     }
