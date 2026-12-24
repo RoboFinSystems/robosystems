@@ -516,6 +516,20 @@ class TestRun:
     assert result.metadata["outcome"] == "stopped" and result.metadata["cancelled"]
     assert tools.calls == []
 
+  async def test_a_reading_that_could_not_be_billed_is_not_loaded(self, stage):
+    builds, _ = stage
+    builds.append(built())
+
+    class UnbilledAI(FakeAI):
+      last_call_unbilled = True
+
+    ai, tools = UnbilledAI([call(READING_TOOL, READING)]), FakeTools()
+    result = await ReportReaderOperator().run(context(ai, tools, pages=[4]))
+    assert len(ai.calls) == 1 and tools.calls == []
+    assert result.metadata["outcome"] == "stopped"
+    assert result.metadata["stop_reason"] == "the reading could not be billed"
+    assert result.metadata["cancelled"] is False
+
   async def test_store_off_returns_the_reading_and_writes_nothing(self, stage):
     builds, _ = stage
     builds.append(built())

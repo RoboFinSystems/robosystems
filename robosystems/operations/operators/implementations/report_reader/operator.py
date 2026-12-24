@@ -327,6 +327,9 @@ class ReportReaderOperator(Operator):
     version="0.1.0",
     requires_credits=True,
     supported_modes=[OperatorMode.EXTENDED],
+    # The read is one call and most of the run: measured on a four-page set of
+    # statements (2026-12-22).
+    first_call_tokens={"input": 36_000, "output": 8_400},
     graph_scope=GraphScope(schema_extension="roboinvestor"),
     execution_profile={
       OperatorMode.EXTENDED: ExecutionProfile(
@@ -472,6 +475,9 @@ class ReportReaderOperator(Operator):
         metadata=metadata,
       )
 
+    if getattr(ctx.ai, "last_call_unbilled", False) is True:
+      # A reading that could not be paid for is not loaded.
+      raise _Stopped("the reading could not be billed")
     await ctx.progress.report("Loading the report", percent=90)
     entity_id = request.entity_id or await asyncio.to_thread(
       _issuer, ctx.graph_id, reading.company
