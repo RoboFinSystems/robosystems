@@ -975,3 +975,27 @@ class TestBuildToolsForExtension:
 
     assert set(tools.keys()) == {"op-a", "op-b"}
     assert all(isinstance(t, _RegistrarMCPTool) for t in tools.values())
+
+
+def test_the_codes_the_operators_read_are_the_codes_the_commands_raise():
+  """The two operators recognise a kept record by its error code, and the
+  code is made from the exception's class name: a renamed class must fail
+  here, not go unrecognised in a run."""
+  from robosystems.middleware.mcp.tools.registrar import _exception_code
+  from robosystems.operations.operators.implementations.report_reader import (
+    operator as report_reader,
+  )
+  from robosystems.operations.operators.implementations.standardize import (
+    operator as standardize,
+  )
+  from robosystems.operations.roboinvestor.commands.reports import (
+    ReportAlreadyHeldError,
+  )
+  from robosystems.operations.roboinvestor.commands.standardize import (
+    ReviewedMappingError,
+    ReviewedReportError,
+  )
+
+  assert _exception_code(ReportAlreadyHeldError) == report_reader.REPORT_KEPT
+  assert _exception_code(ReviewedMappingError) == standardize.REVIEWED_MAPPING_KEPT
+  assert _exception_code(ReviewedReportError) == standardize.REVIEWED_REPORT_KEPT
