@@ -208,3 +208,46 @@ def test_direct_materialization_budget_covers_a_chunk_and_fits_its_lock() -> Non
   budget = TASK_TIMEOUTS["graph_materialization"]
   assert budget >= CHUNK_TIMEOUT
   assert budget <= INGESTION_LOCK_TTL / 2
+
+
+def _platform_operators() -> list[type]:
+  """Every operator class the platform defines, whichever flags are on."""
+  import robosystems.operations.operators.implementations  # noqa: F401
+  from robosystems.operations.operators.base import Operator
+  from robosystems.operations.operators.implementations import (  # noqa: F401
+    report_reader,
+    standardize,
+  )
+
+  found: list[type] = []
+  pending: list[type] = [Operator]
+  while pending:
+    for cls in pending.pop().__subclasses__():
+      pending.append(cls)
+      if cls.__module__.startswith("robosystems."):
+        found.append(cls)
+  return found
+
+
+@pytest.mark.unit
+def test_operator_budget_covers_the_longest_profile_an_operator_declares() -> None:
+  """Every operator runs as the one ``operator`` task, so that task's budget
+  is the longest run any operator's own profile allows. Below it, a run its
+  profile allows is stopped by the worker after its model calls were billed."""
+  operators = _platform_operators()
+  longest = max(
+    profile.max_time
+    for cls in operators
+    for profile in cls.spec.execution_profile.values()
+  )
+
+  assert {cls.__name__ for cls in operators} >= {
+    "AnalystOperator",
+    "ReportReaderOperator",
+    "StandardizeOperator",
+  }
+  assert TASK_TIMEOUTS["operator"] >= longest, (
+    f"operator budget ({TASK_TIMEOUTS['operator']}s) is below the longest "
+    f"ExecutionProfile.max_time an operator declares ({longest}s). Raise the "
+    "budget in robosystems/worker/constants.py or shorten the profile."
+  )

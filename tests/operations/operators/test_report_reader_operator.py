@@ -5,6 +5,11 @@ from typing import Any
 
 import pytest
 
+from robosystems.operations.document_service import (
+  DocumentFileError,
+  DocumentReadBusyError,
+  DocumentReadLimitError,
+)
 from robosystems.operations.operators import get_operator_class
 from robosystems.operations.operators.ai_client import (
   AIProviderError,
@@ -203,8 +208,10 @@ def stage(monkeypatch):
   """A stored PDF of five pages; ``builds`` is what each reading builds into."""
   builds: list[Built] = []
   monkeypatch.setattr(module, "_fetch", lambda graph, doc, into: "report-2024.pdf")
-  monkeypatch.setattr(module, "page_texts", lambda pdf: list(TEXTS))
+  monkeypatch.setattr(module, "page_count", lambda pdf: len(TEXTS))
+  monkeypatch.setattr(module, "page_texts", lambda pdf, count, pages: list(TEXTS))
   monkeypatch.setattr(module, "pages_pdf", lambda pdf, pages: b"%PDF-subset")
+  monkeypatch.setattr(module, "check_places", lambda pdf, pages: None)
   monkeypatch.setattr(module, "_issuer", lambda graph, company: None)
   seen: list[tuple[Any, ...]] = []
 
@@ -303,7 +310,8 @@ class TestRun:
     builds, _ = stage
     builds.append(built())
     long = [*TEXTS, *[""] * module.MAX_DOCUMENT_PAGES]
-    monkeypatch.setattr(module, "page_texts", lambda pdf: list(long))
+    monkeypatch.setattr(module, "page_count", lambda pdf: len(long))
+    monkeypatch.setattr(module, "page_texts", lambda pdf, count, pages: list(long))
     ai = FakeAI([call(READING_TOOL, READING)])
     result = await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4]))
     assert result.metadata["outcome"] == "loaded"
@@ -340,6 +348,122 @@ class TestRun:
     assert result.metadata["attempt_problems"] == [["Profit does not foot"]] * 2
     assert "nothing was loaded" in result.content
 
+  async def test_a_line_on_a_page_that_was_not_read_goes_back_to_be_corrected(
+    self, stage
+  ):
+    builds, seen = stage
+    builds.append(built())
+    elsewhere = {
+      **READING,
+      "statements": [
+        {**READING["statements"][0], "pages": [{"page": 5, "lines": []}]},
+      ],
+    }
+    ai = FakeAI([call(READING_TOOL, elsewhere), call(READING_TOOL, READING)])
+    result = await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4]))
+    assert result.metadata["attempts"] == 2 and len(seen) == 1
+    assert "the pages read are [4]" in result.metadata["attempt_problems"][0][0]
+
+  @pytest.mark.parametrize(
+    "read", ["page_count", "page_texts", "pages_pdf", "check_places"]
+  )
+  @pytest.mark.parametrize(
+    ("refusal", "said"),
+    [
+      (DocumentReadLimitError("Document doc_1 is past a bound.", "memory"), "bound"),
+      (DocumentReadBusyError("busy"), "try again"),
+      (DocumentFileError("unreadable"), "could not be read as a PDF"),
+    ],
+    ids=["past a bound", "no read could start", "not a PDF"],
+  )
+  async def test_a_file_its_reader_refuses_fails_the_run_before_the_reading_is_asked_for(
+    self, stage, monkeypatch, read, refusal, said
+  ):
+    def refuse(*args):
+      raise refusal
+
+    monkeypatch.setattr(module, read, refuse)
+    ai, tools = FakeAI([]), FakeTools()
+    with pytest.raises(ValueError, match=said):
+      await ReportReaderOperator().run(context(ai, tools, pages=[4]))
+    assert ai.calls == [] and tools.calls == []
+
+  @pytest.mark.parametrize(
+    ("limit", "remedy"),
+    [
+      ("size", "Name the statement pages in `pages` to leave that page out."),
+      ("memory", "Name the statement pages in `pages` so that only those are read."),
+      ("time", "Name the statement pages in `pages` so that only those are read."),
+    ],
+  )
+  async def test_a_refusal_while_every_page_is_read_says_the_remedy(
+    self, stage, monkeypatch, limit, remedy
+  ):
+    def refuse(*args):
+      raise DocumentReadLimitError("Document doc_1 is past a bound.", limit)
+
+    monkeypatch.setattr(module, "page_texts", refuse)
+    with pytest.raises(ValueError) as refused:
+      await ReportReaderOperator().run(context(FakeAI([]), FakeTools()))
+    assert str(refused.value) == f"Document doc_1 is past a bound. {remedy}"
+    with pytest.raises(ValueError) as named:
+      await ReportReaderOperator().run(context(FakeAI([]), FakeTools(), pages=[4]))
+    assert str(named.value) == "Document doc_1 is past a bound."
+
+  async def test_values_the_reader_refuses_to_find_fail_the_run_and_are_not_sent_back(
+    self, stage, monkeypatch
+  ):
+    def build(reading, locate, source, report):
+      raise DocumentReadLimitError("Document doc_1 is past a bound.", "time")
+
+    monkeypatch.setattr(module, "build_report", build)
+    ai, tools = FakeAI([call(READING_TOOL, READING)] * 3), FakeTools()
+    with pytest.raises(ValueError, match="past a bound"):
+      await ReportReaderOperator().run(context(ai, tools, pages=[4]))
+    assert len(ai.calls) == 1 and tools.calls == []
+
+  async def test_no_correction_starts_without_time_for_another_read(
+    self, stage, monkeypatch
+  ):
+    builds, _ = stage
+    builds.append(built(problems=["Profit does not foot"]))
+    clock = [0.0]
+    monkeypatch.setattr(module, "monotonic", lambda: clock[0])
+
+    class SlowAI(FakeAI):
+      async def create_message(self, **kwargs: Any) -> AIResponse:
+        clock[0] += 500
+        return await super().create_message(**kwargs)
+
+    ai, tools = SlowAI([call(READING_TOOL, READING)] * 3), FakeTools()
+    result = await ReportReaderOperator().run(context(ai, tools, pages=[4]))
+    assert len(ai.calls) == 1 and tools.calls == []
+    assert result.metadata["outcome"] == "not_loaded"
+    assert result.metadata["attempts"] == 1 and result.metadata["out_of_time"] is True
+
+  async def test_no_read_starts_without_time_for_it(self, stage, monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr(module, "monotonic", lambda: clock[0])
+
+    def slow_pages(pdf, pages):
+      clock[0] += module.MAX_RUN_SECONDS
+      return b"%PDF-subset"
+
+    monkeypatch.setattr(module, "pages_pdf", slow_pages)
+    ai = FakeAI([])
+    with pytest.raises(ValueError, match="no time left"):
+      await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4]))
+    assert ai.calls == []
+
+  def test_a_run_allows_for_the_longest_call_its_model_client_gives(self):
+    from robosystems.operations.operators import ai_client, anthropic_api
+
+    assert module.LONGEST_CALL_SECONDS >= ai_client._BEDROCK_READ_TIMEOUT
+    assert module.LONGEST_CALL_SECONDS >= anthropic_api._READ_TIMEOUT_SECONDS
+    assert module.MAX_RUN_SECONDS > module.LONGEST_CALL_SECONDS
+    (profile,) = ReportReaderOperator.spec.execution_profile.values()
+    assert profile.max_time == module.MAX_RUN_SECONDS
+
   async def test_a_reading_that_does_not_fit_its_shape_is_a_problem_not_a_crash(
     self, stage
   ):
@@ -356,7 +480,7 @@ class TestRun:
       await ReportReaderOperator().run(context(ai, FakeTools(), pages=[4]))
 
   async def test_a_scan_fails_the_run_before_any_model_call(self, stage, monkeypatch):
-    monkeypatch.setattr(module, "page_texts", lambda pdf: ["", "  "])
+    monkeypatch.setattr(module, "page_texts", lambda pdf, count, pages: ["", "  "])
     ai = FakeAI([])
     with pytest.raises(ValueError, match="no text layer"):
       await ReportReaderOperator().run(context(ai, FakeTools()))

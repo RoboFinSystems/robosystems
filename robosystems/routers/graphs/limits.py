@@ -5,7 +5,11 @@ import asyncio
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy.orm import Session
 
-from robosystems.config.constants import SUPPORTED_UPLOAD_FORMATS
+from robosystems.config.constants import (
+  MAX_COLUMNS_PER_FILE,
+  MAX_FOOTER_MB,
+  SUPPORTED_UPLOAD_FORMATS,
+)
 from robosystems.database import get_async_db_session
 from robosystems.graph_api.client import GraphClient
 from robosystems.logger import logger
@@ -332,6 +336,8 @@ async def get_graph_limits(
       else CopyOperationLimits(
         max_file_size_gb=copy_limits["max_file_size_gb"],
         supported_formats=list(SUPPORTED_UPLOAD_FORMATS),
+        max_columns_per_file=MAX_COLUMNS_PER_FILE,
+        max_footer_mb=MAX_FOOTER_MB,
       ),
       backups=None if is_shared else BackupLimits(**backup_limits),
       rate_limits=RateLimits(**rate_limits),

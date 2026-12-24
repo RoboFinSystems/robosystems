@@ -4,26 +4,33 @@ A document and its sections are written in one commit, so a saved document is
 searchable at once. A stored file is searched only when its uploader asks:
 its pages are then read and embedded in the background (``index_file``, run
 by the worker) and written the same way, one section a page.
+
+Every parse of a stored or uploaded file runs from here, in a child process
+held to the read bounds (``pdf_text.py``) and under a read slot: a stored
+PDF's text and pages, and an uploaded table file's footer.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
 import time
-from collections.abc import Iterator, Sequence
-from contextlib import ExitStack, contextmanager
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import AbstractContextManager, ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import EllipsisType
-from typing import IO
+from typing import IO, Any
 from urllib.parse import quote
 
+import anyio
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -41,6 +48,8 @@ from robosystems.config.constants import (
   MAX_DOCUMENT_FILE_MB,
   MAX_DOCUMENT_FILES_PER_GRAPH,
   PRESIGNED_URL_EXPIRY_SECONDS,
+  TABLE_FOOTER_READS_PER_PROCESS,
+  TABLE_FOOTER_WAIT_SECONDS,
 )
 from robosystems.models.api.graphs.operations import (
   CompleteDocumentUploadOp,
@@ -65,6 +74,7 @@ from robosystems.models.core.document import (
   ORIGIN_FILE_PAGE,
   Document,
 )
+from robosystems.operations.pdf_text import OUT_OF_MEMORY, REFUSED
 from robosystems.operations.search.postgres import (
   SectionInput,
   replace_sections,
@@ -100,6 +110,9 @@ FILE_INDEX_TASK = "document_file_index"
 _INDEX_READ_SHARE = 0.65
 # A read that runs out of time is tried again on this fraction of its pages.
 _INDEX_SMALLER_READ = 4
+# A table file's footer is read in a fraction of a second, so a read waiting
+# for a place among the footer reads asks again this often.
+_TABLE_FOOTER_POLL_SECONDS = 0.1
 
 
 class DocumentFileError(ValueError):
@@ -119,6 +132,16 @@ class DocumentReadBusyError(Exception):
   """Every read of a stored file is taken, or this graph's is; try again."""
 
 
+class DocumentReadLimitError(DocumentFileError):
+  """The file is past a bound its reader is held to; ``limit`` names which:
+  ``size`` (a page's decoded content), ``memory``, ``time``, ``past_end`` (a
+  page asked for is not in the file) or ``file_size`` (pages cut from it)."""
+
+  def __init__(self, message: str, limit: str) -> None:
+    super().__init__(message)
+    self.limit = limit
+
+
 class _ReadSlots:
   """Reads of stored files running in this process: at most ``total``, one
   per graph (a subgraph shares its parent's), and only while the container
@@ -128,6 +151,10 @@ class _ReadSlots:
     self._total = total
     self._lock = threading.Lock()
     self._graphs: set[str] = set()
+
+  @property
+  def held(self) -> int:
+    return len(self._graphs)
 
   @contextmanager
   def take(self, graph_id: str) -> Iterator[None]:
@@ -139,7 +166,7 @@ class _ReadSlots:
       if (
         key in self._graphs
         or len(self._graphs) >= self._total
-        or not _has_room_for(len(self._graphs) + 1)
+        or not _has_room_for(len(self._graphs) + _table_footers_running + 1)
       ):
         raise DocumentReadBusyError(
           "No document read can start now; try again in a few seconds."
@@ -978,6 +1005,30 @@ def _download(key: str, into: IO[bytes]) -> None:
   into.seek(0)
 
 
+def _run_reader(
+  request: dict[str, Any], *, pdf: IO[bytes] | None = None, payload: bytes = b""
+) -> subprocess.CompletedProcess[bytes]:
+  """One read of a PDF in a child process held to the read bounds: its
+  memory, the decoded size of a stream and its time. The file is ``pdf`` on
+  the child's stdin, or at the request's ``path`` with ``payload`` on stdin.
+
+  Raises `subprocess.TimeoutExpired` when the read runs out of time.
+  """
+  bounds = {
+    "memory_bytes": DOCUMENT_READ_MEMORY_MB * 1024 * 1024,
+    "stream_bytes": DOCUMENT_READ_STREAM_MB * 1024 * 1024,
+    "seconds": DOCUMENT_READ_TIMEOUT_SECONDS,
+  }
+  feed: dict[str, Any] = {"input": payload} if pdf is None else {"stdin": pdf}
+  return subprocess.run(
+    [sys.executable, "-I", str(_PDF_TEXT_READER), json.dumps(request | bounds)],
+    capture_output=True,
+    timeout=DOCUMENT_READ_TIMEOUT_SECONDS,
+    check=False,
+    **feed,
+  )
+
+
 def _read_pdf_pages(
   document_id: str, pdf: IO[bytes], *, first_page: int, max_pages: int
 ) -> tuple[int, list[tuple[int, str]]]:
@@ -989,20 +1040,12 @@ def _read_pdf_pages(
   request = {
     "first_page": first_page,
     "max_pages": max_pages,
-    "memory_bytes": DOCUMENT_READ_MEMORY_MB * 1024 * 1024,
-    "stream_bytes": DOCUMENT_READ_STREAM_MB * 1024 * 1024,
     "chars_per_page": DOCUMENT_READ_CHARS_PER_PAGE,
     "chars_per_read": DOCUMENT_READ_CHARS_PER_CALL,
   }
   unreadable = DocumentFileError(f"Document {document_id} could not be read as a PDF.")
   try:
-    done = subprocess.run(
-      [sys.executable, "-I", str(_PDF_TEXT_READER), json.dumps(request)],
-      stdin=pdf,
-      capture_output=True,
-      timeout=DOCUMENT_READ_TIMEOUT_SECONDS,
-      check=False,
-    )
+    done = _run_reader(request, pdf=pdf)
   except subprocess.TimeoutExpired as exc:
     logger.warning(f"Document {document_id} timed out being read as a PDF")
     raise DocumentReadBusyError(
@@ -1022,6 +1065,344 @@ def _read_pdf_pages(
     raise unreadable from exc
 
 
+@contextmanager
+def _read_slot(graph_id: str, deadline: float) -> Iterator[None]:
+  """The graph's read slot, waited for until ``deadline``; raises
+  `DocumentReadBusyError` when none came free by then."""
+  with ExitStack() as stack:
+    while True:
+      try:
+        stack.enter_context(_READ_SLOTS.take(graph_id))
+        break
+      except DocumentReadBusyError:
+        if time.monotonic() + DOCUMENT_INDEX_SLOT_WAIT_SECONDS >= deadline:
+          raise
+        time.sleep(DOCUMENT_INDEX_SLOT_WAIT_SECONDS)
+    yield
+
+
+class _PastLimit(Exception):
+  """A bounded read ended at one of its limits; ``limit`` names which."""
+
+  def __init__(self, limit: str, **detail: Any) -> None:
+    super().__init__(limit)
+    self.limit = limit
+    self.detail = detail
+
+
+def _bounded_answer(
+  request: dict[str, Any], *, payload: bytes, name: str, unreadable: str
+) -> bytes:
+  """What one bounded read answered. ``name`` is the file in log lines.
+
+  Raises `_PastLimit` for a read that ended at a limit, its own or one the
+  request states, `DocumentFileError` with ``unreadable`` for a file that
+  cannot be read at all, and `DocumentReadBusyError` for a read that could
+  not be started or was ended from outside, which says nothing of the file.
+  """
+  try:
+    done = _run_reader(request, payload=payload)
+  except subprocess.TimeoutExpired as exc:
+    logger.warning(f"{name} timed out being read")
+    raise _PastLimit("time") from exc
+  except OSError as exc:
+    logger.warning(f"The read of {name} could not be started: {exc!r}")
+    raise DocumentReadBusyError(_READ_NOT_RUN) from exc
+  code = done.returncode
+  if code == 0:
+    return done.stdout
+  if code == REFUSED:
+    try:
+      detail = json.loads(done.stdout)
+      limit = str(detail.pop("refused"))
+    except (json.JSONDecodeError, KeyError, AttributeError, TypeError) as exc:
+      raise DocumentFileError(unreadable) from exc
+    raise _PastLimit(limit, **detail)
+  logger.warning(f"{name} could not be read (exit {code}): {done.stderr[:500]!r}")
+  if code == -signal.SIGALRM:
+    raise _PastLimit("time")
+  if code == -signal.SIGKILL:
+    raise DocumentReadBusyError(_READ_NOT_RUN)
+  # A read that outgrows its memory is ended by a signal where the limit is
+  # the address space, and ends itself where it is not.
+  if code == OUT_OF_MEMORY or code < 0:
+    raise _PastLimit("memory")
+  raise DocumentFileError(unreadable)
+
+
+_READ_NOT_RUN = "The file could not be read just now; try again in a few seconds."
+
+
+@dataclass(frozen=True)
+class TableFooter:
+  """What an uploaded table file's footer says: its row count and the names
+  of its top-level columns."""
+
+  rows: int
+  columns: list[str]
+
+
+def read_table_footer(
+  footer: bytes, *, max_columns: int, max_entries: int
+) -> TableFooter:
+  """An uploaded Parquet file's row count and column names, from its footer
+  bytes alone, parsed in the child process held to the read bounds.
+
+  What an uploaded table file's footer may declare is limited: its lists to
+  ``max_entries`` each and its columns to ``max_columns``. Sync, and it takes
+  no place among the footer reads itself: run it through
+  `run_table_footer_read`. Raises `DocumentReadLimitError` for a footer past a
+  limit (``columns``, ``entries``, ``memory`` or ``time``), `DocumentFileError`
+  for one that cannot be read as Parquet, and `DocumentReadBusyError` for a
+  read that could not be made.
+  """
+  request = {"read": "footer", "max_columns": max_columns, "max_entries": max_entries}
+  unreadable = "The file's footer could not be read as Parquet."
+  try:
+    answer = json.loads(
+      _bounded_answer(
+        request, payload=footer, name="A table file's footer", unreadable=unreadable
+      )
+    )
+    return TableFooter(int(answer["rows"]), [str(c) for c in answer["columns"]])
+  except _PastLimit as past:
+    raise DocumentReadLimitError(
+      _table_footer_limit(past, max_columns, max_entries), past.limit
+    ) from past
+  except (json.JSONDecodeError, KeyError, TypeError) as exc:
+    raise DocumentFileError(unreadable) from exc
+
+
+# Footer reads running in this process. Counted on the event loop, where a
+# place is taken and given back; the threads have a limiter of their own.
+_table_footers_running = 0
+_table_footer_threads: anyio.CapacityLimiter | None = None
+
+
+def _table_footer_limiter() -> anyio.CapacityLimiter:
+  global _table_footer_threads
+  if _table_footer_threads is None:
+    _table_footer_threads = anyio.CapacityLimiter(TABLE_FOOTER_READS_PER_PROCESS)
+  return _table_footer_threads
+
+
+async def run_table_footer_read[T](read: Callable[..., T], *args: Any) -> T:
+  """Run a read of an uploaded table file's footer in a thread of the footer
+  reads' own pool: a few a process, apart from the stored-PDF reads' slots
+  and from every other pool of the process.
+
+  A read that finds the pool full, or the container without memory to spare
+  for every read running plus this one, asks again from the event loop for
+  `TABLE_FOOTER_WAIT_SECONDS` and then raises `DocumentReadBusyError`. No
+  thread is held while it waits.
+  """
+  global _table_footers_running
+  deadline = time.monotonic() + TABLE_FOOTER_WAIT_SECONDS
+  while _table_footers_running >= TABLE_FOOTER_READS_PER_PROCESS or not _has_room_for(
+    _table_footers_running + _READ_SLOTS.held + 1
+  ):
+    if time.monotonic() + _TABLE_FOOTER_POLL_SECONDS > deadline:
+      raise DocumentReadBusyError(_READ_NOT_RUN)
+    await asyncio.sleep(_TABLE_FOOTER_POLL_SECONDS)
+  _table_footers_running += 1
+  try:
+    return await anyio.to_thread.run_sync(read, *args, limiter=_table_footer_limiter())
+  finally:
+    _table_footers_running -= 1
+
+
+def _table_footer_limit(past: _PastLimit, max_columns: int, max_entries: int) -> str:
+  if past.limit == "columns":
+    return (
+      f"The file has {int(past.detail.get('columns', 0)):,} columns; a table "
+      f"file has at most {max_columns:,}."
+    )
+  if past.limit == "entries":
+    return (
+      f"The file's footer holds a list of more than {max_entries:,} entries "
+      "(its columns, its row groups or its metadata keys), the most a table "
+      "file may carry. Write the file with fewer columns or larger row groups."
+    )
+  if past.limit == "memory":
+    return (
+      f"The file's footer could not be read within {DOCUMENT_READ_MEMORY_MB} MB "
+      "of memory, the most a read of an uploaded file is given. Write the "
+      "file with larger row groups."
+    )
+  return (
+    "The file's footer took longer to read than an uploaded file is given: "
+    f"{DOCUMENT_READ_TIMEOUT_SECONDS} seconds."
+  )
+
+
+ValueRows = Sequence[tuple[str | None, Sequence[float | None]]]
+
+
+@dataclass(frozen=True)
+class ValuePlaces:
+  """Where a table's values sit on their page. A cell is ``(row, column)``,
+  both from 1; a box is ``(x0, y0, x1, y1)`` as fractions of the page from its
+  top-left corner. ``unplaced`` says why for each value given no box."""
+
+  boxes: dict[tuple[int, int], tuple[float, float, float, float]]
+  unplaced: dict[tuple[int, int], str]
+
+
+class StoredPdfReader:
+  """Reads of one stored PDF that its caller holds on disk, for a reader that
+  needs more of the file than `DocumentService.read_file_text` gives: its
+  page count, the text layer as the pages print it, pages as a PDF of their
+  own, and where printed values sit on a page.
+
+  Every read runs in the child process held to the read bounds, under the
+  graph's read slot, which is waited for up to ``slot_wait_seconds``. Pages
+  are counted before any is read, and a page is measured before it is read.
+  Raises `DocumentReadLimitError` for a file past a bound, `DocumentFileError`
+  for one that cannot be read as a PDF, and `DocumentReadBusyError` when no
+  read could start in time.
+  """
+
+  def __init__(
+    self,
+    graph_id: str,
+    document_id: str,
+    path: Path,
+    *,
+    slot_wait_seconds: float = 0.0,
+  ) -> None:
+    self.graph_id = graph_id
+    self.document_id = document_id
+    self.path = path
+    self.slot_wait_seconds = slot_wait_seconds
+
+  def page_count(self) -> int:
+    """How many pages the file has. No page is read."""
+    with self._slot():
+      return int(self._answer({"read": "count"})["page_count"])
+
+  def page_texts(
+    self, pages: Sequence[int], *, seconds: float, leave_large: bool = False
+  ) -> dict[int, str | None]:
+    """The text layer of each page named (from 1), up to the reader's
+    characters a page; a page with no text layer is empty. The file is read
+    in as many bounded reads as its text takes, within ``seconds`` in all.
+
+    A page past the decoded size refuses the read, unless ``leave_large``:
+    then that page is left unread, its text is None, and the rest are read.
+    """
+    deadline = time.monotonic() + seconds
+    texts: dict[int, str | None] = {}
+    remaining = list(pages)
+    with self._slot():
+      while remaining:
+        if time.monotonic() >= deadline:
+          raise self._past("time")
+        answer = self._answer(
+          {
+            "read": "layer",
+            "pages": remaining,
+            "leave_large": leave_large,
+            "chars_per_page": DOCUMENT_READ_CHARS_PER_PAGE,
+            "chars_per_read": DOCUMENT_READ_CHARS_PER_CALL,
+          }
+        )
+        batch = [
+          (int(number), None if text is None else str(text))
+          for number, text in answer["pages"]
+        ]
+        read = sum(len(text or "") for _, text in batch)
+        if len(batch) > 1 and read >= DOCUMENT_READ_CHARS_PER_CALL:
+          # The call's budget ran out inside its last page; read it again whole.
+          batch = batch[:-1]
+        if not batch:
+          raise self._unreadable()
+        texts.update(batch)
+        remaining = remaining[len(batch) :]
+    return texts
+
+  def subset(self, pages: Sequence[int]) -> bytes:
+    """The pages named (from 1), in that order, as a PDF of their own, no
+    larger than a stored file may be."""
+    request = {"read": "subset", "pages": list(pages), "file_bytes": _MAX_FILE_BYTES}
+    with self._slot():
+      return self._run(request)
+
+  def places(self, tables: Sequence[tuple[int, ValueRows]]) -> list[ValuePlaces]:
+    """Where each table's values are printed. A table is its page (from 1)
+    and its rows as printed: a label and the values in column order. One
+    answer a table, in order."""
+    payload = json.dumps(
+      [
+        [page, [[label, list(values)] for label, values in rows]]
+        for page, rows in tables
+      ]
+    ).encode()
+    with self._slot():
+      found = self._answer({"read": "places"}, payload)["tables"]
+    return [
+      ValuePlaces(
+        boxes={(row, column): tuple(box) for row, column, *box in table["boxes"]},
+        unplaced={(row, column): why for row, column, why in table["unplaced"]},
+      )
+      for table in found
+    ]
+
+  def _slot(self) -> AbstractContextManager[None]:
+    return _read_slot(self.graph_id, time.monotonic() + self.slot_wait_seconds)
+
+  def _answer(self, request: dict[str, Any], payload: bytes = b"") -> dict[str, Any]:
+    try:
+      answer = json.loads(self._run(request, payload))
+    except json.JSONDecodeError as exc:
+      raise self._unreadable() from exc
+    if not isinstance(answer, dict):
+      raise self._unreadable()
+    return answer
+
+  def _run(self, request: dict[str, Any], payload: bytes = b"") -> bytes:
+    try:
+      return _bounded_answer(
+        request | {"path": str(self.path)},
+        payload=payload,
+        name=f"Document {self.document_id}",
+        unreadable=f"Document {self.document_id} could not be read as a PDF.",
+      )
+    except _PastLimit as past:
+      raise self._past(past.limit, **past.detail) from past
+
+  def _unreadable(self) -> DocumentFileError:
+    return DocumentFileError(f"Document {self.document_id} could not be read as a PDF.")
+
+  def _past(self, limit: str, **detail: Any) -> DocumentReadLimitError:
+    name = f"Document {self.document_id}"
+    messages = {
+      "size": (
+        f"{name} holds more than {DOCUMENT_READ_STREAM_MB} MB on page "
+        f"{detail.get('page')} once unpacked, the most a read of a stored file "
+        "takes from one page."
+      ),
+      "memory": (
+        f"{name} could not be read within {DOCUMENT_READ_MEMORY_MB} MB of "
+        "memory, the most a read of a stored file is given."
+      ),
+      "time": (
+        f"{name} took longer to read than a stored file is given: "
+        f"{DOCUMENT_READ_TIMEOUT_SECONDS} seconds a read."
+      ),
+      "past_end": (
+        f"{name} has {detail.get('page_count')} pages; {detail.get('pages')} "
+        "is past its end."
+      ),
+      "file_size": (
+        f"The pages asked of document {self.document_id} come to more than "
+        f"{MAX_DOCUMENT_FILE_MB} MB as a file of their own."
+      ),
+    }
+    return DocumentReadLimitError(
+      messages.get(limit, f"{name} could not be read as a PDF."), limit
+    )
+
+
 def _read_pages_to_index(
   graph_id: str, document_id: str, key: str, *, max_pages: int, deadline: float
 ) -> tuple[int, list[tuple[int, str]]]:
@@ -1032,16 +1413,7 @@ def _read_pages_to_index(
   what ``_read_pdf_pages`` does, and `DocumentReadBusyError` when the slot or
   the reads do not fit before the deadline.
   """
-  with ExitStack() as stack:
-    while True:
-      try:
-        stack.enter_context(_READ_SLOTS.take(graph_id))
-        break
-      except DocumentReadBusyError:
-        if time.monotonic() + DOCUMENT_INDEX_SLOT_WAIT_SECONDS >= deadline:
-          raise
-        time.sleep(DOCUMENT_INDEX_SLOT_WAIT_SECONDS)
-    pdf = stack.enter_context(tempfile.TemporaryFile())
+  with _read_slot(graph_id, deadline), tempfile.TemporaryFile() as pdf:
     _download(key, pdf)
 
     pages: list[tuple[int, str]] = []

@@ -6,7 +6,11 @@ structured extension ops.
 
 from typing import Any
 
-from robosystems.config.constants import MAX_FILE_SIZE_MB
+from robosystems.config.constants import (
+  MAX_COLUMNS_PER_FILE,
+  MAX_FILE_SIZE_MB,
+  MAX_FOOTER_MB,
+)
 from robosystems.logger import logger
 from robosystems.middleware.graph.utils import is_subgraph
 from robosystems.operations.graph.subgraph_schema import VALID_PROPERTY_TYPES
@@ -569,7 +573,9 @@ class RunSubgraphImportTool(BaseTool):
         "two nodes that already have one in that table, so repeating a table "
         "is safe. A table once started is finished, so send a very large "
         "file in a call of its own. Each file is at most "
-        f"{MAX_FILE_SIZE_MB} MB and must fit the graph's storage limit. "
+        f"{MAX_FILE_SIZE_MB} MB with at most {MAX_COLUMNS_PER_FILE:,} columns "
+        f"and a {MAX_FOOTER_MB} MB footer (write large row groups), and must "
+        "fit the graph's storage limit. "
         "A relationship row whose `from` or `to` node does not exist "
         "fails that table's copy. A table's `status` is `imported`, "
         "`not_uploaded`, `no_such_table` or `failed` (with `stage` and "

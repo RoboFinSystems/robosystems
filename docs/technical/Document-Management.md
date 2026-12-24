@@ -150,7 +150,7 @@ Documents are markdown, and the way they are split into sections determines how 
 
 ### YAML Frontmatter
 
-If the content opens with a YAML frontmatter block, it is stripped from the body and can fill **unset** metadata fields: `tags` and `folder` on a create, and `title` too on an update that sends new `content` without one (a create always needs `title` in the request). Explicit values in the request always win over frontmatter; frontmatter only fills gaps.
+If the content opens with a YAML frontmatter block (up to 250,000 characters; a longer one is left in the body as text), it is stripped from the body and can fill **unset** metadata fields: `tags` and `folder` on a create, and `title` too on an update that sends new `content` without one (a create always needs `title` in the request). Explicit values in the request always win over frontmatter; frontmatter only fills gaps.
 
 ```bash
 curl -X POST "https://api.robosystems.ai/v1/graphs/$GRAPH_ID/operations/index-document" \

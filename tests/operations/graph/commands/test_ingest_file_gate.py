@@ -172,7 +172,11 @@ async def test_headroom_reads_enforced_not_total():
       total_storage_gb=19.99, enforced_storage_gb=10.0, limit_gb=20.0
     ),
   )
-  with files, s3, graph, storage:
+  counted = patch(
+    "robosystems.operations.graph.commands.ingest_file._measure_row_count",
+    return_value=10,
+  )
+  with files, s3, graph, storage, counted:
     result = await _run()
 
   assert result is not None

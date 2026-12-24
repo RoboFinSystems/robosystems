@@ -422,7 +422,9 @@ class TestGraphLimitsEndpoint:
   ):
     """Every number in the response is one the platform enforces."""
     from robosystems.config.constants import (
+      MAX_COLUMNS_PER_FILE,
       MAX_FILE_SIZE_MB,
+      MAX_FOOTER_MB,
       MAX_ROWS_PER_QUERY,
       SUPPORTED_UPLOAD_FORMATS,
     )
@@ -449,6 +451,8 @@ class TestGraphLimitsEndpoint:
     assert data["copy_operations"] == {
       "max_file_size_gb": MAX_FILE_SIZE_MB / 1024,
       "supported_formats": list(SUPPORTED_UPLOAD_FORMATS),
+      "max_columns_per_file": MAX_COLUMNS_PER_FILE,
+      "max_footer_mb": MAX_FOOTER_MB,
     }
     assert data["backups"]["max_downloads_per_month"] == (
       DownloadRateLimiter.get_graph_tier_monthly_limit("ladybug-standard")

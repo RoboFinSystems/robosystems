@@ -7,13 +7,15 @@ Used by both the consumer loop and the Dagster reaper sensor.
 # TASK_REGISTRY in both directions (an unknown task type silently gets the
 # default); tests/worker/test_task_timeout_coverage.py enforces it.
 #
-# "operator" matches the operator's own ExecutionProfile max of 600s. The
-# creation budgets derive from the Graph API calls they make at worst-case
-# retry (~127s each on GraphClientConfig defaults; two calls for a graph,
-# three for a subgraph, the last a fork scaling with parent data); the same
-# test pins them against the client config.
+# "operator" is one task type for every operator, so it is the longest
+# ExecutionProfile max_time any of them declares (the report reader's); the
+# same test pins it against the operators' own profiles. The creation budgets
+# derive from the Graph API calls they make at worst-case retry (~127s each on
+# GraphClientConfig defaults; two calls for a graph, three for a subgraph, the
+# last a fork scaling with parent data); the same test pins them against the
+# client config.
 TASK_TIMEOUTS: dict[str, int] = {
-  "operator": 600,
+  "operator": 1500,
   "extensions_materialize": 1800,
   "graph_creation": 600,
   "subgraph_creation": 900,
