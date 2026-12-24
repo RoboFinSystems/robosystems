@@ -36,9 +36,12 @@ from xbrlkit.author import (
   SectionRow,
 )
 
+from robosystems.db.extensions import operator_run_id
 from robosystems.models.api.extensions.investor import (
   MetricSkipped,
   MetricValue,
+  ReplacedStandardizedReport,
+  ReportMappingRef,
   ReportMappingResponse,
   SetReportMappingRequest,
   StandardizeReportRequest,
@@ -82,6 +85,54 @@ NO_FACE = (
 
 class StandardizeError(ValueError):
   """The request names something that is not there, or cannot be used."""
+
+
+class ReviewedMappingError(StandardizeError):
+  """The company's mapping for the framework has been reviewed, and the
+  caller asked that a reviewed mapping be kept."""
+
+  def __init__(self, company: str, framework: str, held: ReportMappingRef) -> None:
+    self.held = held
+    super().__init__(
+      f"{company} has a reviewed mapping into {framework}: {describe_mapping(held)}. "
+      "It was kept and nothing was stored, because `replace_reviewed` is false."
+    )
+
+
+class ReviewedReportError(StandardizeError):
+  """The standardized report a store would replace was made through a
+  reviewed mapping, and the caller asked that such a report be kept."""
+
+  def __init__(
+    self, company: str, framework: str, held: ReplacedStandardizedReport
+  ) -> None:
+    self.held = held
+    super().__init__(
+      f"{company} has a standardized report into {framework} for the period: "
+      f"{describe_standardized(held)}. It was kept and nothing was stored, "
+      "because `replace_reviewed` is false."
+    )
+
+
+def describe_mapping(mapping: ReportMappingRef) -> str:
+  """A mapping version in a sentence: its id, its version and its review."""
+  if mapping.status != "reviewed":
+    return f"{mapping.mapping_id} (version {mapping.version}, {mapping.status})"
+  by = f" by {mapping.reviewed_by}" if mapping.reviewed_by else ""
+  on = f" on {mapping.reviewed_at[:10]}" if mapping.reviewed_at else ""
+  return f"{mapping.mapping_id} (version {mapping.version}, reviewed{by}{on})"
+
+
+def describe_standardized(report: ReplacedStandardizedReport) -> str:
+  """A standardized report in a sentence: its id and the mapping it was made
+  through, with that mapping's version and status."""
+  version = (
+    f", version {report.mapping_version}" if report.mapping_version is not None else ""
+  )
+  return (
+    f"{report.report_id} (made through mapping {report.mapping_id}{version}, "
+    f"{report.mapping_status or 'draft'})"
+  )
 
 
 # ── the mapping ──────────────────────────────────────────────────────────
@@ -186,10 +237,17 @@ def _recompute_other_periods(
 def set_report_mapping(
   session: Session, body: SetReportMappingRequest, created_by: str
 ) -> ReportMappingResponse:
-  """Store one company's mapping into a framework, replacing its earlier one.
+  """Store one company's mapping into a framework, replacing its earlier one
+  and saying which it replaced.
 
   Raises ``StandardizeError`` when the entity, the framework, a framework
-  line or an as-reported line is not in the graph.
+  line or an as-reported line is not in the graph, and
+  ``ReviewedMappingError`` when ``replace_reviewed`` is off and the earlier
+  mapping has been reviewed.
+
+  Called by an operator run, the stored version remembers the run and what
+  it replaced. A later attempt of the same run that stores again is told
+  what the first attempt replaced, not its own earlier draft.
   """
   # Locked, so two calls for one company make versions 1 and 2, never 1 twice.
   entity = session.get(Entity, body.entity_id, with_for_update=True)
@@ -242,9 +300,23 @@ def set_report_mapping(
   if problems:
     raise StandardizeError("; ".join(problems))
 
-  earlier = _mapping_structures(session, body.entity_id, taxonomy.id)
+  # Read under their own lock: a review being recorded is either seen here or
+  # waits for this call, so the check and the delete below are one decision.
+  earlier = _mapping_structures(session, body.entity_id, taxonomy.id, lock=True)
+  made = _made_through(session, {str(old.id) for old in earlier})
+  held = [_mapping_ref(old, made) for old in earlier]
+  if not body.replace_reviewed:
+    reviewed = next((m for m in held if m.status == "reviewed"), None)
+    if reviewed is not None:
+      raise ReviewedMappingError(str(entity.name), str(taxonomy.name), reviewed)
+  run_id = operator_run_id(session)
+  replaced: list[ReportMappingRef] = []
+  for old, ref in zip(earlier, held, strict=True):
+    own = _own_attempt(old.metadata_, run_id)
+    replaced += [ref] if own is None else _refs(ReportMappingRef, own)
   version = 1 + max((int(s.metadata_.get("version", 0)) for s in earlier), default=0)
-  for old in earlier:
+  for old, ref in zip(earlier, held, strict=True):
+    _record_standing(session, ref)
     session.execute(delete(Association).where(Association.structure_id == old.id))
     session.delete(old)
   session.flush()
@@ -271,6 +343,7 @@ def set_report_mapping(
         for rule in body.rules
       },
       "ties": [tie.model_dump() for tie in body.ties],
+      **_run_stamp(run_id, replaced),
     },
     created_by=created_by,
   )
@@ -301,20 +374,302 @@ def set_report_mapping(
     status="draft",
     rule_count=len(body.rules),
     arc_count=arcs,
+    replaced=replaced,
   )
 
 
 def _mapping_structures(
-  session: Session, entity_id: str, taxonomy_id: str
+  session: Session, entity_id: str, taxonomy_id: str, lock: bool = False
 ) -> list[Structure]:
-  rows = session.execute(
-    select(Structure).where(
+  query = (
+    select(Structure)
+    .where(
       Structure.taxonomy_id == taxonomy_id,
       Structure.entity_id == entity_id,
       Structure.block_type == "custom",
     )
-  ).scalars()
+    .order_by(Structure.id)
+  )
+  if lock:
+    # Read again once the lock is had, whatever the session already holds.
+    query = query.with_for_update().execution_options(populate_existing=True)
+  rows = session.execute(query).scalars()
   return [s for s in rows if (s.metadata_ or {}).get("kind") == MAPPING_KIND]
+
+
+def _made_through(session: Session, mapping_ids: set[str]) -> dict[str, list[str]]:
+  """Each mapping's standardized reports, by the mapping id they record."""
+  out: dict[str, list[str]] = {}
+  if not mapping_ids:
+    return out
+  for report_id, meta in session.execute(
+    select(Report.id, Report.metadata_).order_by(Report.id)
+  ).all():
+    made = (meta or {}).get("standardization")
+    if isinstance(made, dict) and str(made.get("mapping_id")) in mapping_ids:
+      out.setdefault(str(made["mapping_id"]), []).append(str(report_id))
+  return out
+
+
+def _record_standing(session: Session, going: ReportMappingRef) -> None:
+  """Write a mapping version's standing onto the reports made through it, as
+  the version goes: whether it had been reviewed, by whom and when. While a
+  version is held its own record says so; once it is replaced, each report
+  made through it is the only place left that can."""
+  if not going.standardized_report_ids:
+    return
+  for report in session.execute(
+    select(Report).where(Report.id.in_(going.standardized_report_ids))
+  ).scalars():
+    meta = dict(report.metadata_ or {})
+    meta["standardization"] = {
+      **(meta.get("standardization") or {}),
+      "mapping_status": going.status,
+      "mapping_reviewed_by": going.reviewed_by,
+      "mapping_reviewed_at": going.reviewed_at,
+    }
+    report.metadata_ = meta
+
+
+def _mapping_ref(mapping: Structure, made: dict[str, list[str]]) -> ReportMappingRef:
+  meta = mapping.metadata_ or {}
+  return ReportMappingRef(
+    mapping_id=str(mapping.id),
+    version=int(meta.get("version", 0)),
+    status=str(meta.get("status", "draft")),
+    reviewed_by=meta.get("reviewed_by"),
+    reviewed_at=meta.get("reviewed_at"),
+    standardized_report_ids=made.get(str(mapping.id), []),
+  )
+
+
+# What an operator run leaves on a record it stores: its operation id, and
+# what that store replaced.
+_RUN = "run"
+
+
+def _run_stamp(run_id: str | None, replaced: list[Any]) -> dict[str, Any]:
+  if not run_id:
+    return {}
+  return {
+    _RUN: {
+      "operation_id": run_id,
+      "replaced": [record.model_dump(mode="json") for record in replaced],
+    }
+  }
+
+
+def _own_attempt(
+  meta: dict[str, Any] | None, run_id: str | None
+) -> list[dict[str, Any]] | None:
+  """What the run's own earlier attempt replaced when it stored this record;
+  None for a record any other caller stored."""
+  stamp = (meta or {}).get(_RUN)
+  if not run_id or not isinstance(stamp, dict) or stamp.get("operation_id") != run_id:
+    return None
+  return [r for r in stamp.get("replaced") or [] if isinstance(r, dict)]
+
+
+def _refs[T: (ReportMappingRef, ReplacedStandardizedReport)](
+  model: type[T], rows: list[dict[str, Any]]
+) -> list[T]:
+  return [model.model_validate(row) for row in rows]
+
+
+@dataclass(frozen=True)
+class HeldMapping:
+  """A company's mapping as held, and where an operator run stored it, the
+  run and what its store replaced."""
+
+  ref: ReportMappingRef
+  run_id: str | None = None
+  replaced: tuple[ReportMappingRef, ...] = ()
+
+
+def held_report_mappings(
+  session: Session, entity_id: str, taxonomy_id: str
+) -> list[HeldMapping]:
+  """What setting a mapping for the company and framework would replace:
+  the mapping held now, with its review. Empty when there is none."""
+  held = _mapping_structures(session, entity_id, taxonomy_id)
+  made = _made_through(session, {str(mapping.id) for mapping in held})
+  out: list[HeldMapping] = []
+  for mapping in held:
+    stamp = (mapping.metadata_ or {}).get(_RUN)
+    run_id = stamp.get("operation_id") if isinstance(stamp, dict) else None
+    out.append(
+      HeldMapping(
+        ref=_mapping_ref(mapping, made),
+        run_id=str(run_id) if run_id else None,
+        replaced=tuple(
+          _refs(ReportMappingRef, _own_attempt(mapping.metadata_, run_id) or [])
+        ),
+      )
+    )
+  return out
+
+
+def _standardized_kind(session: Session, taxonomy: Taxonomy) -> str:
+  """What a standardized report into the framework is called. The importer
+  names a report's sections by its kind, so where another taxonomy in the
+  graph has the same name the framework's id is added: each then has its own
+  report for a period."""
+  kind = f"Standardized: {taxonomy.name}"
+  namesake = session.execute(
+    select(Taxonomy.id)
+    .where(Taxonomy.name == taxonomy.name, Taxonomy.id != taxonomy.id)
+    .limit(1)
+  ).first()
+  return f"{kind} ({taxonomy.id})" if namesake else kind
+
+
+def _standardized_slot(
+  session: Session, entity_id: str, taxonomy: Taxonomy, period_end: date
+) -> list[Report]:
+  """The standardized report a store for the company, framework and period
+  end takes the place of. The framework is known by the id every
+  standardized report records, never by its name, so two frameworks of one
+  name do not share a report."""
+  rows = session.execute(
+    select(Report)
+    .where(
+      Report.origin == "uploaded",
+      Report.entity_id == entity_id,
+      Report.period_end == period_end,
+    )
+    .order_by(Report.id)
+  ).scalars()
+  out: list[Report] = []
+  for report in rows:
+    meta = report.metadata_ or {}
+    made = meta.get("standardization")
+    if not isinstance(made, dict):
+      continue
+    target = made.get("target_taxonomy_id")
+    # A record with no framework id on it is told by its kind, as it was.
+    named = (meta.get("import") or {}).get("kind") == f"Standardized: {taxonomy.name}"
+    if target == str(taxonomy.id) or (target is None and named):
+      out.append(report)
+  return out
+
+
+def _remove_renamed(
+  session: Session,
+  graph_id: str,
+  entity: Entity,
+  slot: list[Report],
+  kind: str,
+  removed_by: str,
+) -> None:
+  """Remove the framework's own earlier report for the period where it is
+  stored under another kind than the one about to be loaded, as happens once
+  a second taxonomy takes or gives up the framework's name. The load replaces
+  only a report of its own kind, so this one is removed here."""
+  from sqlalchemy import event
+
+  from robosystems.operations.roboledger.commands.report_import import (
+    delete_received_reports,
+  )
+  from robosystems.operations.roboledger.commands.reports import (
+    delete_report_artifacts,
+  )
+
+  renamed = [
+    str(held.id)
+    for held in slot
+    if ((held.metadata_ or {}).get("import") or {}).get("kind") != kind
+  ]
+  if not renamed:
+    return
+  # The company first, then the vocabulary, as a load takes them.
+  session.get(Entity, entity.id, with_for_update=True)
+  delete_received_reports(session, renamed, removed_by)
+  event.listen(
+    session,
+    "after_commit",
+    lambda _session: delete_report_artifacts(graph_id, renamed),
+    once=True,
+  )
+
+
+def _standardized_ref(session: Session, report: Report) -> ReplacedStandardizedReport:
+  """A standardized report with the mapping it records. While that mapping
+  version is held, its own standing is the answer, so a review recorded or
+  taken back since the report was made is read here. Once the version has
+  been replaced, the report's record is: the standing was written on it as
+  the version went."""
+  made = (report.metadata_ or {}).get("standardization") or {}
+  status = str(made.get("mapping_status") or "draft")
+  mapping = (
+    session.get(Structure, made["mapping_id"]) if made.get("mapping_id") else None
+  )
+  if mapping is not None and (mapping.metadata_ or {}).get("kind") == MAPPING_KIND:
+    status = str((mapping.metadata_ or {}).get("status") or "draft")
+  version = made.get("mapping_version")
+  return ReplacedStandardizedReport(
+    report_id=str(report.id),
+    period_end=report.period_end,
+    mapping_id=made.get("mapping_id"),
+    mapping_version=int(version) if version is not None else None,
+    mapping_status=status,
+  )
+
+
+def held_standardized_reports(
+  session: Session, entity_id: str, taxonomy_id: str, period_end: date
+) -> list[ReplacedStandardizedReport]:
+  """What storing a standardized report for the company, framework and
+  period end would replace, each with its mapping's status."""
+  taxonomy = session.get(Taxonomy, taxonomy_id)
+  if taxonomy is None:
+    return []
+  return [
+    _standardized_ref(session, report)
+    for report in _standardized_slot(session, entity_id, taxonomy, period_end)
+  ]
+
+
+def rehearse_report_mapping(
+  session: Session,
+  mapping: SetReportMappingRequest,
+  report_id: str,
+  created_by: str,
+  graph_id: str,
+  *,
+  period_end: date | None = None,
+  period_start: date | None = None,
+  face_sections: list[str] | None = None,
+) -> StandardizeReportResponse:
+  """The checks a mapping would get against a report, with nothing stored:
+  the mapping is set and the report standardized as a dry run inside a
+  savepoint that is then rolled back, so the company's own mapping stands
+  untouched whatever the answer. The ``mapping_id`` in the answer names
+  nothing afterwards.
+
+  Raises what ``set_report_mapping`` and ``standardize_report`` raise.
+  """
+  point = session.begin_nested()
+  try:
+    drafted = set_report_mapping(
+      session, mapping.model_copy(update={"replace_reviewed": True}), created_by
+    )
+    return standardize_report(
+      session,
+      StandardizeReportRequest(
+        report_id=report_id,
+        mapping_id=drafted.mapping_id,
+        period_end=period_end,
+        period_start=period_start,
+        face_sections=face_sections or [],
+        all_periods=True,
+        dry_run=True,
+      ),
+      created_by,
+      graph_id,
+    )
+  finally:
+    if point.is_active:
+      point.rollback()
 
 
 # ── the framework ────────────────────────────────────────────────────────
@@ -953,6 +1308,30 @@ def standardize_report(
       ):
         earlier.append(shot)
   start, end, unit = main.start, main.end, main.unit
+  # What a store replaces is named with the mapping it was made through; a
+  # dry run names what a store would replace. A caller that asked for a
+  # report made through a reviewed mapping to be kept is refused here.
+  if not body.dry_run:
+    # A store takes the company before it reads what it will replace, as a
+    # load does, so the check, the names and the delete are one decision.
+    session.get(Entity, entity.id, with_for_update=True, populate_existing=True)
+  run_id = operator_run_id(session)
+  slot = _standardized_slot(session, str(entity.id), taxonomy, end)
+  would_replace = [_standardized_ref(session, held) for held in slot]
+  if not body.replace_reviewed:
+    # A report the same operator run stored is that run's own, whoever has
+    # reviewed its mapping since.
+    reviewed = next(
+      (
+        ref
+        for held, ref in zip(slot, would_replace, strict=True)
+        if ref.mapping_status == "reviewed"
+        and _own_attempt(held.metadata_, run_id) is None
+      ),
+      None,
+    )
+    if reviewed is not None:
+      raise ReviewedReportError(str(entity.name), str(taxonomy.name), reviewed)
   checks, coverage, left = main.checks, main.coverage, main.left
   problems, warnings, lines_out = main.problems, main.warnings, main.lines
   failed = [c for c in checks if not c["ok"]]
@@ -990,6 +1369,9 @@ def standardize_report(
       ],
     }
   )
+  if body.dry_run:
+    response.replaced = would_replace
+    response.replaced_report_ids = [r.report_id for r in would_replace]
   if body.dry_run or ((failed or problems) and not body.store_with_failures):
     return response
 
@@ -1000,7 +1382,7 @@ def standardize_report(
   if not listed_once:
     raise StandardizeError(f"{taxonomy.name} lists no line on a statement.")
   prefix = listed_once[0].split(":")[0]
-  kind = f"Standardized: {taxonomy.name}"
+  kind = _standardized_kind(session, taxonomy)
   # A concept listed on two statements is declared, and stated, once.
   concepts = [
     ConceptRow(
@@ -1065,6 +1447,7 @@ def standardize_report(
           source_kind="derivation",
         )
       )
+  _remove_renamed(session, graph_id, entity, slot, kind, created_by)
   # Built under the report's budget, like every report that is loaded.
   rehearsal = rehearse(
     rows=ReportRows(
@@ -1091,10 +1474,16 @@ def standardize_report(
     name=f"{entity.name}: {kind}, period to {end.isoformat()}",
     require_source=True,
   )
+  # A later attempt of the same operator run names what its first replaced.
+  replaced: list[ReplacedStandardizedReport] = []
+  for held, ref in zip(slot, would_replace, strict=True):
+    own = _own_attempt(held.metadata_, run_id)
+    replaced += [ref] if own is None else _refs(ReplacedStandardizedReport, own)
   stored = session.get(Report, imported.report_id)
   if stored is not None:
     stored.metadata_ = {
       **(stored.metadata_ or {}),
+      **_run_stamp(run_id, replaced),
       "standardization": {
         "source_report_id": str(report.id),
         "mapping_id": str(mapping.id),
@@ -1222,12 +1611,21 @@ def standardize_report(
     *reapply_adjustments(session, imported.report_id),
   ]
   response.report_id = imported.report_id
-  response.replaced_report_ids = imported.replaced_report_ids
+  response.replaced = replaced
+  response.replaced_report_ids = [record.report_id for record in replaced]
   return response
 
 
 __all__ = [
+  "HeldMapping",
+  "ReviewedMappingError",
+  "ReviewedReportError",
   "StandardizeError",
+  "describe_mapping",
+  "describe_standardized",
+  "held_report_mappings",
+  "held_standardized_reports",
+  "rehearse_report_mapping",
   "set_report_mapping",
   "standardize_report",
 ]

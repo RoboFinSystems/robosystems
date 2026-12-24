@@ -1565,6 +1565,15 @@ class IngestReportRequest(BaseModel):
     default=False,
     description=("Check the report and say what would load, without writing anything."),
   )
+  replace_existing: bool = Field(
+    default=True,
+    description=(
+      "Replace the report the entity already holds for the same period end "
+      "and kind. Set it false to have the report refused instead, with "
+      "nothing changed: for a caller that loads reports with nobody "
+      "watching."
+    ),
+  )
 
 
 class ReportDeparture(BaseModel):
@@ -1648,13 +1657,17 @@ class IngestReportResponse(BaseModel):
   )
   replaced_report_ids: list[str] = Field(
     default_factory=list,
-    description="Earlier ingests for the same entity, period end and kind, now replaced.",
+    description=(
+      "Earlier ingests for the same entity, period end and kind, now "
+      "replaced. On a dry run, the ones a load would replace."
+    ),
   )
   stale_standardized_report_ids: list[str] = Field(
     default_factory=list,
     description=(
       "Standardized reports made from a report this ingest replaced. They "
-      "keep the values of the replaced report until it is standardized again."
+      "keep the values of the replaced report until it is standardized "
+      "again. On a dry run, the ones a load would leave so."
     ),
   )
   unplaced_concepts: list[str] = Field(
@@ -2085,6 +2098,53 @@ class SetReportMappingRequest(BaseModel):
   suggested_by: str | None = Field(
     default=None, description="Who or what proposed the mapping."
   )
+  replace_reviewed: bool = Field(
+    default=True,
+    description=(
+      "Replace the company's mapping for the framework when a person has "
+      "reviewed it. Set it false to have the call refused instead, with "
+      "nothing changed: for a caller that drafts mappings with nobody "
+      "watching. A draft is replaced either way."
+    ),
+  )
+
+
+class ReportMappingRef(BaseModel):
+  """One version of a company's mapping, named with its review."""
+
+  mapping_id: str = Field(..., description="The id that version had.")
+  version: int = Field(..., description="Its version.")
+  status: str = Field(..., description="`draft` or `reviewed`.")
+  reviewed_by: str | None = Field(default=None, description="Who reviewed it.")
+  reviewed_at: str | None = Field(default=None, description="When it was reviewed.")
+  standardized_report_ids: list[str] = Field(
+    default_factory=list,
+    description=(
+      "The standardized reports made through that version. Each still "
+      "records it, though once replaced its id names no mapping."
+    ),
+  )
+
+
+class ReplacedStandardizedReport(BaseModel):
+  """A standardized report named with the mapping it was made through."""
+
+  report_id: str = Field(..., description="The standardized report's id.")
+  period_end: date | None = Field(default=None, description="The period it is for.")
+  mapping_id: str | None = Field(
+    default=None, description="The mapping it was made through."
+  )
+  mapping_version: int | None = Field(
+    default=None, description="That mapping's version."
+  )
+  mapping_status: str | None = Field(
+    default=None,
+    description=(
+      "That mapping version's standing, `draft` or `reviewed`: its own while "
+      "the version is held, and once it has been replaced, what it was when "
+      "it went."
+    ),
+  )
 
 
 class ReportMappingResponse(BaseModel):
@@ -2098,6 +2158,13 @@ class ReportMappingResponse(BaseModel):
   )
   rule_count: int
   arc_count: int
+  replaced: list[ReportMappingRef] = Field(
+    default_factory=list,
+    description=(
+      "The company's earlier mapping for the framework, which this one "
+      "replaced, with the review it carried. Empty for a first mapping."
+    ),
+  )
 
 
 class StandardizeReportRequest(BaseModel):
@@ -2152,6 +2219,16 @@ class StandardizeReportRequest(BaseModel):
     ),
   )
   dry_run: bool = Field(default=False, description="Check and report, storing nothing.")
+  replace_reviewed: bool = Field(
+    default=True,
+    description=(
+      "Replace the standardized report the company already has for the "
+      "period and framework when it was made through a reviewed mapping. "
+      "Set it false to have the call refused instead, with nothing changed: "
+      "for a caller that standardizes with nobody watching. A report made "
+      "through a draft is replaced either way."
+    ),
+  )
 
 
 class StandardizeReportResponse(BaseModel):
@@ -2207,7 +2284,21 @@ class StandardizeReportResponse(BaseModel):
       "period does not state is left out."
     ),
   )
-  replaced_report_ids: list[str] = Field(default_factory=list)
+  replaced_report_ids: list[str] = Field(
+    default_factory=list,
+    description=(
+      "The standardized report this one replaced: the company's earlier one "
+      "for the same period and framework. On a dry run, the one a store "
+      "would replace."
+    ),
+  )
+  replaced: list[ReplacedStandardizedReport] = Field(
+    default_factory=list,
+    description=(
+      "The same reports, each with the mapping it was made through and "
+      "whether that mapping had been reviewed."
+    ),
+  )
 
 
 class AdjustReportRequest(BaseModel):

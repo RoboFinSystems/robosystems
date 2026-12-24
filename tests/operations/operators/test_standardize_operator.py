@@ -148,6 +148,14 @@ class TestRequest:
     request = _request({"report_id": "r", "target_taxonomy_id": "t"})
     assert request.runs == 3 and request.store is True and request.model is None
 
+  def test_a_reviewed_mapping_is_replaced_only_when_the_request_says_true(self):
+    asked = {"report_id": "r", "target_taxonomy_id": "t"}
+    assert _request(asked).replace_reviewed is False
+    assert _request({**asked, "replace_reviewed": True}).replace_reviewed is True
+    for other in ("true", 1, None):
+      with pytest.raises(StandardizeRunError, match="replace_reviewed"):
+        _request({**asked, "replace_reviewed": other})
+
 
 class FakeAI:
   def __init__(self, answers: list[Any]) -> None:
@@ -363,3 +371,238 @@ class TestRun:
           graph_id="kg1", user_id="u", query="", mode=OperatorMode.EXTENDED, extra={}
         )
       )
+
+
+REVIEWED = {
+  "mapping_id": "map_reviewed",
+  "version": 4,
+  "status": "reviewed",
+  "reviewed_by": "usr_reviewer",
+  "reviewed_at": "2026-03-02T09:30:00+00:00",
+}
+STANDARDIZED = {
+  "report_id": "rpt_std_before",
+  "period_end": "2024-12-31",
+  "mapping_id": "map_0",
+  "mapping_version": 2,
+  "mapping_status": "reviewed",
+}
+
+
+def held_mapping(record: dict[str, Any], run_id=None, replaced=()):
+  """A mapping as a run finds it held: its record, and the operator run that
+  stored it with what that store replaced."""
+  from robosystems.models.api.extensions.investor import ReportMappingRef
+  from robosystems.operations.roboinvestor.commands.standardize import HeldMapping
+
+  return HeldMapping(
+    ref=ReportMappingRef.model_validate(record),
+    run_id=run_id,
+    replaced=tuple(ReportMappingRef.model_validate(r) for r in replaced),
+  )
+
+
+def standardized_report(record: dict[str, Any]):
+  from robosystems.models.api.extensions.investor import ReplacedStandardizedReport
+
+  return ReplacedStandardizedReport.model_validate(record)
+
+
+class TestWhatARunMayReplace:
+  @staticmethod
+  def holds(monkeypatch, *held, standardized=()):
+    """The company as a run finds it: its mapping, and the standardized
+    report it has for the period."""
+    monkeypatch.setattr(
+      module,
+      "_load",
+      lambda graph_id, request: module._Loaded(
+        "Example Co", "ent_1", date(2024, 12, 31), FRAMEWORK, held, standardized
+      ),
+    )
+
+  @pytest.fixture
+  def reviewed(self, stage, monkeypatch):
+    """The company's mapping into the framework has been reviewed."""
+    self.holds(monkeypatch, held_mapping(REVIEWED))
+
+  async def test_a_reviewed_mapping_refuses_the_run_before_any_model_call(
+    self, reviewed
+  ):
+    ai, tools = FakeAI([{"lines": RIGHT}] * 3), FakeTools()
+    with pytest.raises(ValueError) as refusal:
+      await StandardizeOperator().run(context(ai, tools))
+    said = str(refusal.value)
+    assert "map_reviewed" in said and "version 4" in said
+    assert "usr_reviewer" in said and "2026-03-02" in said
+    assert ai.calls == [] and tools.calls == []
+
+  async def test_a_run_that_stores_nothing_is_made_whatever_the_company_has(
+    self, reviewed
+  ):
+    ai, tools = FakeAI([{"lines": RIGHT}]), FakeTools()
+    result = await StandardizeOperator().run(context(ai, tools, runs=1, store=False))
+    assert result.metadata["outcome"] == "not_stored" and tools.calls == []
+
+  async def test_the_store_is_told_to_keep_a_reviewed_mapping_the_run_never_saw(
+    self, stage
+  ):
+    ai, tools = FakeAI([{"lines": RIGHT}] * 3), FakeTools()
+    asked = context(ai, tools, replace_reviewed=True)
+    result = await StandardizeOperator().run(asked)
+    assert tools.calls[0][1]["replace_reviewed"] is False
+    assert result.metadata["replaced_mappings"] == []
+
+  async def test_a_report_made_through_a_reviewed_mapping_refuses_the_run_too(
+    self, stage, monkeypatch
+  ):
+    self.holds(
+      monkeypatch,
+      held_mapping({**REVIEWED, "status": "draft"}),
+      standardized=(standardized_report(STANDARDIZED),),
+    )
+    ai, tools = FakeAI([{"lines": RIGHT}] * 3), FakeTools()
+    with pytest.raises(ValueError) as refusal:
+      await StandardizeOperator().run(context(ai, tools))
+    said = str(refusal.value)
+    assert "rpt_std_before (made through mapping map_0, version 2, reviewed)" in said
+    assert ai.calls == [] and tools.calls == []
+    asked = context(ai, tools, replace_reviewed=True)
+    result = await StandardizeOperator().run(asked)
+    assert result.metadata["outcome"] == "stored"
+    assert [c[1]["replace_reviewed"] for c in tools.calls] == [False, True, True]
+
+  async def test_a_reviewed_report_the_store_finds_is_kept_and_named(
+    self, stage, monkeypatch
+  ):
+    class Refusing(FakeTools):
+      async def call_tool(self, name, arguments, return_raw=False):
+        if name == "standardize-report":
+          self.calls.append((name, arguments))
+          return {"error": module.REVIEWED_REPORT_KEPT, "message": "It was kept."}
+        return await super().call_tool(name, arguments, return_raw)
+
+    kept = standardized_report(STANDARDIZED)
+    monkeypatch.setattr(module, "_held_standardized", lambda graph, loaded: (kept,))
+    ai, tools = FakeAI([{"lines": RIGHT}] * 3), Refusing()
+    result = await StandardizeOperator().run(context(ai, tools))
+    assert result.metadata["outcome"] == "draft_only"
+    assert result.metadata["not_stored_reason"] == "reviewed_report_kept"
+    assert result.metadata["kept_standardized_report"] == STANDARDIZED
+    assert result.metadata["mapping_id"] == "map_1"
+    assert "rpt_std_before" in result.content and "map_1" in result.content
+    assert "standardized_report_id" not in result.metadata
+
+  async def test_a_later_attempt_finishes_with_the_draft_its_run_stored(
+    self, stage, monkeypatch
+  ):
+    own = held_mapping(
+      {**REVIEWED, "mapping_id": "map_own", "version": 5, "status": "draft"},
+      run_id="op_1",
+      replaced=(REVIEWED,),
+    )
+    self.holds(monkeypatch, own)
+    ai, tools = FakeAI([]), FakeTools()
+    retried = context(ai, tools, replace_reviewed=True)
+    retried.operation_id = "op_1"
+    result = await StandardizeOperator().run(retried)
+    assert ai.calls == []
+    assert [(n, a["mapping_id"]) for n, a in tools.calls] == [
+      ("standardize-report", "map_own"),
+      ("standardize-report", "map_own"),
+    ]
+    assert result.metadata["outcome"] == "stored" and result.metadata["resumed"]
+    assert result.metadata["mapping_id"] == "map_own"
+    assert [m["mapping_id"] for m in result.metadata["replaced_mappings"]] == [
+      "map_reviewed"
+    ]
+    assert "map_reviewed (version 4, reviewed by usr_reviewer" in result.content
+    assert retried.writes[0] == {
+      "tool": "set-report-mapping",
+      "mapping_id": "map_own",
+      "replaced": result.metadata["replaced_mappings"],
+    }
+
+  @pytest.mark.parametrize("operation_id", ["op_2", None])
+  async def test_a_draft_another_run_stored_is_never_taken_for_its_own(
+    self, stage, monkeypatch, operation_id
+  ):
+    theirs = held_mapping(
+      {**REVIEWED, "status": "draft"}, run_id="op_1", replaced=(REVIEWED,)
+    )
+    self.holds(monkeypatch, theirs)
+    ai, tools = FakeAI([{"lines": RIGHT}] * 3), FakeTools()
+    other = context(ai, tools)
+    other.operation_id = operation_id
+    result = await StandardizeOperator().run(other)
+    assert len(ai.calls) == 3 and tools.calls[0][0] == "set-report-mapping"
+    assert "resumed" not in result.metadata
+
+  async def test_what_the_store_replaced_is_named_in_the_result(self, stage):
+    class Replacing(FakeTools):
+      async def call_tool(self, name, arguments, return_raw=False):
+        answer = await super().call_tool(name, arguments, return_raw)
+        if name == "set-report-mapping":
+          draft = {**REVIEWED, "status": "draft", "reviewed_by": None}
+          draft["standardized_report_ids"] = ["rpt_std_before", "rpt_std_2023"]
+          answer["result"]["replaced"] = [{**draft, "reviewed_at": None}]
+        if name == "standardize-report" and not arguments.get("dry_run"):
+          answer["replaced"] = [STANDARDIZED]
+          answer["warnings"] = ["An adjustment on tgt:Costs no longer moves anything"]
+        return answer
+
+    ai, tools = FakeAI([{"lines": RIGHT}] * 3), Replacing()
+    ctx = context(ai, tools)
+    result = await StandardizeOperator().run(ctx)
+    assert result.metadata["replaced_mappings"][0]["mapping_id"] == "map_reviewed"
+    assert result.metadata["replaced_standardized_reports"] == [STANDARDIZED]
+    assert "map_reviewed (version 4, draft)" in result.content
+    assert (
+      "rpt_std_before (made through mapping map_0, version 2, reviewed)"
+      in result.content
+    )
+    # The other years made through the replaced mapping, less the one this
+    # run replaced itself.
+    assert "still recording it: rpt_std_2023." in result.content
+    assert result.metadata["warnings"] == [
+      "An adjustment on tgt:Costs no longer moves anything"
+    ]
+    assert "no longer moves anything" in result.content
+    # What each store replaced is on the landed write as soon as it returns.
+    assert [(w["tool"], bool(w["replaced"])) for w in ctx.writes] == [
+      ("set-report-mapping", True),
+      ("standardize-report", True),
+    ]
+
+  def test_the_refusal_the_run_listens_for_is_the_one_the_tool_gives(self):
+    from robosystems.middleware.mcp.tools.registrar import translate_error
+    from robosystems.operations.roboinvestor.commands.standardize import (
+      ReviewedMappingError,
+      ReviewedReportError,
+    )
+    from robosystems.routers.extensions.roboinvestor import operations
+
+    spec = next(
+      s
+      for s in operations._registrar.registered_specs
+      if s.name == "set-report-mapping"
+    )
+    refusal = ReviewedMappingError(
+      "Example Co", "Example framework", held_mapping(REVIEWED).ref
+    )
+    answer = translate_error(refusal, spec.error_map)
+    assert answer["error"] == module.REVIEWED_MAPPING_KEPT
+    assert "map_reviewed" in answer["message"]
+    spec = next(
+      s
+      for s in operations._registrar.registered_specs
+      if s.name == "standardize-report"
+    )
+    refusal = ReviewedReportError(
+      "Example Co",
+      "Example framework",
+      standardized_report(STANDARDIZED),
+    )
+    answer = translate_error(refusal, spec.error_map)
+    assert answer["error"] == module.REVIEWED_REPORT_KEPT
+    assert "rpt_std_before" in answer["message"]

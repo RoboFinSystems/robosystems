@@ -70,6 +70,9 @@ class OperatorContext:
   mode: OperatorMode
   history: list[dict[str, Any]] = field(default_factory=list)
   extra: dict[str, Any] = field(default_factory=dict)
+  # The operation this run is recorded under. A run requeued after its worker
+  # died keeps it, so a second attempt can tell its own earlier work.
+  operation_id: str | None = None
 
   # Typed as always present, which is what an operator may assume; the None
   # default exists so a test can build a context with only what it uses.

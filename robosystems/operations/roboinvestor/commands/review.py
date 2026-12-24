@@ -44,8 +44,10 @@ from robosystems.operations.roboinvestor.commands.standardize import (
 )
 
 
-def _mapping(session: Session, mapping_id: str) -> Structure:
-  mapping = session.get(Structure, mapping_id)
+def _mapping(session: Session, mapping_id: str, lock: bool = False) -> Structure:
+  mapping = session.get(
+    Structure, mapping_id, with_for_update=lock or None, populate_existing=lock
+  )
   if mapping is None or (mapping.metadata_ or {}).get("kind") != MAPPING_KIND:
     raise StandardizeError(f"'{mapping_id}' is not a report mapping.")
   return mapping
@@ -238,9 +240,12 @@ def review_report_mapping(
   """Record a person's review of a mapping: reviewed, or back to draft.
 
   The review is of this version. Setting the mapping again makes a new
-  version, which starts as a draft.
+  version, which starts as a draft. The version is locked while its review
+  is recorded, as it is while a new one replaces it, so a review is never
+  recorded on a version that is at that moment being replaced: it waits, and
+  is then told the mapping is gone.
   """
-  mapping = _mapping(session, body.mapping_id)
+  mapping = _mapping(session, body.mapping_id, lock=True)
   meta = dict(mapping.metadata_ or {})
   meta["status"] = body.status
   if body.status == "reviewed":

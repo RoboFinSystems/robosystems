@@ -114,6 +114,32 @@ class ReportImportEntityNotFoundError(Exception):
   """The entity the report is to hang on is not in this graph."""
 
 
+# The code of the refusal for a report the entity already holds, where the
+# caller asked that a report already held be kept.
+ALREADY_HELD = "already_held"
+
+
+def _already_held(
+  entity_name: str, period_end: date, kind: str, report_ids: list[str]
+) -> ReportImportRefusedError:
+  return ReportImportRefusedError(
+    [
+      {
+        "code": ALREADY_HELD,
+        "report_ids": report_ids,
+        "message": (
+          f"'{entity_name}' already holds a report of kind '{kind}' for the "
+          f"period to {period_end.isoformat()}: {', '.join(report_ids)}. It "
+          "was kept and nothing was loaded, because `replace_existing` is "
+          "false. A call with `dry_run` and without it writes nothing and "
+          "names what a load would replace and the standardized reports made "
+          "from it."
+        ),
+      }
+    ]
+  )
+
+
 @dataclass
 class ImportedReport:
   report_id: str
@@ -133,7 +159,8 @@ class ImportedReport:
   members_checked: int = 0
   balance_checked: bool = False
   dry_run: bool = False
-  # Reports this one replaced; their stored files go when this commits.
+  # Reports this one replaced; their stored files go when this commits. On a
+  # dry run, the reports a load would replace.
   replaced_report_ids: list[str] = field(default_factory=list)
   # Totals that did not foot to their terms, where the caller asked for them
   # to be recorded and not refused.
@@ -158,6 +185,7 @@ def import_report(
   sum_member_axes: Collection[str] = (),
   record_footing_differences: bool = False,
   dry_run: bool = False,
+  replace_existing: bool = True,
   rehearsal: Rehearsal | None = None,
 ) -> ImportedReport:
   """Load one holon onto ``entity_id`` as an ``uploaded`` report.
@@ -167,7 +195,10 @@ def import_report(
   report stated in columns, and a filing's breakdowns seldom pass either.
 
   A second import for the same entity, period end and kind replaces the
-  first. Raises ``ReportImportRefusedError`` with the reasons when the file
+  first and names it in ``replaced_report_ids``; a dry run names there what
+  a load would replace. With ``replace_existing`` off it is refused
+  instead (``ALREADY_HELD``), dry run or not, and writes nothing.
+  Raises ``ReportImportRefusedError`` with the reasons when the file
   cannot be read or does not check, and writes nothing.
   ``record_footing_differences`` loads a report whose only failures are totals
   that do not foot, keeping each on the report: a filing as filed is its
@@ -206,6 +237,7 @@ def import_report(
       sum_member_axes=sum_member_axes,
       record_footing_differences=record_footing_differences,
       dry_run=dry_run,
+      replace_existing=replace_existing,
     )
 
 
@@ -217,6 +249,7 @@ def _import_rehearsed(
   entity_id: str,
   created_by: str,
   name: str | None = None,
+  replace_existing: bool = True,
   expected_facts: int | None = None,
   require_source: bool = False,
   check_breakdowns: bool = False,
@@ -277,6 +310,9 @@ def _import_rehearsed(
       [{"code": "no_period", "message": "The report states no dated period."}]
     )
   kind = model.filing.form or "report"
+  held = [str(r.id) for r in _restated_by(session, entity_id, period_end, kind)]
+  if held and not replace_existing:
+    raise _already_held(str(entity.name), period_end, kind, held)
   sections = _sections(model, loadable)
   dated = {p.id for p in model.periods if p.end is not None}
   breakdowns = [f for f in breakdowns if f.period_id in dated]
@@ -291,6 +327,7 @@ def _import_rehearsed(
   if dry_run:
     return ImportedReport(
       report_id="",
+      replaced_report_ids=held,
       entity_id=entity_id,
       period_end=period_end,
       kind=kind,
@@ -1012,29 +1049,39 @@ class _Replaced:
   structure_ids: list[str]
 
 
-def _delete_previous(
+def _restated_by(
   session: Session, entity_id: str, period_end: date, kind: str
-) -> _Replaced:
-  """Remove the earlier import this one restates: the same entity, period end
-  and kind. Its structures are returned for the vocabulary to drop."""
-  from robosystems.operations.roboledger.commands.reports import (
-    delete_report_fact_sets,
-  )
-
+) -> list[Report]:
+  """The earlier imports a report restates: the same entity, period end and
+  kind."""
   rows = (
     session.execute(
-      select(Report).where(
+      select(Report)
+      .where(
         Report.origin == "uploaded",
         Report.entity_id == entity_id,
         Report.period_end == period_end,
       )
+      .order_by(Report.id)
     )
     .scalars()
     .all()
   )
-  previous = [
+  return [
     r for r in rows if ((r.metadata_ or {}).get("import") or {}).get("kind") == kind
   ]
+
+
+def _delete_previous(
+  session: Session, entity_id: str, period_end: date, kind: str
+) -> _Replaced:
+  """Remove the earlier import this one restates. Its structures are
+  returned for the vocabulary to drop."""
+  from robosystems.operations.roboledger.commands.reports import (
+    delete_report_fact_sets,
+  )
+
+  previous = _restated_by(session, entity_id, period_end, kind)
   if not previous:
     return _Replaced([], [])
   ids = [str(r.id) for r in previous]

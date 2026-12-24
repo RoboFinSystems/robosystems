@@ -28,6 +28,7 @@ from xbrlkit.author import (
 from xbrlkit.model import XbrlModel
 from xbrlkit.namespaces import ENTITY_SCHEME
 
+from robosystems.db.extensions import operator_run_id
 from robosystems.models.api.extensions.investor import (
   MAX_REPORT_CONCEPTS,
   MAX_REPORT_FACTS,
@@ -84,6 +85,15 @@ class IssuerAlreadyExistsError(Exception):
 
 class IngestRequestError(ValueError):
   """The request does not say one thing to ingest."""
+
+
+class ReportAlreadyHeldError(Exception):
+  """The entity already holds a report for the period end and kind, and the
+  caller asked that a report already held be kept."""
+
+  def __init__(self, message: str, report_ids: list[str]) -> None:
+    self.report_ids = report_ids
+    super().__init__(message)
 
 
 def create_issuer(
@@ -149,7 +159,9 @@ def ingest_report(
   Raises ``IngestRequestError`` unless exactly one source is given,
   ``ReportSourceNotFoundError`` and ``ReportSourceError`` for an upload or a
   filing that is not there or cannot be used,
-  ``ReportImportEntityNotFoundError`` for an entity outside the graph, and
+  ``ReportImportEntityNotFoundError`` for an entity outside the graph,
+  ``ReportAlreadyHeldError`` when ``replace_existing`` is off and the
+  entity holds a report for the same period end and kind, and
   ``ReportImportRefusedError`` with the reasons when the report cannot be
   read, built or checked.
   """
@@ -208,9 +220,19 @@ def ingest_report(
       sum_member_axes=body.sum_member_axes,
       record_footing_differences=body.record_footing_differences,
       dry_run=body.dry_run,
+      replace_existing=body.replace_existing,
       rehearsal=rehearsal,
     )
   except ReportImportRefusedError as exc:
+    from robosystems.operations.roboledger.commands.report_import import (
+      ALREADY_HELD,
+    )
+
+    held = next((p for p in exc.problems if p.get("code") == ALREADY_HELD), None)
+    if held is not None:
+      raise ReportAlreadyHeldError(
+        str(held["message"]), [str(i) for i in held["report_ids"]]
+      ) from exc
     if body.report is None:
       raise
     # The holon is what the rows were built into, and it fits the budget.
@@ -242,6 +264,19 @@ def ingest_report(
   if upload_key is not None and result.report_id and not result.dry_run:
     # Loaded: the upload has done its work. A dry run keeps it for the load.
     discard_report_upload(upload_key)
+  run_id = operator_run_id(session)
+  if run_id and result.report_id and not result.dry_run:
+    # An operator run's load says which run it was and what it replaced, so
+    # a later attempt of that run knows the report for its own.
+    loaded = session.get(Report, result.report_id)
+    if loaded is not None:
+      loaded.metadata_ = {
+        **(loaded.metadata_ or {}),
+        RUN_STAMP: {
+          "operation_id": run_id,
+          "replaced_report_ids": list(result.replaced_report_ids),
+        },
+      }
   return IngestReportResponse(
     dry_run=result.dry_run,
     source_filing=source_filing,
@@ -674,6 +709,33 @@ def _holon_from_rows(
       ]
     )
   return rehearsal, unplaced, departures
+
+
+RUN_STAMP = "run"
+
+
+def report_loaded_by_run(session: Session, run_id: str) -> dict[str, Any] | None:
+  """The received report an operator run loaded, by the run's own operation
+  id: its id, its entity, what the load replaced and the standardized
+  reports made from what it replaced. None when the run has loaded none."""
+  for report in session.execute(
+    select(Report).where(Report.origin == "uploaded").order_by(Report.id)
+  ).scalars():
+    meta = report.metadata_ or {}
+    stamp = meta.get(RUN_STAMP)
+    if (
+      isinstance(stamp, dict)
+      and stamp.get("operation_id") == run_id
+      and "standardization" not in meta
+    ):
+      replaced = [str(i) for i in stamp.get("replaced_report_ids") or []]
+      return {
+        "report_id": str(report.id),
+        "entity_id": str(report.entity_id) if report.entity_id else None,
+        "replaced_report_ids": replaced,
+        "stale_standardized_report_ids": standardized_from(session, replaced),
+      }
+  return None
 
 
 def standardized_from(session: Session, source_report_ids: list[str]) -> list[str]:
