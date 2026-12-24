@@ -19,9 +19,10 @@ What goes into the graph, beside the filings already there:
   flow statement at the end of each span to date. One period, one filing:
   every row of a period comes from the same statement, so the column adds up
   as that filing's does (a difference from two, trailing twelve months from
-  three, row by row the same ones). Where two annual reports state the same period the one
-  filed first is taken (as first reported; an annual report's comparative
-  columns are not compiled, so nothing restated is on hand to prefer). Only
+  three, row by row the same ones). Where two annual reports state the same
+  period the one filed first is taken (as first reported; an annual report's
+  comparative columns are not compiled, so nothing restated is on hand to
+  prefer). Only
   a ``10-K`` supplies a fiscal year: an amended or a transition-period
   report is another form and is not read for one. A
   corrected series is written for a statement with a correction in any
@@ -57,8 +58,10 @@ different months. A balance sheet at a year's end is ``FY``. The twelve months
 to the end of a span to date are ``Q1TTM``, ``Q2TTM`` or ``Q3TTM``, by the
 quarter of the year they end with, of the year they end in, with ``basis``
 ``trailing``: the year before, plus the span, less the same span a year
-earlier, each a fact of a filing it leads back to. At a year end the trailing
-twelve months are the ``FY`` fact. A fact in a
+earlier, each a fact of a filing it leads back to. A balance on a flow
+statement (the cash a cash flow statement ends on) has the same period and
+label and is no sum: it is the span to date's own figure, with that fact's
+``basis``. At a year end the trailing twelve months are the ``FY`` fact. A fact in a
 filing's own set carries neither, and neither does a quarter whose place in
 its year was a guess.
 

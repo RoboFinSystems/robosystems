@@ -549,8 +549,12 @@ async def _standardized_rows(
       parameters["fiscal_period"] = fiscal_period
     if fiscal_period not in (TRAILING_PERIOD, YEAR_END_TRAILING, *TRAILING_PERIODS):
       # Twelve trailing months that are not a fiscal year run as long as one,
-      # and would come back as a year's figure at every quarter's end.
-      label_where.append(f"NOT f.fiscal_period IN [{trailing}]")
+      # and would come back as a year's figure at every quarter's end. A fact
+      # with no label is kept: the build writes an empty one, never none, and
+      # this must not come to rest on that.
+      label_where.append(
+        f"(f.fiscal_period IS NULL OR NOT f.fiscal_period IN [{trailing}])"
+      )
 
   query = _fact_query(
     match_parts,

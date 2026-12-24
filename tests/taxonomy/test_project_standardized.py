@@ -8,8 +8,9 @@ from xbrlkit.schema import node_table
 from xbrlkit.serialize.lpg import graph_id
 
 from robosystems.operations.standardization.styles import style_networks
+from robosystems.operations.standardization.trailing import TrailingValue
 from robosystems.taxonomy.scripts.compile_standardized import write
-from robosystems.taxonomy.scripts.derive_quarters import derive_folders
+from robosystems.taxonomy.scripts.derive_quarters import _place, derive_folders
 from robosystems.taxonomy.scripts.derive_quarters import write as write_quarters
 from robosystems.taxonomy.scripts.project_standardized import (
   element_id,
@@ -589,3 +590,21 @@ def test_quarters_written_before_the_trailing_twelve_months_are_refused(
   )
   with pytest.raises(ValueError, match="trailing twelve months"):
     project(tmp_path / "out", [folder], old)
+
+
+@pytest.mark.parametrize(
+  "opened, end, place",
+  [
+    # A first quarter of fourteen weeks, in a year of fifty-three.
+    (date(2024, 9, 29), date(2025, 1, 4), 1),
+    (date(2025, 1, 1), date(2025, 6, 30), 2),
+    (date(2025, 1, 1), date(2025, 9, 30), 3),
+    # Past the third quarter's end the label names no quarter.
+    (date(2025, 1, 1), date(2025, 11, 30), 4),
+  ],
+)
+def test_trailing_twelve_months_are_placed_by_how_far_into_the_year_they_end(
+  opened, end, place
+):
+  value = TrailingValue(REVENUE, date(2024, 7, 1), end, 1.0, "trailing", "q", opened)
+  assert _place(value) == place

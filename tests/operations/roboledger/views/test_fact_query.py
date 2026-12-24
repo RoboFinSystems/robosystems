@@ -1055,7 +1055,8 @@ class TestStandardizedRows:
     query, params = mock_repository.execute_query.call_args[0]
     trailing = "f.fiscal_period IN ['Q1TTM', 'Q2TTM', 'Q3TTM', 'TTM']"
     year = "(f.fiscal_period = 'FY' AND p.period_type <> 'instant')"
-    assert (f"NOT {trailing}" in query) is left_out
+    # A fact with no label at all is not one of them.
+    assert (f"(f.fiscal_period IS NULL OR NOT {trailing})" in query) is left_out
     # Every quarter's end, the year's included; one quarter's; the year's.
     assert (f"({trailing} OR {year})" in query) is (period == "TTM")
     assert (params.get("fiscal_period") == "Q2TTM") is (period == "Q2TTM")
