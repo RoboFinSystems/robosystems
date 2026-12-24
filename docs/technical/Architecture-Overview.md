@@ -542,7 +542,7 @@ adapters/
 ├── base.py                 # SharedRepositoryManifest dataclass
 ├── sec/                    # SEC EDGAR adapter (active, self-contained)
 │   ├── manifest.py         # SEC_MANIFEST (plans, rates, endpoints, credits)
-│   ├── enrichment.py       # Statement typing for structures
+│   ├── structure_classification.py       # Statement typing for structures
 │   ├── client/             # EDGAR (xbrlkit's EdgarClient), downloader, 8-K
 │   │                       # discovery over EFTS, xbrlkit's Arelle loader
 │   ├── arelle/bundles/     # Taxonomy cache bundle extracted at image build
@@ -555,7 +555,7 @@ adapters/
 │   │   ├── current_reports.py # Which 8-Ks to keep, and which of their files
 │   │   ├── consolidation.py # Parquet consolidation
 │   │   └── ingestion/      # DuckDB staging + LadybugDB materialization
-│   ├── taxonomy/           # Canonical financial concepts for enrichment
+│   ├── taxonomy/           # Curated tables: plain concept names, statement types
 │   ├── mcp/                # Element and report resolvers for the SEC views
 │   └── pipeline/           # Dagster orchestration (self-contained)
 │       ├── __init__.py     # get_dagster_components() discovery
@@ -595,7 +595,7 @@ The manifest registry (`config/shared_repositories.py`) lazy-loads all manifests
 
 **SEC Adapter Details:**
 - **EDGAR client**: xbrlkit's `EdgarClient`, bound to the platform's User-Agent, rate limits, and retry policy
-- **XBRLGraphProcessor**: Loads, parses, and projects one filing on xbrlkit (Arelle underneath), then adds text-block externalization and semantic enrichment
+- **XBRLGraphProcessor**: Loads, parses, and projects one filing on xbrlkit (Arelle underneath), then adds text-block externalization and statement typing
 - **XBRLDuckDBGraphProcessor**: Orchestrates S3 → DuckDB → LadybugDB flow
 - Creates nodes: Entity, Report, Fact, Element, Period, Unit, Taxonomy
 - Outputs quarter-partitioned Parquet files to S3
@@ -1029,7 +1029,7 @@ See individual app repositories for specific deployment workflows.
 **Purpose**: Public company financial data
 
 - XBRL filing downloads via Dagster pipeline (quarterly partitions)
-- XBRL parsing on xbrlkit (Arelle underneath) with fastembed enrichment
+- XBRL parsing on xbrlkit (Arelle underneath), with each statement typed from its title
 - Nightly chain on weekdays (download → process → build the staging and graph files in one task → replica refresh), with text indexing and the filer catalog beside the build
 - Same-day pickups through the day that refresh the per-filer catalog only, without touching the graph
 - 8-K earnings releases and their exhibits captured every half hour during EDGAR's business hours, kept with each filing's documents and read whole through the filing-text views

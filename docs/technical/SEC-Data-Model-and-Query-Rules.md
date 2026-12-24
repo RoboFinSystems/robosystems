@@ -466,7 +466,7 @@ On a stack you run, load the filings you want with [SEC XBRL Pipeline](SEC-XBRL-
 - **[Analyze SEC filings](https://robosystems.ai/docs/guides/sec-filings)** - Connecting an AI client to the SEC graph, and what to ask of it
 
 **Codebase Documentation:**
-- **[SEC Adapter](https://github.com/RoboFinSystems/robosystems/blob/main/robosystems/adapters/sec/README.md)** - The SEC pipeline, enrichment, and MCP helpers
+- **[SEC Adapter](https://github.com/RoboFinSystems/robosystems/blob/main/robosystems/adapters/sec/README.md)** - The SEC pipeline, structure classification, and MCP helpers
 - **[Graph Schemas](https://github.com/RoboFinSystems/robosystems/blob/main/robosystems/schemas/README.md)** - The schema definitions behind the model
 
 ## Support

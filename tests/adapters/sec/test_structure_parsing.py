@@ -1,6 +1,6 @@
 """Tests for structure definition parsing."""
 
-from robosystems.adapters.sec.enrichment import parse_structure_definition
+from robosystems.adapters.sec.structure_classification import parse_structure_definition
 
 
 class TestParseStructureDefinition:

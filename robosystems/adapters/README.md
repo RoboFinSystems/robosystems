@@ -45,8 +45,8 @@ the cycle.
 ## The adapters here
 
 **SEC EDGAR** — XBRL financial filings, a shared repository. Clients, XBRL
-processors, inline semantic enrichment, canonical
-taxonomy mappings, and a full Dagster pipeline. See
+processors, inline statement typing, the curated table of
+plain concept names, and a full Dagster pipeline. See
 [`sec/README.md`](sec/README.md).
 
 ```python
@@ -180,9 +180,9 @@ feed brings its client, its category table and its transform.
 1. **Client** — API connection and authentication
 2. **Processors** — transformation for graph ingestion
 3. **Manifest** — shared repositories only
-4. **Enrichment** — optional, inline semantic enrichment during processing
+4. **Enrichment** — optional, metadata added inline during processing (SEC: statement typing)
 5. **Knowledge** — optional, offline corpus-level artifact generation
-6. **Taxonomy** — optional, canonical concept and structure mappings
+6. **Taxonomy** — optional, curated lookup tables (SEC: plain concept names to qnames, statement types)
 7. **Models** — optional, service-specific data models
 
 Adding a shared repository adapter: create `adapters/{name}/`, write

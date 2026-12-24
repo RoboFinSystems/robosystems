@@ -1,6 +1,6 @@
-"""Tests for XBRL semantic enrichment module."""
+"""Tests for structure text and embeddings."""
 
-from robosystems.adapters.sec.enrichment import compose_structure_text
+from robosystems.adapters.sec.structure_classification import compose_structure_text
 
 
 class TestComposeStructureText:
@@ -18,12 +18,12 @@ class TestComposeStructureText:
     assert result == ""
 
 
-class TestSemanticEnricher:
+class TestStructureClassifier:
   def test_embed_batch(self):
-    from robosystems.adapters.sec.enrichment import SemanticEnricher
+    from robosystems.adapters.sec.structure_classification import StructureClassifier
 
-    enricher = SemanticEnricher()
-    embeddings = enricher.embed_batch(["revenue", "total assets"])
+    classifier = StructureClassifier()
+    embeddings = classifier.embed_batch(["revenue", "total assets"])
     assert len(embeddings) == 2
     assert len(embeddings[0]) == 384
     assert len(embeddings[1]) == 384

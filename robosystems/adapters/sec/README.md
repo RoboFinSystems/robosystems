@@ -1,7 +1,7 @@
 # SEC EDGAR Adapter
 
 Downloads XBRL financial filings from SEC EDGAR and turns them into graph
-content. This file covers the clients, processors, and enrichment; the Dagster
+content. This file covers the clients, processors, and structure classification; the Dagster
 orchestration that drives them is in
 [`pipeline/README.md`](pipeline/README.md).
 
@@ -54,7 +54,7 @@ There is no path from S3 straight into LadybugDB; staging is always in between.
 `xbrlkit build --format lpg` writes into a single-filing `.lbdb`, so a filing
 projected there and a filing ingested here are the same rows. What stays in the
 adapter is what needs the platform: text-block externalization to the CDN
-(`textblock.py`), semantic enrichment (`enrichment.py`), the schema-aware parquet
+(`textblock.py`), structure classification (`structure_classification.py`), the schema-aware parquet
 writer (`parquet.py`) and the structure fact sets (`factsets.py`), all of
 which run on top of the projected tables.
 
@@ -80,17 +80,16 @@ and the filer's releases list instead (`operations/roboledger/views/filing_text.
 so they reach any processed year and the captured 8-Ks, neither of which the
 graph holds.
 
-## Enrichment (inline, per filing)
+## Structure classification (inline, per filing)
 
 - **Plain concepts** — nothing is assigned to an element. `build-fact-grid` reads
   a name such as `revenue` from the standardized `rs-gaap` rows, and falls back to
   the curated qname table in `taxonomy/`: each concept's `expected_elements` are the
   standard `us-gaap` / `ifrs-full` qnames that report it, one concept per qname.
 
-`SemanticEnricher` (`enrichment.py`) runs during the Process stage and adds
-semantic metadata:
+`StructureClassifier` (`structure_classification.py`) runs during the Process stage:
 
-- **Structure classification** — assigns `canonical_type` to Structure nodes.
+- **Statement typing** — assigns `canonical_type` to Structure nodes.
   A Statement is typed from its title by the rule standardization uses
   (`statement_of`): `income_statement`, `balance_sheet`, `cash_flow_statement`,
   `comprehensive_income`, plus `equity_statement` and each statement's
@@ -163,11 +162,11 @@ uv run xbrlkit cache bundle --cache-dir /tmp/arelle-seed --host www.xbrl.org --h
 `config.py` holds the XBRL processing settings —
 `XBRL_COLUMN_STANDARDIZATION` (column name mapping),
 `XBRL_EXTERNALIZATION_THRESHOLD` (size at which text goes to S3), and
-`XBRL_STANDARDIZED_FILENAMES` (output naming) — plus one enrichment flag:
+`XBRL_STANDARDIZED_FILENAMES` (output naming) — plus one classification flag:
 
 | Flag | Default | Effect |
 |------|---------|--------|
-| `XBRL_SEMANTIC_ENRICHMENT` | `True` | Structure classification (fastembed only for a Statement the title rule misses) |
+| `XBRL_STRUCTURE_CLASSIFICATION` | `True` | Structure classification (fastembed only for a Statement the title rule misses) |
 
 ## Related
 

@@ -52,14 +52,14 @@ def process_single_filing_to_memory(
   raw_bucket: str,
   metadata_loader: SECMetadataLoader,
   allowed_form_types: list[str] | None = None,
-  enricher=None,
+  classifier=None,
 ) -> ProcessedFilingResult:
   """Process one filing into parquet bytes in memory.
 
   Writes nothing to S3 and leaves SourceFile status to the caller.
   ``partition_key`` is ``year_cik_accession``. A form type outside
   ``allowed_form_types`` returns success with empty tables and
-  ``skipped_reason`` set. Pass a shared ``enricher`` to reuse its model.
+  ``skipped_reason`` set. Pass a shared ``classifier`` to reuse its model.
   """
   parts = partition_key.split("_", 2)
   if len(parts) != 3:
@@ -178,7 +178,7 @@ def process_single_filing_to_memory(
         output_dir=tmpdir,
         local_file_path=instance_file_path,
         schema_config=schema_config,
-        enricher=enricher,
+        classifier=classifier,
       )
 
       processor.process()

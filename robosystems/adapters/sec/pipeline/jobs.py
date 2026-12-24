@@ -93,7 +93,7 @@ sec_filing_documents_job = define_asset_job(
 
 
 # One batch per run; the chain sensor re-triggers while pending files remain.
-# 4 vCPU / 16 GB for embedding enrichment. On-demand by default for the daily
+# 4 vCPU / 16 GB for the embedding model. On-demand by default for the daily
 # chain; the backfill sensor's runs override it with Spot, which is safe there:
 # completed filings are restored from the S3 cache on the next run.
 sec_process_job = define_asset_job(
