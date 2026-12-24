@@ -286,6 +286,9 @@ def read_footer(data: bytes, request: dict[str, Any]) -> dict[str, Any]:
   os.environ.update(
     OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", ARROW_DEFAULT_MEMORY_POOL="system"
   )
+  # A footer is read without the array library: pyarrow loads it when it is
+  # there, and its numeric backend reserves memory this read has no use for.
+  sys.modules.setdefault("numpy", None)  # pyright: ignore[reportArgumentType]
   import pyarrow.parquet as pq
 
   try:
