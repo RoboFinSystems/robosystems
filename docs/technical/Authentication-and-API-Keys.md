@@ -374,7 +374,7 @@ Two anonymous endpoints exist so a registration form can be built correctly befo
 
 `POST /v1/auth/password/check` scores a candidate password against that policy, so a form can give live feedback without attempting a registration.
 
-Email verification, where a deployment enables it, is a two-endpoint pair: `POST /v1/auth/email/verify` consumes the token from the email link and returns a renewed JWT. The caller must be signed in to the account being verified; without that session the endpoint returns 403 and the link stays usable, and `POST /v1/auth/email/resend` re-sends it for the authenticated user.
+Email verification, where a deployment enables it, is a two-endpoint pair: `POST /v1/auth/email/verify` consumes the token from the email link and returns a renewed JWT. The caller must be signed in to the account being verified; without that session the endpoint returns 403 and the link stays usable, and `POST /v1/auth/email/resend` re-sends it for the authenticated user. The same endpoint confirms the link sent for an email change (see [Updating your profile](#updating-your-profile)).
 
 ### Resetting a forgotten password
 
@@ -395,6 +395,24 @@ The practical consequence: **rotating a password is not a way to cut off program
 ### Updating your profile
 
 `PUT /v1/user` updates the authenticated user's own profile — `name` and `email`. It takes a signed-in session; an API key is answered with `401`. Changing `email` also needs a fresh proof in the same request: `reauth_password` for an account with a password, or `reauth_assertion` (a passkey assertion) for a passkey-only account. An address already in use answers `409`. It is the write counterpart to the `GET /v1/user` whoami call used in the [worked examples](#authenticated-rest-get-whoami) above.
+
+**A new email address takes effect when it is confirmed, not when it is requested.** An address belongs to an account once its holder has shown they receive mail there, so the request only records the new address as pending:
+
+1. **Request** — `PUT /v1/user` with the new `email` and the proof. The response still carries the current address in `email`, with `email_verified` unchanged, and the new one in `pending_email`. A confirmation link goes to the new address and a notice to the current one. Sign-in, password reset and every notice keep using the current address.
+2. **Confirm** — the link opens the same page as a verification link and calls `POST /v1/auth/email/verify` with its token, from a session signed in to the account. The account then moves to the new address, verified, in one step, and a notice goes to the address it left. Links already sent to the old address (a password reset, an earlier verification) stop working.
+
+What ends a pending change without moving the address:
+
+| Event | Result |
+| --- | --- |
+| The link is not opened within 24 hours | It expires; request the change again |
+| A second change is requested | The newest request wins and the earlier link stops working |
+| The password is changed or reset, or the account is deactivated | The pending change is dropped with the sessions that asked for it |
+| Someone else registers the address first | Confirming answers `409`, the account keeps its address, and the link is spent |
+
+A pending address is not reserved: until it is confirmed it stays free for anyone to register. `pending_email` is returned by the request that starts the change, not by `GET /v1/user`.
+
+On a deployment that runs without email verification (`EMAIL_VERIFICATION_ENABLED` off, the default for a self-hosted or local stack) there is no link to open, so the address changes at once, `pending_email` is not set, and the notice goes to the previous address. With SCIM, an address the identity provider sets on a user is applied directly: the provider's assertion stands in for the confirmation.
 
 ## Login Methods
 

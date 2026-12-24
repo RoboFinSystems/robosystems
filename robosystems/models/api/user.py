@@ -33,6 +33,14 @@ class UserResponse(BaseModel):
   email_verified: bool = Field(
     default=False, description="Whether user's email is verified"
   )
+  pending_email: str | None = Field(
+    default=None,
+    description=(
+      "A new address waiting for confirmation. Set on the response to the "
+      "update that asked for the change; `email` stays the current address "
+      "until the link sent to the new one is opened."
+    ),
+  )
   accounts: list[AccountInfo] = Field(
     default_factory=list, description="User's authentication accounts"
   )
@@ -66,12 +74,16 @@ class UpdateUserRequest(BaseModel):
   Changing `email` re-authenticates: a fresh proof (password re-entry or a
   `mgmt`-flow passkey assertion) must accompany the request, exactly as
   passkey enrollment and removal require. Name-only updates need no proof.
+  The new address takes effect once the link sent to it is confirmed.
   """
 
   name: str | None = Field(
     default=None, min_length=1, max_length=100, description="User's display name"
   )
-  email: EmailStr | None = Field(default=None, description="User's email address")
+  email: EmailStr | None = Field(
+    default=None,
+    description="New email address; held as pending until it is confirmed",
+  )
   reauth_password: str | None = Field(
     default=None,
     description="Password re-entry, required to change email for a "

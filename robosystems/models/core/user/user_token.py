@@ -1,5 +1,6 @@
-"""User token model for email verification and password reset."""
+"""User token model for email verification, email change and password reset."""
 
+import base64
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -11,12 +12,18 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from robosystems.database import Model
 from robosystems.logger import logger
 
+EMAIL_CHANGE = "email_change"
+
+_SUBJECT_SEPARATOR = "."
+
 
 class UserToken(Model):
-  """Single-use token for email verification and password reset.
+  """Single-use token for email verification, email change and password reset.
 
   Only the SHA-256 hash is stored; the raw token exists once, in the return
-  value of ``create_token``.
+  value of ``create_token``. An email-change token also names the address it
+  was issued for, as part of the raw token: the stored hash covers it, so the
+  address a live token names is the address it was issued for.
   """
 
   __tablename__ = "user_tokens"
@@ -30,7 +37,7 @@ class UserToken(Model):
   )
   token_type: Mapped[str] = mapped_column(
     String(50), nullable=False
-  )  # email_verification, password_reset
+  )  # email_verification, email_change, password_reset
   expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
   used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
   created_at: Mapped[datetime] = mapped_column(
@@ -58,17 +65,24 @@ class UserToken(Model):
     ip_address: str | None = None,
     user_agent: str | None = None,
     auto_commit: bool = True,
+    subject: str | None = None,
   ) -> str:
     """Issue a token, returning the raw string to send to the user.
 
     Any unused token of the same type for this user is invalidated first, so
-    a user only ever holds one live verification or reset token.
+    a user only ever holds one live token of each type. ``subject`` is the
+    address an email-change token is issued for; no other type takes one.
     """
-    valid_types = ["email_verification", "password_reset"]
+    valid_types = ["email_verification", EMAIL_CHANGE, "password_reset"]
     if token_type not in valid_types:
       raise ValueError(f"Invalid token type. Must be one of: {valid_types}")
+    if (token_type == EMAIL_CHANGE) != bool(subject):
+      raise ValueError("Only an email_change token names an address, and it must")
 
     raw_token = secrets.token_urlsafe(32)
+    if subject:
+      encoded = base64.urlsafe_b64encode(subject.encode()).decode().rstrip("=")
+      raw_token = f"{raw_token}{_SUBJECT_SEPARATOR}{encoded}"
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
 
     cls.invalidate_user_tokens(user_id, token_type, session, auto_commit=auto_commit)
@@ -93,6 +107,22 @@ class UserToken(Model):
         raise
 
     return raw_token
+
+  @staticmethod
+  def subject_of(raw_token: str) -> str | None:
+    """The address a raw email-change token names, or None.
+
+    Read from the token itself, so it means something only for a token that
+    ``validate_token`` or ``verify_token`` has just accepted.
+    """
+    _, separator, encoded = raw_token.partition(_SUBJECT_SEPARATOR)
+    if not separator or not encoded:
+      return None
+    try:
+      padded = encoded + "=" * (-len(encoded) % 4)
+      return base64.urlsafe_b64decode(padded.encode()).decode() or None
+    except ValueError:
+      return None
 
   @classmethod
   def verify_token(

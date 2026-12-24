@@ -193,8 +193,8 @@ class TestUserProfile:
     db_session,
     test_user,
   ):
-    """A name + email update with a valid reauth proof succeeds, stores the
-    address lowercased, and notifies the previous address of the change."""
+    """A name + email update with a valid reauth proof applies the name, holds
+    the new address lowercased as pending, and tells the current address."""
     import uuid
 
     # Ensure test_user is in the database
@@ -222,25 +222,27 @@ class TestUserProfile:
     data = response.json()
 
     assert data["name"] == "Updated Test User"
-    assert data["email"] == new_email.lower()
+    assert data["email"] == previous_email
+    assert data["pending_email"] == new_email.lower()
     mock_verify_reauth.assert_called_once()
 
-    # Verify the user was actually updated in the database, lowercased
+    # The name is stored; the address is not, until it is confirmed
     db_session.refresh(test_user)
     assert test_user.name == "Updated Test User"
-    assert test_user.email == new_email.lower()
+    assert test_user.email == previous_email
 
-    # The previous address was notified with the email_changed email
-    changed = [
-      c
-      for c in mock_deliver.call_args_list
-      if c.kwargs["email_type"] == "email_changed"
-    ]
-    assert len(changed) == 1
-    cfg = changed[0].kwargs
-    assert cfg["to_email"] == previous_email
-    assert cfg["new_email"].startswith(new_email[0].lower())
-    assert cfg["new_email"].endswith("@example.com")
+    sent = {c.kwargs["email_type"]: c.kwargs for c in mock_deliver.call_args_list}
+    assert set(sent) == {"email_change_requested", "email_change_confirmation"}
+
+    # The current address is told, with the new one masked
+    notice = sent["email_change_requested"]
+    assert notice["to_email"] == previous_email
+    assert notice["new_email"].startswith(new_email[0].lower())
+    assert notice["new_email"].endswith("@example.com")
+
+    # The new address gets the link
+    assert sent["email_change_confirmation"]["to_email"] == new_email.lower()
+    assert sent["email_change_confirmation"]["token"]
 
   def test_email_change_from_api_key_is_refused(
     self, client_with_real_user: TestClient, db_session, test_user

@@ -197,11 +197,17 @@ class User(Model):
     tokens, which carry no session version. A reactivated user must
     re-authenticate and mint new keys; nothing old resumes. Safe to re-run
     after a partial failure: it repeats the cache invalidation and key sweep.
+    A pending email change ends with the sessions, in the same commit.
     """
+    from .user_token import EMAIL_CHANGE, UserToken
+
     self.is_active = False
     self.session_version = (self.session_version or 0) + 1
     self.updated_at = datetime.now(UTC)
     try:
+      UserToken.invalidate_user_tokens(
+        str(self.id), EMAIL_CHANGE, session, auto_commit=False
+      )
       session.commit()
       session.refresh(self)
       cache_invalidated = self._invalidate_auth_cache()
@@ -232,13 +238,18 @@ class User(Model):
   def invalidate_sessions(self, session: Session) -> None:
     """Bump session_version, invalidating all JWTs, and revoke OAuth tokens
     (which carry no session version) in the same transaction, so a session
-    reset never commits with OAuth access still live."""
+    reset never commits with OAuth access still live. A pending email change
+    was asked for from one of those sessions and ends with them."""
     from .oauth_token import OAuthToken
+    from .user_token import EMAIL_CHANGE, UserToken
 
     self.session_version = (self.session_version or 0) + 1
     self.updated_at = datetime.now(UTC)
     try:
       revoked = OAuthToken.mark_revoked_for_user(str(self.id), session)
+      UserToken.invalidate_user_tokens(
+        str(self.id), EMAIL_CHANGE, session, auto_commit=False
+      )
       session.commit()
       session.refresh(self)
       self._invalidate_auth_cache()

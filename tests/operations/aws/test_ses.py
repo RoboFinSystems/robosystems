@@ -148,6 +148,53 @@ class TestSESEmailService:
     assert "didn't" in html or "contact support" in html.lower()
 
   @pytest.mark.asyncio
+  async def test_email_change_confirmation_links_the_verify_page(
+    self, ses_service, mock_ses_client
+  ):
+    """The confirmation goes to the new address and opens the verify page."""
+    mock_ses_client.send_email.return_value = {"MessageId": "msg-cfm"}
+
+    with patch.object(env, "LOGIN_HOME_APP", "robosystems"):
+      result = await ses_service.send_email_change_confirmation(
+        user_email="new@example.com",
+        user_name="<b>Owner</b>",
+        token="tok-change",
+        app="roboledger",
+      )
+
+    assert result is True
+    call_args = mock_ses_client.send_email.call_args
+    assert call_args.kwargs["Destination"]["ToAddresses"] == ["new@example.com"]
+    html = call_args.kwargs["Message"]["Body"]["Html"]["Data"]
+    assert "https://robosystems.ai/auth/verify-email?token=tok-change" in html
+    assert "return_to=roboledger" in html
+    assert "<b>Owner</b>" not in html
+    assert "confirm" in call_args.kwargs["Message"]["Subject"]["Data"].lower()
+
+  @pytest.mark.asyncio
+  async def test_email_change_requested_notice_goes_to_the_current_address(
+    self, ses_service, mock_ses_client
+  ):
+    """The notice names the masked new address and says nothing has changed."""
+    mock_ses_client.send_email.return_value = {"MessageId": "msg-req"}
+
+    result = await ses_service.send_email_change_requested_notice(
+      user_email="current@example.com",
+      user_name="<b>Owner</b>",
+      new_email="n***@example.com",
+      app="robosystems",
+    )
+
+    assert result is True
+    call_args = mock_ses_client.send_email.call_args
+    assert call_args.kwargs["Destination"]["ToAddresses"] == ["current@example.com"]
+    html = call_args.kwargs["Message"]["Body"]["Html"]["Data"]
+    assert "n***@example.com" in html
+    assert "keeps this address" in html
+    assert "<b>Owner</b>" not in html
+    assert "requested" in call_args.kwargs["Message"]["Subject"]["Data"].lower()
+
+  @pytest.mark.asyncio
   async def test_send_email_changed_notice_escapes_user_name(
     self, ses_service, mock_ses_client
   ):

@@ -24,6 +24,8 @@ def _ses(send_result: bool = True, from_address: str = "noreply@example.com"):
     "send_org_invitation_email",
     "send_passkey_enrolled_email",
     "send_email_changed_notice",
+    "send_email_change_confirmation",
+    "send_email_change_requested_notice",
   ):
     setattr(ses, name, AsyncMock(return_value=send_result))
   return ses
@@ -44,6 +46,8 @@ class TestSendEmailByType:
       "org_invitation": ses.send_org_invitation_email,
       "passkey_enrolled": ses.send_passkey_enrolled_email,
       "email_changed": ses.send_email_changed_notice,
+      "email_change_confirmation": ses.send_email_change_confirmation,
+      "email_change_requested": ses.send_email_change_requested_notice,
     }
     assert set(expected) == set(notifications.EMAIL_SENDERS)
 
@@ -60,7 +64,13 @@ class TestSendEmailByType:
       await send_email_by_type("payment_failed", "u@example.com", "U")
 
   @pytest.mark.parametrize(
-    "email_type", ["email_verification", "password_reset", "org_invitation"]
+    "email_type",
+    [
+      "email_verification",
+      "password_reset",
+      "org_invitation",
+      "email_change_confirmation",
+    ],
   )
   async def test_token_types_require_a_token(self, email_type):
     with pytest.raises(ValueError, match="Token required"):

@@ -424,3 +424,72 @@ class TestUserTokenModel:
 
     # Check that error was logged
     mock_logger.error.assert_called()
+
+
+class TestEmailChangeToken:
+  """An email-change token names the address it was issued for."""
+
+  def _issue(self, db_session, address="new@example.com"):
+    return UserToken.create_token(
+      user_id="user_change",
+      token_type="email_change",
+      hours=1,
+      session=db_session,
+      subject=address,
+    )
+
+  def test_the_token_names_its_address(self, db_session):
+    token = self._issue(db_session)
+
+    assert UserToken.validate_token(token, "email_change", db_session) == (
+      "user_change"
+    )
+    assert UserToken.subject_of(token) == "new@example.com"
+
+  def test_the_same_token_with_another_address_is_not_a_token(self, db_session):
+    token = self._issue(db_session)
+    other = self._issue(db_session, "other@example.com")
+    head = token.partition(".")[0]
+    renamed = f"{head}.{other.partition('.')[2]}"
+
+    assert UserToken.validate_token(renamed, "email_change", db_session) is None
+    assert UserToken.validate_token(head, "email_change", db_session) is None
+
+  def test_it_is_not_a_verification_token(self, db_session):
+    token = self._issue(db_session)
+
+    assert UserToken.validate_token(token, "email_verification", db_session) is None
+    assert UserToken.verify_token(token, "email_verification", db_session) is None
+    assert UserToken.validate_token(token, "email_change", db_session) is not None
+
+  def test_a_newer_token_replaces_the_older_one(self, db_session):
+    older = self._issue(db_session, "first@example.com")
+    newer = self._issue(db_session, "second@example.com")
+
+    assert UserToken.validate_token(older, "email_change", db_session) is None
+    assert UserToken.validate_token(newer, "email_change", db_session) is not None
+
+  def test_only_an_email_change_token_takes_an_address(self, db_session):
+    with pytest.raises(ValueError, match="names an address"):
+      UserToken.create_token(
+        user_id="user_change",
+        token_type="email_verification",
+        hours=1,
+        session=db_session,
+        subject="new@example.com",
+      )
+    with pytest.raises(ValueError, match="names an address"):
+      UserToken.create_token(
+        user_id="user_change", token_type="email_change", hours=1, session=db_session
+      )
+
+  def test_other_tokens_name_no_address(self, db_session):
+    token = UserToken.create_token(
+      user_id="user_change",
+      token_type="password_reset",
+      hours=1,
+      session=db_session,
+    )
+
+    assert UserToken.subject_of(token) is None
+    assert UserToken.subject_of("not.base64!") is None

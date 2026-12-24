@@ -27,6 +27,7 @@ from ...models.api.scim import (
   ScimUserResource,
 )
 from ...models.core import Org, OrgRole, OrgUser, User
+from ...operations import account_email
 from ...operations.user_provisioning import (
   EmailAlreadyRegisteredError,
   provision_user,
@@ -306,7 +307,8 @@ async def replace_user(
         updates["name"] = new_name
 
     new_email = (body.user_name or "").strip().lower()
-    if new_email and new_email != str(user.email).lower():
+    email_moved = bool(new_email) and new_email != str(user.email).lower()
+    if email_moved:
       existing = User.get_by_email(new_email, session)
       if existing is not None and str(existing.id) != str(user.id):
         raise _scim_error(
@@ -314,13 +316,16 @@ async def replace_user(
           "userName is already in use",
           scim_type="uniqueness",
         )
-      updates["email"] = new_email
 
     if body.external_id and body.external_id != user.external_id:
       updates["external_id"] = body.external_id
 
-    if updates:
+    if updates or email_moved:
       try:
+        if email_moved:
+          # The identity provider's assertion stands in for the holder's own
+          # confirmation; the account's verified standing is left as it is.
+          account_email.move_email(session, user, new_email)
         user.update(session, **updates)
       except IntegrityError:
         # Pre-checked above; this is the concurrent-writer window.
@@ -330,6 +335,8 @@ async def replace_user(
           "userName is already in use",
           scim_type="uniqueness",
         )
+      if email_moved:
+        account_email.clear_cached_profile(str(user.id))
 
     _set_active(user, bool(body.active), org_id, session)
 
@@ -339,7 +346,7 @@ async def replace_user(
       details={
         "action": "scim_user_updated",
         "org_id": org_id,
-        "fields": sorted(updates),
+        "fields": sorted([*updates, *(["email"] if email_moved else [])]),
       },
       risk_level="low",
     )
