@@ -1316,8 +1316,10 @@ class ReportFactRow(BaseModel):
   decimals: int | None = Field(
     default=None,
     description=(
-      "Precision of the number: `0` to the unit, `-3` to the thousand, `2` to "
-      "the cent. Totals are checked to this precision."
+      "Precision of the number, never its scale: `0` to the unit, `-3` to the "
+      "thousand, `2` to the cent. The value itself goes in full units, so one "
+      "sent with `-6` must be a whole number of millions; one that is not is "
+      "refused. Totals are checked to this precision."
     ),
   )
   source: str | None = Field(
