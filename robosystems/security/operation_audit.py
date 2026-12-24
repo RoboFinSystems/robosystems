@@ -71,23 +71,46 @@ def _looks_like_object_id(value: str) -> bool:
 
 def object_ids(arguments: Any, result: Any) -> list[str]:
   """Ids of the objects a call touched: the result's (one level down too,
-  for wrapped objects), then the arguments' (an update names its target).
-  Any `id` or `*_id` key counts, so a new operation's naming is covered."""
+  for wrapped objects), then the arguments' (an update names its target),
+  then what the result lists: a `*_ids` list, and the objects of a list (the
+  records a call says it replaced). Any `id` or `*_id` key counts, so a new
+  operation's naming is covered."""
   sources: list[dict[str, Any]] = []
+  listed: list[Any] = []
   if isinstance(result, dict):
     sources.append(result)
     sources.extend(v for v in result.values() if isinstance(v, dict))
+    # What a call says it replaced is read first among the lists: the cap
+    # is not spent before it.
+    for key, value in sorted(
+      result.items(), key=lambda item: not str(item[0]).startswith("replaced")
+    ):
+      if not isinstance(value, list):
+        continue
+      if isinstance(key, str) and key.endswith("_ids") and _is_id_key(key[:-1]):
+        listed.extend(value)
+      else:
+        listed.extend(item for item in value if isinstance(item, dict))
   if isinstance(arguments, dict):
     sources.append(arguments)
   found: list[str] = []
+
+  def take(value: Any) -> bool:
+    if isinstance(value, str) and _looks_like_object_id(value) and value not in found:
+      found.append(value)
+    return len(found) == _MAX_OBJECT_IDS
+
   for src in sources:
     for key, value in src.items():
-      if not (isinstance(key, str) and _is_id_key(key)):
-        continue
-      if isinstance(value, str) and _looks_like_object_id(value) and value not in found:
-        found.append(value)
-        if len(found) == _MAX_OBJECT_IDS:
+      if isinstance(key, str) and _is_id_key(key) and take(value):
+        return found
+  for item in listed:
+    if isinstance(item, dict):
+      for key, value in item.items():
+        if isinstance(key, str) and _is_id_key(key) and take(value):
           return found
+    elif take(item):
+      return found
   return found
 
 

@@ -93,6 +93,7 @@ from robosystems.operations.roboinvestor.commands.report_sources import (
 from robosystems.operations.roboinvestor.commands.reports import (
   IngestRequestError,
   IssuerAlreadyExistsError,
+  ReportAlreadyHeldError,
 )
 from robosystems.operations.roboinvestor.commands.reports import (
   create_issuer as cmd_create_issuer,
@@ -122,6 +123,8 @@ from robosystems.operations.roboinvestor.commands.securities import (
   update_security as cmd_update_security,
 )
 from robosystems.operations.roboinvestor.commands.standardize import (
+  ReviewedMappingError,
+  ReviewedReportError,
   StandardizeError,
 )
 from robosystems.operations.roboinvestor.commands.standardize import (
@@ -455,8 +458,14 @@ ingest_report_op = _registrar.register(
       "refused with each reason and nothing is loaded. One that passes is "
       "stored as the record of what was received, and its facts become "
       "queryable from every holding in the company. A second ingest for the "
-      "same entity, period end and kind replaces the first. Set `dry_run` to "
-      "run the checks and see what would load without writing. A value that "
+      "same entity, period end and kind replaces the first, and the result "
+      "names the report replaced (`replaced_report_ids`) and the standardized "
+      "reports made from it (`stale_standardized_report_ids`). Set "
+      "`replace_existing` to false to have that ingest refused with HTTP "
+      "409 instead, with the earlier report named and nothing changed. Set "
+      "`dry_run` to "
+      "run the checks and see what would load, and what it would replace, "
+      "without writing. A value that "
       "belongs to a column or a breakdown (a fund, a segment) loads as a "
       "fact tied to the axis and member it names, beside the totals, so a "
       "report stated wholly in columns, such as a government's statements, "
@@ -469,6 +478,7 @@ ingest_report_op = _registrar.register(
     requires_graph_id=True,
     error_map={
       IngestRequestError: (422, str),
+      ReportAlreadyHeldError: (409, str),
       ReportSourceError: (422, str),
       ReportSourceNotFoundError: (404, str),
       ReportImportEntityNotFoundError: (404, str),
@@ -495,12 +505,18 @@ set_report_mapping_op = _registrar.register(
       "a mapping again replaces the company's earlier one for the framework "
       "and counts its version up; the new version has a new `mapping_id` and "
       "the earlier id no longer names a mapping. A version is a draft until a person "
-      "reviews it (`review-report-mapping`)."
+      "reviews it (`review-report-mapping`). The result names the mapping "
+      "replaced, whether it had been reviewed and the standardized reports "
+      "made through it (`replaced`). Set `replace_reviewed` to false to "
+      "have the call refused with HTTP 409 when the earlier mapping has "
+      "been reviewed, with that mapping named and nothing changed."
     ),
     command=cmd_set_report_mapping,
     request_model=SetReportMappingRequest,
     result_type=ReportMappingResponse,
-    error_map={StandardizeError: (422, str)},
+    # The reviewed-mapping refusal is a kind of StandardizeError, so it is
+    # named first.
+    error_map={ReviewedMappingError: (409, str), StandardizeError: (422, str)},
     mark_stale_reason="report_mapping_set",
   )
 )
@@ -526,13 +542,24 @@ standardize_report_op = _registrar.register(
       "the company, in the framework's names, each fact naming the received "
       "facts it was made from. The framework's metrics are computed over "
       "the stored values in the same call, for each period stored, and "
-      "returned; a dry run stores nothing and returns none."
+      "returned; a dry run stores nothing and returns none. The company "
+      "keeps one standardized report for a period and framework: a store "
+      "replaces the earlier one and names it in `replaced`, with the "
+      "mapping version it was made through and whether that version has "
+      "been reviewed, before or after the report was made; a dry run names "
+      "what a store would replace. Set "
+      "`replace_reviewed` to false to have the call refused with HTTP 409 "
+      "when that earlier report was made through a reviewed mapping, with "
+      "the report named and nothing changed."
     ),
     command=cmd_standardize_report,
     request_model=StandardizeReportRequest,
     result_type=StandardizeReportResponse,
     requires_graph_id=True,
+    # The reviewed-report refusal is a kind of StandardizeError, so it is
+    # named first.
     error_map={
+      ReviewedReportError: (409, str),
       StandardizeError: (422, str),
       ReportImportRefusedError: (422, _refusal),
     },

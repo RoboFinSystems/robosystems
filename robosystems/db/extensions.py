@@ -234,6 +234,23 @@ def extensions_session(
     session.close()
 
 
+_OPERATOR_RUN_KEY = "operator_run_id"
+
+
+def bind_operator_run(session: Session, operation_id: str | None) -> None:
+  """Say which operator run this session's command is called by. Set only
+  where the platform itself knows it (the tool pipeline an in-app operator
+  drives), never from a request body, so a command can trust it."""
+  if operation_id:
+    session.info[_OPERATOR_RUN_KEY] = operation_id
+
+
+def operator_run_id(session: Session) -> str | None:
+  """The operation id of the operator run calling this command, or None for
+  a call a person or an outside client makes."""
+  return session.info.get(_OPERATOR_RUN_KEY)
+
+
 STATEMENT_TIMEOUT_SQLSTATE = "57014"
 
 

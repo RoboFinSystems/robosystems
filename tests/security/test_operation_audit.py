@@ -157,6 +157,31 @@ class TestObjectIds:
     result = {f"item{i}_id": f"id_{i}" for i in range(50)}
     assert len(object_ids({}, result)) == 20
 
+  def test_what_a_call_says_it_replaced_is_kept(self):
+    replaced = [{"mapping_id": "map_1", "version": 1, "status": "reviewed"}]
+    assert object_ids(
+      {"entity_id": "ent_1"}, {"mapping_id": "map_2", "replaced": replaced}
+    ) == ["map_2", "ent_1", "map_1"]
+    assert object_ids(
+      {}, {"report_id": "rpt_2", "replaced_report_ids": ["rpt_1", "rpt_0"]}
+    ) == ["rpt_2", "rpt_1", "rpt_0"]
+
+  def test_what_was_replaced_is_read_before_any_other_list(self):
+    result = {
+      "report_id": "rpt_new",
+      "mapping_id": "struct_1",
+      "metrics_skipped": [{"rule_id": f"rule_{i}"} for i in range(40)],
+      "replaced_report_ids": ["rpt_old"],
+      "replaced": [{"report_id": "rpt_old", "mapping_id": "struct_0"}],
+    }
+    ids = object_ids({"report_id": "rpt_src"}, result)
+    assert len(ids) == 20
+    assert ids[:5] == ["rpt_new", "struct_1", "rpt_src", "rpt_old", "struct_0"]
+
+  def test_a_list_that_is_not_of_ids_is_not_read_as_one(self):
+    result = {"id": "x_1", "problems": ["no element 'co:Sales'"], "tax_ids": ["t_1"]}
+    assert object_ids({}, result) == ["x_1"]
+
 
 class TestWriteRecord:
   def test_a_row_lands_in_the_platform_db(self, test_db):

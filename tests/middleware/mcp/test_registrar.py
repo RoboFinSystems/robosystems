@@ -32,6 +32,7 @@ from robosystems.middleware.mcp.tools.registrar import (
   derive_input_schema,
   translate_error,
 )
+from robosystems.security.operation_audit import AuditCaller
 
 # ── Schema derivation ─────────────────────────────────────────────────────
 
@@ -599,6 +600,48 @@ class TestRegistrarToolExecute:
       await tool.execute({"id": "x", "value": 3})
 
     assert seen == {"surface": "mcp"}
+
+  @pytest.mark.asyncio
+  @pytest.mark.parametrize(
+    ("caller", "run"),
+    [
+      (AuditCaller(operator_type="standardize", operation_id="op_7"), "op_7"),
+      (AuditCaller(operation_id="op_7"), None),
+      (None, None),
+    ],
+    ids=["an operator's run", "no operator named", "an outside client"],
+  )
+  async def test_only_an_operator_run_is_named_to_the_command(
+    self, caller, run
+  ) -> None:
+    """The command learns which operator run calls it from the tool pipeline
+    itself, and nothing in the arguments can say so."""
+    from robosystems.db.extensions import operator_run_id
+
+    seen: dict[str, Any] = {}
+
+    class _TenantSession(_Session):
+      def __init__(self) -> None:
+        self.info: dict[str, Any] = {}
+
+    def _command(session, body: _Request, created_by: str):
+      seen["run"] = operator_run_id(session)
+      return _Response(id=body.id, echoed=body.value)
+
+    registrar = _registrar_stub()
+    registrar.session_factory = lambda gid: _TenantSession()
+    client = _client(user_id="usr_42")
+    client.audit_caller = caller
+    tool = _RegistrarMCPTool(
+      client=client, spec=_spec(command=_command), registrar=registrar
+    )
+    with patch(
+      "robosystems.middleware.mcp.tools.registrar.require_graph_extension_mcp",
+      return_value=MagicMock(),
+    ):
+      await tool.execute({"id": "x", "value": 3, "operator_run_id": "op_forged"})
+
+    assert seen == {"run": run}
 
   @pytest.mark.asyncio
   async def test_gate_rejection_short_circuits_before_validation(self) -> None:

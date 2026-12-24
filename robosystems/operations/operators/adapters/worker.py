@@ -44,7 +44,9 @@ def _write_made(write: dict[str, Any]) -> dict[str, Any]:
   made = next(
     (str(v) for k, v in write.items() if (k == "id" or k.endswith("_id")) and v), None
   )
-  return {"operation": write.get("tool"), "id": made, "name": write.get("name")}
+  record = {"operation": write.get("tool"), "id": made, "name": write.get("name")}
+  # What the write took the place of stays with it.
+  return record | {k: v for k, v in write.items() if k.startswith("replaced") and v}
 
 
 async def run_operator_worker(
@@ -116,6 +118,7 @@ async def run_operator_worker(
     mode=mode,
     history=list(params.get("history") or []),
     extra={**params, **context},
+    operation_id=task_id,
     ai=tracked_ai,
     tools=tools,
     progress=OperationManagerProgress(task_id, manager),

@@ -5,7 +5,9 @@ value on its page and draws its box, checks that every printed total foots and
 that the scale agrees with what the pages say, and sends back what is wrong
 for the model to correct. Only a reading with nothing left to correct is
 loaded, through `ingest-report`. What a line means is not decided here: that
-is the standardization operator's, which a run can queue to follow.
+is the standardization operator's, which a run can queue to follow. A reading
+is never loaded over a report the company already has for the period unless
+the request says to, and a run that replaces one names it.
 """
 
 from __future__ import annotations
@@ -50,6 +52,9 @@ logger = logging.getLogger(__name__)
 OPERATOR_TYPE = "report-reader"
 PAGES_TOOL = "statement_pages"
 READING_TOOL = "reading"
+# How `ingest-report` answers when told not to replace a report already held
+# and the company has one for the period.
+REPORT_KEPT = "report_already_held"
 DEFAULT_REPAIRS = 2
 MAX_REPAIRS = 4
 # The three statements seldom run past six pages; more than this is a sign the
@@ -116,6 +121,7 @@ class _Request:
   model: str | None
   max_credits: float | None
   store: bool
+  replace_existing: bool
   standardize: dict[str, Any] | None
 
 
@@ -151,6 +157,12 @@ def _request(extra: dict[str, Any]) -> _Request:
       "`standardize` is the standardization operator's context without "
       "`report_id`: at least `target_taxonomy_id`."
     )
+  replace_existing = extra.get("replace_existing", False)
+  if not isinstance(replace_existing, bool):
+    raise ReportReaderError("`replace_existing` is true or false.")
+  # Said now, not after the reading is paid for and the follow-on run starts.
+  if then and not isinstance(then.get("replace_reviewed", False), bool):
+    raise ReportReaderError("`standardize.replace_reviewed` is true or false.")
   ceiling = extra.get("max_credits")
   return _Request(
     document_id=document_id,
@@ -162,6 +174,7 @@ def _request(extra: dict[str, Any]) -> _Request:
     model=extra.get("model") if isinstance(extra.get("model"), str) else None,
     max_credits=float(ceiling) if isinstance(ceiling, (int, float)) else None,
     store=extra.get("store", True) is not False,
+    replace_existing=replace_existing,
     standardize=dict(then) if then else None,
   )
 
@@ -218,6 +231,23 @@ def _unwrap(answer: Any) -> dict[str, Any]:
   return result if isinstance(result, dict) else answer
 
 
+def _ids(answer: dict[str, Any], key: str) -> list[str]:
+  return [str(i) for i in answer.get(key) or []]
+
+
+def _loaded_by(graph_id: str, operation_id: str) -> dict[str, Any] | None:
+  """The report an earlier attempt of this same operation loaded, if one did.
+  The load records the operation that made it, so this is never another
+  run's report."""
+  from robosystems.db.extensions import extensions_session
+  from robosystems.operations.roboinvestor.commands.reports import (
+    report_loaded_by_run,
+  )
+
+  with extensions_session(graph_id) as session:
+    return report_loaded_by_run(session, operation_id)
+
+
 def _tool(name: str, description: str, schema: dict[str, Any]) -> dict[str, Any]:
   return {"name": name, "description": description, "inputSchema": schema}
 
@@ -254,7 +284,9 @@ class ReportReaderOperator(Operator):
     name="Report Reader Operator",
     description=(
       "Reads the primary statements of a PDF stored in the graph into a "
-      "received report: every value boxed on its page, every total checked"
+      "received report: every value boxed on its page, every total checked. "
+      "A report the company already has for the period is kept unless "
+      "`replace_existing` is set, and the result names whatever was replaced"
     ),
     capabilities=[OperatorCapability.FINANCIAL_ANALYSIS],
     version="0.1.0",
@@ -277,9 +309,19 @@ class ReportReaderOperator(Operator):
     off, a load the platform refuses) raises, so its operation is recorded as
     failed with the reason. A run that was made ends as completed, and
     ``outcome`` says how: ``loaded``, ``not_loaded`` (read, never clean),
-    ``read`` (``store`` was off) or ``stopped`` (cancelled, or the ceiling)."""
+    ``would_replace`` (read clean, and kept out of the graph because the
+    company already has a report for the period), ``read`` (``store`` was
+    off) or ``stopped`` (cancelled, or the ceiling).
+
+    A run requeued after its worker died is the same operation. Where its
+    earlier attempt had loaded the report, it answers ``loaded`` with that
+    report and what loading it replaced, and reads nothing again."""
     try:
       request = _request(ctx.extra)
+      if request.store and ctx.operation_id:
+        earlier = await asyncio.to_thread(_loaded_by, ctx.graph_id, ctx.operation_id)
+        if earlier is not None:
+          return await self._already_loaded(ctx, request, earlier)
       with tempfile.TemporaryDirectory() as folder:
         return await self._run(ctx, request, Path(folder) / "document.pdf")
     except ReportReaderError as exc:
@@ -397,40 +439,167 @@ class ReportReaderOperator(Operator):
       )
       entity_id = str(created["id"])
       ctx.writes.append({"tool": "create-issuer", "entity_id": entity_id})
-    received = _unwrap(
-      await ctx.tools.call_tool(
-        "ingest-report",
-        {
-          "entity_id": entity_id,
-          "holon": built.holon,
-          "require_source": True,
-          # A total the document itself rounds away from its lines is kept on
-          # the report as a difference; the report still loads, unchanged.
-          "record_footing_differences": True,
-        },
-        return_raw=True,
-      )
-    )
-    ctx.writes.append({"tool": "ingest-report", "report_id": received.get("report_id")})
-    metadata |= {
+    load = {
       "entity_id": entity_id,
-      "report_id": received.get("report_id"),
-      "outcome": "loaded",
+      "holon": built.holon,
+      "require_source": True,
+      # A total the document itself rounds away from its lines is kept on
+      # the report as a difference; the report still loads, unchanged.
+      "record_footing_differences": True,
     }
-    content = (
+    # Which report a load would replace is decided by what the document says
+    # (the company, the period, the kind), so the load is told to keep one
+    # already held unless the request asked for it to be replaced.
+    answer = await ctx.tools.call_tool(
+      "ingest-report",
+      {**load, "replace_existing": request.replace_existing},
+      return_raw=True,
+    )
+    metadata["entity_id"] = entity_id
+    read = (
       f"{reading.company}: {values} values read from pages {pages}, "
       f"{built.boxed} boxed on their page, {built.calculations_checked} totals "
-      f"checked. Loaded as report {received.get('report_id')}."
+      "checked."
+    )
+    if isinstance(answer, dict) and answer.get("error") == REPORT_KEPT:
+      return await self._kept(ctx, request, reading, load, metadata, read, answer)
+    received = _unwrap(answer)
+    if not received.get("report_id"):
+      raise ReportReaderError("The load answered without a report.")
+    return await self._loaded(
+      ctx,
+      request,
+      metadata,
+      read,
+      str(received["report_id"]),
+      _ids(received, "replaced_report_ids"),
+      _ids(received, "stale_standardized_report_ids"),
     )
 
-    if request.standardize and received.get("report_id"):
-      queued = await self._queue_standardize(ctx, request, str(received["report_id"]))
+  async def _already_loaded(
+    self, ctx: OperatorContext, request: _Request, earlier: dict[str, Any]
+  ) -> OperatorResult:
+    """The result of a run whose earlier attempt loaded the report and then
+    stopped: that report, what loading it replaced, and the follow-on run
+    the request asked for."""
+    metadata: dict[str, Any] = {
+      "document_id": request.document_id,
+      "entity_id": earlier.get("entity_id"),
+      "resumed": True,
+    }
+    lead = (
+      "An earlier attempt of this run read the document and loaded it before "
+      "it was interrupted. This attempt read nothing again."
+    )
+    return await self._loaded(
+      ctx,
+      request,
+      metadata,
+      lead,
+      str(earlier["report_id"]),
+      _ids(earlier, "replaced_report_ids"),
+      _ids(earlier, "stale_standardized_report_ids"),
+    )
+
+  async def _loaded(
+    self,
+    ctx: OperatorContext,
+    request: _Request,
+    metadata: dict[str, Any],
+    lead: str,
+    report: str,
+    replaced: list[str],
+    stale: list[str],
+  ) -> OperatorResult:
+    """The result of a run whose report is in the graph: what the load
+    replaced, and the standardization the request asked to follow."""
+    # What the load replaced is on the landed write from this moment, so a
+    # run that is stopped after it still names it.
+    ctx.writes.append(
+      {"tool": "ingest-report", "report_id": report, "replaced_report_ids": replaced}
+    )
+    metadata |= {
+      "report_id": report,
+      "replaced_report_ids": replaced,
+      "stale_standardized_report_ids": stale,
+      "outcome": "loaded",
+    }
+    content = f"{lead} Loaded as report {report}."
+    if replaced:
+      content += (
+        f" It replaced the report the company had for the period, "
+        f"{', '.join(replaced)}, as the request asked."
+      )
+    if stale:
+      content += (
+        f" Standardized from the replaced report and still on its values: "
+        f"{', '.join(stale)}."
+      )
+    if request.standardize:
+      queued = await self._queue_standardize(ctx, request, report)
       metadata["standardize_operation_id"] = queued
       content += (
         f" Standardization queued as operation {queued}."
         if queued
         else " Standardization could not be queued."
       )
+    return OperatorResult(
+      content=content,
+      metadata=metadata,
+      tools_called=[w["tool"] for w in ctx.writes],
+    )
+
+  async def _kept(
+    self,
+    ctx: OperatorContext,
+    request: _Request,
+    reading: Reading,
+    load: dict[str, Any],
+    metadata: dict[str, Any],
+    read: str,
+    refusal: dict[str, Any],
+  ) -> OperatorResult:
+    """The result of a clean reading that was not loaded, because the company
+    already has a report for the period and the request did not ask for it
+    to be replaced. The report it would replace, and the standardized
+    reports made from that one, are named from a dry run of the same load."""
+    would_replace: list[str] = []
+    would_stale: list[str] = []
+    try:
+      dry = _unwrap(
+        await ctx.tools.call_tool(
+          "ingest-report", {**load, "dry_run": True}, return_raw=True
+        )
+      )
+      would_replace = _ids(dry, "replaced_report_ids")
+      would_stale = _ids(dry, "stale_standardized_report_ids")
+    except Exception as exc:
+      logger.warning("Report kept on %s could not be named: %s", ctx.graph_id, exc)
+    metadata |= {
+      "would_replace_report_ids": would_replace,
+      "would_stale_standardized_report_ids": would_stale,
+      # The load's own answer, which names the report even if the dry run
+      # could not.
+      "refusal_message": str(refusal.get("message") or ""),
+      "reading": reading.model_dump(mode="json"),
+      "outcome": "would_replace",
+    }
+    held = f"report {', '.join(would_replace)}" if would_replace else "a report"
+    content = (
+      f"{read} Nothing was loaded: {reading.company} already has {held} for "
+      "the period this document states, and an unattended run does not "
+      "replace a report already held. Which report that is was known only "
+      "once the document had been read, so the reading's model calls were "
+      "made and are billed."
+    )
+    if would_stale:
+      content += (
+        f" Replacing it would leave {', '.join(would_stale)}, standardized "
+        "from it, on its values."
+      )
+    content += " Set `replace_existing` to true in `context` to load in its place."
+    if request.standardize:
+      content += " Standardization was not queued."
     return OperatorResult(
       content=content,
       metadata=metadata,

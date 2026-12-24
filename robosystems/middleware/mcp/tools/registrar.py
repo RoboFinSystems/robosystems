@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import DBAPIError, IntegrityError, ProgrammingError
 
-from robosystems.db.extensions import is_statement_timeout
+from robosystems.db.extensions import bind_operator_run, is_statement_timeout
 from robosystems.logger import logger
 from robosystems.middleware.extensions import (
   ErrorMap,
@@ -32,6 +32,7 @@ from robosystems.middleware.operations import (
   run_off_loop,
 )
 from robosystems.operations.extensions.staleness import mark_graph_stale
+from robosystems.security.operation_audit import AuditCaller
 
 from ._gate import MCPExtensionGateError, require_graph_extension_mcp
 from .base_tool import BaseTool
@@ -414,6 +415,11 @@ class _RegistrarMCPTool(BaseTool):
     try:
       with session_factory(graph_id) as session:
         session_bound = True
+        # An in-app operator's run is named to the command, so what the run
+        # stores can be told from what anyone else stored.
+        caller = getattr(self.client, "audit_caller", None)
+        if isinstance(caller, AuditCaller) and caller.operator_type:
+          bind_operator_run(session, caller.operation_id)
         kwargs = {}
         if self.spec.requires_created_by:
           kwargs["created_by"] = created_by

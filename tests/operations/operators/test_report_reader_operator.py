@@ -121,6 +121,16 @@ class TestRequest:
     request = _request({"document_id": "d", "pages": [9, 4, 4]})
     assert request.pages == (4, 9) and request.repairs == 2 and request.store
 
+  def test_a_report_held_is_replaced_only_when_the_request_says_true(self):
+    assert _request({"document_id": "d"}).replace_existing is False
+    assert _request({"document_id": "d", "replace_existing": True}).replace_existing
+    for other in ("true", 1, None):
+      with pytest.raises(ReportReaderError, match="replace_existing"):
+        _request({"document_id": "d", "replace_existing": other})
+      follow_on = {"target_taxonomy_id": "t", "replace_reviewed": other}
+      with pytest.raises(ReportReaderError, match="replace_reviewed"):
+        _request({"document_id": "d", "standardize": follow_on})
+
 
 class TestADocumentInAMessage:
   def test_a_pdf_goes_to_the_messages_api_as_base64(self):
@@ -445,3 +455,189 @@ class TestRun:
       )
     )
     assert "standardize_operation_id" not in result.metadata
+
+
+class HoldingTools(FakeTools):
+  """A graph where the company already has a report for the period."""
+
+  async def call_tool(self, name: str, arguments: dict[str, Any], return_raw=False):
+    if name != "ingest-report":
+      return await super().call_tool(name, arguments, return_raw)
+    self.calls.append((name, arguments))
+    held = {
+      "replaced_report_ids": ["rpt_held"],
+      "stale_standardized_report_ids": ["rpt_standardized"],
+    }
+    if arguments.get("dry_run"):
+      return {"result": {"report_id": None, **held}}
+    if arguments.get("replace_existing") is False:
+      return {"error": module.REPORT_KEPT, "message": "It was kept."}
+    return {"result": {"report_id": "rpt_1", **held}}
+
+
+class TestWhatARunMayReplace:
+  async def test_a_reading_is_not_loaded_over_a_report_already_held(self, stage):
+    builds, _ = stage
+    builds.append(built())
+    ai, tools = FakeAI([call(READING_TOOL, READING)]), HoldingTools()
+    result = await ReportReaderOperator().run(
+      context(ai, tools, pages=[4], entity_id="ent_7")
+    )
+    assert [
+      (n, a.get("replace_existing"), a.get("dry_run")) for n, a in tools.calls
+    ] == [("ingest-report", False, None), ("ingest-report", None, True)]
+    assert result.metadata["outcome"] == "would_replace"
+    assert result.metadata["would_replace_report_ids"] == ["rpt_held"]
+    assert result.metadata["would_stale_standardized_report_ids"] == [
+      "rpt_standardized"
+    ]
+    assert "report_id" not in result.metadata
+    assert "rpt_held" in result.content and "billed" in result.content
+    assert result.tools_called == []
+
+  async def test_asked_to_it_loads_in_its_place_and_names_what_it_replaced(self, stage):
+    builds, _ = stage
+    builds.append(built())
+    ai, tools = FakeAI([call(READING_TOOL, READING)]), HoldingTools()
+    result = await ReportReaderOperator().run(
+      context(ai, tools, pages=[4], entity_id="ent_7", replace_existing=True)
+    )
+    assert [a["replace_existing"] for _, a in tools.calls] == [True]
+    assert result.metadata["outcome"] == "loaded"
+    assert result.metadata["replaced_report_ids"] == ["rpt_held"]
+    assert result.metadata["stale_standardized_report_ids"] == ["rpt_standardized"]
+    assert "rpt_held" in result.content and "rpt_standardized" in result.content
+
+  async def test_a_first_report_says_it_replaced_nothing(self, stage):
+    builds, _ = stage
+    builds.append(built())
+    ai, tools = FakeAI([call(READING_TOOL, READING)]), FakeTools()
+    result = await ReportReaderOperator().run(context(ai, tools, pages=[4]))
+    assert tools.calls[-1][1]["replace_existing"] is False
+    assert result.metadata["replaced_report_ids"] == []
+    assert result.metadata["stale_standardized_report_ids"] == []
+    assert "replaced" not in result.content
+
+  @pytest.mark.parametrize("replace_existing", [False, True])
+  @pytest.mark.parametrize(
+    "given", [{}, {"replace_reviewed": True}], ids=["not given", "given"]
+  )
+  async def test_the_follow_on_run_carries_only_the_leave_its_own_context_gave(
+    self, stage, monkeypatch, replace_existing, given
+  ):
+    builds, _ = stage
+    builds.append(built())
+    queued: list[dict[str, Any]] = []
+
+    async def enqueue(task_type, graph_id, user_id, params=None):
+      queued.append(params)
+      return {"operation_id": "op_2"}
+
+    import robosystems.worker.client as worker
+
+    monkeypatch.setattr(worker, "enqueue_task", enqueue)
+    await ReportReaderOperator().run(
+      context(
+        FakeAI([call(READING_TOOL, READING)]),
+        FakeTools(),
+        pages=[4],
+        replace_existing=replace_existing,
+        standardize={"target_taxonomy_id": "tax_1", **given},
+      )
+    )
+    assert queued[0]["context"] == {
+      "target_taxonomy_id": "tax_1",
+      "report_id": "rpt_1",
+      **given,
+    }
+
+  async def test_nothing_is_queued_behind_a_reading_that_was_not_loaded(
+    self, stage, monkeypatch
+  ):
+    builds, _ = stage
+    builds.append(built())
+    queued: list[Any] = []
+
+    async def enqueue(*a, **k):
+      queued.append(a)
+      return {"operation_id": "op_2"}
+
+    import robosystems.worker.client as worker
+
+    monkeypatch.setattr(worker, "enqueue_task", enqueue)
+    result = await ReportReaderOperator().run(
+      context(
+        FakeAI([call(READING_TOOL, READING)]),
+        HoldingTools(),
+        pages=[4],
+        entity_id="ent_7",
+        standardize={"target_taxonomy_id": "tax_1"},
+      )
+    )
+    assert result.metadata["outcome"] == "would_replace"
+    assert queued == [] and "standardize_operation_id" not in result.metadata
+
+  async def test_a_later_attempt_answers_with_the_report_its_run_loaded(
+    self, stage, monkeypatch
+  ):
+    queued: list[dict[str, Any]] = []
+    asked: list[tuple[str, str]] = []
+
+    async def enqueue(task_type, graph_id, user_id, params=None):
+      queued.append(params)
+      return {"operation_id": "op_2"}
+
+    def loaded_by(graph_id: str, operation_id: str):
+      asked.append((graph_id, operation_id))
+      return {
+        "report_id": "rpt_first_attempt",
+        "entity_id": "ent_7",
+        "replaced_report_ids": ["rpt_held"],
+        "stale_standardized_report_ids": ["rpt_standardized"],
+      }
+
+    import robosystems.worker.client as worker
+
+    monkeypatch.setattr(worker, "enqueue_task", enqueue)
+    monkeypatch.setattr(module, "_loaded_by", loaded_by)
+    ai, tools = FakeAI([]), FakeTools()
+    retried = context(ai, tools, standardize={"target_taxonomy_id": "tax_1"})
+    retried.operation_id = "op_1"
+    result = await ReportReaderOperator().run(retried)
+    assert asked == [("kg1", "op_1")] and ai.calls == [] and tools.calls == []
+    assert result.metadata["outcome"] == "loaded" and result.metadata["resumed"]
+    assert result.metadata["report_id"] == "rpt_first_attempt"
+    assert result.metadata["replaced_report_ids"] == ["rpt_held"]
+    assert [q["context"]["report_id"] for q in queued] == ["rpt_first_attempt"]
+    assert retried.writes == [
+      {
+        "tool": "ingest-report",
+        "report_id": "rpt_first_attempt",
+        "replaced_report_ids": ["rpt_held"],
+      }
+    ]
+
+  async def test_a_run_with_no_earlier_load_reads_as_usual(self, stage, monkeypatch):
+    builds, _ = stage
+    builds.append(built())
+    monkeypatch.setattr(module, "_loaded_by", lambda graph_id, operation_id: None)
+    ai, tools = FakeAI([call(READING_TOOL, READING)]), FakeTools()
+    first = context(ai, tools, pages=[4])
+    first.operation_id = "op_1"
+    result = await ReportReaderOperator().run(first)
+    assert len(ai.calls) == 1 and "resumed" not in result.metadata
+    assert result.metadata["outcome"] == "loaded"
+
+  def test_the_refusal_the_run_listens_for_is_the_one_the_tool_gives(self):
+    from robosystems.middleware.mcp.tools.registrar import translate_error
+    from robosystems.operations.roboinvestor.commands.reports import (
+      ReportAlreadyHeldError,
+    )
+    from robosystems.routers.extensions.roboinvestor import operations
+
+    spec = next(
+      s for s in operations._registrar.registered_specs if s.name == "ingest-report"
+    )
+    refusal = ReportAlreadyHeldError("It holds rpt_held.", ["rpt_held"])
+    answer = translate_error(refusal, spec.error_map)
+    assert answer["error"] == module.REPORT_KEPT and "rpt_held" in answer["message"]
