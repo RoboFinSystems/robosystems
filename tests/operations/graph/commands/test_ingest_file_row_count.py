@@ -1,7 +1,7 @@
 """Tests for the ingest-file row count and row cap.
 
 Counting must never decode the whole object: only the parquet footer is read.
-The count runs in a worker thread (``run_off_loop``) so a 100 MB read cannot stall the API loop,
+The count runs in a worker thread so a 100 MB read cannot stall the API loop,
 and a file over the per-file row cap is refused before it is stored.
 """
 
@@ -121,15 +121,14 @@ def test_parquet_hostile_footer_length_is_refused_before_decoding():
     _parquet_row_count(s3, "bucket", "k.parquet", len(data), BYTE_LIMIT)
 
 
-# ── Estimate fallback and the size gate ─────────────────────────────────
+# ── A count that cannot be made, and the size gate ──────────────────────
 
 
-def test_measure_falls_back_to_estimate_when_count_fails():
+def test_a_count_storage_fails_is_asked_for_again_never_estimated():
   s3 = MagicMock()
   s3.get_object.side_effect = RuntimeError("boom")
-  count, exact = _measure_row_count(s3, "b", "k.parquet", 2_000)
-  assert exact is False
-  assert count == 2_000 // module.FALLBACK_BYTES_PER_ROW_PARQUET
+  with pytest.raises(module._ReadBusy):
+    _measure_row_count(s3, "b", "k.parquet", 2_000)
 
 
 def test_measure_lets_payload_overflow_escape_the_estimate_fallback():
@@ -224,14 +223,18 @@ async def test_blocking_s3_work_runs_through_run_off_loop():
     patch.object(
       module, "run_off_loop", new=AsyncMock(side_effect=passthrough)
     ) as off_loop,
+    patch.object(
+      module, "run_table_footer_read", new=AsyncMock(side_effect=passthrough)
+    ) as footer_read,
   ):
     await _run()
 
-  # HEAD and the read/count each go through the worker-thread seam; nothing
-  # touches S3 directly on the loop.
-  assert off_loop.await_count == 2
+  # HEAD goes through the worker-thread seam and the count through the footer
+  # reads' own; nothing touches S3 directly on the loop.
+  assert off_loop.await_count == 1
   assert off_loop.await_args_list[0].args[0] is module._object_size
-  assert off_loop.await_args_list[1].args[0] is module._measure_row_count
+  assert footer_read.await_count == 1
+  assert footer_read.await_args_list[0].args[0] is module._measure_row_count
   s3.s3_client.head_object.assert_called_once()
   s3.s3_client.get_object.assert_called_once()
 

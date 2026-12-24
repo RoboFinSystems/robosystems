@@ -1,13 +1,16 @@
-"""Every parse of caller-supplied YAML refuses aliases."""
+"""Every parse of caller-supplied YAML refuses aliases and text past its
+size limit."""
 
 import re
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
 
 from robosystems.operations.search.markdown_parser import parse_frontmatter
 from robosystems.schemas.runtime.custom import CustomSchemaParser, SchemaFormat
+from robosystems.utils import yaml_input
 from robosystems.utils.yaml_input import load_untrusted_yaml
 
 _ALIASED = "anchor: &a [x, x]\ncopy: *a\nname: s\nnodes: []\n"
@@ -55,6 +58,59 @@ def _validate_route_refuses_aliases(request):
 )
 def test_user_yaml_entry_points_refuse_aliases(entry_point, request):
   entry_point(request)
+
+
+def _long_yaml() -> str:
+  from robosystems.utils.yaml_input import MAX_YAML_CHARACTERS
+
+  return "name: s\nnodes: []\nnotes:\n" + "- a\n" * (MAX_YAML_CHARACTERS // 4)
+
+
+def _frontmatter_ignores_long_yaml(_request):
+  metadata, body = parse_frontmatter(f"---\n{_long_yaml()}---\n# Body\n")
+  assert metadata == {} and body.endswith("# Body\n")
+
+
+def _schema_parser_refuses_long_yaml(_request):
+  with pytest.raises(yaml.YAMLError, match="the most is 250,000"):
+    CustomSchemaParser().parse(_long_yaml(), SchemaFormat.YAML)
+
+
+def _validate_route_refuses_long_yaml(request):
+  client = request.getfixturevalue("client_with_mocked_auth")
+  response = client.post(
+    "/v1/graphs/schema/validate",
+    json={"schema_definition": _long_yaml(), "format": "yaml"},
+  )
+  assert response.status_code == 200
+  body = response.json()
+  assert body["valid"] is False
+  assert any("the most is 250,000" in error for error in body["errors"])
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+  "entry_point",
+  [
+    _frontmatter_ignores_long_yaml,
+    _schema_parser_refuses_long_yaml,
+    _validate_route_refuses_long_yaml,
+  ],
+  ids=["document-frontmatter", "custom-schema-parser", "schema-validate-route"],
+)
+def test_user_yaml_entry_points_refuse_text_past_the_size_limit(entry_point, request):
+  with patch.object(
+    yaml_input.yaml, "load", side_effect=AssertionError("the text was parsed")
+  ):
+    entry_point(request)
+
+
+@pytest.mark.unit
+def test_yaml_as_long_as_the_platforms_whole_schema_still_parses():
+  text = "nodes:\n" + "".join(f"- name: n{i}\n  type: STRING\n" for i in range(2_500))
+
+  assert 60_000 < len(text) < yaml_input.MAX_YAML_CHARACTERS
+  assert len(load_untrusted_yaml(text)["nodes"]) == 2_500
 
 
 @pytest.mark.unit

@@ -75,7 +75,7 @@ async def _ingest(
     ),
     patch(
       "robosystems.operations.graph.commands.ingest_file._measure_row_count",
-      return_value=(10, True),
+      return_value=10,
     ),
     patch.object(
       IngestionLimitChecker,

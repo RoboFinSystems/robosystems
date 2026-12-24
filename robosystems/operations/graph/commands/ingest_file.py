@@ -16,8 +16,10 @@ from sqlalchemy.orm import Session
 
 from robosystems.config import env
 from robosystems.config.constants import (
-  FALLBACK_BYTES_PER_ROW_PARQUET,
+  MAX_COLUMNS_PER_FILE,
   MAX_FILE_SIZE_MB,
+  MAX_FOOTER_ENTRIES,
+  MAX_FOOTER_MB,
   MAX_ROWS_PER_FILE,
   SMALL_FILE_STAGING_THRESHOLD_MB,
   SUPPORTED_UPLOAD_FORMATS,
@@ -28,6 +30,13 @@ from robosystems.middleware.operations import run_off_loop
 from robosystems.models.api.graphs.tables import FileUploadStatus
 from robosystems.models.core import Graph, GraphFile, GraphTable, User
 from robosystems.operations.aws.s3 import S3Client
+from robosystems.operations.document_service import (
+  DocumentFileError,
+  DocumentReadBusyError,
+  DocumentReadLimitError,
+  read_table_footer,
+  run_table_footer_read,
+)
 from robosystems.operations.graph.commands.materialize import acquire_materialize_lock
 
 __all__ = ["ingest_file_cmd"]
@@ -36,14 +45,30 @@ __all__ = ["ingest_file_cmd"]
 # read the last 64 KiB first and go back only for a bigger footer.
 _PARQUET_TRAILER_BYTES = 8
 _PARQUET_TAIL_READ_BYTES = 64 * 1024
-# No legitimate file under the 100 MB cap has a footer near this; refuse
-# rather than decode it into memory.
-_PARQUET_MAX_FOOTER_BYTES = 16 * 1024 * 1024
+# A footer is about 150 bytes for each column of each row group; a file under
+# the size cap and within the column limit carries far less than this.
+_PARQUET_MAX_FOOTER_BYTES = MAX_FOOTER_MB * 1024 * 1024
 _STREAM_BUFFER_BYTES = 1024 * 1024
 
 
 class _PayloadTooLarge(Exception):
   """The object yielded more bytes than the size gate admitted."""
+
+
+class _OutsideLimits(Exception):
+  """The file's footer declares more than a table file may carry, or could
+  not be read within the bounds a read is held to. The message is for the
+  caller."""
+
+
+class _NotParquet(ValueError):
+  """The object cannot be read as a Parquet file, the one format staging
+  reads."""
+
+
+class _ReadBusy(Exception):
+  """The file could not be read just now, for no fault of its own; the
+  caller may retry."""
 
 
 # Column names become staging SQL identifiers. The graph API enforces the same
@@ -108,10 +133,14 @@ def _parquet_row_count(
 
   Reading the whole object and decoding it (``pq.read_table``) is what made a
   100 MB snappy file a multi-GB allocation; the footer carries ``num_rows``
-  and is all a count needs. pyarrow parses metadata relative to the end of the
-  buffer, so a buffer holding only footer + trailer reads like the full file.
+  and is all a count needs. Only the footer's bytes are fetched here. They
+  are parsed by the stored-file reader in its own process, within its bounds
+  and the footer limits. Sync: its callers run it through
+  `run_table_footer_read`.
+
+  Raises `_NotParquet` for an object with no readable footer and
+  `_OutsideLimits` for a footer past a limit, before or instead of parsing it.
   """
-  import pyarrow.parquet as pq
   from botocore.exceptions import FlexibleChecksumError
 
   try:
@@ -126,44 +155,53 @@ def _parquet_row_count(
     ).read()
     file_size = len(tail)
   if len(tail) < _PARQUET_TRAILER_BYTES or tail[-4:] != b"PAR1":
-    raise ValueError("missing parquet trailer")
+    raise _NotParquet("it does not end as a Parquet file does")
   footer_len = int.from_bytes(tail[-8:-4], "little")
   footer_span = footer_len + _PARQUET_TRAILER_BYTES
   if footer_span > file_size:
-    raise ValueError("parquet footer length exceeds the object")
+    raise _NotParquet("its footer is longer than the file")
   if footer_len > _PARQUET_MAX_FOOTER_BYTES:
-    raise ValueError(f"parquet footer of {footer_len:,} bytes refused")
+    raise _OutsideLimits(
+      f"The file's footer is {footer_len / 1024**2:.1f} MB; a table file's "
+      f"footer is at most {MAX_FOOTER_MB} MB. Write the file with fewer columns "
+      "or larger row groups."
+    )
   if footer_span > len(tail):
     tail = _read_range(s3, bucket, key, file_size - footer_span, file_size - 1)
-  metadata = pq.read_metadata(io.BytesIO(tail[-footer_span:]))
-  # Top-level Arrow names — what the staging probe sees. ``ParquetSchema.names``
-  # would give leaf paths (``embedding.list.element``) and reject a list column.
-  _validate_column_names(list(metadata.schema.to_arrow_schema().names))
-  return metadata.num_rows
+  try:
+    footer = read_table_footer(
+      tail[-footer_span:],
+      max_columns=MAX_COLUMNS_PER_FILE,
+      max_entries=MAX_FOOTER_ENTRIES,
+    )
+  except DocumentReadLimitError as exc:
+    raise _OutsideLimits(str(exc)) from exc
+  except DocumentReadBusyError as exc:
+    raise _ReadBusy(str(exc)) from exc
+  except DocumentFileError as exc:
+    raise _NotParquet("its footer cannot be read") from exc
+  _validate_column_names(footer.columns)
+  return footer.rows
 
 
-def _measure_row_count(
-  s3: Any,
-  bucket: str,
-  key: str,
-  file_size: int,
-) -> tuple[int, bool]:
-  """``(row_count, exact)`` for the object; sync, meant for a worker thread.
+def _measure_row_count(s3: Any, bucket: str, key: str, file_size: int) -> int:
+  """The object's row count, read from its footer; sync, run through
+  `run_table_footer_read`.
 
-  A file that cannot be counted (malformed, unreadable) falls back to the
-  bytes-per-row estimate and reports ``exact=False``. A body that outgrows the
-  size gate mid-read escapes as ``_PayloadTooLarge`` for the caller.
+  A file is counted or it is refused: `_NotParquet` for bytes that are not a
+  Parquet file, `_OutsideLimits` for a footer past a limit, `_InvalidColumnName`
+  for a column staging cannot take, `_PayloadTooLarge` for a body that outgrew
+  the size gate mid-read. `_ReadBusy` means the read could not be made, by the
+  reader or by storage, and says nothing of the file.
   """
   byte_limit = MAX_FILE_SIZE_MB * 1024 * 1024
   try:
-    return _parquet_row_count(s3, bucket, key, file_size, byte_limit), True
-  except _PayloadTooLarge, _InvalidColumnName:
+    return _parquet_row_count(s3, bucket, key, file_size, byte_limit)
+  except _PayloadTooLarge, _InvalidColumnName, _OutsideLimits, _NotParquet, _ReadBusy:
     raise
   except Exception as e:
-    logger.warning(
-      f"Could not calculate row count for {key}: {e}. Row count will be estimated."
-    )
-    return file_size // FALLBACK_BYTES_PER_ROW_PARQUET, False
+    logger.warning(f"Could not read {key} to count its rows: {e}")
+    raise _ReadBusy("The file could not be read from storage just now.") from e
 
 
 async def _launch_graph_write(
@@ -221,8 +259,9 @@ async def ingest_file_cmd(
     )
 
   # boto3 clients are safe to share across threads; the S3 calls below run in
-  # a worker thread via ``run_off_loop`` so a 100 MB read never stalls the
-  # single-worker API loop for every other tenant.
+  # worker threads (the size through ``run_off_loop``, the footer read in the
+  # footer reads' own pool), so a slow read never stalls the single-worker
+  # API loop for every other tenant.
   s3_client = S3Client()
   bucket = env.USER_DATA_BUCKET
 
@@ -297,7 +336,7 @@ async def ingest_file_cmd(
   )
   row_cap = min(MAX_ROWS_PER_FILE, int(tier_row_cap))
   try:
-    actual_row_count, exact_count = await run_off_loop(
+    actual_row_count = await run_table_footer_read(
       _measure_row_count,
       s3_client.s3_client,
       bucket,
@@ -308,6 +347,22 @@ async def ingest_file_cmd(
     raise HTTPException(
       status_code=status.HTTP_400_BAD_REQUEST,
       detail=f"File exceeds maximum of {MAX_FILE_SIZE_MB} MB",
+    )
+  except _NotParquet as e:
+    raise HTTPException(
+      status_code=status.HTTP_400_BAD_REQUEST,
+      detail=f"{graph_file.file_name} is not a Parquet file that can be read: {e}.",
+    )
+  except _OutsideLimits as e:
+    raise HTTPException(
+      status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+      detail=f"{graph_file.file_name} is outside the limits for a table file. {e}",
+    )
+  except _ReadBusy, DocumentReadBusyError:
+    raise HTTPException(
+      status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+      detail="The file could not be read just now; retry shortly",
+      headers={"Retry-After": "5"},
     )
   except _InvalidColumnName as e:
     raise HTTPException(
@@ -323,15 +378,11 @@ async def ingest_file_cmd(
     raise HTTPException(
       status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
       detail=(
-        f"File has {'' if exact_count else 'an estimated '}"
-        f"{actual_row_count:,} rows, exceeding the per-file limit of "
+        f"File has {actual_row_count:,} rows, exceeding the per-file limit of "
         f"{row_cap:,} rows for tier {graph_tier}"
       ),
     )
-  logger.info(
-    f"{'Calculated' if exact_count else 'Estimated'} row count for "
-    f"{graph_file.file_name}: {actual_row_count}"
-  )
+  logger.info(f"Row count for {graph_file.file_name}: {actual_row_count}")
 
   # Every write into the graph database holds the graph's materialize lock,
   # taken before any state changes so a refusal leaves the upload untouched.

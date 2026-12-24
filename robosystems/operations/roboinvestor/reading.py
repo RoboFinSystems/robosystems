@@ -6,23 +6,45 @@ what a line means: every line keeps the document's own wording under a name in
 the document's own namespace, and the mapping into a framework is a later,
 separate step.
 
-``build_report`` turns a reading into a report: it declares the lines, finds the
-box around every printed value on its page (xbrlkit's locator reads the PDF's
-text layer, so the reader never supplies coordinates), checks that every total
-foots, and writes the report as a holon, which ``ingest-report`` takes.
+``build_report`` turns a reading into a report: it declares the lines, takes
+the box around every printed value on its page from the locator it is given
+(the locator reads the PDF's text layer, so the reader never supplies
+coordinates), checks that every total foots, and writes the report as a
+holon, which ``ingest-report`` takes. The document itself is never opened
+here: whoever holds it supplies the locator.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
 BlockType = Literal["income_statement", "balance_sheet", "cash_flow_statement"]
 PeriodType = Literal["duration", "instant"]
+Box = tuple[float, float, float, float]
+Cell = tuple[int, int]
+# A table as printed: each row's label and its values in column order.
+Rows = Sequence[tuple[str | None, Sequence[float | None]]]
+
+
+class Placed(Protocol):
+  """Where one table's values sit on its page: a box for each cell (row and
+  column, from 1) that was found, and why not for each that was not."""
+
+  @property
+  def boxes(self) -> Mapping[Cell, Box]: ...
+
+  @property
+  def unplaced(self) -> Mapping[Cell, str]: ...
+
+
+# Finds every table of a reading at once: each table's page (from 1) and its
+# rows in, one answer a table out, in order.
+Locator = Callable[[Sequence[tuple[int, Rows]]], Sequence[Placed]]
 _HEADS = {
   "income_statement": "IncomeStatement",
   "balance_sheet": "BalanceSheet",
@@ -161,9 +183,7 @@ class Built:
   problems: list[str]
   not_boxed: list[str]
   rounded: int = 0
-  pages: dict[int, list[tuple[float, float, float, float]]] = field(
-    default_factory=dict
-  )
+  pages: dict[int, list[Box]] = field(default_factory=dict)
 
   @property
   def ok(self) -> bool:
@@ -244,13 +264,15 @@ def _tables(reading: Reading, statement: Statement, page: PageLines):
   return groups
 
 
-def build_report(reading: Reading, pdf: Path, source: str, report_id: str) -> Built:
-  """The reading as a report: lines declared, values boxed on their pages,
-  totals checked."""
+def build_report(
+  reading: Reading, locate: Locator, source: str, report_id: str
+) -> Built:
+  """The reading as a report: lines declared, values boxed on their pages by
+  ``locate``, totals checked."""
   from xbrlkit.author import ConceptRow, EntityRow, LineRow, SectionRow, SumRow
   from xbrlkit.check import check_report
   from xbrlkit.draft import Column, DraftHeader, ReportDraft, Row, Table
-  from xbrlkit.locate import locate, parse_fragment
+  from xbrlkit.locate import parse_fragment
   from xbrlkit.serialize import to_holon
 
   def q(name: str) -> str:
@@ -330,8 +352,7 @@ def build_report(reading: Reading, pdf: Path, source: str, report_id: str) -> Bu
       )
     )
 
-  pages: dict[int, list[tuple[float, float, float, float]]] = {}
-  not_boxed: list[str] = []
+  tables: list[tuple[int, Table, list[Line]]] = []
   for statement in reading.statements:
     for page in statement.pages:
       for (kind, period, ends), lines in _tables(reading, statement, page).items():
@@ -354,15 +375,25 @@ def build_report(reading: Reading, pdf: Path, source: str, report_id: str) -> Bu
             for line in lines
           ],
         )
-        found = locate(pdf, page.page, [(r.label, list(r.values)) for r in table.rows])
-        draft.add_table(table, found.boxes)
-        pages.setdefault(page.page, []).extend(found.boxes.values())
-        for (row, column), why in found.unplaced.items():
-          line = lines[row - 1]
-          not_boxed.append(
-            f"page {page.page}, {line.label!r}, column {column}, "
-            f"value {line.values[column - 1]}: {why}"
-          )
+        tables.append((page.page, table, lines))
+
+  placed = locate(
+    [
+      (number, [(line.label, line.values) for line in lines])
+      for number, _table, lines in tables
+    ]
+  )
+  pages: dict[int, list[Box]] = {}
+  not_boxed: list[str] = []
+  for (number, table, lines), found in zip(tables, placed, strict=True):
+    draft.add_table(table, dict(found.boxes))
+    pages.setdefault(number, []).extend(found.boxes.values())
+    for (row, column), why in found.unplaced.items():
+      line = lines[row - 1]
+      not_boxed.append(
+        f"page {number}, {line.label!r}, column {column}, "
+        f"value {line.values[column - 1]}: {why}"
+      )
 
   model = draft.build()
   verdict = check_report(model, dimensional=True, require_source=True)
@@ -388,16 +419,3 @@ def build_report(reading: Reading, pdf: Path, source: str, report_id: str) -> Bu
     rounded=rounded,
     pages=pages,
   )
-
-
-def render_pages(pdf: Path, built: Built, folder: Path) -> list[Path]:
-  """Each statement page as an image with its boxes drawn."""
-  from xbrlkit.locate import render
-
-  folder.mkdir(parents=True, exist_ok=True)
-  written = []
-  for page, boxes in sorted(built.pages.items()):
-    path = folder / f"page-{page}-boxed.png"
-    render(pdf, page, boxes, path)
-    written.append(path)
-  return written

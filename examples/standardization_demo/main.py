@@ -67,7 +67,15 @@ from benchmarks.investor.fixture import SKILL_TITLE, framework_block, skill_text
 
 from . import reader
 from .client import Api, ApiError
-from .reading import Built, Reading, build_report, latest, render_pages, report_id
+from .reading import (
+  Built,
+  Reading,
+  build_report,
+  latest,
+  locate_in,
+  render_pages,
+  report_id,
+)
 
 HERE = Path(__file__).parent
 WORK = HERE.parents[1] / ".local" / "standardization_demo"
@@ -430,13 +438,13 @@ def main() -> int:
       "committed with the example, so the run is the same every time."
     )
     reading = Reading.model_validate(shipped["reading"])
-    built = build_report(reading, pdf, url, report_id(reading))
+    built = build_report(reading, locate_in(pdf), url, report_id(reading))
   else:
     assert usage is not None
     if args.reading:
       n.show("using the reading an earlier run saved")
       reading = Reading.model_validate_json(Path(args.reading).read_text("utf-8"))
-      built = build_report(reading, pdf, url, report_id(reading))
+      built = build_report(reading, locate_in(pdf), url, report_id(reading))
     else:
       n.show(f"{args.model} is reading the pages: this takes a few minutes")
       pages = _page_list(args.pages) if args.pages else None

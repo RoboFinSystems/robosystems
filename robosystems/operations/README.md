@@ -44,7 +44,7 @@ Every operation on the platform is one of four shapes, and the shape determines 
 | `providers/` | External provider integrations and the provider registry |
 | `aws/` | S3 and SES helpers |
 | `connection_service.py`, `document_service.py` | Connection and document lifecycle |
-| `pdf_text.py` | A stored PDF's text layer, read in a bounded child process for `document_service.py` |
+| `pdf_text.py` | The one place a stored or uploaded file is parsed, in a bounded child process run by `document_service.py`: a stored PDF's text, page count, pages as a file of their own and where values sit, and an uploaded table file's footer |
 | `oidc.py` | OIDC login kernel: connection config, flow state, ID-token validation, link-only user resolution |
 | `user_provisioning.py` | Account-creation kernel shared by registration and IdP-driven (SCIM) provisioning |
 | `account_email.py` | An account's sign-in address after creation: a requested change is held as pending until the new address is confirmed, and the one function that moves the stored address |

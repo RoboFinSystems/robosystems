@@ -15,13 +15,21 @@ from __future__ import annotations
 import asyncio
 import logging
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from time import monotonic
 from typing import Any
 from urllib.parse import quote
 
 from pydantic import ValidationError
 
+from robosystems.operations.document_service import (
+  DocumentFileError,
+  DocumentReadBusyError,
+  DocumentReadLimitError,
+  StoredPdfReader,
+)
 from robosystems.operations.operators.ai_client import AIMessage, AIResponse
 from robosystems.operations.operators.base import (
   ExecutionProfile,
@@ -33,7 +41,9 @@ from robosystems.operations.operators.base import (
   OperatorSpec,
 )
 from robosystems.operations.operators.implementations.report_reader.pages import (
+  check_places,
   openings,
+  page_count,
   page_texts,
   pages_pdf,
   stated_scales,
@@ -61,6 +71,14 @@ MAX_REPAIRS = 4
 # notes were taken for statements.
 MAX_STATEMENT_PAGES = 12
 MAX_DOCUMENT_PAGES = 600
+# The declared time of a run. One model call is given at most
+# LONGEST_CALL_SECONDS by its client, and loading what was read takes a little
+# more, so a read of the statements starts only while both still fit.
+MAX_RUN_SECONDS = 1500
+LONGEST_CALL_SECONDS = 900
+_LOADING_SECONDS = 120
+# How long a read of the stored file waits for its turn before the run fails.
+_FILE_READ_WAIT_SECONDS = 60
 _PROBLEMS_SENT = 60
 _PROBLEMS_KEPT = 20
 # The answer is one call's whole output, and the route does not stream.
@@ -189,10 +207,7 @@ def _source_name(file_name: str) -> str:
 def _fetch(graph_id: str, document_id: str, into: Path) -> str:
   """The stored PDF written to ``into``; returns its file name."""
   from robosystems.database import SessionFactory
-  from robosystems.operations.document_service import (
-    DocumentFileError,
-    DocumentService,
-  )
+  from robosystems.operations.document_service import DocumentService
 
   session = SessionFactory()
   try:
@@ -205,6 +220,26 @@ def _fetch(graph_id: str, document_id: str, into: Path) -> str:
     raise ReportReaderError(str(exc)) from exc
   finally:
     session.close()
+
+
+async def _from_file[T](request: _Request, read: Callable[..., T], *args: Any) -> T:
+  """One read of the stored file, off the event loop. A file its reader
+  refuses fails the run, with the bound it is past said to the caller."""
+  try:
+    return await asyncio.to_thread(read, *args)
+  except DocumentReadLimitError as exc:
+    hint = ""
+    if not request.pages and exc.limit == "size":
+      hint = " Name the statement pages in `pages` to leave that page out."
+    elif not request.pages and exc.limit in ("memory", "time"):
+      hint = " Name the statement pages in `pages` so that only those are read."
+    raise ReportReaderError(f"{exc}{hint}") from exc
+  except DocumentReadBusyError as exc:
+    raise ReportReaderError(
+      "No read of a stored file could start; try again in a few minutes."
+    ) from exc
+  except DocumentFileError as exc:
+    raise ReportReaderError("The file could not be read as a PDF.") from exc
 
 
 def _issuer(graph_id: str, company: str) -> str | None:
@@ -295,7 +330,7 @@ class ReportReaderOperator(Operator):
     graph_scope=GraphScope(schema_extension="roboinvestor"),
     execution_profile={
       OperatorMode.EXTENDED: ExecutionProfile(
-        min_time=60, max_time=1500, avg_time=300, tool_calls=3
+        min_time=60, max_time=MAX_RUN_SECONDS, avg_time=300, tool_calls=3
       ),
     },
   )
@@ -340,28 +375,37 @@ class ReportReaderOperator(Operator):
       )
 
   async def _run(
-    self, ctx: OperatorContext, request: _Request, pdf: Path
+    self, ctx: OperatorContext, request: _Request, path: Path
   ) -> OperatorResult:
+    reads_start_by = (
+      monotonic() + MAX_RUN_SECONDS - LONGEST_CALL_SECONDS - _LOADING_SECONDS
+    )
     await ctx.progress.report("Fetching the document", percent=2)
-    file_name = await asyncio.to_thread(_fetch, ctx.graph_id, request.document_id, pdf)
-    try:
-      texts = await asyncio.to_thread(page_texts, pdf)
-    except Exception as exc:
-      logger.warning("Stored file of %s not read as a PDF: %s", ctx.graph_id, exc)
-      raise ReportReaderError("The file could not be read as a PDF.") from exc
-    if not any(text.strip() for text in texts):
-      raise ReportReaderError(
-        "The PDF has no text layer (a scan). There is nothing to find a value "
-        "on, so it cannot be read."
-      )
-    past_end = [p for p in request.pages if p > len(texts)]
+    file_name = await asyncio.to_thread(_fetch, ctx.graph_id, request.document_id, path)
+    pdf = StoredPdfReader(
+      ctx.graph_id,
+      request.document_id,
+      path,
+      slot_wait_seconds=_FILE_READ_WAIT_SECONDS,
+    )
+    # The pages are counted before any is read, and only those the run needs
+    # are read: the ones named, or every page of a file within the limit.
+    count = await _from_file(request, page_count, pdf)
+    past_end = [p for p in request.pages if p > count]
     if past_end:
       raise ReportReaderError(
-        f"The PDF has {len(texts)} pages; `pages` names {past_end}, past its end."
+        f"The PDF has {count} pages; `pages` names {past_end}, past its end."
       )
-    if not request.pages and len(texts) > MAX_DOCUMENT_PAGES:
+    if not request.pages and count > MAX_DOCUMENT_PAGES:
       raise ReportReaderError(
-        f"The PDF has {len(texts)} pages; give `pages` for one this long."
+        f"The PDF has {count} pages; give `pages` for one this long."
+      )
+    texts = await _from_file(request, page_texts, pdf, count, request.pages)
+    if not any(text.strip() for text in texts):
+      raise ReportReaderError(
+        f"{'The pages named have' if request.pages else 'The PDF has'} no text "
+        "layer (a scan). There is nothing to find a value on, so it cannot be "
+        "read."
       )
     metadata: dict[str, Any] = {
       "document_id": request.document_id,
@@ -377,10 +421,12 @@ class ReportReaderOperator(Operator):
     metadata["pages"] = pages
 
     reading, built, problems, history = await self._read(
-      ctx, request, pdf, file_name, texts, pages
+      ctx, request, pdf, file_name, texts, pages, reads_start_by
     )
     attempts = len(history)
     metadata["attempts"] = attempts
+    if problems and attempts <= request.repairs:
+      metadata["out_of_time"] = True
     # What code found wrong after each attempt, the last one included: the
     # record of how a reading was corrected, or why it never came clean.
     metadata["attempt_problems"] = history
@@ -675,16 +721,19 @@ class ReportReaderOperator(Operator):
     self,
     ctx: OperatorContext,
     request: _Request,
-    pdf: Path,
+    pdf: StoredPdfReader,
     file_name: str,
     texts: list[str],
     pages: list[int],
+    reads_start_by: float,
   ) -> tuple[Reading | None, Built | None, list[str], list[list[str]]]:
     """The statements as printed, corrected until nothing is left to correct
-    or the attempts run out. Returns the last reading, what it built into,
-    what is still wrong, and what was wrong after each attempt."""
+    or the attempts run out, or the run has no time left for another read.
+    Returns the last reading, what it built into, what is still wrong, and
+    what was wrong after each attempt."""
     order = ", ".join(f"its page {n + 1} is page {p}" for n, p in enumerate(pages))
-    subset = await asyncio.to_thread(pages_pdf, pdf, pages)
+    subset = await _from_file(request, pages_pdf, pdf, pages)
+    await _from_file(request, check_places, pdf, pages)
     messages = [
       AIMessage(
         role="user",
@@ -713,6 +762,13 @@ class ReportReaderOperator(Operator):
     problems: list[str] = ["the model gave no reading"]
     history: list[list[str]] = []
     for attempt in range(request.repairs + 1):
+      if monotonic() >= reads_start_by:
+        if attempt:
+          break
+        raise ReportReaderError(
+          "The run had no time left to read the statements once the file was "
+          "read; try again."
+        )
       await self._stop_if_asked(ctx, request)
       await ctx.progress.report(
         f"Reading pages {pages} (attempt {attempt + 1})",
@@ -745,16 +801,9 @@ class ReportReaderOperator(Operator):
           reading, built = None, None
           problems = [f"the reading does not fit its shape: {str(exc)[:1500]}"]
         else:
-          try:
-            built = await asyncio.to_thread(
-              build_report, reading, pdf, _source_name(file_name), report_id(reading)
-            )
-            problems = (
-              built.problems + built.not_boxed + scale_problems(reading, texts, pages)
-            )
-          except Exception as exc:  # a reading the report builder cannot take
-            built = None
-            problems = [f"the reading could not be built into a report: {exc}"]
+          built, problems = await self._build(request, pdf, file_name, reading, pages)
+          if built is not None:
+            problems = problems + scale_problems(reading, texts, pages)
       history.append(problems[:_PROBLEMS_KEPT])
       if not problems:
         return reading, built, [], history
@@ -785,6 +834,40 @@ class ReportReaderOperator(Operator):
         )
       )
     return reading, built, problems, history
+
+  async def _build(
+    self,
+    request: _Request,
+    pdf: StoredPdfReader,
+    file_name: str,
+    reading: Reading,
+    pages: list[int],
+  ) -> tuple[Built | None, list[str]]:
+    """The reading built into a report, and what code found wrong with it.
+    Values are looked for only on the pages the model was given."""
+    elsewhere = sorted(
+      {page.page for statement in reading.statements for page in statement.pages}
+      - set(pages)
+    )
+    if elsewhere:
+      return None, [
+        f"lines are given on page {elsewhere}, and the pages read are {pages}: "
+        "give each line the page of the report it is printed on"
+      ]
+    try:
+      built = await _from_file(
+        request,
+        build_report,
+        reading,
+        pdf.places,
+        _source_name(file_name),
+        report_id(reading),
+      )
+    except ReportReaderError:
+      raise
+    except Exception as exc:  # a reading the report builder cannot take
+      return None, [f"the reading could not be built into a report: {exc}"]
+    return built, built.problems + built.not_boxed
 
   async def _queue_standardize(
     self, ctx: OperatorContext, request: _Request, report: str

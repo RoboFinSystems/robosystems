@@ -42,6 +42,16 @@ class CopyOperationLimits(BaseModel):
 
   max_file_size_gb: float = Field(..., description="Maximum upload file size in GB")
   supported_formats: list[str] = Field(..., description="Supported file formats")
+  max_columns_per_file: int | None = Field(
+    None,
+    description="Most columns a table file may have, counting each field of a "
+    "nested column",
+  )
+  max_footer_mb: int | None = Field(
+    None,
+    description="Largest footer a table file may have, in MB; a Parquet footer "
+    "grows with columns times row groups",
+  )
 
 
 class BackupLimits(BaseModel):

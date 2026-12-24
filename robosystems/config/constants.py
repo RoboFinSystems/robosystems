@@ -79,8 +79,18 @@ SMALL_FILE_STAGING_THRESHOLD_MB = 50
 # footer declaring an absurd row count.
 MAX_ROWS_PER_FILE = 100_000_000
 
-# Row count estimate when a file's footer cannot be read
-FALLBACK_BYTES_PER_ROW_PARQUET = 50
+# What an uploaded table file's footer may declare; the read itself runs
+# within the stored-file read bounds. The platform's widest table has 24
+# columns.
+MAX_COLUMNS_PER_FILE = 1_000
+# The most entries in any one list of the footer: its columns with their
+# nested fields, its row groups, a row group's column chunks, its metadata.
+MAX_FOOTER_ENTRIES = 10_000
+MAX_FOOTER_MB = 4
+# Footer reads a process runs at once, in a pool of their own, and how long a
+# read waits for a place in it before its caller is told to retry.
+TABLE_FOOTER_READS_PER_PROCESS = 4
+TABLE_FOOTER_WAIT_SECONDS = 5
 
 # Concurrent Operations (fixed limits)
 MAX_CONCURRENT_DOWNLOADS = 5

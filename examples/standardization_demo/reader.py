@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field
 
 from benchmarks.investor.fixture import framework_block
 
-from .reading import Built, Reading, build_report, report_id
+from .reading import Built, Reading, build_report, locate_in, report_id
 
 MAX_READ_REPAIRS = 2
 MAX_MAP_REPAIRS = 3
@@ -300,7 +300,7 @@ def read_document(
     reading = _ask(usage, _READ_SYSTEM, messages, Reading)
     assert reading is not None
     try:
-      built = build_report(reading, pdf, source, report_id(reading))
+      built = build_report(reading, locate_in(pdf), source, report_id(reading))
       problems = built.problems + built.not_boxed
     except Exception as exc:  # a reading the report builder cannot take
       built, problems = None, [f"the reading could not be built: {exc}"]

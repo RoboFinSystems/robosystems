@@ -247,6 +247,9 @@ Key constraints:
 - **Rows per file:** capped by tier, at the tier's `max_single_table_rows` — `GET /v1/graphs/{graph_id}/limits` reports it. A file over the cap is refused by `ingest-file` with **413**, since it could never materialize.
 - **Filename safety:** `file_name` is a plain name of 1–255 characters: no `/` or `\`, no leading dot, no double quote and no control characters. Anything else is a 400.
 - **Table name pattern:** `table_name` must match `^[A-Za-z_][A-Za-z0-9_]*$`.
+- **Columns per file:** 1,000, counting each field of a nested column. A wider file is refused by `ingest-file` with **413**.
+- **File footer:** at most 4 MB, with no more than 10,000 row groups. A Parquet footer grows with columns times row groups, so a file written in very small row groups can pass this with few rows; write it with larger row groups. `ingest-file` reads only the footer, in a separate process held to the platform's limits on memory and time, and answers **413** for a footer past a limit and **503** with `Retry-After` when the file could not be read just then (retry the same call). `GET /v1/graphs/{graph_id}/limits` reports both limits under `copy_operations`.
+- **Parquet only, checked:** a file that cannot be read as Parquet is refused by `ingest-file` with **400** and is not staged.
 - **Column names** become staging identifiers, so they follow the same rule: a letter or underscore first, then letters, digits and underscores, up to 128 characters. A parquet file with any other column name is refused by `ingest-file` with **400** (it reads the names from the file footer).
 
 ## Inspecting and Managing Files

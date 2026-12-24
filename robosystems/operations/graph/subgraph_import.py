@@ -20,7 +20,9 @@ from typing import Any
 
 from robosystems.config import env
 from robosystems.config.constants import (
+  MAX_COLUMNS_PER_FILE,
   MAX_FILE_SIZE_MB,
+  MAX_FOOTER_MB,
   MAX_ROWS_PER_FILE,
   PRESIGNED_URL_EXPIRY_SECONDS,
 )
@@ -119,6 +121,8 @@ def begin_import(
     "content_type": PARQUET_CONTENT_TYPE,
     "expires_in": PRESIGNED_URL_EXPIRY_SECONDS,
     "max_file_mb": MAX_FILE_SIZE_MB,
+    "max_columns_per_file": MAX_COLUMNS_PER_FILE,
+    "max_footer_mb": MAX_FOOTER_MB,
     "uploads": uploads,
   }
 
@@ -241,23 +245,36 @@ def _file_facts(
   s3: Any, bucket: str, key: str, row_cap: int
 ) -> tuple[int, int | None, str | None]:
   """``(size_bytes, row_count, refusal)`` of an uploaded Parquet file, from
-  its HEAD and footer; sync, meant for a worker thread. A file the count
-  refuses (a column name staging cannot take) comes back as a refusal for
-  that table, not an error for the run."""
+  its HEAD and footer; sync, run through `run_table_footer_read`. A file the
+  count refuses (bytes that are not Parquet, a column name staging cannot
+  take, a footer past what a table file may carry) comes back as a refusal
+  for that table, not an error for the run. A file over the size limit is not
+  read at all. Raises `DocumentReadBusyError` when the file could not be read
+  just now."""
+  from robosystems.operations.document_service import DocumentReadBusyError
   from robosystems.operations.graph.commands.ingest_file import (
     _InvalidColumnName,
     _measure_row_count,
+    _NotParquet,
     _object_size,
+    _OutsideLimits,
     _PayloadTooLarge,
+    _ReadBusy,
   )
 
   size = _object_size(s3, bucket, key)
   if size <= 0:
     return size, 0, None
+  if size > MAX_FILE_SIZE_MB * 1024 * 1024:
+    return size, None, None
   try:
-    # A Parquet footer's count is exact; only an unreadable footer falls
-    # back to an estimate, and staging then refuses that file anyway.
-    rows, _exact = _measure_row_count(s3, bucket, key, size)
+    rows = _measure_row_count(s3, bucket, key, size)
+  except _OutsideLimits as exc:
+    return size, None, str(exc)
+  except _NotParquet as exc:
+    return size, None, f"The file is not a Parquet file that can be read: {exc}."
+  except _ReadBusy as exc:
+    raise DocumentReadBusyError(str(exc)) from exc
   except _InvalidColumnName as exc:
     return (
       size,
@@ -382,6 +399,11 @@ async def _run_locked(
 ) -> tuple[dict[str, Any], bool]:
   """The run under the lock. Also says whether a copy was left unsettled,
   in which case the lock must lapse rather than be released."""
+  from robosystems.operations.document_service import (
+    DocumentReadBusyError,
+    run_table_footer_read,
+  )
+
   unsettled = False
   client = await client_factory.create_client(graph_id=graph_id, operation_type="write")
   # The factory routes to the graph's writer but leaves the client unbound,
@@ -401,6 +423,7 @@ async def _run_locked(
       )
 
     remaining: list[str] = []
+    unread: list[str] = []
     for index, name in enumerate(ordered):
       if index and time.monotonic() - started > budget_seconds:
         remaining = ordered[index:]
@@ -417,9 +440,14 @@ async def _run_locked(
         )
         continue
 
-      size, rows, refusal = await run_off_loop(
-        _file_facts, s3.s3_client, bucket, key, row_cap
-      )
+      try:
+        size, rows, refusal = await run_table_footer_read(
+          _file_facts, s3.s3_client, bucket, key, row_cap
+        )
+      except DocumentReadBusyError:
+        # Nothing was found wrong with the file; it is left for the next call.
+        unread.append(name)
+        continue
       refusal = refusal or _limit_refusal(size, rows, row_cap, headroom)
       if refusal:
         results.append(
@@ -505,6 +533,7 @@ async def _run_locked(
   finally:
     await client.close()
 
+  remaining = [name for name in ordered if name in unread or name in remaining]
   payload: dict[str, Any] = {
     "import_id": import_id,
     "tables": results,
