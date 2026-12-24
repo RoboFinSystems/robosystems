@@ -659,6 +659,51 @@ def test_a_value_stated_twice_is_loaded_once(fund):
   assert result.fact_count == 5
 
 
+def _as_printed_in_millions(rows: dict) -> dict:
+  for fact in rows["facts"]:
+    if fact["unit"] == "USD":
+      fact.update(value=fact["value"] + 0.846, decimals=-6)
+  return rows
+
+
+@pytest.mark.parametrize("dry_run", [True, False])
+def test_values_sent_as_printed_with_a_precision_in_millions_are_refused(fund, dry_run):
+  # Read off a page stated in millions and not multiplied: every total would
+  # still hold, a million times too small.
+  with pytest.raises(ReportImportRefusedError) as refused:
+    _ingest(fund, report=_as_printed_in_millions(_rows()), dry_run=dry_run)
+
+  [problem] = refused.value.problems
+  assert problem["code"] == "scale"
+  assert "rs-gaap:Cash 600.846 with decimals -6" in problem["message"]
+  assert fund["session"].execute(select(Report.id)).all() == []
+
+
+def test_a_scale_refusal_names_a_few_values_and_counts_the_rest(fund):
+  rows = _rows()
+  cash = next(f for f in rows["facts"] if f["concept"] == "rs-gaap:Cash")
+  for day in range(1, 9):
+    rows["facts"].append({**cash, "value": 25846, "end": f"2026-09-{day:02d}"})
+    rows["facts"][-1]["decimals"] = -6
+
+  with pytest.raises(ReportImportRefusedError) as refused:
+    _ingest(fund, report=rows)
+
+  message = refused.value.problems[0]["message"]
+  assert message.startswith("8 value(s)") and "and 3 more" in message
+
+
+def test_values_in_full_units_load_whatever_their_precision(fund):
+  rows = _rows()
+  for fact in rows["facts"]:
+    if fact["unit"] == "USD":
+      fact.update(value=fact["value"] * 1_000_000, decimals=-6)
+  # The headcount stays at `decimals: 0`: precision to the unit or finer is
+  # never a scale question.
+
+  assert _ingest(fund, report=rows).fact_count == 5
+
+
 def test_text_that_is_not_a_tavi_model_is_refused(fund):
   with pytest.raises(ReportImportRefusedError) as refused:
     _ingest(fund, tavi="[1, 2]")

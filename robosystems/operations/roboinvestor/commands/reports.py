@@ -10,6 +10,7 @@ downloaded.
 
 from __future__ import annotations
 
+import math
 from typing import Any, cast
 
 from sqlalchemy import or_, select
@@ -557,6 +558,50 @@ def _concepts(
   return concepts
 
 
+# How many values a scale refusal names before it only counts the rest.
+_SCALE_EXAMPLES = 5
+
+
+def _refuse_values_finer_than_their_precision(rows: ReportRowsInput) -> None:
+  """Refuse a number that is finer than the precision it is sent with.
+
+  A row has no scale: `decimals` is precision only. A value read off a page
+  stated in millions and sent as printed with `decimals: -6` would load a
+  million times too small and still pass every total, so a value that is not
+  a whole number of the unit its `decimals` names is refused."""
+  finer = []
+  for fact in rows.facts:
+    if fact.decimals is None or fact.decimals >= 0:
+      continue
+    if isinstance(fact.value, bool) or not isinstance(fact.value, (int, float)):
+      continue
+    unit = 10.0**-fact.decimals
+    if not math.isclose(fact.value, round(fact.value / unit) * unit, abs_tol=0.005):
+      finer.append(fact)
+  if not finer:
+    return
+  named = "; ".join(
+    f"{fact.concept} {fact.value:,.15g} with decimals {fact.decimals}"
+    for fact in finer[:_SCALE_EXAMPLES]
+  )
+  more = len(finer) - _SCALE_EXAMPLES
+  raise ReportImportRefusedError(
+    [
+      {
+        "code": "scale",
+        "message": (
+          f"{len(finer)} value(s) are finer than the precision they are sent "
+          f"with: {named}{f'; and {more} more' if more > 0 else ''}. A value "
+          "goes in full units and `decimals` only says how precise it is: a "
+          "page stated in millions that prints 25,846 is sent as 25846000000 "
+          "with `decimals: -6`. If the value is already in full units, send "
+          "the `decimals` it is really precise to."
+        ),
+      }
+    ]
+  )
+
+
 def _holon_from_rows(
   session: Session, entity_id: str, rows: ReportRowsInput, check: dict[str, Any]
 ) -> tuple[Rehearsal, list[str], list[ReportDeparture]]:
@@ -569,6 +614,7 @@ def _holon_from_rows(
   if entity is None:
     raise ReportImportEntityNotFoundError(f"Entity '{entity_id}' is not in this graph.")
   identifier, scheme = _identity(entity)
+  _refuse_values_finer_than_their_precision(rows)
   sections, heads, departures = _sections(session, rows)
   # Counted again here: a statement laid out from the library brings lines
   # the request did not hold.
