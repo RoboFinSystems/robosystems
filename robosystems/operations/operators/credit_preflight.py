@@ -45,9 +45,26 @@ _MODE_ESTIMATES: dict[str, dict[str, int]] = {
 }
 
 
+_DEFAULT_ESTIMATE = {"input": 5000, "output": 1500}
+
+
 def estimate_operator_tokens(operator: Operator, mode: OperatorMode) -> dict[str, int]:
-  """Rough estimate that only sizes the pre-flight; billing uses real counts."""
-  estimate = dict(_MODE_ESTIMATES.get(mode.value, {"input": 5000, "output": 1500}))
+  """Rough estimate that only sizes the pre-flight; billing uses real counts.
+
+  A run is sized by what the operator will do, not by what the request names:
+  a measured first call where the operator declares one, and otherwise a mode
+  the operator supports (the largest, when the request names one it does not).
+  """
+  if operator.spec.first_call_tokens is not None:
+    return dict(operator.spec.first_call_tokens)
+
+  supported = operator.spec.supported_modes
+  if supported and mode not in supported:
+    mode = max(
+      supported,
+      key=lambda m: _MODE_ESTIMATES.get(m.value, _DEFAULT_ESTIMATE)["input"],
+    )
+  estimate = dict(_MODE_ESTIMATES.get(mode.value, _DEFAULT_ESTIMATE))
 
   if "financial" in operator.spec.name.lower():
     estimate["input"] = int(estimate["input"] * 1.5)

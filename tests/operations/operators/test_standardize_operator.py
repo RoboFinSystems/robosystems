@@ -364,6 +364,17 @@ class TestRun:
     assert result.metadata["stop_reason"] == "credit ceiling reached"
     assert result.metadata["cancelled"] is False
 
+  async def test_a_call_that_could_not_be_billed_stops_the_run(self, stage):
+    class UnbilledAI(FakeAI):
+      last_call_unbilled = True
+
+    ai, tools = UnbilledAI([{"lines": RIGHT}] * 3), FakeTools()
+    result = await StandardizeOperator().run(context(ai, tools))
+    assert len(ai.calls) == 1 and tools.calls == []
+    assert result.metadata["outcome"] == "stopped"
+    assert result.metadata["stop_reason"] == "a model call could not be billed"
+    assert result.metadata["cancelled"] is False
+
   async def test_a_request_that_cannot_be_made_fails_the_run(self):
     with pytest.raises(ValueError, match="report_id"):
       await StandardizeOperator().run(

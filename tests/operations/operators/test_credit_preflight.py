@@ -124,6 +124,37 @@ class TestEstimation:
     extended = estimate_operator_credits(operator, OperatorMode.EXTENDED)
     assert extended > quick > Decimal(0)
 
+  def test_a_mode_the_operator_does_not_run_is_sized_as_one_it_does(self) -> None:
+    operator = _operator()
+    operator.spec.supported_modes = [OperatorMode.EXTENDED]
+    extended = estimate_operator_credits(operator, OperatorMode.EXTENDED)
+    assert estimate_operator_credits(operator, OperatorMode.QUICK) == extended
+    assert estimate_operator_credits(operator, OperatorMode.STANDARD) == extended
+
+  def test_a_measured_first_call_sizes_the_run_whatever_the_mode(self) -> None:
+    from robosystems.operations.operators.credit_preflight import (
+      estimate_operator_tokens,
+    )
+
+    operator = _operator()
+    operator.spec.first_call_tokens = {"input": 36_000, "output": 8_400}
+    for mode in (OperatorMode.QUICK, OperatorMode.EXTENDED):
+      assert estimate_operator_tokens(operator, mode) == {
+        "input": 36_000,
+        "output": 8_400,
+      }
+    plain = estimate_operator_credits(_operator(), OperatorMode.EXTENDED)
+    assert estimate_operator_credits(operator, OperatorMode.QUICK) > plain
+
+  def test_the_report_reader_is_sized_by_its_one_read(self) -> None:
+    from robosystems.operations.operators.implementations.report_reader import (
+      ReportReaderOperator,
+    )
+
+    spec = ReportReaderOperator.spec
+    assert spec.first_call_tokens is not None
+    assert spec.first_call_tokens["output"] <= 21_000
+
   def test_financial_operators_are_estimated_higher(self) -> None:
     plain = estimate_operator_credits(_operator(name="Plain"), OperatorMode.STANDARD)
     financial = estimate_operator_credits(

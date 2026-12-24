@@ -454,6 +454,10 @@ class StandardizeOperator(Operator):
           unanswered += 1
         runs.append(picks)
         asked += 1
+        if getattr(ctx.ai, "last_call_unbilled", False) is True:
+          # Answers that could not be paid for are not stored.
+          stopped = "a model call could not be billed"
+          break
         await ctx.progress.report(
           f"Asked {asked} of {total_calls} ({statement})",
           percent=5 + 75 * asked / max(total_calls, 1),

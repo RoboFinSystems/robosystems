@@ -117,6 +117,10 @@ class OperatorSpec:
   cold_start_tokens: int = 0
   """Tokens a first call writes to the prompt cache (tools + system prefix),
   so the credit pre-flight never admits a run that cannot fund that call."""
+  first_call_tokens: dict[str, int] | None = None
+  """What one real call reads and writes (``input``, ``output``), where it has
+  been measured. The credit pre-flight sizes the run from this in place of the
+  mode's rough estimate, for an operator whose one call is most of its run."""
   read_only: bool = False
   """Whether this operator only reads from the graph.
 
