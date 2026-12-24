@@ -48,6 +48,33 @@ def test_a_custom_measure_keeps_its_namespace_through_the_round_trip():
   assert unit_measure(stored_unit("rsx:Star")) == "rsx:Star"
 
 
+INSTANCE = "http://www.xbrl.org/2003/instance"
+CURRENCY = "http://www.xbrl.org/2003/iso4217"
+
+
+@pytest.mark.parametrize(
+  ("measure", "uris", "stored"),
+  [
+    # A filing binds the instance namespace as it likes; the measure is the same.
+    ("i:shares", (f"{INSTANCE}#shares",), "shares"),
+    ("i:pure", (f"{INSTANCE}#pure",), "pure"),
+    ("c:USD/i:shares", (f"{CURRENCY}#USD", f"{INSTANCE}#shares"), "USD/shares"),
+    # A measure in any other namespace keeps the file's prefix.
+    ("acme:Store", ("https://acme.example/units#Store",), "acme:Store"),
+    ("xbrli:Store", ("https://acme.example/units#Store",), "xbrli:Store"),
+    # A prefix the file binds to nothing, or no namespace at all: the prefix decides.
+    ("xbrli:shares", ("xbrli#shares",), "shares"),
+    ("xbrli:pure", (None,), "pure"),
+    ("i:shares", (), "i:shares"),
+    ("iso4217:USD/xbrli:shares", (f"{CURRENCY}#USD",), "USD/shares"),
+  ],
+)
+def test_a_standard_measure_is_known_by_its_namespace_not_its_prefix(
+  measure, uris, stored
+):
+  assert stored_unit(measure, uris) == stored
+
+
 def test_an_unprefixed_unit_that_is_no_standard_measure_is_left_as_stored():
   assert unit_measure("days") == "days"
   assert unit_measure("usd") == "usd"

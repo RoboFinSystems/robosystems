@@ -21,7 +21,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, aliased
 from xbrlkit.check import check_report
 from xbrlkit.information_block import InformationBlock
-from xbrlkit.model import Arc, Concept, Network, XbrlFact, XbrlModel
+from xbrlkit.model import Arc, Concept, Network, Unit, XbrlFact, XbrlModel
 
 from robosystems.config import env
 from robosystems.config.storage.graph import (
@@ -812,7 +812,7 @@ def _write_breakdowns(
       element_id=element_ids[fact.concept_qname],
       period_start=period.start,
       period_end=period.end,
-      unit=units[fact.unit_id].measure if fact.unit_id else None,
+      unit=units[fact.unit_id] if fact.unit_id else None,
       entity_id=entity_id,
       fact_set_id=str(fact_set.id),
       created_by=created_by,
@@ -983,7 +983,7 @@ def _write_facts(
           element_id=element_ids[fact.concept_qname],
           period_start=period.start,
           period_end=period.end,
-          unit=units[fact.unit_id].measure if fact.unit_id else None,
+          unit=units[fact.unit_id] if fact.unit_id else None,
           entity_id=entity_id,
           fact_set_id=str(fact_set.id),
           created_by=created_by,
@@ -1659,7 +1659,7 @@ def _fact_row(
   element_id: str,
   period_start: date | None,
   period_end: date,
-  unit: str | None,
+  unit: Unit | None,
   entity_id: str,
   fact_set_id: str,
   created_by: str,
@@ -1687,7 +1687,11 @@ def _fact_row(
       value=fact.numeric_value,
       fact_type="Numeric",
       decimals=fact.decimals,
-      unit=_stored_unit(unit, _is_monetary(concept)),
+      unit=_stored_unit(
+        unit.measure if unit else None,
+        _is_monetary(concept),
+        _measure_uris(unit) if unit else (),
+      ),
     )
   content_type = fact.content_type
   if content_type is None and concept.item_type == _TEXT_BLOCK_ITEM:
@@ -1700,13 +1704,24 @@ def _fact_row(
   )
 
 
-def _stored_unit(measure: str | None, monetary: bool) -> str:
+def _measure_uris(unit: Unit) -> tuple[str | None, ...]:
+  """The namespace the file gives each side of a unit's measure."""
+  if "/" in unit.measure:
+    return (unit.numerator_uri, unit.denominator_uri)
+  return (unit.uri,)
+
+
+def _stored_unit(
+  measure: str | None, monetary: bool, uris: tuple[str | None, ...] = ()
+) -> str:
   """A fact's unit as the facts table keeps it: ``iso4217:USD`` is ``USD``,
   a filer's own measure keeps its prefix, and a divided measure is kept whole
   (``iso4217:USD/xbrli:shares`` is ``USD/shares``: an amount per share is not
-  a count of shares). A value with no unit is ``USD`` only for a monetary
-  concept; any other is ``pure``."""
-  stored = stored_unit(measure or "")
+  a count of shares). A standard measure is known by its namespace, so a
+  filing that binds the instance namespace as ``i`` stores ``shares`` too.
+  A value with no unit is ``USD`` only for a monetary concept; any other is
+  ``pure``."""
+  stored = stored_unit(measure or "", uris)
   if all(stored.split("/")):
     return stored
   return "USD" if monetary else "pure"

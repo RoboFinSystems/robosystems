@@ -3,10 +3,14 @@
 A unit belongs to the fact, never to the concept. What the concept says is the
 kind of value (``item_type``), which bounds the units a fact may carry.
 
-The stored form drops the two prefixes every reader can put back: ``iso4217:USD``
+The stored form drops the two namespaces every reader can put back: ``iso4217:USD``
 is kept as ``USD``, ``xbrli:shares`` as ``shares``. Any other measure keeps its
 prefix (``rsx:Star``), so a tenant's own measure keeps its namespace on the way
 back out. A divided unit is each side, divided (``USD/shares``).
+
+A prefix is the file's spelling, not the measure: a filing may bind the XBRL
+instance namespace as ``i``. Where the file's own namespace for a measure is
+known, that decides; the prefix decides only where it is not.
 
 The importer, materialize and the export bundle all go through this module, so
 the three cannot disagree about what a stored unit means.
@@ -15,10 +19,14 @@ the three cannot disagree about what a stored unit means.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 
 from robosystems.models.extensions import Element
 
 IMPLIED_PREFIXES: tuple[str, ...] = ("iso4217", "xbrli")
+IMPLIED_NAMESPACES: frozenset[str] = frozenset(
+  {"http://www.xbrl.org/2003/iso4217", "http://www.xbrl.org/2003/instance"}
+)
 XBRLI_MEASURES: tuple[str, ...] = ("pure", "shares")
 PURE = "pure"
 
@@ -42,14 +50,25 @@ def is_currency(part: str) -> bool:
   return _CURRENCY_RE.fullmatch(part) is not None
 
 
-def stored_unit(measure: str) -> str:
-  """An XBRL measure as the facts table keeps it."""
+def stored_unit(measure: str, uris: Sequence[str | None] = ()) -> str:
+  """An XBRL measure as the facts table keeps it.
 
-  def one(part: str) -> str:
+  ``uris`` names each side of the measure as ``namespace#localName``, in
+  order, where the file states it. A side with a namespace is stored by that
+  namespace, whatever prefix the file binds it to; a side without one (or
+  whose prefix the file binds to nothing) is stored by its prefix.
+  """
+  parts = [part.strip() for part in measure.split("/")]
+
+  def one(part: str, uri: str | None) -> str:
     prefix, _, local = part.rpartition(":")
+    namespace = uri.rpartition("#")[0].rstrip("/") if uri else ""
+    if "://" in namespace:
+      return local if namespace in IMPLIED_NAMESPACES else part
     return local if prefix in IMPLIED_PREFIXES else part
 
-  return "/".join(one(part.strip()) for part in measure.split("/"))
+  known = list(uris) if len(uris) == len(parts) else [None] * len(parts)
+  return "/".join(one(part, uri) for part, uri in zip(parts, known, strict=True))
 
 
 def unit_measure(unit: str) -> str:
