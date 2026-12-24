@@ -1,5 +1,5 @@
 """
-Canonical concept definition for XBRL semantic enrichment.
+Canonical concept definition for the curated SEC tables.
 
 A CanonicalConcept maps a human-readable financial concept (e.g. "revenue")
 to the various XBRL element names that represent it.

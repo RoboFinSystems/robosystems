@@ -2,7 +2,7 @@
 
 Dagster orchestration for the SEC adapter: assets, jobs, sensors, and the
 nightly schedule. The adapter code these assets drive — clients, processors,
-enrichment — is documented in [`../README.md`](../README.md).
+structure classification — is documented in [`../README.md`](../README.md).
 
 `dagster/definitions.py` collects everything here through one entry point:
 
@@ -34,7 +34,7 @@ uv run dagster asset materialize -m robosystems.dagster \
 ### 2. Process — `sec_processed_filings`
 
 Turns raw XBRL into parquet part files, one per table per batch, and runs inline
-semantic enrichment. **One batch per run, then the container exits** — up to 250
+structure classification. **One batch per run, then the container exits** — up to 250
 filings (`SEC_PROCESS_BATCH_SIZE`), after which the sensor re-triggers if pending
 files remain. Exiting is the memory-release mechanism, not a failure.
 

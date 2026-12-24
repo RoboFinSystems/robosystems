@@ -45,12 +45,12 @@ _EMBEDDING_MAX_CHARS = 2000
 _EMBEDDING_BATCH_SIZE = 200
 
 
-def _embed_document_batch(enricher, documents: list[dict]) -> bool:
+def _embed_document_batch(embedder, documents: list[dict]) -> bool:
   """Add embeddings in place. False on failure; the batch is then indexed
   without vectors."""
   try:
     texts = [doc.get("content", "")[:_EMBEDDING_MAX_CHARS] for doc in documents]
-    embeddings = enricher.embed_batch(texts)
+    embeddings = embedder.embed_batch(texts)
     for doc, emb in zip(documents, embeddings, strict=True):
       doc["embedding"] = emb
       doc["embedding_model"] = EMBEDDING_MODEL_NAME
@@ -328,10 +328,10 @@ def sec_narratives_indexed(
   os_client = OpenSearchClient(env.OPENSEARCH_URL, env.OPENSEARCH_INDEX)
   os_client.create_index_if_not_exists()
 
-  from robosystems.adapters.sec.enrichment import SemanticEnricher
+  from robosystems.adapters.sec.structure_classification import StructureClassifier
 
-  enricher = SemanticEnricher()
-  context.log.info("Loaded SemanticEnricher for embedding generation")
+  embedder = StructureClassifier()
+  context.log.info("Loaded StructureClassifier for embedding generation")
 
   if config.force_reindex:
     indexed_accessions: set[str] = set()
@@ -572,7 +572,7 @@ def sec_narratives_indexed(
 
       if len(documents) >= batch_size:
         if not config.skip_embeddings:
-          _embed_document_batch(enricher, documents)
+          _embed_document_batch(embedder, documents)
         batch_result = os_client.bulk_index(documents)
         total_indexed += batch_result["indexed"]
         errors += batch_result["errors"]
@@ -583,7 +583,7 @@ def sec_narratives_indexed(
 
     if documents:
       if not config.skip_embeddings:
-        _embed_document_batch(enricher, documents)
+        _embed_document_batch(embedder, documents)
       batch_result = os_client.bulk_index(documents)
       total_indexed += batch_result["indexed"]
       errors += batch_result["errors"]
@@ -592,7 +592,7 @@ def sec_narratives_indexed(
         f"({batch_result['errors']} errors)"
       )
 
-  del enricher
+  del embedder
   gc.collect()
 
   context.log.info(
@@ -647,10 +647,10 @@ def sec_ixbrl_disclosures_indexed(
   os_client = OpenSearchClient(env.OPENSEARCH_URL, env.OPENSEARCH_INDEX)
   os_client.create_index_if_not_exists()
 
-  from robosystems.adapters.sec.enrichment import SemanticEnricher
+  from robosystems.adapters.sec.structure_classification import StructureClassifier
 
-  enricher = SemanticEnricher()
-  context.log.info("Loaded SemanticEnricher for embedding generation")
+  embedder = StructureClassifier()
+  context.log.info("Loaded StructureClassifier for embedding generation")
 
   if config.force_reindex:
     indexed_accessions: set[str] = set()
@@ -958,7 +958,7 @@ def sec_ixbrl_disclosures_indexed(
 
       if len(documents) >= batch_size:
         if not config.skip_embeddings:
-          _embed_document_batch(enricher, documents)
+          _embed_document_batch(embedder, documents)
         batch_result = os_client.bulk_index(documents)
         total_indexed += batch_result["indexed"]
         errors += batch_result["errors"]
@@ -969,7 +969,7 @@ def sec_ixbrl_disclosures_indexed(
 
     if documents:
       if not config.skip_embeddings:
-        _embed_document_batch(enricher, documents)
+        _embed_document_batch(embedder, documents)
       batch_result = os_client.bulk_index(documents)
       total_indexed += batch_result["indexed"]
       errors += batch_result["errors"]
@@ -978,7 +978,7 @@ def sec_ixbrl_disclosures_indexed(
         f"({batch_result['errors']} errors)"
       )
 
-  del enricher, cdn_url_lookup
+  del embedder, cdn_url_lookup
   gc.collect()
 
   context.log.info(

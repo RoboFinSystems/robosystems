@@ -170,7 +170,7 @@ def world(test_db, monkeypatch):
       "robosystems.adapters.sec.processors.processing.XBRLGraphProcessor",
       FakeXBRLProcessor,
     ),
-    patch("robosystems.adapters.sec.config.XBRL_SEMANTIC_ENRICHMENT", False),
+    patch("robosystems.adapters.sec.config.XBRL_STRUCTURE_CLASSIFICATION", False),
   ):
     s3 = boto3.client("s3", region_name="us-east-1")
     s3.create_bucket(Bucket=env.SHARED_RAW_BUCKET)

@@ -61,7 +61,7 @@ def classify_statement(definition: str | None) -> str | None:
   return None
 
 
-class SemanticEnricher:
+class StructureClassifier:
   """Embedding-based canonical matching for structures and free-text queries.
 
   The fastembed model loads on first use: ``adapters/__init__.py`` imports all

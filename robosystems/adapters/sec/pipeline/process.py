@@ -206,15 +206,15 @@ def sec_processed_filings(
 
   metadata_loader = SECMetadataLoader()
 
-  # One enricher for the batch, not a ~130 MB model load per filing.
-  from robosystems.adapters.sec.config import XBRL_SEMANTIC_ENRICHMENT
+  # One classifier for the batch, not a ~130 MB model load per filing.
+  from robosystems.adapters.sec.config import XBRL_STRUCTURE_CLASSIFICATION
 
-  shared_enricher = None
-  if XBRL_SEMANTIC_ENRICHMENT:
-    from robosystems.adapters.sec.enrichment import SemanticEnricher
+  shared_classifier = None
+  if XBRL_STRUCTURE_CLASSIFICATION:
+    from robosystems.adapters.sec.structure_classification import StructureClassifier
 
-    shared_enricher = SemanticEnricher()
-    context.log.info("Created shared SemanticEnricher for batch processing")
+    shared_classifier = StructureClassifier()
+    context.log.info("Created shared StructureClassifier for batch processing")
 
   # Completed filings are already cached, so SIGTERM only stops the loop after
   # the current filing.
@@ -379,7 +379,7 @@ def sec_processed_filings(
         raw_bucket=raw_bucket,
         metadata_loader=metadata_loader,
         allowed_form_types=config.form_types,
-        enricher=shared_enricher,
+        classifier=shared_classifier,
       )
 
       filing_duration = time_module.time() - filing_start
@@ -452,10 +452,10 @@ def sec_processed_filings(
           f"{cache_hits} cache hits"
         )
 
-    # Free the enricher's model and taxonomies before the flush's Arrow concat.
-    if shared_enricher is not None:
-      del shared_enricher
-      context.log.info("Released SemanticEnricher before flush")
+    # Free the classifier's model and taxonomies before the flush's Arrow concat.
+    if shared_classifier is not None:
+      del shared_classifier
+      context.log.info("Released StructureClassifier before flush")
     del metadata_loader
     gc.collect()
 

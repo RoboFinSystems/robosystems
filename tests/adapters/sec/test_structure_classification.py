@@ -2,7 +2,10 @@
 
 import pytest
 
-from robosystems.adapters.sec.enrichment import SemanticEnricher, classify_statement
+from robosystems.adapters.sec.structure_classification import (
+  StructureClassifier,
+  classify_statement,
+)
 from robosystems.operations.standardization.report_lines import statement_of
 
 
@@ -133,20 +136,20 @@ class TestClassifyStatement:
 class TestDisclosureRules:
   def test_cover_page_by_document_elements(self):
     elements = ["dei:DocumentType", "dei:DocumentPeriodEndDate", "dei:AmendmentFlag"]
-    assert SemanticEnricher.detect_dei_structure(elements) == "DocumentInformation"
+    assert StructureClassifier.detect_dei_structure(elements) == "DocumentInformation"
 
   def test_entity_information_when_entity_elements_lead(self):
     elements = ["dei:EntityRegistrantName", "dei:EntityCentralIndexKey"]
-    assert SemanticEnricher.detect_dei_structure(elements) == "EntityInformation"
+    assert StructureClassifier.detect_dei_structure(elements) == "EntityInformation"
 
   def test_no_dei_element_is_not_a_cover_page(self):
-    assert SemanticEnricher.detect_dei_structure(["us-gaap:Assets"]) is None
+    assert StructureClassifier.detect_dei_structure(["us-gaap:Assets"]) is None
 
   def test_assets_roll_up_needs_two_companions(self):
     elements = ["us-gaap:Assets", "us-gaap:AssetsCurrent", "us-gaap:AssetsAbstract"]
-    assert SemanticEnricher.detect_balance_sheet_rollup(elements) == "AssetsRollUp"
+    assert StructureClassifier.detect_balance_sheet_rollup(elements) == "AssetsRollUp"
     assert (
-      SemanticEnricher.detect_balance_sheet_rollup(
+      StructureClassifier.detect_balance_sheet_rollup(
         ["us-gaap:Assets", "us-gaap:AssetsCurrent"]
       )
       is None
@@ -159,6 +162,6 @@ class TestDisclosureRules:
       "us-gaap:RetainedEarningsAccumulatedDeficit",
     ]
     assert (
-      SemanticEnricher.detect_balance_sheet_rollup(elements)
+      StructureClassifier.detect_balance_sheet_rollup(elements)
       == "LiabilitiesAndEquityRollUp"
     )

@@ -177,10 +177,10 @@ def main():
   # Semantic search: embed the query and add KNN clause
   if args.semantic:
     try:
-      from robosystems.adapters.sec.enrichment import SemanticEnricher
+      from robosystems.adapters.sec.structure_classification import StructureClassifier
 
-      enricher = SemanticEnricher()
-      query_embedding = enricher.embed_batch([args.query])[0]
+      embedder = StructureClassifier()
+      query_embedding = embedder.embed_batch([args.query])[0]
       should_clauses.append(
         {"knn": {"embedding": {"vector": query_embedding, "k": args.size}}}
       )

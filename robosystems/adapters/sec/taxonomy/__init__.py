@@ -1,4 +1,7 @@
-"""Canonical financial concepts for semantic enrichment, embedded once per process.
+"""Curated SEC tables: plain concept names to qnames, and the statement types.
+
+Nothing here is assigned to an element. The statement types are embedded once
+per process, for a statement the title rule misses.
 
 Pass an already-loaded fastembed model to avoid loading a second one.
 """

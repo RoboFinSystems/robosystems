@@ -193,8 +193,11 @@ def test_each_value_with_a_figure_is_a_fact_in_its_statements_set(projected):
 def test_a_set_hangs_off_the_styles_structure_and_a_fact_off_its_element(projected):
   _, elements, networks = style_networks("CorporateFiler")
   income = next(n for n in networks if n.statement == "income")
-  sets = {row["to"] for row in _read(projected, "STRUCTURE_HAS_FACT_SET")}
-  assert {row["from"] for row in _read(projected, "STRUCTURE_HAS_FACT_SET")} == {
+  hung = _read(projected, "STRUCTURE_HAS_FACT_SET")
+  sets = {row["to"] for row in hung}
+  kinds = {row["identifier"]: row["type"] for row in _read(projected, "Structure")}
+  # A filer's metrics hang off their package's structure, not a statement's.
+  assert {row["from"] for row in hung if kinds[row["from"]] == "Statement"} == {
     structure_id(income.role)
   }
   assert sets == {row["identifier"] for row in _read(projected, "FactSet")}
@@ -230,7 +233,10 @@ def _in_series(start: date, end: date, row: str, series: str = SERIES) -> str:
 
 def test_a_filers_series_is_one_set_holding_its_year_and_its_quarters(projected):
   series = graph_id("factset", SERIES)
-  assert _read(projected, "ENTITY_HAS_FACT_SET") == [{"from": "entity-1", "to": series}]
+  metrics = graph_id("factset", SERIES.replace("#income#", "#filer_metrics#"))
+  assert sorted(_read(projected, "ENTITY_HAS_FACT_SET"), key=str) == sorted(
+    [{"from": "entity-1", "to": series}, {"from": "entity-1", "to": metrics}], key=str
+  )
   assert series not in {row["to"] for row in _read(projected, "REPORT_HAS_FACT_SET")}
   held = {
     row["to"]
@@ -608,3 +614,55 @@ def test_trailing_twelve_months_are_placed_by_how_far_into_the_year_they_end(
 ):
   value = TrailingValue(REVENUE, date(2024, 7, 1), end, 1.0, "trailing", "q", opened)
   assert _place(value) == place
+
+
+MARGIN = "rs-filer-metric:GrossProfitMargin"
+
+
+def test_a_filers_metric_is_a_fact_that_leads_to_the_series_facts_it_is_made_of(
+  projected,
+):
+  key = (
+    f"series:0000000001#CorporateFiler#filer_metrics#standardized#{JAN}/{DEC}#{MARGIN}"
+  )
+  margin = graph_id("fact", key)
+  (fact,) = [row for row in _read(projected, "Fact") if row["identifier"] == margin]
+  # Gross profit of 200 on revenues of 500, for the year the series holds.
+  assert (fact["numeric_value"], fact["basis"]) == (0.4, "metric")
+  assert (fact["fiscal_year"], fact["fiscal_period"]) == (2025, "FY")
+  made_from = {
+    row["to"]: (row["weight"], row["computation"], row["formula"])
+    for row in _read(projected, "FACT_DERIVED_FROM_FACT")
+    if row["from"] == margin
+  }
+  said = "Gross Profit Margin = Gross Profit / Revenues"
+  rule = "$GrossProfitMargin = ($GrossProfit / $Revenues)"
+  assert made_from == {
+    _in_series(JAN, DEC, GROSS): (1.0, said, rule),
+    _in_series(JAN, DEC, REVENUE): (1.0, said, rule),
+  }
+  # A ratio has no unit; the element is the package's own.
+  assert margin not in {row["from"] for row in _read(projected, "FACT_HAS_UNIT")}
+  named = {row["identifier"]: row["qname"] for row in _read(projected, "Element")}
+  (element,) = [
+    row["to"] for row in _read(projected, "FACT_HAS_ELEMENT") if row["from"] == margin
+  ]
+  assert named[element] == MARGIN
+
+
+def test_a_metric_package_is_a_structure_that_lists_its_metrics(projected):
+  structures = {row["name"]: row for row in _read(projected, "Structure")}
+  assert structures["Filer Metrics"]["type"] == "Metrics"
+  assert structures["Key Financial Metrics"]["type"] == "Metrics"
+  listed = {
+    row["to"]
+    for row in _read(projected, "STRUCTURE_HAS_ASSOCIATION")
+    if row["from"] == structures["Filer Metrics"]["identifier"]
+  }
+  assert len(listed) == 14
+
+
+def test_a_metric_with_no_balance_before_its_year_is_not_written(projected):
+  # Return on equity wants the equity a year ago, which this filer never states.
+  facts = [row["uri"] for row in _read(projected, "Fact")]
+  assert not [uri for uri in facts if uri.endswith("rs-metric:ReturnOnEquity")]

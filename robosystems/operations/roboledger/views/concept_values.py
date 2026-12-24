@@ -13,7 +13,9 @@ from typing import Any
 
 from robosystems.operations.roboledger.views.fact_dedup import precision_rank
 
-STANDARDIZED_PREFIX = "rs-gaap:"
+# A standardized row, and a metric computed from standardized rows: the
+# library's catalog and the package tried on public filers beside it.
+STANDARDIZED_PREFIXES = ("rs-gaap:", "rs-metric:", "rs-filer-metric:")
 STANDARDIZED, FILED = "standardized", "filed"
 
 # How near, in days, a standardized value of the same kind must end for a filed
@@ -256,7 +258,7 @@ def filed_tags(
   waiting = list(fact_ids)
   while waiting:
     for source_id, qname in sources.get(waiting.pop(0), ()):
-      if not qname.startswith(STANDARDIZED_PREFIX):
+      if not qname.startswith(STANDARDIZED_PREFIXES):
         tags.setdefault(qname, None)
       elif source_id not in sources:
         stopped.add(qname)

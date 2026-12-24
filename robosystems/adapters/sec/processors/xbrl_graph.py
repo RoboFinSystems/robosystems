@@ -2,7 +2,7 @@
 
 xbrlkit loads, parses and projects the filing (so its rows match
 ``xbrlkit build --format lpg``); this module adds the platform steps on top:
-text-block externalization to the CDN, semantic enrichment, the schema-aware
+text-block externalization to the CDN, structure classification, the schema-aware
 parquet writer, and the structure fact sets.
 """
 
@@ -30,9 +30,9 @@ from robosystems.adapters.sec.config import (
   XBRL_EXTERNALIZE_LARGE_VALUES,
   XBRL_FILING_ARTIFACTS,
   XBRL_KEEP_TEXTBLOCKS_INLINE,
-  XBRL_SEMANTIC_ENRICHMENT,
   XBRL_SKIP_TEXTBLOCK_FACTS,
   XBRL_STANDARDIZED_FILENAMES,
+  XBRL_STRUCTURE_CLASSIFICATION,
   XBRL_TYPE_PREFIXES,
 )
 from robosystems.adapters.sec.processors.artifacts import FilingArtifactWriter
@@ -74,7 +74,7 @@ class XBRLGraphProcessor:
     output_dir="./data/output",
     schema_config=None,
     local_file_path=None,
-    enricher=None,
+    classifier=None,
   ):
     logger.debug(f"Initializing XBRL processor for report URI: {report_uri}")
     self.report_uri = report_uri
@@ -122,9 +122,9 @@ class XBRLGraphProcessor:
     self.enable_type_prefixes = XBRL_TYPE_PREFIXES
     self.enable_column_standardization = XBRL_COLUMN_STANDARDIZATION
 
-    # Semantic enrichment (a shared enricher avoids reloading the model per filing)
-    self.enable_semantic_enrichment = XBRL_SEMANTIC_ENRICHMENT
-    self._enricher = enricher
+    # Structure classification (a shared classifier avoids reloading the model per filing)
+    self.enable_structure_classification = XBRL_STRUCTURE_CLASSIFICATION
+    self._classifier = classifier
 
     if not schema_config:
       raise ValueError(
@@ -140,7 +140,7 @@ class XBRLGraphProcessor:
     self.df_manager = DataFrameManager(
       self.schema_adapter, self.ingest_adapter, self.enable_column_standardization
     )
-    # The enrichment, classification and parquet steps read the tables as
+    # The classification and parquet steps read the tables as
     # plain attributes (self.elements_df, self.facts_df, …); bind each one
     # empty here and fill them from the projection in process().
     for df_attr_name, df in self.df_manager.initialize_all_dataframes().items():
@@ -167,7 +167,7 @@ class XBRLGraphProcessor:
     )
 
   def process(self):
-    """Load, parse, project, enrich and write the filing.
+    """Load, parse, project, classify and write the filing.
 
     A filing whose instance document cannot be found is marked ``failed`` and
     produces no parquet, so no phantom relationships reach the graph; the
@@ -203,9 +203,9 @@ class XBRLGraphProcessor:
       self._externalize_large_values()
       self._write_filing_artifacts(full_model)
 
-      if self.enable_semantic_enrichment:
-        logger.info("Computing semantic enrichments")
-        self.enrich_dataframes()
+      if self.enable_structure_classification:
+        logger.info("Classifying structures")
+        self.classify_structures()
 
       logger.info("Outputting parquet files")
       self.output_parquet_files()
@@ -280,28 +280,28 @@ class XBRLGraphProcessor:
     except Exception as e:
       logger.warning(f"Structure fact sets failed (non-critical): {e}")
 
-  def enrich_dataframes(self):
+  def classify_structures(self):
     """Give each Structure its canonical type.
 
     A Statement is typed from its title; one the title rule cannot read falls
     back to an embedding, computed transiently and never persisted. A
     Disclosure is typed only by the cover-page rule and the balance sheet
     roll-up rule, both read from its elements."""
-    from robosystems.adapters.sec.enrichment import (
-      SemanticEnricher,
+    from robosystems.adapters.sec.structure_classification import (
+      StructureClassifier,
       classify_statement,
       compose_structure_text,
       parse_structure_definition,
     )
 
     if hasattr(self, "structures_df") and not self.structures_df.empty:
-      logger.info(f"Enriching {len(self.structures_df)} structures")
+      logger.info(f"Classifying {len(self.structures_df)} structures")
 
       # The fastembed model loads on first embed, so a filing whose statements
       # all match the title rule never loads it.
-      if self._enricher is None:
-        self._enricher = SemanticEnricher()
-      enricher = self._enricher
+      if self._classifier is None:
+        self._classifier = StructureClassifier()
+      classifier = self._classifier
 
       if "canonical_type" not in self.structures_df.columns:
         self.structures_df["canonical_type"] = None
@@ -337,7 +337,7 @@ class XBRLGraphProcessor:
       ]
       embeddings: dict[int, list[float]] = {}
       if needs_embedding:
-        embedded = enricher.embed_batch([texts[i] for i in needs_embedding])
+        embedded = classifier.embed_batch([texts[i] for i in needs_embedding])
         embeddings = dict(zip(needs_embedding, embedded, strict=True))
 
       structure_elements = self._structure_element_qnames()
@@ -348,20 +348,20 @@ class XBRLGraphProcessor:
         canonical_type = titled[idx]
         if canonical_type is None and block_type == "Statement":
           if idx in embeddings:
-            canonical_type = enricher.match_structure_canonical(embeddings[idx])
+            canonical_type = classifier.match_structure_canonical(embeddings[idx])
         elif canonical_type is None and block_type == "Disclosure":
           elements = structure_elements.get(str(row.get("identifier")), [])
           if elements:
-            canonical_type = enricher.detect_dei_structure(
+            canonical_type = classifier.detect_dei_structure(
               elements
-            ) or enricher.detect_balance_sheet_rollup(elements)
+            ) or classifier.detect_balance_sheet_rollup(elements)
         canonical_types.append(canonical_type)
 
       self.structures_df["canonical_type"] = canonical_types
 
       classified = sum(1 for c in canonical_types if c is not None)
       logger.info(
-        f"Structure enrichment complete: {classified}/{len(self.structures_df)} classified"
+        f"Structure classification complete: {classified}/{len(self.structures_df)} classified"
       )
 
   def _structure_element_qnames(self) -> dict[str, list[str]]:

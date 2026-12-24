@@ -1100,6 +1100,23 @@ class TestStandardizedRows:
 
   @pytest.mark.asyncio
   @pytest.mark.unit
+  async def test_a_metric_is_read_where_the_standardized_rows_are(
+    self, mock_repository
+  ):
+    metrics = ["rs-metric:ReturnOnEquity", "rs-filer-metric:GrossProfitMargin"]
+    with patch(PATCH_REPO, return_value=mock_repository):
+      await query_fact_grid(
+        "sec", elements=metrics, entities=["AAA", "BBB"], fiscal_period="Q2TTM"
+      )
+    # One read, of the filers' own sets: a metric is in no filing.
+    mock_repository.execute_query.assert_awaited_once()
+    query, params = mock_repository.execute_query.call_args[0]
+    assert "REPORT_HAS_FACT" not in query
+    assert params["elements"] == metrics
+    assert params["fiscal_period"] == "Q2TTM"
+
+  @pytest.mark.asyncio
+  @pytest.mark.unit
   async def test_a_form_keeps_the_values_of_its_filings(self, mock_repository):
     mock_repository.execute_query.side_effect = [
       [{"accession": "0001-25-000001"}],

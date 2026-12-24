@@ -4,7 +4,7 @@ The parse is stubbed with a synthetic ``XbrlModel`` (Arelle never runs), so
 these tests cover what the processor owns: the filing's coordinates from the
 EDGAR metadata, the projected rows bound as DataFrames and written as
 parquet, and the platform steps that run on top — externalization,
-enrichment, classification — reading the rows the projection wrote.
+structure classification — reading the rows the projection wrote.
 """
 
 import os
@@ -280,9 +280,9 @@ def model(sec_report):
 
 @pytest.fixture(autouse=True)
 def platform_steps_off(monkeypatch):
-  """Externalization, enrichment and the fact sets are opt-in per test."""
+  """Externalization, classification and the fact sets are opt-in per test."""
   monkeypatch.setattr(xbrl_graph, "XBRL_EXTERNALIZE_LARGE_VALUES", False)
-  monkeypatch.setattr(xbrl_graph, "XBRL_SEMANTIC_ENRICHMENT", False)
+  monkeypatch.setattr(xbrl_graph, "XBRL_STRUCTURE_CLASSIFICATION", False)
   monkeypatch.setattr(xbrl_graph, "XBRL_SKIP_TEXTBLOCK_FACTS", False)
   monkeypatch.setattr(
     xbrl_graph.XBRLGraphProcessor, "build_fact_sets", lambda self: None
@@ -743,30 +743,30 @@ class TestExternalization:
 
 
 @pytest.mark.unit
-class TestEnrichment:
+class TestStructureClassification:
   def test_a_titled_statement_skips_embedding(
     self, tmp_path, sec_filer, sec_report, model, monkeypatch
   ):
-    enricher = MagicMock(name="SemanticEnricher")
+    classifier = MagicMock(name="StructureClassifier")
 
-    processor = _processor(tmp_path, sec_filer, sec_report, enricher=enricher)
-    processor.enable_semantic_enrichment = True
+    processor = _processor(tmp_path, sec_filer, sec_report, classifier=classifier)
+    processor.enable_structure_classification = True
     _run(processor, model)
 
     structure = _rows(processor, "Structure")[0]
     assert structure["name"] == "CONSOLIDATED BALANCE SHEETS"
     assert structure["type"] == "Statement"
     assert structure["canonical_type"] == "balance_sheet"
-    enricher.embed_batch.assert_not_called()
+    classifier.embed_batch.assert_not_called()
 
   def test_only_an_unrecognised_statement_is_embedded(
     self, tmp_path, sec_filer, sec_report, monkeypatch
   ):
-    enricher = MagicMock(name="SemanticEnricher")
-    enricher.embed_batch.side_effect = lambda texts: [[0.1, 0.2]] * len(texts)
-    enricher.match_structure_canonical.return_value = "income_statement"
+    classifier = MagicMock(name="StructureClassifier")
+    classifier.embed_batch.side_effect = lambda texts: [[0.1, 0.2]] * len(texts)
+    classifier.match_structure_canonical.return_value = "income_statement"
 
-    processor = _processor(tmp_path, sec_filer, sec_report, enricher=enricher)
+    processor = _processor(tmp_path, sec_filer, sec_report, classifier=classifier)
     processor.structures_df = pd.DataFrame(
       [
         {
@@ -789,10 +789,10 @@ class TestEnrichment:
         },
       ]
     )
-    processor.enrich_dataframes()
+    processor.classify_structures()
 
-    (texts,), _ = enricher.embed_batch.call_args
-    assert enricher.embed_batch.call_count == 1
+    (texts,), _ = classifier.embed_batch.call_args
+    assert classifier.embed_batch.call_count == 1
     assert len(texts) == 1 and "Results Summary" in texts[0]
     assert list(processor.structures_df["canonical_type"])[:2] == [
       "balance_sheet",
@@ -807,7 +807,7 @@ class TestFactSets:
   ):
     monkeypatch.undo()
     monkeypatch.setattr(xbrl_graph, "XBRL_EXTERNALIZE_LARGE_VALUES", False)
-    monkeypatch.setattr(xbrl_graph, "XBRL_SEMANTIC_ENRICHMENT", False)
+    monkeypatch.setattr(xbrl_graph, "XBRL_STRUCTURE_CLASSIFICATION", False)
     factset_id = "fs-1"
     result = MagicMock()
     result.factsets_df = pd.DataFrame(
@@ -844,7 +844,7 @@ class TestFactSets:
   ):
     monkeypatch.undo()
     monkeypatch.setattr(xbrl_graph, "XBRL_EXTERNALIZE_LARGE_VALUES", False)
-    monkeypatch.setattr(xbrl_graph, "XBRL_SEMANTIC_ENRICHMENT", False)
+    monkeypatch.setattr(xbrl_graph, "XBRL_STRUCTURE_CLASSIFICATION", False)
     processor = _processor(tmp_path, sec_filer, sec_report)
     with patch(
       "robosystems.adapters.sec.processors.factsets.StructureFactSetBuilder"

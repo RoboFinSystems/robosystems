@@ -104,7 +104,7 @@ RUN .venv/bin/xbrlkit cache extract \
     --cache-dir robosystems/adapters/sec/arelle/cache
 RUN uv sync --frozen --no-dev
 
-# Pre-cache fastembed model (BAAI/bge-small-en-v1.5) for XBRL semantic enrichment
+# Pre-cache fastembed model (BAAI/bge-small-en-v1.5) for statement typing and text search embeddings
 # Downloads ~130MB model weights at build time so containers start without network dependency
 ENV FASTEMBED_CACHE_PATH=/app/fastembed_cache
 RUN .venv/bin/python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"
