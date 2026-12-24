@@ -61,10 +61,17 @@ for one. ``basis``: ``stated`` (a figure the filer states), ``placed`` (filed
 lines read onto a row), ``derived`` (rows added up into a total the filer
 does not state) or ``difference`` (one span less a shorter one). ``check_status``,
 for a total the filer states: ``holds``, ``reclassified``, ``fails`` or
-``given``. And on a fact of a series, ``fiscal_year`` and ``fiscal_period``
-(``FY``, ``Q1`` to ``Q4``): the filer's own year, named for the calendar year
-it ends in, so the same year can be asked of filers whose years end in
-different months. A balance sheet at a year's end is ``FY``. The twelve months
+``given``. And on a fact of a filer's standardized series, ``fiscal_year`` and
+``fiscal_period`` (``FY``, ``Q1`` to ``Q4``): the filer's own year, named for
+the calendar year it ends in, so the same year can be asked of filers whose
+years end in different months. The label names one value in a statement: for
+one filer, one statement's row and one year and period it is on one fact, on
+one date. A series is a statement's, so a row that is on two statements
+(depreciation, on the income statement and the cash flow statement) has a
+labelled fact in each, told apart by the fact set. A fact of a corrected
+series carries no label: it is reached through its fact set, on the period
+of the standardized fact that has one. A balance sheet at a year's end is
+``FY``. The twelve months
 to the end of a span to date are ``Q1TTM``, ``Q2TTM`` or ``Q3TTM``, by the
 quarter of the year they end with, of the year they end in, with ``basis``
 ``trailing``: the year before, plus the span, less the same span a year
@@ -73,7 +80,12 @@ statement (the cash a cash flow statement ends on) has the same period and
 label and is no sum: it is the span to date's own figure, with that fact's
 ``basis``. At a year end the trailing twelve months are the ``FY`` fact. A fact in a
 filing's own set carries neither, and neither does a quarter whose place in
-its year was a guess.
+its year was a guess: one no longer span holds, and one outside the filer's
+fiscal years (a first period from the day a filer began, the months before a
+year end moved), which would otherwise take the name of a year it is not in.
+Nor does a year an annual report states where another of the filer's stated
+years shares days with it, would take the same name, and is taken as its
+fiscal year (``quarters.fiscal_years``).
 
 The two relationships and the four columns come from ``xbrlkit.schema``. Read
 with a version that lacks them, the relationships are written all the same
@@ -112,6 +124,7 @@ from robosystems.operations.standardization.metric_packages import (
   read_metrics,
 )
 from robosystems.operations.standardization.metrics import Held, compute, read
+from robosystems.operations.standardization.quarters import fiscal_years, year_end_of
 from robosystems.operations.standardization.styles import style_networks
 from robosystems.operations.standardization.trailing import TRAILING_PERIOD
 from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
@@ -460,12 +473,25 @@ def project(
     for name in ("filings", "values", "sources")
   }
   span = _SPAN.format(start="v.period_start", end="v.period_end")
+  # Tables compiled before the filer's fiscal year end was kept have none.
+  compiled_with = {
+    row[0]
+    for row in con.execute(
+      "DESCRIBE SELECT * FROM read_parquet(?, union_by_name = true)", [files["filings"]]
+    ).fetchall()
+  }
+  year_end = "f.fiscal_year_end" if "fiscal_year_end" in compiled_with else "NULL"
+  cover = (
+    "f.fiscal_year_end_month" if "fiscal_year_end_month" in compiled_with else "NULL"
+  )
   # Every standardized value of a filing the graph can hold: one with a
   # figure, in a filing staged with its report's and filer's identifiers.
   con.execute(
     f"""
     CREATE TABLE stated AS
     SELECT v.*, f.report_id, f.entity_id, f.cik, f.style, f.form, f.filed,
+           CAST({year_end} AS VARCHAR) AS fiscal_year_end,
+           CAST({cover} AS INTEGER) AS fiscal_year_end_month,
            'standardized:' || v.filing || '#' || v.statement || '#' || {span}
              || '#' || v.reading AS set_key
     FROM read_parquet(?, union_by_name = true) v
@@ -574,8 +600,13 @@ def project(
                       CAST(value AS VARCHAR) AS value, value AS numeric_value,
                       'Numeric' AS fact_type, 'standardized' AS value_type,
                       false AS has_dimensions, 0 AS dimension_count,
-                      coalesce(fiscal_year, 0) AS fiscal_year,
-                      coalesce(fiscal_period, '') AS fiscal_period,
+                      -- The label is the standardized reading's alone: a
+                      -- corrected fact with it would be a second value
+                      -- under the same year and period.
+                      CASE WHEN reading = 'standardized'
+                           THEN coalesce(fiscal_year, 0) ELSE 0 END AS fiscal_year,
+                      CASE WHEN reading = 'standardized'
+                           THEN coalesce(fiscal_period, '') ELSE '' END AS fiscal_period,
                       coalesce(basis, '') AS basis,
                       coalesce(check_status, '') AS check_status FROM facts""",
     "FactSet": """SELECT set_id AS identifier, reading AS factset_type,
@@ -661,6 +692,43 @@ _YEAR_LONG = "{end} - {start} BETWEEN 349 AND 379"
 _UNIT = "cik, style, statement, period_start, period_end"
 
 
+def _other_years(con: duckdb.DuckDBPyConnection) -> None:
+  """``other_years``: the years a filer's annual reports state that are not
+  taken as its fiscal years (``quarters.fiscal_years``, as the quarters were
+  placed). Two of them can overlap, after a year end moved and a whole year
+  was reported on the new calendar, and both would take one name."""
+  found = con.execute(
+    f"""
+    SELECT cik, any_value(fiscal_year_end), period_start, period_end,
+           any_value(fiscal_year_end_month)
+    FROM stated
+    WHERE form = '10-K' AND reading = 'standardized' AND statement <> 'balance'
+      AND {_YEAR_LONG.format(start="period_start", end="period_end")}
+    GROUP BY cik, period_start, period_end
+    """
+  ).fetchall()
+  # filer -> year -> the month its filing's cover page gives
+  stated: dict[str, dict[tuple[date, date], int | None]] = {}
+  year_ends: dict[str, tuple[int, int]] = {}
+  for cik, recorded, start, end, cover_month in found:
+    stated.setdefault(cik, {})[(start, end)] = cover_month
+    if cik not in year_ends and (year_end := year_end_of(recorded)) is not None:
+      year_ends[cik] = year_end
+  others = [
+    (cik, start, end)
+    for cik, years in stated.items()
+    if len(years) > 1
+    for start, end in sorted(
+      set(years) - fiscal_years(years, year_ends.get(cik), years)
+    )
+  ]
+  con.execute(
+    "CREATE TABLE other_years (cik VARCHAR, period_start DATE, period_end DATE)"
+  )
+  if others:
+    con.executemany("INSERT INTO other_years VALUES (?, ?, ?)", others)
+
+
 def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
   """Add each filer's series to ``sets``, ``facts`` and ``lineage``.
 
@@ -714,6 +782,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
       ),
       [str(quarters)],
     )
+  _other_years(con)
   # The periods an annual report states that the quarters do not already
   # hold (its year-end balance sheet is the fourth quarter's): each from the
   # report filed first.
@@ -732,9 +801,15 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     ),
     -- The day the year a report covers starts: its balance sheet has no
     -- start of its own to say which year it ends.
+    -- A year that is not taken as the filer's fiscal year names none.
     years AS (
-      SELECT filing, period_end, min(period_start) AS year_start FROM stated
+      SELECT filing, period_end, min(period_start) AS year_start FROM stated s
       WHERE {_YEAR_LONG.format(start="period_start", end="period_end")}
+        AND NOT EXISTS (
+          SELECT 1 FROM other_years o
+          WHERE o.cik = s.cik AND o.period_start = s.period_start
+            AND o.period_end = s.period_end
+        )
       GROUP BY ALL
     )
     SELECT s.cik, s.style, s.statement, s.reading, s."row", s.period_start,
@@ -923,7 +998,10 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
 
   Computed from the filer's series, one reading at a time: a flow metric for
   each fiscal year and each twelve trailing months the series holds, a figure
-  at a date for each balance sheet. A metric fact is in a set of its own that
+  at a date for each balance sheet. A metric takes the fiscal year and period
+  of what it was computed over, so one at a balance date the series could not
+  place in a year is written all the same, and like that balance sheet names
+  none. A metric fact is in a set of its own that
   hangs off the filer and off its package's structure, and leads to the series
   facts it was computed from, each at the share it entered at, with the rule
   beside it.
@@ -957,7 +1035,9 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
            q.entity_id, q.unit_id
     FROM series_facts q
     WHERE list_contains(?, q.style) AND list_contains(?, q."row")
-      AND q.fiscal_period IS NOT NULL
+      -- A span has to be named to be known for a year or for twelve trailing
+      -- months; a balance sheet is one whatever it is named.
+      AND (q.fiscal_period IS NOT NULL OR q.statement = 'balance')
     -- The income statement before the cash flow statement: a row on both is
     -- read from the first.
     ORDER BY q.cik, q.style, q.reading, q.statement = 'income' DESC, q.statement
@@ -988,7 +1068,7 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
     cik, style, reading = key
     flows: dict[tuple[date, date], dict[str, Held]] = {}
     stocks: dict[date, dict[str, Held]] = {}
-    labels: dict[tuple[date | None, date], tuple[int | None, str]] = {}
+    labels: dict[tuple[date | None, date], tuple[int | None, str | None]] = {}
     units: dict[str, str | None] = {}
     entity = rows[0][11]
     for _, _, _, statement, row, start, end, value, fact, year, period, _, unit in rows:
@@ -996,7 +1076,11 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
       if statement == "balance":
         stocks.setdefault(end, {}).setdefault(row, Held(value, fact))
         labels.setdefault((None, end), (year, period))
-      elif start is not None and (period == "FY" or period.endswith(TRAILING_PERIOD)):
+      elif (
+        start is not None
+        and period is not None
+        and (period == "FY" or period.endswith(TRAILING_PERIOD))
+      ):
         flows.setdefault((start, end), {}).setdefault(row, Held(value, fact))
         labels.setdefault((start, end), (year, period))
 

@@ -21,9 +21,12 @@ their periods and single dimensions, and the labels of the elements on them.
         [--form 10-Q] [--fiscal-year 2025]
 
 One form and one fiscal year a file. Each report keeps the form, fiscal year
-and fiscal period it names for itself, the day it was filed, and its own and
-its filer's identifiers in the graph; each fact keeps its identifier and its
-unit too.
+and fiscal period it names for itself, the day it was filed, its own and its
+filer's identifiers in the graph, and where the filer's fiscal year ends two
+ways: the month the report's own cover page gives
+(``Report.fiscal_year_end_month``), and the month and day the graph holds for
+the filer (``Entity.fiscal_year_end``, four digits, the filer's latest); each
+fact keeps its identifier and its unit too.
 
 Its one reader is ``generate_filer_styles``.
 """
@@ -38,6 +41,8 @@ from pathlib import Path
 import duckdb
 
 _LABEL = "http://www.xbrl.org/2003/role/label"
+# A part file's place in the order its filings were filed.
+_FILED_IN = r"regexp_extract(filename, 'filed=(\d{4}-Q\d)', 1) || '/' || filename"
 _DOCUMENTATION = "http://www.xbrl.org/2003/role/documentation"
 
 
@@ -108,24 +113,33 @@ class _Tables:
     single = self.folder / "relationships" / f"{edge}.parquet"
     return single.exists() or (self.folder / "relationships" / edge).is_dir()
 
-  def _files(self, kind: str, name: str) -> str:
+  def _files(self, kind: str, name: str, *, named: bool = False) -> str:
     single = self.folder / kind / f"{name}.parquet"
     found = [single] if single.exists() else []
     found += sorted((self.folder / kind / name).glob("*.parquet"))
     if not found:
       raise FileNotFoundError(f"no {kind}/{name} table under {self.folder}")
     listed = ", ".join("'" + str(path).replace("'", "''") + "'" for path in found)
-    return f"read_parquet([{listed}], union_by_name=true)"
+    return f"read_parquet([{listed}], union_by_name=true{', filename=true' if named else ''})"
 
   def node(self, table: str, columns: str, where: str = "true") -> str:
+    # A filer is written once a filing, with what it said of itself then (its
+    # fiscal year end among it). What its latest filing says is taken, by the
+    # quarter it was filed in and then the file, as staging takes it.
+    latest = table == "Entity"
+
+    def one(column: str) -> str:
+      return f"arg_max({column}, {_FILED_IN})" if latest else f"any_value({column})"
+
     kept = "".join(
-      f", any_value({column.strip()}) AS {column.strip()}"
+      f", {one(column.strip())} AS {column.strip()}"
       for column in columns.split(",")
       if column.strip() != "identifier"
     )
     return (
       f"(SELECT * FROM (SELECT identifier AS off, identifier{kept} "
-      f"FROM {self._files('nodes', table)} GROUP BY identifier) WHERE {where})"
+      f"FROM {self._files('nodes', table, named=latest)} GROUP BY identifier) "
+      f"WHERE {where})"
     )
 
   def _edge(self, edge: str) -> str:
@@ -260,12 +274,14 @@ def stage(
       f"""SELECT r.off AS rep, r.accession_number, r.report_date, e.ticker, e.cik,
                  r.form, r.fiscal_year_focus AS fiscal_year,
                  r.fiscal_period_focus AS fiscal_period, r.filing_date,
-                 r.identifier AS report_id, e.identifier AS entity_id
-          FROM {node("Report", "identifier, accession_number, report_date, filing_date, form, fiscal_year_focus, fiscal_period_focus", wanted)} r
+                 r.identifier AS report_id, e.identifier AS entity_id,
+                 e.fiscal_year_end, r.fiscal_year_end_month
+          FROM {node("Report", "identifier, accession_number, report_date, filing_date, form, fiscal_year_focus, fiscal_period_focus, fiscal_year_end_month", wanted)} r
           JOIN (SELECT s.off AS ent, i.dst AS rep
                 FROM {many("ENTITY_HAS_REPORT", node("Entity", "cik"), "off")}) er
             ON er.rep = r.off
-          JOIN {node("Entity", "identifier, ticker, cik")} e ON e.off = er.ent""",
+          JOIN {node("Entity", "identifier, ticker, cik, fiscal_year_end")} e
+            ON e.off = er.ent""",
     ),
     (
       "sstruct",

@@ -183,6 +183,8 @@ The request body is a `CreateViewRequest` (defined in [`models/api/views/view_co
 
 You must provide at least one concept filter **and** at least one period filter, or the request returns `400`. Note that `fiscal_period` is *not* a period filter — it narrows the fiscal context of an already-scoped query.
 
+`period_type: "quarterly"` takes a fiscal quarter: a duration of 80 to 119 days. That is wider than the graph's `duration_type` of `quarterly`, which stops at 100 days, so the quarter of sixteen or seventeen weeks in a year laid out in weeks is returned with the other three; four calendar months are 120 days or more and are not a quarter. On the SEC repository it is the length the standardized series calls a quarter, so `fiscal_period: "Q4"` returns the same quarter with `period_type: "quarterly"` and without it. Another span of that length, such as the period since a company began, is returned with its dates; where it ends the same day as a quarter, the quarter alone is returned.
+
 On a **shared-repository** graph (SEC), `entity` or `entities` is required as well: those graphs host thousands of filers, so an unscoped query returns an arbitrary slice of arbitrary companies. A tenant graph is already scoped to its entity by the URL — and that entity is often a private company with no ticker or CIK to filter on — so the requirement applies only to shared repos.
 
 Other optional fields scope the query further: `entity`, `entities[]`, `form`, `fiscal_period` (`FY`, `Q1`, …), `include_summary`, `limit` (default `250`, max `5000`), and `view_config`.

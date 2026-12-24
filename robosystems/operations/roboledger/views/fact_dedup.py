@@ -60,6 +60,22 @@ def keep_most_precise(
   return deduped
 
 
+def keep_the_shorter_span(
+  rows: list[dict[str, Any]],
+  line: Callable[[dict[str, Any]], Hashable],
+  start: Callable[[dict[str, Any]], Any],
+) -> list[dict[str, Any]]:
+  """Of rows that are one line over spans ending the same day, those over the
+  shortest. ``line(row)`` is all that identifies a row but the day its span
+  starts; ``start(row)`` that day as ISO text. Order is kept."""
+  latest: dict[Hashable, str] = {}
+  for row in rows:
+    key, opened = line(row), str(start(row) or "")
+    if opened > latest.get(key, ""):
+      latest[key] = opened
+  return [row for row in rows if str(start(row) or "") == latest.get(line(row), "")]
+
+
 def units_reported_together(
   rows: list[dict[str, Any]], line: Callable[[dict[str, Any]], Hashable]
 ) -> list[str]:

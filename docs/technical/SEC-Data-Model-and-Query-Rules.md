@@ -121,7 +121,7 @@ The graph holds each filing as XBRL facts linked to the aspects that give them m
 | **`Report`** | One filing | `form` (`10-K`, `10-Q`, `20-F`, `40-F`), `filing_date`, `report_date` (period end), `accession_number`, `fiscal_year_focus`, `fiscal_period_focus` (`FY`, `Q1`–`Q3`), `fiscal_year_end_month` |
 | **`Fact`** | One reported value | `numeric_value`, `value`, `fact_type` (`Numeric` / `Nonnumeric`), `value_type` (`inline` / `external`), `content_type`, `decimals`, `has_dimensions`, `dimension_count` |
 | **`Element`** | The concept a fact reports | `qname` (e.g. `us-gaap:Revenues`), `name`, `period_type`, `balance`, `is_numeric`, `is_textblock` |
-| **`Period`** | When a fact applies | `period_type` (`instant` / `duration` / `forever`), `start_date`, `end_date`, `duration_type`, `calendar_year`, `calendar_quarter`, `calendar_period_key` |
+| **`Period`** | When a fact applies | `period_type` (`instant` / `duration` / `forever`), `start_date`, `end_date`, `days_in_period`, `duration_type`, `calendar_year`, `calendar_quarter`, `calendar_period_key` |
 | **`Unit`** | Unit of measure | `measure` (e.g. `iso4217:USD`, `shares`) |
 | **`Dimension`** | An axis–member qualifier | `axis`, `member`, `axis_uri`, `member_uri`, `dimension_type` |
 
@@ -195,9 +195,43 @@ Every filing has its own `Structure` nodes, so tens of thousands share `canonica
 
 Three things are added during processing, beyond what the filings carry:
 
-- **Standardized rows** — `rs-gaap` elements hold one row per concept across US GAAP filers, whatever tag each used: `rs-gaap:Revenues`, `rs-gaap:OperatingIncomeLoss`, `rs-gaap:Assets`. Filter `e.qname` on one and add `f.fiscal_period = 'FY'` (or `'Q1'` to `'Q4'`) to read the company's series, one value per period. `f.fiscal_period = 'Q1TTM'`, `'Q2TTM'` or `'Q3TTM'` reads the trailing twelve months to the end of that quarter of `f.fiscal_year`, for income statement and cash flow rows: the last fiscal year, plus the year to date, less the same span a year earlier, with `f.basis = 'trailing'` and three `FACT_DERIVED_FROM_FACT` edges to the figures it is made of. The cash a cash flow statement ends on carries the same label and period, and is the balance at that date as stated, with the basis of the fact it was read from and one edge. At a fiscal year end the trailing twelve months are the `'FY'` value. A trailing value runs as long as a year, so a query that filters on the period's length alone and not on `fiscal_period` returns both. Metrics are facts of the same kind for corporate filers, on `rs-metric` elements (the library's catalog: `rs-metric:ReturnOnEquity`, `rs-metric:CurrentRatio`) and `rs-filer-metric` elements (those tried on the filings first: `rs-filer-metric:GrossProfitMargin`, `rs-filer-metric:InventoryTurnover`), with `f.basis = 'metric'`: one for each fiscal year and each trailing twelve months, and for a ratio of balances one at each balance date. Each `FACT_DERIVED_FROM_FACT` edge of a metric leads to a standardized fact it was computed from and carries the rule in `formula`; an average is of the balance on the day before the span starts and on the day it ends, each at weight 0.5. A metric a filer lacks an input for has no fact. IFRS filers and some US filers have none. `build-fact-grid` reads the same rows under plain names (`revenue`, `total_assets`) and falls back to the filer's own tag.
+- **Standardized rows** — `rs-gaap` elements hold one row per concept across US GAAP filers, whatever tag each used: `rs-gaap:Revenues`, `rs-gaap:OperatingIncomeLoss`, `rs-gaap:Assets`. Filter `e.qname` on one and add `f.fiscal_period = 'FY'` (or `'Q1'` to `'Q4'`) to read the company's series, one value per period in each statement's series (below). `f.fiscal_period = 'Q1TTM'`, `'Q2TTM'` or `'Q3TTM'` reads the trailing twelve months to the end of that quarter of `f.fiscal_year`, for income statement and cash flow rows: the last fiscal year, plus the year to date, less the same span a year earlier, with `f.basis = 'trailing'` and three `FACT_DERIVED_FROM_FACT` edges to the figures it is made of. The cash a cash flow statement ends on carries the same label and period, and is the balance at that date as stated, with the basis of the fact it was read from and one edge. At a fiscal year end the trailing twelve months are the `'FY'` value. A trailing value runs as long as a year, so a query that filters on the period's length alone and not on `fiscal_period` returns both. Metrics are facts of the same kind for corporate filers, on `rs-metric` elements (the library's catalog: `rs-metric:ReturnOnEquity`, `rs-metric:CurrentRatio`) and `rs-filer-metric` elements (those tried on the filings first: `rs-filer-metric:GrossProfitMargin`, `rs-filer-metric:InventoryTurnover`), with `f.basis = 'metric'`: one for each fiscal year and each trailing twelve months, and for a ratio of balances one at each balance date. Each `FACT_DERIVED_FROM_FACT` edge of a metric leads to a standardized fact it was computed from and carries the rule in `formula`; an average is of the balance on the day before the span starts and on the day it ends, each at weight 0.5. A metric a filer lacks an input for has no fact. IFRS filers and some US filers have none. `build-fact-grid` reads the same rows under plain names (`revenue`, `total_assets`) and falls back to the filer's own tag.
 - **`Entity.industry`** and the **`ENTITY_HAS_INDUSTRY`** edges — each filer placed in the industry classification. A filer has one edge with `is_primary` (and `Entity.industry` repeats that node's identifier) and may have others where it earns a material share of revenue elsewhere. The edge says how the filer was placed: `method` is `filing` (read from its annual report), `recall` or `crosswalk` (its SIC code alone), `confidence` is `high`, `medium` or `low`, and `review` marks a placement two readings disagreed on. A filer not yet placed has no edge and a null `industry`. `sic` and `sic_description` are the SEC's own, coarser assignment and are unchanged.
 - **`Structure.canonical_type`** — the statement a structure is: `income_statement`, `balance_sheet`, `cash_flow_statement`, `equity_statement` or `comprehensive_income`, read from its title. One statement of operations and comprehensive income is `income_statement`. A cover page carries `DocumentInformation` or `EntityInformation`, a balance sheet roll-up in a note `AssetsRollUp` or `LiabilitiesAndEquityRollUp`; every other structure carries null.
+
+A fiscal label names one value in a statement: for one company, one `rs-gaap` element, one statement and one `fiscal_year` and `fiscal_period`, it is on one fact, on one period. The series is written by the nightly build of the graph, so a rule below that is newer than the last build is not yet in the graph: until the first build after a release, the facts carry the labels the build before gave them.
+
+- **A row on two statements has a value in each.** A company's series is kept by statement, and about two dozen rows of every style are on both the income statement and the cash flow statement: depreciation and amortization, share-based compensation, deferred income tax, gains and losses on disposals, impairments. Where a company's lines put a value on such a row in both, the label is on two facts, one in each statement's series, and the two can differ. Most companies carry these rows on the cash flow statement alone. `build-fact-grid` returns the income statement's where the company has one there, else the cash flow statement's. In Cypher, pick the statement through the fact set:
+
+  ```cypher
+  MATCH (ent:Entity {ticker: $ticker})-[:ENTITY_HAS_FACT_SET]->(fs:FactSet)
+        -[:FACT_SET_CONTAINS_FACT]->(f:Fact {has_dimensions: false})
+        -[:FACT_HAS_ELEMENT]->(e:Element),
+        (f)-[:FACT_HAS_PERIOD]->(p:Period)
+  WHERE e.qname = 'rs-gaap:DepreciationDepletionAndAmortization'
+    AND f.fiscal_period = 'FY' AND fs.factset_type = 'standardized'
+    AND fs.provenance CONTAINS '"statement":"cashflow"'
+  RETURN f.fiscal_year AS fiscal_year, p.end_date AS period_end, f.value AS value
+  ```
+
+  `"statement":"income"` reads the income statement's, for a company that carries the row there. A row that is on one statement (revenue, net income, total assets) needs the label and nothing more.
+- **The label is the standardized series' alone.** Where a correction to a statement was accepted, the company has a second series beside the first, in a fact set whose `factset_type` is `corrected`. It holds every period of that statement, and a period with no correction repeats the standardized figure. Its facts carry no `fiscal_year` or `fiscal_period`, so a read by label never returns both readings. Read the corrected figures through their fact set, on the period of the fact that has the label:
+
+  ```cypher
+  MATCH (ent:Entity {ticker: $ticker})<-[:FACT_HAS_ENTITY]-(f:Fact {has_dimensions: false})
+        -[:FACT_HAS_ELEMENT]->(e:Element),
+        (f)-[:FACT_HAS_PERIOD]->(p:Period),
+        (ent)-[:ENTITY_HAS_FACT_SET]->(fs:FactSet)-[:FACT_SET_CONTAINS_FACT]->(c:Fact),
+        (c)-[:FACT_HAS_ELEMENT]->(e), (c)-[:FACT_HAS_PERIOD]->(p)
+  WHERE e.qname = 'rs-gaap:Revenues' AND f.fiscal_period = 'FY'
+    AND fs.factset_type = 'corrected'
+  RETURN DISTINCT f.fiscal_year AS fiscal_year, p.end_date AS period_end,
+         f.value AS standardized, c.value AS corrected
+  ```
+
+  Read the corrected series on the labelled fact's period, as here, and never by a period's length: its fiscal years and its trailing twelve months both run a year, and with no label nothing else tells them apart.
+- **A quarter outside the company's fiscal years has no label.** A quarter is placed in a fiscal year the company states, or, before that year is stated, in the year its span to date opens: one that opens the day after a fiscal year the company states ends. A company with no year behind it is placed by its fiscal year end as it gives it, the month on its report's cover page (`Report.fiscal_year_end_month`) and the month and day on `Entity.fiscal_year_end`, so it has labels from its first reports. A quarter that fits neither is in the series with its value and its dates, `fiscal_year` 0 and an empty `fiscal_period`: a quarter of a first period that began partway through a year, of a period after a fresh start, or of the months between two year ends when a year end moved, any of which would otherwise take the name of a year it is not in. Where two annual reports state years that overlap and would take the same name, as when a whole year is reported on the new calendar after a year end moved later, the one on the calendar the company moved to is its fiscal year and the other has no label. The first quarter of a year has none until the next report places it. Read any of these by `p.end_date`. No trailing twelve months are written for a span to date outside the company's fiscal years.
+- **A company's quarters are read by label, or by their length in days.** `Period.duration_type` is `quarterly` from 80 to 100 days. A company whose year is three quarters of twelve weeks and one of sixteen or seventeen has that quarter on a period of 112 or 119 days, which is `other`: the series labels it `Q1` or `Q4`, and `duration_type: 'quarterly'` leaves it out. `p.days_in_period >= 80 AND p.days_in_period <= 119` keeps it, and that is what `period_type: "quarterly"` means in `build-fact-grid` and `financial-statement-analysis`. Another span of that length, such as the period since a company began, comes back with its dates; where it ends the same day as a quarter, `build-fact-grid` returns the quarter alone.
 
 ## The Four Rules
 
@@ -288,6 +322,8 @@ RETURN DISTINCT p.start_date AS start_date, p.end_date AS end_date, f.value AS r
 ORDER BY end_date DESC
 ```
 
+`quarterly` is a quarter of about thirteen weeks, 80 to 100 days. A company that lays its year out as three quarters of twelve weeks and one of sixteen or seventeen reports the long one on a period `duration_type` calls `other`; to keep it, filter on the length instead: `WHERE p.days_in_period >= 80 AND p.days_in_period <= 119`.
+
 For a balance, pin `Period {period_type: 'instant'}` and match `end_date`, which carries the instant's date. `Element.period_type` says which shape a concept expects; it is a different property from `Period.period_type`.
 
 ### Rule 4: `RETURN DISTINCT`, Anchored on the Entity
@@ -365,13 +401,16 @@ For a cash flow statement, use `canonical_type: 'cash_flow_statement'`. For a ba
 ```cypher
 MATCH (ent:Entity {ticker: $ticker})<-[:FACT_HAS_ENTITY]-(f:Fact {has_dimensions: false})
       -[:FACT_HAS_ELEMENT]->(e:Element),
-      (f)-[:FACT_HAS_PERIOD]->(p:Period {duration_type: 'quarterly'})
+      (f)-[:FACT_HAS_PERIOD]->(p:Period)
 WHERE e.qname IN $qnames AND f.numeric_value IS NOT NULL
+  AND p.days_in_period >= 80 AND p.days_in_period <= 119
 RETURN DISTINCT e.qname AS qname, p.start_date AS start_date, p.end_date AS end_date,
        f.value AS value
 ORDER BY end_date DESC
 LIMIT 8
 ```
+
+The length is given in days so that a quarter of sixteen or seventeen weeks is kept (see Rule 3).
 
 A fourth fiscal quarter is usually missing. A 10-K reports the year, not the quarter that ends it, so there is typically no three-month fact for Q4. Derive it as the annual figure minus the first three quarters of the same fiscal year, and say so when you report it. The eight rows above can therefore span more than two fiscal years.
 

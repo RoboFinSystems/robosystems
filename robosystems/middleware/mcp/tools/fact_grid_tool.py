@@ -124,7 +124,7 @@ Select by `elements` with `periods` or `period_type`. For income statement items
       {
         "period_type": {
           "type": "string",
-          "description": "Filter by period type: 'annual' (duration facts only), 'quarterly' (duration facts only), 'instant' (point-in-time facts). Default depends on statement type.",
+          "description": "Filter by period type: 'annual' (duration facts only), 'quarterly' (duration facts only: a fiscal quarter, 80 to 119 days, so a quarter of sixteen or seventeen weeks is one; another span of that length, such as the period since a company began, comes back with its dates unless a quarter ends the same day), 'instant' (point-in-time facts). Default depends on statement type.",
           "enum": ["annual", "quarterly", "instant"],
         },
         "rows": {

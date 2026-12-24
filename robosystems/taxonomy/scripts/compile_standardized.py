@@ -72,7 +72,7 @@ from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
 from robosystems.taxonomy.scripts.generate_filer_styles import Corpus
 
 STATEMENTS = ("income", "balance", "cashflow")
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 # The styles whose income statement can lose its lines to its bottom line, and
 # the most rows one that did has: net income, the parts of it attributed to
 # each class of holder, comprehensive income.
@@ -105,6 +105,13 @@ TABLES: dict[str, pa.Schema] = {
       ("report_id", _TEXT),
       ("entity_id", _TEXT),
       ("filed", pa.date32()),
+      # The month and day the filer's fiscal year ends, four digits, as the
+      # graph holds it for the filer: the same on every filing of one filer.
+      ("fiscal_year_end", _TEXT),
+      # The month the report's own cover page gives for the end of the filer's
+      # fiscal year: what the filer said when it filed, which the one value
+      # above cannot.
+      ("fiscal_year_end_month", pa.int32()),
       ("report_date", pa.date32()),
       ("period_end", pa.date32()),
       ("shape", _TEXT),
@@ -252,6 +259,17 @@ def compile_reports(
     if "filing_date" in staged
     else {}
   )
+  # The filer's fiscal year end, where staged and on record.
+  year_end: dict[int, object] = (
+    dict(corpus.con.execute("SELECT rep, fiscal_year_end FROM rep").fetchall())
+    if "fiscal_year_end" in staged
+    else {}
+  )
+  cover_month: dict[int, object] = (
+    dict(corpus.con.execute("SELECT rep, fiscal_year_end_month FROM rep").fetchall())
+    if "fiscal_year_end_month" in staged
+    else {}
+  )
   # The report's and the filer's identifiers in the graph, where staged.
   in_graph: dict[int, tuple[str | None, str | None]] = (
     {
@@ -383,6 +401,8 @@ def compile_reports(
         "report_id": in_graph.get(rep, (None, None))[0],
         "entity_id": in_graph.get(rep, (None, None))[1],
         "filed": _day(filed.get(rep)),
+        "fiscal_year_end": year_end.get(rep) or None,
+        "fiscal_year_end_month": cover_month.get(rep),
         "report_date": _day(report_date),
         "period_end": _day(end),
         "shape": shape,

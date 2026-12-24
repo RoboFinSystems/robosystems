@@ -72,6 +72,8 @@ def test_a_written_table_reads_back(tmp_path):
     "report_id": "report-1",
     "entity_id": "entity-1",
     "filed": date(2026, 2, 1),
+    "fiscal_year_end": "1231",
+    "fiscal_year_end_month": 12,
     "report_date": date(2026, 2, 1),
     "period_end": date(2025, 12, 31),
     "shape": "corporate",
@@ -166,12 +168,14 @@ class _Corpus:
   """One fictional filer's quarterly report, its cash flow statement stated for
   the trailing twelve months beside the year to date and the quarter."""
 
-  def __init__(self, form: str) -> None:
+  def __init__(self, form: str, year_end: bool = True) -> None:
     self.con = duckdb.connect()
     self.con.execute(
       "CREATE TABLE rep AS SELECT 1 AS rep, 'acc-1' AS accession_number, "
       "'2025-09-30' AS report_date, 'FCTN' AS ticker, '0000000001' AS cik, "
       f"'{form}' AS form, 2025 AS fiscal_year, 'Q3' AS fiscal_period"
+      # A corpus staged before the stager kept the filer's year end has none.
+      + (", '1231' AS fiscal_year_end, 12 AS fiscal_year_end_month" if year_end else "")
     )
 
   def models(self):
@@ -236,10 +240,10 @@ class _Corpus:
     yield 1, model, END
 
 
-def _compiled(monkeypatch, form: str, shape: str = "corporate"):
+def _compiled(monkeypatch, form: str, shape: str = "corporate", year_end: bool = True):
   monkeypatch.setattr(compile_standardized, "shape_of", lambda lines: shape)
   styles = {name: load_style(name) for name in ("CorporateFiler", "BankFiler")}
-  return compile_reports(_Corpus(form), styles, {})
+  return compile_reports(_Corpus(form, year_end), styles, {})
 
 
 def _starts(tables, statement: str) -> dict[date, float]:
@@ -249,6 +253,21 @@ def _starts(tables, statement: str) -> dict[date, float]:
     for value in tables["values"]
     if value["statement"] == statement and value["row"] == row[statement]
   }
+
+
+@pytest.mark.parametrize(
+  ("staged", "carried"), [(True, ("1231", 12)), (False, (None, None))]
+)
+def test_a_filing_carries_its_filers_fiscal_year_end_where_it_was_staged(
+  monkeypatch, staged, carried
+):
+  """Both ways the graph has it: the month and day it holds for the filer,
+  and the month the report's own cover page gives."""
+  tables, _ = _compiled(monkeypatch, "10-Q", year_end=staged)
+  assert [
+    (filing["fiscal_year_end"], filing["fiscal_year_end_month"])
+    for filing in tables["filings"]
+  ] == [carried]
 
 
 def test_a_quarterly_reports_trailing_year_is_not_read(monkeypatch):

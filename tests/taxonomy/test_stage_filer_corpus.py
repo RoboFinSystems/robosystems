@@ -40,6 +40,7 @@ def _tables() -> GraphTables:
       "report_date": "2025-09-30",
       "fiscal_year_focus": 2025,
       "fiscal_period_focus": "Q3",
+      "fiscal_year_end_month": 12,
     }
 
   def fact(identifier: str, value: float, dimensions: int = 0) -> dict:
@@ -64,7 +65,14 @@ def _tables() -> GraphTables:
   tables = GraphTables()
   tables.nodes.update(
     {
-      "Entity": [{"identifier": "ent", "cik": "0000000001", "ticker": "FCTN"}],
+      "Entity": [
+        {
+          "identifier": "ent",
+          "cik": "0000000001",
+          "ticker": "FCTN",
+          "fiscal_year_end": "1231",
+        }
+      ],
       "Report": [report("rep", ACCESSION, "10-Q"), report("other", "0-25-2", "8-K")],
       "Structure": [
         {"identifier": "st", "definition": SHEET, "type": "Statement"},
@@ -147,7 +155,8 @@ def _staged(source, out) -> dict[str, list[tuple]]:
   con = duckdb.connect(str(out), read_only=True)
   queries = {
     "rep": "SELECT accession_number, form, fiscal_year, fiscal_period, filing_date, "
-    "report_date, ticker, cik, report_id, entity_id FROM rep",
+    "report_date, ticker, cik, report_id, entity_id, fiscal_year_end, "
+    "fiscal_year_end_month FROM rep",
     "sstruct": "SELECT definition FROM sstruct",
     "arcs": "SELECT kind, order_value, weight, from_q, to_q FROM arcs",
     "els": "SELECT qname, is_abstract, item_type, period_type FROM els",
@@ -189,6 +198,8 @@ def test_both_layouts_stage_the_same_rows(layouts, tmp_path):
       "0000000001",
       "rep",
       "ent",
+      "1231",
+      12,
     )
   ]
   assert [row[0] for row in from_export["facts"]] == ["f-assets", "f-cash", "f-m"]
@@ -221,6 +232,32 @@ def test_part_files_that_repeat_rows_are_read_once(layouts, tmp_path):
   assert _staged(parts, tmp_path / "c.duckdb") == _staged(
     processed, tmp_path / "d.duckdb"
   )
+
+
+def test_part_files_give_a_filer_what_its_latest_filing_says(layouts, tmp_path):
+  # A filer is written once a filing. Its year end moved from June to
+  # December, and a later row says nothing at all.
+  _, processed = layouts
+  parts = tmp_path / "parts"
+  shutil.copytree(processed, parts)
+  entity = parts / "nodes" / "Entity.parquet"
+  folder = parts / "nodes" / "Entity"
+  folder.mkdir()
+  con = duckdb.connect()
+  for quarter, said in (
+    ("2025-Q4", "'1231'"),
+    ("2025-Q1", "'0630'"),
+    ("2026-Q1", "NULL"),
+  ):
+    con.execute(
+      f"COPY (SELECT * REPLACE (CAST({said} AS VARCHAR) AS fiscal_year_end) "
+      f"FROM '{entity}') TO '{folder}/filed={quarter}.parquet' (FORMAT parquet)"
+    )
+  entity.unlink()
+
+  (staged,) = _staged(parts, tmp_path / "c.duckdb")["rep"]
+
+  assert staged[-2:] == ("1231", 12)
 
 
 def test_a_folder_that_is_neither_layout_is_refused(tmp_path):
