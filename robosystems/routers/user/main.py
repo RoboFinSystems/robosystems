@@ -7,7 +7,6 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from sqlalchemy.orm import Session
 
 from ...config import env
-from ...config.constants import EMAIL_TOKEN_EXPIRY_HOURS
 from ...database import get_db_session
 from ...logger import logger
 from ...middleware.auth.dependencies import (
@@ -29,7 +28,8 @@ from ...models.api.user import (
   UpdateUserRequest,
   UserResponse,
 )
-from ...models.core import User, UserToken
+from ...models.core import User
+from ...operations import account_email
 from ...operations import passkeys as passkey_ops
 from ...operations.notifications import deliver_email
 from ...security import SecurityAuditLogger, SecurityEventType
@@ -40,16 +40,6 @@ from ...security.input_validation import (
 from ..auth.utils import detect_app_source
 
 router = APIRouter(tags=["User"])
-
-
-def _mask_email(email: str | None) -> str:
-  """``jane@example.com`` -> ``j***@example.com``: the change notice goes to
-  the OLD address and should hint at the new one without disclosing it."""
-  if not email or "@" not in email:
-    return "a new address"
-  local, _, domain = email.partition("@")
-  shown = local[0] if local else ""
-  return f"{shown}***@{domain}"
 
 
 @router.get(
@@ -105,6 +95,19 @@ async def get_current_user_info(
   "/user",
   response_model=UserResponse,
   summary="Update User Profile",
+  description=(
+    "Update the signed-in user's name or email address. Takes a signed-in "
+    "session; an API key is answered with 401.\n\n"
+    "Changing `email` needs a fresh proof in the same request "
+    "(`reauth_password` or `reauth_assertion`) and does not take effect at "
+    "once. The new address is returned as `pending_email` and a confirmation "
+    "link is sent to it; `email` stays the current address, which keeps "
+    "working for sign-in and password reset, until that link is opened while "
+    "signed in to the account. A notice goes to the current address. A second "
+    "request replaces the first, and its link stops working. On a deployment "
+    "that runs without email verification the address changes at once and "
+    "`pending_email` is not set."
+  ),
   operation_id="updateUser",
   responses={
     **AUTHENTICATED_ERROR_RESPONSES,
@@ -221,59 +224,69 @@ async def update_user_profile(
         code=ErrorCode.NOT_FOUND,
       )
 
+    client_ip = fastapi_request.client.host if fastapi_request.client else None
+    user_agent = fastapi_request.headers.get("user-agent")
+
     if "name" in update_data:
       user_in_session.name = sanitize_string(update_data["name"], max_length=100)
-    # sanitized_email is set only for a real, reauthenticated change; the
-    # previous address is captured here for the change notice.
+
+    # sanitized_email is set only for a real, reauthenticated change. Where
+    # verification runs, the new address is held as pending and the account
+    # keeps its address until the link sent to the new one is confirmed.
     previous_email: str | None = None
-    if sanitized_email:
-      previous_email = str(user_in_session.email) if user_in_session.email else None
-      user_in_session.email = sanitized_email
+    pending_email: str | None = None
+    change_token: str | None = None
+    if sanitized_email and env.EMAIL_VERIFICATION_ENABLED:
+      change_token = account_email.request_email_change(
+        db,
+        user_in_session,
+        sanitized_email,
+        ip_address=client_ip,
+        user_agent=user_agent,
+        auto_commit=False,
+      )
+      pending_email = sanitized_email
+    elif sanitized_email:
+      previous_email = account_email.move_email(db, user_in_session, sanitized_email)
       email_changed = True
-      if env.EMAIL_VERIFICATION_ENABLED:
-        user_in_session.email_verified = False
 
     user_in_session.updated_at = datetime.now(UTC)
 
     db.commit()
     db.refresh(user_in_session)
 
-    app_source = detect_app_source(fastapi_request) if email_changed else None
+    app_source = detect_app_source(fastapi_request) if sanitized_email else None
 
-    # Notify the PREVIOUS address: the one signal the owner still gets if the
-    # change was hostile. Sent regardless of EMAIL_VERIFICATION_ENABLED;
-    # fire-and-forget.
+    # The address the account holds is told of the change, or of the request
+    # for one: the signal its holder gets if they did not ask for it. Sent
+    # regardless of EMAIL_VERIFICATION_ENABLED; fire-and-forget.
     if email_changed and previous_email:
       background_tasks.add_task(
         deliver_email,
         email_type="email_changed",
         to_email=previous_email,
         user_name=user_in_session.name or "there",
-        new_email=_mask_email(user_in_session.email),
+        new_email=account_email.mask_email(user_in_session.email),
         app=app_source or "roboledger",
       )
 
-    if email_changed and env.EMAIL_VERIFICATION_ENABLED:
-      client_ip = fastapi_request.client.host if fastapi_request.client else None
-      user_agent = fastapi_request.headers.get("user-agent")
-
-      token = UserToken.create_token(
-        user_id=user_id,
-        token_type="email_verification",
-        hours=EMAIL_TOKEN_EXPIRY_HOURS,
-        session=db,
-        ip_address=client_ip,
-        user_agent=user_agent,
-      )
-
-      app = app_source or detect_app_source(fastapi_request)
+    if pending_email and change_token:
+      app = app_source or "roboledger"
 
       background_tasks.add_task(
         deliver_email,
-        email_type="email_verification",
+        email_type="email_change_requested",
         to_email=user_in_session.email,
-        user_name=user_in_session.name,
-        token=token,
+        user_name=user_in_session.name or "there",
+        new_email=account_email.mask_email(pending_email),
+        app=app,
+      )
+      background_tasks.add_task(
+        deliver_email,
+        email_type="email_change_confirmation",
+        to_email=pending_email,
+        user_name=user_in_session.name or "there",
+        token=change_token,
         app=app,
       )
 
@@ -284,26 +297,16 @@ async def update_user_profile(
         user_agent=user_agent,
         endpoint="/v1/user",
         details={
-          "email_type": "verification",
-          "reason": "email_changed",
+          "email_type": "email_change_confirmation",
+          "reason": "email_change_requested",
           "app_source": app,
         },
         risk_level="low",
       )
 
-      logger.info(
-        f"Queued verification email for changed email: {user_in_session.email}"
-      )
+      logger.info(f"Queued email change confirmation for user {user_id}")
 
-    try:
-      from ...middleware.auth.cache import api_key_cache
-
-      api_key_cache.invalidate_user_data(user_id)
-    except Exception as e:
-      logger.error(f"Failed to invalidate user cache after profile update: {e}")
-
-    client_ip = fastapi_request.client.host if fastapi_request.client else None
-    user_agent = fastapi_request.headers.get("user-agent")
+    account_email.clear_cached_profile(user_id)
 
     SecurityAuditLogger.log_security_event(
       event_type=SecurityEventType.AUTH_SUCCESS,
@@ -315,6 +318,7 @@ async def update_user_profile(
         "action": "profile_updated",
         "fields_changed": fields_updated,
         "email_changed": email_changed,
+        "email_change_pending": pending_email is not None,
         "name_changed": "name" in fields_updated,
       },
       risk_level="low",
@@ -339,6 +343,7 @@ async def update_user_profile(
       name=user_in_session.name,
       email=user_in_session.email,
       email_verified=user_in_session.email_verified,
+      pending_email=pending_email,
       accounts=[],
     )
 

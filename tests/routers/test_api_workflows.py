@@ -80,7 +80,7 @@ class TestUserRegistrationWorkflow:
 
     # Step 4: Update user profile. The route is interactive-session-only, so the
     # API key is refused; the web session (JWT) updates the profile, and an
-    # email change carries a re-auth proof.
+    # email change carries a re-auth proof and waits for its confirmation.
     update_data = {
       "name": "Updated Integration User",
       "email": "updated-integration@example.com",
@@ -96,7 +96,8 @@ class TestUserRegistrationWorkflow:
 
     updated_data = update_response.json()
     assert updated_data["name"] == "Updated Integration User"
-    assert updated_data["email"] == "updated-integration@example.com"
+    assert updated_data["email"] == "integration@example.com"
+    assert updated_data["pending_email"] == "updated-integration@example.com"
 
     # Step 5: Create additional API key. Session-only, like the profile update:
     # a key does not mint another key.

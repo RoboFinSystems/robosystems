@@ -614,6 +614,7 @@ class TestUserModel:
   def test_deactivate_rollback_on_error(self, mock_session_class):
     """Test that deactivate rolls back on database error."""
     mock_session = MagicMock()
+    mock_session.query.return_value.filter.return_value.update.return_value = 0
     mock_session.commit.side_effect = SQLAlchemyError("Database error")
 
     user = User(

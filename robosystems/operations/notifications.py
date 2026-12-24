@@ -18,7 +18,12 @@ DIRECT_SEND_ATTEMPTS = 2
 DIRECT_SEND_RETRY_DELAY_SECONDS = 1.0
 
 TOKEN_EMAIL_TYPES = frozenset(
-  {"email_verification", "password_reset", "org_invitation"}
+  {
+    "email_verification",
+    "password_reset",
+    "org_invitation",
+    "email_change_confirmation",
+  }
 )
 
 
@@ -70,6 +75,21 @@ def _email_changed(f: dict[str, Any]) -> Awaitable[bool]:
   )
 
 
+def _email_change_confirmation(f: dict[str, Any]) -> Awaitable[bool]:
+  return ses_service.send_email_change_confirmation(
+    user_email=f["to_email"], user_name=f["user_name"], token=f["token"], app=f["app"]
+  )
+
+
+def _email_change_requested(f: dict[str, Any]) -> Awaitable[bool]:
+  return ses_service.send_email_change_requested_notice(
+    user_email=f["to_email"],
+    user_name=f["user_name"],
+    new_email=f["new_email"] or "a new address",
+    app=f["app"],
+  )
+
+
 EMAIL_SENDERS: dict[str, Callable[[dict[str, Any]], Awaitable[bool]]] = {
   "email_verification": _verification,
   "password_reset": _password_reset,
@@ -77,6 +97,8 @@ EMAIL_SENDERS: dict[str, Callable[[dict[str, Any]], Awaitable[bool]]] = {
   "org_invitation": _org_invitation,
   "passkey_enrolled": _passkey_enrolled,
   "email_changed": _email_changed,
+  "email_change_confirmation": _email_change_confirmation,
+  "email_change_requested": _email_change_requested,
 }
 
 

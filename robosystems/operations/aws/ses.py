@@ -343,6 +343,8 @@ class SESEmailService:
       "capacity_warning": self._capacity_warning_template,
       "passkey_enrolled": self._passkey_enrolled_template,
       "email_changed": self._email_changed_template,
+      "email_change_confirmation": self._email_change_confirmation_template,
+      "email_change_requested": self._email_change_requested_template,
     }
 
     render = templates.get(email_type)
@@ -509,6 +511,86 @@ If you didn't add this passkey, reset your password immediately and remove it fr
 The email address on your {app_name} account was just changed to {new_email}. You are receiving this at your previous address.
 
 If you didn't make this change, contact support immediately — someone may have access to your account.
+
+{app_name}""",
+    }
+
+  @staticmethod
+  def _email_change_confirmation_template(
+    app_name: str, user_name: str, data: dict[str, Any]
+  ) -> dict[str, str]:
+    # Goes to the NEW address, which is not the account's until this link is
+    # opened from the account's own session.
+    url = data.get("confirmation_url", "#")
+    expiry = data.get("expiry_hours", 24)
+
+    content = (
+      _paragraph(f"Hi {_esc(user_name)},")
+      + _paragraph(
+        f"A {app_name} account asked to use this email address to sign in. "
+        "Confirm it while signed in to that account and it becomes the "
+        "account's address. Until then nothing changes."
+      )
+      + _button(data, url, "Confirm Email Address")
+      + _link_fallback(data, url)
+      + _muted(f"This link expires in {expiry} hours.")
+      + _muted("If you didn't ask for this, you can safely ignore this email.")
+    )
+
+    return {
+      "subject": f"Confirm your new {app_name} email",
+      "html": _base_template(
+        data,
+        content,
+        heading="Confirm your new email address",
+        preheader=f"Confirm this address to use it on your {app_name} account.",
+      ),
+      "text": f"""Hi {user_name},
+
+A {app_name} account asked to use this email address to sign in. Confirm it while signed in to that account and it becomes the account's address. Until then nothing changes.
+
+{url}
+
+This link expires in {expiry} hours.
+
+If you didn't ask for this, you can safely ignore this email.
+
+{app_name}""",
+    }
+
+  @staticmethod
+  def _email_change_requested_template(
+    app_name: str, user_name: str, data: dict[str, Any]
+  ) -> dict[str, str]:
+    # Goes to the CURRENT address. new_email is already masked by the caller.
+    new_email = data.get("new_email", "a new address")
+
+    content = (
+      _paragraph(f"Hi {_esc(user_name)},")
+      + _paragraph(
+        f"A change of the email address on your {app_name} account to "
+        f"{_esc(new_email)} was requested. Your account keeps this address "
+        "until the new one is confirmed."
+      )
+      + _callout(
+        "If you didn't ask for this, change your password now. That signs "
+        "out every session and cancels the request."
+      )
+    )
+
+    return {
+      "subject": f"An email change was requested on your {app_name} account",
+      "html": _base_template(
+        data,
+        content,
+        heading="An email change was requested",
+        preheader=f"Your {app_name} account keeps this address until the new one is confirmed.",
+      ),
+      "text": f"""Hi {user_name},
+
+A change of the email address on your {app_name} account to {new_email} was requested. Your account keeps this address until the new one is confirmed.
+
+If you didn't ask for this, change your password now. That signs out every session and cancels the request.
 
 {app_name}""",
     }
@@ -860,6 +942,43 @@ View usage details: {url}
     }
 
     return await self.send_email("email_changed", user_email, template_data)
+
+  async def send_email_change_confirmation(
+    self,
+    user_email: str,
+    user_name: str,
+    token: str,
+    app: str = "robosystems",
+  ) -> bool:
+    """Send the confirmation link for a requested email change to the NEW
+    address. It opens the same page as the verification link."""
+    base_url, return_to = self._auth_link_parts(app)
+
+    template_data = {
+      "user_name": user_name,
+      **self._brand(app),
+      "confirmation_url": f"{base_url}/auth/verify-email?token={token}{return_to}",
+      "expiry_hours": EMAIL_TOKEN_EXPIRY_HOURS,
+    }
+
+    return await self.send_email("email_change_confirmation", user_email, template_data)
+
+  async def send_email_change_requested_notice(
+    self,
+    user_email: str,
+    user_name: str,
+    new_email: str,
+    app: str = "robosystems",
+  ) -> bool:
+    """Security notification to the CURRENT address that a change was
+    requested. ``new_email`` is expected pre-masked by the caller."""
+    template_data = {
+      "user_name": user_name,
+      **self._brand(app),
+      "new_email": new_email,
+    }
+
+    return await self.send_email("email_change_requested", user_email, template_data)
 
   async def send_org_invitation_email(
     self,

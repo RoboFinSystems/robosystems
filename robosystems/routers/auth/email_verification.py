@@ -3,6 +3,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
+from robosystems.operations import account_email
 from robosystems.operations.notifications import deliver_email
 from robosystems.security.request_context import publish_principal
 
@@ -157,9 +158,21 @@ async def _signed_in_as(request: Request, session: Session, user_id: str) -> boo
   "/email/verify",
   response_model=AuthResponse,
   summary="Verify Email",
-  description="Verify email address with token from email link, while signed in to the account. Without a session for that account it returns 403 and the token stays usable. Returns a renewed JWT.",
+  description=(
+    "Verify an email address with the token from an email link, while signed "
+    "in to the account. Without a session for that account it returns 403 and "
+    "the token stays usable. Returns a renewed JWT.\n\n"
+    "The link sent for a requested email change is confirmed here too: the "
+    "account moves to the new address, verified, and a notice goes to the "
+    "address it left. If another account has taken the address in the "
+    "meantime it returns 409, the account keeps its address and the link "
+    "stops working."
+  ),
   operation_id="verifyEmail",
-  responses={**COMMON_ERROR_RESPONSES},
+  responses={
+    **COMMON_ERROR_RESPONSES,
+    409: {"model": ErrorResponse, "description": "Email already in use"},
+  },
 )
 async def verify_email(
   request: EmailVerificationRequest,
@@ -168,50 +181,75 @@ async def verify_email(
   session: Session = Depends(get_async_db_session),
 ) -> AuthResponse:
   # The link shows control of the mailbox; the session shows the same person
-  # holds the account. Checked before the token is consumed.
+  # holds the account. Checked before the token is consumed, for a
+  # verification link and for an email-change link alike.
   user_id = UserToken.validate_token(request.token, "email_verification", session)
+  is_email_change = False
+  if not user_id:
+    user_id = account_email.pending_change_account(session, request.token)
+    is_email_change = user_id is not None
+
   if user_id and not await _signed_in_as(fastapi_request, session, user_id):
     raise HTTPException(
       status_code=status.HTTP_403_FORBIDDEN,
       detail=(
-        "Sign in to your account, then open this link again. "
+        "Sign in to the account that asked for this change, then open this link again."
+        if is_email_change
+        else "Sign in to your account, then open this link again. "
         "If you can't sign in, reset your password first."
       ),
     )
 
-  user_id = user_id and UserToken.verify_token(
-    raw_token=request.token,
-    token_type="email_verification",
-    session=session,
-  )
-
-  if not user_id:
-    raise HTTPException(
-      status_code=status.HTTP_400_BAD_REQUEST,
-      detail="Invalid or expired verification token",
-    )
-
-  user = User.get_by_id(user_id, session)
-  if not user:
-    raise HTTPException(
-      status_code=status.HTTP_400_BAD_REQUEST,
-      detail="User not found",
-    )
-
-  user.verify_email(session)
-
   client_ip = fastapi_request.client.host if fastapi_request.client else None
   user_agent = fastapi_request.headers.get("user-agent")
-
   app = detect_app_source(fastapi_request)
 
-  background_tasks.add_task(
-    deliver_email,
-    email_type="welcome",
-    to_email=user.email,
-    user_name=user.name,
-    app=app,
-  )
+  if is_email_change:
+    move = _confirm_email_change(request.token, session)
+    user = move.user
+    background_tasks.add_task(
+      deliver_email,
+      email_type="email_changed",
+      to_email=move.previous_email,
+      user_name=user.name or "there",
+      new_email=account_email.mask_email(str(user.email)),
+      app=app,
+    )
+    signed_in_message = "Email address confirmed. It is now your sign-in address."
+    sign_in_message = "Email address confirmed. Sign in with it to continue."
+    audit_details = {"app_source": app, "reason": "email_change_confirmed"}
+  else:
+    user_id = user_id and UserToken.verify_token(
+      raw_token=request.token,
+      token_type="email_verification",
+      session=session,
+    )
+
+    if not user_id:
+      raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Invalid or expired verification token",
+      )
+
+    user = User.get_by_id(user_id, session)
+    if not user:
+      raise HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="User not found",
+      )
+
+    user.verify_email(session)
+
+    background_tasks.add_task(
+      deliver_email,
+      email_type="welcome",
+      to_email=user.email,
+      user_name=user.name,
+      app=app,
+    )
+    signed_in_message = "Email verified successfully. Welcome to RoboSystems!"
+    sign_in_message = "Email verified successfully. Sign in to continue."
+    audit_details = {"app_source": app}
 
   SecurityAuditLogger.log_security_event(
     event_type=SecurityEventType.EMAIL_VERIFIED,
@@ -219,9 +257,7 @@ async def verify_email(
     ip_address=client_ip,
     user_agent=user_agent,
     endpoint="/v1/auth/email/verify",
-    details={
-      "app_source": app,
-    },
+    details=audit_details,
     risk_level="low",
   )
 
@@ -236,7 +272,7 @@ async def verify_email(
     logger.info(f"Email verified for user {user.email}; sign-in required")
     return AuthResponse(
       user=user_info,
-      message="Email verified successfully. Sign in to continue.",
+      message=sign_in_message,
     )
 
   # Auto-login with device binding.
@@ -250,8 +286,26 @@ async def verify_email(
 
   return AuthResponse(
     user=user_info,
-    message="Email verified successfully. Welcome to RoboSystems!",
+    message=signed_in_message,
     token=jwt_token,
     expires_in=expires_in,
     refresh_threshold=refresh_threshold,
   )
+
+
+def _confirm_email_change(raw_token: str, session: Session) -> account_email.EmailMove:
+  try:
+    return account_email.confirm_email_change(session, raw_token)
+  except account_email.EmailChangeLinkInvalidError:
+    raise HTTPException(
+      status_code=status.HTTP_400_BAD_REQUEST,
+      detail="Invalid or expired verification token",
+    ) from None
+  except account_email.EmailHeldByAnotherAccountError:
+    raise HTTPException(
+      status_code=status.HTTP_409_CONFLICT,
+      detail=(
+        "This address is now in use by another account. Your account keeps "
+        "its current address."
+      ),
+    ) from None

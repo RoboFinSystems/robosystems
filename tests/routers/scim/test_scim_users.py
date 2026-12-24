@@ -202,6 +202,34 @@ class TestReplaceUser:
     test_db.refresh(member)
     assert member.email == new_email
 
+  @pytest.mark.parametrize("verified", [True, False])
+  def test_put_email_change_keeps_standing_and_ends_older_links(
+    self, client, scim_auth, test_db, enterprise_org, verified
+  ):
+    """The provider's assertion moves the address; the account's verified
+    standing stays as it was, and links sent to the old address stop working."""
+    from robosystems.models.core import UserToken
+
+    member = _make_member(test_db, enterprise_org)
+    member.email_verified = verified
+    test_db.commit()
+    link = UserToken.create_token(
+      user_id=member.id, token_type="email_verification", hours=1, session=test_db
+    )
+    new_email = f"renamed+{uuid.uuid4().hex[:8]}@customer.example"
+
+    resp = client.put(
+      f"/scim/v2/Users/{member.id}",
+      headers=scim_auth,
+      json={"userName": new_email, "externalId": member.external_id, "active": True},
+    )
+
+    assert resp.status_code == 200
+    test_db.refresh(member)
+    assert member.email == new_email
+    assert member.email_verified is verified
+    assert UserToken.validate_token(link, "email_verification", test_db) is None
+
   def test_put_email_conflict_is_409_uniqueness(
     self, client, scim_auth, test_db, enterprise_org
   ):

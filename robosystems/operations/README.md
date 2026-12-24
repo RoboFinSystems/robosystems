@@ -47,6 +47,7 @@ Every operation on the platform is one of four shapes, and the shape determines 
 | `pdf_text.py` | A stored PDF's text layer, read in a bounded child process for `document_service.py` |
 | `oidc.py` | OIDC login kernel: connection config, flow state, ID-token validation, link-only user resolution |
 | `user_provisioning.py` | Account-creation kernel shared by registration and IdP-driven (SCIM) provisioning |
+| `account_email.py` | An account's sign-in address after creation: a requested change is held as pending until the new address is confirmed, and the one function that moves the stored address |
 | `passkeys.py` | WebAuthn kernel: registration and assertion challenges, credential storage, recovery codes |
 | `locking.py` | Distributed lock primitives for operations that must not run concurrently |
 
