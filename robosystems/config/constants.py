@@ -131,6 +131,11 @@ GRAPH_MAX_REQUEST_SIZE = 10 * 1024 * 1024
 GRAPH_CONNECT_TIMEOUT = 5.0  # seconds
 GRAPH_READ_TIMEOUT = 30.0  # seconds
 
+# How long one staging SQL read may run before the Graph API ends it, and how
+# much longer the API waits for the Graph API's answer about it.
+STAGING_QUERY_TIMEOUT_SECONDS = 30
+STAGING_QUERY_ANSWER_MARGIN_SECONDS = 10
+
 # Graph API Cache TTLs (infrastructure, not tunables)
 GRAPH_ALB_HEALTH_CACHE_TTL = 30  # seconds
 GRAPH_INSTANCE_CACHE_TTL = 60  # seconds

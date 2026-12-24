@@ -15,6 +15,7 @@ from robosystems.config.constants import MAX_QUERY_LENGTH, MAX_ROWS_PER_QUERY
 from robosystems.config.tuning import TuningConfig
 from robosystems.graph_api.client import GraphClient
 from robosystems.graph_api.client.cypher_text import mask_literals
+from robosystems.graph_api.client.exceptions import caller_error_status
 from robosystems.logger import logger
 
 from .exceptions import (
@@ -33,6 +34,22 @@ _REQUEST_LIMIT_ERROR = re.compile(
   r"|Parameter '[\w.]+' (?:value too long|array too large|array total size too large"
   r"|object too large|numeric value out of bounds)(?: \([^)]*\))?"
 )
+
+# The Graph API's refusal of a result past the size limit, which says what to
+# change and passes through as written. After a write it says the statement
+# was applied.
+_RESULT_LIMIT_ERROR = re.compile(
+  r"(?:The statement was applied, but t|T)he result is larger than \d+ MB[^\n]*"
+)
+_APPLIED_WRITE = "The statement was applied"
+
+
+def is_applied_write_refusal(message: str) -> bool:
+  """Whether ``message`` is the refusal of a result whose statement wrote:
+  the write stands, and only its result was not returned. The refusal is the
+  whole message, from its first word."""
+  return message.startswith(_APPLIED_WRITE) and bool(_RESULT_LIMIT_ERROR.match(message))
+
 
 # The engine's words for a query it rejected: the caller's mistake.
 _CALLER_QUERY_ERROR_PATTERNS = (
@@ -400,7 +417,8 @@ class GraphMCPClient:
 
     except Exception as e:
       user_msg = self._sanitize_error_message(e, "query execution")
-      if _is_caller_query_error(str(e)):
+      # A statement the engine refused is the caller's to change, not a fault.
+      if _is_caller_query_error(str(e)) or caller_error_status(e) is not None:
         raise GraphValidationError(user_msg) from e
       logger.error(f"Unexpected error executing query: {e}")
       raise GraphAPIError(user_msg)
@@ -757,6 +775,9 @@ class GraphMCPClient:
     limit = _REQUEST_LIMIT_ERROR.search(error_str)
     if limit:
       return f"{limit.group(0)}. Send fewer or smaller values in one call."
+    result_limit = _RESULT_LIMIT_ERROR.match(error_str)
+    if result_limit:
+      return result_limit.group(0)
 
     from robosystems.config import env
 

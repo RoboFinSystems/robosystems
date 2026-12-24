@@ -112,7 +112,7 @@ async def get_subgraph_info(
   except SQLAlchemyError as e:
     logger.error(f"Database error getting subgraph info: {e}")
     log_metric("subgraph_info_failed", 1, metadata={"error_type": "database"})
-    circuit_breaker.record_failure(graph_id, "subgraph_info")
+    circuit_breaker.record_failure(graph_id, "subgraph_info", error=e)
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
       detail="Failed to get subgraph info due to database error",
@@ -120,7 +120,7 @@ async def get_subgraph_info(
   except Exception as e:
     logger.error(f"Unexpected error getting subgraph info: {e}", exc_info=True)
     log_metric("subgraph_info_failed", 1, metadata={"error_type": "unexpected"})
-    circuit_breaker.record_failure(graph_id, "subgraph_info")
+    circuit_breaker.record_failure(graph_id, "subgraph_info", error=e)
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
       detail="Failed to get subgraph info.",

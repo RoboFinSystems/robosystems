@@ -349,7 +349,7 @@ async def get_graph_limits(
   except HTTPException:
     raise
   except Exception as e:
-    circuit_breaker.record_failure(graph_id, "graph_limits")
+    circuit_breaker.record_failure(graph_id, "graph_limits", error=e)
     logger.error(f"Failed to get limits for graph {graph_id}: {e!s}")
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

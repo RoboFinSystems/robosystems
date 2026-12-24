@@ -8,7 +8,15 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Body, Depends, HTTPException, Path, Request, status
 from sqlalchemy.orm import Session
 
+from robosystems.config.constants import (
+  STAGING_QUERY_ANSWER_MARGIN_SECONDS,
+  STAGING_QUERY_TIMEOUT_SECONDS,
+)
 from robosystems.database import get_db_session
+from robosystems.graph_api.client.exceptions import (
+  GraphTransientError,
+  caller_error_status,
+)
 from robosystems.logger import api_logger, logger
 from robosystems.middleware.auth.dependencies import get_current_user_with_graph
 from robosystems.middleware.graph import get_universal_repository
@@ -49,6 +57,7 @@ circuit_breaker = CircuitBreakerManager()
   responses={
     **RESOURCE_ERROR_RESPONSES,
     408: {"description": "Query timeout"},
+    503: {"description": "Graph temporarily unavailable"},
   },
 )
 @endpoint_metrics_decorator(
@@ -122,8 +131,13 @@ async def execute_sql(
 
     client = await get_graph_client(graph_id=graph_id, operation_type="read")
 
+    # The wait outlasts the staging engine's own limit, so a statement that
+    # runs too long is answered by the engine, once.
     response = await client.query_table(
-      graph_id=graph_id, sql=request.sql, parameters=request.parameters
+      graph_id=graph_id,
+      sql=request.sql,
+      parameters=request.parameters,
+      timeout=STAGING_QUERY_TIMEOUT_SECONDS + STAGING_QUERY_ANSWER_MARGIN_SECONDS,
     )
 
     execution_time = (datetime.now(UTC) - start_time).total_seconds() * 1000
@@ -159,12 +173,12 @@ async def execute_sql(
 
     return SqlStatementResponse(**response)
 
-  except HTTPException:
-    circuit_breaker.record_failure(graph_id, "table_query")
+  except HTTPException as e:
+    circuit_breaker.record_failure(graph_id, "table_query", error=e)
     raise
 
   except Exception as e:
-    circuit_breaker.record_failure(graph_id, "table_query")
+    circuit_breaker.record_failure(graph_id, "table_query", error=e)
 
     metrics_instance = get_endpoint_metrics()
     metrics_instance.record_business_event(
@@ -192,10 +206,25 @@ async def execute_sql(
       exc_info=True,
     )
 
-    # Caller statement errors keep their message; infrastructure exceptions
-    # collapse to a generic detail (full text is logged above).
-    safe_message = safe_error_message(e)
+    # A statement the engine refused is the caller's error and keeps the
+    # engine's words. Anything else is a fault: its text stays in the log
+    # above and the caller gets a generic detail.
+    refusal_status = caller_error_status(e)
+    if refusal_status is not None:
+      # The engine answered: it is up.
+      circuit_breaker.record_success(graph_id, "table_query")
+      raise HTTPException(status_code=refusal_status, detail=safe_error_message(e))
+    if getattr(e, "status_code", None) == status.HTTP_408_REQUEST_TIMEOUT:
+      raise HTTPException(
+        status_code=status.HTTP_408_REQUEST_TIMEOUT,
+        detail="The statement ran past the time limit.",
+      )
+    if isinstance(e, GraphTransientError):
+      raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Graph API is temporarily unavailable; retry shortly",
+        headers={"Retry-After": "30"},
+      )
     raise HTTPException(
-      status_code=status.HTTP_400_BAD_REQUEST,
-      detail=f"Query failed: {safe_message}" if safe_message else "Query failed",
+      status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Query failed"
     )

@@ -153,7 +153,9 @@ curl -N "https://api.robosystems.ai/v1/operations/{operation_id}/stream" \
 
 Streaming result delivery is available by setting `Accept: application/x-ndjson` or `Accept: text/event-stream`, and `chunk_size` (10–10,000) tunes the streamed batch size.
 
-A non-streaming result stops at **10,000 rows**. When it reaches that cap the response sets `"truncated": true`, because more rows may exist; page with `SKIP`/`LIMIT`, or stream the query for up to 1,000,000 rows. A non-streaming result larger than 25 MB returns a 400 instead: return fewer or narrower columns, page, or stream. `GET /v1/graphs/{graph_id}/limits` publishes the cap as `queries.max_rows_per_query`, beside the engine's per-query time ceiling.
+A non-streaming result stops at **10,000 rows**. When it reaches that cap the response sets `"truncated": true`, because more rows may exist; page with `SKIP`/`LIMIT`, or stream the query for up to 1,000,000 rows. A non-streaming result larger than 25 MB returns a 400 instead: return fewer or narrower columns, page, or stream. Every value in a result counts toward the 25 MB, and a row that gathers many values into one list, such as a `collect()` over a large match, is better returned as rows. A streamed result is sent in chunks under the same size, and a single row past it ends the stream with an error of type `GraphClientError` carrying the same message. `GET /v1/graphs/{graph_id}/limits` publishes the cap as `queries.max_rows_per_query`, beside the engine's per-query time ceiling.
+
+A statement the engine refuses is answered as the caller's error, with the engine's message: a 400 for a syntax error, a name that does not exist, a value it cannot compute (a division by zero, a failed cast, an overflow, a `LIMIT` that is not a whole number, a key already present) or a result past the size limit, and a 403 for a write submitted as a read. A write whose result is too large to return has been applied, and the 400 says so. A failure of the graph itself is a 5xx.
 
 For the full request/response schema and every query parameter, see the API reference at [https://robosystems.ai/docs/api](https://robosystems.ai/docs/api) (operation `executeCypher`; its SQL peer below is `executeSql`).
 
@@ -188,7 +190,7 @@ The response is a `SqlStatementResponse`, where rows are **arrays**, not diction
 }
 ```
 
-Staging SQL is `SELECT`-only, capped at a 30-second timeout, 10,000 rows and a 25 MB result; a larger result returns a 400.
+Staging SQL is `SELECT`-only, capped at a 30-second timeout, 10,000 rows and a 25 MB result; a larger result returns a 400. So does any statement the engine refuses, with the engine's message. A statement that runs past the time limit returns a 408 once it is stopped: narrow it rather than send it again. A failure of the staging database itself is a 5xx.
 
 ### Listing Staging Tables
 

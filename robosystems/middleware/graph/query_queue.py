@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
+from robosystems.graph_api.client.exceptions import caller_error_status
 from robosystems.logger import logger
 from robosystems.middleware.graph.admission_control import (
   AdmissionDecision,
@@ -50,6 +51,8 @@ class QueuedQuery:
   status: QueryStatus = QueryStatus.PENDING
   result: Any | None = None
   error: str | None = None
+  # The engine refused the statement itself; not a failure of the graph.
+  refused: bool = False
   operation_id: str | None = None
 
   @property
@@ -236,6 +239,7 @@ class QueryQueueManager:
         "execution_time": query.execution_time_seconds,
         "completed_at": query.completed_at.isoformat() if query.completed_at else None,
         "error": query.error,
+        "refused": query.refused,
       }
 
     if query_id in self._queries:
@@ -391,7 +395,11 @@ class QueryQueueManager:
       query.status = QueryStatus.FAILED
       # query.error surfaces to the caller through status polls and SSE.
       query.error = safe_error_message(e) or f"Query failed — reference {query.id}"
-      logger.error(f"Query {query.id} failed: {e}", exc_info=True)
+      query.refused = caller_error_status(e) is not None
+      if query.refused:
+        logger.warning(f"Query {query.id} refused by the engine: {e}")
+      else:
+        logger.error(f"Query {query.id} failed: {e}", exc_info=True)
 
     finally:
       query.completed_at = datetime.now(UTC)

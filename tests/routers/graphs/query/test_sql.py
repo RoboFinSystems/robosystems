@@ -111,7 +111,7 @@ async def test_execute_sql_driver_error_is_sanitized():
         _rate_limit=None,
         db=MagicMock(),
       )
-  assert e.value.status_code == 400
+  assert e.value.status_code == 500
   assert e.value.detail == "Query failed"
   assert "db.internal" not in e.value.detail
   assert "hunter2" not in e.value.detail

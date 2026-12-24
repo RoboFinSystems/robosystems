@@ -28,7 +28,10 @@ from sse_starlette.sse import EventSourceResponse
 from robosystems.config.constants import MAX_ROWS_PER_QUERY
 from robosystems.config.graph_tier import GraphTier
 from robosystems.database import get_db_session
-from robosystems.graph_api.client.exceptions import GraphTransientError
+from robosystems.graph_api.client.exceptions import (
+  GraphTransientError,
+  caller_error_status,
+)
 from robosystems.logger import api_logger, log_metric, logger
 from robosystems.middleware.auth.dependencies import get_current_user_with_graph
 from robosystems.middleware.graph import get_universal_repository
@@ -711,7 +714,7 @@ async def execute_cypher_query(
       exc.status_code >= 500
       and exc.status_code != http_status.HTTP_503_SERVICE_UNAVAILABLE
     ):
-      circuit_breaker.record_failure(graph_id, "cypher_query")
+      circuit_breaker.record_failure(graph_id, "cypher_query", error=exc)
     record_shared_query_outcome(
       graph_id,
       current_user.id,
@@ -781,6 +784,31 @@ async def execute_cypher_query(
     )
 
   except Exception as e:
+    # The engine refused the statement itself: answered as the caller's error,
+    # in the engine's words, and no failure of the graph.
+    refusal_status = caller_error_status(e)
+    if refusal_status is not None:
+      circuit_breaker.record_success(graph_id, "cypher_query")
+      record_shared_query_outcome(
+        graph_id,
+        current_user.id,
+        status_code=refusal_status,
+        api_key_prefix=key_prefix,
+        endpoint="/v1/graphs/{graph_id}/query/cypher",
+        source="query_cypher",
+      )
+      log_shared_query_end(
+        exec_id,
+        graph_id,
+        current_user.id,
+        outcome=f"http_{refusal_status}",
+        duration_ms=(datetime.now(UTC) - start_time).total_seconds() * 1000,
+        api_key_prefix=key_prefix,
+        source="query_cypher",
+      )
+      logger.warning(f"Query refused by the engine for {graph_id}: {e}")
+      raise HTTPException(status_code=refusal_status, detail=safe_error_message(e))
+
     circuit_breaker.record_failure(graph_id, "cypher_query", error=e)
     record_shared_query_outcome(
       graph_id,

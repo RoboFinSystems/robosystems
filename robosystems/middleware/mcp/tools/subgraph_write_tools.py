@@ -11,7 +11,8 @@ from robosystems.logger import logger
 from robosystems.middleware.graph.utils import is_subgraph
 from robosystems.operations.graph.subgraph_schema import VALID_PROPERTY_TYPES
 
-from ..exceptions import GraphAPIError
+from ..client import is_applied_write_refusal
+from ..exceptions import GraphAPIError, GraphValidationError
 from .base_tool import BaseTool
 
 # Imported lazily: the adapter chain imports back into this package.
@@ -178,6 +179,19 @@ class WriteCypherTool(BaseTool):
         "result": result,
         "message": "Write query executed successfully",
       }
+    except GraphValidationError as e:
+      # The write stands; only what it returned was too large to send back.
+      if is_applied_write_refusal(str(e)):
+        logger.warning(f"Write query applied, result not returned: {e}")
+        return {
+          "success": True,
+          "result": None,
+          "result_returned": False,
+          "message": str(e),
+        }
+      # The engine refused the statement: the caller's to change, not a fault.
+      logger.warning(f"Write query refused: {e}")
+      raise GraphValidationError(f"Write query failed: {e}") from e
     except Exception as e:
       logger.error(f"Write query failed: {e}")
       raise GraphAPIError(f"Write query failed: {e}")

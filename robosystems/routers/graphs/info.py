@@ -113,7 +113,7 @@ async def get_database_info(
         detail="Database info request timed out",
       )
     except Exception as e:
-      circuit_breaker.record_failure(graph_id, "database_info")
+      circuit_breaker.record_failure(graph_id, "database_info", error=e)
       if "not found" in str(e).lower():
         raise HTTPException(
           status_code=status.HTTP_404_NOT_FOUND,
@@ -129,7 +129,7 @@ async def get_database_info(
   except HTTPException:
     raise
   except Exception as e:
-    circuit_breaker.record_failure(graph_id, "database_info")
+    circuit_breaker.record_failure(graph_id, "database_info", error=e)
     logger.error(f"Unexpected error getting info for graph {graph_id}: {e!s}")
     raise HTTPException(
       status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

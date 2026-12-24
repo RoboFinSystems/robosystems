@@ -4,7 +4,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from robosystems.graph_api.core.duckdb.manager import TableQueryResponse
@@ -130,7 +130,7 @@ def test_query_tables_streaming_ndjson(client):
 
 def test_query_tables_error(client):
   def _raise(req):
-    raise RuntimeError("bad query")
+    raise HTTPException(status_code=400, detail="Query failed: Catalog Error")
 
   client.fake_manager.query_table = _raise
 
@@ -140,6 +140,21 @@ def test_query_tables_error(client):
   )
 
   assert response.status_code == 400
+  assert response.json()["detail"] == "Query failed: Catalog Error"
+
+
+def test_query_tables_fault(client):
+  def _raise(req):
+    raise RuntimeError("unexpected")
+
+  client.fake_manager.query_table = _raise
+
+  response = client.post(
+    "/databases/graph-123/tables/query",
+    json={"graph_id": "graph-ignored", "sql": "SELECT * FROM Missing"},
+  )
+
+  assert response.status_code == 500
   assert "failed" in response.json()["detail"].lower()
 
 

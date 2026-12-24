@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 from sse_starlette.sse import EventSourceResponse
 
 from robosystems.graph_api.client.exceptions import (
+  CALLER_STREAM_ERROR_TYPES,
   GraphAPIError,
   GraphClientError,
   GraphServerError,
@@ -32,9 +33,9 @@ from robosystems.security.error_handling import safe_error_message
 circuit_breaker = CircuitBreakerManager()
 
 
-# The engine's error types that are about the caller's query.
-_CALLER_STREAM_ERRORS = frozenset(
-  {"BinderException", "ParserException", "CatalogException"}
+# The engine's error types for a statement it could not parse or bind.
+_SYNTAX_STREAM_ERRORS = frozenset(
+  {"BinderException", "ParserException", "CatalogException", "GraphSyntaxError"}
 )
 
 
@@ -45,8 +46,10 @@ def stream_error(chunk: dict[str, Any]) -> GraphAPIError:
   not a short result that reports success."""
   message = str(chunk.get("error") or "Query failed")
   kind = str(chunk.get("error_type") or "")
-  if kind in _CALLER_STREAM_ERRORS:
+  if kind in _SYNTAX_STREAM_ERRORS:
     return GraphSyntaxError(message, response_data=chunk)
+  if kind in CALLER_STREAM_ERROR_TYPES:
+    return GraphClientError(message, status_code=400, response_data=chunk)
   if kind == "QueryTimeout":
     return GraphTimeoutError(message, response_data=chunk)
   return GraphServerError(message, response_data=chunk)
