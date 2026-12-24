@@ -1556,6 +1556,33 @@ def test_an_amount_per_share_keeps_its_divided_unit(tenant):
     "co:SharesOutstanding": "shares",
   }
 
+  # A published filing binds the instance namespace as it likes (``i`` is
+  # common). The measure is the same one, so it is stored the same way.
+  respelled = json.loads(
+    holon.replace(
+      '"measure": "iso4217:USD/xbrli:shares"', '"measure": "iso4217:USD/i:shares"'
+    )
+    .replace('"measure": "xbrli:shares"', '"measure": "i:shares"')
+    .replace('"per-share"', '"per-share-i"')
+  )
+  respelled["@context"]["i"] = "http://www.xbrl.org/2003/instance#"
+  again = import_report(
+    session,
+    GRAPH,
+    holon_text=json.dumps(respelled),
+    entity_id=ISSUER,
+    created_by="usr_1",
+  )
+  respelled_units = dict(
+    session.execute(
+      select(Element.qname, Fact.unit)
+      .join(Fact, Fact.element_id == Element.id)
+      .join(FactSet, FactSet.id == Fact.fact_set_id)
+      .where(FactSet.report_id == again.report_id)
+    ).all()
+  )
+  assert respelled_units == units
+
 
 def _two_ways(third: float) -> str:
   """A total stated as A + B, and again, as a named group, as A + C: the two
