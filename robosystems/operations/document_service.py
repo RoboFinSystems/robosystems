@@ -16,6 +16,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import os
 import signal
 import subprocess
 import sys
@@ -1005,6 +1006,15 @@ def _download(key: str, into: IO[bytes]) -> None:
   into.seek(0)
 
 
+# A read is one thread of work. The numeric libraries a reader loads size their
+# pools by the machine's processors unless told, and the read's memory is its
+# own, whatever the machine.
+_ONE_THREAD = dict.fromkeys(
+  ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"),
+  "1",
+)
+
+
 def _run_reader(
   request: dict[str, Any], *, pdf: IO[bytes] | None = None, payload: bytes = b""
 ) -> subprocess.CompletedProcess[bytes]:
@@ -1023,6 +1033,7 @@ def _run_reader(
   return subprocess.run(
     [sys.executable, "-I", str(_PDF_TEXT_READER), json.dumps(request | bounds)],
     capture_output=True,
+    env=os.environ | _ONE_THREAD,
     timeout=DOCUMENT_READ_TIMEOUT_SECONDS,
     check=False,
     **feed,
