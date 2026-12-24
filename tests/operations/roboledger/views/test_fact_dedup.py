@@ -13,6 +13,7 @@ import pytest
 from robosystems.operations.roboledger.views.fact_dedup import (
   UNKNOWN_PRECISION,
   keep_most_precise,
+  keep_the_shorter_span,
   precision_rank,
 )
 
@@ -98,3 +99,22 @@ class TestKeepMostPrecise:
 
   def test_empty_input(self):
     assert keep_most_precise([], _period_key) == []
+
+
+def test_of_two_spans_of_one_line_ending_the_same_day_the_shorter_is_kept():
+  def row(line: str, start: str | None, end: str) -> dict:
+    return {"line": line, "start": start, "end": end}
+
+  quarter = row("revenue", "2026-04-01", "2026-06-30")
+  since_it_began = row("revenue", "2026-03-05", "2026-06-30")
+  next_quarter = row("revenue", "2026-07-01", "2026-09-30")
+  another_line = row("costs", "2026-03-05", "2026-06-30")
+
+  kept = keep_the_shorter_span(
+    [since_it_began, quarter, next_quarter, another_line],
+    line=lambda r: (r["line"], r["end"]),
+    start=lambda r: r["start"],
+  )
+
+  # Order is kept, and a line stated for one span only keeps it.
+  assert kept == [quarter, next_quarter, another_line]

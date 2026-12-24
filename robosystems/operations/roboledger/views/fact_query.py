@@ -39,9 +39,11 @@ from robosystems.operations.roboledger.views.concept_values import (
 )
 from robosystems.operations.roboledger.views.fact_dedup import (
   keep_most_precise,
+  keep_the_shorter_span,
   precision_rank,
 )
 from robosystems.operations.roboledger.views.fact_value import fact_number
+from robosystems.operations.standardization.quarters import QUARTER_DAYS
 from robosystems.operations.standardization.trailing import (
   TRAILING_PERIOD,
   TRAILING_PERIODS,
@@ -390,6 +392,16 @@ def _fact_match(
   ], ["el", "p", "f", "u", "ent"]
 
 
+# What ``period_type: quarterly`` asks of the ``Period`` bound as ``p``, in
+# every read that takes a period type: a quarter as long as the standardized
+# series says one is, counted in days. ``duration_type`` names a period
+# ``quarterly`` only up to a hundred days, so the quarter of sixteen or
+# seventeen weeks in a year laid out in weeks, which the series labels ``Q1``
+# or ``Q4``, is ``other`` there, and a read by it leaves that quarter out with
+# nothing to say so.
+QUARTER_LONG = "p.days_in_period >= {} AND p.days_in_period <= {}".format(*QUARTER_DAYS)
+
+
 def _period_predicates(
   periods: list[str] | None, period_type: str | None, parameters: dict[str, Any]
 ) -> list[str]:
@@ -402,7 +414,7 @@ def _period_predicates(
   elif period_type == "annual":
     predicates.append("p.duration_type = 'annual'")
   elif period_type == "quarterly":
-    predicates.append("p.duration_type = 'quarterly'")
+    predicates.append(QUARTER_LONG)
   return predicates
 
 
@@ -868,6 +880,20 @@ async def query_fact_grid(
         raise
       logger.warning(f"No ledger schema for {graph_id}; report standing skipped")
   deduped = _deduplicate_fact_rows(results, standing)
+  if period_type == "quarterly":
+    # A filer's first quarter and the span since it began can both be a
+    # quarter long and end the same day. The series takes the shorter for the
+    # quarter, and so does this.
+    deduped = keep_the_shorter_span(
+      deduped,
+      line=lambda row: (
+        row.get("concept") or row.get("element_id", ""),
+        row.get("entity_ticker") or row.get("entity_name", ""),
+        row.get("unit") or "",
+        row.get("period_end", ""),
+      ),
+      start=lambda row: row.get("period_start"),
+    )
   truncated = len(deduped) > limit
   deduped = deduped[:limit]
   if shared:

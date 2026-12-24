@@ -47,11 +47,14 @@ def _staging(path):
   """One fictional filer's annual report and its first quarterly report, in
   the staging file's tables as they were before a fact had a fiscal period."""
   tables: dict[str, tuple[str, list[tuple]]] = {
-    "Entity": ("identifier VARCHAR, ticker VARCHAR, cik VARCHAR", []),
+    "Entity": (
+      "identifier VARCHAR, ticker VARCHAR, cik VARCHAR, fiscal_year_end VARCHAR",
+      [],
+    ),
     "Report": (
       "identifier VARCHAR, accession_number VARCHAR, report_date VARCHAR, "
       "filing_date VARCHAR, form VARCHAR, fiscal_year_focus BIGINT, "
-      "fiscal_period_focus VARCHAR",
+      "fiscal_period_focus VARCHAR, fiscal_year_end_month INTEGER",
       [],
     ),
     "Structure": ("identifier VARCHAR, definition VARCHAR, type VARCHAR", []),
@@ -99,7 +102,7 @@ def _staging(path):
   def add(table: str, *row) -> None:
     tables[table][1].append(row)
 
-  add("Entity", "ent", "FCTN", "0000000001")
+  add("Entity", "ent", "FCTN", "0000000001", "1231")
   add("Unit", "usd", "USD")
   add("Element", "el-head", "x:Head", True, "stringItemType", None, "duration")
   for qname, (statement, balance) in CONCEPTS.items():
@@ -111,7 +114,7 @@ def _staging(path):
     ("quarterly", "10-Q", None, "Q1", *QUARTER): (30.0, 60.0, 90.0, 120.0, 15.0, 10.0),
   }
   for (name, form, year, period, start, end), values in figures.items():
-    add("Report", name, f"acc-{name}", str(end), str(end), form, year, period)
+    add("Report", name, f"acc-{name}", str(end), str(end), form, year, period, 12)
     add("ENTITY_HAS_REPORT", "ent", name)
     ends = {"balance": _period(None, end), "income": _period(start, end)}
     add("Period", ends["balance"], "instant", None, str(end))

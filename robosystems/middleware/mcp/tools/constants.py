@@ -22,7 +22,8 @@ Period nodes classify time context into three types:
 - `forever` - Unbounded period (rare)
 
 **📅 PERIOD.duration_type VALUES** (only when period_type = 'duration'):
-- `quarterly` - ~3 months duration
+- `quarterly` - ~3 months duration (80 to 100 days; a fiscal quarter of sixteen or
+  seventeen weeks is `other`, so filter `days_in_period` from 80 to 119 to keep it)
 - `semi_annual` - ~6 months duration
 - `nine_months` - ~9 months duration
 - `annual` - ~12 months duration

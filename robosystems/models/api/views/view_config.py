@@ -153,7 +153,12 @@ class CreateViewRequest(BaseModel):
   )
   period_type: str | None = Field(
     default=None,
-    description="Filter by period type: 'annual', 'quarterly', or 'instant'",
+    description=(
+      "Filter by period type: 'annual', 'quarterly' (a fiscal quarter: a "
+      "duration of 80 to 119 days, so a quarter of sixteen or seventeen weeks "
+      "is one; another span of that length is returned with its dates unless "
+      "a quarter ends the same day), or 'instant'"
+    ),
   )
   include_summary: bool = Field(
     default=False,

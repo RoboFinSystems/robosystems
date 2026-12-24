@@ -17,6 +17,7 @@ from robosystems.logger import logger
 from robosystems.middleware.graph import get_universal_repository
 from robosystems.middleware.operations import run_off_loop
 from robosystems.operations.roboledger.views.fact_dedup import keep_most_precise
+from robosystems.operations.roboledger.views.fact_query import QUARTER_LONG
 from robosystems.operations.roboledger.views.fact_value import fact_number
 from robosystems.operations.roboledger.views.information_blocks import (
   ReportNotFoundError,
@@ -60,7 +61,10 @@ def build_financial_statement_query(
   by one structure per filing (~53k on SEC), so leading with it times out.
 
   ``period_type`` of ``None`` means instant for a balance sheet and no period
-  filter otherwise. The replica warmup runs this same text at boot
+  filter otherwise. A quarter is read by its length in days, as the fact grid
+  reads one (``fact_query.QUARTER_LONG``): a report whose quarter runs sixteen
+  or seventeen weeks states it on a period that ``duration_type`` does not
+  call quarterly. The replica warmup runs this same text at boot
   (``graph_api/core/ladybug/warmup.py``), so what it pages in is what the
   statement tool reads.
   """
@@ -74,7 +78,7 @@ def build_financial_statement_query(
   elif period_type == "annual":
     period_props = " {duration_type: 'annual'}"
   elif period_type == "quarterly":
-    period_props = " {duration_type: 'quarterly'}"
+    period_props = ""
   elif statement_type == "balance_sheet":
     period_props = " {period_type: 'instant'}"
   else:
@@ -117,6 +121,8 @@ def build_financial_statement_query(
     parameters["ticker"] = ticker
 
   where_clauses = ["f.numeric_value IS NOT NULL"]
+  if period_type == "quarterly":
+    where_clauses.append(QUARTER_LONG)
 
   # Fetch extra rows so the dedup step can retain the newest filing.
   fetch_limit = min(limit * 3, 1000)

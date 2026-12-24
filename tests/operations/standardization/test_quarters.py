@@ -10,8 +10,11 @@ from robosystems.operations.standardization.quarters import (
   STATED,
   Span,
   balances,
+  fiscal_years,
   is_quarter,
+  opens_a_year,
   quarters,
+  year_end_of,
 )
 from robosystems.taxonomy.scripts.derive_quarters import derive
 
@@ -284,8 +287,9 @@ def test_of_a_quarter_and_the_span_since_a_filer_began_the_quarter_is_the_quarte
   found = quarters(spans)
 
   assert [(q.start, q.value) for q in found] == [(JUL, 30.0)]
-  # The longer span holds the quarter, so its year opens the day it began.
-  assert found[0].year_start == began and not found[0].inferred
+  # The longer span holds the quarter and is no year: where the quarter falls
+  # in a year is a guess, and says so.
+  assert found[0].year_start == began and found[0].inferred
 
 
 def test_figures_on_one_basis_come_to_no_gap_whatever_floats_make_of_them():
@@ -315,10 +319,290 @@ def test_a_year_with_two_values_for_one_quarter_states_no_gap():
   assert {q.year_gap for q in found} == {None}
 
 
-def test_a_quarter_is_at_most_a_hundred_and_twenty_days():
+def test_a_quarter_is_at_most_seventeen_weeks():
   from datetime import timedelta
 
   from robosystems.operations.standardization.quarters import is_quarter
 
-  assert is_quarter(JAN, JAN + timedelta(days=119))
-  assert not is_quarter(JAN, JAN + timedelta(days=120))
+  assert is_quarter(JAN, JAN + timedelta(weeks=17) - timedelta(days=1))
+  # Four calendar months, January to April, are a year to date and no quarter.
+  assert not is_quarter(JAN, date(2025, 4, 30))
+
+
+def test_spans_from_the_day_a_filer_began_are_not_taken_for_its_year():
+  # Statements that begin on the first of March, in a year that ends in
+  # December: every quarter is found, and none is placed in a year.
+  began = date(2025, 3, 1)
+  spans = [
+    span("q2", APR, JUN, 30.0),
+    span("q2", began, JUN, 40.0),
+    span("q3", JUL, SEP, 35.0),
+    span("q3", began, SEP, 75.0),
+    span("k", began, DEC, 115.0),
+  ]
+  found = quarters(spans)
+
+  assert [(q.start, q.value, q.how) for q in found] == [
+    (APR, 30.0, STATED),
+    (JUL, 35.0, STATED),
+    (OCT, 40.0, DIFFERENCE),
+  ]
+  assert all(q.inferred for q in found)
+  # The balance sheet the short period ends on is placed no better.
+  (sheet,) = balances([Span("k", None, DEC, {"rs-gaap:Assets": 9.0})], found)
+  assert sheet.inferred
+
+
+def a_year_in_progress():
+  """Two quarterly reports of a year whose annual report is not out."""
+  return [
+    span("q1", JAN, MAR, 100.0),
+    span("q2", APR, JUN, 120.0),
+    span("q2", JAN, JUN, 220.0),
+  ]
+
+
+def test_a_year_in_progress_is_placed_by_the_year_stated_before_it():
+  before = span("k-24", date(2024, 1, 1), date(2024, 12, 31), 400.0)
+  found = by_quarter(quarters([before, *a_year_in_progress()]))
+
+  assert {place: (q.year_start, q.inferred) for place, q in found.items()} == {
+    1: (JAN, False),
+    2: (JAN, False),
+  }
+  # With no year before it, nothing says the spans to date open a year.
+  assert all(q.inferred for q in quarters(a_year_in_progress()))
+
+
+def test_a_year_another_statement_states_places_a_quarter():
+  # The year as the filer's cash flow statement states it, where its income
+  # statement for the year was not read.
+  found = by_quarter(quarters(a_year_in_progress(), years=[(JAN, DEC)]))
+
+  assert {place: (q.year_start, q.inferred) for place, q in found.items()} == {
+    1: (JAN, False),
+    2: (JAN, False),
+  }
+
+
+def test_a_year_cut_short_by_a_new_year_end_places_no_quarter():
+  # A year to March 2025, two quarters of the next, and then a year end
+  # moved to December: spans that open in January and run past March.
+  last_march_year = span("k", date(2024, 4, 1), date(2025, 3, 31), 400.0)
+  first, second = (
+    span("q1", APR, JUN, 101.0),
+    [span("q2", JUL, SEP, 102.0), span("q2", APR, SEP, 203.0)],
+  )
+  before_the_change = quarters([last_march_year, first, *second])
+  # As first reported they are the first two quarters of a year from April.
+  assert [(q.quarter, q.year_start, q.inferred) for q in before_the_change] == [
+    (1, APR, False),
+    (2, APR, False),
+  ]
+
+  new_year = [
+    span("n1", date(2026, 1, 1), date(2026, 3, 31), 111.0),
+    span("n2", date(2026, 4, 1), date(2026, 6, 30), 112.0),
+    span("n2", date(2026, 1, 1), date(2026, 6, 30), 223.0),
+  ]
+  found = quarters([last_march_year, first, *second, *new_year])
+
+  assert all(q.inferred for q in found)
+
+
+@pytest.mark.parametrize(
+  ("recorded", "read"),
+  [
+    ("1231", (12, 31)),
+    ("0926", (9, 26)),
+    (" 0131 ", (1, 31)),
+    # Nothing on record, or nothing that is a day of the year.
+    (None, None),
+    ("", None),
+    ("1331", None),
+    ("12-31", None),
+  ],
+)
+def test_a_fiscal_year_end_is_read_from_the_four_digits_on_record(recorded, read):
+  assert year_end_of(recorded) == read
+
+
+@pytest.mark.parametrize(
+  ("year_end", "opened", "opens"),
+  [
+    # The day after a December year end, and the Sunday a year of weeks opens.
+    ((12, 31), JAN, True),
+    ((12, 31), date(2024, 12, 29), True),
+    # A year of weeks whose end on record is the latest, six days off this one.
+    ((9, 26), date(2024, 9, 29), True),
+    ((1, 31), date(2026, 1, 26), True),
+    # A leap day on record, in a year that has none.
+    ((2, 29), date(2025, 3, 1), True),
+    # A span that opens weeks into the year, or at the old year end.
+    ((12, 31), date(2025, 2, 6), False),
+    ((12, 31), date(2025, 1, 16), False),
+    ((12, 31), JUL, False),
+  ],
+)
+def test_a_span_to_date_opens_a_year_the_day_after_the_filers_year_end(
+  year_end, opened, opens
+):
+  assert opens_a_year(opened, [(opened, opened)], year_end=year_end) is opens
+
+
+def test_a_first_year_registrant_is_placed_by_its_year_end_alone():
+  found = by_quarter(quarters(a_year_in_progress(), year_end=(12, 31)))
+
+  assert {place: (q.year_start, q.inferred) for place, q in found.items()} == {
+    1: (JAN, False),
+    2: (JAN, False),
+  }
+  # The same reports from a filer whose year ends in June open no year.
+  assert all(q.inferred for q in quarters(a_year_in_progress(), year_end=(6, 30)))
+
+
+def test_a_filers_own_year_outranks_what_is_on_record_until_its_spans_show_a_move():
+  # A year to March and then spans from April. They open a year because the
+  # filer's own year ends the day before, whatever is on record for it: its
+  # March year end, a December one, a day that is none of its year ends.
+  last_march_year = span("k", date(2024, 4, 1), date(2025, 3, 31), 400.0)
+  from_april = [span("q2", JUL, SEP, 102.0), span("q2", APR, SEP, 203.0)]
+
+  for on_record in ((3, 31), (12, 31), (8, 15), None):
+    found = quarters([last_march_year, *from_april], year_end=on_record)
+    assert [(q.quarter, q.inferred) for q in found] == [(2, False)], on_record
+
+  # Then six months from January are reported: a span to date that opens
+  # inside that year, on the day after the year end on record. The year end
+  # has moved, and the months from April are the months between.
+  from_january = span("n2", date(2026, 1, 1), date(2026, 6, 30), 223.0)
+  moved = quarters([last_march_year, *from_april, from_january], year_end=(12, 31))
+  assert [q.inferred for q in moved if q.end == SEP] == [True]
+  # A quarter from January says nothing: the third quarter of a year from
+  # April opens that day too.
+  third = span("n1", date(2026, 1, 1), date(2026, 3, 31), 111.0)
+  not_shown = quarters([last_march_year, *from_april, third], year_end=(12, 31))
+  assert [q.inferred for q in not_shown if q.end == SEP] == [False]
+
+
+def test_a_filings_own_cover_page_outranks_the_record_for_the_filer():
+  # No year behind it. The record says June; the reports' own cover pages
+  # say December, and the spans to date open in January.
+  def reported(cover: int | None):
+    return [
+      Span(s.filing, s.start, s.end, s.rows, year_end_month=cover)
+      for s in a_year_in_progress()
+    ]
+
+  assert all(q.inferred for q in quarters(reported(None), year_end=(6, 30)))
+  assert not any(q.inferred for q in quarters(reported(12), year_end=(6, 30)))
+  assert not any(q.inferred for q in quarters(reported(12)))
+  # Where the two name the same month, the record's day is the finer test.
+  assert not any(q.inferred for q in quarters(reported(12), year_end=(12, 31)))
+  assert all(q.inferred for q in quarters(reported(6), year_end=(6, 30)))
+
+
+def test_a_stale_record_does_not_hide_a_move_the_cover_pages_show():
+  # The record still says March. The reports from January say December on
+  # their own cover pages: the months from April are the months between, and
+  # the months from January open the new year.
+  last_march_year = span("k", date(2024, 4, 1), date(2025, 3, 31), 400.0)
+  old = [span("q2", JUL, SEP, 102.0), span("q2", APR, SEP, 203.0)]
+  jan = date(2026, 1, 1)
+  new = [
+    Span("n1", jan, date(2026, 3, 31), {REVENUE: 111.0}, year_end_month=12),
+    Span(
+      "n2", date(2026, 4, 1), date(2026, 6, 30), {REVENUE: 112.0}, year_end_month=12
+    ),
+    Span("n2", jan, date(2026, 6, 30), {REVENUE: 223.0}, year_end_month=12),
+  ]
+  found = quarters([last_march_year, *old, *new], year_end=(3, 31))
+
+  assert {(q.start, q.inferred) for q in found} == {
+    (JUL, True),
+    (jan, False),
+    (date(2026, 4, 1), False),
+  }
+
+
+@pytest.mark.parametrize(
+  "year_start",
+  [
+    date(2024, 1, 1),
+    date(2023, 12, 31),
+    date(2024, 1, 14),
+    date(2024, 1, 15),
+    date(2024, 2, 29),
+    date(2023, 7, 1),
+    date(2024, 12, 29),
+    date(2025, 2, 2),
+  ],
+)
+def test_a_year_is_named_here_as_the_projection_names_it(year_start):
+  import duckdb
+
+  from robosystems.operations.standardization.quarters import fiscal_year_of
+  from robosystems.taxonomy.scripts.project_standardized import _FISCAL_YEAR
+
+  (named,) = duckdb.connect().execute(
+    f"SELECT {_FISCAL_YEAR.format(start='CAST(? AS DATE)')}", [year_start]
+  ).fetchone() or (None,)
+  assert fiscal_year_of(year_start) == named
+
+
+def test_a_span_across_the_day_a_year_would_end_stops_it_whatever_is_on_record():
+  spans = [(APR, SEP), (date(2026, 1, 1), date(2026, 6, 30))]
+
+  assert opens_a_year(APR, spans[:1], year_end=(3, 31))
+  assert not opens_a_year(APR, spans, year_end=(3, 31))
+
+
+def test_of_two_years_that_overlap_the_one_on_the_filers_year_end_is_its_year():
+  june_year = (date(2023, 7, 1), date(2024, 6, 30))
+  calendar_year = (date(2024, 1, 1), date(2024, 12, 31))
+  before, after = (date(2022, 7, 1), date(2023, 6, 30)), (JAN, DEC)
+  stated = [before, june_year, calendar_year, after]
+
+  assert fiscal_years(stated, (12, 31)) == {before, calendar_year, after}
+  # A year end not yet moved on record keeps the June year.
+  assert fiscal_years(stated, (6, 30)) == {before, june_year, after}
+  # With none on record, the one that ends later: the calendar moved to.
+  assert fiscal_years(stated) == {before, calendar_year, after}
+  # A stale record, and the calendar year's own report says December: each
+  # ends where its own filing puts the year end, and the later one stands.
+  covers = {june_year: 6, calendar_year: 12}
+  assert fiscal_years(stated, (6, 30), covers) == {before, calendar_year, after}
+  # One year stated twice from a day apart is one year, and a span that is
+  # not a year long is none.
+  twice = [(JAN, DEC), (date(2025, 1, 2), DEC), (JAN, JUN)]
+  assert fiscal_years(twice, (12, 31)) == set(twice[:2])
+
+
+def test_a_quarter_is_placed_in_the_fiscal_year_of_two_that_hold_it():
+  june_year = span("k-jun", date(2023, 7, 1), date(2024, 6, 30), 100.0)
+  first_nine = span("q-mar", date(2023, 7, 1), date(2024, 3, 31), 60.0)
+  third = span("q-mar", date(2024, 1, 1), date(2024, 3, 31), 30.0)
+  calendar = span("k-dec", date(2024, 1, 1), date(2024, 12, 31), 180.0)
+
+  found = quarters([june_year, first_nine, third, calendar], year_end=(12, 31))
+  placed = {(q.start, q.end): (q.year_start, q.quarter, q.inferred) for q in found}
+
+  # January to March is the calendar year's first quarter, not the June
+  # year's third; April to June its second, not the June year's fourth.
+  assert placed == {
+    (date(2024, 1, 1), date(2024, 3, 31)): (date(2024, 1, 1), 1, False),
+    (date(2024, 4, 1), date(2024, 6, 30)): (date(2024, 1, 1), 2, False),
+  }
+
+
+def test_years_that_overlap_and_are_named_apart_are_both_fiscal_years():
+  # A December year end moved to June, and the whole year to June reported:
+  # calendar 2023 is fiscal 2023 and July 2023 to June 2024 is fiscal 2024.
+  calendar_2023 = (date(2023, 1, 1), date(2023, 12, 31))
+  to_june = (date(2023, 7, 1), date(2024, 6, 30))
+
+  for on_record in ((6, 30), (12, 31), (3, 31), None):
+    assert fiscal_years([calendar_2023, to_june], on_record) == {
+      calendar_2023,
+      to_june,
+    }
