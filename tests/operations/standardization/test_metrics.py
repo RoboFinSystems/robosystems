@@ -145,11 +145,14 @@ def test_a_ratio_of_balances_is_a_figure_at_every_balance_date():
 
 
 def test_a_metric_made_of_another_is_computed_after_it_and_names_its_fact():
-  fact_of = {
-    (WORKING.qname, None, OPENS): "wc-opens",
-    (WORKING.qname, None, CLOSES): "wc-closes",
-  }
-  found = compute(read([TURNOVER, WORKING]), flows(), stocks(), [YEAR], fact_of=fact_of)
+  names = {OPENS: "wc-opens", CLOSES: "wc-closes"}
+  found = compute(
+    read([TURNOVER, WORKING]),
+    flows(),
+    stocks(),
+    [YEAR],
+    fact_of=lambda qname, start, end: names.get(end, qname),
+  )
   turnover = one(found, TURNOVER.qname, YEAR[1], YEAR[0])
   assert turnover.value == 1000.0 / ((130.0 + 300.0) / 2)
   assert turnover.made_from == (

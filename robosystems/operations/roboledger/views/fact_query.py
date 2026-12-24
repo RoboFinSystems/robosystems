@@ -28,7 +28,7 @@ from robosystems.models.api.views.view_config import DEFAULT_FACT_LIMIT
 from robosystems.operations.roboledger.views.concept_values import (
   FILED,
   STANDARDIZED,
-  STANDARDIZED_PREFIX,
+  STANDARDIZED_PREFIXES,
   check_concepts,
   filed_tags,
   filed_values,
@@ -667,7 +667,7 @@ def fiscal_year_note(
     or form
     or not is_shared_repository_or_subgraph(graph_id)
     or not any(
-      e.startswith(STANDARDIZED_PREFIX)
+      e.startswith(STANDARDIZED_PREFIXES)
       for e in [*(elements or []), *rows_of(concepts or [])]
     )
   ):
@@ -749,7 +749,7 @@ async def query_fact_grid(
   )
   entity_parameters = dict(parameters)
   standardized = (
-    [e for e in elements or [] if e.startswith(STANDARDIZED_PREFIX)] if shared else []
+    [e for e in elements or [] if e.startswith(STANDARDIZED_PREFIXES)] if shared else []
   )
   filed = [e for e in elements or [] if e not in standardized]
 

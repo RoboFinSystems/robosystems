@@ -14,6 +14,8 @@ an insurer's turnover would mean is not settled.
 
 from __future__ import annotations
 
+import json
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
@@ -61,3 +63,80 @@ def read_metrics(root: Path = _PACKAGES) -> list[Metric]:
 @cache
 def load_metrics() -> tuple[Metric, ...]:
   return tuple(read_metrics())
+
+
+@dataclass(frozen=True)
+class MetricElement:
+  qname: str
+  label: str
+  period_type: str
+  item_type: str | None
+  monetary: bool
+  abstract: bool
+  balance: str | None
+
+
+@dataclass(frozen=True)
+class MetricCatalog:
+  """One metric package as a graph needs it: the structure that lists its
+  metrics, and each as an element."""
+
+  package: str
+  # What a filer's set of these metrics is called, where a statement's set is
+  # called ``income``.
+  statement: str
+  namespace_uri: str
+  prefix: str
+  role: str
+  name: str
+  container: str
+  # In the order the package presents them, the container left out.
+  elements: tuple[MetricElement, ...]
+  container_element: MetricElement
+
+
+_STATEMENTS = {"rs-metric": "metrics", "rs-gaap-filer-metrics": "filer_metrics"}
+
+
+def read_catalogs(root: Path = _PACKAGES) -> list[MetricCatalog]:
+  """The metric packages' elements and structures, read from the files: the
+  loader gives a prefix only to namespaces the library declares."""
+  catalogs: list[MetricCatalog] = []
+  for package in METRIC_PACKAGES:
+    path = root / package / "v1" / "taxonomy.jsonld"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    nodes = {str(node.get("@id")): node for node in document["@graph"]}
+
+    def element(qname: str, nodes: dict[str, dict] = nodes) -> MetricElement:
+      node = nodes[qname]
+      return MetricElement(
+        qname=qname,
+        label=str(node.get("label") or qname),
+        period_type=str(node.get("periodType") or "duration"),
+        item_type=node.get("itemType"),
+        monetary=bool(node.get("monetary")),
+        abstract=bool(node.get("abstract")),
+        balance=node.get("balance"),
+      )
+
+    (container,) = [name for name, node in nodes.items() if "roleUri" in node]
+    role = str(nodes[container]["roleUri"])
+    listed = sorted(
+      (float(node.get("order") or 0), str(node["to"]["@id"]))
+      for node in nodes.values()
+      if node.get("associationType") == "presentation" and node.get("role") == role
+    )
+    catalogs.append(
+      MetricCatalog(
+        package=package,
+        statement=_STATEMENTS[package],
+        namespace_uri=str(document["namespace_uri"]),
+        prefix=container.split(":", 1)[0],
+        role=role,
+        name=str(nodes[container].get("structureName") or container),
+        container=container,
+        elements=tuple(element(qname) for _, qname in listed),
+        container_element=element(container),
+      )
+    )
+  return catalogs

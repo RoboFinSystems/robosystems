@@ -29,7 +29,7 @@ Pure: values in, values out.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -140,16 +140,16 @@ def compute(
   stocks: Mapping[date, Mapping[str, Held]],
   spans: Iterable[Span],
   *,
-  fact_of: Mapping[tuple[str, date | None, date], str] | None = None,
+  fact_of: Callable[[str, date | None, date], str] | None = None,
 ) -> list[MetricValue]:
   """Every metric that can be computed, at each span given and each balance
   date.
 
   ``flows`` holds the filer's flow rows by span and ``stocks`` its balances by
   date. A row is a stock where any date holds it. ``fact_of`` names the fact a
-  metric value will be, by metric, start and end, so that a metric computed
-  from another names that one's fact; without it the metric's own name stands
-  in.
+  metric value will be, from the metric, its start and its end, so that a
+  metric computed from another names that one's fact; without it the metric's
+  own name stands in.
   """
   stock_rows = {row for held in stocks.values() for row in held}
   spans = sorted(set(spans))
@@ -158,7 +158,7 @@ def compute(
   done: dict[tuple[str, date | None, date], Held] = {}
 
   def named(qname: str, start: date | None, end: date) -> str:
-    return (fact_of or {}).get((qname, start, end), qname)
+    return fact_of(qname, start, end) if fact_of else qname
 
   def bind(
     one: _Read, start: date | None, end: date

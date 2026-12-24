@@ -29,13 +29,23 @@ What goes into the graph, beside the filings already there:
   period, and is whole: a period with no correction takes the standardized
   figures. Where a filer has no corrected series its standardized one is
   the corrected one.
+- **A filer's metrics.** For the styles the metric packages are declared for
+  (``metric_packages``), each package is a ``Structure`` of type ``Metrics``
+  whose arcs list its metrics as elements, and each filer has one ``FactSet``
+  for a package and reading, hung off the filer and that structure. A metric
+  over a span is computed for each fiscal year and each trailing twelve
+  months of the series, and one at a date for each balance sheet, from the
+  series' own facts (``operations/standardization/metrics``). Its ``basis``
+  is ``metric``, it carries the fiscal year and period of what it was
+  computed over, and a ratio has no unit.
 - **The way back.** ``FACT_DERIVED_FROM_FACT`` from every standardized fact to
   what it was made from, with the weight it entered at: the filed facts placed
   on a row, the filed fact a stated total is, the rows a derived total sums,
   and for a fact of a series the one statement fact it was taken from, the
   two a quarter is the difference of, or the three its trailing twelve months
-  are made of. Followed repeatedly it ends at facts a
-  filing states.
+  are made of. A metric leads to the series facts it was computed from, each
+  at the share it entered at (a half for either end of an average), with the
+  rule in ``formula``. Followed repeatedly it ends at facts a filing states.
 
 Nothing filed is rewritten: no ``Fact`` a report states is touched, and the
 standardized facts are not linked by ``REPORT_HAS_FACT``, so a count of what a
@@ -94,6 +104,14 @@ from xbrlkit.periods import duration_period, instant_period
 from xbrlkit.schema import NODE_TABLES, REL_TABLES
 from xbrlkit.serialize.lpg import ISO_8601_URI, graph_id
 
+from robosystems.operations.standardization.metric_packages import (
+  METRIC_STYLES,
+  MetricCatalog,
+  MetricElement,
+  read_catalogs,
+  read_metrics,
+)
+from robosystems.operations.standardization.metrics import Held, compute, read
 from robosystems.operations.standardization.styles import style_networks
 from robosystems.operations.standardization.trailing import TRAILING_PERIOD
 from robosystems.taxonomy.scripts.ask_leftover_lines import SHAPES
@@ -271,6 +289,98 @@ def style_rows(names: Iterable[str]) -> dict[str, list[dict[str, Any]]]:
   return rows
 
 
+def metric_rows(
+  catalogs: Iterable[MetricCatalog], styles: Iterable[str]
+) -> dict[str, list[dict[str, Any]]]:
+  """The metric packages as the graph's rows, in the tables ``style_rows``
+  fills: each package one structure whose arcs list its metrics, and each
+  metric an element. A filer's metrics hang off that structure as its
+  statements do off a style's."""
+  names = (
+    "Taxonomy",
+    "Element",
+    "Structure",
+    "Association",
+    "STRUCTURE_HAS_TAXONOMY",
+    "STRUCTURE_HAS_ASSOCIATION",
+    "ASSOCIATION_HAS_FROM_ELEMENT",
+    "ASSOCIATION_HAS_TO_ELEMENT",
+    "style_structures",
+    "style_elements",
+  )
+  rows: dict[str, list[dict[str, Any]]] = {name: [] for name in names}
+  styles = list(styles)
+  for catalog in catalogs:
+    taxonomy = graph_id("taxonomy", catalog.namespace_uri)
+    rows["Taxonomy"].append(
+      {
+        "identifier": taxonomy,
+        "uri": catalog.namespace_uri,
+        "name": catalog.prefix,
+        "namespace": catalog.namespace_uri,
+        "taxonomy_type": "reporting",
+      }
+    )
+    structure = structure_id(catalog.role)
+    rows["Structure"].append(
+      {
+        "identifier": structure,
+        "uri": catalog.role,
+        "network_uri": catalog.role,
+        "definition": f"{catalog.package} - Metrics - {catalog.name}",
+        "number": catalog.package,
+        "type": "Metrics",
+        "name": catalog.name,
+      }
+    )
+    rows["STRUCTURE_HAS_TAXONOMY"].append({"from": structure, "to": taxonomy})
+    rows["style_structures"] += [
+      {"style": style, "statement": catalog.statement, "structure_id": structure}
+      for style in styles
+    ]
+
+    def element(spec: MetricElement, catalog: MetricCatalog = catalog) -> str:
+      identifier = element_id(catalog.namespace_uri, spec.qname)
+      local = spec.qname.split(":", 1)[-1]
+      rows["Element"].append(
+        {
+          "identifier": identifier,
+          "uri": f"{catalog.namespace_uri}#{local}",
+          "qname": spec.qname,
+          "name": local,
+          "period_type": spec.period_type,
+          "balance": spec.balance,
+          "is_abstract": spec.abstract,
+          "is_numeric": not spec.abstract,
+          "item_type": "monetaryItemType" if spec.monetary else spec.item_type,
+          "substitution_group": None,
+        }
+      )
+      rows["style_elements"].append({"qname": spec.qname, "element_id": identifier})
+      return identifier
+
+    container = element(catalog.container_element)
+    for order, spec in enumerate(catalog.elements, 1):
+      listed = element(spec)
+      arc = graph_id(
+        "association",
+        f"{catalog.role}#{PARENT_CHILD}#{catalog.container}#{spec.qname}#{float(order)}",
+      )
+      rows["Association"].append(
+        {
+          "identifier": arc,
+          "arcrole": PARENT_CHILD,
+          "order_value": float(order),
+          "association_type": "Presentation",
+          "weight": None,
+        }
+      )
+      rows["STRUCTURE_HAS_ASSOCIATION"].append({"from": structure, "to": arc})
+      rows["ASSOCIATION_HAS_FROM_ELEMENT"].append({"from": arc, "to": container})
+      rows["ASSOCIATION_HAS_TO_ELEMENT"].append({"from": arc, "to": listed})
+  return rows
+
+
 def _columns(table: str) -> list[tuple[str, str]]:
   """A table's columns in schema order with their DuckDB types."""
   if table in _NODES:
@@ -336,6 +446,9 @@ def project(
     con.execute(f"SET threads = {int(threads)}")
   con.create_function("graph_id", graph_id, ["VARCHAR", "VARCHAR"], "VARCHAR")
   styles = style_rows(sorted(SHAPES))
+  catalogs = read_catalogs()
+  for name, rows in metric_rows(catalogs, METRIC_STYLES).items():
+    styles[name] = [*styles[name], *rows]
   for name, rows in styles.items():
     _register(con, name, rows)
   con.execute(
@@ -421,6 +534,7 @@ def project(
     [files["sources"]],
   )
   _series(con, quarters)
+  _metrics(con, catalogs)
   # Every fact says how its value was arrived at. One that does not was
   # compiled with a way this does not know, and would pass for a filed fact.
   unsaid = con.execute(
@@ -782,6 +896,212 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
                WHERE computation = 'as stated') s USING (fact_id)
     """
   )
+
+
+METRIC = "metric"
+# How many filers' metrics are held before they are written to the tables.
+_METRIC_BATCH = 500
+_METRIC_COLUMNS = (
+  "set_key",
+  "reading",
+  "style",
+  "statement",
+  "entity_id",
+  "fact_key",
+  "row",
+  "value",
+  "period_start",
+  "period_end",
+  "unit_id",
+  "fiscal_year",
+  "fiscal_period",
+)
+
+
+def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) -> None:
+  """Add each filer's metrics to ``sets``, ``facts`` and ``lineage``.
+
+  Computed from the filer's series, one reading at a time: a flow metric for
+  each fiscal year and each twelve trailing months the series holds, a figure
+  at a date for each balance sheet. A metric fact is in a set of its own that
+  hangs off the filer and off its package's structure, and leads to the series
+  facts it was computed from, each at the share it entered at, with the rule
+  beside it.
+  """
+  con.execute("ALTER TABLE lineage ADD COLUMN formula VARCHAR")
+  metrics = read(read_metrics())
+  by_name = {one.metric.qname: one.metric for one in metrics}
+  statement_of = {
+    spec.qname: catalog.statement for catalog in catalogs for spec in catalog.elements
+  }
+  monetary = {
+    spec.qname for catalog in catalogs for spec in catalog.elements if spec.monetary
+  }
+  operands = sorted(
+    {
+      operand
+      for one in metrics
+      for operand in one.metric.operands.values()
+      if operand not in by_name
+    }
+  )
+  con.execute(f"CREATE TABLE metric_facts ({', '.join(_METRIC_COLUMNS_SQL)})")
+  con.execute(
+    'CREATE TABLE metric_sources (fact_key VARCHAR, "to" VARCHAR, weight DOUBLE, '
+    "computation VARCHAR, formula VARCHAR)"
+  )
+  found = con.execute(
+    """
+    SELECT q.cik, q.style, q.reading, q.statement, q."row", q.period_start,
+           q.period_end, q.value, q.fact_id, q.fiscal_year, q.fiscal_period,
+           q.entity_id, q.unit_id
+    FROM series_facts q
+    WHERE list_contains(?, q.style) AND list_contains(?, q."row")
+      AND q.fiscal_period IS NOT NULL
+    -- The income statement before the cash flow statement: a row on both is
+    -- read from the first.
+    ORDER BY q.cik, q.style, q.reading, q.statement = 'income' DESC, q.statement
+    """,
+    [list(METRIC_STYLES), operands],
+  )
+  facts: list[tuple] = []
+  sources: list[tuple] = []
+
+  def flush() -> None:
+    # As tables, not row by row: a corpus has more than a million of these.
+    for name, rows, width in (
+      ("metric_facts", facts, len(_METRIC_COLUMNS)),
+      ("metric_sources", sources, 5),
+    ):
+      if not rows:
+        continue
+      columns = list(zip(*rows, strict=True))
+      con.register(
+        "metric_batch",
+        pa.table({f"c{i}": pa.array(columns[i]) for i in range(width)}),
+      )
+      con.execute(f"INSERT INTO {name} SELECT * FROM metric_batch")
+      con.unregister("metric_batch")
+      rows.clear()
+
+  def one_filer(key: tuple[str, str, str], rows: list[tuple]) -> None:
+    cik, style, reading = key
+    flows: dict[tuple[date, date], dict[str, Held]] = {}
+    stocks: dict[date, dict[str, Held]] = {}
+    labels: dict[tuple[date | None, date], tuple[int | None, str]] = {}
+    units: dict[str, str | None] = {}
+    entity = rows[0][11]
+    for _, _, _, statement, row, start, end, value, fact, year, period, _, unit in rows:
+      units[fact] = unit
+      if statement == "balance":
+        stocks.setdefault(end, {}).setdefault(row, Held(value, fact))
+        labels.setdefault((None, end), (year, period))
+      elif start is not None and (period == "FY" or period.endswith(TRAILING_PERIOD)):
+        flows.setdefault((start, end), {}).setdefault(row, Held(value, fact))
+        labels.setdefault((start, end), (year, period))
+
+    def key_of(qname: str, start: date | None, end: date) -> str:
+      at = (
+        end.isoformat() if start is None else f"{start.isoformat()}/{end.isoformat()}"
+      )
+      return f"series:{cik}#{style}#{statement_of[qname]}#{reading}#{at}#{qname}"
+
+    def fact_of(qname: str, start: date | None, end: date) -> str:
+      return graph_id("fact", key_of(qname, start, end))
+
+    for value in compute(metrics, flows, stocks, flows, fact_of=fact_of):
+      label = labels.get((value.start, value.end))
+      if label is None:
+        continue
+      rule = by_name[value.qname]
+      statement = statement_of[value.qname]
+      fact_key = key_of(value.qname, value.start, value.end)
+      unit = (
+        next((units[fact] for fact, _ in value.made_from if units.get(fact)), None)
+        if value.qname in monetary
+        else None
+      )
+      facts.append(
+        (
+          f"series:{cik}#{style}#{statement}#{reading}",
+          reading,
+          style,
+          statement,
+          entity,
+          fact_key,
+          value.qname,
+          round(value.value, 2 if value.qname in monetary else 6) + 0.0,
+          value.start,
+          value.end,
+          unit,
+          *label,
+        )
+      )
+      sources.extend(
+        (fact_key, source, weight, rule.message or METRIC, rule.expression)
+        for source, weight in value.made_from
+      )
+
+  current: tuple[str, str, str] | None = None
+  held: list[tuple] = []
+  filers = 0
+  while batch := found.fetchmany(100_000):
+    for row in batch:
+      key = (row[0], row[1], row[2])
+      if key != current:
+        if current is not None:
+          one_filer(current, held)
+          filers += 1
+          if filers % _METRIC_BATCH == 0:
+            flush()
+        current, held = key, []
+      held.append(row)
+  if current is not None:
+    one_filer(current, held)
+  flush()
+  con.execute(
+    f"""
+    INSERT INTO sets
+    SELECT set_key, graph_id('factset', set_key), any_value(reading),
+           any_value(style), any_value(statement), NULL, NULL, any_value(entity_id),
+           any_value(entity_id), '{AS_FIRST_REPORTED}'
+    FROM metric_facts GROUP BY set_key
+    """
+  )
+  con.execute(
+    f"""
+    INSERT INTO facts
+    SELECT m.set_key, graph_id('factset', m.set_key), m.fact_key,
+           graph_id('fact', m.fact_key), m."row", m.value, m.period_start,
+           m.period_end, m.entity_id, m.unit_id, NULL, m.statement, m.reading,
+           NULL, NULL, '{METRIC}', NULL, m.fiscal_year, m.fiscal_period
+    FROM metric_facts m
+    """
+  )
+  con.execute(
+    """
+    INSERT INTO lineage
+    SELECT graph_id('fact', s.fact_key), s."to", s.weight, s.computation, s.formula
+    FROM metric_sources s
+    """
+  )
+
+
+_METRIC_COLUMNS_SQL = (
+  "set_key VARCHAR",
+  "reading VARCHAR",
+  "style VARCHAR",
+  "statement VARCHAR",
+  "entity_id VARCHAR",
+  "fact_key VARCHAR",
+  '"row" VARCHAR',
+  "value DOUBLE",
+  "period_start DATE",
+  "period_end DATE",
+  "unit_id VARCHAR",
+  "fiscal_year INTEGER",
+  "fiscal_period VARCHAR",
+)
 
 
 def main() -> None:
