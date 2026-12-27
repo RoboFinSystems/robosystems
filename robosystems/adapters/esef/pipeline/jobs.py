@@ -1,13 +1,17 @@
 """Dagster ESEF pipeline jobs.
 
-Three stages so far: the index snapshot (one walk of filings.xbrl.org's
-listing), the download (one quarter's packages, read from the snapshot) and
-the process (one batch of a quarter's packages to parquet). All are started by
-hand; nothing schedules them yet.
+The index snapshot (one walk of filings.xbrl.org's listing), the download (one
+quarter's packages, read from the snapshot), the process (one batch of a
+quarter's packages to parquet) and the graph build (the staging file, then the
+graph file). All are started by hand; nothing schedules them yet.
 """
 
 from dagster import AssetSelection, define_asset_job
 
+from robosystems.adapters.sec.pipeline.jobs import build_disk_tags
+from robosystems.config import env
+
+from .build import ESEF_BUILD_JOB, esef_graph_built, esef_staging_built
 from .configs import esef_quarter_partitions
 from .download import esef_raw_filings
 from .index import esef_filing_index
@@ -42,4 +46,49 @@ esef_process_job = define_asset_job(
   selection=AssetSelection.assets(esef_processed_filings),
   partitions_def=esef_quarter_partitions,
   tags={"pipeline": "esef", "phase": "process", "esef_process": "run"},
+)
+
+
+def published_build_config() -> dict:
+  """The run config of a whole build over the published files: the job's
+  default, so the launchpad opens on it. To try a build, give both steps a
+  ``trial`` in place of ``replace_published``."""
+  return {
+    "ops": {
+      "esef_staging_built": {
+        "config": {
+          "graph_id": "esef",
+          "duckdb_memory_limit": "16GB",
+          "replace_published": True,
+        }
+      },
+      "esef_graph_built": {"config": {"graph_id": "esef", "replace_published": True}},
+    }
+  }
+
+
+# Two steps in one task, as the SEC build is: the staging file, then the graph
+# file, both on the task's disk. The corpus is a fraction of the SEC's, so the
+# task is smaller.
+esef_graph_build_job = define_asset_job(
+  name=ESEF_BUILD_JOB,
+  description="Build the ESEF staging and graph files and publish them.",
+  selection=AssetSelection.assets(esef_staging_built, esef_graph_built),
+  config=published_build_config(),
+  tags={
+    "pipeline": "esef",
+    "phase": "graph_build",
+    # One build of this graph at a time (tag_concurrency_limits, per value):
+    # it may run beside a build of the sec graph, each on its own disk.
+    "graph_build": "esef",
+    "dagster/max_retries": "1",
+    "dagster/retry_on_asset_or_op_failure": "false",
+    "ecs/cpu": "4096",
+    "ecs/memory": "30720",
+    **build_disk_tags(
+      env.DAGSTER_ECS_BUILD_TASK_DEFINITION,
+      env.DAGSTER_ECS_BUILD_VOLUME_ROLE,
+      env.GRAPH_BUILD_VOLUME_GB,
+    ),
+  },
 )

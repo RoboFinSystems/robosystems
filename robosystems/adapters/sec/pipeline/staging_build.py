@@ -243,18 +243,30 @@ def _given_config(context: AssetExecutionContext) -> dict[str, dict[str, Any]]:
   return {name: (op or {}).get("config") or {} for name, op in ops.items()}
 
 
-def _two_builds_in_one(given: dict[str, dict[str, Any]]) -> str:
+# The two steps of a build job, and the graph each builds when its config
+# names none.
+SEC_BUILD_STEPS = ("sec_staging_built", "sec_graph_built")
+
+
+def _two_builds_in_one(
+  given: dict[str, dict[str, Any]],
+  steps: tuple[str, str] = SEC_BUILD_STEPS,
+  default_graph: str = "sec",
+) -> str:
   """What is wrong with a run whose steps would build two different things.
 
   The job's default config fills in a step the launch leaves out, so a run that
-  names only its staging step would go on to rebuild the published sec graph.
+  names only its staging step would go on to rebuild the published graph.
   """
   if not given:
     return ""
-  staging, graph = given.get("sec_staging_built"), given.get("sec_graph_built")
+  staging, graph = given.get(steps[0]), given.get(steps[1])
   if staging is None or graph is None:
-    return "Give both steps their config or neither: one left out builds the sec graph"
-  if staging.get("graph_id", "sec") != graph.get("graph_id", "sec"):
+    return (
+      "Give both steps their config or neither: one left out builds the "
+      f"{default_graph} graph"
+    )
+  if staging.get("graph_id", default_graph) != graph.get("graph_id", default_graph):
     return "The two steps name different graphs"
   if staging.get("trial") != graph.get("staging_trial"):
     return "The graph step's staging_trial is not the trial its staging step builds"
@@ -262,7 +274,11 @@ def _two_builds_in_one(given: dict[str, dict[str, Any]]) -> str:
 
 
 def refuse_outside_its_job(
-  context: AssetExecutionContext, graph_id: str, job: str = "sec_graph_build"
+  context: AssetExecutionContext,
+  graph_id: str,
+  job: str = "sec_graph_build",
+  steps: tuple[str, str] = SEC_BUILD_STEPS,
+  default_graph: str = "sec",
 ) -> None:
   """Fail a run that was not launched through its job, or a build whose two
   steps do not build the same graph.
@@ -282,11 +298,11 @@ def refuse_outside_its_job(
       ),
       metadata={"graph_id": graph_id},
     )
-  if problem := _two_builds_in_one(_given_config(context)):
+  if problem := _two_builds_in_one(_given_config(context), steps, default_graph):
     raise Failure(description=problem, metadata={"graph_id": graph_id})
 
 
-def _refuse_an_unsafe_build(config: SECStagingBuildConfig) -> None:
+def _refuse_an_unsafe_build(config: Any) -> None:
   """Fail a build whose config would publish something not asked for."""
   problem = ""
   if not config.duckdb_memory_limit:
@@ -425,8 +441,30 @@ def sec_staging_built(
   The file is published only after staging succeeded whole: an error or a
   partial result fails the run and leaves the published file as it is.
   """
-  from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
+  return build_staging(context, config)
+
+
+def build_staging(
+  context: AssetExecutionContext,
+  config: Any,
+  *,
+  processor_class: Any = None,
+  job: str = "sec_graph_build",
+  steps: tuple[str, str] = SEC_BUILD_STEPS,
+  default_graph: str = "sec",
+) -> MaterializeResult:
+  """Stage a shared repository's processed Parquet into a new staging file.
+
+  The SEC asset calls it as it is. Another repository names its own
+  ``processor_class`` (where its Parquet is, and what the stager adds), its
+  job and that job's two steps.
+  """
   from robosystems.graph_api.client.local_staging import LocalStagingClient
+
+  if processor_class is None:
+    from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
+
+    processor_class = XBRLDuckDBGraphProcessor
   from robosystems.graph_api.core.duckdb.pool import (
     set_duckdb_memory_override,
     set_duckdb_threads_override,
@@ -434,7 +472,7 @@ def sec_staging_built(
 
   graph_id = config.graph_id
   in_place = shares_the_staging_folder()
-  refuse_outside_its_job(context, graph_id)
+  refuse_outside_its_job(context, graph_id, job, steps, default_graph)
   if not in_place:
     _refuse_an_unsafe_build(config)
   local = LocalStagingClient()
@@ -482,7 +520,7 @@ def sec_staging_built(
   if threads:
     previous_threads = set_duckdb_threads_override(threads)
 
-  processor = XBRLDuckDBGraphProcessor(graph_id=graph_id, staging_client=local)
+  processor = processor_class(graph_id=graph_id, staging_client=local)
 
   async def settings() -> str:
     """What DuckDB runs at here. Its S3 and memory setup fails soft, so a
