@@ -491,10 +491,9 @@ class TestAuthSecurity:
 
     if response.status_code == 201:
       data = response.json()
-      # Should sanitize the XSS attempt by HTML escaping
-      assert (
-        data["user"]["name"] == "&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;"
-      )
+      # Angle brackets are dropped, so no tag is ever stored; the rest is
+      # kept as typed and encoded by whatever renders it.
+      assert data["user"]["name"] == "scriptalert('xss')/script"
 
 
 class TestInvitedRegistration:
