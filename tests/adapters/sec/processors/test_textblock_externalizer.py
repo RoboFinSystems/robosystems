@@ -155,6 +155,25 @@ class TestGenerateS3KeyWithHash:
 
     assert result == "2023/0000320193/0000320193-23-000077/fact_abcdef123456.html"
 
+  def test_a_filer_with_no_cik_is_filed_under_its_lei(self, mock_s3_client):
+    externalizer = TextBlockExternalizer(
+      s3_client=mock_s3_client,
+      bucket="test-bucket",
+      cdn_url=None,
+      threshold=5000,
+    )
+    lei = "529900ABCDEFGHIJKL12"
+    accession = f"{lei}-2025-12-31-ESEF-FR-0"
+
+    result = externalizer._generate_s3_key_with_hash(
+      "abcdef1234567890" * 4,
+      {"cik": None, "lei": lei},
+      {"filing_date": "2026-03-27", "accession_number": accession},
+      "html",
+    )
+
+    assert result == f"2026/{lei}/{accession}/fact_abcdef123456.html"
+
   def test_generate_s3_key_with_hash_no_data(self, mock_s3_client):
     externalizer = TextBlockExternalizer(
       s3_client=mock_s3_client,

@@ -190,27 +190,7 @@ class XBRLGraphProcessor:
       model = to_xbrl_model(
         model_xbrl, self._filing_meta(), entity=self._entity_identity()
       )
-      # The public artifacts carry the whole filing, text blocks included,
-      # whatever the graph keeps.
-      full_model = model
-      if XBRL_SKIP_TEXTBLOCK_FACTS:
-        model = _without_textblock_facts(model)
-      self.model = model
-
-      logger.info("Projecting the model into graph tables")
-      self._bind_tables(to_graph_tables(model))
-
-      self._externalize_large_values()
-      self._write_filing_artifacts(full_model)
-
-      if self.enable_structure_classification:
-        logger.info("Classifying structures")
-        self.classify_structures()
-
-      logger.info("Outputting parquet files")
-      self.output_parquet_files()
-
-      self.build_fact_sets()
+      self.project(model)
 
       logger.info("XBRL processing completed successfully")
     except Exception as e:
@@ -224,6 +204,35 @@ class XBRLGraphProcessor:
       close_filing(model_xbrl)
       # Release Arelle's C extension objects.
       gc.collect()
+
+  def project(self, model: XbrlModel) -> None:
+    """Everything after the parse: project the model into graph tables, move
+    large values out, publish the artifacts, classify and write the parquet.
+
+    ``process`` calls it with the model it parsed. A source that is not an
+    EDGAR filing parses its own way and hands its model here.
+    """
+    # The public artifacts carry the whole filing, text blocks included,
+    # whatever the graph keeps.
+    full_model = model
+    if XBRL_SKIP_TEXTBLOCK_FACTS:
+      model = _without_textblock_facts(model)
+    self.model = model
+
+    logger.info("Projecting the model into graph tables")
+    self._bind_tables(to_graph_tables(model))
+
+    self._externalize_large_values()
+    self._write_filing_artifacts(full_model)
+
+    if self.enable_structure_classification:
+      logger.info("Classifying structures")
+      self.classify_structures()
+
+    logger.info("Outputting parquet files")
+    self.output_parquet_files()
+
+    self.build_fact_sets()
 
   async def process_async(self):
     """Runs ``process`` synchronously; nothing in it awaits."""

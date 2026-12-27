@@ -41,7 +41,10 @@ from .configs import (
 
 
 def recover_stale_processing(
-  session, quarter_prefix: str, finished: Callable[[SourceFile], bool]
+  session,
+  quarter_prefix: str,
+  finished: Callable[[SourceFile], bool],
+  graph_id: str = "sec",
 ) -> tuple[int, SourceFile | None]:
   """Return the files a dead run left ``processing`` to ``pending``.
 
@@ -58,7 +61,7 @@ def recover_stale_processing(
     session.query(SourceFile)
     .filter(
       and_(
-        SourceFile.graph_id == "sec",
+        SourceFile.graph_id == graph_id,
         SourceFile.status == "processing",
         SourceFile.partition_key.like(f"{quarter_prefix}%"),
       )

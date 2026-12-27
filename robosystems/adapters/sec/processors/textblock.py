@@ -200,7 +200,8 @@ class TextBlockExternalizer:
         year = filing_date[:4]
 
       if entity_data:
-        cik = entity_data.get("cik")
+        # A filer outside EDGAR has no CIK; its folder is named by its LEI.
+        cik = entity_data.get("cik") or entity_data.get("lei")
 
       accession = report_data.get("accession_number")
 
