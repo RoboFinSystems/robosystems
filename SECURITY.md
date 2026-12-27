@@ -4,6 +4,8 @@ Security controls implemented at the infrastructure, application, and data level
 
 Live compliance posture and audit artifacts are published in the [RoboSystems Trust Center](https://trust.robosystems.ai).
 
+**SOC 2.** The hosted RoboSystems service has a SOC 2 Type II report on the Security criteria, issued by Sensiba LLP, an independent CPA firm, for the period August 15 to November 14, 2026. It covers the service RFS LLC operates, not this source code or a deployment someone else runs, and it is available under NDA through the Trust Center. For what a fork does and does not inherit, see [Security & Compliance](https://robosystems.ai/docs/technical/security-and-compliance).
+
 ## Reporting a Vulnerability
 
 Please do not open a public issue for a security problem. Report it privately, either way:

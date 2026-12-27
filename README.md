@@ -4,7 +4,7 @@
 
 **The open-source knowledge graph for finance.** RoboSystems is the knowledge layer for finance AI: on top of the ledger and documents you already have, with no need to replace your system of record. Your company's financial data, the ledger, the bank feeds and the systems around them, sits on one ontology your AI reads, every number traced to its source. Use it today for free, deploy it in your own cloud, and offer it to your own customers as a service.
 
-**Run it yourself, free:** [on one server](https://robosystems.ai/docs/technical/self-hosting-on-a-server) · [in your AWS account](https://robosystems.ai/docs/technical/bootstrap-guide) · [with open-weight models](https://robosystems.ai/docs/technical/self-hosted-ai-models). Or let us run it: [robosystems.ai](https://robosystems.ai).
+**Run it yourself, free:** [on one server](https://robosystems.ai/docs/technical/self-hosting-on-a-server) · [in your AWS account](https://robosystems.ai/docs/technical/bootstrap-guide) · [with open-weight models](https://robosystems.ai/docs/technical/self-hosted-ai-models). Or let us run it: [robosystems.ai](https://robosystems.ai). The hosted service has a SOC 2 Type II report (Security criteria, Sensiba LLP, August 15 to November 14, 2026), available under NDA through the [Trust Center](https://trust.robosystems.ai).
 
 Three kinds of graph on one platform: a graph for your company (its books or its portfolio), shared repositories of public data to compare it against (today, 8,000+ SEC filers), and graphs you define yourself from your own schema, loaded from Parquet.
 
