@@ -78,6 +78,24 @@ def _filing_record(row: dict[str, Any]) -> Any:
   )
 
 
+def _held_size(s3_client: Any, bucket: str, key: str) -> int | None:
+  """The stored package's size, or ``None`` when the bucket does not hold it.
+
+  Only a missing key means "not held". A throttled or refused request is an
+  error: reading it as absence would download the package again over a copy
+  that is already there.
+  """
+  from botocore.exceptions import ClientError
+
+  try:
+    head = s3_client.head_object(Bucket=bucket, Key=key)
+  except ClientError as exc:
+    if exc.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+      return None
+    raise
+  return int(head.get("ContentLength") or 0)
+
+
 def mirror_filing(
   row: dict[str, Any],
   quarter: str,
@@ -102,11 +120,9 @@ def mirror_filing(
     "partition_key": get_partition_key(quarter, row["lei"], row["fxo_id"]),
   }
   if skip_existing:
-    try:
-      head = s3_client.head_object(Bucket=bucket, Key=key)
-      return {**fields, "file_size_bytes": head.get("ContentLength"), "fetched": False}
-    except Exception:
-      pass
+    held = _held_size(s3_client, bucket, key)
+    if held is not None:
+      return {**fields, "file_size_bytes": held, "fetched": False}
 
   with tempfile.TemporaryDirectory(prefix="esef-") as tmp:
     package = download_filing(client, _filing_record(row), Path(tmp))

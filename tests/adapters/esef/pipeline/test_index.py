@@ -50,6 +50,9 @@ class TestEligibility:
   def test_an_lei_filer_with_a_package_is_mirrored(self):
     assert exclusion_reason(LEI_A, "FR", "/a/pkg.zip") is None
 
+  def test_an_lei_in_lower_case_is_still_an_lei(self):
+    assert exclusion_reason(LEI_A.lower(), "FR", "/a/pkg.zip") is None
+
   def test_a_national_identifier_is_not_an_lei(self):
     assert exclusion_reason("EDRPOU-34770471", "PL", "/a/pkg.zip") == NOT_LEI
 

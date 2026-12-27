@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from botocore.exceptions import ClientError
 
 from robosystems.adapters.esef.pipeline import download
 from robosystems.adapters.esef.pipeline.download import (
@@ -41,10 +42,13 @@ class FakeS3:
   def __init__(self, held=()):
     self.objects: dict[str, bytes] = dict.fromkeys(held, b"held")
     self.puts: list[str] = []
+    self.head_error: Exception | None = None
 
   def head_object(self, Bucket, Key):
+    if self.head_error is not None:
+      raise self.head_error
     if Key not in self.objects:
-      raise KeyError(Key)
+      raise ClientError({"Error": {"Code": "404"}}, "HeadObject")
     return {"ContentLength": len(self.objects[Key])}
 
   def put_object(self, Bucket, Key, Body, ContentType):
@@ -134,6 +138,19 @@ class TestMirrorFiling:
       row(), "2026-Q2", s3_client=s3, bucket="raw", client=object()
     )
     assert result["fetched"] is False and result["file_size_bytes"] == 4
+    assert s3.puts == []
+
+  def test_a_refused_bucket_check_is_an_error_not_an_absent_package(self, monkeypatch):
+    import xbrlkit.filings_org as filings_org
+
+    def refuse(*args, **kwargs):
+      raise AssertionError("an unanswered check must not lead to a download")
+
+    monkeypatch.setattr(filings_org, "download_filing", refuse)
+    s3 = FakeS3(held=[get_package_key("2026-Q2", LEI, FXO)])
+    s3.head_error = ClientError({"Error": {"Code": "SlowDown"}}, "HeadObject")
+    with pytest.raises(ClientError):
+      mirror_filing(row(), "2026-Q2", s3_client=s3, bucket="raw", client=object())
     assert s3.puts == []
 
   def test_a_failed_download_stores_nothing(self, monkeypatch):

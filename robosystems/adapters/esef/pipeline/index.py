@@ -52,7 +52,7 @@ def exclusion_reason(lei: str, country: str, package_url: str) -> str | None:
   """Why an entry is not mirrored, or ``None`` when it is."""
   if country.upper() in EXCLUDED_COUNTRIES:
     return EXCLUDED_COUNTRY
-  if not _LEI.match(lei):
+  if not _LEI.match(lei.upper()):
     return NOT_LEI
   if not package_url:
     return NO_PACKAGE
