@@ -50,6 +50,28 @@ def get_part_key(quarter: str, table_key: str) -> str:
   )
 
 
+def start_filing(session, storage_key: str) -> None:
+  """Mark a filing as the one being processed."""
+  sf = SourceFile.get_by_storage_key(storage_key, session)
+  if sf:
+    sf.mark_processing(session)
+
+
+def park_filing(session, storage_key: str) -> None:
+  """Return a filing whose parquet is written but not yet uploaded to
+  ``pending``.
+
+  A filing is ``processing`` only while it is being processed, so when a run
+  dies the one left ``processing`` is the one it died on. A filing that waits
+  for the flush is not that one: if the flush fails, it is processed again,
+  and no filing is blamed for a failure that was the bucket's.
+  """
+  sf = SourceFile.get_by_storage_key(storage_key, session)
+  if sf:
+    sf.status = "pending"
+    session.commit()
+
+
 def _pending(session, quarter_prefix: str):
   return session.query(SourceFile).filter(
     and_(
@@ -79,7 +101,9 @@ def esef_processed_filings(
 
   Run it again while ``remaining_pending`` is not zero. Part files are named
   by UUID, so a filing processed twice writes its rows twice and the staging
-  build drops the copies.
+  build drops the copies. One run at a time: a second would return the
+  first's in-flight filing to ``pending`` and process it again (the job's
+  ``esef_process`` tag is limited to one in the run queue).
   """
   quarter = context.partition_key
   quarter_prefix = f"{quarter}_"
@@ -155,6 +179,11 @@ def esef_processed_filings(
         sf = SourceFile.get_by_storage_key(file_info["storage_key"], session)
         if sf:
           sf.mark_success(session)
+        else:
+          context.log.warning(
+            f"No SourceFile for {file_info['storage_key']}: its rows are written "
+            "but it is not marked success"
+          )
     flushed += len(pending_flush)
     context.log.info(f"Flushed {len(pending_flush)} filings ({flushed} so far)")
     for item in work_dir.iterdir():
@@ -166,9 +195,7 @@ def esef_processed_filings(
       label = f"[{i + 1}/{len(files)}] {file_info['partition_key']}"
       started = time.time()
       with db.get_session() as session:
-        sf = SourceFile.get_by_storage_key(file_info["storage_key"], session)
-        if sf:
-          sf.mark_processing(session)
+        start_filing(session, file_info["storage_key"])
 
       result = process_esef_filing(
         storage_key=file_info["storage_key"],
@@ -182,6 +209,8 @@ def esef_processed_filings(
           table_dir = work_dir / table_key
           table_dir.mkdir(parents=True, exist_ok=True)
           (table_dir / f"{file_info['id']}.parquet").write_bytes(parquet_bytes)
+        with db.get_session() as session:
+          park_filing(session, file_info["storage_key"])
         succeeded += 1
         pending_flush.append(file_info)
         context.log.info(

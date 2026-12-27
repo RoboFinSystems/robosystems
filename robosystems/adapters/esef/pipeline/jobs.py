@@ -33,11 +33,13 @@ esef_download_job = define_asset_job(
 )
 
 # Reads nothing from the index: packages come from the raw bucket. One batch
-# per run; run it again while the result reports filings still pending.
+# per run; run it again while the result reports filings still pending. The
+# run queue admits one at a time (the `esef_process` tag), because a second
+# run would take the first's in-flight filing for one a dead run left behind.
 esef_process_job = define_asset_job(
   name="esef_process",
   description="Process one batch of a quarter's ESEF report packages to parquet.",
   selection=AssetSelection.assets(esef_processed_filings),
   partitions_def=esef_quarter_partitions,
-  tags={"pipeline": "esef", "phase": "process"},
+  tags={"pipeline": "esef", "phase": "process", "esef_process": "run"},
 )

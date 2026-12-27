@@ -31,6 +31,8 @@ class TestGetDagsterComponents:
       assert jobs[name].tags["filings_index"] == "pull"
     # The process stage reads the raw bucket, so it may run beside a download.
     assert "filings_index" not in jobs["esef_process"].tags
+    # One process run at a time, by its own tag.
+    assert jobs["esef_process"].tags["esef_process"] == "run"
     assert all(job.tags["pipeline"] == "esef" for job in jobs.values())
 
   def test_quarters_start_when_the_index_did(self):
