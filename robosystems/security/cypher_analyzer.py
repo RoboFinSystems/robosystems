@@ -104,6 +104,9 @@ class CypherSecurityAnalyzer:
 
   # Manual transactions and checkpoints, where a statement can start.
   TRANSACTION_CONTROL = {"BEGIN", "COMMIT", "ROLLBACK", "CHECKPOINT"}
+  # Statements that maintain the database rather than query it. Their words
+  # are ordinary names elsewhere, so they count only where a statement starts.
+  MAINTENANCE_STATEMENTS = {"ANALYZE"}
   STATEMENT_PREFIXES = {";", "EXPLAIN", "PROFILE"}
 
   SYSTEM_PROCEDURES = {
@@ -739,8 +742,14 @@ class CypherSecurityAnalyzer:
 
     tokens = self._code_tokens(query)
     for i in range(len(tokens) - 1):
-      if tokens[i + 1] == "(" and tokens[i].lower() in self.WRITE_FUNCTIONS:
+      if tokens[i + 1] != "(":
+        continue
+      if tokens[i].lower() in self.WRITE_FUNCTIONS:
         found_operations.add(f"FUNCTION:{tokens[i].lower()}")
+      # A quoted name is still that function to the engine, and its text is
+      # masked here: a function that cannot be named is not vouched for.
+      elif tokens[i] == _IDENTIFIER_PLACEHOLDER:
+        found_operations.add("FUNCTION:quoted")
 
     # Folded in here because every surface gates on the two callers of this.
     found_operations |= self._find_call_operations(query)
@@ -799,12 +808,22 @@ class CypherSecurityAnalyzer:
     # Manual transactions would outlive the request on a pooled connection.
     # Only where a statement can start, so a property named `begin` still reads.
     for i, token in enumerate(tokens):
-      if token in self.TRANSACTION_CONTROL and (
-        i == 0 or tokens[i - 1] in self.STATEMENT_PREFIXES
-      ):
+      if not self._starts_statement(tokens, i):
+        continue
+      if token in self.TRANSACTION_CONTROL:
         found_operations.add("TRANSACTION_CONTROL")
+      elif token in self.MAINTENANCE_STATEMENTS:
+        found_operations.add("MAINTENANCE")
 
     return found_operations
+
+  def _starts_statement(self, tokens: list[str], i: int) -> bool:
+    """Whether upper-cased ``tokens[i]`` is where a statement can start: the
+    first token, or straight after ``;``, ``EXPLAIN``, ``PROFILE`` or
+    ``EXPLAIN LOGICAL``."""
+    if i == 0 or tokens[i - 1] in self.STATEMENT_PREFIXES:
+      return True
+    return i >= 2 and tokens[i - 1] == "LOGICAL" and tokens[i - 2] == "EXPLAIN"
 
   def _find_system_calls(self, query: str) -> set[str]:
     """Find system procedure calls in the cleaned query."""

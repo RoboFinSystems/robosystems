@@ -130,6 +130,8 @@ def _statements() -> list[str]:
   """Non-read statements that stand on their own."""
   return [
     "CHECKPOINT",
+    "ANALYZE",
+    "ANALYZE T",
     "BEGIN TRANSACTION",
     "BEGIN TRANSACTION READ ONLY",
     "COMMENT ON TABLE T IS 'c'",
@@ -145,6 +147,8 @@ def _statements() -> list[str]:
     "CREATE SEQUENCE IF NOT EXISTS sq2",
     "RETURN nextval('sq')",
     "MATCH (t:T) RETURN t.id, nextval('sq')",
+    "RETURN `nextval`('sq')",
+    "MATCH (t:T) RETURN t.id, `NEXTVAL` ('sq')",
     "CREATE (:L)",
     "MATCH (t:T) SET t.x = 5",
     "MATCH (t:T|schema_table) RETURN count(t)",
@@ -197,7 +201,7 @@ def test_a_statement_behind_any_separator_is_not_a_read(engine, separators, lead
     for leader in leaders:
       check(f"{leader}{statement}")
       check(f"RETURN 1;{leader}{statement}")
-    for prefix in ("EXPLAIN ", "PROFILE "):
+    for prefix in ("EXPLAIN ", "PROFILE ", "EXPLAIN LOGICAL "):
       check(f"{prefix}{statement}")
     gaps = [match.start() for match in re.finditer(" ", statement)]
     for position, separator in itertools.product(gaps[:3], separators):
@@ -228,6 +232,10 @@ def test_a_statement_behind_any_separator_is_not_a_read(engine, separators, lead
     "MATCH (t:T) WITH t.id AS call WHERE call = 1 RETURN call",
     "MATCH (t:T) WITH t.id AS call MATCH (u:T) RETURN call, u.id",
     "MATCH (t:T) WITH t.id AS call ORDER BY call LIMIT (1) RETURN call",
+    "MATCH (t:T) RETURN t.id AS analyze",
+    "MATCH (analyze:T) RETURN analyze.id",
+    "RETURN {analyze: 1} AS m",
+    "MATCH (`t`:`T`) RETURN `t`.`id` AS `n`",
   ],
 )
 def test_an_honest_read_stays_a_read(engine, statement):
@@ -263,6 +271,43 @@ def test_a_file_function_is_refused_however_it_is_called(statement):
 )
 def test_a_name_that_reads_like_a_keyword_is_still_a_read(statement):
   assert not is_non_read(statement)
+
+
+# The words a read statement can start with. Every other word the engine lets
+# a statement start with has to be classified as something other than a read.
+READ_STATEMENT_LEADERS = {
+  "MATCH",
+  "OPTIONAL",
+  "UNWIND",
+  "WITH",
+  "RETURN",
+  "CALL",
+  "EXPLAIN",
+  "PROFILE",
+}
+
+# Leaders that are ordinary names by themselves and are recognised by the
+# words that follow them.
+LEADER_HEADS = {"COMMENT": "COMMENT ON", "FORCE": "FORCE INSTALL"}
+
+
+def test_every_word_that_starts_a_statement_is_classified(engine):
+  """The engine names the words a statement may start with in its own parse
+  error, so a statement kind added by an upgrade fails here until it is
+  classified."""
+  with pytest.raises(RuntimeError) as refusal:
+    engine.rows("?")
+  listed = re.search(r"expecting \{([^}]*)\}", str(refusal.value))
+  assert listed, str(refusal.value)
+  leaders = {word.strip() for word in listed.group(1).split(",")} - {"SP"}
+  assert {"MATCH", "CREATE", "CHECKPOINT"} <= leaders
+
+  unclassified = [
+    leader
+    for leader in sorted(leaders - READ_STATEMENT_LEADERS)
+    if not is_non_read(LEADER_HEADS.get(leader, leader))
+  ]
+  assert unclassified == []
 
 
 def test_every_engine_table_function_is_named(engine):
