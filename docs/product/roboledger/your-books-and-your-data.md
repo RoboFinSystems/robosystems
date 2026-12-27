@@ -19,6 +19,8 @@ RoboLedger never sees your QuickBooks password. The access Intuit grants it is e
 - **The AI clients those people connect**, each reaching one graph with its user's role, and revocable at any time.
 - **People you share a report with** get the statements, never the ledger. See [Reports and sharing](reports-and-sharing.md).
 
+The hosted platform RoboLedger runs on has a SOC 2 Type II report on the Security criteria. See [Security and your data](https://robosystems.ai/docs/guides/security-and-your-data) for the report and the controls behind this page.
+
 ## What your AI assistant sees
 
 Your assistant reads what it needs to answer, through RoboLedger's tools, and those answers go to its model provider under your AI client's terms. **Ask about this report**, the Console and account mapping run instead on RoboSystems' own AI: Claude models hosted in AWS Bedrock, with inference kept in the United States. A change you ask the Console to make runs on Claude Opus, the most capable of them; questions, report answers and mapping run on Claude Sonnet. Your data trains no one's model: RoboSystems' AI doesn't train on it, and what your own AI client's provider does is set by that client's terms. See [Security and your data](https://robosystems.ai/docs/guides/security-and-your-data).
