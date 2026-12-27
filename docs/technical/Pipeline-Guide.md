@@ -19,8 +19,9 @@ RoboSystems uses [Dagster](https://dagster.io) to orchestrate every pipeline tha
 | QuickBooks | Production-ready | `CONNECTION_QUICKBOOKS_ENABLED` | [B](#pattern-b-dbt-based-quickbooks), then C |
 | Mercury    | Off by default   | `CONNECTION_MERCURY_ENABLED`    | [Bank feed](#bank-feeds-mercury-plaid), then C |
 | Plaid      | Off by default   | `CONNECTION_PLAID_ENABLED`      | [Bank feed](#bank-feeds-mercury-plaid), then C |
+| ESEF       | Off by default; index snapshot and download only | `ESEF_PIPELINE_ENABLED` | Not yet a full pattern |
 
-`dagster/definitions.py` loads a pipeline's assets and jobs only when its flag is on. The code defaults are on for SEC and QuickBooks and off for the two bank feeds; a fresh deployment seeded by `just setup-aws` starts with all four off (see [Bootstrap Guide → Turn on what you need](Bootstrap-Guide.md#turn-on-what-you-need)).
+`dagster/definitions.py` loads a pipeline's assets and jobs only when its flag is on. The code defaults are on for SEC and QuickBooks and off for the two bank feeds and for ESEF; a fresh deployment seeded by `just setup-aws` starts with all five off (see [Bootstrap Guide → Turn on what you need](Bootstrap-Guide.md#turn-on-what-you-need)).
 
 One more connector is live but is not a pipeline in this sense: **`external`** ("External Integration") registers a source namespace on a graph for an integration the platform does not run. It is registration and telemetry rather than execution config — the integration itself runs outside the platform, holds its own source credentials, and writes through the public API. That is the connector side of the [integration lane](#adding-custom-data-sources) below; the implementation is `operations/providers/external_provider.py`.
 

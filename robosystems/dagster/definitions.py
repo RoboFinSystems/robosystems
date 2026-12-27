@@ -126,6 +126,15 @@ if env.SEC_PIPELINE_ENABLED:
 else:
   sec = _empty_pipeline
 
+if env.ESEF_PIPELINE_ENABLED:
+  from robosystems.adapters.esef.pipeline import (
+    get_dagster_components as esef_pipeline,
+  )
+
+  esef = esef_pipeline()
+else:
+  esef = _empty_pipeline
+
 if env.CONNECTION_QUICKBOOKS_ENABLED:
   from robosystems.adapters.quickbooks.pipeline import (
     get_dagster_components as qb_pipeline,
@@ -206,6 +215,7 @@ all_assets = [
   shared_replicas_refreshed,
   # Adapter: SEC pipeline
   *sec["assets"],
+  *esef["assets"],
   # Adapter: QuickBooks pipeline
   *qb["assets"],
   *mercury["assets"],
@@ -254,6 +264,7 @@ all_jobs = [
   rebuild_documents_job,
   # Adapter: SEC pipeline
   *sec["jobs"],
+  *esef["jobs"],
   # Adapter: QuickBooks pipeline
   *qb["jobs"],
   *mercury["jobs"],
@@ -283,6 +294,7 @@ all_schedules = [
   full_instance_maintenance_schedule,
   # Adapter: SEC pipeline
   *sec["schedules"],
+  *esef["schedules"],
   # Adapter: QuickBooks, Mercury and Plaid pipelines
   *qb["schedules"],
   *mercury["schedules"],
@@ -309,6 +321,7 @@ all_sensors = [
   *_extensions_sensors,
   # Adapter: SEC pipeline
   *sec["sensors"],
+  *esef["sensors"],
   # Adapter: QuickBooks, Mercury and Plaid pipelines
   *qb["sensors"],
   *mercury["sensors"],

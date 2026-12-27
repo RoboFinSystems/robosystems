@@ -360,6 +360,7 @@ A fresh environment comes up with its product surfaces off. `just setup-aws` see
 | `FACT_GRID_ENABLED` | The analytical view operations (fact grid, statement analysis, disclosures, filing text) |
 | `CONNECTIONS_ENABLED` | Data connections, with one flag per provider: `CONNECTION_QUICKBOOKS_ENABLED`, and the bank feeds `CONNECTION_MERCURY_ENABLED` / `CONNECTION_PLAID_ENABLED` |
 | `SEC_PIPELINE_ENABLED` | The SEC ingestion pipeline in Dagster |
+| `ESEF_PIPELINE_ENABLED` | The ESEF pipeline in Dagster: so far it snapshots the filings.xbrl.org index and downloads report packages, and builds no graph |
 | `USER_REGISTRATION_ENABLED` | Self-service sign-up — seeded `false` on prod, `true` on staging |
 
 ```bash

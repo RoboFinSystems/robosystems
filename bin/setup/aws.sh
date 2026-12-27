@@ -211,6 +211,7 @@ function create_ssm_feature_flags() {
 
         "CONNECTION_QUICKBOOKS_ENABLED=false"
         "SEC_PIPELINE_ENABLED=false"
+        "ESEF_PIPELINE_ENABLED=false"
         "DIRECT_GRAPH_MATERIALIZATION_ENABLED=true"
         "EMAIL_VERIFICATION_ENABLED=false"
         "FACT_GRID_ENABLED=false"

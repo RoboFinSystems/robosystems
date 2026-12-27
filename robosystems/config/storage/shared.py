@@ -23,6 +23,7 @@ class DataSourceType(Enum):
   """Supported external data sources."""
 
   SEC = "sec"  # SEC EDGAR filings
+  ESEF = "esef"  # ESEF annual reports, from the filings.xbrl.org index
   FRED = "fred"  # Federal Reserve Economic Data
   BLS = "bls"  # Bureau of Labor Statistics
   CENSUS = "census"  # US Census Bureau
@@ -52,6 +53,15 @@ DATA_SOURCES: dict[DataSourceType, DataSourceConfig] = {
     rate_limit=10,
     user_agent="RoboSystems hello@robosystems.ai",
     description="SEC EDGAR financial filings (10-K, 10-Q, 8-K, etc.)",
+  ),
+  DataSourceType.ESEF: DataSourceConfig(
+    source_type=DataSourceType.ESEF,
+    raw_prefix="esef/",
+    processed_prefix="esef/",
+    enabled=True,
+    rate_limit=1,
+    user_agent="RoboSystems hello@robosystems.ai",
+    description="ESEF annual financial reports (filings.xbrl.org)",
   ),
   DataSourceType.FRED: DataSourceConfig(
     source_type=DataSourceType.FRED,
