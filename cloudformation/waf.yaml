@@ -363,39 +363,25 @@ Resources:
             CloudWatchMetricsEnabled: true
             MetricName: BlockXssBody
 
-        # Rule 4: Size restrictions (prevent large payload attacks)
+        # Rule 4: Header size limit. There is no body size statement: WAF
+        # inspects only the first 8KB of a body on regional (ALB) resources, so
+        # it cannot measure one. Body size is enforced by the application
+        # (robosystems/middleware/request_size.py).
         - Name: SizeRestrictions
           Priority: 4
           Statement:
-            OrStatement:
-              Statements:
-                # Body size guard. WAF only inspects the first 8KB of the
-                # body on regional (ALB) resources, so OversizeHandling MUST be
-                # CONTINUE here — MATCH would treat *any* body over 8KB as a hit
-                # and block it with a 413. Real large-payload limits are
-                # enforced at the application layer.
-                - SizeConstraintStatement:
-                    FieldToMatch:
-                      Body:
-                        OversizeHandling: CONTINUE
-                    ComparisonOperator: GT
-                    Size: 8388608
-                    TextTransformations:
-                      - Priority: 0
-                        Type: NONE
-                # Block requests with headers larger than 8KB
-                - SizeConstraintStatement:
-                    FieldToMatch:
-                      Headers:
-                        MatchPattern:
-                          All: {}
-                        MatchScope: ALL
-                        OversizeHandling: MATCH
-                    ComparisonOperator: GT
-                    Size: 8192
-                    TextTransformations:
-                      - Priority: 0
-                        Type: NONE
+            SizeConstraintStatement:
+              FieldToMatch:
+                Headers:
+                  MatchPattern:
+                    All: {}
+                  MatchScope: ALL
+                  OversizeHandling: MATCH
+              ComparisonOperator: GT
+              Size: 8192
+              TextTransformations:
+                - Priority: 0
+                  Type: NONE
           Action:
             Block:
               CustomResponse:
@@ -449,7 +435,7 @@ Resources:
                   - Name: UserAgent_BadBots_HEADER # Can block legitimate browser user agents
                     ActionToUse:
                       Count: {}
-                  - Name: SizeRestrictions_BODY # Already handled by our custom rule
+                  - Name: SizeRestrictions_BODY # Body size is enforced by the application
                     ActionToUse:
                       Count: {}
                   - Name: SizeRestrictions_QUERYSTRING # Can block legitimate queries
