@@ -12,7 +12,7 @@ import hashlib
 import json
 from collections import defaultdict
 from dataclasses import dataclass, field
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -118,7 +118,16 @@ class Style:
 
 
 def _package(name: str, root: Path):
-  return load_taxonomy_package(root / name / "v1" / "taxonomy.jsonld")
+  """A package, parsed once a process for each state of its file: every style
+  reads rs-gaap whole, and parsing it is most of what reading a style costs."""
+  path = root / name / "v1" / "taxonomy.jsonld"
+  stamp = path.stat()
+  return _parsed(path, stamp.st_mtime_ns, stamp.st_size)
+
+
+@lru_cache(maxsize=16)
+def _parsed(path: Path, modified: int, size: int):
+  return load_taxonomy_package(path)
 
 
 # Where a style may be defined. The Styles a ledger renders are seeded with the

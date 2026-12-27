@@ -5,6 +5,7 @@ import json
 import httpx
 import pytest
 
+from robosystems.operations.standardization import styles
 from robosystems.operations.standardization.decision_model import (
   DecisionModelError,
   ask,
@@ -64,6 +65,40 @@ class TestStyle:
   def test_an_unknown_style_is_refused(self):
     with pytest.raises(StyleError, match="no reporting style"):
       read_style("NoSuchStyle")
+
+
+class TestAPackageIsParsedOnce:
+  @pytest.fixture
+  def parsed(self, tmp_path, monkeypatch):
+    """A package file under ``tmp_path``, and each parse of it as it happens."""
+    path = tmp_path / "rs-gaap" / "v1" / "taxonomy.jsonld"
+    path.parent.mkdir(parents=True)
+    path.write_text("{}", encoding="utf-8")
+    seen: list = []
+
+    def load(found):
+      seen.append(found)
+      return object()
+
+    monkeypatch.setattr(styles, "load_taxonomy_package", load)
+    return path, seen
+
+  def test_two_reads_of_a_package_parse_it_once(self, tmp_path, parsed):
+    path, seen = parsed
+    first = styles._package("rs-gaap", tmp_path)
+    assert styles._package("rs-gaap", tmp_path) is first
+    assert seen == [path]
+
+  def test_a_package_whose_file_changed_is_parsed_again(self, tmp_path, parsed):
+    path, seen = parsed
+    first = styles._package("rs-gaap", tmp_path)
+    path.write_text('{"version": "v2"}', encoding="utf-8")
+    assert styles._package("rs-gaap", tmp_path) is not first
+    assert seen == [path, path]
+
+  def test_a_package_that_is_not_there_is_still_an_error(self, tmp_path):
+    with pytest.raises(FileNotFoundError):
+      styles._package("rs-gaap", tmp_path)
 
 
 def _client(handler) -> httpx.Client:
