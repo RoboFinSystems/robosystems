@@ -14,13 +14,22 @@ from sqlalchemy.orm import Session
 from robosystems.security.request_context import publish_principal
 
 from ...config import env
-from ...config.constants import JWT_EXPIRY_HOURS, TOKEN_GRACE_PERIOD_MINUTES
+from ...config.constants import (
+  JWT_EXPIRY_HOURS,
+  SESSION_MAX_AGE_HOURS,
+  SESSION_REFRESH_REPLAY_ENDS_SESSION,
+  TOKEN_GRACE_PERIOD_MINUTES,
+)
 from ...database import get_async_db_session
 from ...logger import logger
 from ...middleware.auth.jwt import (
   create_jwt_token,
   is_session_access_token,
+  read_session_context,
+  refresh_replay_of,
   revoke_jwt_token,
+  revoke_session,
+  session_max_age_reached,
   verify_jwt_claims,
 )
 from ...middleware.rate_limits import (
@@ -33,6 +42,35 @@ from ...models.core import User
 from ...security.device_fingerprinting import extract_device_fingerprint
 
 router = APIRouter()
+
+
+def _record_refresh_replay(jwt_token: str, request: Request) -> None:
+  """Record a retired token presented to refresh again; the refresh itself is
+  refused by the revocation check that follows."""
+  replayed = refresh_replay_of(jwt_token)
+  if replayed is None:
+    return
+  from ...security import SecurityAuditLogger, SecurityEventType
+
+  ends_session = bool(SESSION_REFRESH_REPLAY_ENDS_SESSION and replayed.session_id)
+  SecurityAuditLogger.log_security_event(
+    event_type=SecurityEventType.SESSION_REFRESH_REPLAY,
+    user_id=replayed.user_id,
+    ip_address=request.client.host if request.client else None,
+    user_agent=request.headers.get("user-agent"),
+    endpoint="/v1/auth/refresh",
+    details={"session_ended": ends_session},
+    # A lost refresh response retried late looks the same; medium until the
+    # events have been read.
+    risk_level="medium",
+  )
+  if ends_session and replayed.session_id:
+    revoke_session(
+      replayed.session_id,
+      replayed.auth_time,
+      reason="refresh_replay",
+      user_id=replayed.user_id,
+    )
 
 
 @router.get(
@@ -115,7 +153,11 @@ async def get_me(
   "/refresh",
   response_model=AuthResponse,
   summary="Refresh Session",
-  description="Revokes the current token and issues a new one. Accepts recently-expired tokens within the grace period.",
+  description=(
+    "Revokes the current token and issues a new one. Accepts recently-expired "
+    "tokens within the grace period. A session can be refreshed for "
+    f"{SESSION_MAX_AGE_HOURS} hours after sign-in; after that the user signs in again."
+  ),
   operation_id="refreshAuthSession",
   responses={**COMMON_ERROR_RESPONSES},
 )
@@ -145,6 +187,8 @@ async def refresh_session(
       )
 
     device_fingerprint = extract_device_fingerprint(fastapi_request)
+
+    _record_refresh_replay(jwt_token, fastapi_request)
 
     user_id: str | None = None
     token_session_version: int = 0
@@ -255,6 +299,18 @@ async def refresh_session(
 
     publish_principal(fastapi_request, str(user.id), "jwt_token")
 
+    session_context = read_session_context(jwt_token)
+    if session_context is None:
+      raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
+      )
+    if session_max_age_reached(session_context.auth_time):
+      logger.info(f"Refresh refused for user {user_id}: session at its maximum age")
+      raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Session has reached its maximum age. Please sign in again.",
+      )
+
     revoke_success = revoke_jwt_token(jwt_token, reason="session_refresh")
     if revoke_success:
       logger.info(f"Old JWT token revoked during session refresh for user {user_id}")
@@ -263,7 +319,13 @@ async def refresh_session(
         f"Failed to revoke old JWT token during session refresh for user {user_id}"
       )
 
-    new_jwt_token = create_jwt_token(user.id, device_fingerprint, session=session)
+    new_jwt_token = create_jwt_token(
+      user.id,
+      device_fingerprint,
+      session=session,
+      session_id=session_context.session_id,
+      auth_time=session_context.auth_time,
+    )
 
     from ...security import SecurityAuditLogger, SecurityEventType
 

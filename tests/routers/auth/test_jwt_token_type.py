@@ -84,22 +84,20 @@ class TestJWTTokenType:
     assert kwargs["details"]["reason"] == "non_access_token_as_bearer"
     assert kwargs["details"]["token_type"] == "sso"
 
-  def test_legacy_token_without_type_is_grandfathered(self):
+  def test_token_without_type_is_rejected(self):
     from datetime import UTC, datetime, timedelta
 
-    # A session token minted before the `type` claim existed — no `type`, no
-    # `sso`. Must still authenticate so a deploy doesn't log everyone out.
+    # Every session token carries `type: "access"`. One without it is not a
+    # session, whatever else it claims.
     token = self._encode(
       exp=datetime.now(UTC) + timedelta(hours=1),
       iat=datetime.now(UTC),
     )
-    result = verify_jwt_claims(token)
-    assert result is not None
-    assert result[0] == "usr_1"
+    assert verify_jwt_claims(token) is None
 
   def test_is_session_access_token_matches_the_bearer_gate(self):
     assert is_session_access_token({"type": "access"}) is True
-    assert is_session_access_token({}) is True  # grandfathered
+    assert is_session_access_token({}) is False
     assert is_session_access_token({"sso": True}) is False
     assert is_session_access_token({"type": "mfa"}) is False
     assert is_session_access_token({"type": "access", "sso": True}) is False

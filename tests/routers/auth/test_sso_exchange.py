@@ -106,7 +106,11 @@ class TestSSOTokenExchange:
     redis_instance = _redis_with_token()
     mock_redis_client.return_value = redis_instance
     mock_get_by_id.return_value = mock_user
-    mock_jwt_decode.return_value = dict(TOKEN_PAYLOAD)
+    mock_jwt_decode.return_value = {
+      **TOKEN_PAYLOAD,
+      "sid": "sid_1",
+      "auth_time": 1_700_000_000,
+    }
     mock_get_secret.return_value = "secret"
     mock_get_app_urls.return_value = APP_URLS
 
@@ -135,6 +139,9 @@ class TestSSOTokenExchange:
     assert session_payload["target_app"] == "roboledger"
     # No lock manager here: the unlocked path stores the browser binding too.
     assert session_payload["browser_nonce_hash"] == "ab" * 32
+    # The originating session rides the handoff, so the target app continues it.
+    assert session_payload["sid"] == "sid_1"
+    assert session_payload["auth_time"] == 1_700_000_000
 
   @patch("robosystems.routers.auth.sso.Config.get_jwt_secret")
   @patch("robosystems.routers.auth.sso.jwt.decode")

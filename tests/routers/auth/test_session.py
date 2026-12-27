@@ -9,9 +9,28 @@ from unittest.mock import Mock, patch
 import pytest
 from fastapi import HTTPException, status
 
+from robosystems.middleware.auth.jwt import SessionContext
 from robosystems.models.api.auth import AuthResponse
 from robosystems.models.core import User
 from robosystems.routers.auth.session import get_me, refresh_session
+
+
+@pytest.fixture(autouse=True)
+def session_behind_the_token():
+  """The tokens in this module are stand-in strings with verification mocked,
+  so give them the live session a real token would carry."""
+  import time
+
+  context = SessionContext(
+    session_id="sid_1", auth_time=int(time.time()), jti="jti_1", user_id="user_123"
+  )
+  with (
+    patch(
+      "robosystems.routers.auth.session.read_session_context", return_value=context
+    ),
+    patch("robosystems.routers.auth.session.refresh_replay_of", return_value=None),
+  ):
+    yield context
 
 
 @pytest.fixture
