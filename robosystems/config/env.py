@@ -729,6 +729,10 @@ class EnvConfig:
     "SEC_PIPELINE_ENABLED",
     get_parameter_value("SEC_PIPELINE_ENABLED", "true").lower() == "true",
   )
+  ESEF_PIPELINE_ENABLED = get_bool_env(
+    "ESEF_PIPELINE_ENABLED",
+    get_parameter_value("ESEF_PIPELINE_ENABLED", "false").lower() == "true",
+  )
 
   # ==========================================================================
   # 3. GRAPH DATABASES (LADYBUGDB)

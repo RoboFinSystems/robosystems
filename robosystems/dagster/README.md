@@ -25,7 +25,7 @@ If a user is waiting on it and wants a progress bar, it is a worker task. If it 
 | `assets/` | External asset specs for graph operations, plus shared-repository publish/replica assets |
 | `reporting.py` | Reports `AssetMaterialization` events from outside Dagster jobs (API, provisioning service) so direct operations still show up in the Assets tab |
 
-Adapter pipelines live in their own packages — `adapters/sec/pipeline/`, `adapters/quickbooks/pipeline/`, `adapters/mercury/pipeline/` and `adapters/plaid/pipeline/`. Each is loaded only when its flag is on (`SEC_PIPELINE_ENABLED`, `CONNECTION_QUICKBOOKS_ENABLED`, `CONNECTION_MERCURY_ENABLED`, `CONNECTION_PLAID_ENABLED`); Mercury and Plaid are off by default.
+Adapter pipelines live in their own packages — `adapters/sec/pipeline/`, `adapters/esef/pipeline/`, `adapters/quickbooks/pipeline/`, `adapters/mercury/pipeline/` and `adapters/plaid/pipeline/`. Each is loaded only when its flag is on (`SEC_PIPELINE_ENABLED`, `ESEF_PIPELINE_ENABLED`, `CONNECTION_QUICKBOOKS_ENABLED`, `CONNECTION_MERCURY_ENABLED`, `CONNECTION_PLAID_ENABLED`); ESEF, Mercury and Plaid are off by default.
 
 ## Running locally
 

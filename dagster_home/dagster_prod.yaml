@@ -128,6 +128,10 @@ run_coordinator:
       # would add their rates. Every pulling job carries `edgar: pull`.
       - key: "edgar"
         limit: 1
+      # One job at a time against filings.xbrl.org, which is a single slow
+      # host. The ESEF index walk and download carry `filings_index: pull`.
+      - key: "filings_index"
+        limit: 1
 
 # Telemetry - disable for privacy
 telemetry:
