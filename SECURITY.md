@@ -156,7 +156,7 @@ The rest of this document describes the controls in place.
 **Implementation:** `robosystems/models/core/connection/connection_credentials.py`, `robosystems/middleware/auth/cache.py`
 
 - Fernet encryption for OAuth tokens and connection credentials in PostgreSQL
-- Fernet encryption for the authentication cache, with daily key rotation
+- Fernet encryption and an HMAC signature for the authentication cache. The cache key is derived from the JWT signing secret and a generation value that changes daily, so cached entries are re-keyed every day; the signing secret itself is not rotated by this
 - Encryption keys stored in AWS Secrets Manager (not environment variables in prod)
 
 ### Secrets Management
@@ -187,18 +187,27 @@ The rest of this document describes the controls in place.
 
 ### Input Validation
 
-**Implementation:** `robosystems/security/input_validation.py` + Pydantic models
+**Implementation:** Pydantic models + `robosystems/security/input_validation.py`
 
-- HTML escape and dangerous character removal (`<>"\'\0\r\n`)
-- Email, username, UUID, URL, and SQL identifier validation
-- Recursive sanitization of nested dicts/lists
-- Pydantic `EmailStr`, `min_length`/`max_length` constraints, and custom validators at API boundaries
+- Pydantic request models at API boundaries: `EmailStr`, `min_length`/`max_length` constraints, and custom validators
+- Email format and length check (`validate_email`) on login, registration, password reset, and profile update
+- `sanitize_string` on the free-text account fields (email, display name, API key name and description): caps the length and keeps control characters and raw angle brackets out of what is stored
+
+### Request Size Limits
+
+**Implementation:** `robosystems/middleware/request_size.py`
+
+- Request bodies are capped before authentication or rate limiting reads them: 10 MB on the API, 512 KB on the payment-provider webhook routes; an oversized request gets a `413` without the application being invoked
+- The cap applies to `Content-Length` and to the streamed body, so a chunked request is bounded too
+- A JSON body is also capped at 250,000 values, which bounds its size once parsed
+- The Graph API carries the same middleware with its own per-endpoint limits
 
 ### Query Security
 
 **Implementation:** `robosystems/security/cypher_analyzer.py`
 
-- AST-based Cypher query analysis (comment/string removal before keyword detection)
+- Token-based Cypher query analysis: one pass masks comments, string literals, and quoted identifiers, and keywords and call targets are matched only on what remains
+- Checked against the graph engine in the test suite: each non-read statement there is spelled many ways, and every spelling the engine accepts the analyzer must classify as a non-read
 - Keyword detection across four sets — write (CREATE, MERGE, SET, DELETE, …), bulk, admin, and schema DDL — plus procedure calls outside a read-only allowlist
 - Operation classification: READ, WRITE, or MIXED; bulk, admin, and schema-DDL statements are flagged by separate checks
 - Suspicious pattern detection (USER creation, DATABASE drops, `dbms.*` calls)
@@ -265,7 +274,8 @@ The rest of this document describes the controls in place.
 - Rate limiting: 3,000 requests per 5-minute window per IP (configurable 100-20,000)
 - SQL injection protection (query args, request body, URI path)
 - Cross-site scripting (XSS) protection
-- Payload size restrictions (8MB body, 8KB header)
+- Header size restriction (8KB)
+- Body rules see the first 8KB of a request body, the limit AWS WAF applies on a load balancer; the body size limit itself is enforced by the application (see Request Size Limits)
 - AWS Managed Core Rule Set (optional, enabled by default)
 - Optional geographic blocking (US/Canada only)
 - IP allowlist for bypassing rules
@@ -298,7 +308,7 @@ The rest of this document describes the controls in place.
 
 **Implementation:** `robosystems/security/audit_logger.py`
 
-- Structured JSON logging with 46 event types, including:
+- Structured JSON logging by event type (`SecurityEventType`), including:
   - Authentication: success, failure, token expired/invalid
   - Authorization: denied, privilege escalation attempt
   - Security: injection attempt, rate limit exceeded, suspicious activity
