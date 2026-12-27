@@ -129,6 +129,8 @@ def _hosted_note(out: dict[str, Any], graph_id: str) -> dict[str, Any]:
 
 # xbrlkit's own caps, restated for the request models that cannot import them.
 MAX_BLOCK_ROWS = xbrlkit_serve.MAX_BLOCK_ROWS
+# The furthest a block is paged to: the walk to a page costs the rows before it.
+MAX_BLOCK_OFFSET = 100_000
 MAX_BLOCK_MEMBERS = xbrlkit_serve.MAX_BLOCK_MEMBERS_CAP
 
 # A published filing does not change once processed; a tenant's report is
@@ -757,6 +759,11 @@ async def query_information_block(
 ) -> dict[str, Any]:
   """The block: one section read whole, or — past ``max_rows`` — one page of
   it, continued from the ``next_offset`` a truncated page returns."""
+  if offset and offset > MAX_BLOCK_OFFSET:
+    raise BlockNotFoundError(
+      f"offset {offset} is past the end of this block: a block pages to at most "
+      f"{MAX_BLOCK_OFFSET} rows."
+    )
   model, _cached = await load_report_model(graph_id, report_id, coordinates)
   kwargs: dict[str, Any] = {}
   if max_rows is not None:

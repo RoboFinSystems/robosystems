@@ -1125,6 +1125,8 @@ class FinancialStatementAnalysisResponse(BaseModel):
 # view tests pin the two pairs equal.
 INFORMATION_BLOCK_MAX_ROWS = 400
 INFORMATION_BLOCK_MAX_MEMBERS = 200
+# The furthest a block is paged to. No section presents this many rows.
+INFORMATION_BLOCK_MAX_OFFSET = 100_000
 
 
 class ReportSelector(BaseModel):
@@ -1202,6 +1204,7 @@ class InformationBlockRequest(ReportSelector):
   offset: int | None = Field(
     default=None,
     ge=0,
+    le=INFORMATION_BLOCK_MAX_OFFSET,
     description="Rows to skip: the next_offset a truncated response returned",
   )
 
