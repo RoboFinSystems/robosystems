@@ -26,6 +26,17 @@ class TestSanitizeString:
   def test_control_characters_are_removed(self):
     assert sanitize_string("a\0b\r\nc\td\x1be") == "abcde"
 
+  @pytest.mark.parametrize(
+    "hidden",
+    ["\u202e", "\u202a", "\u2066", "\u2069", "\u200b", "\u2060", "\ufeff"],
+  )
+  def test_invisible_formatting_characters_are_removed(self, hidden):
+    assert sanitize_string(f"ad{hidden}min") == "admin"
+
+  @pytest.mark.parametrize("joiner", ["\u200c", "\u200d"])
+  def test_zero_width_joiners_are_kept(self, joiner):
+    assert sanitize_string(f"a{joiner}b") == f"a{joiner}b"
+
   def test_surrounding_whitespace_is_trimmed(self):
     assert sanitize_string("  hello  ") == "hello"
 
