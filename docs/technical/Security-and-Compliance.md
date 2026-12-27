@@ -68,7 +68,7 @@ Then run a deploy (via the `staging.yml` / `prod.yml` workflows). The gated job 
 
 ## SOC 2 Posture for Forks
 
-RoboSystems is not SOC 2 attested today. A SOC 2 Type II examination is in progress. A SOC 2 report attests to *an organization operating a system over time* — it is not a property of the source code, and nothing here is a SOC 2 "certification" by itself. What that means for a fork:
+The hosted RoboSystems service has a SOC 2 Type II report on the Security criteria, issued by Sensiba LLP for the period August 15 to November 14, 2026. That report covers the organization that operates the hosted service; it does not cover a fork or a self-hosted deployment. A SOC 2 report attests to *an organization operating a system over time* — it is not a property of the source code, and nothing here is a SOC 2 "certification" by itself. What that means for a fork:
 
 - **You inherit the control _design_.** A large share of the technical controls a SOC 2 expects map to controls implemented in the platform and its optional stacks — a foundation you build on, not a finished attestation. That's a head start toward a **Type I** report (controls designed and in place at a point in time).
 - **You do not inherit operating evidence.** A **Type II** report attests that controls operated effectively across an observation window (commonly 3–12 months). That evidence can only be produced by *your* deployment running over time — you can't inherit someone else's.
