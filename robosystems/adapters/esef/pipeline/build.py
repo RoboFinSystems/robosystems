@@ -11,7 +11,7 @@ from robosystems.adapters.esef import ESEF_GRAPH_ID
 from robosystems.adapters.sec.pipeline.graph_build import build_graph
 from robosystems.adapters.sec.pipeline.staging_build import build_staging
 
-from .configs import ESEFGraphBuildConfig, ESEFStagingBuildConfig
+from .configs import ESEF_START_YEAR, ESEFGraphBuildConfig, ESEFStagingBuildConfig
 
 ESEF_BUILD_JOB = "esef_graph_build"
 ESEF_BUILD_STEPS = ("esef_staging_built", "esef_graph_built")
@@ -42,6 +42,7 @@ def esef_staging_built(
     job=ESEF_BUILD_JOB,
     steps=ESEF_BUILD_STEPS,
     default_graph=ESEF_GRAPH_ID,
+    first_year=ESEF_START_YEAR,
   )
 
 

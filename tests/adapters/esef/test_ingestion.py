@@ -94,3 +94,81 @@ def test_esef_gets_the_same_reporting_schema_as_sec():
   # A repository of another kind does not get it.
   other = get_contextual_schema_loader("repository", "industry")
   assert sorted(other.list_node_types()) != sorted(sec.list_node_types())
+
+
+class _Stop(Exception):
+  """Raised by a patched guard, once it has recorded what it was called with."""
+
+
+@pytest.mark.unit
+class TestTheAssetsNameTheirOwnBuild:
+  """Each ESEF step hands the shared build its own job, steps and graph, so a
+  run outside its job is refused in ESEF's name and not the SEC's."""
+
+  def _capture(self, monkeypatch, module):
+    seen: dict = {}
+
+    def guard(context, graph_id, job, steps, default_graph):
+      seen.update(graph_id=graph_id, job=job, steps=steps, default_graph=default_graph)
+      raise _Stop
+
+    monkeypatch.setattr(module, "refuse_outside_its_job", guard)
+    return seen
+
+  def test_the_staging_step(self, monkeypatch):
+    from dagster import build_asset_context
+
+    from robosystems.adapters.esef.pipeline.build import esef_staging_built
+    from robosystems.adapters.sec.pipeline import staging_build
+
+    seen = self._capture(monkeypatch, staging_build)
+    with pytest.raises(_Stop):
+      esef_staging_built(build_asset_context(), ESEFStagingBuildConfig())
+    assert seen == {
+      "graph_id": "esef",
+      "job": "esef_graph_build",
+      "steps": ("esef_staging_built", "esef_graph_built"),
+      "default_graph": "esef",
+    }
+
+  def test_the_graph_step(self, monkeypatch):
+    from dagster import build_asset_context
+
+    from robosystems.adapters.esef.pipeline.build import esef_graph_built
+    from robosystems.adapters.sec.pipeline import graph_build
+
+    monkeypatch.setattr(graph_build, "shares_the_staging_folder", lambda: False)
+    seen = self._capture(monkeypatch, graph_build)
+    with pytest.raises(_Stop):
+      esef_graph_built(build_asset_context(), ESEFGraphBuildConfig())
+    assert seen["job"] == "esef_graph_build" and seen["default_graph"] == "esef"
+
+
+@pytest.mark.unit
+class TestThePublishedFileIsReplacedWhole:
+  def _problem(self, **config):
+    from dagster import Failure
+
+    from robosystems.adapters.esef.pipeline.configs import ESEF_START_YEAR
+    from robosystems.adapters.sec.pipeline.staging_build import _refuse_an_unsafe_build
+
+    built = ESEFStagingBuildConfig(duckdb_memory_limit="16GB", **config)
+    try:
+      _refuse_an_unsafe_build(built, "esef", ESEF_START_YEAR)
+    except Failure as failure:
+      return failure.description or ""
+    return ""
+
+  def test_a_partial_build_may_not_replace_the_published_esef_file(self):
+    for years in ({"start_year": 2023}, {"end_year": 2024}):
+      problem = self._problem(replace_published=True, **years)
+      assert "The esef graph holds 2021 on" in problem
+
+  def test_a_whole_build_may(self):
+    assert self._problem(replace_published=True) == ""
+
+  def test_a_partial_build_may_be_a_trial_or_another_graph(self):
+    assert self._problem(trial="t1", start_year=2023) == ""
+    assert (
+      self._problem(graph_id="esef_y23", replace_published=True, start_year=2023) == ""
+    )

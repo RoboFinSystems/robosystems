@@ -302,8 +302,16 @@ def refuse_outside_its_job(
     raise Failure(description=problem, metadata={"graph_id": graph_id})
 
 
-def _refuse_an_unsafe_build(config: Any) -> None:
-  """Fail a build whose config would publish something not asked for."""
+def _refuse_an_unsafe_build(
+  config: Any,
+  default_graph: str = "sec",
+  first_year: int = SEC_PRIMARY_START_YEAR,
+) -> None:
+  """Fail a build whose config would publish something not asked for.
+
+  ``default_graph`` is the repository's own graph and ``first_year`` the year
+  its published file starts at: that file is only ever replaced whole.
+  """
   problem = ""
   if not config.duckdb_memory_limit:
     problem = (
@@ -319,12 +327,12 @@ def _refuse_an_unsafe_build(config: Any) -> None:
   elif config.trial and config.replace_published:
     problem = "A build is a trial or it replaces the published file, not both"
   elif (
-    config.graph_id == "sec"
+    config.graph_id == default_graph
     and config.replace_published
-    and (config.start_year != SEC_PRIMARY_START_YEAR or config.end_year is not None)
+    and (config.start_year != first_year or config.end_year is not None)
   ):
     problem = (
-      f"The sec graph holds {SEC_PRIMARY_START_YEAR} on, and this build covers "
+      f"The {default_graph} graph holds {first_year} on, and this build covers "
       f"{config.start_year} to {config.end_year or 'now'}; give it a trial name "
       "or a graph_id of its own"
     )
@@ -452,12 +460,13 @@ def build_staging(
   job: str = "sec_graph_build",
   steps: tuple[str, str] = SEC_BUILD_STEPS,
   default_graph: str = "sec",
+  first_year: int = SEC_PRIMARY_START_YEAR,
 ) -> MaterializeResult:
   """Stage a shared repository's processed Parquet into a new staging file.
 
   The SEC asset calls it as it is. Another repository names its own
   ``processor_class`` (where its Parquet is, and what the stager adds), its
-  job and that job's two steps.
+  job and that job's two steps, and the year its published file starts at.
   """
   from robosystems.graph_api.client.local_staging import LocalStagingClient
 
@@ -474,7 +483,7 @@ def build_staging(
   in_place = shares_the_staging_folder()
   refuse_outside_its_job(context, graph_id, job, steps, default_graph)
   if not in_place:
-    _refuse_an_unsafe_build(config)
+    _refuse_an_unsafe_build(config, default_graph, first_year)
   local = LocalStagingClient()
   path = local.database_path(graph_id)
   context.log.info(
