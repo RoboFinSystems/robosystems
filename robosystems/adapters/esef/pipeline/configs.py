@@ -37,6 +37,16 @@ class ESEFIndexConfig(Config):
   dry_run: bool = False  # walk and count, write nothing
 
 
+class ESEFProcessConfig(Config):
+  """One batch of one quarter's packages to parquet."""
+
+  batch_size: int = 100
+  # Upload and mark success after this many filings, so a run that dies loses
+  # no more than these.
+  flush_every: int = 25
+  continue_on_error: bool = True
+
+
 class ESEFDownloadConfig(Config):
   """Download one quarter's packages, as the index snapshot lists them."""
 
