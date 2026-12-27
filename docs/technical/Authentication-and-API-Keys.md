@@ -341,6 +341,8 @@ The flow, at a glance:
 
 `login` returns a short-lived Bearer JWT that the frontend session layer carries on subsequent requests and refreshes automatically before it expires. The token is signed with HS256.
 
+A session lasts at most 24 hours from sign-in. `refresh` answers `401` after that, and the user signs in again. `logout` ends the whole session, not only the token it is called with: every token refreshed from that sign-in stops working, in each app the session was carried to.
+
 **For backend testing you never need this path.** There is no reason to call `login` from `curl` when you have an API key — the API key authenticates the same `User` against the same endpoints, apart from the few that [take a session only](#what-a-key-cannot-do). If you find yourself wrangling Bearer tokens in a shell script, you are on the wrong door; switch to `X-API-Key`. The Bearer path exists for browser sessions across the three frontend domains, where token-based session handling and refresh are the right model.
 
 ### What a key cannot do

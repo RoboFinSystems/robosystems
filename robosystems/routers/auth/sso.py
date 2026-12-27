@@ -31,6 +31,9 @@ from ...middleware.auth.jwt import (
   create_jwt_token,
   create_sso_token,
   get_async_redis_client,
+  is_session_revoked,
+  read_session_context,
+  session_max_age_reached,
   verify_jwt_claims,
 )
 from ...middleware.rate_limits import sso_rate_limit_dependency
@@ -113,7 +116,22 @@ async def generate_sso_token(
 
     publish_principal(request, str(user.id), "jwt_token")
 
-    sso_token, token_id = create_sso_token(user.id, session=session)
+    # The handoff continues this session: same id, same sign-in time, so
+    # switching apps neither forks the session nor restarts its clock.
+    session_context = read_session_context(jwt_token)
+    if session_context is None or session_max_age_reached(session_context.auth_time):
+      raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Session has reached its maximum age. Please sign in again.",
+        headers={"WWW-Authenticate": "Bearer"},
+      )
+
+    sso_token, token_id = create_sso_token(
+      user.id,
+      session=session,
+      session_id=session_context.session_id,
+      auth_time=session_context.auth_time,
+    )
     expires_at = datetime.now(UTC) + timedelta(seconds=SSO_TOKEN_EXPIRY_SECONDS)
 
     try:
@@ -401,6 +419,8 @@ async def sso_token_exchange(
             "return_url": request.return_url,
             "browser_nonce_hash": request.browser_nonce_hash,
             "session_version": current_session_version,
+            "sid": payload.get("sid"),
+            "auth_time": payload.get("auth_time"),
             "created_at": datetime.now(UTC).isoformat(),
           }
 
@@ -430,6 +450,8 @@ async def sso_token_exchange(
           "return_url": request.return_url,
           "browser_nonce_hash": request.browser_nonce_hash,
           "session_version": current_session_version,
+          "sid": payload.get("sid"),
+          "auth_time": payload.get("auth_time"),
           "created_at": datetime.now(UTC).isoformat(),
         }
 
@@ -500,6 +522,35 @@ def _assert_browser_binding(body: SSOCompleteRequest, session_data: dict) -> Non
     status_code=status.HTTP_401_UNAUTHORIZED,
     detail="Session expired or invalid",
   )
+
+
+def _handoff_session(session_data: dict) -> tuple[str | None, int | None]:
+  """The session a handoff continues, as ``(session_id, auth_time)``; both None
+  when it starts a new one. Refuses a session that has since been ended or has
+  reached its maximum age.
+
+  The sign-in time is carried even when the originating token had no session
+  id (one minted before sessions carried one), so a handoff never restarts
+  the clock."""
+  raw_session_id = session_data.get("sid")
+  raw_auth_time = session_data.get("auth_time")
+  if raw_auth_time is None:
+    return None, None
+  try:
+    auth_time = int(raw_auth_time)
+  except TypeError, ValueError:
+    raise HTTPException(
+      status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session data"
+    )
+  session_id = str(raw_session_id) if raw_session_id else None
+  if session_max_age_reached(auth_time) or (
+    session_id and is_session_revoked(session_id)
+  ):
+    raise HTTPException(
+      status_code=status.HTTP_401_UNAUTHORIZED,
+      detail="Session has been invalidated",
+    )
+  return session_id, auth_time
 
 
 def _load_handoff(session_id: str, raw: str) -> dict:
@@ -693,8 +744,18 @@ async def sso_complete(
         detail="Session has been invalidated",
       )
 
+    # A handoff from an existing session continues it; one with no session
+    # behind it (enterprise sign-in) starts a new one.
+    handoff_session_id, handoff_auth_time = _handoff_session(session_data)
+
     device_fingerprint = extract_device_fingerprint(request)
-    jwt_token = create_jwt_token(user.id, device_fingerprint, session=session)
+    jwt_token = create_jwt_token(
+      user.id,
+      device_fingerprint,
+      session=session,
+      session_id=handoff_session_id,
+      auth_time=handoff_auth_time,
+    )
 
     # Bearer-token auth: the token goes in the response body; no auth cookie.
 

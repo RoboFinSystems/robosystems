@@ -8,7 +8,11 @@ from fastapi import (
 )
 
 from ...logger import logger
-from ...middleware.auth.jwt import revoke_jwt_token
+from ...middleware.auth.jwt import (
+  read_session_context,
+  revoke_jwt_token,
+  revoke_session,
+)
 from ...middleware.rate_limits import logout_rate_limit_dependency
 from ...models.api.common import COMMON_ERROR_RESPONSES
 
@@ -36,6 +40,16 @@ async def logout(
     if jwt_token:
       try:
         revoke_success = revoke_jwt_token(jwt_token, reason="user_logout")
+
+        # End the whole session, so a copy of it refreshed elsewhere dies too.
+        session_context = read_session_context(jwt_token)
+        if session_context and session_context.session_id:
+          revoke_session(
+            session_context.session_id,
+            session_context.auth_time,
+            reason="user_logout",
+            user_id=session_context.user_id,
+          )
 
         if revoke_success:
           logger.info("JWT token successfully revoked on logout")

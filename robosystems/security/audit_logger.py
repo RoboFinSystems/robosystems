@@ -37,6 +37,7 @@ class SecurityEventType(Enum):
   PASSWORD_RESET_REQUESTED = "password_reset_requested"
   PASSWORD_RESET_COMPLETED = "password_reset_completed"
   TOKEN_REFRESH = "token_refresh"
+  SESSION_REFRESH_REPLAY = "session_refresh_replay"
   # Refused after the IdP authenticated; alarms, unlike ordinary auth noise.
   OIDC_LOGIN_DENIED = "oidc_login_denied"
   # SCIM provisioning lifecycle (operational; only the auth failure alarms)

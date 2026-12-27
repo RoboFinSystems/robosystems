@@ -256,6 +256,7 @@ class TestJWTTokenVerification:
     mock_jwt_decode.return_value = {
       "user_id": user_id,
       "jti": "test-jti",
+      "type": "access",
       "session_version": 3,
     }
 

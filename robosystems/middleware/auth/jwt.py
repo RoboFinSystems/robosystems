@@ -4,9 +4,15 @@ Several token kinds share one secret: session bearers (``type: "access"``,
 revocable by ``jti``), single-use SSO handoff tokens (``sso: true``, no
 ``jti``) and MFA challenge tokens (``type: "mfa"``). `verify_jwt_claims`
 accepts only session bearers.
+
+A session is one sign-in and every token refreshed or handed off from it.
+Its tokens share a ``sid`` and the sign-in's ``auth_time``, so the session
+can be ended as a whole and cannot be renewed past its maximum age.
 """
 
+import time
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -19,6 +25,8 @@ from ...config.constants import (
   JWT_EXPIRY_HOURS,
   JWT_REVOCATION_GRACE_SECONDS,
   JWT_REVOCATION_KEY_PREFIX,
+  SESSION_MAX_AGE_HOURS,
+  SESSION_REVOCATION_KEY_PREFIX,
   TOKEN_GRACE_PERIOD_MINUTES,
 )
 from ...config.logging import get_logger
@@ -78,11 +86,20 @@ def is_jwt_token_revoked(token: str) -> bool:
     )
 
     jti = payload.get("jti")
-    if not jti:
+    session_id = payload.get("sid")
+    if not jti and not session_id:
       return False
 
     try:
       redis_client = get_redis_client()
+
+      if session_id and redis_client.hgetall(
+        f"{SESSION_REVOCATION_KEY_PREFIX}{session_id}"
+      ):
+        return True
+      if not jti:
+        return False
+
       revocation_key = f"{JWT_REVOCATION_KEY_PREFIX}{jti}"
 
       revocation_data = redis_client.hgetall(revocation_key)
@@ -144,13 +161,142 @@ def _get_user_session_version(user_id: str, session: Any = None) -> int | None:
 def is_session_access_token(payload: dict[str, Any]) -> bool:
   """Whether this JWT is a session bearer, not a purpose-scoped token.
 
-  ``type: "access"``, or no ``type`` at all (older sessions). Shared with the
-  ``/refresh`` grace path so a purpose-scoped token can't mint a session.
+  Shared with the ``/refresh`` grace path so a purpose-scoped token can't
+  mint a session.
   """
   if payload.get("sso"):
     return False
-  token_type = payload.get("type")
-  return token_type is None or token_type == "access"
+  return payload.get("type") == "access"
+
+
+@dataclass(frozen=True)
+class SessionContext:
+  """The sign-in a session token descends from."""
+
+  session_id: str | None  # None on a token minted before sessions carried one
+  auth_time: int  # epoch seconds of the sign-in
+  jti: str | None
+  user_id: str | None
+
+
+def _epoch_seconds(value: Any) -> int | None:
+  try:
+    return int(value)
+  except TypeError, ValueError:
+    return None
+
+
+def read_session_context(token: str) -> SessionContext | None:
+  """The session a token belongs to, or None when it is not one of ours.
+
+  Signature, issuer and audience are verified; expiry is not, because logout
+  and the refresh grace path read tokens that have just expired. A token
+  minted before sessions carried ``auth_time`` counts from its own ``iat``.
+  """
+  try:
+    payload = jwt.decode(
+      token,
+      JWTConfig.get_jwt_secret(),
+      algorithms=["HS256"],
+      issuer=env.JWT_ISSUER,
+      audience=env.JWT_AUDIENCE,
+      options={"verify_exp": False},
+    )
+  except jwt.InvalidTokenError:
+    return None
+  auth_time = _epoch_seconds(payload.get("auth_time"))
+  if auth_time is None:
+    auth_time = _epoch_seconds(payload.get("iat"))
+  if auth_time is None:
+    return None
+  session_id = payload.get("sid")
+  return SessionContext(
+    session_id=session_id if isinstance(session_id, str) and session_id else None,
+    auth_time=auth_time,
+    jti=payload.get("jti"),
+    user_id=payload.get("user_id"),
+  )
+
+
+def session_max_age_reached(auth_time: int) -> bool:
+  """Whether a sign-in at ``auth_time`` is too old to renew."""
+  return time.time() - auth_time > SESSION_MAX_AGE_HOURS * 3600
+
+
+def revoke_session(
+  session_id: str,
+  auth_time: int,
+  reason: str = "user_logout",
+  user_id: str | None = None,
+) -> bool:
+  """End a session: every token carrying ``session_id`` reads as revoked.
+
+  The entry lives until the last token the session could still hold is past
+  its own refresh window.
+  """
+  try:
+    last_usable = (
+      auth_time
+      + SESSION_MAX_AGE_HOURS * 3600
+      + JWT_EXPIRY_HOURS * 3600
+      + TOKEN_GRACE_PERIOD_MINUTES * 60
+    )
+    ttl_seconds = int(last_usable - time.time()) + 60
+    if ttl_seconds <= 60:
+      return True
+
+    redis_client = get_redis_client()
+    key = f"{SESSION_REVOCATION_KEY_PREFIX}{session_id}"
+    pipe = redis_client.pipeline()
+    pipe.hset(
+      key,
+      mapping={
+        "revoked_at": datetime.now(UTC).isoformat(),
+        "reason": reason,
+        "user_id": user_id or "",
+      },
+    )
+    pipe.expire(key, ttl_seconds)
+    pipe.execute()
+    logger.info(f"Session revoked for user {user_id}: {reason}")
+    return True
+  except Exception as e:
+    logger.error(f"Failed to revoke session: {e}")
+    return False
+
+
+def is_session_revoked(session_id: str) -> bool:
+  """Whether a session has been ended. Fails closed."""
+  try:
+    return bool(
+      get_redis_client().hgetall(f"{SESSION_REVOCATION_KEY_PREFIX}{session_id}")
+    )
+  except Exception as e:
+    logger.error(f"Unexpected error checking session revocation: {e}")
+    return True
+
+
+def refresh_replay_of(token: str) -> SessionContext | None:
+  """The session of a token that an earlier refresh already retired, when it
+  is presented again after the in-flight grace; None for any other token.
+
+  A token is retired once, by the refresh that replaced it. Seeing it again
+  later means two parties hold the session. Never raises: this is a record,
+  not a gate.
+  """
+  try:
+    context = read_session_context(token)
+    if context is None or not context.jti:
+      return None
+    revocation = get_redis_client().hgetall(f"{JWT_REVOCATION_KEY_PREFIX}{context.jti}")
+    if not revocation or revocation.get("reason") != "session_refresh":
+      return None
+    revoked_at = datetime.fromisoformat(revocation.get("revoked_at", ""))
+    if datetime.now(UTC) - revoked_at < timedelta(seconds=JWT_REVOCATION_GRACE_SECONDS):
+      return None
+    return context
+  except Exception:
+    return None
 
 
 def verify_jwt_claims(
@@ -206,7 +352,7 @@ def verify_jwt_claims(
         return None
 
     user_id = payload.get("user_id")
-    if not user_id:
+    if not user_id or not payload.get("jti"):
       return None
 
     try:
@@ -232,8 +378,15 @@ def create_jwt_token(
   user_id: str,
   device_fingerprint: dict[str, Any] | None = None,
   session: Any = None,
+  *,
+  session_id: str | None = None,
+  auth_time: int | None = None,
 ) -> str:
   """Mint a session bearer token, optionally bound to a device fingerprint.
+
+  A sign-in passes neither ``session_id`` nor ``auth_time`` and starts a new
+  session. A refresh or a cross-app handoff passes both from the token it
+  continues, so the session keeps its identity and its age.
 
   The token carries the user's current ``session_version``; bumping that
   column invalidates every token issued before it. When ``session`` is
@@ -247,6 +400,8 @@ def create_jwt_token(
   payload = {
     "user_id": user_id,
     "jti": jti,
+    "sid": session_id or str(uuid.uuid4()),
+    "auth_time": auth_time if auth_time is not None else int(time.time()),
     "type": "access",
     "session_version": _get_user_session_version(user_id, session=session) or 0,
     "exp": datetime.now(UTC) + timedelta(hours=JWT_EXPIRY_HOURS),
@@ -260,18 +415,25 @@ def create_jwt_token(
   return jwt.encode(payload, secret_key, algorithm="HS256")
 
 
-def create_sso_token(user_id: str, session: Any = None) -> tuple[str, str]:
+def create_sso_token(
+  user_id: str,
+  session: Any = None,
+  *,
+  session_id: str | None = None,
+  auth_time: int | None = None,
+) -> tuple[str, str]:
   """Mint a short-lived SSO handoff token for cross-app authentication.
 
   Returns `(token, token_id)`; `token_id` is what /sso-exchange tracks to
-  enforce single use. These tokens have no `jti` and cannot be revoked,
-  which is why `verify_jwt_claims` refuses them as session bearers.
+  enforce single use. These tokens have no `jti`, which is why
+  `verify_jwt_claims` refuses them as session bearers. ``session_id`` and
+  ``auth_time`` carry the originating session across the handoff.
   """
   secret_key = JWTConfig.get_jwt_secret()
 
   token_id = str(uuid.uuid4())
 
-  payload = {
+  payload: dict[str, Any] = {
     "user_id": user_id,
     "sso": True,
     "token_id": token_id,
@@ -281,6 +443,10 @@ def create_sso_token(user_id: str, session: Any = None) -> tuple[str, str]:
     "iss": env.JWT_ISSUER,
     "aud": env.JWT_AUDIENCE,
   }
+  if session_id:
+    payload["sid"] = session_id
+  if auth_time is not None:
+    payload["auth_time"] = auth_time
   token = jwt.encode(payload, secret_key, algorithm="HS256")
   return token, token_id
 

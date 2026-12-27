@@ -25,11 +25,28 @@ neither.
 **JWT (`Authorization: Bearer …`) is for frontends.** Short-lived HS256 access
 tokens, 30-minute expiry (`JWT_EXPIRY_HOURS = 0.5` in `config/constants.py` — a
 constant, not an env var), with a refresh flow. Claims: `user_id`, `jti`,
-`session_version`, `iss`, `aud`, and an optional `device_hash`. Revocation is
-per-`jti` in Valkey (`revoked_jwt:{jti}`) with a TTL equal to the token's
-remaining lifetime and a short grace window for `session_refresh` revocations.
-Bumping a user's `session_version` invalidates every outstanding token for that
-user, because `verify_jwt_claims` compares the claim against the stored value.
+`type`, `sid`, `auth_time`, `session_version`, `iss`, `aud`, and an optional
+`device_hash`. Revocation is per-`jti` in Valkey (`revoked_jwt:{jti}`) with a
+TTL equal to the token's remaining lifetime and a short grace window for
+`session_refresh` revocations. Bumping a user's `session_version` invalidates
+every outstanding token for that user, because `verify_jwt_claims` compares the
+claim against the stored value.
+
+**A session is one sign-in and every token refreshed or handed off from it.**
+Those tokens share `sid` and `auth_time`: a sign-in mints both, and
+`/v1/auth/refresh` and the cross-app handoff (`/sso-token` → `/sso-exchange` →
+`/sso-complete`) carry them unchanged. Two things rest on that. Refresh and
+the handoff are refused once `auth_time` is older than `SESSION_MAX_AGE_HOURS`
+(24, a constant), so a session cannot be renewed indefinitely or have its
+clock restarted by switching apps. And logout writes `revoked_session:{sid}`,
+which `is_jwt_token_revoked` reads beside the `jti` entry, so every token of
+that sign-in is revoked together. A new mint site is either a sign-in (pass
+neither value to `create_jwt_token`) or a continuation (pass the sign-in time,
+and the session id of the token it continues). A continuation that drops the
+sign-in time restarts the clock, which is the bug this guards against. A token
+retired by a refresh and presented to
+refresh again is recorded as `SESSION_REFRESH_REPLAY`; it ends the session only
+when `SESSION_REFRESH_REPLAY_ENDS_SESSION` is on.
 
 **API keys (`X-API-Key`) are for programmatic clients.** Format is
 `^rfsc?[0-9a-f]{64}$` (`utils.py:_API_KEY_FORMAT_RE`) — 64 lowercase hex

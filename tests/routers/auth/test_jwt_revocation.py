@@ -223,11 +223,15 @@ class TestJWTRevocation:
     # Note: decode_responses=True is used, so keys/values are strings not bytes
     mock_redis_instance = MagicMock()
     recent_revocation = datetime.now(UTC).isoformat()
-    mock_redis_instance.hgetall.return_value = {
+    token_revocation = {
       "reason": "session_refresh",
       "revoked_at": recent_revocation,
       "user_id": "test-user-123",
     }
+    # The token is retired; the session it belongs to is not.
+    mock_redis_instance.hgetall.side_effect = lambda key: (
+      token_revocation if key.startswith("revoked_jwt:") else {}
+    )
     mock_redis.return_value = mock_redis_instance
 
     # Create token

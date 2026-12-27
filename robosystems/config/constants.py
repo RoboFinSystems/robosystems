@@ -121,6 +121,12 @@ JWT_REVOCATION_GRACE_SECONDS = (
 # Valkey key prefix for revoked JWTs (`{prefix}{jti}`), shared by writer,
 # reader and cache stats.
 JWT_REVOCATION_KEY_PREFIX = "revoked_jwt:"
+# A session is one sign-in and every token refreshed or handed off from it.
+SESSION_MAX_AGE_HOURS = 24  # from sign-in; refresh is refused past it
+SESSION_REVOCATION_KEY_PREFIX = "revoked_session:"  # `{prefix}{sid}`
+# A retired token presented to refresh again is recorded. When this is on it
+# also ends the session it belongs to.
+SESSION_REFRESH_REPLAY_ENDS_SESSION = False
 JWT_DEVICE_FINGERPRINT_ENABLED = True  # token binding
 
 # MCP OAuth 2.1 authorization server. Refresh tokens rotate on every use with

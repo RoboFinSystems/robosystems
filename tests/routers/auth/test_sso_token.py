@@ -3,7 +3,7 @@ Tests for SSO token generation endpoint.
 """
 
 from datetime import datetime
-from unittest.mock import AsyncMock, Mock, patch
+from unittest.mock import ANY, AsyncMock, Mock, patch
 
 import pytest
 from fastapi import HTTPException, status
@@ -22,6 +22,21 @@ def mock_user():
   user.is_active = True
   user.session_version = 0
   return user
+
+
+@pytest.fixture(autouse=True)
+def session_behind_the_token():
+  """The tokens in this module are stand-in strings with verification mocked,
+  so give them the live session a real token would carry."""
+  import time
+
+  from robosystems.middleware.auth.jwt import SessionContext
+
+  context = SessionContext(
+    session_id="sid_1", auth_time=int(time.time()), jti="jti_1", user_id="user_123"
+  )
+  with patch("robosystems.routers.auth.sso.read_session_context", return_value=context):
+    yield context
 
 
 class TestGenerateSSOToken:
@@ -79,7 +94,10 @@ class TestGenerateSSOToken:
     assert mock_verify_jwt.call_count == 1
     assert mock_verify_jwt.call_args.args[0] == "valid_jwt_token"
     mock_get_by_id.assert_called_once_with("user_123", mock_session)
-    mock_create_sso.assert_called_once_with("user_123", session=mock_session)
+    # The handoff continues the caller's session rather than starting one.
+    mock_create_sso.assert_called_once_with(
+      "user_123", session=mock_session, session_id="sid_1", auth_time=ANY
+    )
 
   @patch("robosystems.routers.auth.sso.verify_jwt_claims")
   @patch("robosystems.routers.auth.sso.User.get_by_id")
