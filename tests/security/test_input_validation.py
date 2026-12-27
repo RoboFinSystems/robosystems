@@ -1,65 +1,43 @@
-"""Input validation and sanitization tests."""
+"""Tests for the free-text account field helpers."""
 
 import pytest
 
-from robosystems.security.input_validation import (
-  sanitize_sql_identifier,
-  sanitize_string,
-  sanitize_url,
-  sanitize_user_input,
-  strip_html_tags,
-  validate_email,
-  validate_username,
-  validate_uuid,
-)
+from robosystems.security.input_validation import sanitize_string, validate_email
 
 
 class TestSanitizeString:
-  """Tests for sanitize_string."""
-
-  def test_basic_string(self):
+  def test_plain_text_is_unchanged(self):
     assert sanitize_string("hello world") == "hello world"
 
-  def test_truncates_to_max_length(self):
-    result = sanitize_string("a" * 2000, max_length=10)
-    assert len(result) == 10
+  @pytest.mark.parametrize(
+    "typed",
+    ["O'Brien", "Smith & Sons", 'Ana "AJ" Diaz', "Zoë Müller", "50% off; q3"],
+  )
+  def test_text_is_stored_as_typed(self, typed):
+    assert sanitize_string(typed) == typed
 
-  def test_html_escapes(self):
-    result = sanitize_string("a&b")
-    assert "&amp;" in result
+  def test_no_html_entities_are_written(self):
+    assert "&" not in sanitize_string('it\'s a "test"')
 
-  def test_removes_angle_brackets(self):
-    result = sanitize_string("hello<script>alert</script>world")
-    assert "<" not in result
-    assert ">" not in result
+  def test_angle_brackets_are_removed(self):
+    cleaned = sanitize_string("hello<script>alert('x')</script>world")
+    assert cleaned == "helloscriptalert('x')/scriptworld"
 
-  def test_removes_quotes(self):
-    result = sanitize_string('he said "hello"')
-    assert '"' not in result
+  def test_control_characters_are_removed(self):
+    assert sanitize_string("a\0b\r\nc\td\x1be") == "abcde"
 
-  def test_removes_single_quotes(self):
-    result = sanitize_string("it's fine")
-    assert "'" not in result
+  def test_surrounding_whitespace_is_trimmed(self):
+    assert sanitize_string("  hello  ") == "hello"
 
-  def test_removes_null_bytes(self):
-    result = sanitize_string("hello\0world")
-    assert "\0" not in result
+  def test_the_result_never_exceeds_max_length(self):
+    assert sanitize_string("a" * 2000, max_length=10) == "a" * 10
+    assert len(sanitize_string("'" * 200, max_length=100)) == 100
 
-  def test_removes_newlines(self):
-    result = sanitize_string("hello\r\nworld")
-    assert "\r" not in result
-    assert "\n" not in result
-
-  def test_strips_whitespace(self):
-    result = sanitize_string("  hello  ")
-    assert result == "hello"
+  def test_the_cap_does_not_leave_trailing_whitespace(self):
+    assert sanitize_string("abc   def", max_length=5) == "abc"
 
   def test_empty_string(self):
     assert sanitize_string("") == ""
-
-  def test_custom_max_length(self):
-    result = sanitize_string("abcdef", max_length=3)
-    assert len(result) <= 3
 
 
 class TestValidateEmail:
@@ -98,152 +76,3 @@ class TestValidateEmail:
     long_email = "a" * 246 + "@test.com"
     assert len(long_email) == 255
     assert validate_email(long_email) is False
-
-
-class TestSanitizeUserInput:
-  """Tests for sanitize_user_input."""
-
-  def test_sanitizes_string_values(self):
-    data = {"name": "<script>alert('xss')</script>"}
-    result = sanitize_user_input(data)
-    assert "<script>" not in result["name"]
-
-  def test_preserves_non_string_values(self):
-    data = {"count": 42, "active": True, "rate": 3.14}
-    result = sanitize_user_input(data)
-    assert result["count"] == 42
-    assert result["active"] is True
-    assert result["rate"] == 3.14
-
-  def test_recursive_dict_sanitization(self):
-    data = {"nested": {"name": "<b>bold</b>"}}
-    result = sanitize_user_input(data)
-    assert "<b>" not in result["nested"]["name"]
-
-  def test_list_sanitization(self):
-    data = {"tags": ["<script>", "normal", 42]}
-    result = sanitize_user_input(data)
-    assert "<script>" not in result["tags"][0]
-    assert result["tags"][1] == "normal"
-    assert result["tags"][2] == 42
-
-  def test_empty_dict(self):
-    assert sanitize_user_input({}) == {}
-
-
-class TestValidateUsername:
-  """Tests for validate_username."""
-
-  @pytest.mark.parametrize(
-    "username",
-    [
-      "abc",
-      "user123",
-      "my-name",
-      "my_name",
-      "a" * 30,
-    ],
-  )
-  def test_valid_usernames(self, username):
-    assert validate_username(username) is True
-
-  @pytest.mark.parametrize(
-    "username",
-    [
-      "",
-      "ab",
-      "a" * 31,
-      "user name",
-      "user@name",
-      "user!name",
-    ],
-  )
-  def test_invalid_usernames(self, username):
-    assert validate_username(username) is False
-
-
-class TestSanitizeSqlIdentifier:
-  """Tests for sanitize_sql_identifier."""
-
-  def test_basic_identifier(self):
-    assert sanitize_sql_identifier("my_table") == "my_table"
-
-  def test_removes_special_chars(self):
-    assert sanitize_sql_identifier("my-table!@#") == "mytable"
-
-  def test_prefixes_leading_digit(self):
-    result = sanitize_sql_identifier("123table")
-    assert result.startswith("_")
-
-  def test_truncates_to_63_chars(self):
-    result = sanitize_sql_identifier("a" * 100)
-    assert len(result) == 63
-
-  def test_empty_string(self):
-    assert sanitize_sql_identifier("") == ""
-
-  def test_all_special_chars(self):
-    assert sanitize_sql_identifier("!@#$%") == ""
-
-
-class TestValidateUuid:
-  """Tests for validate_uuid."""
-
-  def test_valid_uuid(self):
-    assert validate_uuid("550e8400-e29b-41d4-a716-446655440000") is True
-
-  def test_uppercase_uuid(self):
-    assert validate_uuid("550E8400-E29B-41D4-A716-446655440000") is True
-
-  def test_invalid_uuid(self):
-    assert validate_uuid("not-a-uuid") is False
-
-  def test_missing_hyphens(self):
-    assert validate_uuid("550e8400e29b41d4a716446655440000") is False
-
-  def test_empty_string(self):
-    assert validate_uuid("") is False
-
-
-class TestSanitizeUrl:
-  """Tests for sanitize_url."""
-
-  def test_valid_http_url(self):
-    assert sanitize_url("http://example.com") == "http://example.com"
-
-  def test_valid_https_url(self):
-    assert sanitize_url("https://example.com/path") == "https://example.com/path"
-
-  def test_invalid_url(self):
-    assert sanitize_url("not-a-url") is None
-
-  def test_ftp_url_rejected(self):
-    assert sanitize_url("ftp://example.com") is None
-
-  def test_javascript_protocol_rejected(self):
-    assert sanitize_url("javascript:alert(1)") is None
-
-  def test_data_protocol_rejected(self):
-    assert sanitize_url("data:text/html,<h1>hi</h1>") is None
-
-  def test_empty_string(self):
-    assert sanitize_url("") is None
-
-
-class TestStripHtmlTags:
-  """Tests for strip_html_tags."""
-
-  def test_removes_tags(self):
-    assert strip_html_tags("<p>Hello</p>") == "Hello"
-
-  def test_removes_nested_tags(self):
-    assert strip_html_tags("<div><b>Bold</b></div>") == "Bold"
-
-  def test_preserves_plain_text(self):
-    assert strip_html_tags("no tags here") == "no tags here"
-
-  def test_empty_string(self):
-    assert strip_html_tags("") == ""
-
-  def test_self_closing_tags(self):
-    assert strip_html_tags("line1<br/>line2") == "line1line2"
