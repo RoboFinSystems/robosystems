@@ -11,19 +11,31 @@ from robosystems.adapters.esef.pipeline import (
 
 @pytest.mark.unit
 class TestGetDagsterComponents:
-  def test_three_assets_three_jobs_and_nothing_scheduled(self):
+  def test_five_assets_four_jobs_and_nothing_scheduled(self):
     components = get_dagster_components()
     assert [a.key.to_user_string() for a in components["assets"]] == [
       "esef_filing_index",
       "esef_raw_filings",
       "esef_processed_filings",
+      "esef_staging_built",
+      "esef_graph_built",
     ]
     assert [j.name for j in components["jobs"]] == [
       "esef_index",
       "esef_download",
       "esef_process",
+      "esef_graph_build",
     ]
     assert components["sensors"] == [] and components["schedules"] == []
+    # Nothing here is handed to the shared replicas yet.
+    assert "shared_replica_deps" not in components
+
+  def test_the_build_has_its_own_place_in_the_build_queue(self):
+    jobs = {job.name: job for job in get_dagster_components()["jobs"]}
+    build = jobs["esef_graph_build"]
+    # The queue allows one build per value, so this never waits on a sec build.
+    assert build.tags["graph_build"] == "esef"
+    assert "filings_index" not in build.tags
 
   def test_only_the_jobs_that_read_the_index_share_its_pull_tag(self):
     jobs = {job.name: job for job in get_dagster_components()["jobs"]}

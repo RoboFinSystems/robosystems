@@ -311,6 +311,11 @@ def get_schema_loader(extensions: list[str] | None = None) -> LadybugSchemaLoade
   return loader
 
 
+# Shared repositories of filed reports. Each holds XBRL and reporting tables
+# only, so each gets the same reporting schema.
+FILINGS_REPOSITORIES = frozenset({"sec", "esef"})
+
+
 def get_sec_schema_loader() -> LadybugSchemaLoader:
   """
   Get the schema loader for the SEC repository.
@@ -334,7 +339,7 @@ def get_contextual_schema_loader(
   without a dedicated context fall back to plain extension loading, plus any
   ``additional_extensions``.
   """
-  if context_type == "repository" and context_name == "sec":
+  if context_type == "repository" and context_name in FILINGS_REPOSITORIES:
     loader = ContextAwareSchemaLoader(extension="roboledger", context="sec_repository")
     return loader
   elif context_type == "application" and context_name == "roboledger":

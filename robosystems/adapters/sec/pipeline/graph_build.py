@@ -22,6 +22,7 @@ from robosystems.config import env
 
 from .configs import SECGraphBuildConfig
 from .staging_build import (
+  SEC_BUILD_STEPS,
   Usage,
   _destination,
   _free_gb,
@@ -156,7 +157,7 @@ def differences(staged: dict[str, int], built: dict[str, int]) -> dict[str, list
   }
 
 
-def _refuse_an_unsafe_build(config: SECGraphBuildConfig) -> None:
+def _refuse_an_unsafe_build(config: Any) -> None:
   problem = ""
   if not config.trial and not config.replace_published:
     problem = (
@@ -189,10 +190,13 @@ def register(context: AssetExecutionContext, graph_id: str) -> None:
 
 
 def load_on_the_local_graph_api(
-  context: AssetExecutionContext, graph_id: str
+  context: AssetExecutionContext, graph_id: str, processor_class: Any = None
 ) -> MaterializeResult:
   """Development: rebuild the graph on the running Graph API."""
-  from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
+  if processor_class is None:
+    from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
+
+    processor_class = XBRLDuckDBGraphProcessor
 
   register(context, graph_id)
   context.log.info(
@@ -200,7 +204,7 @@ def load_on_the_local_graph_api(
     "need the fix batches, which are not kept locally"
   )
   result = asyncio.run(
-    XBRLDuckDBGraphProcessor(graph_id=graph_id).materialize_from_duckdb(
+    processor_class(graph_id=graph_id).materialize_from_duckdb(
       progress_callback=context.log.info
     )
   )
@@ -245,13 +249,35 @@ def sec_graph_built(
   load publishes nothing. A graph whose row counts differ from what was staged
   is published as a trial, to be looked at, and never over the file in use.
   """
-  from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
+  return build_graph(context, config)
+
+
+def build_graph(
+  context: AssetExecutionContext,
+  config: Any,
+  *,
+  processor_class: Any = None,
+  job: str = "sec_graph_build",
+  steps: tuple[str, str] = SEC_BUILD_STEPS,
+  default_graph: str = "sec",
+) -> MaterializeResult:
+  """Materialize a shared repository's staging file into a new graph file.
+
+  The SEC asset calls it as it is. Another repository names its own
+  ``processor_class``, its job and that job's two steps; ``standardize`` is
+  read from its config and is off where the config has none.
+  """
   from robosystems.graph_api.client.local_server import LocalGraphServer
+
+  if processor_class is None:
+    from robosystems.adapters.sec import XBRLDuckDBGraphProcessor
+
+    processor_class = XBRLDuckDBGraphProcessor
 
   graph_id = config.graph_id
   if shares_the_staging_folder():
-    return load_on_the_local_graph_api(context, graph_id)
-  refuse_outside_its_job(context, graph_id)
+    return load_on_the_local_graph_api(context, graph_id, processor_class)
+  refuse_outside_its_job(context, graph_id, job, steps, default_graph)
   _refuse_an_unsafe_build(config)
   if config.replace_published:
     # Before the hours of work: a database that cannot be reached fails here.
@@ -285,7 +311,7 @@ def sec_graph_built(
     f"free disk {free_gb['after_fetch']} GB"
   )
   standardized: dict[str, Any] = {}
-  if config.standardize:
+  if getattr(config, "standardize", False):
     with Usage(folder=staging) as reading:
       standardized = standardize(context, s3, staged_file)
     free_gb["after_standardizing"] = _free_gb(staged_file)
@@ -296,7 +322,7 @@ def sec_graph_built(
   staged = staged_counts(staged_file)
   context.log.info(f"Staged: {len(staged)} tables, {sum(staged.values()):,} rows")
 
-  processor = XBRLDuckDBGraphProcessor(graph_id=graph_id)
+  processor = processor_class(graph_id=graph_id)
   stopped = False
 
   async def build():

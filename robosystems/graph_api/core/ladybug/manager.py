@@ -971,18 +971,19 @@ class LadybugDatabaseManager:
   ) -> bool:
     """Create the tables for a shared repository, picking its schema by name.
 
-    ``sec`` gets base + roboledger; every other repository gets the base
-    schema only.
+    A filings repository (``sec``, ``esef``) gets base + roboledger; every
+    other repository gets the base schema only.
     """
     try:
       from robosystems.schemas.loader import (
+        FILINGS_REPOSITORIES,
         get_schema_loader,
         get_sec_schema_loader,
       )
 
-      if repository_name == "sec":
+      if repository_name in FILINGS_REPOSITORIES:
         schema_loader = get_sec_schema_loader()
-        logger.info("Using SEC-specific schema (base + roboledger)")
+        logger.info("Using the filings schema (base + roboledger)")
       else:
         schema_loader = get_schema_loader(extensions=[])
         logger.info(f"Using full schema for repository: {repository_name}")

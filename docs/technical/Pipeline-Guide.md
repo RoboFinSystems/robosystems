@@ -19,7 +19,7 @@ RoboSystems uses [Dagster](https://dagster.io) to orchestrate every pipeline tha
 | QuickBooks | Production-ready | `CONNECTION_QUICKBOOKS_ENABLED` | [B](#pattern-b-dbt-based-quickbooks), then C |
 | Mercury    | Off by default   | `CONNECTION_MERCURY_ENABLED`    | [Bank feed](#bank-feeds-mercury-plaid), then C |
 | Plaid      | Off by default   | `CONNECTION_PLAID_ENABLED`      | [Bank feed](#bank-feeds-mercury-plaid), then C |
-| ESEF       | Off by default; index snapshot, download and processing to parquet, no graph yet | `ESEF_PIPELINE_ENABLED` | Not yet a full pattern |
+| ESEF       | Off by default; index snapshot, download, processing and a graph file, run by hand and not yet served | `ESEF_PIPELINE_ENABLED` | [A](#pattern-a-arelle-based-sec), from its own source |
 
 `dagster/definitions.py` loads a pipeline's assets and jobs only when its flag is on. The code defaults are on for SEC and QuickBooks and off for the two bank feeds and for ESEF; a fresh deployment seeded by `just setup-aws` starts with all five off (see [Bootstrap Guide → Turn on what you need](Bootstrap-Guide.md#turn-on-what-you-need)).
 
