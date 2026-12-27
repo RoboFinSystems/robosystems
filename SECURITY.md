@@ -191,7 +191,7 @@ The rest of this document describes the controls in place.
 
 - Pydantic request models at API boundaries: `EmailStr`, `min_length`/`max_length` constraints, and custom validators
 - Email format and length check (`validate_email`) on login, registration, password reset, and profile update
-- `sanitize_string` on the free-text account fields (email, display name, API key name and description): truncates to a per-field length, HTML-escapes, and strips NUL and line-break characters
+- `sanitize_string` on the free-text account fields (email, display name, API key name and description): caps the length and keeps control characters and raw angle brackets out of what is stored
 
 ### Request Size Limits
 
