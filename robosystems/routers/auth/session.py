@@ -60,7 +60,9 @@ def _record_refresh_replay(jwt_token: str, request: Request) -> None:
     user_agent=request.headers.get("user-agent"),
     endpoint="/v1/auth/refresh",
     details={"session_ended": ends_session},
-    risk_level="high",
+    # A lost refresh response retried late looks the same; medium until the
+    # events have been read.
+    risk_level="medium",
   )
   if ends_session and replayed.session_id:
     revoke_session(

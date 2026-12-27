@@ -119,7 +119,13 @@ async def generate_sso_token(
     # The handoff continues this session: same id, same sign-in time, so
     # switching apps neither forks the session nor restarts its clock.
     session_context = read_session_context(jwt_token)
-    if session_context is None or session_max_age_reached(session_context.auth_time):
+    if session_context is None:
+      raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired token",
+        headers={"WWW-Authenticate": "Bearer"},
+      )
+    if session_max_age_reached(session_context.auth_time):
       raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Session has reached its maximum age. Please sign in again.",
@@ -535,6 +541,11 @@ def _handoff_session(session_data: dict) -> tuple[str | None, int | None]:
   raw_session_id = session_data.get("sid")
   raw_auth_time = session_data.get("auth_time")
   if raw_auth_time is None:
+    if raw_session_id:
+      # A session id never travels without its sign-in time.
+      raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session data"
+      )
     return None, None
   try:
     auth_time = int(raw_auth_time)

@@ -27,7 +27,7 @@ The rest of this document describes the controls in place.
 - JTI-based token revocation tracked in Valkey, with TTL equal to the token's remaining lifetime
 - Token refresh at `/v1/auth/refresh`: the old token is revoked with a 5-second grace period for in-flight requests; tokens expired by up to 5 minutes are still accepted for refresh, subject to device-fingerprint and revocation checks
 - Sessions: every token that descends from one sign-in, by refresh or by the cross-app handoff, carries that sign-in's session id (`sid`) and time (`auth_time`)
-- Maximum session age of 24 hours from sign-in (`SESSION_MAX_AGE_HOURS` in `robosystems/config/constants.py`): refresh and the cross-app handoff are refused past it, and the user signs in again
+- Maximum session age (`SESSION_MAX_AGE_HOURS` in `robosystems/config/constants.py`): refresh and the cross-app handoff are refused 24 hours after sign-in, so the last token a session can hold expires within 30 minutes of that, and the user signs in again
 - Logout ends the session, not only the token presented: every token carrying the session id is revoked, in each app the session was handed to
 - A refresh that presents a token an earlier refresh already retired is recorded as a security event (`session_refresh_replay`)
 - Issuer and audience claim validation

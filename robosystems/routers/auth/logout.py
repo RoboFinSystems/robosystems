@@ -44,12 +44,17 @@ async def logout(
         # End the whole session, so a copy of it refreshed elsewhere dies too.
         session_context = read_session_context(jwt_token)
         if session_context and session_context.session_id:
-          revoke_session(
+          session_ended = revoke_session(
             session_context.session_id,
             session_context.auth_time,
             reason="user_logout",
             user_id=session_context.user_id,
           )
+          if not session_ended:
+            logger.warning(
+              "Failed to end the session on logout; its other tokens stay "
+              "usable until they expire"
+            )
 
         if revoke_success:
           logger.info("JWT token successfully revoked on logout")

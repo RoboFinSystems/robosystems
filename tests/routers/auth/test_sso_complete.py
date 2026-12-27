@@ -394,6 +394,11 @@ class TestHandoffContinuesTheSession:
     assert mint.call_args.kwargs["session_id"] is None
     assert mint.call_args.kwargs["auth_time"] == signed_in
 
+  async def test_a_session_id_without_a_sign_in_time_is_refused(self, mock_user):
+    with pytest.raises(HTTPException) as refusal:
+      await self._complete({**SESSION_DATA, "sid": "sid_1"}, mock_user)
+    assert refusal.value.status_code == 401
+
   async def test_a_handoff_from_an_ended_session_is_refused(self, mock_user):
     import time
 

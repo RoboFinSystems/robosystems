@@ -196,6 +196,26 @@ class TestTheClaims:
     assert context.session_id is None
     assert context.auth_time == int(minted.timestamp())
 
+  def test_a_session_id_without_a_sign_in_time_counts_from_the_mint(self):
+    minted = datetime.now(UTC) - timedelta(minutes=10)
+    token = jwt.encode(
+      {
+        "user_id": "user_123",
+        "jti": "jti_1",
+        "sid": "sid_1",
+        "type": "access",
+        "iat": minted,
+        "exp": minted + timedelta(minutes=30),
+        "iss": env.JWT_ISSUER,
+        "aud": env.JWT_AUDIENCE,
+      },
+      JWTConfig.get_jwt_secret(),
+      algorithm="HS256",
+    )
+    context = read_session_context(token)
+    assert context is not None
+    assert (context.session_id, context.auth_time) == ("sid_1", int(minted.timestamp()))
+
   def test_a_token_that_is_not_ours_has_no_context(self):
     assert read_session_context("not.a.token") is None
     forged = jwt.encode(
@@ -301,6 +321,17 @@ class TestEndingASession:
     await logout(request=_request(original), response=Mock(), _rate_limit=None)
 
     assert is_jwt_token_revoked(refreshed_elsewhere)
+
+  async def test_logout_says_so_when_the_session_could_not_be_ended(self):
+    token = create_jwt_token("user_123")
+    with (
+      patch("robosystems.routers.auth.logout.revoke_session", return_value=False),
+      patch("robosystems.routers.auth.logout.logger") as log,
+    ):
+      result = await logout(request=_request(token), response=Mock(), _rate_limit=None)
+
+    assert result == {"message": "Logout successful"}
+    assert any("end the session" in str(call) for call in log.warning.call_args_list)
 
   async def test_logout_leaves_another_sign_in_alone(self):
     here = create_jwt_token("user_123")
