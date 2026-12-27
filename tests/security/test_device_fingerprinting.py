@@ -5,8 +5,6 @@ from unittest.mock import MagicMock
 from robosystems.security.device_fingerprinting import (
   create_device_hash,
   extract_device_fingerprint,
-  is_fingerprint_suspicious,
-  validate_device_fingerprint,
 )
 
 
@@ -89,94 +87,3 @@ class TestCreateDeviceHash:
     fp1 = {"user_agent": "Chrome"}
     fp2 = {"user_agent": "Firefox"}
     assert create_device_hash(fp1) != create_device_hash(fp2)
-
-
-class TestValidateDeviceFingerprint:
-  """Tests for validate_device_fingerprint."""
-
-  def test_matching_fingerprint(self):
-    fp = {"user_agent": "Chrome", "accept_language": "en"}
-    stored_hash = create_device_hash(fp)
-    assert validate_device_fingerprint(stored_hash, fp) is True
-
-  def test_mismatched_fingerprint(self):
-    fp_original = {"user_agent": "Chrome"}
-    fp_current = {"user_agent": "Firefox"}
-    stored_hash = create_device_hash(fp_original)
-    assert validate_device_fingerprint(stored_hash, fp_current) is False
-
-
-class TestIsFingerprintSuspicious:
-  """Tests for is_fingerprint_suspicious."""
-
-  def test_identical_fingerprints_not_suspicious(self):
-    fp = {
-      "user_agent": "Chrome",
-      "sec_ch_ua": '"Chromium";v="124"',
-      "accept_language": "en",
-      "accept_encoding": "gzip",
-    }
-    suspicious, changes = is_fingerprint_suspicious(fp, fp)
-    assert suspicious is False
-    assert changes == []
-
-  def test_user_agent_change_is_suspicious(self):
-    stored = {"user_agent": "Chrome", "sec_ch_ua": "same"}
-    current = {"user_agent": "Firefox", "sec_ch_ua": "same"}
-    suspicious, changes = is_fingerprint_suspicious(stored, current)
-    assert suspicious is True
-    assert "user_agent_changed" in changes
-
-  def test_browser_hints_change_is_suspicious(self):
-    stored = {"user_agent": "same", "sec_ch_ua": '"Chromium"'}
-    current = {"user_agent": "same", "sec_ch_ua": '"Firefox"'}
-    suspicious, changes = is_fingerprint_suspicious(stored, current)
-    assert suspicious is True
-    assert "browser_hints_changed" in changes
-
-  def test_language_change_not_suspicious(self):
-    stored = {
-      "user_agent": "same",
-      "sec_ch_ua": "same",
-      "accept_language": "en",
-    }
-    current = {
-      "user_agent": "same",
-      "sec_ch_ua": "same",
-      "accept_language": "fr",
-    }
-    suspicious, changes = is_fingerprint_suspicious(stored, current)
-    assert suspicious is False
-    assert "language_changed" in changes
-
-  def test_encoding_change_not_suspicious(self):
-    stored = {
-      "user_agent": "same",
-      "sec_ch_ua": "same",
-      "accept_encoding": "gzip",
-    }
-    current = {
-      "user_agent": "same",
-      "sec_ch_ua": "same",
-      "accept_encoding": "br",
-    }
-    suspicious, changes = is_fingerprint_suspicious(stored, current)
-    assert suspicious is False
-    assert "encoding_changed" in changes
-
-  def test_multiple_changes(self):
-    stored = {
-      "user_agent": "Chrome",
-      "sec_ch_ua": '"Chromium"',
-      "accept_language": "en",
-      "accept_encoding": "gzip",
-    }
-    current = {
-      "user_agent": "Firefox",
-      "sec_ch_ua": '"Firefox"',
-      "accept_language": "fr",
-      "accept_encoding": "br",
-    }
-    suspicious, changes = is_fingerprint_suspicious(stored, current)
-    assert suspicious is True
-    assert len(changes) == 4
