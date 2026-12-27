@@ -49,7 +49,7 @@ Every Console run on a graph, question or change, is recorded with the graph: th
 
 ## Audits and the code
 
-RoboSystems is not SOC 2 attested today. A SOC 2 Type II examination is in progress.
+The hosted RoboSystems service has a SOC 2 Type II report. Sensiba LLP, an independent CPA firm, examined its controls against the Security criteria for the period August 15 to November 14, 2026, and issued the report in December 2026. The report covers the service we run, not a copy of the software you run yourself. It is available on request under a confidentiality agreement, and the [Trust Center](https://trust.robosystems.ai) carries the current status.
 
 The platform is open source (Apache 2.0 for the platform, MIT for the clients), so the controls on this page can be read in the code rather than taken on trust. The [Security and compliance](https://robosystems.ai/docs/technical/security-and-compliance) page in the technical docs lists them.
 
