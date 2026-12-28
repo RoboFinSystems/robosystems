@@ -965,6 +965,8 @@ def _materialize_and_presign_databook(
   read back and projected. So the document describes the file a reader can
   download beside it, digest and all.
   """
+  from xbrlkit.holon.pivot import PivotTooLargeError
+
   from robosystems.operations.serialization.rdf.databook import (
     DATABOOK_CACHE_EXTENSION,
     DATABOOK_CONTENT_TYPE,
@@ -988,10 +990,16 @@ def _materialize_and_presign_databook(
       raise BundleSigningError(
         f"Failed to read the holon for report '{report_id}' to write its DataBook."
       )
-    uploaded = s3.upload_string(
-      content=serialize_holon_to_databook(
+    try:
+      databook = serialize_holon_to_databook(
         holon, holon_filename=f"{report_id}-g{generation_count}.holon.jsonld"
-      ),
+      )
+    except PivotTooLargeError as exc:
+      raise ReportBundleNotAvailableError(
+        f"Report '{report_id}' has no DataBook: {exc}."
+      ) from exc
+    uploaded = s3.upload_string(
+      content=databook,
       bucket=bucket,
       key=key,
       content_type=DATABOOK_CONTENT_TYPE,
@@ -1043,6 +1051,8 @@ def _materialize_and_presign_workbook(
   Built as the DataBook is: from the holon in storage, never from the rows,
   so its contents sheet names the file a reader can download beside it.
   """
+  from xbrlkit.holon.pivot import PivotTooLargeError
+
   from robosystems.operations.serialization.rdf.workbook import (
     WORKBOOK_CACHE_EXTENSION,
     WORKBOOK_CONTENT_TYPE,
@@ -1066,10 +1076,16 @@ def _materialize_and_presign_workbook(
       raise BundleSigningError(
         f"Failed to read the holon for report '{report_id}' to write its workbook."
       )
-    uploaded = s3.upload_bytes(
-      content=serialize_holon_to_workbook(
+    try:
+      workbook = serialize_holon_to_workbook(
         holon, holon_filename=f"{report_id}-g{generation_count}.holon.jsonld"
-      ),
+      )
+    except PivotTooLargeError as exc:
+      raise ReportBundleNotAvailableError(
+        f"Report '{report_id}' has no workbook: {exc}."
+      ) from exc
+    uploaded = s3.upload_bytes(
+      content=workbook,
       bucket=bucket,
       key=key,
       content_type=WORKBOOK_CONTENT_TYPE,
