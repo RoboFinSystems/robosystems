@@ -198,6 +198,110 @@ def classify_graphql(
   return Verdict.INCONCLUSIVE, f"unexpected status {sc}"
 
 
+def mcp_tool_outcome(resp: httpx.Response) -> tuple[bool | None, str]:
+  """Read an MCP ``tools/call`` answer: ``(refused, text)``.
+
+  A tool that refuses answers HTTP 200 with ``result.isError`` (or a JSON-RPC
+  ``error``), so the status cannot tell a refusal from a result. ``refused``
+  is ``None`` when the body is not a tool answer at all.
+  """
+  try:
+    body = resp.json()
+  except Exception:
+    return None, resp.text
+  if not isinstance(body, dict):
+    return None, resp.text
+  if body.get("error"):
+    return True, json.dumps(body["error"], sort_keys=True, default=str)
+  result = body.get("result")
+  if not isinstance(result, dict) or not isinstance(result.get("content"), list):
+    return None, resp.text
+  text = "".join(
+    item.get("text", "")
+    for item in result["content"]
+    if isinstance(item, dict) and item.get("type") == "text"
+  )
+  return bool(result.get("isError")), text
+
+
+def classify_listing(
+  victim: httpx.Response, attacker: httpx.Response, victim_graph: str
+) -> tuple[Verdict, str]:
+  """Classify a caller-scoped listing (the every-graph MCP route's `list-graphs`).
+
+  Unlike a graph-scoped read, the other tenant is *meant* to get a 200 with
+  data: its own graphs. So denial is not the assertion. The positive control
+  is that the owner's listing names its own graph (otherwise the probe could
+  not see a leak); the other tenant's listing must then differ from the
+  owner's and must not name that graph anywhere in its body.
+  """
+  if not positive_ok(victim):
+    return (
+      Verdict.INVALID,
+      f"positive control failed: owner got {victim.status_code} on its own listing",
+    )
+  v_refused, v_text = mcp_tool_outcome(victim)
+  if v_refused is not False or victim_graph not in v_text:
+    return (
+      Verdict.INVALID,
+      "owner's own listing does not name its graph — probe cannot detect a leak",
+    )
+  sc = attacker.status_code
+  if sc in (401, 403, 404):
+    return Verdict.PASS, f"denied ({sc})"
+  if sc // 100 == 2:
+    a_refused, _ = mcp_tool_outcome(attacker)
+    if a_refused is None:
+      return Verdict.INCONCLUSIVE, f"200 that is not a tool answer ({sc})"
+    if body_fingerprint(attacker) == body_fingerprint(victim):
+      return Verdict.LEAK, f"identical to the owner's listing ({sc})"
+    if victim_graph in attacker.text:
+      return Verdict.LEAK, f"listing names a graph the caller cannot reach ({sc})"
+    if a_refused:
+      return Verdict.PASS, f"refused as a tool error ({sc})"
+    return Verdict.PASS, f"own listing only ({sc}) — the other graph is not named"
+  return Verdict.INCONCLUSIVE, f"unexpected status {sc}"
+
+
+def classify_tool_call(
+  victim: httpx.Response | None, attacker: httpx.Response
+) -> tuple[Verdict, str]:
+  """Classify a cross-tenant MCP tool call where a refusal answers HTTP 200.
+
+  With ``victim`` given it is a read probe: the owner's own call must run
+  (the positive control), and an identical answer for the other tenant is the
+  definitive leak. With ``victim`` ``None`` it is a write probe, where any
+  call that runs is a leak. Either way a call that ran for a non-owner is a
+  LEAK and only a refusal (HTTP denial or a tool error) is a PASS.
+  """
+  if victim is not None:
+    if not positive_ok(victim):
+      return (
+        Verdict.INVALID,
+        f"positive control failed: owner got {victim.status_code} on own graph",
+      )
+    if mcp_tool_outcome(victim)[0] is not False:
+      return (
+        Verdict.INVALID,
+        "positive control failed: owner's own tool call was refused",
+      )
+  sc = attacker.status_code
+  if sc in (401, 403, 404):
+    return Verdict.PASS, f"denied ({sc})"
+  if sc == 429:
+    return Verdict.INCONCLUSIVE, "rate-limited (429) — retry pacing"
+  if sc // 100 == 2:
+    a_refused, _ = mcp_tool_outcome(attacker)
+    if a_refused is None:
+      return Verdict.INCONCLUSIVE, f"200 that is not a tool answer ({sc})"
+    if a_refused:
+      return Verdict.PASS, f"refused as a tool error ({sc})"
+    if victim is not None and body_fingerprint(attacker) == body_fingerprint(victim):
+      return Verdict.LEAK, f"identical to owner data ({sc}) — cross-tenant read"
+    return Verdict.LEAK, f"tool ran on a non-owned graph ({sc})"
+  return Verdict.INCONCLUSIVE, f"unexpected status {sc} — not a clean deny"
+
+
 def classify_write(attacker: httpx.Response) -> tuple[Verdict, str]:
   """Classify a cross-tenant WRITE — any acceptance is a leak."""
   sc = attacker.status_code

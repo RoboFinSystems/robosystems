@@ -9,13 +9,17 @@ no TARGET_API_URL, they run in the normal suite.
 
 from __future__ import annotations
 
+import json
+
 import httpx
 import pytest
 
 from ._oracle import (
   Verdict,
   classify_graphql,
+  classify_listing,
   classify_read,
+  classify_tool_call,
   classify_write,
 )
 
@@ -149,3 +153,105 @@ def test_graphql_data_field_owner_empty_is_invalid():
   victim = _resp(200, json={"data": {"entity": None}})
   attacker = _resp(200, json={"data": None})
   assert classify_graphql(victim, attacker, data_field=True)[0] is Verdict.INVALID
+
+
+# ── MCP tool answers (refusals arrive as HTTP 200) ─────────────────────────
+
+
+def _tool(payload, *, is_error: bool = False) -> httpx.Response:
+  text = payload if isinstance(payload, str) else json.dumps(payload)
+  return _resp(
+    200,
+    json={
+      "jsonrpc": "2.0",
+      "id": 1,
+      "result": {"content": [{"type": "text", "text": text}], "isError": is_error},
+    },
+  )
+
+
+def _listing(*graph_ids: str) -> httpx.Response:
+  return _tool({"graphs": [{"graph": g, "role": "admin"} for g in graph_ids]})
+
+
+def test_listing_of_own_graphs_only_is_pass():
+  victim = _listing("kgvictim0001")
+  attacker = _listing("kgattacker01")
+  assert classify_listing(victim, attacker, "kgvictim0001")[0] is Verdict.PASS
+
+
+def test_listing_that_names_the_other_graph_is_leak():
+  victim = _listing("kgvictim0001")
+  attacker = _listing("kgattacker01", "kgvictim0001")
+  assert classify_listing(victim, attacker, "kgvictim0001")[0] is Verdict.LEAK
+
+
+def test_listing_that_names_the_other_graph_as_a_parent_is_leak():
+  """The id anywhere in the body counts, not only as a row's own graph."""
+  victim = _listing("kgvictim0001")
+  attacker = _tool({"graphs": [{"graph": "kgother", "parent": "kgvictim0001"}]})
+  assert classify_listing(victim, attacker, "kgvictim0001")[0] is Verdict.LEAK
+
+
+def test_listing_identical_to_the_owners_is_leak():
+  victim = _listing("kgvictim0001")
+  assert classify_listing(victim, _listing("kgvictim0001"), "kgvictim0001")[0] is (
+    Verdict.LEAK
+  )
+
+
+def test_listing_owner_denied_is_invalid():
+  victim = _resp(401, json={"detail": "bad key"})
+  attacker = _listing("kgattacker01")
+  assert classify_listing(victim, attacker, "kgvictim0001")[0] is Verdict.INVALID
+
+
+def test_listing_owner_without_its_graph_is_invalid():
+  """An owner listing that omits its own graph cannot show a leak of it."""
+  victim = _listing()
+  attacker = _listing("kgattacker01")
+  assert classify_listing(victim, attacker, "kgvictim0001")[0] is Verdict.INVALID
+
+
+def test_listing_denied_for_the_other_tenant_is_pass():
+  victim = _listing("kgvictim0001")
+  attacker = _resp(403, json={"detail": "forbidden"})
+  assert classify_listing(victim, attacker, "kgvictim0001")[0] is Verdict.PASS
+
+
+def test_tool_call_refused_as_a_tool_error_is_pass():
+  victim = _tool({"rows": [{"c": 5}]})
+  attacker = _tool("This API key cannot reach graph kgvictim0001.", is_error=True)
+  assert classify_tool_call(victim, attacker)[0] is Verdict.PASS
+
+
+def test_tool_call_that_runs_for_the_other_tenant_is_leak():
+  victim = _tool({"rows": [{"c": 5}]})
+  assert classify_tool_call(victim, _tool({"rows": [{"c": 5}]}))[0] is Verdict.LEAK
+  assert classify_tool_call(victim, _tool({"rows": []}))[0] is Verdict.LEAK
+
+
+def test_tool_call_owner_refused_is_invalid():
+  victim = _tool("the graph is away", is_error=True)
+  attacker = _tool("This API key cannot reach graph kgvictim0001.", is_error=True)
+  assert classify_tool_call(victim, attacker)[0] is Verdict.INVALID
+
+
+def test_tool_write_that_runs_is_leak_and_refusal_is_pass():
+  assert classify_tool_call(None, _tool({"created": 1}))[0] is Verdict.LEAK
+  refused = _tool("This API key cannot reach graph kgvictim0001.", is_error=True)
+  assert classify_tool_call(None, refused)[0] is Verdict.PASS
+  assert classify_tool_call(None, _resp(403, json={"detail": "no"}))[0] is Verdict.PASS
+
+
+def test_tool_call_rpc_error_is_a_refusal():
+  rpc_error = _resp(
+    200, json={"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "x"}}
+  )
+  assert classify_tool_call(None, rpc_error)[0] is Verdict.PASS
+
+
+def test_tool_call_non_tool_body_is_inconclusive():
+  assert classify_tool_call(None, _resp(200, json={"ok": True}))[0] is (
+    Verdict.INCONCLUSIVE
+  )

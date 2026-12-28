@@ -38,6 +38,10 @@ A JSON report lands at `.local/isolation-report.json` (override with
     `create-subgraph`, `update-graph-metadata`),
   - MCP (`read-graph-cypher` + `write-graph-cypher` as JSON-RPC `tools/call`
     over the `/mcp` transport),
+  - the every-graph MCP route (`/v1/mcp/graphs`, an account-wide key, the graph
+    named per call): `list-graphs` (a caller's listing names its own graphs and
+    never the other tenant's), then a read and a write that name the other
+    tenant's graph,
   - GraphQL (`/extensions/{graph_id}/graphql`): `{ hello }` (access probe) and
     `{ entity { name } }` (data-leak probe),
   - the **extensions command surfaces** for both products — roboledger
