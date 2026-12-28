@@ -211,7 +211,7 @@ jobs:
       # AWS Configuration
       aws_region: ${{ vars.AWS_REGION || 'us-east-1' }}
       # VPC Configuration
-      endpoint_mode: ${{ vars.VPC_ENDPOINT_MODE || 'none' }}
+      endpoint_mode: ${{ vars.VPC_ENDPOINT_MODE || 'minimal' }}
       max_availability_zones: ${{ vars.VPC_MAX_AVAILABILITY_ZONES || '2' }}
       vpc_second_octet: ${{ vars.VPC_SECOND_OCTET || '0' }}
       # VPC Flow Logs Configuration (VPC-level, not environment-specific)
@@ -289,7 +289,7 @@ jobs:
       vpc_cidr: ${{ needs.deploy-vpc.outputs.vpc_cidr }}
       subnet_ids: ${{ needs.deploy-vpc.outputs.private_subnet_ids }}
       # Database Version Configuration
-      postgres_version: ${{ vars.DATABASE_POSTGRES_VERSION_STAGING || '16.11' }}
+      postgres_version: ${{ vars.DATABASE_POSTGRES_VERSION_STAGING || '16' }}
       # Instance Configuration
       instance_size: ${{ vars.DATABASE_INSTANCE_SIZE_STAGING || 'db.t4g.small' }}
       allocated_storage: ${{ vars.DATABASE_ALLOCATED_STORAGE_STAGING || '20' }}

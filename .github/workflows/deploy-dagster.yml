@@ -53,7 +53,7 @@ on:
         description: "Memory in MiB for Dagster daemon"
         required: false
         type: string
-        default: "1024"
+        default: "2048"
       webserver_cpu:
         description: "CPU units for Dagster webserver"
         required: false
