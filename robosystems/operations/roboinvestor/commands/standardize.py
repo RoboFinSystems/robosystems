@@ -23,9 +23,9 @@ import math
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any
+from typing import Any, NamedTuple
 
-from sqlalchemy import delete, select
+from sqlalchemy import case, delete, func, select
 from sqlalchemy.orm import Session
 from xbrlkit.author import (
   ConceptRow,
@@ -76,6 +76,11 @@ COMPUTATION = "report-standardization"
 # against. A filing's sections arrive typed as disclosures, so its statements
 # are known by their titles, as the standardization operator knows them.
 _FACE_STATEMENTS = frozenset({"income", "balance", "cashflow"})
+# A name or a description is read to this length. What a framework or a report
+# costs to read is then the number of things in it, whatever is written in them.
+MAX_NAME_LENGTH = 500
+MAX_DESCRIPTION_LENGTH = 2_000
+MAX_UNIT_LENGTH = 64
 NO_FACE = (
   "No primary statement was identified in this report, so which face values the "
   "mapping leaves out and whether it counts a line twice were not checked. Name "
@@ -686,7 +691,7 @@ class _Projection:
   values: dict[str, float | None]
   status: dict[str, str]
   made_from: dict[str, list[tuple[str, float]]]
-  facts: dict[str, Fact]
+  facts: dict[str, ReportedFact]
   checks: list[dict[str, Any]]
   coverage: dict[str, int]
   left: list[dict[str, Any]]
@@ -699,6 +704,37 @@ class _Projection:
   remainder_of: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
 
 
+class ReportedFact(NamedTuple):
+  """One value a received report states, as far as a mapping reads it."""
+
+  id: str
+  value: Any
+  unit: str | None
+  period_start: date | None
+  period_end: date
+  decimals: Any
+
+
+class FrameworkElement(NamedTuple):
+  """One element of a framework, as far as a mapping reads it."""
+
+  id: str
+  qname: str | None
+  name: str
+  period_type: str | None
+  balance_type: str | None
+  description: str | None
+  is_abstract: bool
+
+
+class FrameworkStatement(NamedTuple):
+  """One statement of a framework: the section that lists its lines."""
+
+  id: str
+  block_type: str
+  name: str
+
+
 @dataclass
 class _Target:
   """A framework as the projection needs it: its lines (filled by a
@@ -706,12 +742,12 @@ class _Target:
   statements that list them."""
 
   taxonomy: Taxonomy
-  elements: dict[str, Element] = field(default_factory=dict)  # qname -> row
+  elements: dict[str, FrameworkElement] = field(default_factory=dict)  # by qname
   # total qname -> [(term qname, weight)], in arc order
   totals: dict[str, list[tuple[str, float]]] = field(default_factory=dict)
   lines: set[str] = field(default_factory=set)
   # statement structure -> its elements in presentation order
-  statements: list[tuple[Structure, list[str]]] = field(default_factory=list)
+  statements: list[tuple[FrameworkStatement, list[str]]] = field(default_factory=list)
   order: list[str] = field(default_factory=list)  # totals, terms before totals
   # statement structure id -> its own totals, for what stays inside a statement
   calc: dict[str, dict[str, list[tuple[str, float]]]] = field(default_factory=dict)
@@ -719,47 +755,60 @@ class _Target:
 
 def _target(session: Session, taxonomy: Taxonomy) -> _Target:
   out = _Target(taxonomy=taxonomy)
-  by_id: dict[str, Element] = {}
+  # Read as plain columns, a row at a time, each text cut to a length.
+  by_id: dict[str, FrameworkElement] = {}
   defined_in: dict[str, str] = {}
-  for element in session.execute(
-    select(Element).where(Element.taxonomy_id == taxonomy.id)
-  ).scalars():
-    by_id[str(element.id)] = element
+  for row in session.execute(
+    select(
+      Element.id,
+      Element.qname,
+      func.left(Element.name, MAX_NAME_LENGTH),
+      Element.period_type,
+      Element.balance_type,
+      func.left(Element.description, MAX_DESCRIPTION_LENGTH),
+      Element.is_abstract,
+    ).where(Element.taxonomy_id == taxonomy.id)
+  ):
+    element = FrameworkElement(str(row[0]), *row[1:])
+    by_id[element.id] = element
     if element.qname:
       out.elements[element.qname] = element
-  structures = session.execute(
-    select(Structure).where(
-      Structure.taxonomy_id == taxonomy.id,
-      Structure.block_type.in_(STATEMENT_BLOCK_TYPES),
+  structures = [
+    FrameworkStatement(str(row[0]), *row[1:])
+    for row in session.execute(
+      select(Structure.id, Structure.block_type, Structure.name).where(
+        Structure.taxonomy_id == taxonomy.id,
+        Structure.block_type.in_(STATEMENT_BLOCK_TYPES),
+      )
     )
-  ).scalars()
+  ]
   for structure in sorted(
     structures, key=lambda s: STATEMENT_BLOCK_TYPES.index(s.block_type)
   ):
-    arcs = (
-      session.execute(
-        select(Association)
-        .where(Association.structure_id == structure.id)
-        # A framework need not number a total's terms. Ids sort as written, so
-        # terms that tie keep the order the framework gives them.
-        .order_by(Association.order_value, Association.id)
-      )
-      .scalars()
-      .all()
-    )
     listed: list[str] = []
-    for arc in arcs:
-      up, down = by_id.get(str(arc.from_element_id)), by_id.get(str(arc.to_element_id))
+    for from_id, to_id, kind, weight in session.execute(
+      select(
+        Association.from_element_id,
+        Association.to_element_id,
+        Association.association_type,
+        Association.weight,
+      )
+      .where(Association.structure_id == structure.id)
+      # A framework need not number a total's terms. Ids sort as written, so
+      # terms that tie keep the order the framework gives them.
+      .order_by(Association.order_value, Association.id)
+    ):
+      up, down = by_id.get(str(from_id)), by_id.get(str(to_id))
       if up is None or down is None or not up.qname or not down.qname:
         continue
-      if arc.association_type == "calculation":
-        term = (down.qname, _weight(arc))
+      if kind == "calculation":
+        term = (down.qname, _weight(weight))
         # A total listed on two statements is computed once, from the terms
         # of the first that gives them.
         if defined_in.setdefault(up.qname, str(structure.id)) == str(structure.id):
           out.totals.setdefault(up.qname, []).append(term)
         out.calc.setdefault(str(structure.id), {}).setdefault(up.qname, []).append(term)
-      elif arc.association_type == "presentation" and not down.is_abstract:
+      elif kind == "presentation" and not down.is_abstract:
         listed.append(down.qname)
     out.statements.append((structure, listed))
   for _, listed in out.statements:
@@ -785,8 +834,8 @@ def _target(session: Session, taxonomy: Taxonomy) -> _Target:
 # ── the projection ───────────────────────────────────────────────────────
 
 
-def _weight(arc: Association) -> float:
-  return 1.0 if arc.weight is None else float(arc.weight)
+def _weight(weight: Any) -> float:
+  return 1.0 if weight is None else float(weight)
 
 
 def _rounding(facts: Any) -> float:
@@ -822,7 +871,7 @@ def _identities(taxonomy: Taxonomy) -> list[tuple[str, list[tuple[str, float]]]]
   return out
 
 
-def _num(fact: Fact) -> float:
+def _num(fact: ReportedFact) -> float:
   return float(fact.value) if fact.value is not None else 0.0
 
 
@@ -834,6 +883,48 @@ def _weighted(parts: list[tuple[str, float]], values: dict[str, float | None]) -
 def _names(session: Session, stmt: Any) -> dict[str, str]:
   """An ``(element id, qname)`` query as a mapping, without the unnamed."""
   return {str(i): str(q) for i, q in session.execute(stmt).all() if q}
+
+
+def _stated(
+  session: Session, set_ids: list[str]
+) -> list[tuple[ReportedFact, str | None, str | None]]:
+  """A report's values, each beside its concept's qname and name.
+
+  A concept is read once, however many values state it, and each value as
+  plain columns: what a report costs to read is then its number of values.
+  The values come in the order of their ids, so where a report states a
+  line twice for one period the one read first is the same on every read. A
+  unit or a precision longer than any real one is read as not given: cut
+  short, two units could read as one.
+  """
+  if not set_ids:
+    return []
+  stated = (Fact.fact_set_id.in_(set_ids), Fact.value.is_not(None))
+  named = {
+    element_id: (qname, name)
+    for element_id, qname, name in session.execute(
+      select(Element.id, Element.qname, func.left(Element.name, MAX_NAME_LENGTH)).where(
+        Element.id.in_(select(Fact.element_id).where(*stated))
+      )
+    )
+  }
+  return [
+    (ReportedFact(str(fact_id), *columns), *named[element_id])
+    for fact_id, element_id, *columns in session.execute(
+      select(
+        Fact.id,
+        Fact.element_id,
+        Fact.value,
+        case((func.length(Fact.unit) <= MAX_UNIT_LENGTH, Fact.unit)),
+        Fact.period_start,
+        Fact.period_end,
+        case((func.length(Fact.decimals) <= MAX_UNIT_LENGTH, Fact.decimals)),
+      )
+      .where(*stated)
+      .order_by(Fact.id)
+    )
+    if element_id in named
+  ]
 
 
 def _reach(start: str, edges: dict[str, set[str]]) -> set[str]:
@@ -852,13 +943,16 @@ def standardize_report(
   body: StandardizeReportRequest,
   created_by: str,
   graph_id: str,
+  *,
+  target: _Target | None = None,
 ) -> StandardizeReportResponse:
   """Project a received report through its entity's mapping and store the
   result as a report in the framework's names.
 
   Nothing is stored when a check fails, unless ``store_with_failures`` is
   set; ``dry_run`` never stores. Raises ``StandardizeError`` for a report or
-  mapping that is not there.
+  mapping that is not there. A caller that has read the mapping's framework
+  already passes it as ``target``, so it is read once.
   """
   report = session.get(Report, body.report_id)
   if report is None or not report.entity_id:
@@ -874,28 +968,17 @@ def standardize_report(
   entity = session.get(Entity, report.entity_id)
   if taxonomy is None or entity is None:
     raise StandardizeError("The mapping's framework or the report's entity is gone.")
-  target = _target(session, taxonomy)
+  if target is None or target.taxonomy.id != taxonomy.id:
+    target = _target(session, taxonomy)
   meta = mapping.metadata_ or {}
 
   # Layer 1: the report's own facts for the year, and its own tree.
-  sets = (
-    session.execute(
-      select(FactSet).where(
-        FactSet.report_id == report.id, FactSet.structure_id.is_not(None)
-      )
+  sets = session.execute(
+    select(FactSet.id, FactSet.structure_id).where(
+      FactSet.report_id == report.id, FactSet.structure_id.is_not(None)
     )
-    .scalars()
-    .all()
-  )
-  rows = (
-    session.execute(
-      select(Fact, Element.qname, Element.name)
-      .join(Element, Element.id == Fact.element_id)
-      .where(Fact.fact_set_id.in_([s.id for s in sets]), Fact.value.is_not(None))
-    ).all()
-    if sets
-    else []
-  )
+  ).all()
+  rows = _stated(session, [s.id for s in sets])
 
   ever_stated = {qname for _, qname, _ in rows if qname}
   rules = meta.get("rules")
@@ -911,49 +994,41 @@ def standardize_report(
   face_ids = {
     str(s.id)
     for s in session.execute(
-      select(Structure).where(Structure.id.in_(structure_ids))
-    ).scalars()
+      select(
+        Structure.id, Structure.block_type, Structure.name, Structure.description
+      ).where(Structure.id.in_(structure_ids))
+    ).all()
     if s.block_type in STATEMENT_BLOCK_TYPES
     or any(s.name.endswith(name) for name in body.face_sections)
     or statement_of(s.description) in _FACE_STATEMENTS
   }
+  on_face = Association.structure_id.in_(face_ids)
   qname_of = _names(
     session,
-    select(Element.id, Element.qname)
-    .join(Association, Association.from_element_id == Element.id)
-    .where(Association.structure_id.in_(face_ids)),
-  ) | _names(
-    session,
-    select(Element.id, Element.qname)
-    .join(Association, Association.to_element_id == Element.id)
-    .where(Association.structure_id.in_(face_ids)),
+    select(Element.id, Element.qname).where(
+      Element.id.in_(select(Association.from_element_id).where(on_face))
+      | Element.id.in_(select(Association.to_element_id).where(on_face))
+    ),
   )
-  for arc in session.execute(
-    select(Association).where(
+  for from_id, to_id in session.execute(
+    select(Association.from_element_id, Association.to_element_id).where(
       Association.structure_id.in_(face_ids),
       Association.association_type == "calculation",
     )
-  ).scalars():
-    up, down = (
-      qname_of.get(str(arc.from_element_id)),
-      qname_of.get(str(arc.to_element_id)),
-    )
+  ).all():
+    up, down = qname_of.get(str(from_id)), qname_of.get(str(to_id))
     if up and down:
       children.setdefault(up, set()).add(down)
       parents.setdefault(down, set()).add(up)
   # Layer 2: the lines the mapping fills.
-  arcs = (
-    session.execute(
-      select(Association)
-      .where(
-        Association.structure_id == mapping.id,
-        Association.association_type == "mapping",
-      )
-      .order_by(Association.order_value)
+  arcs = session.execute(
+    select(Association.from_element_id, Association.to_element_id, Association.weight)
+    .where(
+      Association.structure_id == mapping.id,
+      Association.association_type == "mapping",
     )
-    .scalars()
-    .all()
-  )
+    .order_by(Association.order_value)
+  ).all()
   source_qname = _names(
     session,
     select(Element.id, Element.qname).where(
@@ -969,7 +1044,7 @@ def standardize_report(
     source = source_qname.get(str(arc.from_element_id))
     if line is None or source is None:
       continue
-    terms_of.setdefault(line, []).append((source, _weight(arc)))
+    terms_of.setdefault(line, []).append((source, _weight(arc.weight)))
     if source in used and used[source] != line:
       arc_problems.append(f"'{source}' feeds both {used[source]} and {line}")
     used[source] = line
@@ -977,14 +1052,14 @@ def standardize_report(
   # A total the report itself does not foot is a weaker thing to map or to
   # tie to: say so, without stopping.
   broken = {
-    str((r.detail or {}).get("parent"))
-    for r in session.execute(
-      select(VerificationResult).where(
+    str(detail.get("parent"))
+    for detail in session.execute(
+      select(VerificationResult.detail).where(
         VerificationResult.structure_id.in_(structure_ids),
         VerificationResult.status == "fail",
       )
     ).scalars()
-    if isinstance(r.detail, dict)
+    if isinstance(detail, dict)
   }
 
   def project(end: date, start: date | None, unit: str | None) -> _Projection:
@@ -1011,8 +1086,8 @@ def standardize_report(
       raise StandardizeError(
         f"The report states no monetary value for the period to {end.isoformat()}."
       )
-    facts: dict[str, Fact] = {}
-    names: dict[str, str] = {}
+    facts: dict[str, ReportedFact] = {}
+    names: dict[str, str | None] = {}
     other_unit: dict[str, str] = {}
     for fact, qname, name in rows:
       if fact.period_end != end or not qname:
