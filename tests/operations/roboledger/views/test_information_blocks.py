@@ -39,7 +39,9 @@ from xbrlkit.serialize import to_holon
 
 from robosystems.models.api.extensions.reports import (
   INFORMATION_BLOCK_MAX_MEMBERS,
+  INFORMATION_BLOCK_MAX_OFFSET,
   INFORMATION_BLOCK_MAX_ROWS,
+  InformationBlockRequest,
 )
 from robosystems.operations.roboledger.views import information_blocks as module
 from robosystems.operations.roboledger.views.information_blocks import (
@@ -748,6 +750,22 @@ class TestPublishedFiling:
     assert [a["concept"] for a in rest["ancestors"]] == ["us-gaap:AssetsAbstract"]
     assert "calculation" in first and "calculation" not in rest
 
+  async def test_an_offset_no_block_reaches_is_refused_before_the_report_is_read(
+    self, published, no_cache
+  ) -> None:
+    # The walk to a page goes through every row before it, so how far a page
+    # may sit is a number, whatever the section's shape.
+    at_the_ceiling = await query_information_block(
+      "sec", REPORT_ID, "BalanceSheet", max_rows=2, offset=2
+    )
+    assert at_the_ceiling["offset"] == 2
+    with patch.object(module, "load_report_model", AsyncMock()) as load:
+      with pytest.raises(BlockNotFoundError, match="pages to at most 100000 rows"):
+        await query_information_block(
+          "sec", REPORT_ID, "BalanceSheet", offset=INFORMATION_BLOCK_MAX_OFFSET + 1
+        )
+    load.assert_not_awaited()
+
   async def test_a_response_reads_only_the_fragments_it_returns(
     self, published, no_cache
   ) -> None:
@@ -1181,6 +1199,9 @@ def test_the_request_models_restate_xbrlkits_caps() -> None:
     == xbrlkit_serve.MAX_BLOCK_MEMBERS_CAP
     == module.MAX_BLOCK_MEMBERS
   )
+  assert INFORMATION_BLOCK_MAX_OFFSET == module.MAX_BLOCK_OFFSET
+  fields = InformationBlockRequest.model_json_schema()["properties"]
+  assert fields["offset"]["anyOf"][0]["maximum"] == INFORMATION_BLOCK_MAX_OFFSET
 
 
 @pytest.mark.unit
