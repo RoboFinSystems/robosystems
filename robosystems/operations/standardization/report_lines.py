@@ -593,6 +593,9 @@ def _statement_lines(
   title = (network.definition or "").split(" - ", 2)[-1]
   lines: list[ReportLine] = []
   seen: set[str] = set()
+  # A line is read where it is first presented, and what it presents is read
+  # from there once, however many headings list it.
+  entered: set[str] = set()
 
   def facts_of(qname: str, value: float, members: tuple[str, ...]) -> tuple[str, ...]:
     """The facts a line's figure is read from: its members' where it is made
@@ -601,12 +604,11 @@ def _statement_lines(
     keys: tuple[float | str, ...] = members or (value,)
     return tuple(stating[key] for key in keys if key in stating)
 
-  def walk(
-    qname: str, heading: str | None, role: str | None, path: frozenset[str]
-  ) -> None:
+  def walk(qname: str, heading: str | None, role: str | None) -> None:
     concept = model.concepts.get(qname)
-    if concept is None or qname in path:
+    if concept is None or qname in entered:
       return
+    entered.add(qname)
     label = _label(concept, role)
     if concept.is_abstract:
       heading = label if _is_heading(label) else heading
@@ -631,10 +633,10 @@ def _statement_lines(
         )
       )
     for arc in children.get(qname, []):
-      walk(arc.to_qname, heading, arc.preferred_label, path | {qname})
+      walk(arc.to_qname, heading, arc.preferred_label)
 
   for root in [q for q in children if q not in listed]:
-    walk(root, None, None, frozenset())
+    walk(root, None, None)
   for name, (value, members, parent, weight, element) in added.items():
     at = next((i for i, line in enumerate(lines) if line.name == parent), None)
     if at is None:
