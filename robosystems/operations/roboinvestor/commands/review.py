@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from robosystems.models.api.extensions.investor import (
@@ -37,6 +37,7 @@ from robosystems.models.extensions import (
 )
 from robosystems.operations.roboinvestor.commands.standardize import (
   MAPPING_KIND,
+  MAX_NAME_LENGTH,
   StandardizeError,
   _target,
   _weight,
@@ -79,38 +80,42 @@ def preview_report_mapping(
     raise StandardizeError("The mapping's framework is gone.")
   target = _target(session, taxonomy)
   meta = mapping.metadata_ or {}
-  arcs = (
-    session.execute(
-      select(Association)
-      .where(
-        Association.structure_id == mapping.id,
-        Association.association_type == "mapping",
-      )
-      .order_by(Association.order_value)
+  # Read as plain columns, a name cut to a length, as the framework is.
+  arcs = session.execute(
+    select(
+      Association.from_element_id,
+      Association.to_element_id,
+      Association.weight,
+      Association.suggested_by,
     )
-    .scalars()
-    .all()
-  )
+    .where(
+      Association.structure_id == mapping.id,
+      Association.association_type == "mapping",
+    )
+    .order_by(Association.order_value)
+  ).all()
   source = {
-    str(e.id): e
-    for e in session.execute(
-      select(Element).where(Element.id.in_([a.from_element_id for a in arcs]))
-    ).scalars()
+    str(element_id): (qname, name)
+    for element_id, qname, name in session.execute(
+      select(Element.id, Element.qname, func.left(Element.name, MAX_NAME_LENGTH)).where(
+        Element.id.in_([a.from_element_id for a in arcs])
+      )
+    ).all()
   }
   line_of = {str(e.id): q for q, e in target.elements.items()}
   terms: dict[str, list[dict[str, Any]]] = {}
   for arc in arcs:
-    line, element = (
+    line, reported = (
       line_of.get(str(arc.to_element_id)),
       source.get(str(arc.from_element_id)),
     )
-    if line is None or element is None:
+    if line is None or reported is None:
       continue
     terms.setdefault(line, []).append(
       {
-        "element": element.qname,
-        "name": element.name,
-        "weight": _weight(arc),
+        "element": reported[0],
+        "name": reported[1],
+        "weight": _weight(arc.weight),
         "values": {},
       }
     )
@@ -141,6 +146,7 @@ def preview_report_mapping(
       ),
       created_by,
       graph_id,
+      target=target,
     )
     problems = run.problems
     shots = [
@@ -156,21 +162,31 @@ def preview_report_mapping(
       checks[key] = period_checks
       left[key] = period_left
     # Each reported term's own value in each of those periods.
+    # A term's qname is read once, and its values in the order the
+    # standardization reads them, so the sheet shows the value it used.
     wanted = {t["element"] for group in terms.values() for t in group}
+    qname_of = {
+      element_id: qname
+      for element_id, qname in session.execute(
+        select(Element.id, Element.qname).where(Element.qname.in_(wanted))
+      )
+      if qname
+    }
     rows = session.execute(
-      select(Element.qname, Fact.period_end, Fact.period_start, Fact.value)
-      .join(Element, Element.id == Fact.element_id)
+      select(Fact.element_id, Fact.period_end, Fact.period_start, Fact.value)
       .join(FactSet, FactSet.id == Fact.fact_set_id)
       .where(
         FactSet.report_id == report.id,
         FactSet.structure_id.is_not(None),
         Fact.unit == run.unit,
         Fact.value.is_not(None),
-        Element.qname.in_(wanted),
+        Fact.element_id.in_(qname_of),
       )
-    ).all()
+      .order_by(Fact.id)
+    )
     seen: dict[tuple[str, str], float] = {}
-    for qname, end, start, value in rows:
+    for element_id, end, start, value in rows:
+      qname = qname_of[element_id]
       key = end.isoformat()
       # The value for the window the standardization read, where the report
       # also states another.

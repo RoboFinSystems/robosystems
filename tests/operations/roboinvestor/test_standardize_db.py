@@ -4,12 +4,14 @@ and the framework's metrics over it."""
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import date
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, event, inspect, select, text, update
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 from xbrlkit.author import (
   ConceptRow,
@@ -37,9 +39,18 @@ from robosystems.models.api.taxonomy_block import (
   CreateTaxonomyBlockRequest,
   DeleteTaxonomyBlockRequest,
 )
-from robosystems.models.extensions import Element, Fact, FactSet, Report, Structure
+from robosystems.models.extensions import (
+  Association,
+  Element,
+  Fact,
+  FactSet,
+  Report,
+  Structure,
+  Taxonomy,
+)
 from robosystems.models.extensions.entity import Entity
 from robosystems.operations.information_block.metrics import cmd_compute_metrics
+from robosystems.operations.roboinvestor.commands import standardize
 from robosystems.operations.roboinvestor.commands.adjust import adjust_report
 from robosystems.operations.roboinvestor.commands.dispositions import (
   DispositionError,
@@ -2110,3 +2121,267 @@ def test_a_framework_a_report_was_standardized_into_is_not_deleted(tenant):
     with pytest.raises(ValueError, match="clear"):
       _delete_framework(tenant, taxonomy_id, cascade_facts=cascade_facts)
   assert tenant.get(Report, result.report_id) is not None
+
+
+# ── what a read holds ────────────────────────────────────────────────────
+
+
+@contextmanager
+def _row_objects(*kinds):
+  """The row objects of these kinds that the session builds meanwhile."""
+  built: list[str] = []
+
+  def record(target, _context) -> None:
+    built.append(type(target).__name__)
+
+  for kind in kinds:
+    event.listen(kind, "load", record)
+  try:
+    yield built
+  finally:
+    for kind in kinds:
+      event.remove(kind, "load", record)
+
+
+@contextmanager
+def _statements():
+  """The SQL sent meanwhile."""
+  sent: list[str] = []
+
+  def record(_conn, _cursor, statement, *_rest) -> None:
+    sent.append(statement)
+
+  event.listen(Engine, "before_cursor_execute", record)
+  try:
+    yield sent
+  finally:
+    event.remove(Engine, "before_cursor_execute", record)
+
+
+def _stated_sets(session, report_id: str) -> list[str]:
+  return list(
+    session.execute(
+      select(FactSet.id).where(
+        FactSet.report_id == report_id, FactSet.structure_id.is_not(None)
+      )
+    ).scalars()
+  )
+
+
+def test_a_read_builds_no_row_object_for_what_grows_with_a_report_or_a_framework(
+  tenant,
+):
+  received = _received(tenant, prior=True)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  tenant.flush()
+  tenant.expunge_all()
+  with _row_objects(Fact, Element, Association, Structure) as built:
+    with _statements() as sent:
+      result = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+      sheet = preview_report_mapping(
+        tenant,
+        PreviewReportMappingRequest(mapping_id=mapping.mapping_id, report_id=received),
+        "usr_1",
+        GRAPH,
+      )
+  assert result.lines and sheet.rules
+  # The mapping is the one row each of the two reads takes whole; not a
+  # section, a statement, a value, an element or a relationship.
+  assert built == ["Structure", "Structure"]
+  # An element's text is read for the element, never joined onto the rows of
+  # its values or its relationships, where it would be read once for each.
+  texts = ("elements.qname", "elements.name", "elements.description")
+  joined = [
+    sql
+    for sql in sent
+    if " JOIN " in sql and any(t in sql.split("FROM")[0] for t in texts)
+  ]
+  assert joined == []
+
+
+def test_a_name_is_read_once_for_its_concept_and_to_a_length(tenant):
+  received = _received(tenant, prior=True)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  # Text as long as its owner cared to make it, on a line stated twice.
+  tenant.execute(
+    update(Element).where(Element.qname == "co:Sales").values(name="s" * 50_000)
+  )
+  tenant.execute(
+    update(Element)
+    .where(Element.qname == "fw:Revenue")
+    .values(name="r" * 50_000, description="d" * 50_000)
+  )
+  tenant.flush()
+  cut = standardize.MAX_NAME_LENGTH
+  sales = [
+    name
+    for _, qname, name in standardize._stated(tenant, _stated_sets(tenant, received))
+    if qname == "co:Sales"
+  ]
+  assert len(sales) > 1
+  assert all(name is sales[0] for name in sales)
+  assert sales[0] == "s" * cut
+  result = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+  assert next(x for x in result.lines if x["element"] == "fw:Revenue")["name"] == (
+    "r" * cut
+  )
+  sheet = _plain(
+    preview_report_mapping(
+      tenant,
+      PreviewReportMappingRequest(mapping_id=mapping.mapping_id, report_id=received),
+      "usr_1",
+      GRAPH,
+    )
+  )
+  assert next(r for r in sheet.rules if r["target"] == "fw:Revenue")["name"] == (
+    "r" * cut
+  )
+  terms = [t for rule in sheet.rules for t in rule["terms"]]
+  assert next(t for t in terms if t["element"] == "co:Sales")["name"] == "s" * cut
+  revenue = standardize._target(tenant, tenant.get(Taxonomy, taxonomy_id)).elements[
+    "fw:Revenue"
+  ]
+  assert revenue.description == "d" * standardize.MAX_DESCRIPTION_LENGTH
+  # The framework's own text is as it was written.
+  assert (
+    tenant.execute(
+      select(Element.name).where(Element.qname == "fw:Revenue")
+    ).scalar_one()
+    == "r" * 50_000
+  )
+
+
+def test_a_unit_or_a_precision_past_a_length_is_read_as_not_given(tenant):
+  received = _received(tenant)
+  sets = _stated_sets(tenant, received)
+  sales = tenant.execute(
+    select(Fact.id)
+    .join(Element, Element.id == Fact.element_id)
+    .where(Fact.fact_set_id.in_(sets), Element.qname == "co:Sales")
+  ).scalar_one()
+  tenant.execute(
+    update(Fact).where(Fact.id == sales).values(unit="U" * 5_000, decimals="9" * 5_000)
+  )
+  tenant.flush()
+  cut = standardize.MAX_UNIT_LENGTH
+
+  def read():
+    rows = standardize._stated(tenant, sets)
+    # In the order the values were loaded, the same on every read.
+    assert [fact.id for fact, _, _ in rows] == sorted(fact.id for fact, _, _ in rows)
+    return next(fact for fact, qname, _ in rows if qname == "co:Sales")
+
+  # Longer than any real unit or precision: read as not given, never cut to
+  # something that could pass for another.
+  fact = read()
+  assert (fact.id, fact.unit, fact.decimals) == (sales, None, None)
+  assert float(fact.value) == 1000
+  tenant.execute(
+    update(Fact).where(Fact.id == sales).values(unit="U" * cut, decimals="9" * cut)
+  )
+  tenant.flush()
+  fact = read()
+  assert (fact.unit, fact.decimals) == ("U" * cut, "9" * cut)
+  # A value that is text has no amount, and is not one a mapping reads.
+  tenant.execute(
+    update(Fact)
+    .where(Fact.id == sales)
+    .values(
+      value=None,
+      string_value="a note",
+      fact_type="Nonnumeric",
+      unit=None,
+      decimals=None,
+    )
+  )
+  tenant.flush()
+  assert sales not in {fact.id for fact, _, _ in standardize._stated(tenant, sets)}
+
+
+def test_a_preview_with_a_report_reads_the_framework_once(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  with patch.object(standardize, "_target", wraps=standardize._target) as read:
+    with patch("robosystems.operations.roboinvestor.commands.review._target", read):
+      sheet = preview_report_mapping(
+        tenant,
+        PreviewReportMappingRequest(mapping_id=mapping.mapping_id, report_id=received),
+        "usr_1",
+        GRAPH,
+      )
+  assert sheet.periods
+  assert read.call_count == 1
+
+
+def test_a_framework_read_for_another_mapping_is_not_used(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  expected = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+  another = standardize._Target(taxonomy=SimpleNamespace(id="tax_another"))
+  result = standardize_report(
+    tenant,
+    StandardizeReportRequest(
+      report_id=received, mapping_id=mapping.mapping_id, stated_in=1, dry_run=True
+    ),
+    "usr_1",
+    GRAPH,
+    target=another,
+  )
+  assert result.model_dump()["lines"] == expected.lines
+  assert expected.lines
+
+
+def test_a_total_that_does_not_foot_and_the_unit_asked_for_reach_the_read(tenant):
+  # Operating profit is printed 10 under its terms, so the report's own total
+  # does not foot; the mapping ties to it.
+  received = _received(tenant, operating_profit=190)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  result = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+  assert (
+    "co:OperatingProfit does not foot in the report as received; it is what a "
+    "total here ties to"
+  ) in result.warnings
+  # The report is in euros: asked for in dollars, it states nothing.
+  with pytest.raises(StandardizeError, match="states no value in USD"):
+    _standardize(tenant, received, mapping.mapping_id, dry_run=True, unit="USD")
+
+
+def test_a_line_stated_twice_is_read_from_the_value_loaded_first(tenant):
+  received = _received(tenant)
+  taxonomy_id, _ = _framework(tenant)
+  mapping = _map(tenant, taxonomy_id)
+  sales = tenant.execute(
+    select(Fact)
+    .join(Element, Element.id == Fact.element_id)
+    .where(
+      Fact.fact_set_id.in_(_stated_sets(tenant, received)),
+      Element.qname == "co:Sales",
+    )
+  ).scalar_one()
+  # The same line for the same period at another amount, written last and
+  # with the id that sorts first: the read's order is the id's, not the
+  # table's, so it is the same value on every read and in the sheet.
+  columns = {a.key: getattr(sales, a.key) for a in inspect(Fact).mapper.column_attrs}
+  tenant.add(Fact(**{**columns, "id": "fact_" + "0" * 26, "value": 1234.0}))
+  tenant.flush()
+  result = _standardize(tenant, received, mapping.mapping_id, dry_run=True)
+  assert next(x for x in result.lines if x["element"] == "fw:Revenue")["value"] == 1234
+  sheet = _plain(
+    preview_report_mapping(
+      tenant,
+      PreviewReportMappingRequest(mapping_id=mapping.mapping_id, report_id=received),
+      "usr_1",
+      GRAPH,
+    )
+  )
+  revenue = next(r for r in sheet.rules if r["target"] == "fw:Revenue")
+  at = END.isoformat()
+  assert revenue["values"][at] == 1234
+  assert next(t for t in revenue["terms"] if t["element"] == "co:Sales")["values"] == {
+    at: 1234
+  }
