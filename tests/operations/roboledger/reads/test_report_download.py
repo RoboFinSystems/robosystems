@@ -8,11 +8,23 @@ not-found / not-available / signing-failure error paths.
 
 from __future__ import annotations
 
+import itertools
+from datetime import date
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 from xbrlkit import __version__ as XBRLKIT_VERSION
+from xbrlkit.author import (
+  ConceptRow,
+  EntityRow,
+  FactRow,
+  LineRow,
+  ReportRows,
+  SectionRow,
+  build_report,
+)
+from xbrlkit.serialize import to_holon
 
 from robosystems.operations.roboledger.reads.reports import (
   BundleSigningError,
@@ -868,3 +880,78 @@ class TestWorkbook:
         get_report_download_url(session, "kg1", "rpt_1", flavor="workbook")
 
     build.assert_not_called()
+
+
+def _layered_holon(width: int, levels: int) -> str:
+  """A holon with one section whose every line sits under every line above it."""
+  names = [[f"co:L{i}N{j}" for j in range(width)] for i in range(levels)]
+  lines = [LineRow(concept=q) for q in names[0]]
+  for up, down in itertools.pairwise(names):
+    for parent in up:
+      lines += [LineRow(concept=q, parent=parent) for q in down]
+  return to_holon(
+    build_report(
+      ReportRows(
+        report_id="layered",
+        entity=EntityRow(identifier="layered", name="Layered Example"),
+        reporting_style="authored-package",
+        period_end=date(2026, 12, 31),
+        form="Annual report",
+        namespaces={"co": "https://example.com/layered"},
+        concepts=[
+          ConceptRow(qname=q, label=q[3:], period_type="duration")
+          for row in names
+          for q in row
+        ]
+        + [ConceptRow(qname="co:Head", label="Note", abstract=True)],
+        sections=[
+          SectionRow(name="Note", block_type="disclosure", head="co:Head", lines=lines)
+        ],
+        facts=[
+          FactRow(
+            concept=names[0][0],
+            value=1,
+            start=date(2026, 1, 1),
+            end=date(2026, 12, 31),
+            unit="EUR",
+            decimals=0,
+            source="report.pdf#page=1",
+          )
+        ],
+      )
+    )
+  )
+
+
+class TestAReportTooLargeToLayOut:
+  """The writer refuses such a report; the read says so, and writes nothing."""
+
+  @pytest.mark.unit
+  @pytest.mark.parametrize("flavor", ["databook", "workbook"])
+  def test_the_refusal_is_answered_as_not_available(self, flavor):
+    session = _session(_report())
+    with patch(f"{_REPORTS}.S3Client") as s3_cls:
+      s3 = s3_cls.return_value
+      s3.object_exists.side_effect = lambda bucket, key: key.endswith("g3.holon.jsonld")
+      s3.read_string.return_value = _layered_holon(4, 15)
+      with pytest.raises(ReportBundleNotAvailableError, match="rows"):
+        get_report_download_url(session, "kg1", "rpt_1", flavor=flavor)
+
+    s3.upload_string.assert_not_called()
+    s3.upload_bytes.assert_not_called()
+    s3.generate_presigned_url.assert_not_called()
+
+  @pytest.mark.unit
+  @pytest.mark.parametrize("flavor", ["databook", "workbook"])
+  def test_a_report_under_the_ceiling_is_still_written(self, flavor):
+    session = _session(_report())
+    with patch(f"{_REPORTS}.S3Client") as s3_cls:
+      s3 = s3_cls.return_value
+      s3.object_exists.side_effect = lambda bucket, key: key.endswith("g3.holon.jsonld")
+      s3.read_string.return_value = _layered_holon(2, 6)
+      s3.upload_string.return_value = True
+      s3.upload_bytes.return_value = True
+      s3.generate_presigned_url.return_value = "https://signed.example/file"
+      resp = get_report_download_url(session, "kg1", "rpt_1", flavor=flavor)
+
+    assert resp is not None and resp.format == flavor
