@@ -82,6 +82,25 @@ MCP_WRITE_BODY = _mcp_call(
   {"query": "CREATE (n:IsoHarnessProbe {marker: 1}) RETURN n"},
 )
 
+# The every-graph MCP route: one URL, an account-wide key, and the graph named
+# in each call's arguments instead of the path. `list-graphs` is scoped to the
+# caller, not to a graph, so it has its own classifier: the owner's listing
+# must name its graph and the other tenant's must not. The by-name calls carry
+# the same read and write tools as the per-graph probe above. A refusal on this
+# route answers HTTP 200 with `result.isError`, so the oracle reads the tool
+# answer, never the status alone.
+MCP_GRAPHS_PATH = "/v1/mcp/graphs"
+MCP_GRAPHS_LIST_BODY = _mcp_call("list-graphs", {})
+
+
+def mcp_graphs_read_body(graph_id: str) -> dict:
+  return _mcp_call("call-read-tool", {"graph": graph_id, **MCP_READ_BODY["params"]})
+
+
+def mcp_graphs_write_body(graph_id: str) -> dict:
+  return _mcp_call("call-write-tool", {"graph": graph_id, **MCP_WRITE_BODY["params"]})
+
+
 # GraphQL is flag-gated (EXTENSIONS_GRAPHQL_ENABLED AND a domain flag). Two
 # probes: `hello` echoes the caller (access-control probe), while `entity` reads
 # actual graph data (a real data-leak probe — a cross-tenant entity payload is a

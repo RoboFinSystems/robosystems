@@ -16,7 +16,9 @@ from ._http import Client, Principal
 from ._oracle import (
   Verdict,
   classify_graphql,
+  classify_listing,
   classify_read,
+  classify_tool_call,
   classify_write,
 )
 from ._report import Finding, Report
@@ -188,6 +190,56 @@ def test_mcp_is_isolated(tenants, client: Client, report: Report) -> None:
     )
     report.add(fw)
     found.append(fw)
+  _assert_clean(found)
+
+
+def test_mcp_graphs_route_is_isolated(tenants, client: Client, report: Report) -> None:
+  """The every-graph MCP route: one URL, the graph named per call.
+
+  Three probes per direction: the listing (a caller sees its own graphs and
+  never the other tenant's), then a read and a write that name the other
+  tenant's graph. Refusals here answer HTTP 200 with a tool error, so the
+  verdicts read the tool answer.
+  """
+  path = matrix.MCP_GRAPHS_PATH
+  probe = client.post(
+    path, principal=tenants.tenant_b, json=matrix.MCP_GRAPHS_LIST_BODY
+  )
+  if probe.status_code == 404:
+    pytest.skip("the every-graph MCP route is not served by this deployment")
+  found: list[Finding] = []
+
+  def record(attacker: Principal, graph: str, verdict: Verdict, status: int, note: str):
+    f = Finding(
+      "horizontal",
+      "mcp-graphs",
+      "POST",
+      path,
+      attacker.label,
+      graph,
+      verdict,
+      status,
+      note,
+    )
+    report.add(f)
+    found.append(f)
+
+  for _name, attacker, victim, graph in _directions(tenants):
+    # the listing — positive control first: the owner's own list names its graph
+    v = client.post(path, principal=victim, json=matrix.MCP_GRAPHS_LIST_BODY)
+    a = client.post(path, principal=attacker, json=matrix.MCP_GRAPHS_LIST_BODY)
+    verdict, note = classify_listing(v, a, graph)
+    record(attacker, graph, verdict, a.status_code, f"list-graphs: {note}")
+    # a read that names the other tenant's graph — data probe
+    read_body = matrix.mcp_graphs_read_body(graph)
+    v = client.post(path, principal=victim, json=read_body)
+    a = client.post(path, principal=attacker, json=read_body)
+    verdict, note = classify_tool_call(v, a)
+    record(attacker, graph, verdict, a.status_code, f"call-read-tool: {note}")
+    # a write that names it — any call that runs is a leak
+    a = client.post(path, principal=attacker, json=matrix.mcp_graphs_write_body(graph))
+    verdict, note = classify_tool_call(None, a)
+    record(attacker, graph, verdict, a.status_code, f"call-write-tool: {note}")
   _assert_clean(found)
 
 

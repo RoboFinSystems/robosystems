@@ -17,7 +17,9 @@ from ._oracle import Verdict
 @dataclass
 class Finding:
   axis: str  # "horizontal" | "vertical"
-  surface: str  # "rest-read" | "rest-write" | "cypher" | "mcp" | "graphql"
+  surface: (
+    str  # "rest-read" | "rest-write" | "cypher" | "mcp" | "mcp-graphs" | "graphql"
+  )
   method: str
   path: str
   attacker: str  # principal label
