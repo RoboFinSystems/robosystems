@@ -21,13 +21,13 @@ from fastapi import (
   Query as QueryParam,
 )
 from fastapi import status as http_status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from sse_starlette.sse import EventSourceResponse
 
 from robosystems.config.constants import MAX_ROWS_PER_QUERY
 from robosystems.config.graph_tier import GraphTier
-from robosystems.database import get_db_session
 from robosystems.graph_api.client.exceptions import (
   GraphTransientError,
   caller_error_status,
@@ -44,6 +44,7 @@ from robosystems.middleware.graph.query_telemetry import (
   record_shared_query_outcome,
 )
 from robosystems.middleware.graph.statement_kernel import (
+  StatementAuthorization,
   StatementEngine,
   statement_kernel,
 )
@@ -68,6 +69,7 @@ from robosystems.models.api.graphs.query import (
   CypherStatementResponse,
 )
 from robosystems.models.core import User
+from robosystems.models.core.user.user_repository import UserRepository
 from robosystems.security.error_handling import safe_error_message
 
 from .handlers import (
@@ -131,23 +133,22 @@ async def execute_cypher_query(
     default=False, description="Enable test mode for better debugging"
   ),
   current_user: User = Depends(get_current_user_with_graph),
-  session: Session = Depends(get_db_session),
   _rate_limit: None = Depends(subscription_aware_rate_limit_dependency),
 ) -> CypherStatementResponse | JSONResponse | StreamingResponse | EventSourceResponse:
   start_time = datetime.now(UTC)
 
-  from robosystems.middleware.billing.enforcement import require_graph_access
-
-  graph = require_graph_access(graph_id, session, require_write=False)
+  # The gates read the platform database on sessions of their own, off the
+  # event loop, and keep no connection while the statement runs.
+  graph_tier = await run_in_threadpool(_gate_readable_graph, graph_id)
 
   circuit_breaker.check_circuit(graph_id, "cypher_query")
 
   from robosystems.config.graph_tier import GraphTierConfig
 
   if chunk_size is None:
-    if graph and graph.graph_tier:
-      chunk_size = GraphTierConfig.get_chunk_size(graph.graph_tier)
-      logger.debug(f"Using tier-based chunk size for {graph.graph_tier}: {chunk_size}")
+    if graph_tier:
+      chunk_size = GraphTierConfig.get_chunk_size(graph_tier)
+      logger.debug(f"Using tier-based chunk size for {graph_tier}: {chunk_size}")
     else:
       chunk_size = GraphTierConfig.get_chunk_size(None)  # Use default
 
@@ -159,35 +160,28 @@ async def execute_cypher_query(
 
   try:
     # Shared, transport-independent authorization (also used by /query/sql, MCP).
-    auth = statement_kernel.authorize(
-      engine=StatementEngine.CYPHER,
-      graph_id=graph_id,
-      statement=request.query,
-      user=current_user,
-      session=session,
+    auth = await run_in_threadpool(
+      _authorize_statement, graph_id, request.query, current_user
     )
     is_write = auth.is_write
     access_type = auth.access_type
-    if is_write:
-      require_graph_access(graph_id, session, require_write=True)
 
     await _check_shared_repository_limits(
       graph_id=graph_id,
       user=current_user,
-      session=session,
       endpoint="query",
       raw_query=True,
     )
 
     tier = GraphTier.LADYBUG_STANDARD
-    if graph and graph.graph_tier:
+    if graph_tier:
       tier_map = {
         "ladybug-standard": GraphTier.LADYBUG_STANDARD,
         "ladybug-large": GraphTier.LADYBUG_LARGE,
         "ladybug-xlarge": GraphTier.LADYBUG_XLARGE,
         "ladybug-shared": GraphTier.LADYBUG_SHARED,
       }
-      tier = tier_map.get(graph.graph_tier.lower(), GraphTier.LADYBUG_STANDARD)
+      tier = tier_map.get(graph_tier.lower(), GraphTier.LADYBUG_STANDARD)
 
     try:
       repository = await get_universal_repository(graph_id, access_type, tier)
@@ -872,10 +866,63 @@ async def _fail_unqueued_operation(operation_id: str, error: Exception) -> None:
     logger.warning(f"Could not fail operation {operation_id}: {e}")
 
 
+def _gate_readable_graph(graph_id: str) -> str | None:
+  """The lifecycle gate at read strength; returns the graph's tier name."""
+  from robosystems.database import SessionFactory
+  from robosystems.middleware.billing.enforcement import require_graph_access
+
+  session = SessionFactory()
+  try:
+    graph = require_graph_access(graph_id, session, require_write=False)
+    return str(graph.graph_tier) if graph and graph.graph_tier else None
+  finally:
+    session.close()
+
+
+def _authorize_statement(
+  graph_id: str, statement: str, user: User
+) -> StatementAuthorization:
+  """Authorize the statement, and hold a write to the write-strength gate."""
+  from robosystems.database import SessionFactory
+  from robosystems.middleware.billing.enforcement import require_graph_access
+
+  session = SessionFactory()
+  try:
+    auth = statement_kernel.authorize(
+      engine=StatementEngine.CYPHER,
+      graph_id=graph_id,
+      statement=statement,
+      user=user,
+      session=session,
+    )
+    if auth.is_write:
+      require_graph_access(graph_id, session, require_write=True)
+    return auth
+  finally:
+    session.close()
+
+
+def _load_repository_access(user_id: str, repository_id: str) -> UserRepository | None:
+  """The user's access row for a shared repository, read on a session of its
+  own and returned detached: the caller needs its columns, not a connection."""
+  from robosystems.database import SessionFactory
+
+  session = SessionFactory()
+  try:
+    repo_access = UserRepository.get_by_user_and_repository(
+      user_id, repository_id, session
+    )
+    if repo_access is not None:
+      session.expunge(repo_access)
+    return repo_access
+  finally:
+    session.close()
+
+
 async def _check_shared_repository_limits(
   graph_id: str,
   user: User,
-  session: Session,
+  session: Session | None = None,
   endpoint: str = "query",
   operation: str = "query",
   raw_query: bool = False,
@@ -884,13 +931,14 @@ async def _check_shared_repository_limits(
 
   ``raw_query`` marks a caller-written statement, as against a view, which
   counts as a query too: a trial has the views and not the statements.
+  Without a ``session`` the access row is read off the event loop on a
+  short-lived one, so the caller holds no connection across the read it gates.
   """
   from robosystems.config import env
   from robosystems.config.shared_repositories import (
     is_shared_repository_or_subgraph,
     resolve_shared_repository_parent,
   )
-  from robosystems.models.core.user.user_repository import UserRepository
 
   if not is_shared_repository_or_subgraph(graph_id):
     return
@@ -898,9 +946,14 @@ async def _check_shared_repository_limits(
   # Subscriptions live on the parent repository.
   parent_repo_id = resolve_shared_repository_parent(graph_id)
 
-  repo_access = UserRepository.get_by_user_and_repository(
-    user.id, parent_repo_id, session
-  )
+  if session is None:
+    repo_access = await run_in_threadpool(
+      _load_repository_access, user.id, parent_repo_id
+    )
+  else:
+    repo_access = UserRepository.get_by_user_and_repository(
+      user.id, parent_repo_id, session
+    )
   if not repo_access:
     logger.warning(
       f"User {user.id} attempted to access shared repository {graph_id} without access"

@@ -11,11 +11,10 @@ from typing import Any, NotRequired, TypedDict
 
 import strawberry
 import strawberry.exceptions
-from fastapi import Depends, HTTPException, Path, Request, Security
-from sqlalchemy.orm import Session
+from fastapi import HTTPException, Path, Request, Security
+from fastapi.concurrency import run_in_threadpool
 from strawberry.types import Info
 
-from robosystems.database import get_db_session
 from robosystems.db.extensions import LIBRARY_GRAPH_ID
 from robosystems.graphql.auth import check_graph_access
 from robosystems.middleware.auth.dependencies import (
@@ -52,12 +51,13 @@ class GraphQLContext(TypedDict):
 
 
 async def _authenticate_graph_scoped_key(
-  request: Request, api_key: str, graph_id: str, db: Session
+  request: Request, api_key: str, graph_id: str
 ) -> User:
   """Authenticate a graph-scoped key against this graph, auditing either way."""
   client_ip = request.client.host if request.client else None
   user_agent = request.headers.get("user-agent")
-  user = await asyncio.to_thread(validate_api_key_with_graph, api_key, graph_id, db)
+  # No session passed: on a cache miss the validator opens and closes its own.
+  user = await asyncio.to_thread(validate_api_key_with_graph, api_key, graph_id)
   if user is None:
     SecurityAuditLogger.log_security_event(
       event_type=SecurityEventType.API_KEY_INVALID,
@@ -82,11 +82,36 @@ async def _authenticate_graph_scoped_key(
   return user
 
 
+def _gate_graph_read(
+  user: User, graph_id: str, request: Request
+) -> tuple[tuple[str, ...], str]:
+  """Graph access (403), then the graph's extensions and type, loaded once.
+
+  Sync, on a session of its own that is closed before any resolver runs: the
+  request's session would keep a platform connection for the whole query.
+  """
+  check_graph_access(user, graph_id, request)
+  # Library sentinel: no graph row to load.
+  if graph_id == LIBRARY_GRAPH_ID:
+    return (LIBRARY_GRAPH_ID,), LIBRARY_GRAPH_ID
+
+  from robosystems.database import SessionFactory
+
+  db = SessionFactory()
+  try:
+    # A missing graph row surfaces as access denied, to avoid enumeration.
+    meta = load_graph_metadata(graph_id, db)
+    # Suspended or expired graphs are unreadable here too, as on REST.
+    require_graph_access(graph_id, db, require_write=False)
+  finally:
+    db.close()
+  return meta.schema_extensions, meta.graph_type
+
+
 async def get_context(
   request: Request,
   api_key: str | None = Security(API_KEY_HEADER),
   graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
-  db: Session = Depends(get_db_session),
 ) -> GraphQLContext:
   """Strawberry `context_getter`.
 
@@ -104,7 +129,7 @@ async def get_context(
     # `get_current_user` refuses a graph-scoped key by design, and would audit
     # it as invalid; the URL scopes this endpoint to one graph, so validate it
     # against that graph as the REST operations and MCP surfaces do.
-    user = await _authenticate_graph_scoped_key(request, api_key, graph_id, db)
+    user = await _authenticate_graph_scoped_key(request, api_key, graph_id)
   else:
     try:
       user = await get_current_user(request, api_key or "")
@@ -139,18 +164,10 @@ async def get_context(
   schema_extensions: tuple[str, ...] = ()
   graph_type: str = ""
   if user is not None:
-    check_graph_access(user, graph_id, request)
-    # Library sentinel: no graph row to load.
-    if graph_id == LIBRARY_GRAPH_ID:
-      schema_extensions = (LIBRARY_GRAPH_ID,)
-      graph_type = LIBRARY_GRAPH_ID
-    else:
-      # A missing graph row surfaces as access denied, to avoid enumeration.
-      meta = load_graph_metadata(graph_id, db)
-      schema_extensions = meta.schema_extensions
-      graph_type = meta.graph_type
-      # Suspended or expired graphs are unreadable here too, as on REST.
-      require_graph_access(graph_id, db, require_write=False)
+    # The checks open database sessions, so they run off the event loop.
+    schema_extensions, graph_type = await run_in_threadpool(
+      _gate_graph_read, user, graph_id, request
+    )
 
   return {
     "request": request,
