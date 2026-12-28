@@ -30,6 +30,7 @@ from robosystems.graphql.types.library import (
   LibraryTaxonomy,
 )
 from robosystems.operations.library.reads import (
+  ElementTreeTooLargeError,
   count_taxonomy_arcs,
   get_element,
   get_element_arcs,
@@ -280,11 +281,14 @@ class LibraryQuery:
     Pass `structureId` to scope the walk to one presentation
     structure — required when the element participates in multiple
     statement variants (e.g. classified vs unclassified balance sheet)
-    and a blended tree would misrepresent any single layout.
+    and a blended tree would misrepresent any single layout. Without it a
+    child appears once under its parent however many structures repeat the
+    arc. A tree larger than 25,000 nodes is refused: pass `structureId` or
+    lower `maxDepth`.
 
     Args:
       id: The element to walk down from.
-      max_depth: How many arc levels to follow. Omit for unbounded.
+      max_depth: How many arc levels to follow, from 1 to 10. Defaults to 5.
       structure_id: Scope the walk to one presentation structure. Required where the
         element appears in several statement variants, since a blended tree
         misrepresents each.
@@ -296,12 +300,18 @@ class LibraryQuery:
         extensions={"code": "INVALID_ARGUMENT"},
       )
     with _open_session(info) as session:
-      node = get_element_tree(
-        session,
-        element_id=str(id),
-        max_depth=max_depth,
-        structure_id=str(structure_id) if structure_id else None,
-      )
+      try:
+        node = get_element_tree(
+          session,
+          element_id=str(id),
+          max_depth=max_depth,
+          structure_id=str(structure_id) if structure_id else None,
+        )
+      except ElementTreeTooLargeError as exc:
+        raise strawberry.exceptions.StrawberryGraphQLError(
+          message=str(exc),
+          extensions={"code": "INVALID_ARGUMENT"},
+        ) from exc
       return LibraryElementTreeNode.from_pydantic(node) if node else None
 
   @strawberry.field
