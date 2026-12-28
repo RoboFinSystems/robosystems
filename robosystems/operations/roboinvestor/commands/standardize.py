@@ -892,7 +892,7 @@ def _stated(
 
   A concept is read once, however many values state it, and each value as
   plain columns: what a report costs to read is then its number of values.
-  The values come in the order they were loaded, so where a report states a
+  The values come in the order of their ids, so where a report states a
   line twice for one period the one read first is the same on every read. A
   unit or a precision longer than any real one is read as not given: cut
   short, two units could read as one.

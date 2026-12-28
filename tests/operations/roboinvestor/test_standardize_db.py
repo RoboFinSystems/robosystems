@@ -2269,7 +2269,7 @@ def test_a_unit_or_a_precision_past_a_length_is_read_as_not_given(tenant):
 
   def read():
     rows = standardize._stated(tenant, sets)
-    # In the order the values were loaded, the same on every read.
+    # In the order of the values' ids, the same on every read.
     assert [fact.id for fact, _, _ in rows] == sorted(fact.id for fact, _, _ in rows)
     return next(fact for fact, qname, _ in rows if qname == "co:Sales")
 
@@ -2351,7 +2351,7 @@ def test_a_total_that_does_not_foot_and_the_unit_asked_for_reach_the_read(tenant
     _standardize(tenant, received, mapping.mapping_id, dry_run=True, unit="USD")
 
 
-def test_a_line_stated_twice_is_read_from_the_value_loaded_first(tenant):
+def test_a_line_stated_twice_is_read_from_the_value_with_the_first_id(tenant):
   received = _received(tenant)
   taxonomy_id, _ = _framework(tenant)
   mapping = _map(tenant, taxonomy_id)

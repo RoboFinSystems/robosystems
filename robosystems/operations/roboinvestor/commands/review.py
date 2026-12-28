@@ -180,7 +180,7 @@ def preview_report_mapping(
         FactSet.structure_id.is_not(None),
         Fact.unit == run.unit,
         Fact.value.is_not(None),
-        Fact.element_id.in_(qname_of),
+        Fact.element_id.in_(list(qname_of)),
       )
       .order_by(Fact.id)
     )
