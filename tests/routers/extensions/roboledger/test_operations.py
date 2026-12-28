@@ -2041,6 +2041,11 @@ class TestARecipientCanAlwaysExitAShare:
     graph.is_repository = False
     return graph
 
+  def _run_gate(self, gate):
+    """Call the gate with a stand-in for the short session it opens itself."""
+    with patch("robosystems.database.SessionFactory", return_value=MagicMock()):
+      return gate(graph_id=GRAPH_ID)
+
   @pytest.mark.parametrize("path", EXITS)
   def test_an_investor_only_graph_reaches_the_exit(self, path: str) -> None:
     gate = self._extension_gate(path)
@@ -2051,7 +2056,7 @@ class TestARecipientCanAlwaysExitAShare:
       ),
       patch("robosystems.middleware.extensions.require_graph_access"),
     ):
-      meta = gate(graph_id=GRAPH_ID, session=MagicMock())
+      meta = self._run_gate(gate)
     assert meta.schema_extensions == ("roboinvestor",)
 
   @pytest.mark.parametrize("path", EXITS)
@@ -2065,7 +2070,7 @@ class TestARecipientCanAlwaysExitAShare:
       patch("robosystems.middleware.extensions.require_graph_access"),
     ):
       with pytest.raises(HTTPException) as exc:
-        gate(graph_id=GRAPH_ID, session=MagicMock())
+        self._run_gate(gate)
     assert exc.value.status_code == 403
 
   def test_the_exits_open_to_exactly_the_graphs_a_share_can_reach(self) -> None:
@@ -2088,7 +2093,7 @@ class TestARecipientCanAlwaysExitAShare:
       patch("robosystems.middleware.extensions.require_graph_access"),
     ):
       with pytest.raises(HTTPException) as exc:
-        gate(graph_id=GRAPH_ID, session=MagicMock())
+        self._run_gate(gate)
     assert exc.value.status_code == 403
 
 

@@ -53,6 +53,15 @@ def _bypass_lifecycle_gate():
     yield
 
 
+@pytest.fixture(autouse=True)
+def gate_session():
+  """The short-lived session `get_context` opens for the graph gate, in place
+  of the real factory. It takes none from the request."""
+  session = MagicMock()
+  with patch("robosystems.database.SessionFactory", return_value=session):
+    yield session
+
+
 def _make_request(headers: dict[str, str] | None = None) -> MagicMock:
   """Build a stub Request with controllable headers."""
   request = MagicMock()
@@ -81,7 +90,6 @@ class TestGetContextAuthContract:
         request=request,
         api_key=None,
         graph_id=GRAPH_ID,
-        db=MagicMock(),
       )
 
     assert ctx["user"] is None
@@ -113,7 +121,6 @@ class TestGetContextAuthContract:
           request=request,
           api_key=ACCOUNT_KEY,
           graph_id=GRAPH_ID,
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 401
@@ -136,7 +143,6 @@ class TestGetContextAuthContract:
         request=_make_request(headers={}),
         api_key=key,
         graph_id=GRAPH_ID,
-        db=MagicMock(),
       )
 
     assert ctx["user"] is user
@@ -167,7 +173,6 @@ class TestGetContextAuthContract:
           request=_make_request(headers={}),
           api_key=SCOPED_KEY,
           graph_id=GRAPH_ID,
-          db=MagicMock(),
         )
 
     assert on_loop == [False]
@@ -181,7 +186,6 @@ class TestGetContextAuthContract:
     request = _make_request(headers={})
     user = MagicMock()
     user.id = "usr_owner"
-    db = MagicMock()
 
     with (
       patch(f"{MODULE}.get_current_user", new_callable=AsyncMock) as mock_account,
@@ -194,13 +198,13 @@ class TestGetContextAuthContract:
         request=request,
         api_key=SCOPED_KEY,
         graph_id=GRAPH_ID,
-        db=db,
       )
 
     assert ctx["user"] is user
     mock_account.assert_not_called()
-    # Validated against THIS graph (the URL scope), reusing the request db.
-    mock_scoped.assert_called_once_with(SCOPED_KEY, GRAPH_ID, db)
+    # Validated against THIS graph (the URL scope); the validator opens its
+    # own session on a cache miss, so none is passed.
+    mock_scoped.assert_called_once_with(SCOPED_KEY, GRAPH_ID)
     # A valid key is audited as a success, never as an invalid key.
     mock_audit.log_security_event.assert_not_called()
     mock_audit.log_auth_success.assert_called_once()
@@ -224,7 +228,6 @@ class TestGetContextAuthContract:
           request=_make_request(headers={}),
           api_key=SCOPED_KEY,
           graph_id=GRAPH_ID,
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 401
@@ -253,7 +256,6 @@ class TestGetContextAuthContract:
           request=request,
           api_key=None,
           graph_id=GRAPH_ID,
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 401
@@ -273,17 +275,15 @@ class TestGetContextAuthContract:
           request=request,
           api_key=None,
           graph_id=GRAPH_ID,
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 401
 
-  async def test_valid_credentials_populate_user_and_check_access(self):
+  async def test_valid_credentials_populate_user_and_check_access(self, gate_session):
     """Case 3: valid creds → user populated, access check runs, metadata loaded."""
     request = _make_request(headers={})
     user = MagicMock()
     user.id = "usr_test"
-    db = MagicMock()
 
     with (
       patch(f"{MODULE}.get_current_user", new_callable=AsyncMock, return_value=user),
@@ -293,16 +293,16 @@ class TestGetContextAuthContract:
         return_value=_entity_meta(("roboledger", "roboinvestor")),
       ) as mock_meta,
     ):
-      ctx = await get_context(
-        request=request, api_key="rfs_valid", graph_id=GRAPH_ID, db=db
-      )
+      ctx = await get_context(request=request, api_key="rfs_valid", graph_id=GRAPH_ID)
 
     assert ctx["user"] is user
     assert ctx["graph_id"] == GRAPH_ID
     assert ctx["schema_extensions"] == ("roboledger", "roboinvestor")
     assert ctx["graph_type"] == "entity"
     mock_check.assert_called_once_with(user, GRAPH_ID, request)
-    mock_meta.assert_called_once_with(GRAPH_ID, db)
+    mock_meta.assert_called_once_with(GRAPH_ID, gate_session)
+    # Closed before any resolver runs: the query holds no platform connection.
+    gate_session.close.assert_called_once_with()
 
   async def test_valid_credentials_but_no_graph_access_raises_403(self):
     """Case 4: valid creds, but the user can't see this graph → 403."""
@@ -322,7 +322,6 @@ class TestGetContextAuthContract:
           request=request,
           api_key="rfs_valid",
           graph_id=GRAPH_ID,
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 403
@@ -347,7 +346,6 @@ class TestGetContextAuthContract:
           request=request,
           api_key="rfs_valid",
           graph_id=GRAPH_ID,
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 403
@@ -388,7 +386,6 @@ class TestSubgraphGuard:
           request=request,
           api_key="rfs_valid",
           graph_id=SUBGRAPH_ID,
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 403
@@ -420,7 +417,6 @@ class TestSubgraphGuard:
           request=request,
           api_key=None,
           graph_id=SUBGRAPH_ID,
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 403
@@ -442,7 +438,6 @@ class TestSubgraphGuard:
           request=request,
           api_key="rfs_valid",
           graph_id="sec_historical",
-          db=MagicMock(),
         )
 
     assert exc_info.value.status_code == 403
@@ -462,7 +457,6 @@ class TestSubgraphGuard:
         request=request,
         api_key="rfs_valid",
         graph_id="library",
-        db=MagicMock(),
       )
 
     assert ctx["graph_id"] == "library"
@@ -491,7 +485,6 @@ class TestSubgraphGuard:
         request=request,
         api_key="rfs_valid",
         graph_id="sec",
-        db=MagicMock(),
       )
 
     assert ctx["graph_id"] == "sec"
@@ -505,11 +498,10 @@ class TestGetContextLifecycleGate:
   strength, after the access check and only for real graphs (the `library`
   sentinel has no Graph row)."""
 
-  async def test_gate_runs_after_access_check_at_read_strength(self):
+  async def test_gate_runs_after_access_check_at_read_strength(self, gate_session):
     request = _make_request(headers={})
     user = MagicMock()
     user.id = "usr_test"
-    db = MagicMock()
     order: list[str] = []
 
     with (
@@ -524,10 +516,10 @@ class TestGetContextLifecycleGate:
         side_effect=lambda *_a, **_k: order.append("lifecycle"),
       ) as gate,
     ):
-      await get_context(request=request, api_key="rfs_valid", graph_id=GRAPH_ID, db=db)
+      await get_context(request=request, api_key="rfs_valid", graph_id=GRAPH_ID)
 
     assert order == ["access", "lifecycle"]
-    gate.assert_called_once_with(GRAPH_ID, db, require_write=False)
+    gate.assert_called_once_with(GRAPH_ID, gate_session, require_write=False)
 
   async def test_closed_graph_is_refused(self):
     request = _make_request(headers={})
@@ -544,9 +536,7 @@ class TestGetContextLifecycleGate:
       ),
     ):
       with pytest.raises(HTTPException) as exc:
-        await get_context(
-          request=request, api_key="rfs_valid", graph_id=GRAPH_ID, db=MagicMock()
-        )
+        await get_context(request=request, api_key="rfs_valid", graph_id=GRAPH_ID)
     assert exc.value.status_code == 403
 
   async def test_library_sentinel_skips_the_gate(self):
@@ -559,9 +549,7 @@ class TestGetContextLifecycleGate:
       patch(f"{MODULE}.check_graph_access"),
       patch(f"{MODULE}.require_graph_access") as gate,
     ):
-      ctx = await get_context(
-        request=request, api_key="rfs_valid", graph_id="library", db=MagicMock()
-      )
+      ctx = await get_context(request=request, api_key="rfs_valid", graph_id="library")
 
     assert ctx["graph_type"] == "library"
     gate.assert_not_called()

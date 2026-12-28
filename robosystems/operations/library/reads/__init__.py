@@ -8,6 +8,7 @@ Callers own the session lifetime.
 from __future__ import annotations
 
 from robosystems.operations.library.reads.elements import (
+  ElementTreeTooLargeError,
   efs_trait_by_element,
   get_element,
   get_element_arcs,
@@ -32,6 +33,7 @@ from robosystems.operations.library.reads.taxonomies import (
 )
 
 __all__ = [
+  "ElementTreeTooLargeError",
   "count_taxonomy_arcs",
   "efs_trait_by_element",
   "get_element",

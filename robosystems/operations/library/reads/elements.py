@@ -347,6 +347,22 @@ def search_elements(
   return [_element_to_response(session, e) for e in elements]
 
 
+# A tree is built whole in memory, so its size is bounded: above every tree
+# the library itself holds, far below what a walk across many structures can
+# reach when a concept is reused by all of them.
+MAX_ELEMENT_TREE_NODES = 25_000
+
+
+class ElementTreeTooLargeError(ValueError):
+  """The walk passed `MAX_ELEMENT_TREE_NODES`; the caller should narrow it."""
+
+  def __init__(self) -> None:
+    super().__init__(
+      f"The element tree is larger than {MAX_ELEMENT_TREE_NODES:,} nodes. "
+      "Pass structureId to walk one presentation structure, or lower maxDepth."
+    )
+
+
 def get_element_tree(
   session: Session,
   element_id: str,
@@ -357,7 +373,10 @@ def get_element_tree(
 
   Pass ``structure_id`` when a taxonomy has several layout variants
   (classified vs unclassified BS): without it, a concept reused across
-  variants gets a blended child set matching no real statement.
+  variants gets a blended child set matching no real statement. A blended
+  child appears once per parent however many structures repeat the arc.
+
+  Raises `ElementTreeTooLargeError` past `MAX_ELEMENT_TREE_NODES`.
   """
   root = session.execute(
     select(Element).where(Element.id == element_id)
@@ -382,12 +401,16 @@ def get_element_tree(
       q = q.where(Association.structure_id == structure_id)
     q = q.order_by(Association.order_value.asc().nulls_last())
     assoc_rows = session.execute(q).scalars().all()
-    ordered_children = list(assoc_rows)
+    # Once per parent, in first-seen order: every structure that repeats the
+    # arc would otherwise repeat the child, and its whole subtree with it.
+    ordered_children = list(dict.fromkeys(str(c) for c in assoc_rows))
     children_by_parent[parent_id] = ordered_children
     for child_id in ordered_children:
       if child_id not in visited:
         visited.add(child_id)
         frontier.append((child_id, depth + 1))
+    if len(visited) > MAX_ELEMENT_TREE_NODES:
+      raise ElementTreeTooLargeError
 
   all_ids = list(visited)
   elements_by_id: dict[str, Element] = {
@@ -398,13 +421,25 @@ def get_element_tree(
   }
   efs_map = _efs_trait_by_element(session, all_ids)
 
-  def _build(elem_id: str) -> LibraryElementTreeNode | None:
+  # A concept under two parents is built under each, so the node count can
+  # pass the count of distinct concepts; it is what the budget measures.
+  built = 0
+
+  def _build(elem_id: str, ancestors: frozenset[str]) -> LibraryElementTreeNode | None:
+    nonlocal built
     elem = elements_by_id.get(elem_id)
     if elem is None:
       return None
+    built += 1
+    if built > MAX_ELEMENT_TREE_NODES:
+      raise ElementTreeTooLargeError
+    path = ancestors | {elem_id}
     child_nodes: list[LibraryElementTreeNode] = []
     for cid in children_by_parent.get(elem_id, []):
-      child_node = _build(cid)
+      # Blended structures can close a loop no single structure has.
+      if cid in path:
+        continue
+      child_node = _build(cid, path)
       if child_node is not None:
         child_nodes.append(child_node)
     # Labels and references would cost 2 queries per node.
@@ -419,7 +454,7 @@ def get_element_tree(
       children=child_nodes,
     )
 
-  return _build(root_id)
+  return _build(root_id, frozenset())
 
 
 def get_element_equivalents(

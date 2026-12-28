@@ -29,6 +29,13 @@ MODULE = "robosystems.middleware.extensions"
 GRAPH_ID = "kg01234567890abcdef"
 
 
+def _run(dep, graph_id: str, session: MagicMock) -> GraphExtensionContext:
+  """Call the dependency with `session` standing in for the short-lived
+  session it opens for itself."""
+  with patch("robosystems.database.SessionFactory", return_value=session):
+    return dep(graph_id=graph_id)
+
+
 def _graph(
   *,
   graph_type: str = "entity",
@@ -127,7 +134,7 @@ class TestRequireGraphExtension:
       patch(f"{MODULE}.Graph.get_by_id", return_value=graph),
       patch(f"{MODULE}.require_graph_access", return_value=None),
     ):
-      return dep(graph_id=GRAPH_ID, session=session)
+      return _run(dep, GRAPH_ID, session)
 
   def test_passes_on_entity_graph_with_extension(self) -> None:
     meta = self._call_dep(
@@ -147,7 +154,7 @@ class TestRequireGraphExtension:
       ),
       patch(f"{MODULE}.require_graph_access", return_value=None),
     ):
-      meta = dep(graph_id=GRAPH_ID, session=session)
+      meta = _run(dep, GRAPH_ID, session)
     assert meta.schema_extensions == ("roboinvestor",)
 
   def test_a_gate_on_no_extension_is_a_mistake_caught_at_import(self) -> None:
@@ -164,7 +171,7 @@ class TestRequireGraphExtension:
       patch(f"{MODULE}.require_graph_access", return_value=None),
     ):
       with pytest.raises(HTTPException) as exc_info:
-        dep(graph_id=GRAPH_ID, session=MagicMock())
+        _run(dep, GRAPH_ID, MagicMock())
     assert exc_info.value.status_code == 403
     assert "roboledger or roboinvestor" in str(exc_info.value.detail)
 
@@ -225,7 +232,7 @@ class TestRequireGraphExtension:
     dep = require_graph_extension("roboledger")
     with patch(f"{MODULE}.Graph.get_by_id") as get_by_id:
       with pytest.raises(HTTPException) as exc_info:
-        dep(graph_id=f"{GRAPH_ID}_dev", session=MagicMock())
+        _run(dep, f"{GRAPH_ID}_dev", MagicMock())
     assert exc_info.value.status_code == 403
     assert "target the parent graph" in str(exc_info.value.detail)
     get_by_id.assert_not_called()
@@ -268,10 +275,41 @@ class TestRequireGraphExtension:
       patch(f"{MODULE}.require_graph_access", return_value=None),
     ):
       # Ledger passes
-      ledger_dep(graph_id=GRAPH_ID, session=MagicMock())
+      _run(ledger_dep, GRAPH_ID, MagicMock())
       # Investor rejects on the same graph
       with pytest.raises(HTTPException):
-        investor_dep(graph_id=GRAPH_ID, session=MagicMock())
+        _run(investor_dep, GRAPH_ID, MagicMock())
+
+
+class TestRequireGraphExtensionSession:
+  """The dependency reads on a session of its own and closes it before the
+  handler runs, so a command never holds a platform connection while it waits
+  for a runner slot or does its work."""
+
+  def test_takes_no_session_from_the_request(self) -> None:
+    import inspect
+
+    dep = require_graph_extension("roboledger")
+    assert list(inspect.signature(dep).parameters) == ["graph_id"]
+
+  def test_closes_its_session_on_success(self) -> None:
+    session = MagicMock()
+    dep = require_graph_extension("roboledger")
+    graph = _graph(graph_type="entity", schema_extensions=["roboledger"])
+    with (
+      patch(f"{MODULE}.Graph.get_by_id", return_value=graph),
+      patch(f"{MODULE}.require_graph_access", return_value=None),
+    ):
+      _run(dep, GRAPH_ID, session)
+    session.close.assert_called_once_with()
+
+  def test_closes_its_session_on_refusal(self) -> None:
+    session = MagicMock()
+    dep = require_graph_extension("roboledger")
+    with patch(f"{MODULE}.Graph.get_by_id", return_value=None):
+      with pytest.raises(HTTPException):
+        _run(dep, GRAPH_ID, session)
+    session.close.assert_called_once_with()
 
 
 class TestRequireGraphExtensionLifecycle:
@@ -287,7 +325,7 @@ class TestRequireGraphExtensionLifecycle:
       patch(f"{MODULE}.Graph.get_by_id", return_value=graph),
       patch(f"{MODULE}.require_graph_access", return_value=None) as gate,
     ):
-      dep(graph_id=GRAPH_ID, session=session)
+      _run(dep, GRAPH_ID, session)
     gate.assert_called_once_with(GRAPH_ID, session, require_write=False)
 
   def test_unprovisioned_graph_never_reaches_the_gate(self) -> None:
@@ -299,7 +337,7 @@ class TestRequireGraphExtensionLifecycle:
       patch(f"{MODULE}.require_graph_access", return_value=None) as gate,
     ):
       with pytest.raises(HTTPException) as exc_info:
-        dep(graph_id=GRAPH_ID, session=session)
+        _run(dep, GRAPH_ID, session)
     assert exc_info.value.status_code == 403
     gate.assert_not_called()
 
@@ -315,5 +353,5 @@ class TestRequireGraphExtensionLifecycle:
       ),
     ):
       with pytest.raises(HTTPException) as exc_info:
-        dep(graph_id=GRAPH_ID, session=session)
+        _run(dep, GRAPH_ID, session)
     assert exc_info.value.status_code == 403

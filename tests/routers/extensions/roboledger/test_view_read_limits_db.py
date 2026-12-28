@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy.orm import sessionmaker
 
 from robosystems.middleware.operations import (
   IdempotencyCache,
@@ -71,16 +72,22 @@ async def test_views_count_against_the_shared_repository_plan(test_db, test_user
     repository_plan="starter",
     session=test_db,
   )
+  # The gate takes no session from the request: it opens short ones of its
+  # own, here on the test database.
   with (
     patch("robosystems.config.env.env.RATE_LIMIT_ENABLED", True),
     patch(
       "robosystems.routers.extensions.roboledger.views.require_graph_access",
     ),
+    patch(
+      "robosystems.database.SessionFactory",
+      sessionmaker(bind=test_db.get_bind()),
+    ),
   ):
     refused = None
     for _ in range(500):
       try:
-        await _require_readable_graph(graph_id="sec", user=test_user, session=test_db)
+        await _require_readable_graph(graph_id="sec", user=test_user)
       except HTTPException as exc:
         refused = exc
         break

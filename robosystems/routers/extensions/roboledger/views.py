@@ -16,10 +16,9 @@ import time
 import uuid
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path
-from sqlalchemy.orm import Session
+from fastapi.concurrency import run_in_threadpool
 
 from robosystems.config.shared_repositories import is_shared_repository_or_subgraph
-from robosystems.database import get_db_session
 from robosystems.middleware.auth.dependencies import get_current_user_with_graph
 from robosystems.middleware.billing.enforcement import require_graph_access
 from robosystems.middleware.graph.types import GRAPH_OR_SUBGRAPH_ID_PATTERN
@@ -105,10 +104,22 @@ _OP_TAG = "RoboLedger: Analytical Views"
 _RATE_LIMIT = Depends(subscription_aware_rate_limit_dependency)
 
 
+def _gate_readable_graph(graph_id: str) -> None:
+  """The lifecycle gate at read strength, on a session of its own that is
+  closed before the view runs: the request's session would keep a platform
+  connection for the whole read."""
+  from robosystems.database import SessionFactory
+
+  session = SessionFactory()
+  try:
+    require_graph_access(graph_id, session, require_write=False)
+  finally:
+    session.close()
+
+
 async def _require_readable_graph(
   graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
   user: User = Depends(get_current_user_with_graph),
-  session: Session = Depends(get_db_session),
 ) -> None:
   """Lifecycle/subscription gate (read strength) for the analytical views,
   then the shared repositories' per-plan read limits.
@@ -127,9 +138,9 @@ async def _require_readable_graph(
     _check_shared_repository_limits,
   )
 
-  require_graph_access(graph_id, session, require_write=False)
+  await run_in_threadpool(_gate_readable_graph, graph_id)
   await _check_shared_repository_limits(
-    graph_id, user, session, endpoint="query", operation="query"
+    graph_id, user, endpoint="query", operation="query"
   )
 
 

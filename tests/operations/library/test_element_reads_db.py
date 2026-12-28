@@ -23,7 +23,9 @@ from robosystems.models.extensions import (
   Taxonomy,
   Trait,
 )
+from robosystems.operations.library.reads import elements as element_reads
 from robosystems.operations.library.reads.elements import (
+  ElementTreeTooLargeError,
   get_element_arcs,
   get_element_equivalents,
   get_element_tree,
@@ -60,6 +62,47 @@ def ext_session():
     with engine.begin() as conn:
       release_tenant_schema(conn, schema)
     engine.dispose()
+
+
+def _pres(structure, parent, child, order):
+  return Association(
+    structure_id=structure,
+    from_element_id=parent,
+    to_element_id=child,
+    association_type="presentation",
+    order_value=order,
+  )
+
+
+def _repeat_assets_layout(session, *, copies: int) -> None:
+  """Add `copies` structures that each repeat the classified layout's arcs."""
+  session.add_all(
+    [
+      Structure(
+        id=f"bs_copy_{n}",
+        name=f"Copy {n}",
+        block_type="balance_sheet",
+        taxonomy_id="tax_rs",
+      )
+      for n in range(copies)
+    ]
+  )
+  session.flush()
+  for n in range(copies):
+    session.add_all(
+      [
+        _pres(f"bs_copy_{n}", "el_assets", "el_current", 1),
+        _pres(f"bs_copy_{n}", "el_current", "el_cash", 1),
+      ]
+    )
+  session.flush()
+
+
+def _node_ids(node) -> list[str]:
+  ids = [node.element.id]
+  for child in node.children:
+    ids.extend(_node_ids(child))
+  return ids
 
 
 def _el(id_, qname, **kw):
@@ -313,6 +356,42 @@ class TestElementTree:
 
   def test_unknown_root_is_none(self, library):
     assert get_element_tree(library, "el_missing") is None
+
+  def test_an_arc_repeated_by_many_structures_gives_one_child(self, library):
+    """Every received report repeats a statement's arcs in sections of its
+    own. A walk across structures must not repeat the child, and its subtree,
+    once per report."""
+    _repeat_assets_layout(library, copies=20)
+
+    blended = get_element_tree(library, "el_assets")
+    children = [c.element.id for c in blended.children]
+    assert sorted(children) == ["el_cash", "el_current", "el_noncurrent"]
+    current = next(c for c in blended.children if c.element.id == "el_current")
+    assert [c.element.id for c in current.children] == ["el_cash"]
+
+  def test_a_loop_across_structures_ends_the_walk(self, library):
+    """No one structure has a cycle, but two blended can: Cash under Assets
+    in one, Assets under Cash in another."""
+    library.add(
+      Structure(
+        id="bs_loop", name="Loop", block_type="balance_sheet", taxonomy_id="tax_rs"
+      )
+    )
+    library.flush()
+    library.add(_pres("bs_loop", "el_cash", "el_assets", 1))
+    library.flush()
+
+    tree = get_element_tree(library, "el_assets", max_depth=10)
+    assert _node_ids(tree).count("el_assets") == 1
+
+  def test_a_tree_past_the_node_budget_is_refused(self, library, monkeypatch):
+    monkeypatch.setattr(element_reads, "MAX_ELEMENT_TREE_NODES", 2)
+
+    with pytest.raises(ElementTreeTooLargeError, match="structureId"):
+      get_element_tree(library, "el_assets")
+    # One structure's layout is inside the budget: Assets and Cash.
+    simple = get_element_tree(library, "el_assets", structure_id="bs_simple")
+    assert _node_ids(simple) == ["el_assets", "el_cash"]
 
 
 class TestEquivalents:

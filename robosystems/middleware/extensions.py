@@ -12,11 +12,11 @@ from dataclasses import dataclass, field
 from typing import Any, ClassVar
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 from sqlalchemy.exc import DBAPIError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from robosystems.database import get_db_session
 from robosystems.db.extensions import is_statement_timeout
 from robosystems.logger import logger
 from robosystems.middleware.auth.dependencies import require_graph_write_role
@@ -200,47 +200,62 @@ def load_graph_metadata(graph_id: str, session: Session) -> GraphExtensionContex
   )
 
 
+def check_graph_extension(
+  graph_id: str, session: Session, extensions: tuple[str, ...]
+) -> GraphExtensionContext:
+  """The extension gate itself: refuses subgraphs, repository graphs (written
+  only by ingestion) and graphs with none of `extensions` provisioned, then
+  applies the lifecycle gate at read strength."""
+  extension = " or ".join(extensions)
+  # Subgraphs have no tenant schema; the route pattern admits them anyway.
+  if is_subgraph(graph_id):
+    raise HTTPException(
+      status_code=403,
+      detail=(
+        f"Subgraph '{graph_id}' is not addressable via {extension} "
+        "operations; target the parent graph."
+      ),
+    )
+  meta = load_graph_metadata(graph_id, session)
+  if meta.is_repository or meta.graph_type == "repository":
+    raise HTTPException(
+      status_code=403,
+      detail=f"{extension} commands are not available on repository graphs",
+    )
+  if not any(ext in meta.schema_extensions for ext in extensions):
+    raise HTTPException(
+      status_code=403,
+      detail=f"{extension} is not provisioned for this graph",
+    )
+  # Read strength here closes the whole surface on a suspended graph;
+  # commands add the write-strength check via `require_graph_write_role`.
+  require_graph_access(graph_id, session, require_write=False)
+  return meta
+
+
 def require_graph_extension(
   *extensions: str,
 ) -> Callable[..., GraphExtensionContext]:
   """Dependency factory gating an extensions route on the graph.
 
-  Runs after graph-membership auth. Refuses subgraphs, repository graphs
-  (written only by ingestion) and graphs with none of `extensions`
-  provisioned, then applies the lifecycle gate at read strength.
+  Runs after graph-membership auth; the rules are `check_graph_extension`.
   """
   if not extensions:
     raise ValueError("require_graph_extension needs at least one extension")
-  extension = " or ".join(extensions)
 
   def _dep(
     graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
-    session: Session = Depends(get_db_session),
   ) -> GraphExtensionContext:
-    # Subgraphs have no tenant schema; the route pattern admits them anyway.
-    if is_subgraph(graph_id):
-      raise HTTPException(
-        status_code=403,
-        detail=(
-          f"Subgraph '{graph_id}' is not addressable via {extension} "
-          "operations; target the parent graph."
-        ),
-      )
-    meta = load_graph_metadata(graph_id, session)
-    if meta.is_repository or meta.graph_type == "repository":
-      raise HTTPException(
-        status_code=403,
-        detail=f"{extension} commands are not available on repository graphs",
-      )
-    if not any(ext in meta.schema_extensions for ext in extensions):
-      raise HTTPException(
-        status_code=403,
-        detail=f"{extension} is not provisioned for this graph",
-      )
-    # Read strength here closes the whole surface on a suspended graph;
-    # commands add the write-strength check via `require_graph_write_role`.
-    require_graph_access(graph_id, session, require_write=False)
-    return meta
+    # A session of its own, closed before the handler runs: the request's
+    # session would keep its platform connection until the response, through
+    # the command and its wait for a runner slot.
+    from robosystems.database import SessionFactory
+
+    session = SessionFactory()
+    try:
+      return check_graph_extension(graph_id, session, extensions)
+    finally:
+      session.close()
 
   return _dep
 
@@ -370,8 +385,9 @@ class OperationRegistrar:
       idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
       cache: IdempotencyCache = Depends(get_idempotency_cache),
     ) -> OperationEnvelope:
-      # Membership isn't write access: enforce the write role first.
-      require_graph_write_role(str(user.id), graph_id)
+      # Membership isn't write access: enforce the write role first. It
+      # opens a database session, so it runs off the event loop.
+      await run_in_threadpool(require_graph_write_role, str(user.id), graph_id)
 
       if pre_validate is not None:
         pre_validate(body)
@@ -464,6 +480,7 @@ __all__ = [
   "GraphExtensionContext",
   "OperationRegistrar",
   "OperationSpec",
+  "check_graph_extension",
   "guard_command_runner",
   "is_schema_missing",
   "load_graph_metadata",
