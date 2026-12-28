@@ -1,6 +1,8 @@
 """The standardization core: questions, the calculation-tree rule, the reader."""
 
+import time
 from datetime import date
+from itertools import pairwise
 from types import SimpleNamespace as NS
 
 import pytest
@@ -314,7 +316,39 @@ def _model():
   )
 
 
+def _layered_model(levels: int):
+  """A balance sheet whose every line is listed under both lines above it."""
+  model = _model()
+  names = [(f"x:Level{i}A", f"x:Level{i}B") for i in range(levels)]
+  arcs = [
+    NS(from_qname="x:Abstract", to_qname=q, order=i, preferred_label=None)
+    for i, q in enumerate(names[0])
+  ]
+  for ups, downs in pairwise(names):
+    for up in ups:
+      arcs += [
+        NS(from_qname=up, to_qname=down, order=i, preferred_label=None)
+        for i, down in enumerate(downs)
+      ]
+  template = model.concepts["x:Cash"]
+  for pair in names:
+    for q in pair:
+      model.concepts[q] = NS(**{**vars(template), "name": q, "pref_label": q})
+      model.facts.append(NS(**{**vars(model.facts[0]), "concept_qname": q}))
+  model.networks[0].arcs = arcs
+  return model, [q for pair in names for q in pair]
+
+
 class TestFaceLines:
+  def test_a_line_listed_under_many_headings_is_read_once(self):
+    # Twenty-two levels, each line under both lines above: four million paths.
+    model, names = _layered_model(22)
+    began = time.thread_time()
+    lines = face_lines(model, date(2024, 12, 31))
+    assert time.thread_time() - began < 1.0
+    # Down the first of each pair, then the second of each on the way back up.
+    assert [ln.name for ln in lines] == [*names[0::2], *reversed(names[1::2])]
+
   def test_reads_the_period_in_presentation_order(self):
     lines = face_lines(_model(), date(2024, 12, 31))
     assert [(ln.name, ln.value) for ln in lines] == [
