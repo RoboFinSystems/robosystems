@@ -303,7 +303,7 @@ def validate_update_envelope(
 _MAPPING_ARC_TYPE = "mapping"
 
 
-def _protected_facts_issue(
+def protected_facts_issue(
   protected: ProtectedFactSets, context: dict[str, Any], message: str | None = None
 ) -> ValidationIssue:
   return ValidationIssue(
@@ -503,7 +503,7 @@ def _validate_elements_to_update(
   if changed:
     protected = find_protected_fact_sets(session, semantic_element_ids=changed)
     if protected.any:
-      issues.append(_protected_facts_issue(protected, {"element_ids": changed}))
+      issues.append(protected_facts_issue(protected, {"element_ids": changed}))
 
   return issues
 
@@ -753,7 +753,7 @@ def _validate_structures_to_remove(
   if in_scope:
     protected = find_protected_fact_sets(session, structure_ids=in_scope)
     if protected.any:
-      issues.append(_protected_facts_issue(protected, {"structure_ids": in_scope}))
+      issues.append(protected_facts_issue(protected, {"structure_ids": in_scope}))
 
   return issues
 
@@ -831,7 +831,7 @@ def _judge_remaps(
       )
     except ReclassificationRefusedError as exc:
       issues.append(
-        _protected_facts_issue(
+        protected_facts_issue(
           exc.protected, {"account_ids": [account_id]}, message=str(exc)
         )
       )
@@ -896,7 +896,7 @@ def _validate_associations_to_remove(
     protected = find_protected_fact_sets(session, account_ids=remapped_accounts)
     if protected.any:
       issues.append(
-        _protected_facts_issue(protected, {"account_ids": remapped_accounts})
+        protected_facts_issue(protected, {"account_ids": remapped_accounts})
       )
 
   return issues
@@ -932,7 +932,7 @@ def _validate_associations_to_add(
   protected = find_protected_fact_sets(session, account_ids=accounts)
   if not protected.any:
     return []
-  return [_protected_facts_issue(protected, {"account_ids": accounts})]
+  return [protected_facts_issue(protected, {"account_ids": accounts})]
 
 
 __all__ = [

@@ -166,7 +166,10 @@ update_taxonomy_block_op = _registrar.register(
       "`period_type` / `trait` change on such an account, is refused "
       "(422, `protected_facts`) naming the months to reopen first. An "
       "envelope that removes an account's arc and adds one on the same "
-      "primary statement moves it: a reclassification, allowed."
+      "primary statement moves it: a reclassification, allowed. "
+      "The Received Reports vocabulary is refused (422): it holds what "
+      "received reports brought and changes when a report is loaded, "
+      "replaced or deleted."
     ),
     command=cmd_update_taxonomy_block,
     request_model=UpdateTaxonomyBlockRequest,
@@ -196,7 +199,9 @@ delete_taxonomy_block_op = _registrar.register(
       "Delete a taxonomy block and return a thin confirmation. "
       "`cascade_facts=True` also deletes Fact rows that reference the "
       "taxonomy's elements; default False fails the delete if such "
-      "facts exist. Library-origin block types surface 501."
+      "facts exist. Library-origin block types surface 501. The Received "
+      "Reports vocabulary is refused (422): delete its reports, and each "
+      "takes what it brought with it."
     ),
     command=cmd_delete_taxonomy_block,
     request_model=DeleteTaxonomyBlockRequest,

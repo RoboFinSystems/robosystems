@@ -91,6 +91,19 @@ def create_taxonomy_block(
   Unknown types raise :class:`ValueError`. ``graph_id`` lets the authoring
   gate see which graph it is deciding for; without it only the flag counts.
   """
+  from robosystems.operations.roboledger.commands.received_vocabulary import (
+    RECEIVED_TAXONOMY_KEY,
+  )
+
+  if isinstance(body.metadata, dict) and RECEIVED_TAXONOMY_KEY in body.metadata:
+    # The importer finds the vocabulary it writes by this key; a block that
+    # carried it would be taken for that vocabulary.
+    raise ValueError(
+      f"metadata key {RECEIVED_TAXONOMY_KEY!r} marks the vocabulary this "
+      "graph's received reports are written to; a taxonomy block cannot "
+      "carry it."
+    )
+
   entry = _get_entry_or_422(body.taxonomy_type)
   _check_authoring_enabled(body.taxonomy_type, graph_id)
   taxonomy_id = entry.dispatch_create(session, body, created_by)
@@ -130,6 +143,16 @@ def update_taxonomy_block(
     raise ValueError(f"taxonomy_id {body.taxonomy_id!r} not found")
   if taxonomy.is_locked:
     raise ValueError(f"taxonomy {body.taxonomy_id!r} is locked and cannot be updated.")
+  from robosystems.operations.roboledger.commands.received_vocabulary import (
+    is_received_vocabulary,
+  )
+
+  if is_received_vocabulary(taxonomy):
+    raise ValueError(
+      f"taxonomy {body.taxonomy_id!r} holds what this graph's received reports "
+      "brought. It changes when a report is loaded, replaced or deleted, and "
+      "cannot be updated by hand."
+    )
 
   entry = _get_entry_or_422(taxonomy.taxonomy_type)
   _check_authoring_enabled(taxonomy.taxonomy_type, graph_id)
@@ -155,6 +178,17 @@ def delete_taxonomy_block(
   taxonomy = session.get(Taxonomy, body.taxonomy_id)
   if taxonomy is None:
     raise ValueError(f"taxonomy_id {body.taxonomy_id!r} not found")
+  from robosystems.operations.roboledger.commands.received_vocabulary import (
+    is_received_vocabulary,
+  )
+
+  if is_received_vocabulary(taxonomy):
+    # Its reports would be left naming sections and concepts that are gone.
+    raise ValueError(
+      f"taxonomy {body.taxonomy_id!r} holds what this graph's received reports "
+      "brought, and cannot be deleted. Delete the reports; each takes what it "
+      "brought with it."
+    )
 
   entry = _get_entry_or_422(taxonomy.taxonomy_type)
   captured_name = taxonomy.name

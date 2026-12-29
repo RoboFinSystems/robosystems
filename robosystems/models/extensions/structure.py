@@ -99,6 +99,9 @@ class Structure(ExtensionsBase):
   __tablename__ = "structures"
   __table_args__ = (
     Index("idx_structures_taxonomy", "taxonomy_id"),
+    # A received report asks whether the vocabulary already holds a section
+    # by the names it is about to use.
+    Index("idx_structures_taxonomy_name", "taxonomy_id", "name"),
     Index("idx_structures_type", "block_type"),
     Index(
       "idx_structures_entity",

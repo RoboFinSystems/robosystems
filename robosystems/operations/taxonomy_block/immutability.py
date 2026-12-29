@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import and_, exists, or_, select, union
 from sqlalchemy.orm import Session
 
 from robosystems.models.extensions import FactSet, Report
@@ -126,21 +126,25 @@ def _affected_fact_set_ids(
   element_ids: Sequence[str],
 ) -> list[str]:
   """FactSets a cascade over these structures/elements would touch."""
-  predicates = []
+  # One lookup per way of reaching a set, each from its own index, and the
+  # results joined: as one ``OR`` the planner reads every fact set.
+  reached = []
   if structure_ids:
-    predicates.append(FactSet.structure_id.in_(structure_ids))
-    predicates.append(
-      FactSet.id.in_(
-        select(Fact.fact_set_id).where(Fact.structure_id.in_(structure_ids))
+    reached.append(select(FactSet.id).where(FactSet.structure_id.in_(structure_ids)))
+    reached.append(
+      select(Fact.fact_set_id).where(
+        Fact.structure_id.in_(structure_ids), Fact.fact_set_id.isnot(None)
       )
     )
   if element_ids:
-    predicates.append(
-      FactSet.id.in_(select(Fact.fact_set_id).where(Fact.element_id.in_(element_ids)))
+    reached.append(
+      select(Fact.fact_set_id).where(
+        Fact.element_id.in_(element_ids), Fact.fact_set_id.isnot(None)
+      )
     )
-  if not predicates:
+  if not reached:
     return []
-  return list(session.execute(select(FactSet.id).where(or_(*predicates))).scalars())
+  return [str(i) for i in session.execute(union(*reached)).scalars()]
 
 
 def _closed_canonical_predicates():
