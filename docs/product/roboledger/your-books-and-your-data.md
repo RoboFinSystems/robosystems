@@ -23,7 +23,7 @@ The hosted platform RoboLedger runs on has a SOC 2 Type II report on the Securit
 
 ## What your AI assistant sees
 
-Your assistant reads what it needs to answer, through RoboLedger's tools, and those answers go to its model provider under your AI client's terms. **Ask about this report**, the Console and account mapping run instead on RoboSystems' own AI: Claude models hosted in AWS Bedrock, with inference kept in the United States. A change you ask the Console to make runs on Claude Opus, the most capable of them; questions, report answers and mapping run on Claude Sonnet. Your data trains no one's model: RoboSystems' AI doesn't train on it, and what your own AI client's provider does is set by that client's terms. See [Security and your data](https://robosystems.ai/docs/guides/security-and-your-data).
+Your assistant reads what it needs to answer, through RoboLedger's tools, and those answers go to its model provider under your AI client's terms. **Ask about this report**, the Console and account mapping run instead on RoboSystems' own AI: Claude models hosted in AWS Bedrock, with inference kept in the United States. A change you ask the Console to make runs on Claude Opus, the most capable of them; questions, report answers and mapping run on Claude Sonnet. RoboSystems' AI doesn't train on your data; what your own AI client's provider does is set by that client's terms. See [Security and your data](https://robosystems.ai/docs/guides/security-and-your-data).
 
 ## Taking it with you
 
