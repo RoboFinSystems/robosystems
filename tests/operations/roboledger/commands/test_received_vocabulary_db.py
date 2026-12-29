@@ -16,13 +16,25 @@ from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
-from sqlalchemy import create_engine, delete, exists, func, or_, select, text, update
+from sqlalchemy import (
+  create_engine,
+  delete,
+  exists,
+  func,
+  literal_column,
+  or_,
+  select,
+  text,
+  update,
+)
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, aliased
 
 from robosystems.config import env
 from robosystems.db.extensions import extensions_session
 from robosystems.models.api.taxonomy_block import (
+  CreateTaxonomyBlockRequest,
+  DeleteTaxonomyBlockRequest,
   TaxonomyBlockAssociationRequest,
   TaxonomyBlockElementRequest,
   TaxonomyBlockStructureRequest,
@@ -53,7 +65,11 @@ from robosystems.operations.roboledger.commands.report_import import import_repo
 from robosystems.operations.roboledger.commands.reports import delete_report
 from robosystems.operations.roboledger.line_dimensions import REPORT_DIMENSION_TYPES
 from robosystems.operations.taxonomy_block import reporting_extension
-from robosystems.operations.taxonomy_block.commands import update_taxonomy_block
+from robosystems.operations.taxonomy_block.commands import (
+  create_taxonomy_block,
+  delete_taxonomy_block,
+  update_taxonomy_block,
+)
 from robosystems.operations.taxonomy_block.validators import (
   TaxonomyBlockValidationError,
 )
@@ -131,6 +147,24 @@ def _reference_apply(
       )
     ).scalars()
   )
+  # The command resolves a concept in its own vocabulary or in the library.
+  # One the graph holds elsewhere was linked by hand once the sections existed.
+  home = {str(extension.id), str(extension.parent_taxonomy_id)}
+  foreign = {
+    str(qname)
+    for qname, taxonomy_id in session.execute(
+      select(Element.qname, Element.taxonomy_id).where(
+        Element.qname.in_(list(element_ids))
+      )
+    ).all()
+    if str(taxonomy_id) not in home
+  }
+  through_command = [
+    a for a in load.arcs if a.from_qname not in foreign and a.to_qname not in foreign
+  ]
+  placed_here = [
+    a for a in load.arcs if a.from_qname in foreign or a.to_qname in foreign
+  ]
   reporting_extension.update(
     session,
     UpdateTaxonomyBlockRequest(
@@ -149,7 +183,7 @@ def _reference_apply(
           weight=arc.weight,
           metadata=arc.metadata,
         )
-        for arc in load.arcs
+        for arc in through_command
       ],
     ),
     created_by,
@@ -164,7 +198,7 @@ def _reference_apply(
     )
     session.flush()
   names = [s.name for s in load.sections]
-  return {
+  section_ids = {
     str(name): str(structure_id)
     for name, structure_id in session.execute(
       select(Structure.name, Structure.id).where(
@@ -172,6 +206,26 @@ def _reference_apply(
       )
     ).all()
   }
+  if placed_here:
+    ids = report_import._element_ids(
+      session, {q for a in placed_here for q in (a.from_qname, a.to_qname)}
+    )
+    for arc in placed_here:
+      session.add(
+        Association(
+          structure_id=section_ids[arc.section],
+          from_element_id=ids[arc.from_qname],
+          to_element_id=ids[arc.to_qname],
+          association_type=arc.kind,
+          order_value=arc.order_value,
+          arcrole=arc.arcrole,
+          weight=arc.weight,
+          metadata_=dict(arc.metadata),
+          created_by=created_by,
+        )
+      )
+    session.flush()
+  return section_ids
 
 
 def _reference_remove_sections(
@@ -301,6 +355,16 @@ def _snapshot(session: Session) -> dict[str, Any]:
       select(Structure.id, Structure.name).where(Structure.taxonomy_id == extension.id)
     ).all()
   }
+  names = {**qname, **section}
+
+  def named(value: Any) -> Any:
+    """``value`` with every id of a concept or a section replaced by its name."""
+    if isinstance(value, dict):
+      return {k: named(v) for k, v in sorted(value.items(), key=repr)}
+    if isinstance(value, list):
+      return [named(v) for v in value]
+    return names.get(value, value) if isinstance(value, str) else value
+
   elements = _ordered(
     (
       str(e.qname),
@@ -364,16 +428,15 @@ def _snapshot(session: Session) -> dict[str, Any]:
     own_rules.append(
       (
         section.get(str(rule.target_structure_id)),
+        rule.target_kind,
         rule.rule_origin,
+        rule.rule_category,
         rule.rule_pattern,
         rule.rule_expression,
         rule.rule_severity,
-        repr(
-          [
-            (v.get("variable_name"), v.get("variable_qname"))
-            for v in (rule.rule_variables or [])
-          ]
-        ),
+        rule.rule_message,
+        repr(named(rule.rule_variables or [])),
+        repr(named(rule.metadata_ or {})),
       )
     )
   results = _ordered(
@@ -393,16 +456,82 @@ def _snapshot(session: Session) -> dict[str, Any]:
       str(period_end),
       value,
       string_value,
+      unit,
+      decimals,
+      breakdowns,
     )
-    for structure_id, element_id, period_end, value, string_value in session.execute(
+    for (
+      structure_id,
+      element_id,
+      period_end,
+      value,
+      string_value,
+      unit,
+      decimals,
+      breakdowns,
+    ) in session.execute(
       select(
         FactSet.structure_id,
         Fact.element_id,
         Fact.period_end,
         Fact.value,
         Fact.string_value,
+        Fact.unit,
+        Fact.decimals,
+        select(
+          func.string_agg(
+            Dimension.value, literal_column("'|' ORDER BY dimensions.value")
+          )
+        )
+        .select_from(fact_dimensions)
+        .join(Dimension, Dimension.id == fact_dimensions.c.dimension_id)
+        .where(fact_dimensions.c.fact_id == Fact.id)
+        .scalar_subquery(),
       ).join(FactSet, FactSet.id == Fact.fact_set_id)
     ).all()
+  )
+  # What a delete goes by: each report's vocabulary and the sections it brought.
+  reports = _ordered(
+    (
+      r.name,
+      r.entity_id,
+      r.origin,
+      str(r.taxonomy_id) == str(extension.id),
+      sorted(
+        section.get(sid, f"missing {sid}")
+        for sid in report_import._brought_structure_ids(r)
+      ),
+    )
+    for r in session.execute(select(Report)).scalars()
+  )
+  marked = [
+    t
+    for t in session.execute(select(Taxonomy)).scalars()
+    if received_vocabulary.is_received_vocabulary(t)
+  ]
+  # Arcs outside the vocabulary that name one of its concepts.
+  vocabulary_element_ids = [
+    str(i)
+    for i in session.execute(
+      select(Element.id).where(Element.taxonomy_id == extension.id)
+    ).scalars()
+  ]
+  outside_arcs = session.execute(
+    select(func.count(Association.id)).where(
+      Association.structure_id.not_in(list(section)),
+      or_(
+        Association.from_element_id.in_(vocabulary_element_ids),
+        Association.to_element_id.in_(vocabulary_element_ids),
+      ),
+    )
+  ).scalar_one()
+  taxonomy_rules = _ordered(
+    (r.rule_origin, r.rule_check_kind, r.target_kind)
+    for r in session.execute(
+      select(Rule).where(
+        Rule.taxonomy_id == extension.id, Rule.target_structure_id.is_(None)
+      )
+    ).scalars()
   )
   dimensions = _ordered(
     (
@@ -434,7 +563,10 @@ def _snapshot(session: Session) -> dict[str, Any]:
     "results": results,
     "facts": facts,
     "dimensions": dimensions,
-    "reports": session.execute(select(func.count(Report.id))).scalar_one(),
+    "reports": reports,
+    "marked_taxonomies": len(marked),
+    "outside_arcs": outside_arcs,
+    "taxonomy_rules": taxonomy_rules,
   }
 
 
@@ -448,6 +580,31 @@ def _scenario(session: Session) -> list[dict[str, Any]]:
   """A load into an empty graph, a second report beside it, a replace that
   drops a breakdown, and both deletes, with the graph read after each."""
   seen: list[dict[str, Any]] = []
+  # A firm's own extension already names one KPI, so each report's arcs to it
+  # reach a concept that is neither the library's nor the vocabulary's.
+  library = session.execute(
+    select(Taxonomy).where(Taxonomy.standard == "rs-gaap")
+  ).scalar_one()
+  firm = Taxonomy(
+    name="Firm KPIs",
+    taxonomy_type="reporting_extension",
+    parent_taxonomy_id=library.id,
+    created_by="usr_1",
+  )
+  session.add(firm)
+  session.flush()
+  session.add(
+    Element(
+      qname="kpi:Headcount",
+      name="Headcount",
+      period_type="instant",
+      is_monetary=False,
+      taxonomy_id=firm.id,
+      source="linked",
+      created_by="usr_1",
+    )
+  )
+  session.flush()
   first = _load(session, ACME, with_breakdown=True)
   seen.append(_snapshot(session))
   beside = _load(session, BOLT, headcount=7)
@@ -493,6 +650,12 @@ def test_the_writer_leaves_the_rows_the_command_leaves(tenant):
       assert ours[table] == theirs[table], f"{step}: {table}"
   # The scenario wrote something to compare, and took all of it away again.
   assert len(written[0]["elements"]) >= 4 and written[0]["dimensions"]
+  # The firm's KPI stayed the firm's: linked to, never copied in.
+  assert "kpi:Headcount" not in {e[0] for e in written[0]["elements"]}
+  assert any("kpi:Headcount" in (a[2], a[3]) for a in written[0]["associations"])
+  assert all(
+    len(step["reports"]) == n for step, n in zip(written, (1, 2, 2, 1, 0), strict=True)
+  )
   assert len(written[1]["structures"]) == 6
   assert written[2]["dimensions"] == []
   assert (written[4]["elements"], written[4]["structures"], written[4]["facts"]) == (
@@ -725,6 +888,49 @@ def test_the_received_vocabulary_is_not_edited_through_the_update_operation(tena
       ),
       "usr_1",
       GRAPH,
+    )
+
+  assert _snapshot(session) == before
+
+
+def test_an_authored_block_cannot_take_the_received_vocabularys_marker(tenant):
+  """The importer finds the vocabulary it writes by a metadata key. A block
+  someone authors may not carry it, or the next load would write there."""
+  session = tenant
+  library = session.execute(
+    select(Taxonomy).where(Taxonomy.standard == "rs-gaap")
+  ).scalar_one()
+
+  with pytest.raises(ValueError, match="received reports"):
+    create_taxonomy_block(
+      session,
+      CreateTaxonomyBlockRequest(
+        name="Mine",
+        taxonomy_type="reporting_extension",
+        parent_taxonomy_id=str(library.id),
+        metadata={received_vocabulary.RECEIVED_TAXONOMY_KEY: True},
+      ),
+      "usr_1",
+      GRAPH,
+    )
+
+  assert report_import._received_taxonomy(session) is None
+
+
+def test_the_received_vocabulary_is_not_deleted_through_the_delete_operation(tenant):
+  """Deleting the vocabulary whole would leave its reports naming sections
+  and concepts that are gone."""
+  session = tenant
+  extension = _extension(session)
+  before = _snapshot(session)
+
+  with pytest.raises(ValueError, match="cannot be deleted"):
+    delete_taxonomy_block(
+      session,
+      DeleteTaxonomyBlockRequest(
+        taxonomy_id=str(extension.id), cascade_facts=True, reason="by hand"
+      ),
+      "usr_1",
     )
 
   assert _snapshot(session) == before

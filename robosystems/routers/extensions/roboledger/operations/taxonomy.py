@@ -199,7 +199,9 @@ delete_taxonomy_block_op = _registrar.register(
       "Delete a taxonomy block and return a thin confirmation. "
       "`cascade_facts=True` also deletes Fact rows that reference the "
       "taxonomy's elements; default False fails the delete if such "
-      "facts exist. Library-origin block types surface 501."
+      "facts exist. Library-origin block types surface 501. The Received "
+      "Reports vocabulary is refused (422): delete its reports, and each "
+      "takes what it brought with it."
     ),
     command=cmd_delete_taxonomy_block,
     request_model=DeleteTaxonomyBlockRequest,

@@ -82,6 +82,13 @@ _AXIS_ELEMENT = literal_column("dimensions.metadata->>'axis_element_id'")
 _MEMBER_ELEMENT = literal_column("dimensions.metadata->>'member_element_id'")
 
 
+def _payload(**lists: Any) -> UpdateTaxonomyBlockRequest:
+  """The lists an apply step reads, in the request it takes. Built without
+  the request's own validation: that bounds what one caller may send, and a
+  report's sections and concepts are bounded as a report."""
+  return UpdateTaxonomyBlockRequest.model_construct(**lists)
+
+
 def is_received_vocabulary(taxonomy: Taxonomy) -> bool:
   """Whether ``taxonomy`` is the graph's received-reports vocabulary."""
   metadata = taxonomy.metadata_
@@ -154,9 +161,7 @@ def write(
   sections = apply_structures_to_add(
     session,
     extension,
-    UpdateTaxonomyBlockRequest(
-      taxonomy_id=str(extension.id), structures_to_add=load.sections
-    ),
+    _payload(taxonomy_id=str(extension.id), structures_to_add=load.sections),
     created_by,
   )
   section_ids = {name: str(structure.id) for name, structure in sections.items()}
@@ -351,7 +356,7 @@ def remove_sections(
   apply_structures_to_remove(
     session,
     extension,
-    UpdateTaxonomyBlockRequest(taxonomy_id=str(extension.id), structures_to_remove=ids),
+    _payload(taxonomy_id=str(extension.id), structures_to_remove=ids),
   )
 
 
@@ -433,8 +438,9 @@ def remove_unused_concepts(
 
   Only a concept of this vocabulary that the library did not seed is a
   candidate, and only one with no fact, no line, no child, no arc in any
-  section and no breakdown stated by it. The guard and the selection are one
-  statement, so nothing still referenced is ever removed.
+  section and no breakdown stated by it. The selection is the guard: what it
+  returns is removed, under the vocabulary lock the caller holds, so nothing
+  it found in use is touched.
   """
   candidates = sorted({str(e) for e in element_ids})
   if not candidates:
@@ -467,9 +473,7 @@ def remove_unused_concepts(
     apply_elements_to_remove(
       session,
       extension,
-      UpdateTaxonomyBlockRequest(
-        taxonomy_id=str(extension.id), elements_to_remove=sorted(unused)
-      ),
+      _payload(taxonomy_id=str(extension.id), elements_to_remove=sorted(unused)),
       unused,
     )
   return sorted(unused)
