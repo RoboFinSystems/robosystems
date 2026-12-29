@@ -48,6 +48,7 @@ from robosystems.models.extensions.roboledger.dimension_junctions import (
 from robosystems.operations.roboledger.line_dimensions import (
   REPORT_DIMENSION_TYPES,
 )
+from robosystems.operations.taxonomy_block._helpers import structure_from_request
 from robosystems.operations.taxonomy_block.immutability import (
   find_protected_fact_sets,
 )
@@ -56,7 +57,6 @@ from robosystems.operations.taxonomy_block.reporting_extension import (
 )
 from robosystems.operations.taxonomy_block.update_apply import (
   apply_elements_to_remove,
-  apply_structures_to_add,
   apply_structures_to_remove,
 )
 from robosystems.operations.taxonomy_block.update_validator import (
@@ -97,7 +97,8 @@ def is_received_vocabulary(taxonomy: Taxonomy) -> bool:
 
 @dataclass(frozen=True)
 class Arc:
-  """One arc of a section, by the names the report gives its ends."""
+  """One arc of a section: the section by its key (``section_key``), the ends
+  by the names the report gives them."""
 
   section: str
   kind: str
@@ -112,7 +113,11 @@ class Arc:
 @dataclass
 class Load:
   """What one report brings: the concepts the graph has never seen, its
-  sections, and their arcs."""
+  sections, and their arcs.
+
+  A section is told apart by its role, not its name: a report may give two
+  of its sections one title, and two reports may name a section alike.
+  """
 
   concepts: list[TaxonomyBlockElementRequest] = field(default_factory=list)
   sections: list[TaxonomyBlockStructureRequest] = field(default_factory=list)
@@ -128,6 +133,12 @@ class Leaving:
   dimension_ids: set[str] = field(default_factory=set)
 
 
+def section_key(section: TaxonomyBlockStructureRequest) -> str:
+  """What a load's arcs call one of its sections: the role URI the report
+  states for it, or its name when it states none."""
+  return str(section.role_uri or section.name)
+
+
 def write(
   session: Session,
   extension: Taxonomy,
@@ -137,12 +148,12 @@ def write(
   remove_structure_ids: Collection[str] = (),
   created_by: str,
 ) -> dict[str, str]:
-  """Write one report's vocabulary and return its sections' ids by name.
+  """Write one report's vocabulary and return its sections' ids by key
+  (``section_key``).
 
   ``element_ids`` is every concept the report cites that the graph already
   holds, by qname. ``remove_structure_ids`` are the sections of the report
-  this one replaces; they go first, so the new sections may reuse their
-  names. The caller holds the vocabulary lock.
+  this one replaces; they go first. The caller holds the vocabulary lock.
   """
   remove_sections(session, extension, remove_structure_ids)
   _check(session, extension, load, element_ids)
@@ -158,13 +169,15 @@ def write(
   session.flush()
   resolved = {**element_ids, **{q: str(e.id) for q, e in added.items()}}
 
-  sections = apply_structures_to_add(
-    session,
-    extension,
-    _payload(taxonomy_id=str(extension.id), structures_to_add=load.sections),
-    created_by,
-  )
-  section_ids = {name: str(structure.id) for name, structure in sections.items()}
+  sections: dict[str, Structure] = {}
+  for request in load.sections:
+    structure = structure_from_request(
+      request, taxonomy_id=str(extension.id), created_by=created_by
+    )
+    session.add(structure)
+    sections[section_key(request)] = structure
+  session.flush()
+  section_ids = {key: str(structure.id) for key, structure in sections.items()}
 
   for arc in load.arcs:
     session.add(
@@ -240,37 +253,28 @@ def _check(
           )
         )
 
-  names = [s.name for s in load.sections]
   for section in load.sections:
     if section.extends_network:
       raise ValueError(
         f"received section {section.name!r} extends a library network; a "
         "received section is the report's own."
       )
-  held = (
-    set(
-      session.execute(
-        select(Structure.name).where(
-          Structure.taxonomy_id == extension.id, Structure.name.in_(names)
-        )
-      ).scalars()
-    )
-    if names
-    else set()
-  )
-  for name, count in Counter(names).items():
-    total = count + (1 if name in held else 0)
-    if total > 1:
+  # A section's title is the report's to choose: two sections of one report
+  # may share it, and so may two reports. What a load may not do is state
+  # one role twice, since its arcs could not be told apart.
+  titles = {section_key(s): s.name for s in load.sections}
+  for key, count in Counter(section_key(s) for s in load.sections).items():
+    if count > 1:
       issues.append(
         ValidationIssue(
           phase="uniqueness",
           code="duplicate_structure_name",
-          message=f"structure name {name!r} appears {total} times in the envelope.",
-          context={"structure_name": name, "count": total},
+          message=f"structure {key!r} appears {count} times in the envelope.",
+          context={"structure_name": key, "count": count},
         )
       )
 
-  declared = set(names)
+  declared = set(titles)
   known = set(element_ids) | set(qnames)
   by_network: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
   for arc in load.arcs:
@@ -314,7 +318,7 @@ def _check(
           code="cycle_detected",
           message=(
             f"cycle detected in {kind!r} arcs of structure "
-            f"{section!r}: {' → '.join(cycle)}"
+            f"{titles.get(section, section)!r}: {' → '.join(cycle)}"
           ),
           context={
             "structure_ref": section,
@@ -492,5 +496,6 @@ __all__ = [
   "remove_sections",
   "remove_unused_concepts",
   "remove_unused_dimensions",
+  "section_key",
   "write",
 ]
