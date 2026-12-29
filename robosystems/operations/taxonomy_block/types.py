@@ -12,6 +12,7 @@ if TYPE_CHECKING:
   from sqlalchemy.orm import Session
 
   from robosystems.models.api.taxonomy_block import TaxonomyBlockEnvelope
+  from robosystems.operations.taxonomy_block.envelope import Shape
 
 
 ConstructionMode = Literal["declarative", "extend", "read_only"]
@@ -81,11 +82,15 @@ class TaxonomyBlockRegistryEntry:
   ``taxonomy_id`` (str) for handlers that don't report cascades. Read-
   only block types raise :class:`NotImplementedError`."""
 
-  dispatch_build_envelope: Callable[[Session, str], TaxonomyBlockEnvelope | None]
+  dispatch_build_envelope: Callable[..., TaxonomyBlockEnvelope | None]
   """Handler that reads the taxonomy and packs its envelope. Signature:
-  ``(session, taxonomy_id) -> TaxonomyBlockEnvelope | None``. Returns
-  None when the taxonomy_id doesn't exist or doesn't belong to this
-  block type."""
+  ``(session, taxonomy_id, page=None) -> TaxonomyBlockEnvelope | None``:
+  every section whole, or the page asked for. Returns None when the
+  taxonomy_id doesn't exist or doesn't belong to this block type."""
+
+  envelope_shape: Shape
+  """How the block type projects its rows; a list of blocks summarizes each
+  one through it without reading the block."""
 
   surfaces_in_library: bool = False
   """When True, library-sentinel reads surface this block type. Default

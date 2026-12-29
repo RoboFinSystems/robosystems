@@ -7,7 +7,6 @@ ignored.
 
 from __future__ import annotations
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from robosystems.models.api.taxonomy_block import (
@@ -16,7 +15,8 @@ from robosystems.models.api.taxonomy_block import (
   TaxonomyBlockEnvelope,
   UpdateTaxonomyBlockRequest,
 )
-from robosystems.models.extensions import Structure, Taxonomy
+from robosystems.models.extensions import Taxonomy
+from robosystems.operations.taxonomy_block.envelope import Page, Shape, build
 
 SCHEDULE_BLOCK_TYPE = "schedule"
 SCHEDULE_DISPLAY_NAME = "Schedule Container"
@@ -76,39 +76,16 @@ def delete(
   raise NotImplementedError(_ADMIN_ONLY_MESSAGE)
 
 
-def build_envelope(session: Session, taxonomy_id: str) -> TaxonomyBlockEnvelope | None:
-  taxonomy = session.get(Taxonomy, taxonomy_id)
-  if taxonomy is None or taxonomy.taxonomy_type != SCHEDULE_BLOCK_TYPE:
-    return None
+ENVELOPE_SHAPE = Shape(
+  block_type=SCHEDULE_BLOCK_TYPE,
+  display_name=SCHEDULE_DISPLAY_NAME,
+  category=SCHEDULE_CATEGORY,
+  sections=False,
+)
 
-  structures_rows = (
-    session.execute(
-      select(Structure)
-      .where(Structure.taxonomy_id == taxonomy_id)
-      .order_by(Structure.name)
-    )
-    .scalars()
-    .all()
-  )
 
-  return TaxonomyBlockEnvelope(
-    id=taxonomy.id,
-    name=taxonomy.name,
-    taxonomy_type=taxonomy.taxonomy_type,
-    display_name=SCHEDULE_DISPLAY_NAME,
-    category=SCHEDULE_CATEGORY,
-    parent_taxonomy_id=taxonomy.parent_taxonomy_id,
-    parent_taxonomy_name=None,
-    version=taxonomy.version,
-    standard=taxonomy.standard,
-    namespace_uri=taxonomy.namespace_uri,
-    is_locked=taxonomy.is_locked,
-    elements=[],
-    structures=[],
-    associations=[],
-    rules=[],
-    verification_results=[],
-    element_count=0,
-    structure_count=len(structures_rows),
-    association_count=0,
-  )
+def build_envelope(
+  session: Session, taxonomy_id: str, page: Page | None = None
+) -> TaxonomyBlockEnvelope | None:
+  """The block's envelope: whole, or the ``page`` asked for."""
+  return build(session, taxonomy_id, ENVELOPE_SHAPE, page)

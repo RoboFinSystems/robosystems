@@ -43,6 +43,7 @@ CHART_OF_ACCOUNTS_BLOCK = TaxonomyBlockRegistryEntry(
   dispatch_update=coa_handlers.update,
   dispatch_delete=coa_handlers.delete,
   dispatch_build_envelope=coa_handlers.build_envelope,
+  envelope_shape=coa_handlers.ENVELOPE_SHAPE,
   surfaces_in_library=False,
 )
 
@@ -66,6 +67,7 @@ SCHEDULE_CONTAINER_BLOCK = TaxonomyBlockRegistryEntry(
   dispatch_update=schedule_container_handlers.update,
   dispatch_delete=schedule_container_handlers.delete,
   dispatch_build_envelope=schedule_container_handlers.build_envelope,
+  envelope_shape=schedule_container_handlers.ENVELOPE_SHAPE,
   surfaces_in_library=False,
 )
 
@@ -90,6 +92,7 @@ REPORTING_STANDARD_BLOCK = TaxonomyBlockRegistryEntry(
   dispatch_update=reporting_standard_handlers.update,
   dispatch_delete=reporting_standard_handlers.delete,
   dispatch_build_envelope=reporting_standard_handlers.build_envelope,
+  envelope_shape=reporting_standard_handlers.ENVELOPE_SHAPE,
   surfaces_in_library=True,
 )
 
@@ -114,6 +117,7 @@ REPORTING_EXTENSION_BLOCK = TaxonomyBlockRegistryEntry(
   dispatch_update=reporting_extension_handlers.update,
   dispatch_delete=reporting_extension_handlers.delete,
   dispatch_build_envelope=reporting_extension_handlers.build_envelope,
+  envelope_shape=reporting_extension_handlers.ENVELOPE_SHAPE,
   surfaces_in_library=False,
 )
 
@@ -138,6 +142,7 @@ CUSTOM_ONTOLOGY_BLOCK = TaxonomyBlockRegistryEntry(
   dispatch_update=custom_ontology_handlers.update,
   dispatch_delete=custom_ontology_handlers.delete,
   dispatch_build_envelope=custom_ontology_handlers.build_envelope,
+  envelope_shape=custom_ontology_handlers.ENVELOPE_SHAPE,
   surfaces_in_library=False,
 )
 

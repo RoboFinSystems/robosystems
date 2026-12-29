@@ -111,6 +111,7 @@ from robosystems.models.api.taxonomy_block import (
   TaxonomyBlockElement,
   TaxonomyBlockEnvelope,
   TaxonomyBlockStructure,
+  TaxonomyBlockSummary,
 )
 from robosystems.operations.roboledger.entity_scope import EntityNotInGraphError
 
@@ -1469,7 +1470,8 @@ class TestListAllocationOverrides:
     share.assert_not_called()
 
 
-def _block(elements: int = 3) -> TaxonomyBlockEnvelope:
+def _block(elements: int = 3, held: int | None = None) -> TaxonomyBlockEnvelope:
+  """A chart with ``elements`` rows on this page of the ``held`` it holds."""
   return TaxonomyBlockEnvelope(
     id="tax_coa",
     name="Driftline chart",
@@ -1483,28 +1485,41 @@ def _block(elements: int = 3) -> TaxonomyBlockEnvelope:
     structures=[
       TaxonomyBlockStructure(id="str_1", name="Chart", block_type="chart_of_accounts")
     ],
-    element_count=elements,
+    element_count=elements if held is None else held,
     structure_count=1,
+  )
+
+
+def _summary() -> TaxonomyBlockSummary:
+  return TaxonomyBlockSummary(
+    id="tax_coa",
+    name="Driftline chart",
+    taxonomy_type="chart_of_accounts",
+    display_name="Chart of Accounts",
+    category="Chart",
+    element_count=3,
+    structure_count=1,
+    rule_count=2,
   )
 
 
 @pytest.mark.unit
 class TestTaxonomyBlocks:
-  def test_the_list_answers_the_field_without_the_atoms(self):
+  def test_the_list_answers_the_field(self):
     with (
       _sessions() as session,
-      patch(f"{_BLOCK_FIELDS}.list_taxonomy_blocks", return_value=[_block()]),
-      patch(f"{_BLOCK_READS}.list_taxonomy_blocks", return_value=[_block()]) as read,
+      patch(f"{_BLOCK_FIELDS}.list_taxonomy_blocks", return_value=[_summary()]),
+      patch(f"{_BLOCK_READS}.list_taxonomy_blocks", return_value=[_summary()]) as read,
     ):
       field = _graphql(
-        "{ taxonomyBlocks { id name taxonomyType displayName category "
-        "isLocked elementCount structureCount associationCount } }"
+        f"{{ taxonomyBlocks {{ {_selection('TaxonomyBlockSummary')} }} }}"
       )["taxonomyBlocks"]
       tool = ListTaxonomyBlocksTool(_client())._execute_sync(
         {"taxonomy_type": "chart_of_accounts"}
       )
 
     _assert_answers(_snake(field), tool["blocks"])
+    assert tool["blocks"][0]["rule_count"] == 2
     assert "elements" not in tool["blocks"][0]
     assert read.call_args.args == (session,)
     assert read.call_args.kwargs == {
@@ -1518,7 +1533,7 @@ class TestTaxonomyBlocks:
   def test_one_block_answers_the_field(self):
     with (
       _sessions() as session,
-      patch(f"{_BLOCK_FIELDS}.get_taxonomy_block", return_value=_block()),
+      patch(f"{_BLOCK_FIELDS}.get_taxonomy_block", return_value=_block()) as field_read,
       patch(f"{_BLOCK_READS}.get_taxonomy_block", return_value=_block()) as read,
     ):
       field = _graphql(
@@ -1529,20 +1544,67 @@ class TestTaxonomyBlocks:
     _assert_answers(_snake(field), tool)
     assert tool["truncated"] == []
     assert read.call_args.args == (session, "tax_coa")
+    assert read.call_args.kwargs == {
+      "sections": ["elements", "structures", "associations", "rules"],
+      "limit": 200,
+      "offset": 0,
+    }
+    assert field_read.call_args.kwargs == {
+      "sections": frozenset({"elements", "structures", "associations", "rules"}),
+      "limit": 1000,
+      "offset": 0,
+    }
 
   def test_a_long_section_comes_a_page_at_a_time(self):
     with (
-      _sessions(),
-      patch(f"{_BLOCK_READS}.get_taxonomy_block", return_value=_block(elements=5)),
+      _sessions() as session,
+      patch(
+        f"{_BLOCK_READS}.get_taxonomy_block", return_value=_block(elements=2, held=5)
+      ) as read,
     ):
       tool = GetTaxonomyBlockTool(_client())._execute_sync(
         {"id": "tax_coa", "sections": ["elements"], "limit": 2, "offset": 2}
       )
 
-    assert [row["id"] for row in tool["elements"]] == ["el_2", "el_3"]
+    # The read cuts the page; the tool passes it through and names what is left.
+    assert read.call_args.args == (session, "tax_coa")
+    assert read.call_args.kwargs == {"sections": ["elements"], "limit": 2, "offset": 2}
+    assert [row["id"] for row in tool["elements"]] == ["el_0", "el_1"]
     assert tool["truncated"] == ["elements"]
     assert tool["element_count"] == 5
     assert "structures" not in tool
+
+  def test_the_last_page_of_a_section_is_not_truncated(self):
+    with (
+      _sessions(),
+      patch(
+        f"{_BLOCK_READS}.get_taxonomy_block", return_value=_block(elements=1, held=5)
+      ),
+    ):
+      tool = GetTaxonomyBlockTool(_client())._execute_sync(
+        {"id": "tax_coa", "sections": ["elements"], "limit": 2, "offset": 4}
+      )
+    assert tool["truncated"] == []
+
+  def test_a_container_that_lists_no_rows_has_no_next_page(self):
+    container = TaxonomyBlockEnvelope(
+      id="tax_sched",
+      name="Schedules",
+      taxonomy_type="schedule",
+      display_name="Schedule Container",
+      category="Close",
+      structure_count=6,
+    )
+    with (
+      _sessions(),
+      patch(f"{_BLOCK_READS}.get_taxonomy_block", return_value=container),
+    ):
+      tool = GetTaxonomyBlockTool(_client())._execute_sync(
+        {"id": "tax_sched", "limit": 2}
+      )
+    assert tool["structures"] == []
+    assert tool["structure_count"] == 6
+    assert tool["truncated"] == []
 
   def test_a_missing_block_is_not_found(self):
     with (

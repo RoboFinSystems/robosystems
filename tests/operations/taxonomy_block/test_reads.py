@@ -1,9 +1,10 @@
 """Tests for ``get_taxonomy_block`` + ``list_taxonomy_blocks``.
 
 MagicMock-driven — matches the project's test style for the Taxonomy
-Block ops layer. Verifies registry dispatch, sentinel filtering, and
-that legacy / unregistered ``taxonomy_type`` values surface as ``None``
-without raising.
+Block ops layer. Verifies registry dispatch, the page a read asks for,
+sentinel filtering, and that legacy / unregistered ``taxonomy_type`` values
+surface as ``None`` without raising. What a page holds is tested on real
+rows in ``test_envelope_db.py``.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from robosystems.operations.taxonomy_block import reads
+from robosystems.operations.taxonomy_block.envelope import PAGE_MAX, SECTIONS, Page
 
 
 def _make_row(taxonomy_type: str, taxonomy_id: str = "tx_1") -> MagicMock:
@@ -47,7 +49,40 @@ def test_get_dispatches_to_registered_handler() -> None:
     result = reads.get_taxonomy_block(session, "tx_1")
 
   assert result is fake_envelope
-  fake_entry.dispatch_build_envelope.assert_called_once_with(session, "tx_1")
+  fake_entry.dispatch_build_envelope.assert_called_once_with(
+    session, "tx_1", Page(limit=PAGE_MAX, offset=0, sections=frozenset(SECTIONS))
+  )
+
+
+def test_get_asks_for_the_page_it_was_given() -> None:
+  session = MagicMock()
+  session.get.return_value = _make_row("chart_of_accounts")
+  fake_entry = MagicMock()
+
+  with patch.object(reads.registry_module, "get", return_value=fake_entry):
+    reads.get_taxonomy_block(
+      session, "tx_1", sections=["associations"], limit=25, offset=50
+    )
+
+  fake_entry.dispatch_build_envelope.assert_called_once_with(
+    session, "tx_1", Page(limit=25, offset=50, sections=frozenset({"associations"}))
+  )
+
+
+@pytest.mark.parametrize(
+  "page",
+  [
+    {"limit": 0},
+    {"limit": PAGE_MAX + 1},
+    {"offset": -1},
+    {"sections": ["elements", "facts"]},
+  ],
+)
+def test_get_refuses_a_page_out_of_range(page: dict) -> None:
+  session = MagicMock()
+  with pytest.raises(ValueError):
+    reads.get_taxonomy_block(session, "tx_1", **page)
+  session.get.assert_not_called()
 
 
 def test_list_rejects_unknown_taxonomy_type() -> None:
@@ -96,14 +131,13 @@ def test_list_skips_rows_whose_type_isnt_registered() -> None:
   assert result == []
 
 
-def test_list_projects_each_row_through_dispatcher() -> None:
+def test_list_summarizes_each_row_and_builds_no_envelope() -> None:
   session = MagicMock()
   coa_row = _make_row("chart_of_accounts", "tx_coa")
   session.execute.return_value.scalars.return_value.all.return_value = [coa_row]
 
-  fake_envelope = MagicMock()
+  fake_summary = MagicMock()
   fake_entry = MagicMock()
-  fake_entry.dispatch_build_envelope.return_value = fake_envelope
 
   fake_registry_entries = [
     MagicMock(
@@ -118,8 +152,10 @@ def test_list_projects_each_row_through_dispatcher() -> None:
       reads.registry_module, "list_registered", return_value=fake_registry_entries
     ),
     patch.object(reads.registry_module, "get", return_value=fake_entry),
+    patch.object(reads, "summarize", return_value=fake_summary) as summarize,
   ):
     result = reads.list_taxonomy_blocks(session)
 
-  assert result == [fake_envelope]
-  fake_entry.dispatch_build_envelope.assert_called_once_with(session, "tx_coa")
+  assert result == [fake_summary]
+  summarize.assert_called_once_with(session, coa_row, fake_entry.envelope_shape)
+  fake_entry.dispatch_build_envelope.assert_not_called()

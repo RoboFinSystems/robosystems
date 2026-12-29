@@ -322,6 +322,8 @@ curl -X POST "https://api.robosystems.ai/extensions/$GRAPH_ID/graphql" \
 
 The `origin` field on each element reports `library` for copied-from-public rows and `tenant` for your native additions — a quick way to see the immutability boundary in action.
 
+A block is read a page at a time. `taxonomyBlock` takes `limit` (1 to 1000, the default) and `offset`, and they cut each of `elements`, `structures`, `associations` and `rules` that the query selects; a section it does not select is not read. `elementCount`, `structureCount`, `associationCount` and `ruleCount` are the whole block's, so a section with more rows than came back has another page at `offset` + `limit`. Associations come a structure at a time, in each structure's own order. `taxonomyBlocks` lists every block by its header and the same four counts, with no rows.
+
 ## Reading the Library
 
 There is **one** GraphQL endpoint and one composed `Query` root, Strawberry-backed. What changes is the *scope* the URL selects, not the schema: the library fields are composed unconditionally, so every `library*` field also resolves on the endpoint of any graph with the roboledger or roboinvestor extension. A graph with neither has no extensions schema to read the library through, and answers `EXTENSION_NOT_PROVISIONED`.

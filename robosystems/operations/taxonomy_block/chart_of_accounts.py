@@ -14,10 +14,7 @@ from robosystems.db.integrity import violates
 from robosystems.models.api.taxonomy_block import (
   CreateTaxonomyBlockRequest,
   DeleteTaxonomyBlockRequest,
-  TaxonomyBlockAssociation,
-  TaxonomyBlockElement,
   TaxonomyBlockEnvelope,
-  TaxonomyBlockStructure,
   UpdateTaxonomyBlockRequest,
 )
 from robosystems.models.extensions import (
@@ -47,13 +44,11 @@ from robosystems.operations.taxonomy_block.coa_mappings import (
   BOOK_FRAMEWORK,
   COA_MAPPING_BLOCK_TYPE,
   create_mapping_structure,
-  in_block,
-  mapping_frameworks,
 )
+from robosystems.operations.taxonomy_block.envelope import Page, Shape, build
 from robosystems.operations.taxonomy_block.rule_persistence import (
   persist_tenant_rules,
 )
-from robosystems.operations.taxonomy_block.rule_reads import project_rules
 from robosystems.operations.taxonomy_block.update_apply import (
   apply_associations_to_add,
   apply_associations_to_remove,
@@ -561,145 +556,16 @@ def delete(
   )
 
 
-def build_envelope(session: Session, taxonomy_id: str) -> TaxonomyBlockEnvelope | None:
-  """Read a CoA taxonomy and pack the envelope.
+ENVELOPE_SHAPE = Shape(
+  block_type=COA_BLOCK_TYPE,
+  display_name=COA_DISPLAY_NAME,
+  category=COA_CATEGORY,
+  owned_mappings=True,
+)
 
-  Returns None when the taxonomy row doesn't exist or isn't of type
-  ``chart_of_accounts`` (the dispatcher treats both the same way)."""
-  taxonomy = session.get(Taxonomy, taxonomy_id)
-  if taxonomy is None or taxonomy.taxonomy_type != COA_BLOCK_TYPE:
-    return None
 
-  elements_rows = (
-    session.execute(
-      select(Element)
-      .where(Element.taxonomy_id == taxonomy_id)
-      .order_by(Element.code, Element.name)
-    )
-    .scalars()
-    .all()
-  )
-  structures_rows = (
-    session.execute(
-      select(Structure).where(in_block(taxonomy_id)).order_by(Structure.name)
-    )
-    .scalars()
-    .all()
-  )
-  framework_by_structure = mapping_frameworks(
-    session,
-    [str(s.id) for s in structures_rows if s.block_type == COA_MAPPING_BLOCK_TYPE],
-  )
-
-  structure_ids = [s.id for s in structures_rows]
-  associations_rows: list[Association] = []
-  if structure_ids:
-    associations_rows = list(
-      session.execute(
-        select(Association)
-        .where(Association.structure_id.in_(structure_ids))
-        .order_by(Association.order_value)
-      )
-      .scalars()
-      .all()
-    )
-
-  element_qname_by_id = {e.id: e.qname for e in elements_rows}
-  parent_qname_by_id = {
-    e.id: element_qname_by_id.get(e.parent_id) if e.parent_id else None
-    for e in elements_rows
-  }
-  origin = "library" if taxonomy.is_locked else "tenant"
-
-  trait_by_element: dict[str, str] = {}
-  element_ids = [e.id for e in elements_rows]
-  if element_ids:
-    rows = session.execute(
-      select(ElementTrait, Trait)
-      .join(Trait, ElementTrait.trait_id == Trait.id)
-      .where(
-        ElementTrait.element_id.in_(element_ids),
-        ElementTrait.is_primary.is_(True),
-        Trait.category == "elementsOfFinancialStatements",
-      )
-    ).all()
-    for et, t in rows:
-      trait_by_element[et.element_id] = t.identifier
-
-  elements = [
-    TaxonomyBlockElement(
-      id=e.id,
-      qname=e.qname,
-      name=e.name,
-      trait=trait_by_element.get(e.id),
-      balance_type=e.balance_type,
-      period_type=e.period_type,
-      element_type=e.element_type,
-      is_monetary=e.is_monetary,
-      item_type=e.item_type,
-      parent_qname=parent_qname_by_id.get(e.id),
-      depth=e.depth,
-      origin=origin,
-    )
-    for e in elements_rows
-  ]
-  structures = [
-    TaxonomyBlockStructure(
-      id=s.id,
-      name=s.name,
-      block_type=s.block_type,
-      description=s.description,
-      role_uri=None,
-      target_framework=framework_by_structure.get(str(s.id)),
-    )
-    for s in structures_rows
-  ]
-  associations = [
-    TaxonomyBlockAssociation(
-      id=a.id,
-      structure_id=a.structure_id,
-      from_element_qname=element_qname_by_id.get(a.from_element_id) or "",
-      to_element_qname=element_qname_by_id.get(a.to_element_id) or "",
-      association_type=a.association_type,
-      order_value=a.order_value,
-      arcrole=a.arcrole,
-      weight=a.weight,
-    )
-    for a in associations_rows
-  ]
-
-  parent_taxonomy_name: str | None = None
-  if taxonomy.parent_taxonomy_id:
-    parent = session.get(Taxonomy, taxonomy.parent_taxonomy_id)
-    if parent is not None:
-      parent_taxonomy_name = str(parent.name)
-
-  rules = project_rules(
-    session,
-    taxonomy.id,
-    element_ids=[e.id for e in elements_rows],
-    structure_ids=[s.id for s in structures_rows],
-    qname_by_element_id=element_qname_by_id,
-  )
-
-  return TaxonomyBlockEnvelope(
-    id=taxonomy.id,
-    name=taxonomy.name,
-    taxonomy_type=taxonomy.taxonomy_type,
-    display_name=COA_DISPLAY_NAME,
-    category=COA_CATEGORY,
-    parent_taxonomy_id=taxonomy.parent_taxonomy_id,
-    parent_taxonomy_name=parent_taxonomy_name,
-    version=taxonomy.version,
-    standard=taxonomy.standard,
-    namespace_uri=taxonomy.namespace_uri,
-    is_locked=taxonomy.is_locked,
-    elements=elements,
-    structures=structures,
-    associations=associations,
-    rules=rules,
-    verification_results=[],
-    element_count=len(elements),
-    structure_count=len(structures),
-    association_count=len(associations),
-  )
+def build_envelope(
+  session: Session, taxonomy_id: str, page: Page | None = None
+) -> TaxonomyBlockEnvelope | None:
+  """The block's envelope: whole, or the ``page`` asked for."""
+  return build(session, taxonomy_id, ENVELOPE_SHAPE, page)

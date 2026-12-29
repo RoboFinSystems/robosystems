@@ -14,6 +14,7 @@ from robosystems.models.api.taxonomy_block import (
   TaxonomyBlockEnvelope,
   UpdateTaxonomyBlockRequest,
 )
+from robosystems.operations.taxonomy_block.envelope import Page, Shape
 from robosystems.operations.taxonomy_block.types import TaxonomyBlockRegistryEntry
 
 
@@ -30,7 +31,7 @@ def _dummy_delete(session: Any, payload: BaseModel, deleted_by: str) -> str:
 
 
 def _dummy_build_envelope(
-  session: Any, taxonomy_id: str
+  session: Any, taxonomy_id: str, page: Page | None = None
 ) -> TaxonomyBlockEnvelope | None:
   return None
 
@@ -52,6 +53,11 @@ def _make_entry(**overrides: Any) -> TaxonomyBlockRegistryEntry:
     "dispatch_update": _dummy_update,
     "dispatch_delete": _dummy_delete,
     "dispatch_build_envelope": _dummy_build_envelope,
+    "envelope_shape": Shape(
+      block_type="custom_ontology",
+      display_name="Custom Ontology",
+      category="Custom",
+    ),
     "surfaces_in_library": False,
   }
   defaults.update(overrides)

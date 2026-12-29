@@ -29,6 +29,7 @@ from robosystems.graphql.resolvers._common import (
 from robosystems.graphql.resolvers._common import (
   resolve_pagination as _resolve_pagination,
 )
+from robosystems.graphql.resolvers._common import selects
 from robosystems.graphql.types.ledger import (
   AccountList,
   AccountRegister,
@@ -1555,6 +1556,11 @@ class LedgerQuery:
   ) -> ReportList | None:
     """List one entity's report definitions, newest first.
 
+    Each report's `structures` (its sections) are read only when the query
+    selects them. A received report brings about a hundred, so a list that
+    does not show them is much lighter without the field; one report's
+    sections come from `report`.
+
     Args:
       lifecycle: `CURRENT` (the default) leaves out archived reports,
         `ARCHIVED` returns only those, `ALL` returns every report.
@@ -1567,6 +1573,7 @@ class LedgerQuery:
           session,
           lifecycle=PydanticReportLifecycle(lifecycle.value),
           entity_id=entity_id,
+          sections=selects(info, "reports", "structures"),
         )
     except ValueError, ProgrammingError:
       _raise_ledger_not_initialized()

@@ -744,42 +744,92 @@ class TaxonomyBlockRule(BaseModel):
   )
 
 
-class TaxonomyBlockEnvelope(BaseModel):
+class TaxonomyBlockSummary(BaseModel):
+  """A Taxonomy Block's header and counts, with none of its rows.
+
+  What a list of blocks returns. The counts are the whole block's, so they
+  say how far there is to page when one block is read.
+  """
+
+  id: str = Field(..., description="The taxonomy's id.")
+  name: str = Field(..., description="The taxonomy's name.")
+  taxonomy_type: str = Field(
+    ...,
+    description=(
+      "The block type: `reporting_standard`, `reporting_extension`, "
+      "`chart_of_accounts`, `custom_ontology` or `schedule`."
+    ),
+  )
+  display_name: str = Field(
+    ..., description="The block type's label, e.g. `Chart of Accounts`."
+  )
+  category: str = Field(
+    ...,
+    description=(
+      "The group the block type is listed under: `Chart`, `Reporting`, "
+      "`Library`, `Custom` or `Close`."
+    ),
+  )
+  parent_taxonomy_id: str | None = Field(
+    default=None,
+    description="The library taxonomy a reporting extension extends, when it has one.",
+  )
+  parent_taxonomy_name: str | None = Field(
+    default=None, description="That parent taxonomy's name."
+  )
+  version: str | None = Field(
+    default=None, description="The taxonomy's version label, when it carries one."
+  )
+  standard: str | None = Field(
+    default=None,
+    description="The reporting standard the taxonomy belongs to, e.g. `rs-gaap`.",
+  )
+  namespace_uri: str | None = Field(
+    default=None, description="The namespace the taxonomy's own concepts are named in."
+  )
+  is_locked: bool = Field(
+    default=False,
+    description="True for a library taxonomy, which no graph can change.",
+  )
+
+  element_count: int = Field(
+    default=0, description="Elements the taxonomy holds, however many were read."
+  )
+  structure_count: int = Field(
+    default=0,
+    description=(
+      "Structures the block holds: the taxonomy's own, and for a chart of "
+      "accounts those of the mappings it owns."
+    ),
+  )
+  association_count: int = Field(
+    default=0, description="Associations in those structures."
+  )
+  rule_count: int = Field(
+    default=0,
+    description=(
+      "Rules that target the taxonomy, one of its structures or one of its elements."
+    ),
+  )
+
+
+class TaxonomyBlockEnvelope(TaxonomyBlockSummary):
   """The Taxonomy Block exchange format.
 
   One envelope per taxonomy instance. Carries identity + type,
   registry-sourced display metadata, the parent taxonomy pointer (for
   `reporting_extension` blocks), and bundled atoms (elements,
   structures, associations, rules, verification results).
-  """
 
-  id: str = Field(..., description="Taxonomy row id.")
-  name: str
-  taxonomy_type: str = Field(
-    ...,
-    description=(
-      "Block-type discriminator — 'reporting_standard' | "
-      "'reporting_extension' | 'chart_of_accounts' | 'custom_ontology'."
-    ),
-  )
-  display_name: str = Field(..., description="Registry-sourced display label.")
-  category: str = Field(..., description="Registry-sourced sidebar grouping.")
-  parent_taxonomy_id: str | None = None
-  parent_taxonomy_name: str | None = None
-  version: str | None = None
-  standard: str | None = None
-  namespace_uri: str | None = None
-  is_locked: bool = False
+  A write answers with every section whole. A read answers with a page of
+  each section it was asked for, and the four counts are the whole block's.
+  """
 
   elements: list[TaxonomyBlockElement] = Field(default_factory=list)
   structures: list[TaxonomyBlockStructure] = Field(default_factory=list)
   associations: list[TaxonomyBlockAssociation] = Field(default_factory=list)
   rules: list[TaxonomyBlockRule] = Field(default_factory=list)
   verification_results: list[dict[str, Any]] = Field(default_factory=list)
-
-  element_count: int = 0
-  structure_count: int = 0
-  association_count: int = 0
 
 
 class DeleteTaxonomyBlockResponse(BaseModel):
@@ -807,6 +857,7 @@ __all__ = [
   "TaxonomyBlockRuleRequest",
   "TaxonomyBlockStructure",
   "TaxonomyBlockStructureRequest",
+  "TaxonomyBlockSummary",
   "UpdateTaxonomyBlockRequest",
   "WritableTaxonomyType",
 ]

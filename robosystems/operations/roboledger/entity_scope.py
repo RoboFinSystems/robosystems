@@ -8,6 +8,7 @@ companies received with a shared report, never a scope of this ledger.
 from __future__ import annotations
 
 import calendar
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -198,6 +199,22 @@ def report_entity_id(session: Session, report_id: str) -> str | None:
     {"rid": report_id},
   ).fetchone()
   return str(row.entity_id) if row else None
+
+
+def report_entity_ids(session: Session, report_ids: Collection[str]) -> dict[str, str]:
+  """:func:`report_entity_id` for many reports in one read; a report with no
+  facts has no entry."""
+  if not report_ids:
+    return {}
+  rows = session.execute(
+    text(
+      "SELECT DISTINCT ON (report_id) report_id, entity_id FROM fact_sets "
+      "WHERE report_id = ANY(:rids) AND entity_id IS NOT NULL "
+      "ORDER BY report_id, created_at ASC, id ASC"
+    ),
+    {"rids": list(report_ids)},
+  )
+  return {str(row.report_id): str(row.entity_id) for row in rows}
 
 
 def find_linked_entity_id(
