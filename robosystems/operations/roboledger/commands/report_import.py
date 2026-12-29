@@ -1368,33 +1368,35 @@ def _write_vocabulary(
     concepts=[_element_request(q, model.concepts.get(q)) for q in new_qnames]
   )
   extension = _received_taxonomy(session)
-  names: dict[str, str] = {}
+  keys: dict[str, str] = {}
   for block in sections.blocks:
     if block.role_uri in reused:
       continue
     structure_name = f"{report_label}: {block.name}"
-    names[block.role_uri] = structure_name
     block_type = (
       block.block_type
       if block.block_type in _STATEMENT_BLOCK_TYPES
       else _DISCLOSURE_BLOCK_TYPE
     )
-    load.sections.append(
-      TaxonomyBlockStructureRequest(
-        name=structure_name,
-        # A str; the model validates it against its Literal.
-        block_type=cast("Any", block_type),
-        concept_arrangement=(
-          "text_block"
-          if block_type == _DISCLOSURE_BLOCK_TYPE
-          and _is_text_block(model, sections.membership.get(block.role_uri, []))
-          else None
-        ),
-        role_uri=block.role_uri,
-        description=block.definition,
-        metadata={"received": True},
-      )
+    request = TaxonomyBlockStructureRequest(
+      name=structure_name,
+      # A str; the model validates it against its Literal.
+      block_type=cast("Any", block_type),
+      concept_arrangement=(
+        "text_block"
+        if block_type == _DISCLOSURE_BLOCK_TYPE
+        and _is_text_block(model, sections.membership.get(block.role_uri, []))
+        else None
+      ),
+      role_uri=block.role_uri,
+      description=block.definition,
+      metadata={"received": True},
     )
+    load.sections.append(request)
+    # The report's own role for the section, not its title: a filer may give
+    # two of its sections one title.
+    key = received_vocabulary.section_key(request)
+    keys[block.role_uri] = key
     # A line shown twice under one parent (a balance at the start and at the
     # end of a roll-forward) is one association here: the pair is unique.
     networks = _arcs(block, model, sections)
@@ -1423,7 +1425,7 @@ def _write_vocabulary(
             group["calc_groups"] = ways[(arc.from_qname, arc.to_qname)]
         load.arcs.append(
           received_vocabulary.Arc(
-            section=structure_name,
+            section=key,
             kind=kind,
             from_qname=arc.from_qname,
             to_qname=arc.to_qname,
@@ -1464,8 +1466,8 @@ def _write_vocabulary(
   )
   return _Vocabulary(
     extension=extension,
-    structure_ids={**reused, **{role: created[name] for role, name in names.items()}},
-    created=sorted(created[name] for name in names.values()),
+    structure_ids={**reused, **{role: created[key] for role, key in keys.items()}},
+    created=sorted(created[key] for key in keys.values()),
     concepts_added=new_qnames,
   )
 
@@ -1479,7 +1481,7 @@ def _apply_vocabulary(
   remove_structure_ids: Collection[str],
   created_by: str,
 ) -> dict[str, str]:
-  """Write the load and return its sections' ids by name."""
+  """Write the load and return its sections' ids by key."""
   return received_vocabulary.write(
     session,
     extension,

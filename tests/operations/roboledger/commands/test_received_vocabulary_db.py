@@ -165,6 +165,8 @@ def _reference_apply(
   placed_here = [
     a for a in load.arcs if a.from_qname in foreign or a.to_qname in foreign
   ]
+  # The command knows a section by its name; the writer by its key.
+  name_of = {received_vocabulary.section_key(s): s.name for s in load.sections}
   reporting_extension.update(
     session,
     UpdateTaxonomyBlockRequest(
@@ -174,7 +176,7 @@ def _reference_apply(
       structures_to_remove=sorted(str(s) for s in live),
       associations_to_add=[
         TaxonomyBlockAssociationRequest(
-          structure_ref=arc.section,
+          structure_ref=name_of[arc.section],
           from_ref=arc.from_qname,
           to_ref=arc.to_qname,
           association_type=cast("Any", arc.kind),
@@ -198,7 +200,7 @@ def _reference_apply(
     )
     session.flush()
   names = [s.name for s in load.sections]
-  section_ids = {
+  by_name = {
     str(name): str(structure_id)
     for name, structure_id in session.execute(
       select(Structure.name, Structure.id).where(
@@ -206,6 +208,7 @@ def _reference_apply(
       )
     ).all()
   }
+  section_ids = {key: by_name[name] for key, name in name_of.items()}
   if placed_here:
     ids = report_import._element_ids(
       session, {q for a in placed_here for q in (a.from_qname, a.to_qname)}
@@ -682,9 +685,9 @@ def _concept(qname: str, **fields: Any) -> TaxonomyBlockElementRequest:
   )
 
 
-def _section(name: str) -> TaxonomyBlockStructureRequest:
+def _section(name: str, role_uri: str | None = None) -> TaxonomyBlockStructureRequest:
   return TaxonomyBlockStructureRequest(
-    name=name, block_type=cast("Any", "regulatory_disclosure")
+    name=name, block_type=cast("Any", "regulatory_disclosure"), role_uri=role_uri
   )
 
 
@@ -703,16 +706,88 @@ def _codes(session: Session, extension: Taxonomy, load: received_vocabulary.Load
   return sorted({issue.code for issue in refused.value.issues})
 
 
-def test_a_section_name_the_vocabulary_already_holds_is_refused(tenant):
+def _arcs_by_section(session: Session, extension: Taxonomy, name: str):
+  """Each section of that name with the concepts its arcs end on."""
+  rows = session.execute(
+    select(Structure.id, Element.qname)
+    .join(Association, Association.structure_id == Structure.id)
+    .join(Element, Element.id == Association.to_element_id)
+    .where(Structure.taxonomy_id == extension.id, Structure.name == name)
+  ).all()
+  found: dict[str, set[str]] = {}
+  for structure_id, qname in rows:
+    found.setdefault(str(structure_id), set()).add(str(qname))
+  return found
+
+
+def test_two_sections_of_one_report_may_share_a_title(tenant):
+  # A filer splits one disclosure over two roles and titles both alike. Each
+  # is its own section with its own lines.
+  extension = _extension(tenant)
+  load = received_vocabulary.Load(
+    sections=[
+      _section("Debt (Details)", "http://acme.example/role/DebtDetails"),
+      _section("Debt (Details)", "http://acme.example/role/DebtDetails_1"),
+    ],
+    arcs=[
+      received_vocabulary.Arc(
+        "http://acme.example/role/DebtDetails",
+        "presentation",
+        "rs-gaap:Liabilities",
+        "rs-gaap:Cash",
+      ),
+      received_vocabulary.Arc(
+        "http://acme.example/role/DebtDetails_1",
+        "presentation",
+        "rs-gaap:Liabilities",
+        "rs-gaap:Assets",
+      ),
+    ],
+  )
+  ids = report_import._element_ids(
+    tenant, {"rs-gaap:Liabilities", "rs-gaap:Cash", "rs-gaap:Assets"}
+  )
+  created = received_vocabulary.write(
+    tenant, extension, load, element_ids=ids, created_by="usr_1"
+  )
+
+  assert len(set(created.values())) == 2
+  by_section = _arcs_by_section(tenant, extension, "Debt (Details)")
+  assert by_section == {
+    created["http://acme.example/role/DebtDetails"]: {"rs-gaap:Cash"},
+    created["http://acme.example/role/DebtDetails_1"]: {"rs-gaap:Assets"},
+  }
+
+
+def test_a_section_may_be_named_as_one_the_vocabulary_already_holds(tenant):
   extension = _extension(tenant)
   held = tenant.execute(
     select(Structure.name).where(Structure.taxonomy_id == extension.id).limit(1)
   ).scalar_one()
-  load = received_vocabulary.Load(sections=[_section(held)])
+  load = received_vocabulary.Load(
+    sections=[_section(held, "http://other.example/role/Same")]
+  )
+  received_vocabulary.write(tenant, extension, load, element_ids={}, created_by="u")
+
+  named = tenant.execute(
+    select(Structure.id).where(
+      Structure.taxonomy_id == extension.id, Structure.name == held
+    )
+  ).all()
+  assert len(named) == 2
+
+
+def test_a_role_stated_twice_in_one_load_is_refused(tenant):
+  extension = _extension(tenant)
+  role = "http://acme.example/role/Twice"
+  load = received_vocabulary.Load(
+    sections=[_section("One", role), _section("Two", role)]
+  )
   assert _codes(tenant, extension, load) == ["duplicate_structure_name"]
 
 
-def test_a_section_named_twice_in_one_load_is_refused(tenant):
+def test_two_sections_with_no_role_and_one_name_are_refused(tenant):
+  # Nothing tells them apart, so nothing could say whose an arc is.
   extension = _extension(tenant)
   load = received_vocabulary.Load(sections=[_section("Twice"), _section("Twice")])
   assert _codes(tenant, extension, load) == ["duplicate_structure_name"]
