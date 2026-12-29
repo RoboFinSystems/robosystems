@@ -166,7 +166,10 @@ update_taxonomy_block_op = _registrar.register(
       "`period_type` / `trait` change on such an account, is refused "
       "(422, `protected_facts`) naming the months to reopen first. An "
       "envelope that removes an account's arc and adds one on the same "
-      "primary statement moves it: a reclassification, allowed."
+      "primary statement moves it: a reclassification, allowed. "
+      "The Received Reports vocabulary is refused (422): it holds what "
+      "received reports brought and changes when a report is loaded, "
+      "replaced or deleted."
     ),
     command=cmd_update_taxonomy_block,
     request_model=UpdateTaxonomyBlockRequest,

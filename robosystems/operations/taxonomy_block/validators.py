@@ -702,8 +702,14 @@ def _detect_cycle(arcs: list[tuple[str, str]]) -> list[str] | None:
   return None
 
 
+# The received-reports writer checks a report's own arcs with the same walk.
+detect_cycle = _detect_cycle
+
+
 __all__ = [
   "TaxonomyBlockValidationError",
   "ValidationIssue",
+  "detect_cycle",
+  "load_library_prefixes",
   "validate_create_envelope",
 ]

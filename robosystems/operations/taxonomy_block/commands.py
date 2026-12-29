@@ -130,6 +130,16 @@ def update_taxonomy_block(
     raise ValueError(f"taxonomy_id {body.taxonomy_id!r} not found")
   if taxonomy.is_locked:
     raise ValueError(f"taxonomy {body.taxonomy_id!r} is locked and cannot be updated.")
+  from robosystems.operations.roboledger.commands.received_vocabulary import (
+    is_received_vocabulary,
+  )
+
+  if is_received_vocabulary(taxonomy):
+    raise ValueError(
+      f"taxonomy {body.taxonomy_id!r} holds what this graph's received reports "
+      "brought. It changes when a report is loaded, replaced or deleted, and "
+      "cannot be updated by hand."
+    )
 
   entry = _get_entry_or_422(taxonomy.taxonomy_type)
   _check_authoring_enabled(taxonomy.taxonomy_type, graph_id)

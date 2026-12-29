@@ -196,7 +196,7 @@ def create(
   parent_refs: dict[str, str | None] = {}
 
   for req in payload.elements:
-    element, qname = _element_factory(req, taxonomy, created_by)
+    element, qname = element_from_request(req, taxonomy, created_by)
     session.add(element)
     elements_by_qname[qname] = element
     parent_refs[qname] = req.parent_ref
@@ -332,7 +332,11 @@ def _type_derived_metrics(
       element.item_type = "ratio"
 
 
-def _element_factory(req, taxonomy: Taxonomy, updated_by: str) -> tuple[Element, str]:
+def element_from_request(
+  req, taxonomy: Taxonomy, updated_by: str
+) -> tuple[Element, str]:
+  """A new concept of a reporting extension as the request states it, with
+  its qname. The caller adds the row."""
   qname = req.qname or qname_for(taxonomy.standard, "ext", req.code, req.name)
   element = Element(
     code=req.code,
@@ -395,7 +399,7 @@ def update(
     taxonomy,
     payload,
     updated_by,
-    element_factory=_element_factory,
+    element_factory=element_from_request,
     library_parent_lookup=_library_lookup,
   )
   apply_structures_to_update(session, taxonomy, payload, updated_by)

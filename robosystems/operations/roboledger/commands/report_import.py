@@ -2,10 +2,10 @@
 
 The file is the record of what was received and the rows are downstream of
 it: it is read, checked, stored whole under the report's bundle key, and only
-then projected into the tenant. Concepts and structures go through the
-reporting-extension command rather than being written here, so a received
-report's vocabulary is an ordinary extension of the library; this module
-writes the report, its fact sets and its facts.
+then projected into the tenant. A received report's vocabulary is an
+extension of the library that every such report adds to; its concepts and
+sections are written by ``received_vocabulary``, one report at a time, and
+this module writes the report, its fact sets and its facts.
 """
 
 from __future__ import annotations
@@ -16,12 +16,12 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any, cast
 
-from sqlalchemy import delete, event, exists, or_, select, text, update
+from sqlalchemy import event, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session
 from xbrlkit.check import check_report
 from xbrlkit.information_block import InformationBlock
-from xbrlkit.model import Arc, Concept, Network, Unit, XbrlFact, XbrlModel
+from xbrlkit.model import Concept, Network, Unit, XbrlFact, XbrlModel
 
 from robosystems.config import env
 from robosystems.config.storage.graph import (
@@ -34,7 +34,6 @@ from robosystems.models.api.fact_provenance import AssertedProvenance
 from robosystems.models.api.taxonomy_block import (
   CreateTaxonomyBlockRequest,
   ElementItemType,
-  TaxonomyBlockAssociationRequest,
   TaxonomyBlockElementRequest,
   TaxonomyBlockStructureRequest,
   UpdateTaxonomyBlockRequest,
@@ -44,7 +43,6 @@ from robosystems.models.extensions import (
   Element,
   Fact,
   FactSet,
-  LineItem,
   Report,
   Structure,
   Taxonomy,
@@ -56,6 +54,12 @@ from robosystems.models.extensions.roboledger.dimension_junctions import (
 )
 from robosystems.operations.aws.s3 import S3Client
 from robosystems.operations.information_block.units import stored_unit
+from robosystems.operations.roboledger.commands import received_vocabulary
+from robosystems.operations.roboledger.commands.received_vocabulary import (
+  LIBRARY_SEEDER,
+  RECEIVED_TAXONOMY_KEY,
+  RECEIVED_TAXONOMY_NAME,
+)
 from robosystems.operations.roboledger.fact_set import create_fact_set
 from robosystems.operations.roboledger.line_dimensions import (
   REPORT_DIMENSION_TYPES,
@@ -85,11 +89,6 @@ UPLOAD_SOURCE_SYSTEM = "report_upload"
 SHARE_SOURCE_SYSTEM = "cross_graph_share"
 # The library a received report's own concepts extend.
 BOOK_STANDARD = "rs-gaap"
-RECEIVED_ELEMENT_SOURCE = "linked"
-RECEIVED_TAXONOMY_NAME = "Received Reports"
-RECEIVED_TAXONOMY_KEY = "received_reports"
-# The author the library seed writes on every row it owns.
-LIBRARY_SEEDER = "library-seeder"
 HOLON_MEDIA_TYPE = "application/ld+json"
 
 _STATEMENT_BLOCK_TYPES = frozenset(
@@ -408,8 +407,12 @@ def _import_rehearsed(
   )
   if replaced.report_ids:
     # What the restatement no longer uses goes with the report it replaced.
-    remove_unused_report_dimensions(session)
-    remove_unused_concepts(session, created_by)
+    received_vocabulary.remove_unused_dimensions(
+      session, replaced.leaving.dimension_ids
+    )
+    received_vocabulary.remove_unused_concepts(
+      session, vocabulary.extension, replaced.leaving.element_ids
+    )
 
   totals_checked, totals_failed = _check_totals(
     session, sorted(set(vocabulary.structure_ids.values())), str(report.id), created_by
@@ -753,13 +756,20 @@ def delete_received_reports(
   reports = (
     session.execute(select(Report).where(Report.id.in_(report_ids))).scalars().all()
   )
+  # Read before the rows go: what these reports named is all their removal
+  # can leave unused.
+  left = received_vocabulary.leaving(
+    session,
+    report_ids,
+    [sid for report in reports for sid in _brought_structure_ids(report)],
+  )
   delete_report_fact_sets(session, report_ids)
   for report in reports:
     remove_report_sections(session, report, removed_by)
     session.delete(report)
   session.flush()
-  remove_unused_report_dimensions(session)
-  remove_unused_concepts(session, removed_by)
+  received_vocabulary.remove_unused_dimensions(session, left.dimension_ids)
+  remove_unused_concepts(session, removed_by, left.element_ids)
 
 
 def _write_breakdowns(
@@ -922,24 +932,6 @@ def _report_dimensions(
   }
 
 
-def remove_unused_report_dimensions(session: Session) -> int:
-  """Drop the breakdowns no fact names any more. Returns how many went."""
-  unused = (
-    session.execute(
-      select(Dimension.id).where(
-        Dimension.dimension_type.in_(REPORT_DIMENSION_TYPES),
-        ~exists().where(fact_dimensions.c.dimension_id == Dimension.id),
-      )
-    )
-    .scalars()
-    .all()
-  )
-  if unused:
-    session.execute(delete(Dimension).where(Dimension.id.in_(unused)))
-    session.flush()
-  return len(unused)
-
-
 def _write_facts(
   session: Session,
   model: XbrlModel,
@@ -1055,6 +1047,16 @@ def _period_type(model: XbrlModel, period_end: date) -> str:
 class _Replaced:
   report_ids: list[str]
   structure_ids: list[str]
+  # What the replaced reports named, read before their rows went.
+  leaving: received_vocabulary.Leaving = field(
+    default_factory=received_vocabulary.Leaving
+  )
+
+
+def _brought_structure_ids(report: Report) -> list[str]:
+  """The sections a received report brought, which go when it does."""
+  brought = ((report.metadata_ or {}).get("import") or {}).get("structure_ids", [])
+  return [str(sid) for sid in brought]
 
 
 def _restated_by(
@@ -1093,25 +1095,20 @@ def _delete_previous(
   if not previous:
     return _Replaced([], [])
   ids = [str(r.id) for r in previous]
-  structure_ids = sorted(
-    {
-      sid
-      for r in previous
-      for sid in ((r.metadata_ or {}).get("import") or {}).get("structure_ids", [])
-    }
-  )
+  structure_ids = sorted({sid for r in previous for sid in _brought_structure_ids(r)})
+  left = received_vocabulary.leaving(session, ids, structure_ids)
   delete_report_fact_sets(session, ids)
   for report in previous:
     session.delete(report)
   session.flush()
-  return _Replaced(ids, structure_ids)
+  return _Replaced(ids, structure_ids, left)
 
 
 def remove_report_sections(session: Session, report: Report, removed_by: str) -> None:
   """Drop the sections an uploaded report brought, when the report goes. Its
   fact sets must already be gone; the concepts stay, as other reports of the
   same vocabulary cite them."""
-  wanted = ((report.metadata_ or {}).get("import") or {}).get("structure_ids", [])
+  wanted = _brought_structure_ids(report)
   if not wanted:
     return
   live = session.execute(
@@ -1121,6 +1118,12 @@ def remove_report_sections(session: Session, report: Report, removed_by: str) ->
   for structure_id, taxonomy_id in live:
     by_taxonomy.setdefault(str(taxonomy_id), []).append(str(structure_id))
   for taxonomy_id, structure_ids in by_taxonomy.items():
+    taxonomy = session.get(Taxonomy, taxonomy_id)
+    if taxonomy is not None and received_vocabulary.is_received_vocabulary(taxonomy):
+      received_vocabulary.remove_sections(session, taxonomy, structure_ids)
+      continue
+    # A section kept in an extension someone authored is edited as that
+    # extension is, by its own command.
     reporting_extension.update(
       session,
       UpdateTaxonomyBlockRequest(
@@ -1130,64 +1133,30 @@ def remove_report_sections(session: Session, report: Report, removed_by: str) ->
     )
 
 
-def remove_unused_concepts(session: Session, removed_by: str) -> list[str]:
+def remove_unused_concepts(
+  session: Session, removed_by: str, element_ids: Collection[str] | None = None
+) -> list[str]:
   """Drop the concepts received reports brought that nothing uses any more,
   and return their qnames.
 
-  Only the received-reports vocabulary is looked at, so a library concept is
-  never a candidate, and only a concept with no fact, no line, no arc in any
-  section, and no breakdown stated by it. The removal goes through the
-  vocabulary's own update, which refuses anything still referenced.
+  ``element_ids`` are the concepts a departing report named, which are all
+  its removal can leave unused. Without them every concept of the vocabulary
+  is looked at: a repair, not part of a load or a delete. Only the
+  received-reports vocabulary is looked at, so a library concept is never a
+  candidate, and only a concept with no fact, no line, no arc in any section,
+  and no breakdown stated by it.
   """
   taxonomy = _received_taxonomy(session)
   if taxonomy is None:
     return []
-  child = aliased(Element)
-  # The axis and the member of a breakdown some fact still names.
-  named = {
-    str(element_id)
-    for metadata in session.execute(
-      select(Dimension.metadata_).where(
-        Dimension.dimension_type.in_(REPORT_DIMENSION_TYPES)
-      )
-    ).scalars()
-    for element_id in (
-      (metadata or {}).get("axis_element_id"),
-      (metadata or {}).get("member_element_id"),
-    )
-    if element_id
-  }
-  unused = (
-    session.execute(
-      select(Element.qname)
-      .where(
-        Element.taxonomy_id == taxonomy.id,
-        Element.id.not_in(named),
-        ~exists().where(Fact.element_id == Element.id),
-        ~exists().where(LineItem.element_id == Element.id),
-        ~exists().where(child.parent_id == Element.id),
-        ~exists().where(
-          or_(
-            Association.from_element_id == Element.id,
-            Association.to_element_id == Element.id,
-          )
-        ),
-      )
-      .order_by(Element.qname)
-    )
-    .scalars()
-    .all()
-  )
-  qnames = [str(q) for q in unused if q]
-  if qnames:
-    reporting_extension.update(
-      session,
-      UpdateTaxonomyBlockRequest(
-        taxonomy_id=str(taxonomy.id), elements_to_remove=qnames
-      ),
-      removed_by,
-    )
-  return qnames
+  if element_ids is None:
+    element_ids = [
+      str(element_id)
+      for element_id in session.execute(
+        select(Element.id).where(Element.taxonomy_id == taxonomy.id)
+      ).scalars()
+    ]
+  return received_vocabulary.remove_unused_concepts(session, taxonomy, element_ids)
 
 
 _VOCABULARY_LOCK = "/received-reports-vocabulary"
@@ -1383,6 +1352,9 @@ def _write_vocabulary(
     if b.structure_id in existing
   }
 
+  # A concept is one row in a graph whichever vocabulary holds it (the
+  # library, this one, a firm's own extension, what a share brought), so the
+  # qname is all an arc needs to find either end.
   known = _element_ids(session, cited)
   schema = session.execute(text("SELECT current_schema()")).scalar()
   known.update(
@@ -1391,18 +1363,10 @@ def _write_vocabulary(
     )
   )
   new_qnames = sorted(cited - set(known))
-  elements = [_element_request(q, model.concepts.get(q)) for q in new_qnames]
-  extension = _received_taxonomy(session)
-  # The extension command resolves a concept in its own vocabulary or in the
-  # library. One this graph holds elsewhere (a firm's own extension, or what a
-  # share brought) is linked here instead, once the structures exist.
-  foreign = _foreign_qnames(
-    session, set(known), {str(library.id), str(extension.id) if extension else ""}
+  load = received_vocabulary.Load(
+    concepts=[_element_request(q, model.concepts.get(q)) for q in new_qnames]
   )
-  placed_here: list[tuple[str, str, Arc, dict[str, str]]] = []
-
-  structures: list[TaxonomyBlockStructureRequest] = []
-  associations: list[TaxonomyBlockAssociationRequest] = []
+  extension = _received_taxonomy(session)
   names: dict[str, str] = {}
   for block in sections.blocks:
     if block.role_uri in reused:
@@ -1414,7 +1378,7 @@ def _write_vocabulary(
       if block.block_type in _STATEMENT_BLOCK_TYPES
       else _DISCLOSURE_BLOCK_TYPE
     )
-    structures.append(
+    load.sections.append(
       TaxonomyBlockStructureRequest(
         name=structure_name,
         # A str; the model validates it against its Literal.
@@ -1456,16 +1420,12 @@ def _write_vocabulary(
           group = {"calc_group": network.role_uri}
           if len(ways[(arc.from_qname, arc.to_qname)]) > 1:
             group["calc_groups"] = ways[(arc.from_qname, arc.to_qname)]
-        if arc.from_qname in foreign or arc.to_qname in foreign:
-          placed_here.append((block.role_uri, kind, arc, group))
-          continue
-        associations.append(
-          TaxonomyBlockAssociationRequest(
-            structure_ref=structure_name,
-            from_ref=arc.from_qname,
-            to_ref=arc.to_qname,
-            # A str; the model validates it against its Literal.
-            association_type=cast("Any", kind),
+        load.arcs.append(
+          received_vocabulary.Arc(
+            section=structure_name,
+            kind=kind,
+            from_qname=arc.from_qname,
+            to_qname=arc.to_qname,
             order_value=arc.order,
             arcrole=arc.arcrole,
             weight=arc.weight if kind == "calculation" else None,
@@ -1493,86 +1453,40 @@ def _write_vocabulary(
     session.flush()
     extension = session.get(Taxonomy, created_id)
     assert extension is not None
-  live = set(
-    session.execute(
-      select(Structure.id).where(
-        Structure.taxonomy_id == extension.id,
-        Structure.id.in_(remove_structure_ids),
-      )
-    ).scalars()
-  )
-  taxonomy_id = reporting_extension.update(
+  created = _apply_vocabulary(
     session,
-    UpdateTaxonomyBlockRequest(
-      taxonomy_id=str(extension.id),
-      elements_to_add=elements,
-      structures_to_add=structures,
-      structures_to_remove=sorted(str(s) for s in live),
-      associations_to_add=associations,
-    ),
-    created_by,
+    extension,
+    load,
+    element_ids=known,
+    remove_structure_ids=remove_structure_ids,
+    created_by=created_by,
   )
-  session.flush()
-  if new_qnames:
-    # A received concept is not an account of this graph: ``linked`` keeps it
-    # out of the chart of accounts and gives the graph its qname as written.
-    session.execute(
-      update(Element)
-      .where(Element.taxonomy_id == taxonomy_id, Element.qname.in_(new_qnames))
-      .values(source=RECEIVED_ELEMENT_SOURCE)
-    )
-    session.flush()
-  extension = session.get(Taxonomy, taxonomy_id)
-  assert extension is not None
-  by_name = {
-    row[0]: row[1]
-    for row in session.execute(
-      select(Structure.name, Structure.id).where(
-        Structure.taxonomy_id == taxonomy_id,
-        Structure.name.in_(list(names.values())),
-      )
-    ).all()
-  }
-  created = {role: str(by_name[name]) for role, name in names.items()}
-  structure_ids = {**reused, **created}
-  if placed_here:
-    element_ids = _element_ids(session, cited)
-    for role, kind, arc, group in placed_here:
-      session.add(
-        Association(
-          structure_id=structure_ids[role],
-          from_element_id=element_ids[arc.from_qname],
-          to_element_id=element_ids[arc.to_qname],
-          association_type=kind,
-          order_value=arc.order,
-          arcrole=arc.arcrole,
-          weight=arc.weight if kind == "calculation" else None,
-          metadata_=group,
-          created_by=created_by,
-        )
-      )
-    session.flush()
   return _Vocabulary(
     extension=extension,
-    structure_ids=structure_ids,
-    created=sorted(created.values()),
+    structure_ids={**reused, **{role: created[name] for role, name in names.items()}},
+    created=sorted(created[name] for name in names.values()),
     concepts_added=new_qnames,
   )
 
 
-def _foreign_qnames(
-  session: Session, qnames: set[str], home_taxonomy_ids: set[str]
-) -> set[str]:
-  """The concepts this graph holds outside the given taxonomies."""
-  if not qnames:
-    return set()
-  return {
-    str(qname)
-    for qname, taxonomy_id in session.execute(
-      select(Element.qname, Element.taxonomy_id).where(Element.qname.in_(qnames))
-    ).all()
-    if str(taxonomy_id) not in home_taxonomy_ids
-  }
+def _apply_vocabulary(
+  session: Session,
+  extension: Taxonomy,
+  load: received_vocabulary.Load,
+  *,
+  element_ids: dict[str, str],
+  remove_structure_ids: Collection[str],
+  created_by: str,
+) -> dict[str, str]:
+  """Write the load and return its sections' ids by name."""
+  return received_vocabulary.write(
+    session,
+    extension,
+    load,
+    element_ids=element_ids,
+    remove_structure_ids=remove_structure_ids,
+    created_by=created_by,
+  )
 
 
 # XBRL item type → the `elements.item_type` value domain; the inverse of the

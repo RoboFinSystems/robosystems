@@ -11,6 +11,7 @@ from sqlalchemy import (
   Index,
   String,
   UniqueConstraint,
+  text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -24,6 +25,11 @@ class Dimension(ExtensionsBase):
   __table_args__ = (
     UniqueConstraint("dimension_type", "value", name="uq_dimension_type_value"),
     Index("idx_dimensions_type", "dimension_type"),
+    # A report breakdown keeps the elements its axis and member are in its
+    # metadata. Removing a received concept asks whether any breakdown still
+    # names it, by these.
+    Index("idx_dimensions_axis_element", text("(metadata->>'axis_element_id')")),
+    Index("idx_dimensions_member_element", text("(metadata->>'member_element_id')")),
   )
   id: Mapped[str] = mapped_column(
     String, primary_key=True, default=lambda: generate_prefixed_ulid("dim")
