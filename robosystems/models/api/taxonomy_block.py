@@ -529,31 +529,51 @@ class UpdateTaxonomyBlockRequest(BaseModel):
   row itself. The delta lists mutate atoms incrementally — the validator
   re-runs every create-time check across the projected post-update
   state before anything commits.
+
+  Each list is bounded as the create request's are: 5,000 elements, 100
+  structures, 20,000 associations and 500 rules per list. A larger change
+  is sent as several updates.
   """
 
   taxonomy_id: str
   name: str | None = None
   description: str | None = None
   version: str | None = None
-  elements_to_add: list[TaxonomyBlockElementRequest] = Field(default_factory=list)
-  elements_to_update: list[ElementUpdatePatch] = Field(default_factory=list)
-  elements_to_remove: list[str] = Field(
-    default_factory=list, description="qnames of elements to remove."
+  elements_to_add: list[TaxonomyBlockElementRequest] = Field(
+    default_factory=list, max_length=_MAX_ELEMENTS
   )
-  structures_to_add: list[TaxonomyBlockStructureRequest] = Field(default_factory=list)
-  structures_to_update: list[StructureUpdatePatch] = Field(default_factory=list)
+  elements_to_update: list[ElementUpdatePatch] = Field(
+    default_factory=list, max_length=_MAX_ELEMENTS
+  )
+  elements_to_remove: list[str] = Field(
+    default_factory=list,
+    max_length=_MAX_ELEMENTS,
+    description="qnames of elements to remove.",
+  )
+  structures_to_add: list[TaxonomyBlockStructureRequest] = Field(
+    default_factory=list, max_length=_MAX_STRUCTURES
+  )
+  structures_to_update: list[StructureUpdatePatch] = Field(
+    default_factory=list, max_length=_MAX_STRUCTURES
+  )
   structures_to_remove: list[str] = Field(
-    default_factory=list, description="Structure ids to remove."
+    default_factory=list,
+    max_length=_MAX_STRUCTURES,
+    description="Structure ids to remove.",
   )
   associations_to_add: list[TaxonomyBlockAssociationRequest] = Field(
-    default_factory=list
+    default_factory=list, max_length=_MAX_ASSOCIATIONS
   )
   associations_to_remove: list[str] = Field(
-    default_factory=list, description="Association ids to remove."
+    default_factory=list,
+    max_length=_MAX_ASSOCIATIONS,
+    description="Association ids to remove.",
   )
-  rules_to_add: list[TaxonomyBlockRuleRequest] = Field(default_factory=list)
+  rules_to_add: list[TaxonomyBlockRuleRequest] = Field(
+    default_factory=list, max_length=_MAX_RULES
+  )
   rules_to_remove: list[str] = Field(
-    default_factory=list, description="Rule ids to remove."
+    default_factory=list, max_length=_MAX_RULES, description="Rule ids to remove."
   )
 
   model_config = ConfigDict(

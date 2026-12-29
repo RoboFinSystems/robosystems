@@ -1123,10 +1123,11 @@ def remove_report_sections(session: Session, report: Report, removed_by: str) ->
       received_vocabulary.remove_sections(session, taxonomy, structure_ids)
       continue
     # A section kept in an extension someone authored is edited as that
-    # extension is, by its own command.
+    # extension is, by its own command. A report can bring more sections
+    # than one public request may name, so the request is built unvalidated.
     reporting_extension.update(
       session,
-      UpdateTaxonomyBlockRequest(
+      UpdateTaxonomyBlockRequest.model_construct(
         taxonomy_id=taxonomy_id, structures_to_remove=sorted(structure_ids)
       ),
       removed_by,
