@@ -107,7 +107,7 @@ This is normal, not a fault. Do not report it as a broken review, and do not go 
 
 Opening the pull request is not the end of the job. Reading the review, acting on it and watching the checks is the same work every time, so do it every time, in the same turn, without being asked.
 
-1. **Wait for the review.** The `change-classification` job passes only once the review has been posted, usually a minute or two after the PR opens. Wait for that job, then read the review (`gh pr view <n> --json comments`, the comment from `claude`) and any inline comments (`gh api repos/<owner>/<repo>/pulls/<n>/comments`). A `change:standard` PR has no review: go to step 4. If no review has arrived after 10 minutes, read the job's log, say what it shows, and go on to the checks.
+1. **Read the change class, then wait for the review only if one is coming.** Not every pull request gets a review. Read the label first (`gh pr view <n> --json labels`): on `change:standard` none is coming, so say so and go straight to step 4. On `change:normal` the `change-classification` job passes only once the review has been posted, usually a minute or two after the PR opens. Wait for that job, then read the review (`gh pr view <n> --json comments`, the comment from `claude`) and any inline comments (`gh api repos/<owner>/<repo>/pulls/<n>/comments`). If no review has arrived after 10 minutes, read the job's log, say what it shows, and go on to the checks.
 2. **Judge each finding against the code.** The reviewer saw the diff and nothing else, and it says so when it did not run the tests. Read the code or run something before agreeing or disagreeing. Each finding ends one of four ways:
    - **Right, and this PR's to fix** — a bug, a missing test for behaviour the PR changes, a claim in the description that is not true, a nit that costs a line. Fix it.
    - **A question, or "confirm that…"** — check it and keep the answer for the report.
@@ -135,7 +135,7 @@ After the review and the checks are in, report:
 2. A one-line summary of the title.
 3. Target ← source branches.
 4. The change class the workflow applied (`change:standard` or `change:normal`) — or, if the job did not run, why.
-5. For a normal change, the review's verdict in one line, and each finding with what became of it: fixed (with the commit), checked (with the answer), left (with the reason), or named as a follow-up.
+5. For a normal change, the review's verdict in one line (for a standard change, that no review was due), and each finding with what became of it: fixed (with the commit), checked (with the answer), left (with the reason), or named as a follow-up.
 6. The final state of the checks, and for any that is not green, why.
 7. What is left for the maintainer: the merge, any deploy sequencing, and the follow-ups.
 
