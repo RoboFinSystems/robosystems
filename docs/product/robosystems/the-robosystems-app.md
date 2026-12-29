@@ -31,13 +31,13 @@ See [Connect Claude, ChatGPT or any MCP client](connect-an-mcp-client.md) and [S
 
 **Search** finds text across the documents in the graph, or across the filings on the SEC repository.
 
-**Knowledge Base** is those documents: policies, notes, procedures. You can create and edit your own here. **Memory** is a store on each graph that your assistant can recall later. See [Documents and memory](documents-and-memory.md).
+**Documents** lists them: policies, notes, procedures. You can create and edit your own here. **Memory** is a store on each graph that your assistant can recall later. See [Documents and memory](documents-and-memory.md).
 
 ## Data lake, schema, subgraphs and backups
 
 **Data Lake** holds the graph's staging tables: Parquet files you upload to a generic graph, or, on a RoboLedger or RoboInvestor graph, tables built from its accounting or portfolio records. **Schema** lists the node and relationship types in the graph. **Subgraphs** are separate workspaces on the same instance. **Backups** creates and downloads a copy of the graph. See [Data lake, subgraphs and backups](data-lake-and-subgraphs.md).
 
-On a shared repository such as SEC filings, Knowledge Base, Memory, Data Lake, Schema, Subgraphs and Activity are hidden, and Backups is download-only.
+On a shared repository such as SEC filings, Documents, Memory, Data Lake, Schema, Subgraphs and Activity are hidden, and Backups is download-only.
 
 ## Repositories and usage
 

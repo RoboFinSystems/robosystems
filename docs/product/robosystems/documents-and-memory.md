@@ -7,11 +7,11 @@ section: In the app
 
 A graph holds documents as well as numbers. Your AI assistant can search them, quote them, and, if you ask it to, save a policy or a close procedure so it is there the next time.
 
-## Knowledge Base
+## Documents
 
-**Knowledge Base** lists the documents on the selected graph, whether you created them here or your assistant saved them. Most are markdown, with an optional folder and tags. Anyone who can write to the graph can create, edit and delete them. A document can also be a file kept as it is, such as a bank statement, an invoice or a receipt (PDF, PNG or JPEG, up to 25 MB), added in RoboLedger or by an assistant that can reach the file. A file is listed with the rest but isn't edited here: the file is the record. Memories are kept separately, on the **Memory** page.
+**Documents** lists the documents on the selected graph, whether you created them here or your assistant saved them. Most are markdown, with an optional folder and tags. Anyone who can write to the graph can create, edit and delete them. A document can also be a file kept as it is, such as a bank statement, an invoice or a receipt (PDF, PNG or JPEG, up to 25 MB), added in RoboLedger or by an assistant that can reach the file. A file is listed with the rest but isn't edited here: the file is the record. Memories are kept separately, on the **Memory** page.
 
-Shared repositories such as SEC filings don't have a Knowledge Base of your own. Their filing text is searched through **Search** and through an MCP client connected to that graph.
+Shared repositories such as SEC filings don't hold documents of your own. Their filing text is searched through **Search** and through an MCP client connected to that graph.
 
 Creating and editing documents uses no credits. Neither does search.
 
