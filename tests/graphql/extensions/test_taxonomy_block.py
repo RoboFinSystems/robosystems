@@ -15,6 +15,7 @@ from robosystems.graphql.schema import schema
 from robosystems.models.api.taxonomy_block import (
   TaxonomyBlockElement,
   TaxonomyBlockEnvelope,
+  TaxonomyBlockSummary,
 )
 
 GRAPH_ID = "kg01234567890abcdef"
@@ -81,6 +82,25 @@ def _envelope(
     element_count=1,
   )
 
+
+def _summary(taxonomy_id: str) -> TaxonomyBlockSummary:
+  return TaxonomyBlockSummary(
+    id=taxonomy_id,
+    name="Acme CoA 2026",
+    taxonomy_type="chart_of_accounts",
+    display_name="Chart of Accounts",
+    category="Chart",
+    element_count=412,
+    structure_count=3,
+    association_count=411,
+    rule_count=9,
+  )
+
+
+_SUMMARY_FIELDS = (
+  "{ id name taxonomyType displayName category isLocked "
+  "elementCount structureCount associationCount ruleCount }"
+)
 
 _TB_FIELDS = (
   "{ id name taxonomyType displayName category elementCount "
@@ -160,22 +180,108 @@ class TestTaxonomyBlockQuery:
     get.assert_not_called()
 
 
+class TestTaxonomyBlockPage:
+  def _read(self, query: str):
+    with (
+      _patch_session() as session,
+      patch(GET_PATH, return_value=_envelope("tx_coa_01")) as get,
+    ):
+      result = schema.execute_sync(query, context_value=_ctx())
+    return result, get, session
+
+  def test_only_the_selected_sections_are_read(self) -> None:
+    result, get, session = self._read(
+      'query { taxonomyBlock(id: "tx_coa_01") { id elementCount elements { id } } }'
+    )
+    assert result.errors is None
+    get.assert_called_once_with(
+      session, "tx_coa_01", sections=frozenset({"elements"}), limit=1000, offset=0
+    )
+
+  def test_a_header_only_read_selects_no_section(self) -> None:
+    result, get, session = self._read(
+      'query { taxonomyBlock(id: "tx_coa_01") { id name associationCount } }'
+    )
+    assert result.errors is None
+    get.assert_called_once_with(
+      session, "tx_coa_01", sections=frozenset(), limit=1000, offset=0
+    )
+
+  def test_sections_selected_through_fragments_are_read(self) -> None:
+    result, get, _ = self._read(
+      """
+      query {
+        taxonomyBlock(id: "tx_coa_01") {
+          id
+          ...Arcs
+          ... on TaxonomyBlock { rules { id } }
+        }
+      }
+      fragment Arcs on TaxonomyBlock { associations { id } structures { id } }
+      """
+    )
+    assert result.errors is None
+    assert get.call_args.kwargs["sections"] == frozenset(
+      {"associations", "structures", "rules"}
+    )
+
+  def test_limit_and_offset_cut_the_page(self) -> None:
+    result, get, session = self._read(
+      'query { taxonomyBlock(id: "tx_coa_01", limit: 50, offset: 150) '
+      "{ associations { id } } }"
+    )
+    assert result.errors is None
+    get.assert_called_once_with(
+      session,
+      "tx_coa_01",
+      sections=frozenset({"associations"}),
+      limit=50,
+      offset=150,
+    )
+
+  def test_a_page_out_of_range_is_refused_before_the_read(self) -> None:
+    for arguments in ("limit: 1001", "limit: 0", "offset: -1"):
+      result, get, _ = self._read(
+        f'query {{ taxonomyBlock(id: "tx_coa_01", {arguments}) {{ id }} }}'
+      )
+      assert result.errors is not None
+      assert result.errors[0].extensions["code"] == "INVALID_PAGINATION"
+      get.assert_not_called()
+
+
 class TestTaxonomyBlocksQuery:
-  def test_returns_list_for_tenant_graph(self) -> None:
-    envelopes = [_envelope("tx_a"), _envelope("tx_b")]
+  def test_returns_summaries_for_tenant_graph(self) -> None:
+    summaries = [_summary("tx_a"), _summary("tx_b")]
     with (
       _patch_session(),
-      patch(LIST_PATH, return_value=envelopes) as mock_list,
+      patch(LIST_PATH, return_value=summaries) as mock_list,
     ):
       result = schema.execute_sync(
-        f"query {{ taxonomyBlocks {_TB_FIELDS} }}",
+        f"query {{ taxonomyBlocks {_SUMMARY_FIELDS} }}",
         context_value=_ctx(),
       )
     assert result.errors is None
-    assert len(result.data["taxonomyBlocks"]) == 2
+    rows = result.data["taxonomyBlocks"]
+    assert [row["id"] for row in rows] == ["tx_a", "tx_b"]
+    assert rows[0]["elementCount"] == 412
+    assert rows[0]["ruleCount"] == 9
     mock_list.assert_called_once()
     _, kwargs = mock_list.call_args
     assert kwargs["library_sentinel"] is False
+
+  def test_the_list_has_no_rows_to_select(self) -> None:
+    """A block's rows are read from `taxonomyBlock`, one block at a time."""
+    with (
+      _patch_session(),
+      patch(LIST_PATH, return_value=[]) as mock_list,
+    ):
+      result = schema.execute_sync(
+        "query { taxonomyBlocks { id elements { id } } }",
+        context_value=_ctx(),
+      )
+    assert result.errors is not None
+    assert "elements" in result.errors[0].message
+    mock_list.assert_not_called()
 
   def test_library_sentinel_flag_set_for_library_graph(self) -> None:
     with (
@@ -183,7 +289,7 @@ class TestTaxonomyBlocksQuery:
       patch(LIST_PATH, return_value=[]) as mock_list,
     ):
       result = schema.execute_sync(
-        f"query {{ taxonomyBlocks {_TB_FIELDS} }}",
+        f"query {{ taxonomyBlocks {_SUMMARY_FIELDS} }}",
         context_value=_ctx(graph_id=LIBRARY_GRAPH_ID),
       )
     assert result.errors is None

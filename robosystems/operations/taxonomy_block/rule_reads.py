@@ -1,52 +1,18 @@
-"""Envelope rule projection — ``rules`` table → ``TaxonomyBlockRule`` list.
-
-Rules targeting the taxonomy, its structures or its elements.
-Association-targeted rules are omitted: envelope associations have no id to
-attach them to.
-"""
+"""Envelope rule projection: one ``rules`` row as a ``TaxonomyBlockRule``."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-
-from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from collections.abc import Mapping
 
 from robosystems.models.api.taxonomy_block import TaxonomyBlockRule
 from robosystems.models.extensions import Rule
 
 
-def project_rules(
-  session: Session,
-  taxonomy_id: str,
-  element_ids: Iterable[str],
-  structure_ids: Iterable[str],
-  qname_by_element_id: Mapping[str, str | None],
-) -> list[TaxonomyBlockRule]:
-  """Fetch and project rules scoped to this taxonomy; element targets are
-  projected as qnames via ``qname_by_element_id``."""
-  element_id_list = list(element_ids)
-  structure_id_list = list(structure_ids)
-
-  conditions = [Rule.target_taxonomy_id == taxonomy_id]
-  if structure_id_list:
-    conditions.append(Rule.target_structure_id.in_(structure_id_list))
-  if element_id_list:
-    conditions.append(Rule.target_element_id.in_(element_id_list))
-
-  rows = (
-    session.execute(select(Rule).where(or_(*conditions)).order_by(Rule.created_at))
-    .scalars()
-    .all()
-  )
-
-  return [_rule_to_lite(rule, qname_by_element_id) for rule in rows]
-
-
-def _rule_to_lite(
+def project_rule(
   rule: Rule, qname_by_element_id: Mapping[str, str | None]
 ) -> TaxonomyBlockRule:
-  """Project one Rule row onto :class:`TaxonomyBlockRule`."""
+  """Project one Rule row onto :class:`TaxonomyBlockRule`; an element target
+  is named by its qname where ``qname_by_element_id`` holds one."""
   target_ref: str | None = None
   if rule.target_kind == "structure" and rule.target_structure_id is not None:
     target_ref = str(rule.target_structure_id)
@@ -75,4 +41,4 @@ def _rule_to_lite(
   )
 
 
-__all__ = ["project_rules"]
+__all__ = ["project_rule"]

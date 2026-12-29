@@ -34,6 +34,7 @@ from robosystems.operations.roboledger.reads.taxonomies import (
 )
 from robosystems.operations.taxonomy_block import reads as taxonomy_block_reads
 from robosystems.operations.taxonomy_block.coa_mappings import mapping_owner_id
+from robosystems.operations.taxonomy_block.envelope import PAGE_MAX
 from robosystems.operations.taxonomy_block.immutability import ProtectedFactsError
 
 from ._arguments import bounded_int, invalid, unexpected
@@ -447,9 +448,15 @@ class ListElementArcsTool:
 
 
 # The parts of a taxonomy block envelope that grow with the taxonomy.
-_BLOCK_SECTIONS = ("elements", "structures", "associations", "rules")
+# Each section of a block, and the count that says how many rows it holds.
+_BLOCK_SECTIONS = {
+  "elements": "element_count",
+  "structures": "structure_count",
+  "associations": "association_count",
+  "rules": "rule_count",
+}
 _BLOCK_PAGE_DEFAULT = 200
-_BLOCK_PAGE_MAX = 1000
+_BLOCK_PAGE_MAX = PAGE_MAX
 
 
 class ListTaxonomyBlocksTool:
@@ -474,7 +481,7 @@ class ListTaxonomyBlocksTool:
 - limit (optional, default 50) / offset (optional)
 
 **RETURNS:**
-`blocks`: each with `id`, `name`, `taxonomy_type`, `display_name`, `category`, its parent taxonomy, `version`, `standard`, `is_locked`, and `element_count`, `structure_count` and `association_count`. `total` counts the rows returned.
+`blocks`: each with `id`, `name`, `taxonomy_type`, `display_name`, `category`, its parent taxonomy, `version`, `standard`, `is_locked`, and `element_count`, `structure_count`, `association_count` and `rule_count`. `total` counts the rows returned.
 
 **RELATED TOOLS:**
 - get-taxonomy-block — one block's elements, structures, associations and rules
@@ -519,12 +526,7 @@ class ListTaxonomyBlocksTool:
           limit=limit,
           offset=offset,
         )
-        blocks = [
-          row.model_dump(
-            mode="json", exclude={*_BLOCK_SECTIONS, "verification_results"}
-          )
-          for row in rows
-        ]
+        blocks = [row.model_dump(mode="json") for row in rows]
         return {"blocks": blocks, "total": len(blocks)}
     except ValueError as exc:
       return invalid(str(exc))
@@ -555,7 +557,7 @@ class GetTaxonomyBlockTool:
 - limit (optional, default 200) / offset (optional): a page of each returned section. A reporting standard holds thousands of elements: page through it, or use `search-library-elements` to find a concept
 
 **RETURNS:**
-The block's `id`, `name`, `taxonomy_type`, `display_name`, `category`, parent taxonomy, `version`, `standard`, `is_locked` and the three counts, then each requested section as a list. `truncated` names every section with more rows past this page.
+The block's `id`, `name`, `taxonomy_type`, `display_name`, `category`, parent taxonomy, `version`, `standard`, `is_locked` and the four counts (each the whole block's), then one page of each requested section. `truncated` names every section with more rows past this page.
 
 **RELATED TOOLS:**
 - list-taxonomy-blocks — find a block
@@ -604,7 +606,9 @@ The block's `id`, `name`, `taxonomy_type`, `display_name`, `category`, parent ta
       return invalid(str(exc))
     try:
       with extensions_session(self.client.graph_id) as session:
-        envelope = taxonomy_block_reads.get_taxonomy_block(session, block_id)
+        envelope = taxonomy_block_reads.get_taxonomy_block(
+          session, block_id, sections=sections, limit=limit, offset=offset
+        )
         if envelope is None:
           return {
             "error": "not_found",
@@ -616,12 +620,13 @@ The block's `id`, `name`, `taxonomy_type`, `display_name`, `category`, parent ta
     except Exception:
       return unexpected("get-taxonomy-block")
     truncated = []
-    for name in _BLOCK_SECTIONS:
+    for name, count in _BLOCK_SECTIONS.items():
       rows = result.pop(name)
       if name not in sections:
         continue
-      result[name] = rows[offset : offset + limit]
-      if len(rows) > offset + limit:
+      result[name] = rows
+      # A container counts structures it never lists, so a short page ends it.
+      if len(rows) == limit and result[count] > offset + limit:
         truncated.append(name)
     result["truncated"] = truncated
     return result

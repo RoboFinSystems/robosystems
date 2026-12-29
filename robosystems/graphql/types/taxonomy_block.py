@@ -25,6 +25,9 @@ from robosystems.models.api.taxonomy_block import (
 from robosystems.models.api.taxonomy_block import (
   TaxonomyBlockStructure as PydanticStructure,
 )
+from robosystems.models.api.taxonomy_block import (
+  TaxonomyBlockSummary as PydanticSummary,
+)
 
 # ── Leaf types — hand-written for Literal / JSON compatibility ─────────────
 
@@ -142,7 +145,60 @@ class TaxonomyBlockRule:
 VerificationResultPayload = strawberry.scalars.JSON
 
 
-# ── Top-level envelope — hand-written for verification_results JSON ────────
+# ── Top-level types — hand-written for verification_results JSON ───────────
+
+
+def _summary_field(name: str):
+  """A summary field, described once on the API model for both surfaces."""
+  return strawberry.field(description=PydanticSummary.model_fields[name].description)
+
+
+@strawberry.type
+class TaxonomyBlockSummary:
+  """A Taxonomy Block's header and counts, with none of its rows.
+
+  What `taxonomyBlocks` lists. Read one block's elements, structures,
+  associations and rules with `taxonomyBlock`, a page at a time; the counts
+  here say how many rows each section holds.
+  """
+
+  id: strawberry.ID = _summary_field("id")
+  name: str = _summary_field("name")
+  taxonomy_type: str = _summary_field("taxonomy_type")
+  display_name: str = _summary_field("display_name")
+  category: str = _summary_field("category")
+
+  parent_taxonomy_id: str | None = _summary_field("parent_taxonomy_id")
+  parent_taxonomy_name: str | None = _summary_field("parent_taxonomy_name")
+  version: str | None = _summary_field("version")
+  standard: str | None = _summary_field("standard")
+  namespace_uri: str | None = _summary_field("namespace_uri")
+  is_locked: bool = _summary_field("is_locked")
+
+  element_count: int = _summary_field("element_count")
+  structure_count: int = _summary_field("structure_count")
+  association_count: int = _summary_field("association_count")
+  rule_count: int = _summary_field("rule_count")
+
+  @classmethod
+  def from_pydantic(cls, summary: PydanticSummary) -> TaxonomyBlockSummary:
+    return cls(
+      id=strawberry.ID(summary.id),
+      name=summary.name,
+      taxonomy_type=summary.taxonomy_type,
+      display_name=summary.display_name,
+      category=summary.category,
+      parent_taxonomy_id=summary.parent_taxonomy_id,
+      parent_taxonomy_name=summary.parent_taxonomy_name,
+      version=summary.version,
+      standard=summary.standard,
+      namespace_uri=summary.namespace_uri,
+      is_locked=summary.is_locked,
+      element_count=summary.element_count,
+      structure_count=summary.structure_count,
+      association_count=summary.association_count,
+      rule_count=summary.rule_count,
+    )
 
 
 @strawberry.type
@@ -151,6 +207,11 @@ class TaxonomyBlock:
 
   Consumers (agents via MCP, the React TaxonomyViewer, SDK clients)
   receive the same envelope shape regardless of the taxonomy_type.
+
+  `elements`, `structures`, `associations` and `rules` each hold one page of
+  the block, cut by the `limit` and `offset` given to `taxonomyBlock`. The
+  four counts are the whole block's: a section with more rows than came back
+  has more pages.
   """
 
   id: strawberry.ID
@@ -176,6 +237,7 @@ class TaxonomyBlock:
   element_count: int
   structure_count: int
   association_count: int
+  rule_count: int
 
   @classmethod
   def from_pydantic(cls, envelope: PydanticTaxonomyBlock) -> TaxonomyBlock:
@@ -203,6 +265,7 @@ class TaxonomyBlock:
       element_count=envelope.element_count,
       structure_count=envelope.structure_count,
       association_count=envelope.association_count,
+      rule_count=envelope.rule_count,
     )
 
 
@@ -212,4 +275,5 @@ __all__ = [
   "TaxonomyBlockElement",
   "TaxonomyBlockRule",
   "TaxonomyBlockStructure",
+  "TaxonomyBlockSummary",
 ]
