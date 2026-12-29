@@ -110,6 +110,13 @@ class Structure(ExtensionsBase):
       "idx_structures_role_uri",
       sqlalchemy_text("(metadata->>'role_uri')"),
     ),
+    # Serves the extension-network lookup in ``load_rs_gaap_calculations``, so
+    # finding the few networks that extend the library's does not read every
+    # structure the graph holds.
+    Index(
+      "idx_structures_extends_network",
+      sqlalchemy_text("(metadata->>'extends_network_id')"),
+    ),
     CheckConstraint(
       "block_type IN (" + ", ".join(f"'{v}'" for v in BLOCK_TYPE_VALUES) + ")",
       name="check_block_type",
