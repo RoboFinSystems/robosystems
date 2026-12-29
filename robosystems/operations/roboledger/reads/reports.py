@@ -568,6 +568,7 @@ def list_reports(
   lifecycle: ReportLifecycle = ReportLifecycle.CURRENT,
   *,
   entity_id: str | None = None,
+  sections: bool = True,
 ) -> ReportListResponse:
   """List one entity's report definitions, default the group parent's, most
   recent first.
@@ -576,6 +577,10 @@ def list_reports(
   only those, and ``all`` returns every report. Naming a counterparty (a
   company the graph holds or was sent reports by) lists the reports received
   about it.
+
+  ``sections=False`` leaves each report's ``structures`` empty and unread: a
+  received report brings about a hundred, so a caller that lists reports
+  without showing their sections should not pay for them.
   """
   counterparty = _counterparty(session, entity_id)
   if counterparty is not None:
@@ -591,9 +596,9 @@ def list_reports(
     query = query.where(Report.filing_status == "archived")
   rows = list(session.execute(query).scalars().all())
 
-  structures = report_structures_for(session, rows)
+  structures = report_structures_for(session, rows) if sections else {}
   names = _EntityNames(session, rows)
-  reports = [report_to_response(r, structures[r.id], names.of(r)) for r in rows]
+  reports = [report_to_response(r, structures.get(r.id, []), names.of(r)) for r in rows]
   return ReportListResponse(reports=reports)
 
 

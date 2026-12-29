@@ -1158,6 +1158,68 @@ class TestReportsLifecycle:
     assert lifecycle == ReportLifecycle.ARCHIVED
 
 
+class TestReportsSections:
+  """`reports` reads each report's sections only when the query selects them."""
+
+  _TARGET = "robosystems.operations.roboledger.reads.reports.list_reports"
+
+  def _sections(self, query: str) -> bool:
+    from robosystems.models.api.extensions.reports import ReportListResponse
+
+    with (
+      _patch_session(),
+      patch(self._TARGET, return_value=ReportListResponse(reports=[])) as mock,
+    ):
+      result = schema.execute_sync(query, context_value=_ctx())
+    assert result.errors is None
+    return mock.call_args.kwargs["sections"]
+
+  def test_a_list_that_does_not_select_them_does_not_read_them(self) -> None:
+    assert self._sections("{ reports { reports { id name entityName } } }") is False
+
+  def test_a_list_that_selects_them_reads_them(self) -> None:
+    query = "{ reports { reports { id structures { id name blockType } } } }"
+    assert self._sections(query) is True
+
+  def test_a_selection_inside_a_fragment_counts(self) -> None:
+    query = """
+      query { reports { reports { id ...Sections } } }
+      fragment Sections on Report { structures { id } }
+    """
+    assert self._sections(query) is True
+
+  def test_a_selection_switched_off_by_a_directive_does_not_count(self) -> None:
+    from robosystems.models.api.extensions.reports import ReportListResponse
+
+    query = """
+      query List($sections: Boolean!) {
+        reports { reports { id structures @include(if: $sections) { id } } }
+      }
+    """
+    for wanted in (False, True):
+      with (
+        _patch_session(),
+        patch(self._TARGET, return_value=ReportListResponse(reports=[])) as mock,
+      ):
+        result = schema.execute_sync(
+          query, variable_values={"sections": wanted}, context_value=_ctx()
+        )
+      assert result.errors is None
+      assert mock.call_args.kwargs["sections"] is wanted
+
+    skipped = "{ reports { reports { id structures @skip(if: true) { id } } } }"
+    assert self._sections(skipped) is False
+    in_a_skipped_fragment = """
+      query { reports { reports { id ... on Report @skip(if: true) { structures { id } } } } }
+    """
+    assert self._sections(in_a_skipped_fragment) is False
+
+  def test_a_field_named_alike_elsewhere_does_not_count(self) -> None:
+    """Only `reports.reports.structures`; an alias does not hide it either."""
+    assert self._sections("{ reports { structures: reports { id } } }") is False
+    assert self._sections("{ reports { reports { s: structures { id } } } }") is True
+
+
 class TestReportDownloadUrl:
   """`reportDownloadUrl` resolver — presigned-URL read that replaced the
   retired `GET .../reports/{id}/download` REST endpoint."""

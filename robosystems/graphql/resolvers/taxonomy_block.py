@@ -5,11 +5,8 @@ Same session model as the Information Block resolver.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-
 import strawberry
 from strawberry.types import Info
-from strawberry.types.nodes import SelectedField, Selection
 
 from robosystems.db.extensions import LIBRARY_GRAPH_ID
 from robosystems.graphql.context import GraphQLContext, require_graph_id
@@ -19,6 +16,7 @@ from robosystems.graphql.resolvers._common import (
 from robosystems.graphql.resolvers._common import (
   resolve_pagination as _resolve_pagination,
 )
+from robosystems.graphql.resolvers._common import selects
 from robosystems.graphql.types.taxonomy_block import (
   TaxonomyBlock,
   TaxonomyBlockSummary,
@@ -32,18 +30,7 @@ from robosystems.operations.taxonomy_block.reads import (
 
 def _asked_sections(info: Info[GraphQLContext, None]) -> frozenset[str]:
   """The sections of a block the query selects, through any fragment."""
-  asked: set[str] = set()
-
-  def walk(selections: Iterable[Selection]) -> None:
-    for selection in selections:
-      if isinstance(selection, SelectedField):
-        asked.add(selection.name)
-      else:
-        walk(selection.selections)
-
-  for field in info.selected_fields:
-    walk(field.selections)
-  return frozenset(asked) & frozenset(SECTIONS)
+  return frozenset(name for name in SECTIONS if selects(info, name))
 
 
 @strawberry.type

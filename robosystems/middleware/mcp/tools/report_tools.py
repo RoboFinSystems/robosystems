@@ -112,6 +112,7 @@ class ListReportsTool:
           session,
           lifecycle=ReportLifecycle(lifecycle),
           entity_id=arguments.get("entity_id") or None,
+          sections=False,
         )
     except EntityNotInGraphError as e:
       return {"error": "entity_not_found", "message": str(e)}
@@ -119,8 +120,8 @@ class ListReportsTool:
       return database_failure("list-reports", e)
     except Exception:
       return unexpected("list-reports")
-    # The taxonomy's structures repeat on every report of it; a report's
-    # sections are read through `disclosures`.
+    # A report's sections are read through `disclosures`, so the list neither
+    # reads nor returns them.
     return response.model_dump(
       mode="json", exclude={"reports": {"__all__": {"structures"}}}
     )

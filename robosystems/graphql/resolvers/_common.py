@@ -5,13 +5,14 @@ session prelude every data resolver runs.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import strawberry
 import strawberry.exceptions
 from sqlalchemy.orm import Session
 from strawberry.types import Info
+from strawberry.types.nodes import SelectedField, Selection
 
 from robosystems.graphql.context import (
   GraphQLContext,
@@ -127,6 +128,36 @@ def open_library_session(info: Info[GraphQLContext, None]):
     require_any_extension(info, ("roboledger", "roboinvestor"))
 
   return extensions_session(graph_id)
+
+
+def _left_out(selection: Selection) -> bool:
+  """Whether `@include(if: false)` or `@skip(if: true)` drops the selection."""
+  directives = selection.directives or {}
+  return (
+    directives.get("include", {}).get("if") is False
+    or directives.get("skip", {}).get("if") is True
+  )
+
+
+def selects(info: Info[GraphQLContext, None], *path: str) -> bool:
+  """Whether the query selects the field at ``path`` beneath the one being
+  resolved, through any fragment and after `@include` and `@skip`. For a
+  field that costs a read of its own: a resolver asks before it loads what
+  nobody selected."""
+
+  def reaches(selections: Iterable[Selection], names: tuple[str, ...]) -> bool:
+    for selection in selections:
+      if _left_out(selection):
+        continue
+      if not isinstance(selection, SelectedField):
+        if reaches(selection.selections, names):
+          return True
+      elif selection.name == names[0]:
+        if len(names) == 1 or reaches(selection.selections, names[1:]):
+          return True
+    return False
+
+  return any(reaches(field.selections, path) for field in info.selected_fields)
 
 
 async def load_once(
