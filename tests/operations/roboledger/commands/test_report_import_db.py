@@ -865,6 +865,61 @@ def test_the_calculation_network_is_read_once_for_the_whole_load(tenant):
   assert loaded.call_count == 1
 
 
+def test_listing_reports_reads_the_same_whether_one_is_held_or_many(tenant):
+  """The list names each report's company without a read per report."""
+  from sqlalchemy import event
+
+  from robosystems.models.api.extensions.reports import ReportLifecycle
+  from robosystems.operations.roboledger.reads.reports import list_reports
+
+  session = tenant["session"]
+
+  def listed() -> tuple[int, dict[str, str | None]]:
+    session.flush()
+    session.expire_all()
+    sent: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+      sent.append(statement)
+
+    bind = session.get_bind()
+    event.listen(bind, "before_cursor_execute", record)
+    try:
+      response = list_reports(session, ReportLifecycle.ALL)
+    finally:
+      event.remove(bind, "before_cursor_execute", record)
+    return len(sent), {r.id: r.entity_name for r in response.reports}
+
+  first = import_report(
+    session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+  statements_for_one, names = listed()
+  assert names == {first.report_id: "Acme Co"}
+
+  expected = dict(names)
+  for number in range(2, 6):
+    issuer = f"ent_issuer_{number}"
+    session.add(
+      Entity(
+        id=issuer,
+        name=f"Company {number}",
+        source="linked",
+        is_parent=False,
+        status="active",
+        created_by="usr_1",
+      )
+    )
+    session.flush()
+    loaded = import_report(
+      session, GRAPH, holon_text=_holon(), entity_id=issuer, created_by="usr_1"
+    )
+    expected[loaded.report_id] = f"Company {number}"
+
+  statements_for_five, names = listed()
+  assert names == expected
+  assert statements_for_five == statements_for_one
+
+
 def test_a_received_reports_sums_stay_out_of_the_librarys_network(tenant):
   """The library's calculation network is the library's arcs and those of the
   networks that extend it. A received section's own sums foot that section

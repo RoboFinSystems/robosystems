@@ -384,34 +384,75 @@ def resolve_entity_name(session: Session, report_def: Report) -> str | None:
   falling back to the group parent. The consolidation entity's report is the
   group's consolidated statements, named for the group parent; the group
   parent's own report is its books alone, and says so."""
-  from robosystems.operations.roboledger.entity_scope import (
-    find_linked_entity_id,
-    find_parent_entity,
-    report_entity_id,
-  )
+  return _EntityNames(session, [report_def]).of(report_def)
 
-  facts_entity_id = report_entity_id(session, report_def.id)
-  if report_def.source_graph_id:
-    linked_id = find_linked_entity_id(
-      session, report_def.source_graph_id, facts_entity_id
+
+class _EntityNames:
+  """:func:`resolve_entity_name` for one report or a list of them. What the
+  reports have in common (their entities, the group parent, each sender's
+  linked row) is read once, so a list costs a few reads however long it is."""
+
+  def __init__(self, session: Session, reports: list[Report]) -> None:
+    from robosystems.operations.roboledger.entity_scope import report_entity_ids
+
+    self._session = session
+    self._facts_entity = report_entity_ids(session, [r.id for r in reports])
+    own = {
+      r.entity_id or self._facts_entity.get(r.id)
+      for r in reports
+      if not r.source_graph_id
+    } - {None}
+    # Held here so the session keeps each row: `session.get` then reads none
+    # of them a second time.
+    self._held: list[Entity] = (
+      list(session.execute(select(Entity).where(Entity.id.in_(own))).scalars())
+      if own
+      else []
     )
-    entity = session.get(Entity, linked_id) if linked_id else None
-  else:
+    self._linked: dict[tuple[str, str | None], Entity | None] = {}
+    self._parent: Entity | None = None
+    self._parent_read = False
+
+  def _group_parent(self) -> Entity | None:
+    from robosystems.operations.roboledger.entity_scope import find_parent_entity
+
+    if not self._parent_read:
+      self._parent = find_parent_entity(self._session)
+      self._parent_read = True
+    return self._parent
+
+  def _sender(self, source_graph_id: str, facts_entity_id: str | None) -> Entity | None:
+    key = (source_graph_id, facts_entity_id)
+    if key not in self._linked:
+      linked_id = find_linked_entity_id(self._session, source_graph_id, facts_entity_id)
+      self._linked[key] = self._session.get(Entity, linked_id) if linked_id else None
+    return self._linked[key]
+
+  def of(self, report_def: Report) -> str | None:
+    facts_entity_id = self._facts_entity.get(report_def.id)
+    if report_def.source_graph_id:
+      entity = self._sender(report_def.source_graph_id, facts_entity_id)
+      return entity.name if entity else None
+
     own_id = report_def.entity_id or facts_entity_id
-    entity = session.get(Entity, own_id) if own_id else None
+    entity = self._session.get(Entity, own_id) if own_id else None
     if entity is None:
-      entity = find_parent_entity(session)
+      entity = self._group_parent()
     elif entity.entity_role == "consolidation":
-      parent = find_parent_entity(session)
+      parent = self._group_parent()
       return consolidated_name(parent.name) if parent else entity.name
     if (
       entity is not None
       and not report_def.is_received
-      and is_group_parent(session, entity.id)
-      and _has_member_in_period(session, entity.id, report_def)
+      and self._is_group_parent(entity.id)
+      and _has_member_in_period(self._session, entity.id, report_def)
     ):
       return parent_only_name(entity.name)
-  return entity.name if entity else None
+    return entity.name if entity else None
+
+  def _is_group_parent(self, entity_id: str) -> bool:
+    parent = self._group_parent()
+    return parent is not None and parent.id == entity_id
 
 
 def _has_member_in_period(session: Session, parent_id: str, report_def: Report) -> bool:
@@ -551,10 +592,8 @@ def list_reports(
   rows = list(session.execute(query).scalars().all())
 
   structures = report_structures_for(session, rows)
-  reports = [
-    report_to_response(r, structures[r.id], resolve_entity_name(session, r))
-    for r in rows
-  ]
+  names = _EntityNames(session, rows)
+  reports = [report_to_response(r, structures[r.id], names.of(r)) for r in rows]
   return ReportListResponse(reports=reports)
 
 
