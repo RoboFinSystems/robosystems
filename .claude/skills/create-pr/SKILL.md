@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: "Open a pull request for the current branch, writing the title and description from the work actually done in this session rather than reconstructing it from the diff. Use for \"create a PR\", \"open a PR\", \"ship it\", or after committing a finished unit of work."
+description: "Open a pull request for the current branch, writing the title and description from the work actually done in this session rather than reconstructing it from the diff, then stay with it until the review and the checks are in and act on what the review found. Use for \"create a PR\", \"open a PR\", \"ship it\", or after committing a finished unit of work."
 argument-hint: "[target-branch] [review]"
 metadata:
   lane: build
@@ -90,7 +90,7 @@ Every pull request that changes code gets a `@claude` review. This is a change-m
 - It records the change class on the PR: `change:standard` for dependency bumps, manifests and lockfiles, documentation and release notes (test gate only, no review); `change:normal` for anything that touches platform or application code.
 - For a normal change it posts `@claude please review this PR` **once**, if no such request exists, and waits for the review before the job passes.
 
-Posting the request here as well would trigger a second review of the same change, which doubles the cost for nothing. After creating the PR, confirm the job ran and applied a label; that is the whole of your part. Post the request by hand only if the job is absent in the repository you are in (the rollout is per repository) or it failed before requesting.
+Posting the request here as well would trigger a second review of the same change, which doubles the cost for nothing. After creating the PR, confirm the job ran and applied a label, then go on to §6. Post the request by hand only if the job is absent in the repository you are in (the rollout is per repository) or it failed before requesting.
 
 Two things this is **not**:
 
@@ -103,14 +103,41 @@ If the review workflow does not fire (it is gated to `OWNER`/`MEMBER`/`COLLABORA
 
 This is normal, not a fault. Do not report it as a broken review, and do not go hunting for a misconfiguration — check whether the PR touches `claude.yml` first. It also means a change to the review workflow itself can never be validated by its own PR; it has to be merged and then exercised by the next unrelated PR.
 
+### 6. Stay with the PR — the review, the checks, the fixes
+
+Opening the pull request is not the end of the job. Reading the review, acting on it and watching the checks is the same work every time, so do it every time, in the same turn, without being asked.
+
+1. **Wait for the review.** The `change-classification` job passes only once the review has been posted, usually a minute or two after the PR opens. Wait for that job, then read the review (`gh pr view <n> --json comments`, the comment from `claude`) and any inline comments (`gh api repos/<owner>/<repo>/pulls/<n>/comments`). A `change:standard` PR has no review: go to step 4. If no review has arrived after 10 minutes, read the job's log, say what it shows, and go on to the checks.
+2. **Judge each finding against the code.** The reviewer saw the diff and nothing else, and it says so when it did not run the tests. Read the code or run something before agreeing or disagreeing. Each finding ends one of four ways:
+   - **Right, and this PR's to fix** — a bug, a missing test for behaviour the PR changes, a claim in the description that is not true, a nit that costs a line. Fix it.
+   - **A question, or "confirm that…"** — check it and keep the answer for the report.
+   - **Wrong, or already handled** — one line saying why, with the file or the check that shows it.
+   - **Right, but outside this PR** — name it as a follow-up. Do not widen the PR, and do not open an issue unasked.
+
+   A finding that would change the design or the public API surface, or that needs a decision, goes to the user as a question before any fix.
+3. **Push the fixes.**
+   - Check the PR is still open first (`gh pr view <n> --json state`). A merged PR means the fix is a new branch, never a push to the old one.
+   - Run the gate for what changed — the module's tests at least, `just test-all` when the fix is more than a line or two — then commit on the branch with files staged by name, and push.
+   - If the fix makes the description untrue, update it with `gh pr edit`.
+   - Do not ask for a second review. The workflow asks once per pull request; a second request is a second review of the same change.
+   - Do not answer the review on the PR unless asked, and never edit or delete the review comment: it is the change-management record.
+   - **On a security fix**, read the review for mechanics the description deliberately withheld. If it spells them out, tell the user at once; hiding the comment is their call.
+4. **Wait for the checks.** `gh pr checks <n> --watch --interval 30`, with a 10-minute timeout on the call; run it again if it times out. Read the result itself rather than a piped tail of it.
+   - A check this PR broke: read the log (`gh run view <run> --log-failed`), fix it, push, and watch again.
+   - A check this PR did not break — a flaky job, a runner fault: say so with the evidence, and rerun it once at most.
+5. **Never merge.** The maintainer merges. Hand back the link once the review is read and the checks are green, or as soon as something needs a person.
+
 ## Output
 
-After creating the PR, report:
+After the review and the checks are in, report:
 
 1. The PR URL.
 2. A one-line summary of the title.
 3. Target ← source branches.
-4. The change class the workflow applied (`change:standard` or `change:normal`), and for a normal change that the review request is on the PR — or, if the job did not run, why.
+4. The change class the workflow applied (`change:standard` or `change:normal`) — or, if the job did not run, why.
+5. For a normal change, the review's verdict in one line, and each finding with what became of it: fixed (with the commit), checked (with the answer), left (with the reason), or named as a follow-up.
+6. The final state of the checks, and for any that is not green, why.
+7. What is left for the maintainer: the merge, any deploy sequencing, and the follow-ups.
 
 ## Arguments
 
