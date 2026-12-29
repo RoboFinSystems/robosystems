@@ -261,7 +261,8 @@ def _check(
       )
   # A section's title is the report's to choose: two sections of one report
   # may share it, and so may two reports. What a load may not do is state
-  # one role twice, since its arcs could not be told apart.
+  # one role twice, since its arcs could not be told apart. The issue keeps
+  # the validator's code; its ``structure_name`` is the section's key here.
   titles = {section_key(s): s.name for s in load.sections}
   for key, count in Counter(section_key(s) for s in load.sections).items():
     if count > 1:
