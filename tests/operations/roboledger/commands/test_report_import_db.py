@@ -54,6 +54,9 @@ from robosystems.operations.roboledger.commands.report_import import (
 )
 from robosystems.operations.roboledger.commands.reports import delete_report
 from robosystems.operations.roboledger.reads.dimensions import list_dimensions
+from robosystems.operations.roboledger.reports.calc_dag import (
+  load_rs_gaap_calculations,
+)
 from tests.tenant_schema import claim_provisioned_schema, release_tenant_schema
 
 pytestmark = pytest.mark.integration
@@ -845,6 +848,44 @@ def test_a_package_that_foots_has_every_total_checked_and_passing(tenant):
   assert result.totals_failed == []
   assert result.totals_checked.get("pass", 0) >= 2
   assert "fail" not in result.totals_checked
+
+
+def test_the_calculation_network_is_read_once_for_the_whole_load(tenant):
+  """Two sections state a total; the library's network is loaded for the first
+  and handed to the second, not read again for each."""
+  session = tenant["session"]
+  target = (
+    "robosystems.operations.roboledger.reports.calc_dag.load_rs_gaap_calculations"
+  )
+  with patch(target, wraps=load_rs_gaap_calculations) as loaded:
+    result = import_report(
+      session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+    )
+  assert result.totals_checked.get("pass", 0) >= 2
+  assert loaded.call_count == 1
+
+
+def test_a_received_reports_sums_stay_out_of_the_librarys_network(tenant):
+  """The library's calculation network is the library's arcs and those of the
+  networks that extend it. A received section's own sums foot that section
+  only, so the network reads the same before and after a report arrives."""
+  session = tenant["session"]
+  before = load_rs_gaap_calculations(session)
+  assert before
+  import_report(
+    session, GRAPH, holon_text=_holon(), entity_id=ISSUER, created_by="usr_1"
+  )
+  received = session.execute(
+    select(func.count())
+    .select_from(Association)
+    .join(Structure, Structure.id == Association.structure_id)
+    .where(
+      Association.association_type == "calculation",
+      Structure.name.like("%: Balance Sheet"),
+    )
+  ).scalar_one()
+  assert received >= 2
+  assert load_rs_gaap_calculations(session) == before
 
 
 def test_recording_differences_still_refuses_every_other_failure(tenant):

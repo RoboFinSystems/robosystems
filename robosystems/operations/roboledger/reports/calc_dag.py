@@ -22,6 +22,8 @@ from sqlalchemy.orm import Session
 # network is read; the library structure itself stays library-only.
 EXTENDS_NETWORK_KEY = "extends_network_id"
 
+CALCULATIONS_STANDARD = "rs-gaap-calculations"
+
 PPE_NET_QNAME = "rs-gaap:PropertyPlantAndEquipmentNet"
 PPE_GROSS_QNAME = "rs-gaap:PropertyPlantAndEquipmentGross"
 PPE_ACCUMULATED_DEPRECIATION_QNAME = (
@@ -46,20 +48,32 @@ def load_rs_gaap_calculations(
   layers onto a statement foots that statement's subtotal everywhere the DAG
   is read.
   """
+  # Two lookups, each from its own index: the library's arcs by its taxonomy,
+  # and the extension networks by the key they carry. Neither reads the arcs
+  # or the structures of anything else the graph holds.
   rows = session.execute(
-    text("""
-      SELECT a.from_element_id AS parent, a.to_element_id AS child, a.weight
-      FROM associations a
-      JOIN structures s ON s.id = a.structure_id
-      JOIN taxonomies t ON t.id = s.taxonomy_id
-      WHERE a.association_type = 'calculation'
-        AND (
-          t.standard = 'rs-gaap-calculations'
-          OR (s.metadata ->> :extends_key IS NOT NULL AND s.is_active = true)
-        )
-      ORDER BY (t.standard = 'rs-gaap-calculations') DESC, a.order_value
-    """),
-    {"extends_key": EXTENDS_NETWORK_KEY},
+    text(f"""
+      SELECT parent, child, weight
+      FROM (
+        SELECT a.from_element_id AS parent, a.to_element_id AS child, a.weight,
+               a.order_value, 0 AS tier
+        FROM taxonomies t
+        JOIN structures s ON s.taxonomy_id = t.id
+        JOIN associations a ON a.structure_id = s.id
+        WHERE t.standard = '{CALCULATIONS_STANDARD}'
+          AND a.association_type = 'calculation'
+        UNION ALL
+        SELECT a.from_element_id, a.to_element_id, a.weight, a.order_value, 1
+        FROM structures s
+        JOIN taxonomies t ON t.id = s.taxonomy_id
+        JOIN associations a ON a.structure_id = s.id
+        WHERE s.metadata ->> '{EXTENDS_NETWORK_KEY}' IS NOT NULL
+          AND s.is_active = true
+          AND t.standard IS DISTINCT FROM '{CALCULATIONS_STANDARD}'
+          AND a.association_type = 'calculation'
+      ) arcs
+      ORDER BY tier, order_value, parent, child
+    """)
   ).fetchall()
   calculations: dict[str, list[tuple[str, float]]] = {}
   seen: set[tuple[str, str]] = set()

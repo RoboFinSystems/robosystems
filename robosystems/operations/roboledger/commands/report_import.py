@@ -450,9 +450,14 @@ def _check_totals(
   from robosystems.operations.information_block.rules.engine import (
     evaluate_rules_for_structure,
   )
+  from robosystems.operations.roboledger.reports.calc_dag import (
+    load_rs_gaap_calculations,
+  )
 
   counts: dict[str, int] = {}
   failed: list[dict[str, Any]] = []
+  # Loaded on the first section that states a total and shared by the rest.
+  global_calculations: dict[str, list[tuple[str, float]]] | None = None
   for structure_id in structure_ids:
     structure = session.get(Structure, structure_id)
     if structure is None:
@@ -472,6 +477,8 @@ def _check_totals(
     if not own:
       continue
     own_ids = {str(r.id) for r in own}
+    if global_calculations is None:
+      global_calculations = load_rs_gaap_calculations(session)
     for fact_set in fact_sets:
       # Only the section's own rules: a library concept's rule is written for
       # a ledger's precision, and would count a rounded total as broken.
@@ -480,6 +487,7 @@ def _check_totals(
         structure_id,
         fact_set_id=str(fact_set.id),
         created_by=created_by,
+        global_calculations=global_calculations,
         only_rule_ids=own_ids,
       )
       for result in results:
