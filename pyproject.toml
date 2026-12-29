@@ -1,6 +1,6 @@
 [project]
 name = "robosystems"
-version = "1.29.5"
+version = "1.29.6"
 description = "The open-source knowledge graph for finance: the knowledge layer for finance AI"
 requires-python = ">=3.14"
 authors = [{ name = "RFS LLC" }]
