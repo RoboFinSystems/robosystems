@@ -48,7 +48,7 @@ Step-by-step setup for each client is in [Connect Claude, ChatGPT or any MCP cli
 
 - **Financial statements.** A company's income statement, balance sheet, cash flow or equity statement, by ticker, for its latest filing or a period you name.
 - **Comparisons.** Chosen figures across periods and across companies: revenue growth over eight quarters, margins across a peer group, leverage against competitors.
-- **Concepts in your words.** "Operating lease liability" or "deferred revenue" is matched to the tags companies actually report.
+- **Common lines by their plain names.** "Revenue", "deferred revenue" or "total assets" is read without looking up a tag, and the answer shows the tag the company filed it under.
 - **Disclosures, section by section.** A filing's notes and schedules, one at a time and whole: the rows, the breakdowns and the text, with the arithmetic checked.
 - **The narrative.** Search risk factors, MD&A, business descriptions and disclosure text across filers, then read the passage in context.
 - **One filing, read whole.** A filing's own document — an annual report back to 2015, a quarterly report since 2024, or an earnings release with its exhibits — searched for the words you name and read from wherever they fall: the cover page, a footnote to a table, an exhibit, a passage between the sections.
@@ -71,7 +71,7 @@ So on the day a company reports, ask to read its filing or release rather than f
 These rules decide whether a number is right. The model is given them, and they're worth knowing when you check an answer:
 
 - **Totals or breakdowns.** A company reports a consolidated total and often breakdowns by segment, product or geography. Adding the breakdowns to the total double-counts. Ask for "consolidated" when that's what you mean.
-- **The same concept, different tags.** Companies tag revenue, for example, in several different ways. Comparisons across companies name each company's own tag for the concept, not one tag for all of them.
+- **The same concept, different tags.** Companies tag revenue, for example, in several different ways. For common lines such as revenue or total assets, comparisons read one standardized row across US GAAP filers, and fall back to a company's own tag where it has none. For any other line, name each company's own tag.
 - **Flows and balances.** Revenue and cash flow cover a period; assets and liabilities are a point in time. Say "annual" or "quarterly" for flows.
 - **Fiscal years differ.** A company's fiscal 2025 may end in a month other than December. Compare by fiscal period, and name the dates when it matters.
 - **Numbers from facts, explanations from text.** Figures come from the reported facts; the why comes from the filing's narrative.

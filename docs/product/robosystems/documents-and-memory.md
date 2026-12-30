@@ -9,13 +9,13 @@ A graph holds documents as well as numbers. Your AI assistant can search them, q
 
 ## Documents
 
-**Documents** lists the documents on the selected graph, whether you created them here or your assistant saved them. Most are markdown, with an optional folder and tags. Anyone who can write to the graph can create, edit and delete them. A document can also be a file kept as it is, such as a bank statement, an invoice or a receipt (PDF, PNG or JPEG, up to 25 MB), added in RoboLedger or by an assistant that can reach the file. A file is listed with the rest but isn't edited here: the file is the record. Memories are kept separately, on the **Memory** page.
+**Documents** lists the documents on the selected graph, whether you created them here or your assistant saved them. Most are markdown, with an optional folder and tags. Anyone who can write to the graph can create, edit and delete them. A document can also be a file kept as it is, such as a bank statement, an invoice or a receipt (PDF, PNG or JPEG, up to 25 MB), added in RoboLedger or by an assistant that can reach the file. A file is listed with the rest but isn't edited here: the file is the record. It isn't searched unless you ask your assistant to make it searchable; then a PDF's text is found by page, up to its first 100 pages. A scan has no text to search. Memories are kept separately, on the **Memory** page.
 
 Shared repositories such as SEC filings don't hold documents of your own. Their filing text is searched through **Search** and through an MCP client connected to that graph.
 
 Creating and editing documents uses no credits. Neither does search.
 
-Each tier allows a set number of documents on a graph: 100 on Standard, 1,000 on Large and 10,000 on XLarge. Documents that come in through a connection don't count. The **Usage** page shows how many you have.
+Each tier allows a set number of documents on a graph: 100 on Standard, 1,000 on Large and 10,000 on XLarge. Documents that come in through a connection don't count, and neither do stored files, unless you make them searchable. The **Usage** page shows how many you have.
 
 ## Search
 

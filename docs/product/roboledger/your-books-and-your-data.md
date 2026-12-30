@@ -16,7 +16,7 @@ RoboLedger never sees your QuickBooks password. The access Intuit grants it is e
 ## Who can see it
 
 - **People you give a role on the graph**, and your organization's owners and admins: viewers read, members work on the books, admins also manage who has access. See [Invite your team](https://robosystems.ai/docs/guides/teams-and-roles).
-- **The AI clients those people connect**, each reaching one graph with its user's role, and revocable at any time.
+- **The AI clients those people connect**, each with its user's role: one graph per sign-in, or the graphs an API key covers. Revocable at any time.
 - **People you share a report with** get the statements, never the ledger. See [Reports and sharing](reports-and-sharing.md).
 
 The hosted platform RoboLedger runs on has a SOC 2 Type II report on the Security criteria. See [Security and your data](https://robosystems.ai/docs/guides/security-and-your-data) for the report and the controls behind this page.
@@ -29,7 +29,7 @@ Your assistant reads what it needs to answer, through RoboLedger's tools, and th
 
 You keep the code and the data whatever happens to any vendor, including us. RoboLedger is built on RoboSystems, which is open source (Apache 2.0 for the platform, MIT for the clients): run it in your cloud, on [your own server](https://robosystems.ai/docs/technical/self-hosting-on-a-server), or let us run it.
 
-- **Reports** download as holon, Tavi or XBRL 2.1 files. The holon is the complete one.
+- **Reports** download as holon, DataBook, Excel, Tavi or XBRL 2.1 files. The holon is the complete one.
 - **Explorer** series and **Plan** scenarios download as CSV or JSON.
 - **Journal entries, accounts and transactions** can be read row by row over the API, or ask your assistant to list them.
 - **The graph's database** downloads as a backup from robosystems.ai, for graph admins. It holds the ledger and plans as of the graph's last refresh, and what your assistant has been asked to remember. Documents and report files aren't in it, so download reports on their own. Downloads are limited each month by tier.
