@@ -102,7 +102,10 @@ class CypherStatementRequest(BaseModel):
     default=DEFAULT_QUERY_TIMEOUT,
     ge=1,
     le=300,
-    description="Query timeout in seconds (1-300)",
+    description=(
+      "Request timeout in seconds (1-300). It cannot extend a query past the "
+      "platform's ceiling, `queries.max_timeout_seconds` on the graph's limits"
+    ),
     examples=[30, 60, 120, 300],
   )
 

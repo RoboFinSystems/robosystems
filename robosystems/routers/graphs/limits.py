@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 from robosystems.config.constants import (
   MAX_COLUMNS_PER_FILE,
   MAX_FOOTER_MB,
+  MAX_ROWS_PER_QUERY,
+  STAGING_QUERY_MAX_ROWS,
+  STAGING_QUERY_TIMEOUT_SECONDS,
   SUPPORTED_UPLOAD_FORMATS,
 )
 from robosystems.database import get_async_db_session
@@ -35,10 +38,12 @@ from robosystems.models.api.graphs.limits import (
   GraphLimitsResponse,
   InstanceUsage,
   QueryLimits,
+  QuerySurfaceLimits,
   RateLimits,
   StorageItem,
   StorageLimits,
   SubgraphLimits,
+  SurfaceLimits,
 )
 from robosystems.models.core import User
 
@@ -172,13 +177,18 @@ async def get_graph_limits(
 
     copy_limits = get_tier_copy_operation_limits(graph_tier)
 
-    from robosystems.config.constants import MAX_ROWS_PER_QUERY
+    from robosystems.config import env
     from robosystems.config.tuning import TuningConfig
 
+    # The Graph API stops a query at the first and the engine at the second, so
+    # the lower one is what a caller gets (same for every tier).
+    query_timeout = min(
+      TuningConfig.get_graph_query_timeout(),
+      TuningConfig.get_graph_engine_query_timeout(),
+    )
+
     query_limits = {
-      # The engine's per-query ceiling, the one actually enforced (same for
-      # every tier).
-      "max_timeout_seconds": TuningConfig.get_graph_engine_query_timeout(),
+      "max_timeout_seconds": query_timeout,
       "chunk_size": GraphTierConfig.get_chunk_size(graph_tier),
       "max_rows_per_query": MAX_ROWS_PER_QUERY,
     }
@@ -208,6 +218,43 @@ async def get_graph_limits(
       "requests_per_hour": requests_per_minute * 60,
       "burst_capacity": requests_per_minute,
     }
+
+    def surface_limits(
+      category: EndpointCategory, max_rows: int, timeout_seconds: int
+    ) -> SurfaceLimits:
+      # Indexed, so a category missing from the table fails instead of
+      # reporting another surface's budget.
+      limit, _ = RateLimitConfig.SUBSCRIPTION_RATE_LIMITS[enforced_tier][category]
+      # The limiter's own bucketing rule: per graph only on a tenant's own
+      # instance.
+      per_graph = (
+        not is_shared and category in RateLimitConfig.DEDICATED_RESOURCE_CATEGORIES
+      )
+      return SurfaceLimits(
+        requests_per_minute=limit,
+        counted_per="graph" if per_graph else "user",
+        max_rows=max_rows,
+        timeout_seconds=timeout_seconds,
+      )
+
+    mcp_max_rows = MAX_ROWS_PER_QUERY
+    if env.MCP_AUTO_LIMIT_ENABLED:
+      mcp_max_rows = min(mcp_max_rows, TuningConfig.get_mcp_max_result_rows())
+
+    query_surfaces = QuerySurfaceLimits(
+      cypher=surface_limits(
+        EndpointCategory.GRAPH_QUERY, MAX_ROWS_PER_QUERY, query_timeout
+      ),
+      mcp=surface_limits(EndpointCategory.GRAPH_MCP, mcp_max_rows, query_timeout),
+      # Shared repositories have no staging tables to query.
+      sql=None
+      if is_shared
+      else surface_limits(
+        EndpointCategory.TABLE_QUERY,
+        STAGING_QUERY_MAX_ROWS,
+        STAGING_QUERY_TIMEOUT_SECONDS,
+      ),
+    )
 
     credit_limits = {}
     if not is_shared:
@@ -341,6 +388,7 @@ async def get_graph_limits(
       ),
       backups=None if is_shared else BackupLimits(**backup_limits),
       rate_limits=RateLimits(**rate_limits),
+      query_surfaces=query_surfaces,
       credits=CreditLimits(**credit_limits) if credit_limits else None,
       documents=document_limits,
       subgraphs=subgraph_limits,

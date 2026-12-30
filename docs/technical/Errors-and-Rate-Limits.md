@@ -175,7 +175,7 @@ Rate limits protect shared infrastructure from bursts. They are separate from cr
 
 **Where the numbers are.** The limits are configuration, served live rather than restated here:
 
-- `GET /v1/graphs/{graph_id}/limits` — the graph's `rate_limits` block, alongside its storage, backup, and credit limits. That block reports one category, Cypher queries, for the graph's tier: `requests_per_minute` is the enforced budget, and `requests_per_hour` and `burst_capacity` restate it rather than add separate ceilings. Every other category's budget is in the `X-RateLimit-Limit` header of its own responses.
+- `GET /v1/graphs/{graph_id}/limits` — the graph's `rate_limits` block, alongside its storage, backup, and credit limits. That block reports one category, Cypher queries, for the graph's tier: `requests_per_minute` is the enforced budget, and `requests_per_hour` and `burst_capacity` restate it rather than add separate ceilings. The `query_surfaces` block sets Cypher, MCP and SQL side by side: each one's requests per minute, whether that budget is shared by the graph or belongs to the user, and the rows and seconds one query gets. The three budgets are separate, so a Cypher query run through MCP draws on the MCP one. Every other category's budget is in the `X-RateLimit-Limit` header of its own responses.
 - `GET /v1/offering` and `GET /v1/graphs/tiers` — each tier's `api_rate_multiplier`, and for shared repositories each plan's `rate_limits`.
 
 **Headers on a successful response.** Rate-limited endpoints report where you stand:

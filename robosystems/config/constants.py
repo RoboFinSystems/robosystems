@@ -155,6 +155,9 @@ GRAPH_READ_TIMEOUT = 30.0  # seconds
 STAGING_QUERY_TIMEOUT_SECONDS = 30
 STAGING_QUERY_ANSWER_MARGIN_SECONDS = 10
 
+# Rows one staging SQL read returns before it is cut.
+STAGING_QUERY_MAX_ROWS = 10_000
+
 # Graph API Cache TTLs (infrastructure, not tunables)
 GRAPH_ALB_HEALTH_CACHE_TTL = 30  # seconds
 GRAPH_INSTANCE_CACHE_TTL = 60  # seconds

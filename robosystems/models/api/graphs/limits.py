@@ -1,5 +1,7 @@
 """Graph limits API models."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -22,7 +24,7 @@ class QueryLimits(BaseModel):
   """Query operation limits."""
 
   max_timeout_seconds: int = Field(
-    ..., description="Per-query time ceiling the graph engine enforces, in seconds"
+    ..., description="Longest a Cypher query may run before it is stopped, in seconds"
   )
   chunk_size: int = Field(
     ...,
@@ -68,11 +70,55 @@ class BackupLimits(BaseModel):
 
 
 class RateLimits(BaseModel):
-  """API rate limits."""
+  """The Cypher query budget; `query_surfaces` has every surface's."""
 
-  requests_per_minute: int = Field(..., description="Requests per minute limit")
-  requests_per_hour: int = Field(..., description="Requests per hour limit")
-  burst_capacity: int = Field(..., description="Burst capacity for short spikes")
+  requests_per_minute: int = Field(
+    ..., description="Cypher queries allowed in each one-minute window"
+  )
+  requests_per_hour: int = Field(
+    ..., description="The per-minute budget over an hour, not a separate ceiling"
+  )
+  burst_capacity: int = Field(
+    ..., description="Same as the per-minute budget, not a separate allowance"
+  )
+
+
+class SurfaceLimits(BaseModel):
+  """What one way of querying the graph allows."""
+
+  requests_per_minute: int = Field(
+    ..., description="Requests allowed in each one-minute window"
+  )
+  counted_per: Literal["graph", "user"] = Field(
+    ...,
+    description=(
+      "Who shares the request budget: `graph` is everyone on the graph and its "
+      "subgraphs together, `user` is each user across all their graphs"
+    ),
+  )
+  max_rows: int = Field(
+    ..., description="Rows one query returns, when not streamed, before it is cut"
+  )
+  timeout_seconds: int = Field(
+    ..., description="Longest one query may run before it is stopped, in seconds"
+  )
+
+
+class QuerySurfaceLimits(BaseModel):
+  """Limits for each way of querying the graph; their budgets are separate."""
+
+  cypher: SurfaceLimits = Field(..., description="Cypher queries over the REST API")
+  mcp: SurfaceLimits = Field(
+    ...,
+    description=(
+      "MCP requests. The request budget covers every tool; the row and time "
+      "limits are those of a Cypher query run through MCP"
+    ),
+  )
+  sql: SurfaceLimits | None = Field(
+    default=None,
+    description="SQL queries over the staging tables (user graphs only)",
+  )
 
 
 class CreditLimits(BaseModel):
@@ -221,7 +267,7 @@ class GraphLimitsResponse(BaseModel):
             "approaching_limit": False,
           },
           "queries": {
-            "max_timeout_seconds": 120,
+            "max_timeout_seconds": 30,
             "chunk_size": 500,
             "max_rows_per_query": 10000,
           },
@@ -238,6 +284,26 @@ class GraphLimitsResponse(BaseModel):
             "requests_per_minute": 60,
             "requests_per_hour": 3600,
             "burst_capacity": 60,
+          },
+          "query_surfaces": {
+            "cypher": {
+              "requests_per_minute": 60,
+              "counted_per": "graph",
+              "max_rows": 10000,
+              "timeout_seconds": 30,
+            },
+            "mcp": {
+              "requests_per_minute": 30,
+              "counted_per": "graph",
+              "max_rows": 1000,
+              "timeout_seconds": 30,
+            },
+            "sql": {
+              "requests_per_minute": 30,
+              "counted_per": "user",
+              "max_rows": 10000,
+              "timeout_seconds": 30,
+            },
           },
           "credits": {
             "monthly_ai_credits": 8000,
@@ -277,7 +343,7 @@ class GraphLimitsResponse(BaseModel):
           "graph_tier": "ladybug-shared",
           "is_shared_repository": True,
           "queries": {
-            "max_timeout_seconds": 120,
+            "max_timeout_seconds": 30,
             "chunk_size": 2500,
             "max_rows_per_query": 10000,
           },
@@ -285,6 +351,20 @@ class GraphLimitsResponse(BaseModel):
             "requests_per_minute": 60,
             "requests_per_hour": 3600,
             "burst_capacity": 60,
+          },
+          "query_surfaces": {
+            "cypher": {
+              "requests_per_minute": 60,
+              "counted_per": "user",
+              "max_rows": 10000,
+              "timeout_seconds": 30,
+            },
+            "mcp": {
+              "requests_per_minute": 30,
+              "counted_per": "user",
+              "max_rows": 1000,
+              "timeout_seconds": 30,
+            },
           },
         },
       ]
@@ -309,7 +389,13 @@ class GraphLimitsResponse(BaseModel):
   backups: BackupLimits | None = Field(
     default=None, description="Backup operation limits (user graphs only)"
   )
-  rate_limits: RateLimits = Field(..., description="API rate limits")
+  rate_limits: RateLimits = Field(
+    ..., description="Cypher query rate limit; see `query_surfaces` for the others"
+  )
+  query_surfaces: QuerySurfaceLimits | None = Field(
+    default=None,
+    description="Request, row and time limits for Cypher, MCP and SQL",
+  )
   credits: CreditLimits | None = Field(
     default=None, description="AI credit limits (if applicable)"
   )
