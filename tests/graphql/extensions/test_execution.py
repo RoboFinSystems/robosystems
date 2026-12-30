@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import strawberry
+from graphql import GraphQLError
 from sqlalchemy.exc import IntegrityError, OperationalError, ProgrammingError
 from strawberry.exceptions import StrawberryGraphQLError
 
@@ -165,6 +166,32 @@ class TestExtensionsSchemaLogging:
     records = [r for r in caplog.records if r.name == "strawberry.execution"]
     assert [r.levelno for r in records] == [logging.ERROR]
     assert records[0].exc_info is not None
+
+  def test_a_line_is_the_message_and_never_the_document(
+    self, caplog: pytest.LogCaptureFixture
+  ) -> None:
+    query = "{ plainPython noSuchField }" + " " * 5_000 + "# the_end"
+    with caplog.at_level(logging.INFO, logger="strawberry.execution"):
+      logged_schema.execute_sync(query, context_value=_ctx())
+      logged_schema.execute_sync("{ plainPython }", context_value=_ctx())
+      logged_schema.execute_sync("{ " + "x" * 5_000 + " }", context_value=_ctx())
+    lines = [r.getMessage() for r in caplog.records if r.name == "strawberry.execution"]
+    assert len(lines) == 3
+    assert lines[0].startswith("Cannot query field 'noSuchField'")
+    assert lines[1].endswith("(at plainPython)")
+    assert all(len(line) <= 500 and "GraphQL request" not in line for line in lines)
+
+  def test_a_request_logs_a_bounded_number_of_errors_faults_first(
+    self, caplog: pytest.LogCaptureFixture
+  ) -> None:
+    refused = [GraphQLError(f"refused {i}") for i in range(30)]
+    fault = GraphQLError("boom", path=["x"], original_error=ValueError("ours"))
+    with caplog.at_level(logging.INFO, logger="strawberry.execution"):
+      logged_schema.process_errors([*refused, fault])
+    records = [r for r in caplog.records if r.name == "strawberry.execution"]
+    assert [r.levelno for r in records] == [logging.ERROR] + [logging.WARNING] * 20
+    assert records[0].getMessage() == "boom (at x)" and records[0].exc_info
+    assert records[-1].getMessage() == "11 more errors in the same request"
 
 
 def _pydantic_error() -> Exception:

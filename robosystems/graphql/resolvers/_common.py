@@ -162,6 +162,9 @@ def selects(info: Info[GraphQLContext, None], *path: str) -> bool:
   # inline-fragment tests are what would catch an upgrade that moved it.
   fragments = info._raw_info.fragments
   variables = info.variable_values
+  # Fragments already walked for the rest of a path, and found without it: the
+  # answer is the same wherever one is spread.
+  walked: set[tuple[str, tuple[str, ...]]] = set()
 
   def reaches(selection_set: SelectionSetNode | None, names: tuple[str, ...]) -> bool:
     for node in selection_set.selections if selection_set else ():
@@ -177,7 +180,10 @@ def selects(info: Info[GraphQLContext, None], *path: str) -> bool:
           return True
       elif isinstance(node, FragmentSpreadNode):
         fragment = fragments.get(node.name.value)
-        if fragment is not None and reaches(fragment.selection_set, names):
+        if fragment is None or (node.name.value, names) in walked:
+          continue
+        walked.add((node.name.value, names))
+        if reaches(fragment.selection_set, names):
           return True
     return False
 

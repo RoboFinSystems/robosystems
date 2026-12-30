@@ -11,11 +11,7 @@ import re
 import textwrap
 
 import strawberry
-from strawberry.extensions import (
-  MaxAliasesLimiter,
-  MaxTokensLimiter,
-  QueryDepthLimiter,
-)
+from strawberry.extensions import MaxTokensLimiter
 from strawberry.extensions.tracing.opentelemetry import OpenTelemetryExtensionSync
 from strawberry.schema.config import StrawberryConfig
 from strawberry.types import Info
@@ -26,6 +22,12 @@ from robosystems.graphql.execution import (
   ExtensionsSchema,
   MaskUnexpectedErrors,
   OffloadSyncResolvers,
+)
+from robosystems.graphql.limits import (
+  AliasLimiter,
+  DepthLimiter,
+  SingleIntrospection,
+  SourceLimiter,
 )
 from robosystems.graphql.resolvers._common import (
   _MAX_LIMIT,
@@ -176,8 +178,10 @@ schema = ExtensionsSchema(
   query=Query,
   config=StrawberryConfig(scalar_map=SCALAR_MAP),
   extensions=[
-    lambda: QueryDepthLimiter(max_depth=env.EXTENSIONS_GRAPHQL_MAX_DEPTH),
-    lambda: MaxAliasesLimiter(max_alias_count=env.EXTENSIONS_GRAPHQL_MAX_ALIASES),
+    SourceLimiter,
+    lambda: DepthLimiter(max_depth=env.EXTENSIONS_GRAPHQL_MAX_DEPTH),
+    lambda: AliasLimiter(max_alias_count=env.EXTENSIONS_GRAPHQL_MAX_ALIASES),
+    SingleIntrospection,
     lambda: MaxTokensLimiter(max_token_count=env.EXTENSIONS_GRAPHQL_MAX_TOKENS),
     OpenTelemetryExtensionSync,
     OffloadSyncResolvers,
