@@ -48,7 +48,9 @@ MAX_WORKERS = 8
 # A filer's quarters are derived together, so these are shares of the filers.
 QUARTER_PARTS = 16
 # Nodes a filing may already have brought: a calendar period, for one.
-SHARED_NODES = frozenset({"Association", "Element", "Period", "Structure", "Taxonomy"})
+SHARED_NODES = frozenset(
+  {"Association", "Element", "Period", "Structure", "Taxonomy", "Unit"}
+)
 STANDARDIZED_SETS = "factset_type IN ('standardized', 'corrected')"
 
 

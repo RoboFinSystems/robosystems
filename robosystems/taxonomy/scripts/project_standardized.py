@@ -583,6 +583,7 @@ def project(
   periods = con.execute(
     "SELECT DISTINCT period_start, period_end FROM facts"
   ).fetchall()
+  _register(con, "Unit", [PURE])
   _register(con, "Period", [period_row(start, end) for start, end in periods])
   con.execute(
     f"""
@@ -645,6 +646,7 @@ def project(
         "Structure",
         "Association",
         "Period",
+        "Unit",
         "STRUCTURE_HAS_TAXONOMY",
         "STRUCTURE_HAS_ASSOCIATION",
         "ASSOCIATION_HAS_FROM_ELEMENT",
@@ -680,7 +682,9 @@ _SERIES_COLUMNS = (
   # Of a value for trailing twelve months: the year added, and the first day
   # of the span taken off. Of a quarter that is a difference the span taken
   # off starts where the longer one does, and this is empty.
-  "year_filing VARCHAR, year_from DATE, year_to DATE, less_from DATE"
+  "year_filing VARCHAR, year_from DATE, year_to DATE, less_from DATE, "
+  # Not every span the value was worked out from has the row.
+  "one_sided BOOLEAN"
 )
 # A fiscal year is named for the calendar year it ends in, read from the day
 # it starts: a year of fifty-two or fifty-three weeks may end a few days into
@@ -774,7 +778,8 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
                     OR q.year_start IS NULL THEN NULL
                   WHEN q.period_start IS NULL AND q.quarter = 4 THEN 'FY'
                   ELSE 'Q' || q.quarter END,
-             q.year_filing, q.year_from, q.year_to, q.less_from
+             q.year_filing, q.year_from, q.year_to, q.less_from,
+             coalesce(q.one_sided, false)
       FROM read_parquet(?) q
       WHERE q.value IS NOT NULL AND q.cik IN (SELECT cik FROM stated)
       """.format(
@@ -818,7 +823,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
                 ELSE {_FISCAL_YEAR.format(start="y.year_start")} END,
            CASE WHEN y.year_start IS NULL THEN NULL
                 WHEN s.period_start IS NULL OR s.period_start = y.year_start THEN 'FY'
-           END, NULL, NULL, NULL, NULL
+           END, NULL, NULL, NULL, NULL, false
     FROM stated s
     JOIN first f ON f.filing = s.filing AND f.statement = s.statement
       AND f.period_end = s.period_end
@@ -844,7 +849,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     SELECT s.cik, s.style, s.statement, 'corrected', s."row", s.period_start,
            s.period_end, s.value, s.how, s.filing, s.less_filing, s.from_start,
            s.fiscal_year, s.fiscal_period, s.year_filing, s.year_from, s.year_to,
-           s.less_from
+           s.less_from, s.one_sided
     FROM series_rows s
     JOIN series y USING (cik, style, statement)
     WHERE s.reading = 'standardized' AND NOT EXISTS (
@@ -852,6 +857,24 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
       WHERE c.cik = s.cik AND c.style = s.style AND c.statement = s.statement
         AND c.period_end = s.period_end
         AND c.period_start IS NOT DISTINCT FROM s.period_start
+    )
+    """
+  )
+  # A sum or a difference of spans is of one currency: a filer that changed the
+  # one it reports in has none across the change.
+  con.execute(
+    """
+    CREATE TABLE statement_units AS
+    SELECT filing, statement, any_value(unit_id) AS unit_id FROM stated GROUP BY ALL
+    """
+  )
+  con.execute(
+    """
+    DELETE FROM series_rows q WHERE q.how IN ('difference', 'trailing') AND EXISTS (
+      SELECT 1 FROM statement_units a, statement_units b
+      WHERE a.filing = q.filing AND a.statement = q.statement
+        AND b.filing IN (q.less_filing, q.year_filing) AND b.statement = q.statement
+        AND a.unit_id <> b.unit_id
     )
     """
   )
@@ -883,8 +906,7 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
     FROM series_rows q
     JOIN (SELECT cik, min(entity_id) AS entity_id FROM stated GROUP BY cik) e
       USING (cik)
-    LEFT JOIN (SELECT filing, statement, any_value(unit_id) AS unit_id
-               FROM stated GROUP BY ALL) u
+    LEFT JOIN statement_units u
       ON u.filing = q.filing AND u.statement = q.statement,
     LATERAL (SELECT 'series:' || q.cik || '#' || q.style || '#' || q.statement
                       || '#' || q.reading AS set_key) k
@@ -960,8 +982,8 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
            q.period_start, q.period_end, q.entity_id, q.unit_id, q.filing,
            q.statement, q.reading, NULL, NULL,
            CASE WHEN q.how IN ('difference', 'trailing') THEN q.how ELSE s.basis END,
-           CASE WHEN q.how IN ('difference', 'trailing') THEN NULL
-                ELSE s.check_status END,
+           CASE WHEN q.how NOT IN ('difference', 'trailing') THEN s.check_status
+                WHEN q.one_sided THEN 'one-sided' END,
            q.fiscal_year, q.fiscal_period
     FROM series_facts q
     -- One row a fact: one taken as stated has one source, the fact it is.
@@ -974,6 +996,14 @@ def _series(con: duckdb.DuckDBPyConnection, quarters: Path | None) -> None:
 
 
 METRIC = "metric"
+# The unit of a ratio, as a filing's own ratios are stated in.
+_PURE_URI = "http://www.xbrl.org/2003/instance#pure"
+PURE = {
+  "identifier": graph_id("unit", _PURE_URI),
+  "uri": _PURE_URI,
+  "measure": "xbrli:pure",
+  "value": "pure",
+}
 # How many filers' metrics are held before they are written to the tables.
 _METRIC_BATCH = 500
 _METRIC_COLUMNS = (
@@ -1019,7 +1049,8 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
     {
       operand
       for one in metrics
-      for operand in one.metric.operands.values()
+      for named in one.metric.operands.values()
+      for operand in (named, *one.metric.beside.get(named, ()))
       if operand not in by_name
     }
   )
@@ -1032,7 +1063,7 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
     """
     SELECT q.cik, q.style, q.reading, q.statement, q."row", q.period_start,
            q.period_end, q.value, q.fact_id, q.fiscal_year, q.fiscal_period,
-           q.entity_id, q.unit_id
+           q.entity_id, q.unit_id, q.one_sided
     FROM series_facts q
     WHERE list_contains(?, q.style) AND list_contains(?, q."row")
       -- A span has to be named to be known for a year or for twelve trailing
@@ -1071,17 +1102,31 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
     labels: dict[tuple[date | None, date], tuple[int | None, str | None]] = {}
     units: dict[str, str | None] = {}
     entity = rows[0][11]
-    for _, _, _, statement, row, start, end, value, fact, year, period, _, unit in rows:
+    for (
+      *_,
+      statement,
+      row,
+      start,
+      end,
+      value,
+      fact,
+      year,
+      period,
+      _entity,
+      unit,
+      one_sided,
+    ) in rows:
       units[fact] = unit
+      held = Held(value, fact, unit, one_sided)
       if statement == "balance":
-        stocks.setdefault(end, {}).setdefault(row, Held(value, fact))
+        stocks.setdefault(end, {}).setdefault(row, held)
         labels.setdefault((None, end), (year, period))
       elif (
         start is not None
         and period is not None
         and (period == "FY" or period.endswith(TRAILING_PERIOD))
       ):
-        flows.setdefault((start, end), {}).setdefault(row, Held(value, fact))
+        flows.setdefault((start, end), {}).setdefault(row, held)
         labels.setdefault((start, end), (year, period))
 
     def key_of(qname: str, start: date | None, end: date) -> str:
@@ -1103,7 +1148,7 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
       unit = (
         next((units[fact] for fact, _ in value.made_from if units.get(fact)), None)
         if value.qname in monetary
-        else None
+        else PURE["identifier"]
       )
       facts.append(
         (

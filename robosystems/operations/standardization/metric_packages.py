@@ -26,6 +26,21 @@ from robosystems.taxonomy.loader import load_taxonomy_package
 METRIC_PACKAGES = ("rs-metric", "rs-gaap-filer-metrics")
 # The filer styles a metric is computed for.
 METRIC_STYLES = ("CorporateFiler",)
+# metric -> row -> the style's rows that hold the same kind of line under
+# another name. The style adds each into current assets on its own, so they
+# add up. In a ledger's library one of them can be the total of the others,
+# which is why the rule itself names only the first.
+_ROWS_BESIDE: dict[str, dict[str, tuple[str, ...]]] = {
+  "rs-metric:QuickRatio": {
+    "rs-gaap:AccountsReceivableNetCurrent": (
+      "rs-gaap:ReceivablesNetCurrent",
+      "rs-gaap:AccountsAndOtherReceivablesNetCurrent",
+    ),
+    "rs-gaap:ShortTermInvestments": (
+      "rs-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+    ),
+  }
+}
 
 
 def read_metrics(root: Path = _PACKAGES) -> list[Metric]:
@@ -55,6 +70,7 @@ def read_metrics(root: Path = _PACKAGES) -> list[Metric]:
           },
           instant=periods[qname.split(":", 1)[1]] == "instant",
           message=rule.rule_message or "",
+          beside=_ROWS_BESIDE.get(qname, {}),
         )
       )
   return metrics

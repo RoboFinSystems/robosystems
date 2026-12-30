@@ -14,6 +14,7 @@ from robosystems.taxonomy.scripts.compile_standardized import write
 from robosystems.taxonomy.scripts.derive_quarters import _place, derive_folders
 from robosystems.taxonomy.scripts.derive_quarters import write as write_quarters
 from robosystems.taxonomy.scripts.project_standardized import (
+  PURE,
   element_id,
   period_row,
   project,
@@ -642,8 +643,13 @@ def test_a_filers_metric_is_a_fact_that_leads_to_the_series_facts_it_is_made_of(
     _in_series(JAN, DEC, GROSS): (1.0, said, rule),
     _in_series(JAN, DEC, REVENUE): (1.0, said, rule),
   }
-  # A ratio has no unit; the element is the package's own.
-  assert margin not in {row["from"] for row in _read(projected, "FACT_HAS_UNIT")}
+  # A ratio is stated in the unit a filing's ratios are, and the graph has it;
+  # the element is the package's own.
+  (unit,) = [
+    row["to"] for row in _read(projected, "FACT_HAS_UNIT") if row["from"] == margin
+  ]
+  units = {row["identifier"]: row["value"] for row in _read(projected, "Unit")}
+  assert units == {unit: "pure"} and unit == graph_id("unit", PURE["uri"])
   named = {row["identifier"]: row["qname"] for row in _read(projected, "Element")}
   (element,) = [
     row["to"] for row in _read(projected, "FACT_HAS_ELEMENT") if row["from"] == margin

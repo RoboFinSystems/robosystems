@@ -18,7 +18,9 @@ filer's series, bound by period:
 A metric whose operands are all stocks, with no average, is a figure at a date
 and is computed at every balance date. Any other is computed for each span
 given. An operand with no value, and no fallback declared for it, leaves the
-metric out for that period: nothing is estimated. So does a division by zero.
+metric out for that period: nothing is estimated. So does a division by zero,
+an operand known only in part (a line that moved to another row between the
+reports it was read from), and operands in more than one currency.
 
 Each value names the series values it was computed from, with the share each
 entered at (a half for either end of an average), so a metric leads back to
@@ -30,7 +32,7 @@ Pure: values in, values out.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from robosystems.operations.information_block.rules.expressions import (
@@ -59,6 +61,8 @@ class Metric:
   # A figure at a date (a ratio of balances), not one over a span.
   instant: bool
   message: str = ""
+  # row -> the rows beside it that hold the same kind of line, added to it
+  beside: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -67,6 +71,9 @@ class Held:
 
   value: float
   fact: str
+  unit: str | None = None
+  # Read from spans that do not all have the row, so it may be part of a figure.
+  partial: bool = False
 
 
 @dataclass(frozen=True)
@@ -160,10 +167,22 @@ def compute(
   def named(qname: str, start: date | None, end: date) -> str:
     return fact_of(qname, start, end) if fact_of else qname
 
+  def held(one: _Read, operand: str, start: date | None, end: date) -> list[Held]:
+    """What the filer has for an operand: its row, and the rows beside it."""
+    rows = (operand, *one.metric.beside.get(operand, ()))
+    if (operand, None, end) in done or any(row in stock_rows for row in rows):
+      at, start = stocks.get(end, {}), None
+    else:
+      at = flows.get((start, end), {}) if start is not None else {}
+    found = [at[row] for row in rows if row in at]
+    other = done.get((operand, start, end))
+    return found or ([other] if other else [])
+
   def bind(
     one: _Read, start: date | None, end: date
-  ) -> tuple[dict[str, float], list[tuple[str, float]]] | None:
+  ) -> tuple[dict[str, float], list[Held], list[tuple[str, float]]] | None:
     values: dict[str, float] = {}
+    read_from: list[Held] = []
     made_from: list[tuple[str, float]] = []
     for name, averaged in one.averaged.items():
       operand = one.metric.operands[averaged or name]
@@ -172,29 +191,25 @@ def compute(
         if start is None:
           return None
         ends = [
-          _stock(operand, day, stocks, done) for day in (start - timedelta(days=1), end)
+          held(one, operand, None, day) for day in (start - timedelta(days=1), end)
         ]
-        if any(held is None for held in ends):
+        if not all(ends):
           return None
-        values[name] = sum(held.value for held in ends if held) / 2
-        made_from += [(held.fact, 0.5) for held in ends if held]
-        continue
-      if operand in stock_rows or (operand, None, end) in done:
-        held = _stock(operand, end, stocks, done)
-      elif start is None:
-        held = None
+        share, found = 0.5, [*ends[0], *ends[1]]
       else:
-        held = flows.get((start, end), {}).get(operand) or done.get(
-          (operand, start, end)
-        )
-      if held is None:
-        if fallback is None:
-          return None
-        values[name] = fallback
-        continue
-      values[name] = held.value
-      made_from.append((held.fact, 1.0))
-    return values, made_from
+        share, found = 1.0, held(one, operand, start, end)
+        if not found:
+          if fallback is None:
+            return None
+          values[name] = fallback
+          continue
+      values[name] = sum(value.value for value in found) * share
+      read_from += found
+      made_from += [(value.fact, share) for value in found]
+    units = {value.unit for value in read_from if value.unit}
+    if len(units) > 1 or any(value.partial for value in read_from):
+      return None
+    return values, read_from, made_from
 
   for one in metrics:
     periods: list[tuple[date | None, date]] = (
@@ -210,15 +225,7 @@ def compute(
       except InvalidRuleExpression:
         continue
       qname = one.metric.qname
-      done[(qname, start, end)] = Held(value, named(qname, start, end))
-      out.append(MetricValue(qname, start, end, value, tuple(bound[1])))
+      unit = next((read.unit for read in bound[1] if read.unit), None)
+      done[(qname, start, end)] = Held(value, named(qname, start, end), unit)
+      out.append(MetricValue(qname, start, end, value, tuple(bound[2])))
   return out
-
-
-def _stock(
-  operand: str,
-  day: date,
-  stocks: Mapping[date, Mapping[str, Held]],
-  done: Mapping[tuple[str, date | None, date], Held],
-) -> Held | None:
-  return stocks.get(day, {}).get(operand) or done.get((operand, None, day))
