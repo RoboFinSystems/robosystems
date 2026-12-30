@@ -50,6 +50,7 @@ from typing import Any, BinaryIO, TextIO
 UNREADABLE = 3
 REFUSED = 4
 OUT_OF_MEMORY = 5
+NOT_LOADED = 6
 
 _MEMORY_CHECK_SECONDS = 0.01
 # Resident memory is reported in bytes on macOS and in kilobytes elsewhere.
@@ -64,6 +65,11 @@ class Refused(Exception):
   def __init__(self, reason: str, **detail: Any) -> None:
     super().__init__(reason)
     self.detail = {"refused": reason, **detail}
+
+
+class NotLoaded(Exception):
+  """The library that reads the file could not be loaded, which says nothing
+  of the file."""
 
 
 def cap_memory(memory_bytes: int) -> None:
@@ -289,7 +295,10 @@ def read_footer(data: bytes, request: dict[str, Any]) -> dict[str, Any]:
   # A footer is read without the array library: pyarrow loads it when it is
   # there, and its numeric backend reserves memory this read has no use for.
   sys.modules.setdefault("numpy", None)  # pyright: ignore[reportArgumentType]
-  import pyarrow.parquet as pq
+  try:
+    import pyarrow.parquet as pq
+  except ImportError as exc:
+    raise NotLoaded(str(exc)) from exc
 
   try:
     metadata = pq.ParquetFile(
@@ -356,6 +365,9 @@ def serve(request: dict[str, Any], stdin: BinaryIO, stdout: TextIO) -> int:
   except Refused as refusal:
     json.dump(refusal.detail, stdout)
     return REFUSED
+  except NotLoaded as exc:
+    sys.stderr.write(repr(exc)[:500])
+    return NOT_LOADED
   except MemoryError as exc:
     sys.stderr.write(repr(exc)[:500])
     return OUT_OF_MEMORY
