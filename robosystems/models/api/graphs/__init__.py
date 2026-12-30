@@ -35,8 +35,10 @@ from .limits import (
   CreditLimits,
   GraphLimitsResponse,
   QueryLimits,
+  QuerySurfaceLimits,
   RateLimits,
   StorageLimits,
+  SurfaceLimits,
 )
 from .mcp import (
   MCPToolCall,
@@ -186,6 +188,7 @@ __all__ = [
   "OperatorResponse",
   "ProviderType",
   "QueryLimits",
+  "QuerySurfaceLimits",
   "QuickBooksConnectionConfig",
   "RateLimits",
   "SchemaExportRequest",
@@ -202,6 +205,7 @@ __all__ = [
   "SubgraphResponse",
   "SubgraphSummary",
   "SubgraphType",
+  "SurfaceLimits",
   "SyncConnectionRequest",
   "TableCreate",
   "TableInfo",

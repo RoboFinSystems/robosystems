@@ -7,7 +7,10 @@ from typing import Any
 import duckdb
 from fastapi import HTTPException, status
 
-from robosystems.config.constants import STAGING_QUERY_TIMEOUT_SECONDS
+from robosystems.config.constants import (
+  STAGING_QUERY_MAX_ROWS,
+  STAGING_QUERY_TIMEOUT_SECONDS,
+)
 from robosystems.graph_api.core.duckdb.pool import get_duckdb_pool
 from robosystems.graph_api.core.result_size import ResultSizeLimit
 from robosystems.graph_api.models.tables import (
@@ -97,7 +100,7 @@ def validate_table_name_decorator(func):
 
 # Tenant read-query safety limits, enforced alongside the hardened read-only
 # sandbox connection.
-MAX_QUERY_ROWS = 10_000
+MAX_QUERY_ROWS = STAGING_QUERY_MAX_ROWS
 QUERY_TIMEOUT_SECONDS = STAGING_QUERY_TIMEOUT_SECONDS
 
 # The engine's own failures: reading its file, its connection, its internals.

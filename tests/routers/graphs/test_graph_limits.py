@@ -443,8 +443,9 @@ class TestGraphLimitsEndpoint:
 
     assert response.status_code == 200
     data = response.json()
+    # The Graph API's own timeout ends a query before the engine's does.
     assert data["queries"]["max_timeout_seconds"] == (
-      TuningConfig.get_graph_engine_query_timeout()
+      TuningConfig.get_graph_query_timeout()
     )
     assert data["queries"]["max_rows_per_query"] == MAX_ROWS_PER_QUERY
     assert "concurrent_queries" not in data["queries"]
@@ -458,3 +459,78 @@ class TestGraphLimitsEndpoint:
       DownloadRateLimiter.get_graph_tier_monthly_limit("ladybug-standard")
     )
     assert "max_backup_size_gb" not in data["backups"]
+
+  async def test_query_surfaces_report_each_budget(
+    self, async_client: AsyncClient, test_db, test_org, test_user
+  ):
+    """MCP and SQL have their own budgets, which `rate_limits` does not show."""
+    from robosystems.config.graph_tier import GraphTier
+
+    graph = self._make_graph(test_db, test_org, test_user, GraphTier.LADYBUG_LARGE)
+    self._use_test_db(test_db)
+
+    repo, client, storage = self._no_graph_api()
+    with repo, client, storage:
+      response = await async_client.get(f"/v1/graphs/{graph.graph_id}/limits")
+
+    assert response.status_code == 200
+    assert response.json()["query_surfaces"] == {
+      "cypher": {
+        "requests_per_minute": 120,
+        "counted_per": "graph",
+        "max_rows": 10_000,
+        "timeout_seconds": 30,
+      },
+      "mcp": {
+        "requests_per_minute": 60,
+        "counted_per": "graph",
+        "max_rows": 1000,
+        "timeout_seconds": 30,
+      },
+      "sql": {
+        "requests_per_minute": 30,
+        "counted_per": "user",
+        "max_rows": 10_000,
+        "timeout_seconds": 30,
+      },
+    }
+
+  async def test_query_surfaces_on_a_shared_repository(
+    self, async_client: AsyncClient, test_db
+  ):
+    """Budgets there are per user, and there is no SQL to limit."""
+    self._use_test_db(test_db)
+
+    repo, client, storage = self._no_graph_api()
+    with repo, client, storage:
+      response = await async_client.get("/v1/graphs/sec/limits")
+
+    assert response.status_code == 200
+    surfaces = response.json()["query_surfaces"]
+    assert surfaces["sql"] is None
+    assert surfaces["cypher"]["counted_per"] == "user"
+    assert surfaces["mcp"]["counted_per"] == "user"
+    assert surfaces["mcp"]["requests_per_minute"] == 30
+
+  @pytest.mark.parametrize("query,engine,expected", [(30, 120, 30), (180, 120, 120)])
+  async def test_timeout_is_the_lower_of_the_two_ceilings(
+    self, async_client: AsyncClient, test_db, query, engine, expected
+  ):
+    from robosystems.config.tuning import TuningConfig
+
+    self._use_test_db(test_db)
+
+    repo, client, storage = self._no_graph_api()
+    with (
+      repo,
+      client,
+      storage,
+      patch.object(TuningConfig, "get_graph_query_timeout", return_value=query),
+      patch.object(TuningConfig, "get_graph_engine_query_timeout", return_value=engine),
+    ):
+      response = await async_client.get("/v1/graphs/sec/limits")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["queries"]["max_timeout_seconds"] == expected
+    assert data["query_surfaces"]["cypher"]["timeout_seconds"] == expected
