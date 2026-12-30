@@ -222,14 +222,16 @@ async def get_graph_limits(
     def surface_limits(
       category: EndpointCategory, max_rows: int, timeout_seconds: int
     ) -> SurfaceLimits:
-      limit = RateLimitConfig.get_rate_limit(enforced_tier, category)
+      # Indexed, so a category missing from the table fails instead of
+      # reporting another surface's budget.
+      limit, _ = RateLimitConfig.SUBSCRIPTION_RATE_LIMITS[enforced_tier][category]
       # The limiter's own bucketing rule: per graph only on a tenant's own
       # instance.
       per_graph = (
         not is_shared and category in RateLimitConfig.DEDICATED_RESOURCE_CATEGORIES
       )
       return SurfaceLimits(
-        requests_per_minute=limit[0] if limit else requests_per_minute,
+        requests_per_minute=limit,
         counted_per="graph" if per_graph else "user",
         max_rows=max_rows,
         timeout_seconds=timeout_seconds,

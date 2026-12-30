@@ -117,7 +117,7 @@ The request body is a `CypherStatementRequest`:
 
 The model forbids extra fields. **Always parameterize** with `$name` placeholders rather than interpolating literals into the query string.
 
-`timeout` is the budget for the whole request, not for the query alone. A query on the hosted platform runs for up to 30 seconds, and a larger `timeout` does not extend that; `GET /v1/graphs/{graph_id}/limits` reports the ceiling as `queries.max_timeout_seconds`. A query that outruns its budget on a shared repository such as `sec` returns **408** with the budget it had; on a graph you own a read is queued instead and answers **202** with an `operation_id`.
+`timeout` is the budget for the whole request, not for the query alone. By default a query runs for up to 30 seconds, `mode=sync` included, and a larger `timeout` does not extend that; `GET /v1/graphs/{graph_id}/limits` reports the ceiling as `queries.max_timeout_seconds`. A query that outruns its budget on a shared repository such as `sec` returns **408** with the budget it had; on a graph you own a read is queued instead and answers **202** with an `operation_id`.
 
 ### Read-Only on Main Graphs
 

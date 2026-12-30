@@ -534,3 +534,16 @@ class TestGraphLimitsEndpoint:
     data = response.json()
     assert data["queries"]["max_timeout_seconds"] == expected
     assert data["query_surfaces"]["cypher"]["timeout_seconds"] == expected
+
+  async def test_mcp_rows_without_the_auto_limit(
+    self, async_client: AsyncClient, test_db
+  ):
+    """With MCP's own row cap off, the engine's buffered cap is what applies."""
+    self._use_test_db(test_db)
+
+    repo, client, storage = self._no_graph_api()
+    with repo, client, storage, patch.object(env, "MCP_AUTO_LIMIT_ENABLED", False):
+      response = await async_client.get("/v1/graphs/sec/limits")
+
+    assert response.status_code == 200
+    assert response.json()["query_surfaces"]["mcp"]["max_rows"] == 10_000
