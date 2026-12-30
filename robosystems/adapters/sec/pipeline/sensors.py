@@ -52,8 +52,10 @@ from .jobs import (
 )
 
 
-def requeue_failed_files(session, quarter: str | None = None) -> int:
-  """Move failed SEC files whose backoff has passed back to pending, a bounded
+def requeue_failed_files(
+  session, quarter: str | None = None, graph_id: str = "sec"
+) -> int:
+  """Move a repository's failed files whose backoff has passed back to pending, a bounded
   number of times: an EDGAR read that was incomplete is retried, never kept.
 
   ``quarter`` (``YYYY-QN``) limits it to one partition. Commits.
@@ -62,7 +64,7 @@ def requeue_failed_files(session, quarter: str | None = None) -> int:
 
   retry_before = datetime.now(UTC) - timedelta(seconds=ERROR_RETRY_BACKOFF_SECONDS)
   query = session.query(SourceFile).filter(
-    SourceFile.graph_id == "sec",
+    SourceFile.graph_id == graph_id,
     SourceFile.status == "error",
     SourceFile.attempts < ERROR_RETRY_MAX_ATTEMPTS,
     (SourceFile.last_attempt_at.is_(None))

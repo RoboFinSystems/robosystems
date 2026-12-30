@@ -186,6 +186,7 @@ def process_esef_filing(
 
   from xbrlkit.serve import FilingSession, SourceError
 
+  from robosystems.adapters.sec.client.arelle import arelle_cache_dir
   from robosystems.adapters.sec.config import xbrlkit_config
 
   session = None
@@ -210,6 +211,9 @@ def process_esef_filing(
       except Exception as e:
         return failure(f"Download failed: {e}")
 
+      # The schema cache the image is built with, as the SEC load uses it.
+      # xbrlkit takes the directory from the environment alone.
+      os.environ.setdefault("XBRLKIT_ARELLE_CACHE_DIR", str(arelle_cache_dir()))
       session = FilingSession(config=xbrlkit_config())
       try:
         loaded = session.load(str(package))

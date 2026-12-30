@@ -25,6 +25,7 @@ from sqlalchemy import and_
 from robosystems.adapters.esef import ESEF_GRAPH_ID
 from robosystems.adapters.esef.processing import process_esef_filing
 from robosystems.adapters.sec.pipeline.process import recover_stale_processing
+from robosystems.adapters.sec.pipeline.sensors import requeue_failed_files
 from robosystems.adapters.sec.processors import (
   atomic_s3_upload,
   consolidate_parquet_from_disk,
@@ -120,6 +121,12 @@ def esef_processed_filings(
       context.log.error(
         f"Set aside {set_aside.partition_key}: {set_aside.error_reason}"
       )
+
+    # A failure can be the bucket's or a taxonomy host's: tried again a
+    # bounded number of times, an hour apart, by the runs that follow.
+    requeued = requeue_failed_files(session, quarter=quarter, graph_id=ESEF_GRAPH_ID)
+    if requeued:
+      context.log.info(f"Trying {requeued} failed filings again")
 
   with db.get_session() as session:
     files = [

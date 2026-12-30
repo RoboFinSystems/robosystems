@@ -8,6 +8,7 @@ filing leaves exactly that one to be judged.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
@@ -16,6 +17,7 @@ from robosystems.adapters.esef import ESEF_GRAPH_ID
 from robosystems.adapters.esef.pipeline.process import park_filing, start_filing
 from robosystems.adapters.sec.pipeline.configs import ERROR_RETRY_MAX_ATTEMPTS
 from robosystems.adapters.sec.pipeline.process import recover_stale_processing
+from robosystems.adapters.sec.pipeline.sensors import requeue_failed_files
 from robosystems.models.core import Graph, SourceFile
 
 pytestmark = pytest.mark.unit
@@ -84,3 +86,20 @@ def test_recovery_leaves_the_sec_lane_s_files_alone(test_db):
   # The default repository is sec: an esef filing is not its to reset.
   assert recover_stale_processing(test_db, f"{QUARTER}_", lambda sf: False) == (0, None)
   assert _status(test_db, mine) == "processing"
+
+
+def test_a_failed_filing_is_tried_again_a_bounded_number_of_times(test_db):
+  row = _file(test_db)
+  hours_ago = datetime.now(UTC) - timedelta(hours=2)
+  for attempt in range(1, ERROR_RETRY_MAX_ATTEMPTS + 1):
+    start_filing(test_db, row.storage_key)
+    row = test_db.get(SourceFile, row.id)
+    row.mark_error(test_db, "the bucket was busy")
+    # Not at once, and never by the sec lane.
+    assert requeue_failed_files(test_db, QUARTER, ESEF_GRAPH_ID) == 0
+    row.last_attempt_at = hours_ago
+    test_db.commit()
+    assert requeue_failed_files(test_db, QUARTER) == 0
+    again = requeue_failed_files(test_db, QUARTER, ESEF_GRAPH_ID)
+    assert again == (1 if attempt < ERROR_RETRY_MAX_ATTEMPTS else 0)
+  assert _status(test_db, row) == "error"

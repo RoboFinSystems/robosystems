@@ -47,6 +47,15 @@ class TestGetDagsterComponents:
     assert jobs["esef_process"].tags["esef_process"] == "run"
     assert all(job.tags["pipeline"] == "esef" for job in jobs.values())
 
+  def test_the_process_job_has_the_sec_process_jobs_task(self):
+    from robosystems.adapters.sec.pipeline.jobs import sec_process_job
+
+    jobs = {job.name: job for job in get_dagster_components()["jobs"]}
+    ours, theirs = jobs["esef_process"].tags, sec_process_job.tags
+    sized = {key for key in theirs if key.startswith("ecs/")}
+    assert "ecs/memory" in sized
+    assert {key: ours.get(key) for key in sized} == {key: theirs[key] for key in sized}
+
   def test_quarters_start_when_the_index_did(self):
     assert ESEF_QUARTERS[0] == "2021-Q1"
     assert ESEF_GRAPH_ID == "esef"
