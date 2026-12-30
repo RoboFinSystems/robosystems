@@ -38,7 +38,7 @@ from robosystems.operations.standardization.quarters import (
 from robosystems.taxonomy.scripts.compile_standardized import write
 from robosystems.taxonomy.scripts.derive_quarters import derive_folders
 from robosystems.taxonomy.scripts.derive_quarters import write as write_quarters
-from robosystems.taxonomy.scripts.project_standardized import period_row, project
+from robosystems.taxonomy.scripts.project_standardized import PURE, period_row, project
 
 pytestmark = pytest.mark.unit
 
@@ -249,6 +249,8 @@ class Graph:
     for entity in named("FACT_HAS_ENTITY", "to"):
       self.entity(entity, tickers[entity])
     for unit in named("FACT_HAS_UNIT", "to"):
+      if unit == PURE["identifier"]:
+        continue  # projected with the ratios stated in it
       self.conn.execute("CREATE (:Unit {identifier: $id, value: 'USD'})", {"id": unit})
     for report in named("REPORT_HAS_FACT_SET", "from"):
       self.conn.execute("CREATE (:Report {identifier: $id})", {"id": report})
@@ -1946,3 +1948,89 @@ def test_a_metric_at_a_balance_date_is_written_with_that_balance_sheets_label(
   out = _with_working_capital(reports).project(tmp_path)
 
   assert _metric_facts(out) == {end: (2.0, *label) for end, label in named.items()}
+
+
+@pytest.mark.asyncio
+async def test_a_ratio_comes_back_from_the_grid_as_a_figure_in_dollars_does(
+  tmp_path, graph
+):
+  reports = Reports("1231")
+  calendar_year(reports, 2026)
+  graph.load(_with_working_capital(reports).project(tmp_path), {f"entity-{CIK}": "AAA"})
+  asked = [CURRENT_RATIO, "rs-metric:WorkingCapital"]
+  got = await fact_grid(graph, elements=asked, entity="AAA", fiscal_year=2026)
+  assert {fact["element_id"] for fact in got} == set(asked)
+
+
+INTEREST = "rs-gaap:InterestExpenseNonoperating"
+OTHER_INTEREST = "rs-gaap:InterestExpense"
+OPERATING_INCOME = "rs-gaap:OperatingIncomeLoss"
+COVERAGE = "rs-metric:InterestCoverage"
+
+
+def _twelve_months(tmp_path, before: str = INTEREST, unit: str = "unit-usd"):
+  """(row -> value, check) of the twelve months to March 2026, for a filer
+  whose interest was on ``before`` until then and that states 2026 in ``unit``."""
+  reports = Reports("1231")
+  for name, form, filed, start, end, row, interest in (
+    (
+      "k-25",
+      "10-K",
+      date(2026, 2, 20),
+      date(2025, 1, 1),
+      date(2025, 12, 31),
+      before,
+      80,
+    ),
+    (
+      "q-25",
+      "10-Q",
+      date(2025, 4, 20),
+      date(2025, 1, 1),
+      date(2025, 3, 31),
+      before,
+      20,
+    ),
+    (
+      "q-26",
+      "10-Q",
+      date(2026, 4, 20),
+      date(2026, 1, 1),
+      date(2026, 3, 31),
+      INTEREST,
+      20,
+    ),
+  ):
+    reports.report(name, form, filed)
+    reports.states(name, start, end, float(interest), row=row)
+    reports.states(name, start, end, interest * 10.0, row=OPERATING_INCOME)
+  for value in reports.values:
+    if value["filing"] == "q-26":
+      value["unit_id"] = unit
+  out = reports.project(tmp_path)
+  found = duckdb.connect().execute(
+    f"""
+    SELECT split_part(uri, '#', -1), numeric_value, check_status
+    FROM '{out}/nodes/Fact.parquet' WHERE fiscal_period = 'Q1TTM'
+    """
+  )
+  return {row: (value, check) for row, value, check in found.fetchall()}
+
+
+def test_twelve_months_across_a_line_that_moved_rows_say_so_and_make_no_metric(
+  tmp_path,
+):
+  whole = _twelve_months(tmp_path)
+  assert whole[INTEREST] == (80.0, "") and whole[COVERAGE][0] == 10.0
+
+  moved = tmp_path / "moved"
+  moved.mkdir()
+  part = _twelve_months(moved, before=OTHER_INTEREST)
+  assert part[INTEREST] == (20.0, "one-sided")
+  assert part[OTHER_INTEREST] == (60.0, "one-sided")
+  assert part[OPERATING_INCOME] == (800.0, "")
+  assert COVERAGE not in part
+
+
+def test_no_twelve_months_are_added_up_across_two_currencies(tmp_path):
+  assert _twelve_months(tmp_path, unit="unit-cad") == {}

@@ -8,12 +8,14 @@ import pytest
 from robosystems.operations.information_block.rules.expressions import (
   InvalidRuleExpression,
 )
+from robosystems.operations.standardization.metric_packages import read_metrics
 from robosystems.operations.standardization.metrics import (
   Held,
   Metric,
   compute,
   read,
 )
+from robosystems.operations.standardization.styles import load_style
 
 pytestmark = pytest.mark.unit
 
@@ -212,3 +214,68 @@ def test_metrics_that_depend_on_each_other_are_refused():
   b = metric("B", "$B = ($A + $Revenues)", A="rs-filer-metric:A", Revenues=REVENUE)
   with pytest.raises(InvalidRuleExpression, match="depend on each other"):
     read([a, b])
+
+
+def test_an_operand_known_in_part_leaves_the_metric_out_and_takes_no_fallback():
+  part = metric(
+    "Costs",
+    "$Costs = ($NetIncomeLoss + $Revenues)",
+    fallbacks={"Revenues": 0.0},
+    NetIncomeLoss=INCOME,
+    Revenues=REVENUE,
+  )
+  flows = {TRAILING: {INCOME: Held(20.0, "i"), REVENUE: Held(100.0, "r", partial=True)}}
+  assert compute(read([MARGIN, part]), flows, {}, flows) == []
+
+
+def test_operands_in_two_currencies_leave_the_metric_out():
+  def sheets(owed: str):
+    return {CLOSES: {ASSETS: Held(4.0, "a", "usd"), DEBTS: Held(2.0, "l", owed)}}
+
+  assert [v.value for v in compute(read([CURRENT]), {}, sheets("usd"), [])] == [2.0]
+  assert compute(read([CURRENT]), {}, sheets("cad"), []) == []
+  # An average is of two dates, and the currency may change between them.
+  equity = {
+    OPENS: {EQUITY: Held(10.0, "before", "cad")},
+    CLOSES: {EQUITY: Held(10.0, "after", "usd")},
+  }
+  flows = {YEAR: {INCOME: Held(5.0, "i", "usd")}}
+  assert compute(read([RETURN]), flows, equity, flows) == []
+
+
+QUICK = next(m for m in read_metrics() if m.qname == "rs-metric:QuickRatio")
+
+
+@pytest.mark.parametrize(
+  ("rows", "expected"),
+  [
+    ({}, 0.5),
+    ({"rs-gaap:AccountsReceivableNetCurrent": 50.0}, 1.0),
+    ({"rs-gaap:ReceivablesNetCurrent": 50.0}, 1.0),
+    ({"rs-gaap:AccountsAndOtherReceivablesNetCurrent": 50.0}, 1.0),
+    ({"rs-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent": 50.0}, 1.0),
+    (
+      {
+        INVESTED: 25.0,
+        "rs-gaap:AvailableForSaleSecuritiesDebtSecuritiesCurrent": 25.0,
+      },
+      1.0,
+    ),
+  ],
+)
+def test_the_quick_ratio_reads_every_row_that_holds_receivables_or_securities(
+  rows, expected
+):
+  sheet = {CASH: 50.0, DEBTS: 100.0, **rows}
+  held = {CLOSES: {row: Held(value, row) for row, value in sheet.items()}}
+  (value,) = compute(read([QUICK]), {}, held, [])
+  assert value.value == expected
+  assert {fact for fact, _ in value.made_from} == set(sheet)
+
+
+def test_the_rows_beside_an_operand_are_addends_of_the_corporate_balance_sheet():
+  """They add up because the style adds each of them on its own."""
+  style = load_style("CorporateFiler")
+  added = {row for row, _ in style.totals["balance"]["rs-gaap:AssetsCurrent"]}
+  for named, beside in QUICK.beside.items():
+    assert {named, *beside} <= added

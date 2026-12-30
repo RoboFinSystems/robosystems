@@ -9,10 +9,12 @@ from xbrlkit.serialize.lpg import graph_id
 
 from robosystems.operations.standardization.styles import style_networks
 from robosystems.operations.standardization.trailing import TrailingValue
+from robosystems.taxonomy.scripts import project_standardized
 from robosystems.taxonomy.scripts.compile_standardized import write
 from robosystems.taxonomy.scripts.derive_quarters import _place, derive_folders
 from robosystems.taxonomy.scripts.derive_quarters import write as write_quarters
 from robosystems.taxonomy.scripts.project_standardized import (
+  PURE,
   element_id,
   period_row,
   project,
@@ -641,8 +643,13 @@ def test_a_filers_metric_is_a_fact_that_leads_to_the_series_facts_it_is_made_of(
     _in_series(JAN, DEC, GROSS): (1.0, said, rule),
     _in_series(JAN, DEC, REVENUE): (1.0, said, rule),
   }
-  # A ratio has no unit; the element is the package's own.
-  assert margin not in {row["from"] for row in _read(projected, "FACT_HAS_UNIT")}
+  # A ratio is stated in the unit a filing's ratios are, and the graph has it;
+  # the element is the package's own.
+  (unit,) = [
+    row["to"] for row in _read(projected, "FACT_HAS_UNIT") if row["from"] == margin
+  ]
+  units = {row["identifier"]: row["value"] for row in _read(projected, "Unit")}
+  assert units == {unit: "pure"} and unit == graph_id("unit", PURE["uri"])
   named = {row["identifier"]: row["qname"] for row in _read(projected, "Element")}
   (element,) = [
     row["to"] for row in _read(projected, "FACT_HAS_ELEMENT") if row["from"] == margin
@@ -666,3 +673,25 @@ def test_a_metric_with_no_balance_before_its_year_is_not_written(projected):
   # Return on equity wants the equity a year ago, which this filer never states.
   facts = [row["uri"] for row in _read(projected, "Fact")]
   assert not [uri for uri in facts if uri.endswith("rs-metric:ReturnOnEquity")]
+
+
+def test_every_filers_metrics_are_written_when_they_fill_a_batch(tmp_path, monkeypatch):
+  """A batch is written while the series is still being read."""
+  monkeypatch.setattr(project_standardized, "_METRIC_BATCH", 1)
+  filers = ("0000000001", "0000000002", "0000000003")
+  filings, values = [], []
+  for cik in filers:
+    filing = f"k-{cik}"
+    filings.append({**_filing(filing, "10-K"), "cik": cik})
+    values += [
+      _value(filing, DEC, REVENUE, 500.0),
+      _value(filing, DEC, GROSS, 200.0),
+    ]
+  out = tmp_path / "graph"
+  project(out, [_folder(tmp_path, filings, values)])
+  margins = [
+    row
+    for row in _read(out, "Fact")
+    if row["basis"] == "metric" and MARGIN in row["uri"]
+  ]
+  assert [row["numeric_value"] for row in margins] == [0.4] * len(filers)

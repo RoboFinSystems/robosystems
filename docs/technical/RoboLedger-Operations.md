@@ -201,7 +201,7 @@ On SEC, `rs-gaap` elements are the standardized rows: one element per concept, w
 | `source` | `standardized`, or `filed` for the figure as the company tagged it |
 | `rows_added` | The standardized rows summed into the value, when there is more than one |
 | `filed_as` | The company's own tags behind a standardized value; null when they could not be traced in full |
-| `basis`, `check_status` | How a standardized value was reached, and whether it agrees with the rows under it |
+| `basis`, `check_status` | How a standardized value was reached, and whether it agrees with the rows under it. `one-sided` marks a quarter or twelve months worked out from periods that do not all report the row, so it may be part of a figure |
 
 `metadata.source_note` is set when a concept's values come from both sources. A filed value can cover more or less than the standardized row, and a company can tag two elements of one concept, so read `element_id` before comparing. Per-share amounts, share counts, total debt, and depreciation and amortization have no standardized row of the same meaning, so they are always `filed`. The `other_…` concepts hold every line of their section that has no row of its own, often more than the line the company calls other.
 
