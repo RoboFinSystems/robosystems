@@ -30,6 +30,7 @@ from robosystems.models.api.extensions.schedules import (
   CreateScheduleRequest,
   EntryTemplateRequest,
   ScheduleMetadataRequest,
+  UpdateScheduleRequest,
 )
 from robosystems.models.extensions import Structure
 from robosystems.models.extensions.roboledger import Entry, Event, LineItem
@@ -49,7 +50,10 @@ from robosystems.operations.roboledger.commands.journal_entries import (
   create_journal_entry,
   update_journal_entry,
 )
-from robosystems.operations.roboledger.commands.schedules import create_schedule
+from robosystems.operations.roboledger.commands.schedules import (
+  create_schedule,
+  update_schedule,
+)
 from robosystems.operations.roboledger.line_dimensions import line_dimension_ids
 from robosystems.operations.roboledger.schedules import ScheduleService
 from tests.ledger_entity import entity_account
@@ -460,3 +464,61 @@ class TestReviewFollowUps:
   def test_a_name_with_no_letters_or_digits_needs_a_value(self, books):
     with pytest.raises(ValueError, match="give the member a value"):
       _member(books.session, "department", "—")
+
+  def test_a_draft_brought_over_to_a_new_template_keeps_the_events_members(self, books):
+    t = books
+    structure_id = create_schedule(
+      t.session,
+      CreateScheduleRequest(
+        name="Office lease",
+        element_ids=[t.rent, t.cash],
+        period_start=date(2026, 1, 1),
+        period_end=date(2026, 3, 31),
+        monthly_amount=10_000,
+        entry_template=EntryTemplateRequest(
+          debit_element_id=t.rent, credit_element_id=t.cash, memo_template="Rent"
+        ),
+      ),
+      created_by="usr_1",
+    ).structure_id
+
+    def draft() -> str:
+      event = create_event_block(
+        t.session,
+        CreateEventBlockRequest(
+          event_type="schedule_entry_due",
+          event_category="recognition",
+          source="schedule",
+          occurred_at=datetime(2026, 1, 31, tzinfo=UTC),
+          apply_handlers=True,
+          dimension_ids=[t.ops],
+          metadata={
+            "schedule_id": structure_id,
+            "posting_date": "2026-01-31",
+            "period_start": "2026-01-01",
+            "period_end": "2026-01-31",
+          },
+        ),
+        "usr_1",
+        graph_id=GRAPH_ID,
+      )
+      return _event_entry(t, event.id)
+
+    first = draft()
+    update_schedule(
+      t.session,
+      UpdateScheduleRequest(
+        structure_id=structure_id,
+        entry_template=EntryTemplateRequest(
+          debit_element_id=t.rent,
+          credit_element_id=t.cash,
+          memo_template="Rent",
+          entry_type="adjusting",
+        ),
+      ),
+      updated_by="usr_1",
+    )
+    second = draft()
+
+    assert second != first
+    assert _tags(t, second) == [[t.ops], [t.ops]]

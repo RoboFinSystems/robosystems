@@ -38,7 +38,9 @@ from robosystems.models.extensions import (
   VerificationResult,
 )
 from robosystems.models.extensions.roboledger import Fact
+from robosystems.models.extensions.roboledger.entry import Entry
 from robosystems.models.extensions.roboledger.event import Event
+from robosystems.models.extensions.roboledger.line_item import LineItem
 from robosystems.operations.information_block.rules.engine import (
   evaluate_rules_for_structure,
 )
@@ -65,6 +67,8 @@ from robosystems.operations.roboledger.schedules.service import (
   ScheduleMetadata,
   _generate_monthly_periods,
   loan_table,
+  period_index,
+  planned_lines,
 )
 
 
@@ -584,6 +588,110 @@ def edit_warning(months: list[str]) -> str | None:
   )
 
 
+def outdated_draft_periods(session: Session, structure: Structure) -> list[str]:
+  """The months (YYYY-MM) whose unposted closing entry differs from the
+  schedule's template: its accounts, entry type, memo or auto-reversal. An
+  amount, or a date or memo given when it was drafted, is the drafter's."""
+  from robosystems.operations.roboledger.fiscal_calendar.qb_writeback import (
+    WRITEBACK_EXCLUDED_EVENT_STATUSES,
+  )
+
+  metadata = structure.metadata_ or {}
+  template = metadata.get("entry_template")
+  if not template:
+    return []
+  # A retracted event's draft is left out: no close posts it.
+  drafts = session.execute(
+    select(
+      Entry.id, Entry.type, Entry.memo, Entry.posting_date, Event.metadata_.label("due")
+    )
+    .outerjoin(Event, Event.id == Entry.triggered_by_event_id)
+    .where(
+      Entry.source_structure_id == structure.id,
+      Entry.status == "draft",
+      Entry.reversal_of.is_(None),
+      or_(Event.id.is_(None), Event.status.not_in(WRITEBACK_EXCLUDED_EVENT_STATUSES)),
+    )
+  ).all()
+  if not drafts:
+    return []
+
+  reversals = {
+    row.reversal_of: row
+    for row in session.execute(
+      select(Entry.id, Entry.reversal_of, Entry.status).where(
+        Entry.reversal_of.in_([draft.id for draft in drafts])
+      )
+    )
+  }
+  # Each entry's (account, is a debit) pairs, and its debit total.
+  sides: dict[str, set[tuple[str, bool]]] = {}
+  totals: dict[str, int] = {}
+  for line in session.execute(
+    select(LineItem.entry_id, LineItem.element_id, LineItem.debit_amount).where(
+      LineItem.entry_id.in_(
+        [draft.id for draft in drafts] + [row.id for row in reversals.values()]
+      )
+    )
+  ):
+    debit = int(line.debit_amount or 0)
+    sides.setdefault(line.entry_id, set()).add((line.element_id, debit > 0))
+    totals[line.entry_id] = totals.get(line.entry_id, 0) + debit
+
+  start = metadata.get("period_start")
+  template_memo = (template.get("memo_template") or "").replace(
+    "{structure_name}", structure.name
+  )
+  outdated: set[str] = set()
+  for draft in drafts:
+    due = draft.due or {}
+    month = (
+      date.fromisoformat(due["period_start"])
+      if due.get("period_start")
+      else draft.posting_date
+    )
+    try:
+      lines = planned_lines(
+        template,
+        metadata.get("schedule_metadata"),
+        period_index(date.fromisoformat(start), month) if start else 0,
+        totals.get(draft.id, 0),
+      )
+    except IndexError:  # a loan table that no longer reaches this month
+      lines = []
+    planned = {(element_id, debit > 0) for element_id, debit, _credit in lines}
+    reversal = reversals.get(draft.id)
+    if reversal is None:
+      reversal_matches = not template.get("auto_reverse")
+    else:
+      reversal_matches = reversal.status != "draft" or (
+        bool(template.get("auto_reverse"))
+        and sides.get(reversal.id, set())
+        == {(element_id, not is_debit) for element_id, is_debit in planned}
+      )
+    if (
+      sides.get(draft.id, set()) != planned
+      or draft.type != template.get("entry_type", "closing")
+      or (draft.memo or "") != (due.get("memo") or template_memo)
+      or not reversal_matches
+    ):
+      outdated.add(month.strftime("%Y-%m"))
+  return sorted(outdated)
+
+
+def draft_warning(months: list[str]) -> str | None:
+  """What becomes of the drafts an edit left behind, and how to bring them
+  over; None while every draft matches."""
+  if not months:
+    return None
+  return (
+    f"Unposted drafts{_months_phrase(months)} do not match the schedule's "
+    "current template, and closing their month posts them as they are. Draft "
+    "those months again (create-event-block, event_type 'schedule_entry_due') "
+    "to bring them over, which also replaces anything changed on them by hand."
+  )
+
+
 def overlap_warnings(session: Session, structure: Structure) -> list[str]:
   """Other active schedules of the same entity posting the same debit and
   credit accounts in any of the same months: usually a schedule recreated
@@ -702,6 +810,7 @@ def update_schedule(
 
   Period range and monthly amount define the fact grid and are not editable.
   A template change supersedes the pending obligations (prospective only).
+  Months already drafted keep their drafts; `outdated_draft_periods` names them.
   Raises `ScheduleNotFoundError`.
   """
   structure = _load_schedule_or_404(session, body.structure_id)

@@ -541,6 +541,21 @@ class ScheduleMechanics(BaseModel):
       "edit takes instead."
     ),
   )
+  outdated_draft_periods: list[str] = Field(
+    default_factory=list,
+    description=(
+      "The months (YYYY-MM) whose unposted closing entry differs from "
+      "`entry_template`: its accounts, entry type, memo or auto-reversal. An "
+      "edit to the template does not redraft a month already drafted."
+    ),
+  )
+  draft_warning: str | None = Field(
+    default=None,
+    description=(
+      "Set while `outdated_draft_periods` names a month: what closing it "
+      "would post, and how to bring the draft over."
+    ),
+  )
 
 
 class MetricMechanics(BaseModel):

@@ -1618,10 +1618,16 @@ class TestCreateClosingEntry:
     #   2. fact lookup → value 416.67
     #   3. staleness comparison query → current draft details matching fact
     session.execute.return_value.fetchone.side_effect = [
-      MagicMock(id="je_existing", status="draft"),
+      MagicMock(
+        id="je_existing",
+        status="draft",
+        type="closing",
+        posting_date=date(2026, 1, 31),
+      ),
       MagicMock(value=416.67),
     ]
     svc = ScheduleService()
+    svc._reversal_matches = MagicMock(return_value=True)
     svc._draft_lines = MagicMock(  # the draft as it stands, matching the fact
       return_value=(
         "Monthly depreciation - Office Furniture Depreciation",
