@@ -8,7 +8,10 @@ graph file). All are started by hand; nothing schedules them yet.
 
 from dagster import AssetSelection, define_asset_job
 
-from robosystems.adapters.sec.pipeline.jobs import build_disk_tags
+from robosystems.adapters.sec.pipeline.jobs import (
+  ON_DEMAND_RUN_TASK_KWARGS,
+  build_disk_tags,
+)
 from robosystems.config import env
 
 from .build import ESEF_BUILD_JOB, esef_graph_built, esef_staging_built
@@ -37,15 +40,25 @@ esef_download_job = define_asset_job(
 )
 
 # Reads nothing from the index: packages come from the raw bucket. One batch
-# per run; run it again while the result reports filings still pending. The
+# per run; run it again while the result reports filings still pending,
+# and an hour later while it reports failed ones to retry. The
 # run queue admits one at a time (the `esef_process` tag), because a second
 # run would take the first's in-flight filing for one a dead run left behind.
+# The SEC process job's task: the largest packages peak above 6 GB.
 esef_process_job = define_asset_job(
   name="esef_process",
   description="Process one batch of a quarter's ESEF report packages to parquet.",
   selection=AssetSelection.assets(esef_processed_filings),
   partitions_def=esef_quarter_partitions,
-  tags={"pipeline": "esef", "phase": "process", "esef_process": "run"},
+  tags={
+    "pipeline": "esef",
+    "phase": "process",
+    "esef_process": "run",
+    "ecs/cpu": "4096",
+    "ecs/memory": "16384",
+    "ecs/ephemeral_storage": "50",
+    "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
+  },
 )
 
 

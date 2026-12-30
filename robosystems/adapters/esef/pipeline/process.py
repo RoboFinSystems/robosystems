@@ -24,7 +24,9 @@ from sqlalchemy import and_
 
 from robosystems.adapters.esef import ESEF_GRAPH_ID
 from robosystems.adapters.esef.processing import process_esef_filing
+from robosystems.adapters.sec.pipeline.configs import ERROR_RETRY_MAX_ATTEMPTS
 from robosystems.adapters.sec.pipeline.process import recover_stale_processing
+from robosystems.adapters.sec.pipeline.sensors import requeue_failed_files
 from robosystems.adapters.sec.processors import (
   atomic_s3_upload,
   consolidate_parquet_from_disk,
@@ -82,6 +84,20 @@ def _pending(session, quarter_prefix: str):
   )
 
 
+def failed_to_retry(session, quarter_prefix: str) -> int:
+  """How many of the quarter's failed filings a later run will try again."""
+  return (
+    session.query(SourceFile)
+    .filter(
+      SourceFile.graph_id == ESEF_GRAPH_ID,
+      SourceFile.partition_key.like(f"{quarter_prefix}%"),
+      SourceFile.status == "error",
+      SourceFile.attempts < ERROR_RETRY_MAX_ATTEMPTS,
+    )
+    .count()
+  )
+
+
 @asset(
   group_name="esef_pipeline",
   description="Process ESEF report packages into parquet files",
@@ -99,7 +115,9 @@ def esef_processed_filings(
 ) -> MaterializeResult:
   """Process up to ``batch_size`` pending filings of one quarter and exit.
 
-  Run it again while ``remaining_pending`` is not zero. Part files are named
+  Run it again while ``remaining_pending`` is not zero, and an hour later while
+  ``failed_to_retry`` is not: a failed filing is tried again only by a later
+  run, and the graph is built without it until then. Part files are named
   by UUID, so a filing processed twice writes its rows twice and the staging
   build drops the copies. One run at a time: a second would return the
   first's in-flight filing to ``pending`` and process it again (the job's
@@ -120,6 +138,12 @@ def esef_processed_filings(
       context.log.error(
         f"Set aside {set_aside.partition_key}: {set_aside.error_reason}"
       )
+
+    # A failure can be the bucket's or a taxonomy host's: tried again a
+    # bounded number of times, an hour apart, by the runs that follow.
+    requeued = requeue_failed_files(session, quarter=quarter, graph_id=ESEF_GRAPH_ID)
+    if requeued:
+      context.log.info(f"Trying {requeued} failed filings again")
 
   with db.get_session() as session:
     files = [
@@ -235,9 +259,11 @@ def esef_processed_filings(
 
   with db.get_session() as session:
     remaining = _pending(session, quarter_prefix).count()
+    to_retry = failed_to_retry(session, quarter_prefix)
   context.log.info(
     f"{quarter}: {succeeded} succeeded, {failed} failed, "
-    f"{tables_uploaded} table files uploaded, {remaining} still pending"
+    f"{tables_uploaded} table files uploaded, {remaining} still pending, "
+    f"{to_retry} failed to try again in an hour"
   )
   return MaterializeResult(
     metadata={
@@ -250,5 +276,6 @@ def esef_processed_filings(
       "failed_source_file_ids": failed_ids[:20],
       "tables_uploaded": tables_uploaded,
       "remaining_pending": remaining,
+      "failed_to_retry": to_retry,
     }
   )
