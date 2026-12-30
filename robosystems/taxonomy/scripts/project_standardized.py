@@ -1028,7 +1028,7 @@ def _metrics(con: duckdb.DuckDBPyConnection, catalogs: Sequence[MetricCatalog]) 
     'CREATE TABLE metric_sources (fact_key VARCHAR, "to" VARCHAR, weight DOUBLE, '
     "computation VARCHAR, formula VARCHAR)"
   )
-  found = con.execute(
+  found = con.cursor().execute(
     """
     SELECT q.cik, q.style, q.reading, q.statement, q."row", q.period_start,
            q.period_end, q.value, q.fact_id, q.fiscal_year, q.fiscal_period,

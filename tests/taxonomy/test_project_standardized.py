@@ -9,6 +9,7 @@ from xbrlkit.serialize.lpg import graph_id
 
 from robosystems.operations.standardization.styles import style_networks
 from robosystems.operations.standardization.trailing import TrailingValue
+from robosystems.taxonomy.scripts import project_standardized
 from robosystems.taxonomy.scripts.compile_standardized import write
 from robosystems.taxonomy.scripts.derive_quarters import _place, derive_folders
 from robosystems.taxonomy.scripts.derive_quarters import write as write_quarters
@@ -666,3 +667,25 @@ def test_a_metric_with_no_balance_before_its_year_is_not_written(projected):
   # Return on equity wants the equity a year ago, which this filer never states.
   facts = [row["uri"] for row in _read(projected, "Fact")]
   assert not [uri for uri in facts if uri.endswith("rs-metric:ReturnOnEquity")]
+
+
+def test_every_filers_metrics_are_written_when_they_fill_a_batch(tmp_path, monkeypatch):
+  """A batch is written while the series is still being read."""
+  monkeypatch.setattr(project_standardized, "_METRIC_BATCH", 1)
+  filers = ("0000000001", "0000000002", "0000000003")
+  filings, values = [], []
+  for cik in filers:
+    filing = f"k-{cik}"
+    filings.append({**_filing(filing, "10-K"), "cik": cik})
+    values += [
+      _value(filing, DEC, REVENUE, 500.0),
+      _value(filing, DEC, GROSS, 200.0),
+    ]
+  out = tmp_path / "graph"
+  project(out, [_folder(tmp_path, filings, values)])
+  margins = [
+    row
+    for row in _read(out, "Fact")
+    if row["basis"] == "metric" and MARGIN in row["uri"]
+  ]
+  assert [row["numeric_value"] for row in margins] == [0.4] * len(filers)
