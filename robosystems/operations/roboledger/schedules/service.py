@@ -1380,6 +1380,9 @@ class ScheduleService:
       keep_draft_date or not period_start <= posting_date <= period_end
     ):
       posting_date = existing_row.posting_date
+      # The date asked for was fenced above; the one kept may be another month.
+      assert_period_not_closed(session, posting_date, entity_id=entity_id)
+      fence_dates.append(posting_date)
 
     # By period, not by the template's debit account: the facts keep the
     # account they were built on, and a template edit is prospective.

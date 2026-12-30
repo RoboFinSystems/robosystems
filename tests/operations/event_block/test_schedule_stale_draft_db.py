@@ -15,17 +15,20 @@ from robosystems.models.api.extensions.schedules import (
   UpdateScheduleRequest,
 )
 from robosystems.models.api.information_block import UpdateInformationBlockRequest
+from robosystems.models.extensions.roboledger import FiscalCalendar
 from robosystems.models.extensions.roboledger.entry import Entry
 from robosystems.models.extensions.roboledger.line_item import LineItem
 from robosystems.operations.event_block.commands import create_event_block
 from robosystems.operations.event_block.promotion import promote_pending_obligations
 from robosystems.operations.information_block.commands import update_information_block
+from robosystems.operations.roboledger.commands._guards import ClosedPeriodError
 from robosystems.operations.roboledger.commands.schedules import update_schedule
 from tests.operations.roboledger.commands.test_ledger_write_guards_db import (  # noqa: F401
   AS_OF,
   GRAPH_ID,
   JAN_END,
   JAN_START,
+  PARENT_ENTITY_ID,
   _element,
   _schedule,
   ext_session,
@@ -225,6 +228,22 @@ def test_a_date_outside_the_month_does_not_carry_the_draft_out(drafting, entry_t
 
   primary, _ = _entries(session, structure_id)
   assert (primary.type, primary.posting_date) == (entry_type, JAN_END)
+
+
+def test_a_draft_left_in_a_closed_month_is_not_rewritten_there(drafting):
+  """Asked for with an open month's date, it keeps its own, which is closed."""
+  session, structure_id, debit, credit = drafting
+  _draft(session, structure_id)
+  _edit(session, structure_id, debit, credit, entry_type="adjusting")
+  session.add(
+    FiscalCalendar(
+      entity_id=PARENT_ENTITY_ID, graph_id=GRAPH_ID, closed_through_period="2026-01"
+    )
+  )
+  session.commit()
+
+  with pytest.raises(ClosedPeriodError):
+    _draft(session, structure_id, posting=date(2026, 2, 10))
 
 
 @pytest.mark.parametrize("auto_reverse", [False, True])
