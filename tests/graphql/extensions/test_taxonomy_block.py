@@ -195,7 +195,12 @@ class TestTaxonomyBlockPage:
     )
     assert result.errors is None
     get.assert_called_once_with(
-      session, "tx_coa_01", sections=frozenset({"elements"}), limit=1000, offset=0
+      session,
+      "tx_coa_01",
+      sections=frozenset({"elements"}),
+      limit=1000,
+      offset=0,
+      counts=frozenset({"element_count"}),
     )
 
   def test_a_header_only_read_selects_no_section(self) -> None:
@@ -204,8 +209,61 @@ class TestTaxonomyBlockPage:
     )
     assert result.errors is None
     get.assert_called_once_with(
-      session, "tx_coa_01", sections=frozenset(), limit=1000, offset=0
+      session,
+      "tx_coa_01",
+      sections=frozenset(),
+      limit=1000,
+      offset=0,
+      counts=frozenset({"association_count"}),
     )
+
+  def test_a_count_is_counted_only_when_selected(self) -> None:
+    result, get, _ = self._read(
+      'query { taxonomyBlock(id: "tx_coa_01") { id name elements { id } } }'
+    )
+    assert result.errors is None
+    assert get.call_args.kwargs["counts"] == frozenset()
+
+    result, get, _ = self._read(
+      'query { taxonomyBlock(id: "tx_coa_01") '
+      "{ elementCount structureCount associationCount ruleCount } }"
+    )
+    assert result.errors is None
+    assert get.call_args.kwargs["counts"] == frozenset(
+      {"element_count", "structure_count", "association_count", "rule_count"}
+    )
+
+  def test_a_count_asked_under_an_alias_is_counted(self) -> None:
+    result, get, _ = self._read(
+      'query { taxonomyBlock(id: "tx_coa_01") { n: structureCount rows: rules { id } } }'
+    )
+    assert result.errors is None
+    assert get.call_args.kwargs["counts"] == frozenset({"structure_count"})
+    assert get.call_args.kwargs["sections"] == frozenset({"rules"})
+
+  def test_an_inline_fragment_that_names_no_type_is_read(self) -> None:
+    """`... { }` and `... @include(if:) { }` are valid and name no type."""
+    result, get, _ = self._read(
+      'query { taxonomyBlock(id: "tx_coa_01") { id ... { elementCount rules { id } } } }'
+    )
+    assert result.errors is None
+    assert get.call_args.kwargs["sections"] == frozenset({"rules"})
+    assert get.call_args.kwargs["counts"] == frozenset({"element_count"})
+
+    for wanted in (True, False):
+      with (
+        _patch_session(),
+        patch(GET_PATH, return_value=_envelope("tx_coa_01")) as get,
+      ):
+        result = schema.execute_sync(
+          'query Q($v: Boolean!) { taxonomyBlock(id: "tx_coa_01") '
+          "{ id ... @include(if: $v) { elements { id } } } }",
+          variable_values={"v": wanted},
+          context_value=_ctx(),
+        )
+      assert result.errors is None
+      expected = frozenset({"elements"}) if wanted else frozenset()
+      assert get.call_args.kwargs["sections"] == expected
 
   def test_sections_selected_through_fragments_are_read(self) -> None:
     result, get, _ = self._read(
@@ -237,6 +295,7 @@ class TestTaxonomyBlockPage:
       sections=frozenset({"associations"}),
       limit=50,
       offset=150,
+      counts=frozenset(),
     )
 
   def test_a_page_out_of_range_is_refused_before_the_read(self) -> None:
@@ -268,6 +327,20 @@ class TestTaxonomyBlocksQuery:
     mock_list.assert_called_once()
     _, kwargs = mock_list.call_args
     assert kwargs["library_sentinel"] is False
+    assert kwargs["counts"] == frozenset(
+      {"element_count", "structure_count", "association_count", "rule_count"}
+    )
+
+  def test_a_list_that_selects_no_count_counts_nothing(self) -> None:
+    with (
+      _patch_session(),
+      patch(LIST_PATH, return_value=[_summary("tx_a")]) as mock_list,
+    ):
+      result = schema.execute_sync(
+        "query { taxonomyBlocks { id name taxonomyType } }", context_value=_ctx()
+      )
+    assert result.errors is None
+    assert mock_list.call_args.kwargs["counts"] == frozenset()
 
   def test_the_list_has_no_rows_to_select(self) -> None:
     """A block's rows are read from `taxonomyBlock`, one block at a time."""

@@ -301,3 +301,127 @@ def test_the_list_counts_a_block_and_reads_none_of_its_rows(session, block):
   assert not hasattr(summary, "elements")
   for table in ("elements", "structures", "associations", "rules"):
     assert _reads_rows_of(sent, table) == []
+
+
+def _counting(statements: list[str]) -> list[str]:
+  return [
+    statement for statement in statements if statement.startswith("select count(")
+  ]
+
+
+def test_a_count_is_counted_only_when_asked(session, block):
+  session.flush()
+  sent, stop = _statements(session)
+  try:
+    page = reads.get_taxonomy_block(
+      session, block, sections=["elements"], limit=2, counts=["element_count"]
+    )
+  finally:
+    stop()
+  assert page is not None
+  assert page.element_count == 6
+  assert (page.structure_count, page.association_count, page.rule_count) == (0, 0, 0)
+  counted = _counting(sent)
+  assert len(counted) == 1
+  assert "from elements" in counted[0]
+
+  sent, stop = _statements(session)
+  try:
+    bare = reads.get_taxonomy_block(session, block, sections=[], counts=[])
+  finally:
+    stop()
+  assert bare is not None
+  assert bare.name == "House Metrics"
+  assert _counting(sent) == []
+  for table in ("elements", "structures", "associations", "rules"):
+    assert _reads_rows_of(sent, table) == []
+
+
+def test_the_list_counts_only_what_is_asked(session, block):
+  session.flush()
+  sent, stop = _statements(session)
+  try:
+    listed = reads.list_taxonomy_blocks(
+      session, taxonomy_type="reporting_extension", counts=frozenset()
+    )
+  finally:
+    stop()
+  summary = next(row for row in listed if row.id == block)
+  assert summary.name == "House Metrics"
+  assert summary.element_count == 0
+  assert _counting(sent) == []
+
+
+def test_a_count_that_is_not_one_is_refused(session, block):
+  with pytest.raises(ValueError):
+    reads.get_taxonomy_block(session, block, counts=["fact_count"])
+
+
+def test_rows_that_tie_page_in_one_order(session):
+  """Lines with one name and no code tie on everything but their id: the
+  pages still join into the whole, in the same order on every read."""
+  library_id = str(
+    session.execute(
+      select(Taxonomy.id).where(Taxonomy.standard == "rs-gaap")
+    ).scalar_one()
+  )
+  taxonomy_id = reporting_extension.create(
+    session,
+    CreateTaxonomyBlockRequest(
+      name="Ties",
+      taxonomy_type="reporting_extension",
+      parent_taxonomy_id=library_id,
+      elements=[
+        TaxonomyBlockElementRequest(
+          qname="ties:Head",
+          name="Same",
+          element_type="abstract",
+          period_type="duration",
+          is_monetary=False,
+        ),
+        *(
+          TaxonomyBlockElementRequest(
+            qname=f"ties:L{n}",
+            name="Same",
+            period_type="duration",
+            is_monetary=False,
+            item_type="ratio",
+          )
+          for n in range(7)
+        ),
+      ],
+      structures=[
+        TaxonomyBlockStructureRequest(
+          name="Ties", block_type="metric", concept_arrangement="arithmetic"
+        )
+      ],
+      associations=[
+        TaxonomyBlockAssociationRequest(
+          structure_ref="Ties",
+          from_ref="ties:Head",
+          to_ref=f"ties:L{n}",
+          association_type="presentation",
+          order_value=1.0,
+        )
+        for n in range(7)
+      ],
+    ),
+    "usr_1",
+  )
+  session.flush()
+  whole = _whole(session, taxonomy_id)
+  assert [e["id"] for e in whole["elements"]] == sorted(
+    e["id"] for e in whole["elements"]
+  )
+  assert [a["id"] for a in whole["associations"]] == sorted(
+    a["id"] for a in whole["associations"]
+  )
+  for _ in range(2):
+    joined: dict[str, list] = {"elements": [], "associations": []}
+    for offset in range(0, 9, 2):
+      page = reads.get_taxonomy_block(session, taxonomy_id, limit=2, offset=offset)
+      assert page is not None
+      rows = page.model_dump(mode="json")
+      for name in joined:
+        joined[name].extend(rows[name])
+    assert joined == {name: whole[name] for name in joined}

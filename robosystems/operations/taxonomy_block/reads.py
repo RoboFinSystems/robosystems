@@ -19,6 +19,7 @@ from robosystems.models.api.taxonomy_block import (
 from robosystems.models.extensions import Taxonomy
 from robosystems.operations.taxonomy_block import registry as registry_module
 from robosystems.operations.taxonomy_block.envelope import (
+  COUNTS,
   PAGE_MAX,
   page_of,
   summarize,
@@ -32,17 +33,19 @@ def get_taxonomy_block(
   sections: Collection[str] | None = None,
   limit: int = PAGE_MAX,
   offset: int = 0,
+  counts: Collection[str] | None = None,
 ) -> TaxonomyBlockEnvelope | None:
   """Fetch one taxonomy block by id, dispatching via its ``taxonomy_type``.
 
   Reads ``limit`` rows from ``offset`` of each of ``sections`` (all four when
-  omitted); the envelope's counts are the whole block's. A page out of range
-  raises :class:`ValueError`.
+  omitted). The envelope's counts are the whole block's; ``counts`` names the
+  ones to count (all four when omitted), and one left out is 0. A page out of
+  range raises :class:`ValueError`.
 
   Returns ``None`` when the taxonomy doesn't exist or its type isn't
   registered — callers map that to a GraphQL null / REST 404.
   """
-  page = page_of(sections, limit=limit, offset=offset)
+  page = page_of(sections, limit=limit, offset=offset, counts=counts)
   taxonomy = session.get(Taxonomy, taxonomy_id)
   if taxonomy is None:
     return None
@@ -62,9 +65,11 @@ def list_taxonomy_blocks(
   limit: int = 50,
   offset: int = 0,
   library_sentinel: bool = False,
+  counts: Collection[str] = COUNTS,
 ) -> list[TaxonomyBlockSummary]:
   """List taxonomy blocks with optional filters + pagination: each block's
-  header and counts, with none of its rows read.
+  header and the ``counts`` asked for (all four by default), with none of its
+  rows read.
 
   ``library_sentinel`` (the ``library`` graph) restricts results to types
   with ``surfaces_in_library``. An unregistered ``taxonomy_type`` raises
@@ -100,6 +105,7 @@ def list_taxonomy_blocks(
       (Taxonomy.created_by == "library-seeder").asc(),
       Taxonomy.taxonomy_type,
       Taxonomy.name,
+      Taxonomy.id,
     )
     .limit(limit)
     .offset(offset)
@@ -115,7 +121,7 @@ def list_taxonomy_blocks(
       entry = registry_module.get(taxonomy.taxonomy_type)
     except KeyError:
       continue
-    summaries.append(summarize(session, taxonomy, entry.envelope_shape))
+    summaries.append(summarize(session, taxonomy, entry.envelope_shape, counts))
   return summaries
 
 

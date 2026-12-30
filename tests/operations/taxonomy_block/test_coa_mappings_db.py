@@ -257,6 +257,47 @@ class TestTheChartBlockOwnsItsMappings:
       (US_GAAP_MAPPING, "us-gaap"),
     }
 
+  def test_a_page_of_the_chart_counts_and_lists_its_mappings(
+    self, ext_session, library
+  ):
+    """Read by page, the chart's block is still the chart plus the mapping
+    structures it owns: counted, and paged to the same rows."""
+    from robosystems.operations.taxonomy_block import reads
+
+    chart_id = chart_block.create(
+      ext_session,
+      _chart_payload(_mapping(GAAP_MAPPING), _mapping(US_GAAP_MAPPING, "us-gaap")),
+      "u",
+    )
+    ext_session.flush()
+    whole = chart_block.build_envelope(ext_session, chart_id)
+    assert whole is not None
+    names = {s.name for s in whole.structures}
+    assert {GAAP_MAPPING, US_GAAP_MAPPING} <= names
+
+    listed: list = []
+    for offset in range(len(whole.structures) + 1):
+      page = reads.get_taxonomy_block(
+        ext_session, chart_id, sections=["structures"], limit=1, offset=offset
+      )
+      assert page is not None
+      assert page.structure_count == len(whole.structures)
+      assert page.element_count == len(whole.elements)
+      listed.extend(page.structures)
+    assert listed == whole.structures
+    assert {s.target_framework for s in listed if s.name == US_GAAP_MAPPING} == {
+      "us-gaap"
+    }
+
+    summary = next(
+      row
+      for row in reads.list_taxonomy_blocks(
+        ext_session, taxonomy_type="chart_of_accounts"
+      )
+      if row.id == chart_id
+    )
+    assert summary.structure_count == len(whole.structures)
+
   def test_update_adds_renames_and_removes_a_mapping(self, ext_session, library):
     chart_id = chart_block.create(
       ext_session, _chart_payload(_mapping(GAAP_MAPPING)), "u"

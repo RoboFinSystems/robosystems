@@ -1214,6 +1214,33 @@ class TestReportsSections:
     """
     assert self._sections(in_a_skipped_fragment) is False
 
+  def test_an_inline_fragment_that_names_no_type_is_read(self) -> None:
+    """`... { }` is valid GraphQL; so is a directive on it."""
+    assert self._sections("{ reports { reports { id ... { name } } } }") is False
+    assert (
+      self._sections("{ reports { reports { ... { structures { id } } } } }") is True
+    )
+    assert (
+      self._sections("{ reports { ... { reports { structures { id } } } } }") is True
+    )
+    gated = (
+      "{ reports { reports { id ... @include(if: false) { structures { id } } } } }"
+    )
+    assert self._sections(gated) is False
+
+  def test_the_same_field_stated_twice_is_read_if_either_asks(self) -> None:
+    twice = """
+      { reports { reports { id } } reports { reports { structures { id } } } }
+    """
+    assert self._sections(twice) is True
+    first_left_out = """
+      { reports { reports {
+        structures @include(if: false) { id }
+        structures { name }
+      } } }
+    """
+    assert self._sections(first_left_out) is True
+
   def test_a_field_named_alike_elsewhere_does_not_count(self) -> None:
     """Only `reports.reports.structures`; an alias does not hide it either."""
     assert self._sections("{ reports { structures: reports { id } } }") is False

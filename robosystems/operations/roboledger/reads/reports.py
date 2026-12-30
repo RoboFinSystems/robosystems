@@ -412,6 +412,7 @@ class _EntityNames:
     self._linked: dict[tuple[str, str | None], Entity | None] = {}
     self._parent: Entity | None = None
     self._parent_read = False
+    self._members: dict[str, list[GroupMember]] = {}
 
   def _group_parent(self) -> Entity | None:
     from robosystems.operations.roboledger.entity_scope import find_parent_entity
@@ -445,7 +446,7 @@ class _EntityNames:
       entity is not None
       and not report_def.is_received
       and self._is_group_parent(entity.id)
-      and _has_member_in_period(self._session, entity.id, report_def)
+      and _has_member_in_period(self._members_of(entity.id), report_def)
     ):
       return parent_only_name(entity.name)
     return entity.name if entity else None
@@ -454,12 +455,19 @@ class _EntityNames:
     parent = self._group_parent()
     return parent is not None and parent.id == entity_id
 
+  def _members_of(self, parent_id: str) -> list[GroupMember]:
+    """The companies consolidated in full under the parent, read once."""
+    if parent_id not in self._members:
+      self._members[parent_id] = group_members(
+        self._session, parent_id, consolidated=False
+      )[1:]
+    return self._members[parent_id]
 
-def _has_member_in_period(session: Session, parent_id: str, report_def: Report) -> bool:
-  """Whether a company consolidated in full belonged to the parent's group
-  in any of the report's columns: without one, the parent's books are the
-  whole group's."""
-  members = group_members(session, parent_id, consolidated=False)[1:]
+
+def _has_member_in_period(members: list[GroupMember], report_def: Report) -> bool:
+  """Whether one of ``members`` (the companies consolidated in full under the
+  parent) belonged to its group in any of the report's columns: without one,
+  the parent's books are the whole group's."""
   columns = build_periods(
     report_def.period_start,
     report_def.period_end,

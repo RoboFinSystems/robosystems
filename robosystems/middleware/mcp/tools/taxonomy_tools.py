@@ -457,6 +457,8 @@ _BLOCK_SECTIONS = {
 }
 _BLOCK_PAGE_DEFAULT = 200
 _BLOCK_PAGE_MAX = PAGE_MAX
+# A section has no fixed size: any row its count names can be paged to.
+_BLOCK_OFFSET_MAX = 2**31 - 1
 
 
 class ListTaxonomyBlocksTool:
@@ -601,7 +603,9 @@ The block's `id`, `name`, `taxonomy_type`, `display_name`, `category`, parent ta
       limit = bounded_int(
         arguments, "limit", default=_BLOCK_PAGE_DEFAULT, low=1, high=_BLOCK_PAGE_MAX
       )
-      offset = bounded_int(arguments, "offset", default=0, low=0, high=1_000_000)
+      offset = bounded_int(
+        arguments, "offset", default=0, low=0, high=_BLOCK_OFFSET_MAX
+      )
     except ValueError as exc:
       return invalid(str(exc))
     try:
