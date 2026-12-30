@@ -11,7 +11,7 @@ Your data is yours, and so is the software: RoboSystems is open source (Apache 2
 
 | What | Where | Format |
 |---|---|---|
-| **Financial reports** | RoboLedger, **Reports → View Reports**, on a published report | holon (JSON-LD), Tavi (JSON), XBRL 2.1 package |
+| **Financial reports** | RoboLedger, **Reports → View Reports**, on a published report | holon (JSON-LD), DataBook (Markdown), Excel workbook, Tavi (JSON), XBRL 2.1 package |
 | **A series or a plan** | RoboLedger, **Explorer** and **Plan** | CSV or JSON |
 | **The graph's database** | robosystems.ai, **Backups** (graph admins) | A LadybugDB database file and the graph's memories, zipped |
 | **Your records, row by row** | The API, or ask your AI assistant | JSON |
@@ -45,7 +45,7 @@ Accounts aren't deleted from the app. Cancel your graphs first, then ask support
 
 ## Run it yourself
 
-The platform that runs your graph is public at [github.com/RoboFinSystems/robosystems](https://github.com/RoboFinSystems/robosystems). The [technical docs](https://robosystems.ai/docs/technical) cover [local development](https://robosystems.ai/docs/technical/local-development) and deploying your own copy to AWS with the [bootstrap guide](https://robosystems.ai/docs/technical/bootstrap-guide).
+The platform that runs your graph is public at [github.com/RoboFinSystems/robosystems](https://github.com/RoboFinSystems/robosystems). The [technical docs](https://robosystems.ai/docs/technical) cover running it [on one server](https://robosystems.ai/docs/technical/self-hosting-on-a-server), in your own AWS account with the [bootstrap guide](https://robosystems.ai/docs/technical/bootstrap-guide), or on a laptop for [local development](https://robosystems.ai/docs/technical/local-development).
 
 ## Try asking
 

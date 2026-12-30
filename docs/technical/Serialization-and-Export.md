@@ -1,6 +1,6 @@
 # Serialization & Export
 
-A published RoboLedger report downloads as a file in three formats: the holon (JSON-LD), Tavi JSON, and an XBRL 2.1 package. This page covers what each format contains, what each leaves out, how to download one, and how someone without an account can read it.
+A published RoboLedger report downloads as a file in five formats: the holon (JSON-LD), a DataBook (Markdown), an Excel workbook, Tavi JSON, and an XBRL 2.1 package. This page covers what each format contains, what each leaves out, how to download one, and how someone without an account can read it.
 
 **Quick Start:** Publish a report with `create-report`, then query the `reportDownloadUrl` GraphQL field for a short-lived link to the file. With no `format`, the link is to the holon.
 

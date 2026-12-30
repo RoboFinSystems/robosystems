@@ -1,6 +1,6 @@
 # Document Management
 
-Every graph you own carries a document store for policies, procedures and notes, written as markdown and indexed for search. This page covers managing it over each user graph — an entity graph or a custom graph alike — and feeding it into the search and retrieval layer your AI Operators read from. Documents live in PostgreSQL as the source of truth and are projected into OpenSearch as a sectioned, searchable index.
+Every graph you own carries a document store for policies, procedures and notes, written as markdown and indexed for search. This page covers managing it over each user graph — an entity graph or a custom graph alike — and feeding it into the search and retrieval layer your AI Operators read from. Documents live in PostgreSQL as the source of truth and are split into sections that are searched in the same database.
 
 **Quick Start:** Create a markdown document with `POST /v1/graphs/{graph_id}/operations/index-document` (or the `create-document` MCP tool), and it is automatically split into sections and indexed for search. Creation, update, and deletion are **content operations**; the REST surface at `/v1/graphs/{graph_id}/documents` is read-only (list and get).
 

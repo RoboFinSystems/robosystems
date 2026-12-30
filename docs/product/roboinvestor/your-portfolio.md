@@ -18,7 +18,7 @@ Open **Portfolio**. You can:
 
 **Add Security** needs the starting position, because the page lists holdings from their active positions. A security your assistant creates without a position doesn't show. Holdings are grouped by the company that issued them, once the security is linked to one. A security that isn't linked yet sits under **Unlinked Securities**.
 
-Each company's card shows the total cost of its positions and, once any of them has a current value, their total value. A position with no current value shows two dashes and adds nothing to the total. When only some are valued, the total is followed by a note such as **(2 of 3 marked)**, so a partial total is not read as the whole holding. Current values are set through your AI assistant; the app does not ask for one. Amounts are shown in the portfolio's base currency, US dollars unless your assistant set another.
+A strip at the top totals the portfolio: positions, cost basis, current value and the multiple. Each company's card shows the total cost of its positions and, once any of them has a current value, their total value. A position with no current value shows two dashes and adds nothing to the total. When only some are valued, the total is followed by a note such as **(2 of 3 marked)**, so a partial total is not read as the whole holding. Current values are set through your AI assistant; the app does not ask for one. Amounts are shown in the portfolio's base currency, US dollars unless your assistant set another.
 
 Adding a position to a security you already have, changing or disposing of a position, setting a portfolio's inception date, and deleting portfolios and securities are done through your AI assistant. See below.
 

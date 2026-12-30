@@ -28,7 +28,7 @@ What every graph gets, whichever kind it is:
 
 - **A dedicated graph database**: LadybugDB on its own instance, sized by tier
 - **MCP on every graph**: the graph's URL is an MCP server, with OAuth or an API key
-- **AI Operators**: model-driven executors over the same MCP tools (analyst, author, mapping), run in the background with progress streamed back
+- **AI Operators**: model-driven executors over the same MCP tools (analyst, author, mapping, report reader, standardization), run in the background with progress streamed back
 - **Documents and search**: upload, index and search with full-text and semantic search
 - **Subgraphs**: a graph of its own beside the main one that you or your AI client write to directly: a copy of the main graph to work on, or tables you define yourself
 - **Credits for AI only**: Operator calls consume credits by token usage; MCP calls and database operations are free
@@ -100,6 +100,7 @@ To deploy to your own AWS account, fork the repo and run `just bootstrap`: see t
 just demo-sec               # NVIDIA's SEC filings through the pipeline
 just demo-roboledger        # a ledger end to end: entries, schedules, a filed annual report, one period left open for an AI close
 just demo-roboinvestor      # from a private holding to its issuer's filed report
+just demo-standardization   # a company's report into a fund's own framework
 just demo-custom-graph      # your own schema, loaded and queried
 just demo-coffee-roaster    # a synthetic manufacturer
 just demo-saas-startup      # a synthetic SaaS company

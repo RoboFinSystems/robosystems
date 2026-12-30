@@ -14,7 +14,7 @@ The REST and GraphQL API for [RoboSystems](https://robosystems.ai), the open-sou
 
 ## Connecting an AI client
 
-Every graph is an MCP server at `POST /v1/graphs/{graph_id}/mcp`, and `POST /v1/mcp` serves OAuth clients that pick their graph at consent.
+Every graph is an MCP server at `POST /v1/graphs/{graph_id}/mcp`, `POST /v1/mcp` serves OAuth clients that pick their graph at consent, and `POST /v1/mcp/graphs` reaches every graph an API key covers.
 → [MCP guide](https://robosystems.ai/docs/technical/ai-operators-and-mcp)
 
 ## Clients
