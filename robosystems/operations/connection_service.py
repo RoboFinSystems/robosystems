@@ -139,7 +139,8 @@ class ConnectionService:
     follows the entity the new bundle names. ``realm_id`` applies only with
     ``replace_realm``. Returns the connection, or None when nothing was
     written: the row was signed in to meanwhile, or already says this. The
-    row is locked, so a grant that has landed is never overwritten.
+    credentials are locked, here and where each callback merges its grant in,
+    so neither write loses the other's half.
     """
     conn = (
       db_session.query(Connection)
@@ -148,7 +149,9 @@ class ConnectionService:
       .with_for_update()
       .first()
     )
-    cred = ConnectionCredentials.get_by_connection_id(connection_id, db_session)
+    cred = ConnectionCredentials.get_by_connection_id(
+      connection_id, db_session, lock=True
+    )
     stored = dict(cred.get_credentials()) if cred is not None else {}
     if (
       conn is None

@@ -129,7 +129,7 @@ async def _complete_mercury_oauth(
       code=ErrorCode.INVALID_INPUT,
     )
 
-  existing = ConnectionCredentials.get_by_connection_id(connection_id, db)
+  existing = ConnectionCredentials.get_by_connection_id(connection_id, db, lock=True)
   parked = existing.get_credentials() if existing else {}
   provider_data = mercury_oauth_provider.extract_provider_data(
     {"sync_config": parked.get("sync_config") or {}}

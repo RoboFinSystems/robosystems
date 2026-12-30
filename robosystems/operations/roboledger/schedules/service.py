@@ -31,6 +31,8 @@ from robosystems.models.extensions.roboledger import (
 from robosystems.models.extensions.rule import Rule
 from robosystems.models.extensions.trait import Trait
 from robosystems.operations.roboledger.commands._guards import (
+  BeforeCalendarStartError,
+  ClosedPeriodError,
   assert_accounts_postable,
   assert_period_not_closed,
   assert_within_calendar,
@@ -48,7 +50,10 @@ from robosystems.operations.roboledger.entry_status import (
   terminal_entry_bindparam,
 )
 from robosystems.operations.roboledger.fact_set import create_fact_set
-from robosystems.operations.roboledger.line_dimensions import write_line_dimensions
+from robosystems.operations.roboledger.line_dimensions import (
+  inherit_event_dimensions,
+  write_line_dimensions,
+)
 from robosystems.operations.roboledger.schedules.curves import (
   LEG_COLUMNS,
   LoanTerms,
@@ -1272,6 +1277,70 @@ class ScheduleService:
       total_posted=total_posted,
       close_receipt=close_receipt,
     )
+
+  def refresh_drafts(
+    self,
+    session: Session,
+    *,
+    structure: Structure,
+    old_name: str,
+    old_memo_template: str,
+    created_by: str,
+  ) -> int:
+    """Redraft the schedule's unposted entries after an ``entry_template``
+    change: a draft on the old accounts would post there at close, and its
+    obligation is settled, so no sweep comes back to it. Posted entries and
+    closed months stay as they are, a draft its event retracted is left for
+    the next draft to take up, and a memo written by hand is kept. Returns
+    the number of drafts looked at.
+    """
+    from robosystems.operations.roboledger.fiscal_calendar.periods import (
+      last_day_of_month,
+    )
+
+    rows = session.execute(
+      text(f"""
+        SELECT id, posting_date, memo, triggered_by_event_id
+        FROM entries
+        WHERE source_structure_id = :structure_id
+          AND status = 'draft'
+          AND {PRIMARY_ENTRY_SQL}
+          AND NOT EXISTS (
+            SELECT 1 FROM events ev
+            WHERE ev.id = entries.triggered_by_event_id
+              AND ev.status IN ('voided', 'superseded')
+          )
+        ORDER BY posting_date
+      """),
+      {"structure_id": structure.id},
+    ).fetchall()
+    old_memo = old_memo_template.replace("{structure_name}", old_name)
+    for row in rows:
+      day = row.posting_date
+      try:
+        result = self.create_closing_entry(
+          session,
+          structure_id=structure.id,
+          posting_date=day,
+          period_start=day.replace(day=1),
+          period_end=day.replace(day=last_day_of_month(day.year, day.month)),
+          created_by=created_by,
+          memo=row.memo if (row.memo or "") != old_memo else None,
+        )
+      except ClosedPeriodError, BeforeCalendarStartError:
+        continue
+      if row.triggered_by_event_id and result.outcome == "regenerated":
+        entry_ids = [
+          result.entry_id,
+          *([result.reversal.entry_id] if result.reversal else []),
+        ]
+        session.execute(
+          update(Entry)
+          .where(Entry.id.in_(entry_ids))
+          .values(triggered_by_event_id=row.triggered_by_event_id)
+        )
+        inherit_event_dimensions(session, str(row.triggered_by_event_id))
+    return len(rows)
 
   def create_closing_entry(
     self,

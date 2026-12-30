@@ -247,6 +247,21 @@ class TestComputePriorPeriod:
   ):
     assert _compute_prior_period(start, end) == (want_start, want_end)
 
+  @pytest.mark.parametrize(
+    ("start", "end", "want_start", "want_end"),
+    [
+      (date(2026, 3, 1), date(2026, 3, 15), date(2026, 2, 1), date(2026, 2, 15)),
+      (date(2026, 3, 1), date(2026, 3, 30), date(2026, 2, 1), date(2026, 2, 28)),
+      (date(2026, 1, 1), date(2026, 1, 1), date(2025, 12, 1), date(2025, 12, 1)),
+    ],
+  )
+  def test_a_month_to_date_compares_the_same_days_of_the_month_before(
+    self, start, end, want_start, want_end
+  ):
+    """The equal-length window would set rent booked on the 1st beside a
+    fortnight that has none."""
+    assert _compute_prior_period(start, end) == (want_start, want_end)
+
   def test_a_mid_month_span_over_a_year_never_overlaps(self):
     start, end = date(2025, 1, 1), date(2026, 1, 15)
     prior = _compute_prior_period(start, end)

@@ -87,10 +87,12 @@ def _window_start(credentials: dict[str, Any]) -> str:
   return str(stored) if stored else default_backfill_start().isoformat()
 
 
-def _credentials(connection_id: str, db: Session) -> dict[str, Any]:
+def _credentials(
+  connection_id: str, db: Session, *, lock: bool = False
+) -> dict[str, Any]:
   from ...models.core import ConnectionCredentials
 
-  row = ConnectionCredentials.get_by_connection_id(connection_id, db)
+  row = ConnectionCredentials.get_by_connection_id(connection_id, db, lock=lock)
   return dict(row.get_credentials()) if row is not None else {}
 
 
@@ -346,11 +348,14 @@ async def complete_plaid_link(
   # The token Link opened with is spent.
   forget_link_token(connection_id)
 
+  # What the connection was asked for may have changed while Plaid answered.
+  asked = _credentials(connection_id, db, lock=True).get("sync_config")
   stored = await ConnectionService.update(
     connection_id=connection_id,
     user_id=user_id,
     credentials={
       **credentials,
+      **({"sync_config": asked} if asked else {}),
       "auth_mode": AUTH_MODE,
       "access_token": access_token,
       "item_id": item_id,

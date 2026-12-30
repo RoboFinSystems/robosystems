@@ -701,10 +701,12 @@ def update_schedule(
   """Update `name`, `entry_template`, or `schedule_metadata`.
 
   Period range and monthly amount define the fact grid and are not editable.
-  A template change supersedes the pending obligations (prospective only).
+  A template change supersedes the pending obligations and redrafts the
+  unposted entries; what has posted stays as it is.
   Raises `ScheduleNotFoundError`.
   """
   structure = _load_schedule_or_404(session, body.structure_id)
+  old_name = structure.name
 
   if body.name is not None:
     structure.name = body.name
@@ -789,6 +791,15 @@ def update_schedule(
       "This schedule's pending obligations are being written by another "
       "process. Retry in a moment.",
     ):
+      # Written first: redrafting reads the template back under a lock.
+      session.flush()
+      ScheduleService().refresh_drafts(
+        session,
+        structure=structure,
+        old_name=old_name,
+        old_memo_template=existing_template.get("memo_template") or "",
+        created_by=updated_by,
+      )
       ScheduleService().supersede_pending_obligations(
         session,
         structure=structure,

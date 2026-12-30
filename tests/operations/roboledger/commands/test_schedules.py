@@ -356,6 +356,12 @@ def test_update_schedule_template_change_triggers_supersession() -> None:
       "ScheduleService.supersede_pending_obligations",
       return_value=12,
     ) as supersede,
+    # Redrafting runs on real Postgres in test_manual_draft_settles_obligation_db.py.
+    patch(
+      "robosystems.operations.roboledger.commands.schedules."
+      "ScheduleService.refresh_drafts",
+      return_value=0,
+    ) as refresh,
     patch(
       "robosystems.operations.roboledger.commands.schedules.evaluate_rules_for_structure",
       return_value=[],
@@ -380,6 +386,7 @@ def test_update_schedule_template_change_triggers_supersession() -> None:
       updated_by="usr_admin",
     )
 
+  refresh.assert_called_once()
   supersede.assert_called_once()
   kwargs = supersede.call_args.kwargs
   assert kwargs["structure"] is structure

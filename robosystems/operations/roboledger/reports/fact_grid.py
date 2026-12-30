@@ -643,7 +643,8 @@ def _compute_prior_period(
   never overlap. Any other run of whole months, a year to date or three
   months that are not a fiscal quarter -> the same months a year earlier.
   A run from the first of a month to part way through a later one, a year to
-  date, -> the same dates a year earlier, unless it is longer than a year.
+  date, -> the same dates a year earlier, unless it is longer than a year; one
+  within its month, a month to date, -> the same days of the month before.
   Otherwise the equal-length window ending the day before period_start.
   ``fiscal_year_start_month`` places the quarters; 1 is the calendar's.
   """
@@ -681,6 +682,13 @@ def _compute_prior_period(
     return (
       period_start.replace(year=period_start.year - 1),
       period_end.replace(year=period_end.year - 1),
+    )
+
+  if period_start.day == 1 and spanned == 0:
+    # A shorter month before ends on its own last day.
+    return (
+      prior_end.replace(day=1),
+      prior_end.replace(day=min(period_end.day, prior_end.day)),
     )
 
   duration = (period_end - period_start).days + 1

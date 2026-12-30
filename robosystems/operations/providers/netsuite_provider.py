@@ -448,8 +448,10 @@ async def complete_netsuite_sign_in(
     ) from exc
 
   grant = store.grant
-  existing = ConnectionCredentials.get_by_connection_id(connection_id, db)
-  merged = {**stored, **grant_fields(grant)}
+  existing = ConnectionCredentials.get_by_connection_id(connection_id, db, lock=True)
+  # Read again: the form may have been corrected while NetSuite answered.
+  asked = existing.get_credentials() if existing is not None else stored
+  merged = {**asked, **grant_fields(grant)}
   if existing is not None:
     existing.update_credentials(merged, db)
     existing.update_expiry(grant_expiry(grant), db)

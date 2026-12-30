@@ -7,10 +7,13 @@ the sign-in completes is read back off the row and its sealed credentials.
 from __future__ import annotations
 
 from datetime import date
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from cryptography.fernet import Fernet
+from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import sessionmaker
 
 from robosystems.models.api.graphs.connections import (
   MercuryConnectionConfig,
@@ -28,7 +31,10 @@ from robosystems.operations.providers.netsuite_provider import (
   repark_netsuite_connection,
 )
 from robosystems.operations.providers.plaid_provider import _sync_config as plaid_config
-from robosystems.operations.providers.plaid_provider import repark_plaid_connection
+from robosystems.operations.providers.plaid_provider import (
+  complete_plaid_link,
+  repark_plaid_connection,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -231,3 +237,84 @@ def test_a_corrected_netsuite_form_replaces_the_whole_request(
   assert stored["sync_config"]["accounting_book_id"] == ""
   assert row.realm_id is None
   assert row.entity_id == PARENT
+
+
+@pytest.mark.asyncio
+async def test_a_company_corrected_while_plaid_answers_is_the_one_stored(
+  test_db, sample_graph, test_user
+):
+  """The callback reads the bundle, asks Plaid, then stores: the feed books to
+  the bundle's company, which must be the one the connection names."""
+  first = PlaidConnectionConfig(entity_id="ent_a")
+  row = _pending(
+    test_db,
+    sample_graph,
+    test_user,
+    "plaid",
+    {"auth_mode": "link", "sync_config": plaid_config(first)},
+    entity_id="ent_a",
+  )
+  connection_id = row.id
+  client = MagicMock()
+
+  def exchange(_token):
+    with sessionmaker(bind=test_db.get_bind())() as other:
+      repark_plaid_connection(
+        connection_id, PlaidConnectionConfig(entity_id="ent_b"), other
+      )
+    return {"access_token": "granted", "item_id": "item"}
+
+  client.exchange_public_token.side_effect = exchange
+  client.get_accounts.return_value = {
+    "item": {"item_id": "item", "institution_name": "Bank"},
+    "accounts": [],
+  }
+  module = "robosystems.operations.providers.plaid_provider"
+  with (
+    patch(f"{module}.plaid_client", return_value=client),
+    patch(f"{module}.record_bank_feed_consent"),
+    patch(f"{module}.dispatch_first_sync", AsyncMock(return_value="task")),
+  ):
+    await complete_plaid_link(
+      graph_id=sample_graph.graph_id,
+      connection={"metadata": {}},
+      connection_id=connection_id,
+      public_token="public",
+      user_id=test_user.id,
+      db=test_db,
+    )
+
+  row, stored = _stored(test_db, connection_id)
+  assert row.status == "connected"
+  assert stored["access_token"] == "granted"
+  assert row.entity_id == stored["sync_config"]["entity_id"] == "ent_b"
+
+
+def test_a_grant_cannot_land_inside_the_rewrite(test_db, sample_graph, test_user):
+  """While the rewrite is under way the credentials are held, so a callback
+  waits and merges into what the rewrite left."""
+  row = _pending(
+    test_db,
+    sample_graph,
+    test_user,
+    "mercury",
+    {"sync_config": mercury_config(MercuryConnectionConfig(entity_id="ent_a"))},
+    entity_id="ent_a",
+  )
+  connection_id = row.id
+  held = []
+
+  def reader(_graph_id):
+    with sessionmaker(bind=test_db.get_bind())() as other:
+      other.execute(text("SET LOCAL lock_timeout = '200ms'"))
+      with pytest.raises(OperationalError):
+        ConnectionCredentials.get_by_connection_id(connection_id, other, lock=True)
+      other.rollback()
+      held.append(True)
+    return lambda: PARENT
+
+  with patch("robosystems.operations.connection_service.group_parent_reader", reader):
+    repark_mercury_connection(
+      connection_id, MercuryConnectionConfig(entity_id="ent_b"), test_db
+    )
+  assert held
