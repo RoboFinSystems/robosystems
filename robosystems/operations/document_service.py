@@ -49,6 +49,7 @@ from robosystems.config.constants import (
   MAX_DOCUMENT_FILE_MB,
   MAX_DOCUMENT_FILES_PER_GRAPH,
   PRESIGNED_URL_EXPIRY_SECONDS,
+  TABLE_FOOTER_READ_MEMORY_MB,
   TABLE_FOOTER_READS_PER_PROCESS,
   TABLE_FOOTER_WAIT_SECONDS,
 )
@@ -75,7 +76,7 @@ from robosystems.models.core.document import (
   ORIGIN_FILE_PAGE,
   Document,
 )
-from robosystems.operations.pdf_text import OUT_OF_MEMORY, REFUSED
+from robosystems.operations.pdf_text import NOT_LOADED, OUT_OF_MEMORY, REFUSED
 from robosystems.operations.search.postgres import (
   SectionInput,
   replace_sections,
@@ -167,7 +168,7 @@ class _ReadSlots:
       if (
         key in self._graphs
         or len(self._graphs) >= self._total
-        or not _has_room_for(len(self._graphs) + _table_footers_running + 1)
+        or not _has_room_for(len(self._graphs) + 1, _table_footers_running)
       ):
         raise DocumentReadBusyError(
           "No document read can start now; try again in a few seconds."
@@ -180,11 +181,16 @@ class _ReadSlots:
         self._graphs.discard(key)
 
 
-def _has_room_for(reads: int) -> bool:
+def _has_room_for(document_reads: int, footer_reads: int) -> bool:
+  """Whether the container can hold this many reads of each kind at once."""
   spare = _memory_to_spare()
   if spare is None:
     return True
-  needed = reads * DOCUMENT_READ_MEMORY_MB + DOCUMENT_READ_MEMORY_MARGIN_MB
+  needed = (
+    document_reads * DOCUMENT_READ_MEMORY_MB
+    + footer_reads * TABLE_FOOTER_READ_MEMORY_MB
+    + DOCUMENT_READ_MEMORY_MARGIN_MB
+  )
   return spare >= needed * 1024 * 1024
 
 
@@ -1016,7 +1022,11 @@ _ONE_THREAD = dict.fromkeys(
 
 
 def _run_reader(
-  request: dict[str, Any], *, pdf: IO[bytes] | None = None, payload: bytes = b""
+  request: dict[str, Any],
+  *,
+  pdf: IO[bytes] | None = None,
+  payload: bytes = b"",
+  memory_mb: int = DOCUMENT_READ_MEMORY_MB,
 ) -> subprocess.CompletedProcess[bytes]:
   """One read of a PDF in a child process held to the read bounds: its
   memory, the decoded size of a stream and its time. The file is ``pdf`` on
@@ -1025,7 +1035,7 @@ def _run_reader(
   Raises `subprocess.TimeoutExpired` when the read runs out of time.
   """
   bounds = {
-    "memory_bytes": DOCUMENT_READ_MEMORY_MB * 1024 * 1024,
+    "memory_bytes": memory_mb * 1024 * 1024,
     "stream_bytes": DOCUMENT_READ_STREAM_MB * 1024 * 1024,
     "seconds": DOCUMENT_READ_TIMEOUT_SECONDS,
   }
@@ -1102,7 +1112,12 @@ class _PastLimit(Exception):
 
 
 def _bounded_answer(
-  request: dict[str, Any], *, payload: bytes, name: str, unreadable: str
+  request: dict[str, Any],
+  *,
+  payload: bytes,
+  name: str,
+  unreadable: str,
+  memory_mb: int = DOCUMENT_READ_MEMORY_MB,
 ) -> bytes:
   """What one bounded read answered. ``name`` is the file in log lines.
 
@@ -1112,7 +1127,7 @@ def _bounded_answer(
   not be started or was ended from outside, which says nothing of the file.
   """
   try:
-    done = _run_reader(request, payload=payload)
+    done = _run_reader(request, payload=payload, memory_mb=memory_mb)
   except subprocess.TimeoutExpired as exc:
     logger.warning(f"{name} timed out being read")
     raise _PastLimit("time") from exc
@@ -1132,7 +1147,7 @@ def _bounded_answer(
   logger.warning(f"{name} could not be read (exit {code}): {done.stderr[:500]!r}")
   if code == -signal.SIGALRM:
     raise _PastLimit("time")
-  if code == -signal.SIGKILL:
+  if code in (NOT_LOADED, -signal.SIGKILL):
     raise DocumentReadBusyError(_READ_NOT_RUN)
   # A read that outgrows its memory is ended by a signal where the limit is
   # the address space, and ends itself where it is not.
@@ -1172,7 +1187,11 @@ def read_table_footer(
   try:
     answer = json.loads(
       _bounded_answer(
-        request, payload=footer, name="A table file's footer", unreadable=unreadable
+        request,
+        payload=footer,
+        name="A table file's footer",
+        unreadable=unreadable,
+        memory_mb=TABLE_FOOTER_READ_MEMORY_MB,
       )
     )
     return TableFooter(int(answer["rows"]), [str(c) for c in answer["columns"]])
@@ -1210,7 +1229,7 @@ async def run_table_footer_read[T](read: Callable[..., T], *args: Any) -> T:
   global _table_footers_running
   deadline = time.monotonic() + TABLE_FOOTER_WAIT_SECONDS
   while _table_footers_running >= TABLE_FOOTER_READS_PER_PROCESS or not _has_room_for(
-    _table_footers_running + _READ_SLOTS.held + 1
+    _READ_SLOTS.held, _table_footers_running + 1
   ):
     if time.monotonic() + _TABLE_FOOTER_POLL_SECONDS > deadline:
       raise DocumentReadBusyError(_READ_NOT_RUN)
@@ -1236,7 +1255,7 @@ def _table_footer_limit(past: _PastLimit, max_columns: int, max_entries: int) ->
     )
   if past.limit == "memory":
     return (
-      f"The file's footer could not be read within {DOCUMENT_READ_MEMORY_MB} MB "
+      f"The file's footer could not be read within {TABLE_FOOTER_READ_MEMORY_MB} MB "
       "of memory, the most a read of an uploaded file is given. Write the "
       "file with larger row groups."
     )

@@ -22,7 +22,12 @@ import pyarrow.parquet as pq
 import pytest
 from fastapi import HTTPException
 
-from robosystems.config.constants import DOCUMENT_READ_TIMEOUT_SECONDS
+from robosystems.config.constants import (
+  DOCUMENT_READ_MEMORY_MARGIN_MB,
+  DOCUMENT_READ_MEMORY_MB,
+  DOCUMENT_READ_TIMEOUT_SECONDS,
+  TABLE_FOOTER_READ_MEMORY_MB,
+)
 from robosystems.middleware import operations
 from robosystems.operations import document_service
 from robosystems.operations.document_service import _READ_SLOTS
@@ -426,6 +431,51 @@ async def test_no_footer_read_starts_without_memory_to_spare(tmp_path, monkeypat
 
   assert outcome.startswith("503:") and not staged
   assert not spawn.called
+
+
+def test_a_footer_read_is_given_its_own_memory():
+  data = _table(columns=3)
+
+  with patch.object(document_service.subprocess, "run", wraps=subprocess.run) as spawn:
+    _measure_row_count(_RangeS3(data), "bucket", "t.parquet", len(data))
+
+  request = json.loads(spawn.call_args.args[0][-1])
+  assert request["memory_bytes"] == TABLE_FOOTER_READ_MEMORY_MB * 1024 * 1024
+
+
+@pytest.mark.parametrize(("short_by", "room"), [(0, True), (1, False)])
+def test_room_for_a_read_counts_each_kind_at_its_own_memory(
+  monkeypatch, short_by, room
+):
+  needed = (
+    (
+      DOCUMENT_READ_MEMORY_MB
+      + 2 * TABLE_FOOTER_READ_MEMORY_MB
+      + DOCUMENT_READ_MEMORY_MARGIN_MB
+    )
+    * 1024
+    * 1024
+  )
+  monkeypatch.setattr(document_service, "_memory_to_spare", lambda: needed - short_by)
+
+  assert document_service._has_room_for(1, 2) is room
+
+
+async def test_a_library_that_did_not_load_says_to_try_again_and_nothing_of_the_file(
+  monkeypatch, tmp_path
+):
+  reader = tmp_path / "reader.py"
+  source = Path(document_service._PDF_TEXT_READER).read_text()
+  reader.write_text(
+    source.replace(
+      "import pyarrow.parquet as pq", "raise ImportError('failed to map segment')"
+    )
+  )
+  monkeypatch.setattr(document_service, "_PDF_TEXT_READER", reader)
+
+  outcome, staged = await _ingest_file(_table(columns=3))
+
+  assert outcome.startswith("503:") and not staged
 
 
 async def test_a_table_the_import_could_not_read_just_then_is_left_for_the_next_call(

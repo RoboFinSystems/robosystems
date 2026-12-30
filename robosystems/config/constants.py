@@ -80,8 +80,8 @@ SMALL_FILE_STAGING_THRESHOLD_MB = 50
 MAX_ROWS_PER_FILE = 100_000_000
 
 # What an uploaded table file's footer may declare; the read itself runs
-# within the stored-file read bounds. The platform's widest table has 24
-# columns.
+# within the stored-file read bounds, in a memory of its own. The platform's
+# widest table has 24 columns.
 MAX_COLUMNS_PER_FILE = 1_000
 # The most entries in any one list of the footer: its columns with their
 # nested fields, its row groups, a row group's column chunks, its metadata.
@@ -90,6 +90,9 @@ MAX_FOOTER_MB = 4
 # Footer reads a process runs at once, in a pool of their own, and how long a
 # read waits for a place in it before its caller is told to retry.
 TABLE_FOOTER_READS_PER_PROCESS = 4
+# A footer read's own memory. The limit counts reserved address space, and the
+# Parquet library maps over 100 MB of it before it reads anything.
+TABLE_FOOTER_READ_MEMORY_MB = 256
 TABLE_FOOTER_WAIT_SECONDS = 5
 
 # Concurrent Operations (fixed limits)
