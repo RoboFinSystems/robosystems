@@ -435,6 +435,13 @@ class TestGraphqlQueryTool:
     assert "tokens" in result["message"]
 
   @pytest.mark.asyncio
+  async def test_a_query_past_the_size_limit_is_not_parsed(self, mock_client):
+    result = await gt.GraphqlQueryTool(mock_client).execute(
+      {"query": "{" + "\n" * 5_001 + "hello }"}
+    )
+    assert result["error"] == "query_too_complex"
+
+  @pytest.mark.asyncio
   async def test_fragment_cycle_does_not_loop(self, mock_client, mock_user):
     """Cyclic fragments must not cause infinite recursion in the walker.
 

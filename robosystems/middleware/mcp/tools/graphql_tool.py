@@ -385,6 +385,12 @@ class GraphqlQueryTool(BaseTool):
     if not query:
       return {"error": "invalid_query", "message": "query is required"}
 
+    from robosystems.graphql.limits import oversized
+
+    refusal = oversized(query)
+    if refusal:
+      return {"error": "query_too_complex", "message": refusal}
+
     # graphql-core raises more than GraphQLSyntaxError on malformed input.
     try:
       doc = gql_parse(query, max_tokens=env.EXTENSIONS_GRAPHQL_MAX_TOKENS)

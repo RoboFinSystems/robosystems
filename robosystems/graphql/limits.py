@@ -6,7 +6,7 @@ each fragment read once however many times it is spread.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 
 from graphql import GraphQLError
 from graphql.language import (
@@ -19,10 +19,33 @@ from graphql.language import (
   SelectionSetNode,
 )
 from graphql.validation import ValidationContext, ValidationRule
-from strawberry.extensions import AddValidationRules
+from strawberry.extensions import AddValidationRules, SchemaExtension
 from strawberry.extensions.utils import is_introspection_key
 
+# A document's own text: blank space is no token, and an error reads the lines.
+MAX_CHARACTERS = 50_000
+MAX_LINES = 5_000
+
 _Walk = Callable[[SelectionSetNode | None], int]
+
+
+def oversized(query: str) -> str | None:
+  """What is wrong with a document's size, read before it is parsed."""
+  if len(query) > MAX_CHARACTERS:
+    return f"Query exceeds {MAX_CHARACTERS} characters"
+  if query.count("\n") + query.count("\r") > MAX_LINES:
+    return f"Query exceeds {MAX_LINES} lines"
+  return None
+
+
+class SourceLimiter(SchemaExtension):
+  """Refuse a document by the size of its text, before it is parsed."""
+
+  def on_operation(self) -> Iterator[None]:
+    refusal = oversized(self.execution_context.query or "")
+    if refusal:
+      raise GraphQLError(refusal)
+    yield
 
 
 def _operations(document: DocumentNode) -> list[OperationDefinitionNode]:

@@ -17,7 +17,12 @@ from graphql import get_introspection_query, parse, validate
 from strawberry.extensions import MaxAliasesLimiter, QueryDepthLimiter
 
 from robosystems.config import env
-from robosystems.graphql.limits import AliasLimiter, DepthLimiter
+from robosystems.graphql.limits import (
+  MAX_CHARACTERS,
+  MAX_LINES,
+  AliasLimiter,
+  DepthLimiter,
+)
 from robosystems.graphql.schema import schema as real_schema
 
 
@@ -71,10 +76,10 @@ class TestAliasLimiter:
 class TestRealSchemaWiring:
   """The limiters must actually be attached to the served schema."""
 
-  def test_real_schema_configures_seven_extensions(self) -> None:
-    # 4 query-bounding limiters + OpenTelemetry tracing + the two execution
+  def test_real_schema_configures_eight_extensions(self) -> None:
+    # 5 query-bounding limiters + OpenTelemetry tracing + the two execution
     # guards (resolver offload, error masking).
-    assert len(real_schema.extensions) == 7
+    assert len(real_schema.extensions) == 8
 
   def test_offload_is_outside_tracing_and_masking_is_last(self) -> None:
     """Resolve hooks compose with the last extension outermost, so the offload
@@ -204,3 +209,23 @@ def test_the_introspection_a_client_sends_is_answered() -> None:
   ):
     result = real_schema.execute_sync(query, context_value=_ANONYMOUS)
     assert result.errors is None and result.data
+
+
+@pytest.mark.parametrize(
+  ("query", "message"),
+  [
+    ("\n" * (MAX_LINES + 1) + "{ (", f"{MAX_LINES} lines"),
+    ("\r" * (MAX_LINES + 1) + "{ (", f"{MAX_LINES} lines"),
+    (" " * MAX_CHARACTERS + "{ (", f"{MAX_CHARACTERS} characters"),
+  ],
+)
+def test_a_document_is_refused_by_its_size_before_it_is_parsed(query, message) -> None:
+  # Not a document at all: parsing it would say so.
+  result = real_schema.execute_sync(query, context_value=_ANONYMOUS)
+  assert [e.message for e in result.errors or []] == [f"Query exceeds {message}"]
+
+
+def test_the_largest_document_taken_is_answered() -> None:
+  query = "\n" * MAX_LINES + "{ __typename }"
+  result = real_schema.execute_sync(query, context_value=_ANONYMOUS)
+  assert result.errors is None

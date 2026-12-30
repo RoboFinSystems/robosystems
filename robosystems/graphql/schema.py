@@ -27,6 +27,7 @@ from robosystems.graphql.limits import (
   AliasLimiter,
   DepthLimiter,
   SingleIntrospection,
+  SourceLimiter,
 )
 from robosystems.graphql.resolvers._common import (
   _MAX_LIMIT,
@@ -177,6 +178,7 @@ schema = ExtensionsSchema(
   query=Query,
   config=StrawberryConfig(scalar_map=SCALAR_MAP),
   extensions=[
+    SourceLimiter,
     lambda: DepthLimiter(max_depth=env.EXTENSIONS_GRAPHQL_MAX_DEPTH),
     lambda: AliasLimiter(max_alias_count=env.EXTENSIONS_GRAPHQL_MAX_ALIASES),
     SingleIntrospection,
