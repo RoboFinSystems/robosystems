@@ -176,3 +176,23 @@ def test_voiding_a_draft_made_by_hand_leaves_the_month_owing(ext_session, dispat
     (entry,) = session.query(Entry).filter(Entry.source_structure_id == structure_id)
     trigger = session.get(Event, entry.triggered_by_event_id)
     assert trigger.status == "classified"
+
+
+def test_a_month_voided_and_drafted_again_is_settled(ext_session):  # noqa: F811
+  """The second draft takes up the entry the voided event left, and must not
+  leave it standing on that event."""
+  session = ext_session
+  structure_id, _, _ = _schedule(session)
+  session.commit()
+  first = _draft_by_hand(session, structure_id)
+  update_event_block(
+    session,
+    UpdateEventBlockRequest(event_id=first.id, transition_to="voided"),
+    "usr",
+    graph_id=GRAPH_ID,
+  )
+  second = _draft_by_hand(session, structure_id)
+
+  (entry,) = session.query(Entry).filter(Entry.source_structure_id == structure_id)
+  assert entry.triggered_by_event_id == second.id
+  assert find_stranded_obligations(session, as_of=AS_OF) == []
