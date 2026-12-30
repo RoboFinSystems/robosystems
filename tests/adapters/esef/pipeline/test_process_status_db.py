@@ -14,7 +14,11 @@ from uuid import uuid4
 import pytest
 
 from robosystems.adapters.esef import ESEF_GRAPH_ID
-from robosystems.adapters.esef.pipeline.process import park_filing, start_filing
+from robosystems.adapters.esef.pipeline.process import (
+  failed_to_retry,
+  park_filing,
+  start_filing,
+)
 from robosystems.adapters.sec.pipeline.configs import ERROR_RETRY_MAX_ATTEMPTS
 from robosystems.adapters.sec.pipeline.process import recover_stale_processing
 from robosystems.adapters.sec.pipeline.sensors import requeue_failed_files
@@ -95,11 +99,13 @@ def test_a_failed_filing_is_tried_again_a_bounded_number_of_times(test_db):
     start_filing(test_db, row.storage_key)
     row = test_db.get(SourceFile, row.id)
     row.mark_error(test_db, "the bucket was busy")
+    left = 1 if attempt < ERROR_RETRY_MAX_ATTEMPTS else 0
+    assert failed_to_retry(test_db, f"{QUARTER}_") == left
     # Not at once, and never by the sec lane.
     assert requeue_failed_files(test_db, QUARTER, ESEF_GRAPH_ID) == 0
     row.last_attempt_at = hours_ago
     test_db.commit()
     assert requeue_failed_files(test_db, QUARTER) == 0
     again = requeue_failed_files(test_db, QUARTER, ESEF_GRAPH_ID)
-    assert again == (1 if attempt < ERROR_RETRY_MAX_ATTEMPTS else 0)
+    assert again == left
   assert _status(test_db, row) == "error"

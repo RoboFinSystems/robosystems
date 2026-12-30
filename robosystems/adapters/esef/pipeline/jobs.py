@@ -40,7 +40,8 @@ esef_download_job = define_asset_job(
 )
 
 # Reads nothing from the index: packages come from the raw bucket. One batch
-# per run; run it again while the result reports filings still pending. The
+# per run; run it again while the result reports filings still pending,
+# and an hour later while it reports failed ones to retry. The
 # run queue admits one at a time (the `esef_process` tag), because a second
 # run would take the first's in-flight filing for one a dead run left behind.
 # The SEC process job's task: the largest packages peak above 6 GB.

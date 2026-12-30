@@ -55,8 +55,8 @@ from .jobs import (
 def requeue_failed_files(
   session, quarter: str | None = None, graph_id: str = "sec"
 ) -> int:
-  """Move a repository's failed files whose backoff has passed back to pending, a bounded
-  number of times: an EDGAR read that was incomplete is retried, never kept.
+  """Move a repository's failed files whose backoff has passed back to pending,
+  a bounded number of times: an incomplete read is retried, never kept.
 
   ``quarter`` (``YYYY-QN``) limits it to one partition. Commits.
   """
