@@ -5,14 +5,23 @@ session prelude every data resolver runs.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from typing import Any
 
 import strawberry
 import strawberry.exceptions
+from graphql import (
+  FieldNode,
+  FragmentSpreadNode,
+  GraphQLIncludeDirective,
+  GraphQLSkipDirective,
+  InlineFragmentNode,
+  SelectionNode,
+  SelectionSetNode,
+)
+from graphql.execution.values import get_directive_values
 from sqlalchemy.orm import Session
 from strawberry.types import Info
-from strawberry.types.nodes import SelectedField, Selection
 
 from robosystems.graphql.context import (
   GraphQLContext,
@@ -130,34 +139,47 @@ def open_library_session(info: Info[GraphQLContext, None]):
   return extensions_session(graph_id)
 
 
-def _left_out(selection: Selection) -> bool:
-  """Whether `@include(if: false)` or `@skip(if: true)` drops the selection."""
-  directives = selection.directives or {}
-  return (
-    directives.get("include", {}).get("if") is False
-    or directives.get("skip", {}).get("if") is True
-  )
+def _left_out(node: SelectionNode, variables: dict[str, Any]) -> bool:
+  """Whether `@skip(if: true)` or `@include(if: false)` drops the selection."""
+  skip = get_directive_values(GraphQLSkipDirective, node, variables)
+  if skip and skip.get("if") is True:
+    return True
+  include = get_directive_values(GraphQLIncludeDirective, node, variables)
+  return bool(include) and include.get("if") is False
 
 
 def selects(info: Info[GraphQLContext, None], *path: str) -> bool:
   """Whether the query selects the field at ``path`` beneath the one being
   resolved, through any fragment and after `@include` and `@skip`. For a
   field that costs a read of its own: a resolver asks before it loads what
-  nobody selected."""
+  nobody selected.
 
-  def reaches(selections: Iterable[Selection], names: tuple[str, ...]) -> bool:
-    for selection in selections:
-      if _left_out(selection):
+  Read from the query's own syntax tree, so every form a query may take is
+  walked: Strawberry's `selected_fields` cannot convert an inline fragment
+  that names no type.
+  """
+  fragments = info._raw_info.fragments
+  variables = info.variable_values
+
+  def reaches(selection_set: SelectionSetNode | None, names: tuple[str, ...]) -> bool:
+    for node in selection_set.selections if selection_set else ():
+      if _left_out(node, variables):
         continue
-      if not isinstance(selection, SelectedField):
-        if reaches(selection.selections, names):
+      if isinstance(node, FieldNode):
+        if node.name.value == names[0] and (
+          len(names) == 1 or reaches(node.selection_set, names[1:])
+        ):
           return True
-      elif selection.name == names[0]:
-        if len(names) == 1 or reaches(selection.selections, names[1:]):
+      elif isinstance(node, InlineFragmentNode):
+        if reaches(node.selection_set, names):
+          return True
+      elif isinstance(node, FragmentSpreadNode):
+        fragment = fragments.get(node.name.value)
+        if fragment is not None and reaches(fragment.selection_set, names):
           return True
     return False
 
-  return any(reaches(field.selections, path) for field in info.selected_fields)
+  return any(reaches(node.selection_set, path) for node in info._raw_info.field_nodes)
 
 
 async def load_once(
