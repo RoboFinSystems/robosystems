@@ -161,6 +161,11 @@ class _Callback:
     self.sync = AsyncMock(return_value="run_1")
 
   async def __call__(self, code: str, state: str, company: str | None = ACCOUNT_ID):
+    # The account the row names once NetSuite has answered: unchanged here.
+    db = MagicMock()
+    db.execute.return_value.scalar.return_value = self.connection["metadata"].get(
+      "realm_id"
+    )
     with (
       patch(
         f"{OAUTH_MODULE}.ConnectionService.get_connection",
@@ -183,7 +188,7 @@ class _Callback:
         graph_id=GRAPH_ID,
         request=OAuthCallbackRequest(code=code, state=state, realm_id=company),
         current_user=_user(),
-        db=MagicMock(),
+        db=db,
         _rate_limit=None,
       )
 

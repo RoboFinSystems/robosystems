@@ -24,6 +24,7 @@ from typing import Any
 
 import httpx
 from fastapi import HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...adapters.netsuite import queries
@@ -449,7 +450,22 @@ async def complete_netsuite_sign_in(
 
   grant = store.grant
   existing = ConnectionCredentials.get_by_connection_id(connection_id, db, lock=True)
-  # Read again: the form may have been corrected while NetSuite answered.
+  # Read again: the form may have been corrected while NetSuite answered. A
+  # correction to another account is not what this grant is for.
+  named = db.execute(
+    select(Connection.realm_id).where(Connection.id == connection_id)
+  ).scalar()
+  if named and not _same_account(str(named), account_id):
+    db.rollback()
+    await asyncio.to_thread(revoke_grant, account_id, grant)
+    raise create_error_response(
+      status_code=status.HTTP_409_CONFLICT,
+      detail=(
+        f"This connection was changed to {named} while you signed in to "
+        f"{account_id}. Start the connection again."
+      ),
+      code=ErrorCode.INVALID_INPUT,
+    )
   asked = existing.get_credentials() if existing is not None else stored
   merged = {**asked, **grant_fields(grant)}
   if existing is not None:

@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from cryptography.fernet import Fernet
+from fastapi import HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
@@ -28,6 +29,7 @@ from robosystems.operations.providers.mercury_provider import (
   repark_mercury_connection,
 )
 from robosystems.operations.providers.netsuite_provider import (
+  complete_netsuite_sign_in,
   repark_netsuite_connection,
 )
 from robosystems.operations.providers.plaid_provider import _sync_config as plaid_config
@@ -318,3 +320,63 @@ def test_a_grant_cannot_land_inside_the_rewrite(test_db, sample_graph, test_user
       connection_id, MercuryConnectionConfig(entity_id="ent_b"), test_db
     )
   assert held
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("named_first", ["111", None])
+async def test_a_grant_for_an_account_since_corrected_is_not_stored(
+  test_db, sample_graph, test_user, named_first
+):
+  """Stored anyway, one account's grant would sit beside the other's
+  subsidiary."""
+  row = _pending(
+    test_db,
+    sample_graph,
+    test_user,
+    "netsuite",
+    {"credential_source": "oauth", "client_id": "client", "sync_config": {}},
+  )
+  row.realm_id = named_first
+  test_db.commit()
+  connection_id = row.id
+
+  def exchange(*_args, **_kwargs):
+    with sessionmaker(bind=test_db.get_bind())() as other:
+      repark_netsuite_connection(
+        connection_id,
+        NetSuiteConnectionConfig(
+          account_id="222", subsidiary_id="9", client_id="client"
+        ),
+        other,
+      )
+    return MagicMock()
+
+  module = "robosystems.operations.providers.netsuite_provider"
+  with (
+    patch(f"{module}.exchange_code", side_effect=exchange),
+    patch(f"{module}.probe_grant", return_value="Example"),
+    patch(f"{module}.revoke_grant") as revoke,
+    patch("robosystems.operations.connection_service.assert_same_company"),
+    pytest.raises(HTTPException) as caught,
+  ):
+    await complete_netsuite_sign_in(
+      graph_id=sample_graph.graph_id,
+      connection={
+        "status": "pending_oauth",
+        "credentials": {"credential_source": "oauth", "client_id": "client"},
+        "metadata": {"realm_id": named_first},
+      },
+      connection_id=connection_id,
+      code="code",
+      redirect_uri="https://app/callback",
+      code_verifier="verifier",
+      company="111",
+      user_id=test_user.id,
+      db=test_db,
+    )
+
+  assert caught.value.status_code == 409
+  revoke.assert_called_once()
+  row, stored = _stored(test_db, connection_id)
+  assert (row.status, row.realm_id) == ("pending_oauth", "222")
+  assert stored["sync_config"]["subsidiary_id"] == "9"
