@@ -29,6 +29,7 @@ from robosystems.models.extensions import ElementTrait, Trait
 from robosystems.models.extensions.element import Element
 from robosystems.models.extensions.roboledger import Event
 from robosystems.models.extensions.roboledger.entry import Entry
+from robosystems.models.extensions.roboledger.event_discharge import EventDischarge
 from robosystems.models.extensions.roboledger.event_handler import EventHandler
 from robosystems.models.extensions.roboledger.fiscal_calendar import FiscalCalendar
 from robosystems.models.extensions.roboledger.fiscal_period import FiscalPeriod
@@ -52,6 +53,7 @@ from robosystems.operations.roboledger.fiscal_calendar.service import (
 )
 from robosystems.operations.roboledger.reads.ar_ap import list_discharge_candidates
 from robosystems.operations.roboledger.reads.settlement_standing import (
+  settlements_off_account,
   settlements_off_account_for_close,
 )
 from tests.ledger_entity import entity_account
@@ -653,12 +655,23 @@ def test_a_retracted_line_can_be_caught_up(books):  # noqa: F811
 
 def _named_at_close(t, through: date = date(2026, 10, 31)) -> list[str]:
   t.session.expire_all()
-  return [
+  named = [
     str(found.payment.id)
     for found in settlements_off_account_for_close(
       t.session, t.parent.id, through=through
     )
   ]
+  # The close judges a narrowed set; it may leave out nothing the rule names.
+  payments = (
+    t.session.query(Event)
+    .join(Entry, Entry.triggered_by_event_id == Event.id)
+    .filter(Entry.posting_date <= through)
+    .all()
+  )
+  assert set(named) == {
+    str(found.payment.id) for found in settlements_off_account(t.session, payments)
+  }
+  return named
 
 
 def _unchecked(t, line: str, account: str, bill: str) -> None:
@@ -822,3 +835,87 @@ def test_a_receipt_off_receivables_is_named_at_close(books):  # noqa: F811
   t.session.commit()
   _posted(t, receipt, (t.cash, 4_500), (revenue, -4_500))
   assert _named_at_close(t) == [receipt]
+
+
+def test_a_bill_off_payables_paid_through_payables_is_named(books):  # noqa: F811
+  t = books
+  accrued = entity_account(t.session, t.parent.id, "Accrued Bills")
+  line, bill = _line(t, 9), _bill(t)
+  _posted(t, bill, (t.software, 4_500), (accrued, -4_500))
+  _unchecked(t, line, t.payables, bill)
+  assert _named_at_close(t) == [line]
+
+
+def test_a_right_payment_is_not_named_wherever_the_bill_stands(books):  # noqa: F811
+  t = books
+  accrued = entity_account(t.session, t.parent.id, "Accrued Bills")
+  first, second = _line(t, 9), _line(t, 12)
+  for line, account in ((first, t.payables), (second, accrued)):
+    bill = _bill(t)
+    _posted(t, bill, (t.software, 4_500), (account, -4_500))
+    _unchecked(t, line, account, bill)
+  assert _named_at_close(t) == []
+
+
+def test_a_surplus_on_invoices_does_not_hide_a_short_bill(books):  # noqa: F811
+  t = books
+  receivables = entity_account(t.session, t.parent.id, "Accounts Receivable")
+  t.session.get(Element, receivables).metadata_ = {
+    "account_type": "Accounts Receivable"
+  }
+  bill, invoice = _bill(t), _bill(t, 6)
+  t.session.get(Event, invoice).event_type = "invoice_issued"
+  offset = Event(
+    entity_id=t.parent.id,
+    event_type="journal_entry_recorded",
+    event_category="other",
+    event_class="economic",
+    occurred_at=datetime(2026, 10, 9, tzinfo=UTC),
+    status="committed",
+    source="manual",
+    amount=9_000,
+    created_by="test",
+  )
+  t.session.add(offset)
+  t.session.flush()
+  t.session.add_all(
+    EventDischarge(
+      payment_event_id=offset.id,
+      obligation_event_id=document,
+      amount=4_500,
+      created_by="test",
+    )
+    for document in (bill, invoice)
+  )
+  t.session.commit()
+  _posted(t, str(offset.id), (receivables, -9_000), (t.software, 9_000))
+  assert _named_at_close(t) == [str(offset.id)]
+
+
+@pytest.mark.parametrize("settles", [True, False])
+def test_an_acknowledged_entry_counts_while_it_stands(books, settles):  # noqa: F811
+  """A line posted to an expense, then moved to payables by an entry its
+  acknowledgement names."""
+  t = books
+  bill, line = _bill(t), _line(t, 9)
+  _unchecked(t, line, t.software, bill)
+  moved = _create(t, "journal_entry_recorded", None, t.payables)
+  t.session.expire_all()
+  event = t.session.get(Event, line)
+  event.metadata_ = {
+    **event.metadata_,
+    "reconciliation_history": [
+      {
+        "disposition": "acknowledge",
+        "reference_event_id": moved,
+        "delta": [
+          {"element_id": t.payables, "delta": 4_500},
+          {"element_id": t.software, "delta": -4_500},
+        ],
+      }
+    ],
+  }
+  if not settles:
+    t.session.get(Event, moved).status = "voided"
+  t.session.commit()
+  assert _named_at_close(t) == ([] if settles else [line])

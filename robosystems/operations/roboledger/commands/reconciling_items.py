@@ -15,6 +15,7 @@ that comparison excludes.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -321,16 +322,72 @@ def _acknowledged_nets(
   return nets
 
 
-def levelling_nets(session: Session, event: Event) -> dict[str, int]:
-  """Net debits per account of what has been booked against the event since
-  its own entries: catch-ups, reversals and standing acknowledgements."""
-  nets = _net_posted_lines(session, _catch_up_entry_ids(session, str(event.id)))
-  acknowledged = _acknowledged_nets(
-    _standing_acknowledgements(session, dict(event.metadata_ or {}))
+def levelling_nets(
+  session: Session, events: Sequence[Event]
+) -> dict[str, dict[str, int]]:
+  """Net debits per account, by event, of what has been booked against each
+  event since its own entries: catch-ups, reversals and standing
+  acknowledgements. :func:`_catch_up_entry_ids` for many events at once, since
+  finding catch-ups reads every event."""
+  ids = [str(event.id) for event in events]
+  nets: dict[str, dict[str, int]] = {event_id: defaultdict(int) for event_id in ids}
+  if not ids:
+    return nets
+
+  levels = Event.metadata_["reconciles_event_id"].astext
+  catch_ups = {
+    (str(entry_id), str(event_id))
+    for entry_id, event_id in session.execute(
+      select(Entry.id, levels)
+      .join(Event, Event.id == Entry.triggered_by_event_id)
+      .where(
+        levels.in_(ids),
+        Event.status.notin_(("voided", "superseded")),
+        Entry.status != SUPERSEDED_ENTRY_STATUS,
+      )
+    )
+  }
+  own = {
+    (str(entry_id), str(event_id))
+    for entry_id, event_id in session.execute(
+      select(Entry.id, Entry.triggered_by_event_id).where(
+        Entry.triggered_by_event_id.in_(ids), Entry.status != SUPERSEDED_ENTRY_STATUS
+      )
+    )
+  }
+  reversible: dict[str, set[str]] = defaultdict(set)
+  for entry_id, event_id in catch_ups | own:
+    reversible[entry_id].add(event_id)
+  booked = set(catch_ups)
+  for entry_id, original_id in session.execute(
+    select(Entry.id, Entry.reversal_of).where(Entry.reversal_of.in_(list(reversible)))
+  ):
+    booked |= {(str(entry_id), event_id) for event_id in reversible[str(original_id)]}
+
+  lines: dict[str, list[tuple[str, int]]] = defaultdict(list)
+  for entry_id, element_id, debit, credit in session.execute(
+    select(
+      LineItem.entry_id,
+      LineItem.element_id,
+      LineItem.debit_amount,
+      LineItem.credit_amount,
+    ).where(LineItem.entry_id.in_(sorted({entry_id for entry_id, _ in booked})))
+  ):
+    lines[str(entry_id)].append((str(element_id), int(debit or 0) - int(credit or 0)))
+  for entry_id, event_id in booked:
+    for element_id, net in lines[entry_id]:
+      nets[event_id][element_id] += net
+
+  records = {str(e.id): _acknowledgements(dict(e.metadata_ or {})) for e in events}
+  standing = _standing_events(
+    session, {str(r["reference_event_id"]) for rs in records.values() for r in rs}
   )
-  for key, net in acknowledged.items():
-    nets[key] += net
-  return {element_id: net for (element_id, _), net in nets.items() if element_id}
+  for event_id, acknowledged in records.items():
+    counted = [r for r in acknowledged if str(r["reference_event_id"]) in standing]
+    for (element_id, _), net in _acknowledged_nets(counted).items():
+      if element_id:
+        nets[event_id][element_id] += net
+  return nets
 
 
 def _settles_by(record: Any, event_id: str) -> bool:

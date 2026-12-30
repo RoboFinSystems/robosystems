@@ -9,8 +9,8 @@ the payment's own entity's and not retracted. A different counterparty is
 allowed, since a parent can pay a subsidiary's bill. Allocations may not apply
 more than the payment's magnitude; an overpayment shows as unapplied credit on
 the document instead. Once posted, a payment settles a document only through
-the accounts the document stands on. A QuickBooks payment's settlement is QuickBooks', written by the sync, and is
-changed there.
+the accounts the document stands on. A QuickBooks payment's settlement is
+QuickBooks', written by the sync, and is changed there.
 """
 
 from __future__ import annotations
@@ -128,11 +128,12 @@ def check_posted_settlement(session: Session, payment: Event) -> None:
     settlements_off_account,
   )
 
+  session.flush()
   for found in settlements_off_account(session, [payment]):
     noun = found.noun
     raise DischargeRefusedError(
-      f"This payment settles {found.applied} cents of a {noun} but posts "
-      f"{found.paid} to the account it stands on "
+      f"This payment settles {found.applied / 100:,.2f} of a {noun} but posts "
+      f"{found.paid / 100:,.2f} to the account it stands on "
       f"({', '.join(found.accounts) or 'none but its own bank account'}), so the "
       f"{noun} would read as paid and be counted twice. Post the part that pays "
       "it to that account; or say how much of the payment is for it with "

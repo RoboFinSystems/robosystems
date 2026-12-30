@@ -14,8 +14,8 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import case, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, case, exists, func, or_, select, union_all
+from sqlalchemy.orm import Session, aliased
 
 from robosystems.models.api.event_block import OBLIGATION_EVENT_TYPES
 from robosystems.models.api.extensions.ar_ap import ControlAccount
@@ -84,14 +84,18 @@ def _event_nets(session: Session, events: Sequence[Event]) -> dict[str, Nets]:
       select(Entry.triggered_by_event_id).where(*own, Entry.status == "reversed")
     ).scalars()
   }
-  for event in events:
-    event_id = str(event.id)
-    if event_id in nets and (
-      event_id in reversed_ or (event.metadata_ or {}).get(RECONCILIATION_HISTORY_KEY)
-    ):
-      levelled = nets[event_id]
-      for element_id, net in levelling_nets(session, event).items():
-        levelled[element_id] = levelled.get(element_id, 0) + net
+  levelled = [
+    event
+    for event in events
+    if str(event.id) in nets
+    and (
+      str(event.id) in reversed_
+      or (event.metadata_ or {}).get(RECONCILIATION_HISTORY_KEY)
+    )
+  ]
+  for event_id, since in levelling_nets(session, levelled).items():
+    for element_id, net in since.items():
+      nets[event_id][element_id] = nets[event_id].get(element_id, 0) + net
   return nets
 
 
@@ -201,7 +205,6 @@ def settlements_off_account(
   ]
   if not payments:
     return []
-  session.flush()
   applied = _applied(session, payments)
   document_ids = {d for amounts in applied.values() for d in amounts}
   if not document_ids:
@@ -257,63 +260,151 @@ def settlements_off_account(
 
 
 def _may_be_short(session: Session, entity_id: str, through: date) -> list[str]:
-  """Settling payments worth judging, by id: those whose own standing entries
-  post less to receivables and payables than they apply, and those whose
-  books were levelled since. The rest cleared their documents there. A close
-  is asked on every calendar read, so this is one statement."""
+  """Settling payments worth judging, by id. A close is asked on every
+  calendar read, so one statement drops the plain ones: a payment whose own
+  entries post what it applies to payables (or receivables) accounts that its
+  own documents stand on. Anything it cannot settle that way is kept for the
+  full rule: a document on another account, a reversal, a levelling since, or
+  bills and invoices settled at once."""
   from robosystems.operations.roboledger.commands.reconciling_items import (
     RECONCILIATION_HISTORY_KEY,
   )
   from robosystems.operations.roboledger.reads.ar_ap import control_accounts
 
-  payable = [str(a.id) for a in control_accounts(session, "payables", entity_id)]
-  receivable = [str(a.id) for a in control_accounts(session, "receivables", entity_id)]
-  allocated = (
-    select(
-      EventDischarge.payment_event_id.label("event_id"),
-      func.sum(EventDischarge.amount).label("amount"),
-    )
-    .group_by(EventDischarge.payment_event_id)
-    .subquery("allocated")
+  payable = {str(a.id) for a in control_accounts(session, "payables", entity_id)}
+  receivable = {str(a.id) for a in control_accounts(session, "receivables", entity_id)}
+  traits = efs_trait_by_element(session, sorted(payable | receivable))
+  payable = {a for a in payable if traits.get(a) not in _NOT_OWED}
+  receivable = {a for a in receivable if traits.get(a) not in _NOT_DUE}
+
+  allocated = select(
+    EventDischarge.payment_event_id.label("payment_id"),
+    EventDischarge.obligation_event_id.label("document_id"),
+    EventDischarge.amount.label("amount"),
   )
-  net = LineItem.debit_amount - LineItem.credit_amount
+  linked = select(
+    Event.id, Event.discharges_event_id, func.abs(func.coalesce(Event.amount, 0))
+  ).where(
+    Event.entity_id == entity_id,
+    Event.discharges_event_id.is_not(None),
+    ~exists().where(EventDischarge.payment_event_id == Event.id),
+  )
+  document = aliased(Event)
+  links = union_all(allocated, linked).subquery("links")
+  settles = (
+    select(
+      links.c.payment_id,
+      links.c.document_id,
+      links.c.amount,
+      (document.event_type == "bill_received").label("is_bill"),
+      document.metadata_.has_key(RECONCILIATION_HISTORY_KEY).label("levelled"),
+    )
+    .join(document, document.id == links.c.document_id)
+    .where(
+      document.event_type.in_(tuple(OBLIGATION_EVENT_TYPES)),
+      document.status.notin_(_RETRACTED),
+    )
+    .cte("settles")
+  )
   posted = (
     select(
       Entry.triggered_by_event_id.label("event_id"),
+      LineItem.element_id.label("element_id"),
+      func.sum(LineItem.debit_amount - LineItem.credit_amount).label("net"),
       func.min(Entry.posting_date).label("first_date"),
-      func.sum(
-        case(
-          (Entry.status == "reversed", 0),
-          (LineItem.element_id.in_(payable), net),
-          (LineItem.element_id.in_(receivable), -net),
-          else_=0,
-        )
-      ).label("cleared"),
+      func.bool_or(Entry.status == "reversed").label("reversed"),
     )
     .join(LineItem, LineItem.entry_id == Entry.id)
     .where(
-      Entry.entity_id == entity_id,
       Entry.triggered_by_event_id.is_not(None),
       Entry.status != SUPERSEDED_ENTRY_STATUS,
     )
-    .group_by(Entry.triggered_by_event_id)
-    .subquery("posted")
+    .group_by(Entry.triggered_by_event_id, LineItem.element_id)
+    .cte("posted")
   )
-  applied = func.coalesce(allocated.c.amount, func.abs(Event.amount), 0)
+  owes = posted.alias("owes")
+  # Per payment, the payables or receivables accounts its documents stand on.
+  # One with no entry stands on all of them.
+  stands = (
+    select(settles.c.payment_id, Element.id.label("element_id"))
+    .join(
+      Element,
+      or_(
+        and_(settles.c.is_bill, Element.id.in_(payable)),
+        and_(~settles.c.is_bill, Element.id.in_(receivable)),
+      ),
+    )
+    .outerjoin(
+      owes,
+      and_(owes.c.event_id == settles.c.document_id, owes.c.element_id == Element.id),
+    )
+    .where(
+      case((settles.c.is_bill, owes.c.net < 0), else_=owes.c.net > 0)
+      | ~exists().where(
+        Entry.triggered_by_event_id == settles.c.document_id,
+        Entry.status != SUPERSEDED_ENTRY_STATUS,
+      )
+    )
+    .distinct()
+    .subquery("stands")
+  )
+  asked = (
+    select(
+      settles.c.payment_id,
+      func.sum(settles.c.amount).label("amount"),
+      func.bool_or(settles.c.is_bill).label("is_bill"),
+      (
+        func.bool_or(settles.c.levelled)
+        | (func.bool_or(settles.c.is_bill) != func.bool_and(settles.c.is_bill))
+        | func.bool_or(
+          exists().where(
+            Entry.triggered_by_event_id == settles.c.document_id,
+            Entry.status == "reversed",
+          )
+        )
+      ).label("irregular"),
+    )
+    .group_by(settles.c.payment_id)
+    .subquery("asked")
+  )
+  paid = posted.alias("paid")
+  cleared = func.coalesce(
+    func.sum(
+      case(
+        (stands.c.element_id.is_(None), 0),
+        (paid.c.element_id == Event.resource_element_id, 0),
+        (asked.c.is_bill, func.greatest(paid.c.net, 0)),
+        else_=func.greatest(-paid.c.net, 0),
+      )
+    ),
+    0,
+  )
   return [
     str(event_id)
     for event_id in session.execute(
       select(Event.id)
-      .join(posted, posted.c.event_id == Event.id)
-      .outerjoin(allocated, allocated.c.event_id == Event.id)
+      .join(asked, asked.c.payment_id == Event.id)
+      .join(paid, paid.c.event_id == Event.id)
+      .outerjoin(
+        stands,
+        and_(stands.c.payment_id == Event.id, stands.c.element_id == paid.c.element_id),
+      )
       .where(
         Event.entity_id == entity_id,
         Event.status.notin_(_RETRACTED),
         not_settled_at_source(),
-        Event.discharges_event_id.is_not(None) | allocated.c.event_id.is_not(None),
-        posted.c.first_date <= through,
-        (posted.c.cleared < applied)
-        | Event.metadata_.has_key(RECONCILIATION_HISTORY_KEY),
+      )
+      .group_by(Event.id, asked.c.amount, asked.c.irregular)
+      .having(
+        and_(
+          func.min(paid.c.first_date) <= through,
+          or_(
+            cleared < asked.c.amount,
+            asked.c.irregular,
+            func.bool_or(paid.c.reversed),
+            Event.metadata_.has_key(RECONCILIATION_HISTORY_KEY),
+          ),
+        )
       )
       .order_by(Event.occurred_at.asc(), Event.id.asc())
     ).scalars()
