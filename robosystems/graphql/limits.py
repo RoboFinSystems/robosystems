@@ -1,0 +1,117 @@
+"""Depth and alias limits for a GraphQL document.
+
+They count what Strawberry's own limiters count, and read each fragment once
+however many times it is spread.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from graphql import GraphQLError
+from graphql.language import (
+  DocumentNode,
+  FieldNode,
+  FragmentDefinitionNode,
+  FragmentSpreadNode,
+  OperationDefinitionNode,
+  SelectionNode,
+  SelectionSetNode,
+)
+from graphql.validation import ValidationContext, ValidationRule
+from strawberry.extensions import AddValidationRules
+from strawberry.extensions.utils import is_introspection_key
+
+_Walk = Callable[[SelectionSetNode | None], int]
+
+
+def _operations(document: DocumentNode) -> list[OperationDefinitionNode]:
+  return [d for d in document.definitions if isinstance(d, OperationDefinitionNode)]
+
+
+def _walker(
+  document: DocumentNode,
+  combine: Callable[[list[int]], int],
+  field: Callable[[FieldNode, _Walk], int],
+) -> _Walk:
+  """A walk of a selection set: ``field`` gives a field's figure and ``combine``
+  joins those beside each other. A fragment's figure does not depend on where
+  it is spread, so it is worked out once and kept."""
+  fragments = {
+    d.name.value: d
+    for d in document.definitions
+    if isinstance(d, FragmentDefinitionNode)
+  }
+  known: dict[str, int] = {}
+
+  def of(node: SelectionNode) -> int:
+    if isinstance(node, FieldNode):
+      return field(node, walk)
+    if isinstance(node, FragmentSpreadNode):
+      name = node.name.value
+      if name not in known:
+        # A fragment that reaches itself, or that is not defined, adds nothing
+        # here; the standard rules refuse the document.
+        known[name] = 0
+        if name in fragments:
+          known[name] = walk(fragments[name].selection_set)
+      return known[name]
+    return walk(getattr(node, "selection_set", None))
+
+  def walk(selection_set: SelectionSetNode | None) -> int:
+    if selection_set is None:
+      return 0
+    return combine([of(node) for node in selection_set.selections])
+
+  return walk
+
+
+def _field_depth(node: FieldNode, walk: _Walk) -> int:
+  # Introspection fields are not counted, so SDK codegen passes.
+  if node.selection_set is None or is_introspection_key(node.name.value):
+    return 0
+  return 1 + walk(node.selection_set)
+
+
+def _field_aliases(node: FieldNode, walk: _Walk) -> int:
+  return int(node.alias is not None) + walk(node.selection_set)
+
+
+class DepthLimiter(AddValidationRules):
+  """Refuse an operation nested deeper than ``max_depth``."""
+
+  def __init__(self, max_depth: int) -> None:
+    class DepthRule(ValidationRule):
+      def __init__(self, context: ValidationContext) -> None:
+        super().__init__(context)
+        walk = _walker(context.document, lambda d: max(d, default=0), _field_depth)
+        for operation in _operations(context.document):
+          if walk(operation.selection_set) > max_depth:
+            name = operation.name.value if operation.name else "anonymous"
+            context.report_error(
+              GraphQLError(
+                f"'{name}' exceeds maximum operation depth of {max_depth}",
+                [operation],
+              )
+            )
+
+    super().__init__([DepthRule])
+
+
+class AliasLimiter(AddValidationRules):
+  """Refuse a document with more than ``max_alias_count`` aliases, an alias in
+  a fragment counted at every place the fragment is spread."""
+
+  def __init__(self, max_alias_count: int) -> None:
+    class AliasRule(ValidationRule):
+      def __init__(self, context: ValidationContext) -> None:
+        super().__init__(context)
+        walk = _walker(context.document, sum, _field_aliases)
+        total = sum(walk(o.selection_set) for o in _operations(context.document))
+        if total > max_alias_count:
+          found = total if total < 1_000_000 else "Too many"
+          context.report_error(
+            GraphQLError(f"{found} aliases found. Allowed: {max_alias_count}")
+          )
+
+    super().__init__([AliasRule])

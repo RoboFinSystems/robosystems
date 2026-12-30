@@ -105,12 +105,12 @@ If both domain flags are off, the router mounting `/extensions/{graph_id}/graphq
 
 ## Query cost limits
 
-The schema carries three Strawberry limiters, since each resolved field can open a session against the small extensions OLTP pool:
+The schema carries three limiters, two of them its own (`graphql/limits.py`), since each resolved field can open a session against the small extensions OLTP pool:
 
 | Limiter | Env / SSM tunable | Default |
 | ------- | ----------------- | ------- |
-| `QueryDepthLimiter` | `EXTENSIONS_GRAPHQL_MAX_DEPTH` (`graphql/MAX_DEPTH`) | 15 |
-| `MaxAliasesLimiter` | `EXTENSIONS_GRAPHQL_MAX_ALIASES` (`graphql/MAX_ALIASES`) | 30 |
+| `DepthLimiter` | `EXTENSIONS_GRAPHQL_MAX_DEPTH` (`graphql/MAX_DEPTH`) | 15 |
+| `AliasLimiter` | `EXTENSIONS_GRAPHQL_MAX_ALIASES` (`graphql/MAX_ALIASES`) | 30 |
 | `MaxTokensLimiter` | `EXTENSIONS_GRAPHQL_MAX_TOKENS` (`graphql/MAX_TOKENS`) | 2000 |
 
 The depth limiter does not count introspection fields, so SDK codegen is unaffected. `OpenTelemetryExtensionSync` is also registered — the `Sync` variant, because the async one breaks `schema.execute_sync(...)`.

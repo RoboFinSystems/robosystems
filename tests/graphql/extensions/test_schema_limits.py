@@ -8,10 +8,16 @@ has the limits wired in.
 
 from __future__ import annotations
 
+import random
+import time
+
+import pytest
 import strawberry
+from graphql import parse, validate
 from strawberry.extensions import MaxAliasesLimiter, QueryDepthLimiter
 
 from robosystems.config import env
+from robosystems.graphql.limits import AliasLimiter, DepthLimiter
 from robosystems.graphql.schema import schema as real_schema
 
 
@@ -35,7 +41,7 @@ class TestDepthLimiter:
   def test_rejects_query_deeper_than_max(self) -> None:
     max_depth = env.EXTENSIONS_GRAPHQL_MAX_DEPTH
     s = strawberry.Schema(
-      query=_Node, extensions=[lambda: QueryDepthLimiter(max_depth=max_depth)]
+      query=_Node, extensions=[lambda: DepthLimiter(max_depth=max_depth)]
     )
     result = s.execute_sync(_nested(max_depth + 5))
     assert result.errors, "an over-deep query must be rejected"
@@ -44,7 +50,7 @@ class TestDepthLimiter:
   def test_allows_query_within_max(self) -> None:
     max_depth = env.EXTENSIONS_GRAPHQL_MAX_DEPTH
     s = strawberry.Schema(
-      query=_Node, extensions=[lambda: QueryDepthLimiter(max_depth=max_depth)]
+      query=_Node, extensions=[lambda: DepthLimiter(max_depth=max_depth)]
     )
     result = s.execute_sync(_nested(max(1, max_depth - 5)))
     assert not result.errors, f"an in-bounds query must pass: {result.errors}"
@@ -55,7 +61,7 @@ class TestAliasLimiter:
     max_aliases = env.EXTENSIONS_GRAPHQL_MAX_ALIASES
     s = strawberry.Schema(
       query=_Node,
-      extensions=[lambda: MaxAliasesLimiter(max_alias_count=max_aliases)],
+      extensions=[lambda: AliasLimiter(max_alias_count=max_aliases)],
     )
     aliases = " ".join(f"a{i}: value" for i in range(max_aliases + 5))
     result = s.execute_sync(f"{{ {aliases} }}")
@@ -102,3 +108,67 @@ class TestRealSchemaWiring:
     result = real_schema.execute_sync(query)
     assert result.errors
     assert any("depth" in (e.message or "").lower() for e in result.errors)
+
+
+def _document(rng: random.Random) -> str:
+  """A random document with fragments that spread later fragments."""
+  count = rng.randint(1, 6)
+
+  def selection(first: int, level: int) -> str:
+    parts = ["value"]
+    for i in range(rng.randint(1, 3)):
+      kind = rng.random()
+      alias = f"a{rng.randint(0, 99)}{i}: " if rng.random() < 0.4 else ""
+      if kind < 0.4 and level < 4:
+        parts.append(f"{alias}child {{ {selection(first, level + 1)} }}")
+      elif kind < 0.55 and level < 4:
+        parts.append(f"... {{ {selection(first, level + 1)} }}")
+      elif first < count:
+        parts.append(f"...F{rng.randrange(first, count)}")
+      else:
+        parts.append("__typename")
+    return " ".join(parts)
+
+  fragments = [
+    f"fragment F{i} on _Node {{ {selection(i + 1, 0)} }}" for i in range(count)
+  ]
+  return " ".join([f"{{ {selection(0, 0)} }}", *fragments])
+
+
+def _messages(schema: strawberry.Schema, extension, document: str) -> set[str]:
+  found = validate(
+    schema._schema, parse(document), extension.validation_rules, max_errors=10**6
+  )
+  return {error.message for error in found}
+
+
+def test_the_limits_count_what_strawberrys_count() -> None:
+  s = strawberry.Schema(query=_Node)
+  rng = random.Random(7)
+  refused = 0
+  for _ in range(400):
+    document = _document(rng)
+    for limit in (0, 2, 4, 8):
+      ours = _messages(s, DepthLimiter(limit), document)
+      assert ours == _messages(s, QueryDepthLimiter(limit), document), document
+      refused += bool(ours)
+      ours = _messages(s, AliasLimiter(limit), document)
+      assert ours == _messages(s, MaxAliasesLimiter(limit), document), document
+      refused += bool(ours)
+  assert refused > 100
+
+
+@pytest.mark.timeout(20)
+@pytest.mark.parametrize(
+  ("root", "on"),
+  [("", "Query"), ('taxonomyBlock(id: "x")', "TaxonomyBlock")],
+)
+def test_a_fragment_spread_many_times_is_read_once(root: str, on: str) -> None:
+  levels = 23
+  query = f"{{ {root} {{ ...F0 }} }}" if root else "{ ...F0 }"
+  for i in range(levels):
+    query += f" fragment F{i} on {on} {{ ...F{i + 1} ...F{i + 1} }}"
+  query += f" fragment F{levels} on {on} {{ __typename }}"
+  started = time.monotonic()
+  real_schema.execute_sync(query, context_value={"user": None, "graph_id": "library"})
+  assert time.monotonic() - started < 2
