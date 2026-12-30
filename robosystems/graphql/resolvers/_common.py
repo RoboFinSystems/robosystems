@@ -158,6 +158,8 @@ def selects(info: Info[GraphQLContext, None], *path: str) -> bool:
   walked: Strawberry's `selected_fields` cannot convert an inline fragment
   that names no type.
   """
+  # `_raw_info` is graphql-core's own resolve info, private to Strawberry: the
+  # inline-fragment tests are what would catch an upgrade that moved it.
   fragments = info._raw_info.fragments
   variables = info.variable_values
 

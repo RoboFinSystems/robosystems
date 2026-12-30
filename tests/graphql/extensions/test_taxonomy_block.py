@@ -233,6 +233,14 @@ class TestTaxonomyBlockPage:
       {"element_count", "structure_count", "association_count", "rule_count"}
     )
 
+  def test_a_count_asked_under_an_alias_is_counted(self) -> None:
+    result, get, _ = self._read(
+      'query { taxonomyBlock(id: "tx_coa_01") { n: structureCount rows: rules { id } } }'
+    )
+    assert result.errors is None
+    assert get.call_args.kwargs["counts"] == frozenset({"structure_count"})
+    assert get.call_args.kwargs["sections"] == frozenset({"rules"})
+
   def test_an_inline_fragment_that_names_no_type_is_read(self) -> None:
     """`... { }` and `... @include(if:) { }` are valid and name no type."""
     result, get, _ = self._read(
