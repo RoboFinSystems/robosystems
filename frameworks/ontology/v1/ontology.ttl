@@ -873,6 +873,11 @@ rs:groups a rdf:Property ;
   rdfs:comment "The report sections a fact belongs to, as a Tavi document names them: a set of group names, written only on a fact that is in more than one. A fact in exactly one section carries Tavi's own xbrl:factLocation." ;
   rdfs:domain rs:Fact .
 
+rs:domainElement a rdf:Property ;
+  rdfs:label "domain element" ;
+  rdfs:comment "The element that a domain class in a Tavi document stands in for. Tavi does not let one object be both a domain class and a member, so an element that is the domain of one axis and a member of another is written as the member, and the axis gets a class that names the element here. A holon needs no such class: it keeps the taxonomy's own arcs." ;
+  rdfs:range rs:Element .
+
 rs:factType a rdf:Property ;
   rdfs:label "fact type" ;
   rdfs:comment "Whether the fact's value is a number: numeric or nonnumeric." ;
