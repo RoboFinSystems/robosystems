@@ -114,29 +114,27 @@ async def create_plaid_connection(
   return str(connection_data["connection_id"])
 
 
-async def refresh_pending_window(
-  connection_id: str, config: PlaidConnectionConfig | None, user_id: str, db: Session
-) -> None:
+def repark_plaid_connection(
+  connection_id: str, config: PlaidConnectionConfig | None, db: Session
+) -> dict[str, Any] | None:
   """A second create for a row still waiting on Link carries the newer
-  window and entity: an explicit ``since_date`` replaces the one parked on
-  the row, an explicit ``entity_id`` the entity; what is not named stays."""
-  if config is None or (config.since_date is None and config.entity_id is None):
-    return
-  credentials = _credentials(connection_id, db)
-  stored = dict(credentials.get("sync_config") or {})
-  wanted = dict(stored)
-  if config.since_date is not None:
-    wanted["since_date"] = config.since_date.isoformat()
-  if config.entity_id is not None:
-    wanted["entity_id"] = config.entity_id
-  if stored == wanted:
-    return
-  await ConnectionService.update(
-    connection_id=connection_id,
-    user_id=user_id,
-    credentials={**credentials, "sync_config": wanted},
-    db_session=db,
-  )
+  window and entity. What the request names replaces what is parked, an
+  explicit null included (the default window, the group parent); what it
+  leaves out stays."""
+  if config is None:
+    return None
+  named = _sync_config(config)
+  fields = config.model_fields_set & named.keys()
+
+  def revise(stored: dict[str, Any]) -> dict[str, Any]:
+    parked = dict(stored.get("sync_config") or {})
+    return {**stored, "sync_config": {**parked, **{f: named[f] for f in fields}}}
+
+  reparked = ConnectionService.repark(connection_id, revise, db)
+  if reparked is not None:
+    # A live Link token was minted for the window it replaces.
+    forget_link_token(connection_id)
+  return reparked
 
 
 # A Link token lives for its own expiry (Plaid says how long); it is kept

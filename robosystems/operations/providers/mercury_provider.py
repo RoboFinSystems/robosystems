@@ -225,6 +225,24 @@ async def create_mercury_connection(
   return connection_id
 
 
+def repark_mercury_connection(
+  connection_id: str, config: MercuryConnectionConfig | None, db: Session
+) -> dict[str, Any] | None:
+  """A second create for a row still waiting on Mercury's sign-in carries
+  the newer sync settings. What the request names replaces what is parked,
+  an explicit null entity (the group parent) included; the rest stays."""
+  if config is None:
+    return None
+  named = _sync_config(config)
+  fields = config.model_fields_set & named.keys()
+
+  def revise(stored: dict[str, Any]) -> dict[str, Any]:
+    parked = dict(stored.get("sync_config") or {})
+    return {**stored, "sync_config": {**parked, **{f: named[f] for f in fields}}}
+
+  return ConnectionService.repark(connection_id, revise, db)
+
+
 async def _dispatch_first_sync(graph_id: str, connection_id: str, user_id: str) -> None:
   """Best-effort: a failed dispatch leaves a connected row the operator can
   sync by hand; it never fails the connect."""

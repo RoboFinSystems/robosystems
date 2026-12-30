@@ -105,6 +105,15 @@ def _probe(client: NetSuiteClient) -> str | None:
   return str(roots[0].get("name") or "") or None
 
 
+def _sync_config(config: NetSuiteConnectionConfig) -> dict[str, Any]:
+  return {
+    "subsidiary_id": config.subsidiary_id or "",
+    "accounting_book_id": config.accounting_book_id or "",
+    "journal_fields": dict(config.journal_fields),
+    "line_fields": dict(config.line_fields),
+  }
+
+
 async def create_netsuite_connection(
   entity_id: str,
   config: NetSuiteConnectionConfig,
@@ -123,12 +132,7 @@ async def create_netsuite_connection(
   naming the missing variables); an account that refuses the deployment's
   credentials is a 400. Nothing is stored for a refused connect.
   """
-  sync_config = {
-    "subsidiary_id": config.subsidiary_id or "",
-    "accounting_book_id": config.accounting_book_id or "",
-    "journal_fields": dict(config.journal_fields),
-    "line_fields": dict(config.line_fields),
-  }
+  sync_config = _sync_config(config)
   if config.credential_source == OAUTH_SOURCE:
     connection_data = await ConnectionService.create_connection(
       entity_id=entity_id,
@@ -180,6 +184,24 @@ async def create_netsuite_connection(
   connection_id = str(connection_data["connection_id"])
   await _dispatch_first_sync(graph_id, connection_id, user_id)
   return connection_id
+
+
+def repark_netsuite_connection(
+  connection_id: str, config: NetSuiteConnectionConfig | None, db: Session
+) -> dict[str, Any] | None:
+  """A second create for a row still waiting on its sign-in replaces the
+  whole of what was asked for, a corrected client id or account included.
+  An ``env`` request has no sign-in to correct and changes nothing."""
+  if config is None or config.credential_source != OAUTH_SOURCE:
+    return None
+  wanted = oauth_bundle(oauth_client_id(config.client_id), _sync_config(config))
+  return ConnectionService.repark(
+    connection_id,
+    lambda _stored: wanted,
+    db,
+    realm_id=config.account_id,
+    replace_realm=True,
+  )
 
 
 async def _dispatch_first_sync(graph_id: str, connection_id: str, user_id: str) -> None:

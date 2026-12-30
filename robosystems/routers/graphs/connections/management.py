@@ -28,6 +28,7 @@ from robosystems.models.api.graphs.connections import (
   SetWritePolicyRequest,
 )
 from robosystems.models.core import GraphUser, User
+from robosystems.models.core.connection.connection import ConnectionStatus
 from robosystems.operations.connection_service import (
   SYNCED_LEDGER_PROVIDERS,
   ConnectionService,
@@ -181,19 +182,20 @@ async def create_connection(
       existing_connections = [
         c for c in existing_connections if c.get("status") == "pending_oauth"
       ]
-      if existing_connections:
-        from robosystems.operations.providers.plaid_provider import (
-          refresh_pending_window,
-        )
-
-        await refresh_pending_window(
-          existing_connections[0]["connection_id"],
-          request.plaid_config,
-          str(current_user.id),
-          db,
-        )
     if existing_connections:
       existing = existing_connections[0]
+      # A sign-in that was started and left: the newer request is the one
+      # the sign-in must complete.
+      if existing.get("status") == ConnectionStatus.PENDING_OAUTH.value:
+        existing = {
+          **existing,
+          **(
+            provider_registry.repark_connection(
+              request.provider, existing["connection_id"], config, db
+            )
+            or {}
+          ),
+        }
       return ConnectionResponse(
         connection_id=existing["connection_id"],
         provider=existing["provider"],

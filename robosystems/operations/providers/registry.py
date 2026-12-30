@@ -26,16 +26,19 @@ from .external_provider import (
 from .mercury_provider import (
   cleanup_mercury_connection,
   create_mercury_connection,
+  repark_mercury_connection,
   sync_mercury_connection,
 )
 from .netsuite_provider import (
   cleanup_netsuite_connection,
   create_netsuite_connection,
+  repark_netsuite_connection,
   sync_netsuite_connection,
 )
 from .plaid_provider import (
   cleanup_plaid_connection,
   create_plaid_connection,
+  repark_plaid_connection,
   sync_plaid_connection,
 )
 from .quickbooks_provider import (
@@ -102,6 +105,7 @@ class ProviderRegistry:
         "create": create_mercury_connection,
         "sync": sync_mercury_connection,
         "cleanup": cleanup_mercury_connection,
+        "repark": repark_mercury_connection,
         "config_class": MercuryConnectionConfig,
       }
 
@@ -111,6 +115,7 @@ class ProviderRegistry:
         "create": create_plaid_connection,
         "sync": sync_plaid_connection,
         "cleanup": cleanup_plaid_connection,
+        "repark": repark_plaid_connection,
         "config_class": PlaidConnectionConfig,
       }
 
@@ -120,6 +125,7 @@ class ProviderRegistry:
         "create": create_netsuite_connection,
         "sync": sync_netsuite_connection,
         "cleanup": cleanup_netsuite_connection,
+        "repark": repark_netsuite_connection,
         "config_class": NetSuiteConnectionConfig,
       }
 
@@ -224,6 +230,15 @@ class ProviderRegistry:
       logger.warning(f"Request for disabled provider: {provider}")
     except Exception as e:
       logger.debug(f"Failed to record disabled provider metric: {e}")
+
+  def repark_connection(
+    self, provider_type: str, connection_id: str, config: Any, db: Session
+  ) -> dict[str, Any] | None:
+    """Carry a second create onto a row still waiting on its sign-in.
+    Returns the rewritten connection, or None when nothing changed. A
+    provider whose sign-in asks for nothing up front has none to carry."""
+    repark = self.get_provider(provider_type).get("repark")
+    return repark(connection_id, config, db) if repark else None
 
   async def create_connection(
     self,
