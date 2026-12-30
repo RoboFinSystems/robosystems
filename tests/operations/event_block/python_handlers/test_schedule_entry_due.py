@@ -108,7 +108,9 @@ class TestDispatch:
 
     assert result.entry_ids == ["je_accrual", "je_reversal"]
     sql = str(
-      session.execute.call_args.args[0].compile(compile_kwargs={"literal_binds": True})
+      session.execute.call_args_list[0]
+      .args[0]
+      .compile(compile_kwargs={"literal_binds": True})
     )
     assert "je_accrual" in sql and "je_reversal" in sql and "evt_test" in sql
 

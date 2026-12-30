@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import date
 
 from pydantic import BaseModel, Field
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from robosystems.logger import logger
@@ -15,6 +15,7 @@ from robosystems.models.api.event_block import CreateEventBlockRequest
 from robosystems.models.extensions import Structure
 from robosystems.models.extensions.roboledger.entry import Entry
 from robosystems.models.extensions.roboledger.event import Event
+from robosystems.operations.locking import ordered_lock_column
 from robosystems.operations.roboledger.entity_scope import owner_entity_id
 from robosystems.operations.roboledger.schedules.service import ScheduleService
 
@@ -41,6 +42,39 @@ class ScheduleEntryDueMetadata(BaseModel):
       "{structure_name} interpolated."
     ),
   )
+
+
+def _settle_pending_obligations(
+  session: Session, event: Event, metadata: ScheduleEntryDueMetadata
+) -> list[str]:
+  """Classify the schedule's own pending obligations for the month just
+  drafted, as the promotion sweep would, so a draft made by hand does not
+  leave the close waiting on them.
+
+  A row another writer holds is skipped: the sweep classifies it, and a
+  template edit voids it. Waiting would deadlock, since the sweep locks
+  obligations before the schedule and a draft locks the schedule first.
+  """
+  if not metadata.period_start <= metadata.posting_date <= metadata.period_end:
+    return []
+  pending = list(
+    session.execute(
+      select(Event)
+      .where(
+        Event.id != event.id,
+        Event.event_type == "schedule_entry_due",
+        Event.status == "pending",
+        Event.metadata_["schedule_id"].astext == metadata.schedule_id,
+        Event.metadata_["period_start"].astext == metadata.period_start.isoformat(),
+        Event.metadata_["period_end"].astext == metadata.period_end.isoformat(),
+      )
+      .order_by(ordered_lock_column())
+      .with_for_update(skip_locked=True)
+    ).scalars()
+  )
+  for obligation in pending:
+    obligation.status = "classified"
+  return [str(obligation.id) for obligation in pending]
 
 
 def dispatch(
@@ -82,6 +116,13 @@ def dispatch(
       .where(Entry.id.in_(entry_ids))
       .values(triggered_by_event_id=event.id)
     )
+    settled = _settle_pending_obligations(session, event, metadata)
+    if settled:
+      logger.info(
+        "schedule_entry_due event %s settled pending obligations %s",
+        event.id,
+        settled,
+      )
 
   logger.info(
     "schedule_entry_due event %s fired: schedule=%s outcome=%s entry=%s",
