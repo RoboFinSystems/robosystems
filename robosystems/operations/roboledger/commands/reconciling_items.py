@@ -46,6 +46,7 @@ from robosystems.operations.event_block.commands import (
   create_event_block_in_session,
   fire_handler_on_commit,
 )
+from robosystems.operations.event_block.discharges import check_posted_settlement
 from robosystems.operations.event_block.python_handlers import get_python_handler
 from robosystems.operations.event_block.qb_writeback import (
   PUBLISHED_TO_KEY,
@@ -318,6 +319,18 @@ def _acknowledged_nets(
       )
       nets[key] += int(line.get("delta") or 0)
   return nets
+
+
+def levelling_nets(session: Session, event: Event) -> dict[str, int]:
+  """Net debits per account of what has been booked against the event since
+  its own entries: catch-ups, reversals and standing acknowledgements."""
+  nets = _net_posted_lines(session, _catch_up_entry_ids(session, str(event.id)))
+  acknowledged = _acknowledged_nets(
+    _standing_acknowledgements(session, dict(event.metadata_ or {}))
+  )
+  for key, net in acknowledged.items():
+    nets[key] += net
+  return {element_id: net for (element_id, _), net in nets.items() if element_id}
 
 
 def _settles_by(record: Any, event_id: str) -> bool:
@@ -1276,6 +1289,9 @@ def resolve_reconciling_item(
 
   event.payload_drift = False
   session.flush()
+  # An acknowledgement writes nothing, and is the way out of a refusal here.
+  if disposition != "acknowledge":
+    check_posted_settlement(session, event)
 
   return ResolveReconcilingItemResponse(
     event_id=str(event.id),

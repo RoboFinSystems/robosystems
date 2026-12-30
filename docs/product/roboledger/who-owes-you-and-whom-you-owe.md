@@ -47,13 +47,13 @@ Each company in the group keeps its own tie-out line. In **Group**, the table's 
 
 ## When a bank line pays an invoice or bill
 
-A payment settles an invoice or bill only when someone says which one it pays. In the Inbox, a bank line that pays one open bill or invoice of its counterparty for exactly its amount arrives with an **Open item** suggestion, and taking it settles that item. Where a payment covers several, or part of one, you tick the ones it pays under **Settles a bill?** or **Settles an invoice?**, and the line is applied to them in the order shown. A line approved with nothing ticked leaves the bill or invoice open. See [Lines from a bank feed](inbox.md#lines-from-a-bank-feed).
+A payment settles an invoice or bill only when someone says which one it pays. In the Inbox, a bank line that pays one open bill or invoice of its counterparty for exactly its amount arrives with an **Open item** suggestion, and taking it settles that item. Where a payment covers several, or part of one, you tick the ones it pays under **Settles a bill?** or **Settles an invoice?**, and the line is applied to them in the order shown. The line has to go to the account the bill or invoice sits on, usually payables or receivables; one sent to an expense is refused, because the cost would be counted twice. A line approved with nothing ticked leaves the bill or invoice open. See [Lines from a bank feed](inbox.md#lines-from-a-bank-feed).
 
 Your assistant can do the same: ask it which open items a deposit or payment could settle, and it lists them, an exact amount first, then the oldest due.
 
 ## Corrections
 
-On books kept in RoboLedger, a posted invoice or bill is corrected by reopening its month and reversing its entry. Once it's reversed, the invoice or bill leaves the list, and you can issue it again. Reversing a payment's entry works the same way: the invoice or bill it paid is open again. A reversal leaves the receivables or payables account where it was before the entry, so the tie-out still holds.
+On books kept in RoboLedger, a posted invoice or bill is corrected by reopening its month and reversing its entry. Once it's reversed, the invoice or bill leaves the list, and you can issue it again. Reversing a payment's entry works the same way: the invoice or bill it paid is open again. For an approved bank line, also have your assistant clear what the line settles, or the next close waits for it. A reversal leaves the receivables or payables account where it was before the entry, so the tie-out still holds.
 
 ## Try asking
 

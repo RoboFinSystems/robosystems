@@ -6,9 +6,10 @@ A payment settles invoices when money comes in and bills when it goes out:
 of its amount. A journal entry moves no cash, so it may settle either: bills a
 creditor converts into a note, or invoices written off. The documents must be
 the payment's own entity's and not retracted. A different counterparty is
-allowed, since a parent can pay a subsidiary's bill. Allocations may not apply more than the payment's
-magnitude; an overpayment shows as unapplied credit on the document instead.
-A QuickBooks payment's settlement is QuickBooks', written by the sync, and is
+allowed, since a parent can pay a subsidiary's bill. Allocations may not apply
+more than the payment's magnitude; an overpayment shows as unapplied credit on
+the document instead. Once posted, a payment settles a document only through
+the accounts the document stands on. A QuickBooks payment's settlement is QuickBooks', written by the sync, and is
 changed there.
 """
 
@@ -16,7 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
 from robosystems.models.api.event_block import (
@@ -98,8 +99,52 @@ def check_settlement(
       )
 
 
+def settled_at_source(payment: Event) -> bool:
+  """Whether the payment's source, not a person here, says what it settles."""
+  return payment.source in _SETTLED_AT_SOURCE and payment.event_type in _SETTLES_BY_TYPE
+
+
+def not_settled_at_source():
+  """:func:`settled_at_source`, negated, as a filter on ``Event``."""
+  return or_(
+    Event.source.notin_(tuple(_SETTLED_AT_SOURCE)),
+    Event.event_type.notin_(tuple(_SETTLES_BY_TYPE)),
+  )
+
+
+def refuse_a_link_with_no_amount(payment: Event) -> None:
+  """A link applies the payment's amount: without one it settles nothing."""
+  if payment.amount is None and not settled_at_source(payment):
+    raise DischargeRefusedError(
+      "This event has no amount, so a settlement link would apply nothing. Say "
+      "how much it settles with discharge_allocations on an update."
+    )
+
+
+def check_posted_settlement(session: Session, payment: Event) -> None:
+  """Refuse a posted payment that settles a document without clearing it.
+  Asked again at close, so a write that does not ask here is still found."""
+  from robosystems.operations.roboledger.reads.settlement_standing import (
+    settlements_off_account,
+  )
+
+  for found in settlements_off_account(session, [payment]):
+    noun = found.noun
+    raise DischargeRefusedError(
+      f"This payment settles {found.applied} cents of a {noun} but posts "
+      f"{found.paid} to the account it stands on "
+      f"({', '.join(found.accounts) or 'none but its own bank account'}), so the "
+      f"{noun} would read as paid and be counted twice. Post the part that pays "
+      "it to that account; or say how much of the payment is for it with "
+      "discharge_allocations; or clear the settlement (an empty "
+      "discharges_event_id). If a journal entry has already moved a posted "
+      f"payment there, clear the settlement and settle the {noun} from that "
+      "journal entry."
+    )
+
+
 def _refuse_an_edit_the_sync_owns(payment: Event) -> None:
-  if payment.source in _SETTLED_AT_SOURCE and payment.event_type in _SETTLES_BY_TYPE:
+  if settled_at_source(payment):
     raise DischargeRefusedError(
       f"{payment.source} says what this {payment.event_type} settles: change it "
       "there and the next sync carries it."
@@ -117,6 +162,7 @@ def set_settlement_link(session: Session, payment: Event, obligation_id: str) ->
   magnitude; an empty id clears the link. Either replaces its allocations."""
   _refuse_an_edit_the_sync_owns(payment)
   if obligation_id:
+    refuse_a_link_with_no_amount(payment)
     check_settlement(session, payment, [obligation_id])
   _clear_allocations(session, payment)
   payment.discharges_event_id = obligation_id or None
@@ -137,7 +183,8 @@ def allocate(
     return
   check_settlement(session, payment, [a.obligation_event_id for a in allocations])
   applied = sum(a.amount for a in allocations)
-  magnitude = abs(payment.amount or 0)
+  # With no amount, what its entry posts to the documents' accounts is the limit.
+  magnitude = applied if payment.amount is None else abs(payment.amount)
   if applied > magnitude:
     raise DischargeRefusedError(
       f"The allocations apply {applied} cents, more than the payment's {magnitude}."

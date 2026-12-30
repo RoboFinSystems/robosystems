@@ -824,6 +824,16 @@ def create_journal_entry(
 # ── Update ───────────────────────────────────────────────────────────────
 
 
+def _recheck_settlement(session: Session, entry: Entry) -> None:
+  """New lines may not take a payment off the account of what it settles."""
+  from robosystems.operations.event_block.discharges import check_posted_settlement
+
+  if entry.triggered_by_event_id is not None:
+    event = session.get(Event, entry.triggered_by_event_id)
+    if event is not None:
+      check_posted_settlement(session, event)
+
+
 def update_journal_entry(
   session: Session, body: UpdateJournalEntryRequest, created_by: str | None = None
 ) -> JournalEntryResponse:
@@ -835,6 +845,8 @@ def update_journal_entry(
   Raises:
     `JournalEntryNotFoundError`, `JournalEntryNotDraftError`,
     `UnbalancedJournalEntryError`.
+    `DischargeRefusedError` if the new lines leave the entry's payment off the
+      account of the document it settles.
     `ClosedPeriodError` if the existing or new `posting_date` is closed.
     `RowLockedError` if another writer holds the entry or its date moved.
     `ValueError` for `line_flows` or `line_dimensions` beside `line_items`,
@@ -930,6 +942,7 @@ def update_journal_entry(
 
     flow_ids = resolve_line_flows(session, normalized, entity_id=str(entry.entity_id))
     _insert_lines(session, entry.id, normalized, flow_ids)
+    _recheck_settlement(session, entry)
 
   if line_flows is not None:
     _apply_line_flows(session, entry, line_flows)

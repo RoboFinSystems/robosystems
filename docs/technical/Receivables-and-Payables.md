@@ -103,14 +103,17 @@ A payment settles a document only when the settlement is recorded on it. There a
 | `discharges_event_id` | One document, at the payment's full amount. On create or update; an empty string clears it on update. Setting it replaces any allocations |
 | `discharge_allocations` | `[{obligation_event_id, amount}]`: each document with the positive cents of the payment applied to it, together at most the payment's amount. Update only. Replaces whatever the payment settled before; an empty list clears it. `discharges_event_id` then reads as the first row's document |
 
-A payment for more than its documents are open leaves the rest unapplied. One linked with `discharges_event_id` to a smaller document overpays it, and the document reads as a negative open amount: an unapplied credit.
+A payment for more than its documents are open leaves the rest unapplied. One linked with `discharges_event_id` to a smaller document overpays it, and the document reads as a negative open amount: an unapplied credit. A line that pays a bill and something else, such as a fee, uses `discharge_allocations` for the part that pays the bill.
+
+If a posted payment was already moved to the right account by a journal entry, clear the payment's settlement and settle the document from the journal entry.
 
 Each settlement is checked when it is written, and a refusal is a `422` naming the reason:
 
 - Money in settles an `invoice_issued`, money out a `bill_received`. A `payment_received` or `bill_paid` says which by its type; any other payment, such as a bank line, by the sign of its `amount`.
 - The documents must be the payment's own entity's, and not `voided` or `superseded`. The counterparty may differ.
 - Each document may be named once, and an `invoice_issued` or `bill_received` cannot itself settle anything.
-- The allocations may not apply more than the payment's amount.
+- The allocations may not apply more than the payment's amount. A payment with no `amount` takes allocations only, up to what its entry posts to the documents' accounts.
+- A posted payment must post at least what it settles to the accounts its documents stand on: those the bill's own entry credited or the invoice's debited, income and expense aside, or the payables or receivables account for a document with no entry. Posted to an expense instead, the cost would be booked twice while the bill reads as paid. A payment not posted yet is checked when it posts.
 - A QuickBooks `payment_received` or `bill_paid` is refused: QuickBooks says what it settles.
 
 **Which payments count.** A settlement counts once its payment is in the books, by the same rule as a document: `committed` or `fulfilled`, or `classified` with an entry of its own standing posted. A payment drafted on books kept in RoboLedger settles its document from the close that posts it; a bank line committed from the inbox settles at once. A payment's date is its `occurred_at`.
@@ -119,7 +122,7 @@ Each settlement is checked when it is written, and a refusal is a `422` naming t
 
 A bank line from a feed is a payment once it is classified. Three things help settle it:
 
-- **The suggestion.** A line that pays one open item of its counterparty for exactly its amount arrives with `metadata.suggestion_source: open_item`, the item named in `suggestion_basis`, and the receivables or payables account as `suggested_element_id` (when the entity has exactly one such account). Committing it with `metadata_patch: {accept_suggestion: true}` settles that item. An item is offered to one waiting line at a time. A line arriving is offered an item no other waiting line is offered yet, so the first line to arrive holds it; when the counterparty's suggestions are worked out again (a new bill or invoice arrives, a line settles an item, or a line gives one up) the items are handed out oldest-dated line first. A line gives its item up when it is voided or classified elsewhere, or when `metadata_patch: {not_a_settlement: true}` calls it a separate transaction, and the item then goes to the next waiting line that pays it; a line so marked is offered no item while the mark stands. Taking the suggestion afterwards withdraws the mark (the later answer stands): the line is offered an item again, oldest line first, and settles it; if its item has meanwhile been taken or is held by an older waiting line, the take is refused rather than posted elsewhere. An item another line has already named is that line's, so two lines are never offered one item, and a suggestion whose item has been paid or claimed since is refused when it is taken.
+- **The suggestion.** A line that pays one open item of its counterparty for exactly its amount arrives with `metadata.suggestion_source: open_item`, the item named in `suggestion_basis`, and the account the item stands on as `suggested_element_id` (when there is exactly one, or exactly one of several is the receivables or payables account). Committing it with `metadata_patch: {accept_suggestion: true}` settles that item. An item is offered to one waiting line at a time. A line arriving is offered an item no other waiting line is offered yet, so the first line to arrive holds it; when the counterparty's suggestions are worked out again (a new bill or invoice arrives, a line settles an item, or a line gives one up) the items are handed out oldest-dated line first. A line gives its item up when it is voided or classified elsewhere, or when `metadata_patch: {not_a_settlement: true}` calls it a separate transaction, and the item then goes to the next waiting line that pays it; a line so marked is offered no item while the mark stands. Taking the suggestion afterwards withdraws the mark (the later answer stands): the line is offered an item again, oldest line first, and settles it; if its item has meanwhile been taken or is held by an older waiting line, the take is refused rather than posted elsewhere. An item another line has already named is that line's, so two lines are never offered one item, and a suggestion whose item has been paid or claimed since is refused when it is taken.
 - **`not_a_settlement`.** Classifying an `open_item` line to any other account is refused, because the item would stay open and the cost would be counted twice, unless the `metadata_patch` says `not_a_settlement: true`. On a line that had taken the suggestion and not yet posted, it also gives the item back.
 - **`dischargeCandidates`.** For a line that pays several items, part of one, or a different one, this read lists what it may settle, and the commit records the choice with `discharge_allocations`. A line committed with no settlement leaves the item open.
 
@@ -137,8 +140,8 @@ curl -X POST "https://api.robosystems.ai/extensions/$GRAPH_ID/graphql" \
 | `eventId` | The payment or bank line |
 | `kind` | `receivables` for money in, `payables` for money out; `null` when the line has no amount to say which, and then `candidates` is empty |
 | `amountCents` | The payment's magnitude |
-| `classifiedToControl` | Whether the line is classified to a receivables or payables account, where a settlement is expected |
-| `candidates` | `OpenItem`s of the line's own entity, and of its counterparty when it names one, open at the line's date: an exact amount match first, then the oldest due date |
+| `classifiedToControl` | Whether the line is classified to a receivables or payables account, or to one a candidate stands on, where a settlement is expected |
+| `candidates` | `OpenItem`s of the line's own entity, and of its counterparty when it names one, open at the line's date: an exact amount match first, then the oldest due date. Each carries `accounts`, the accounts it stands on |
 
 Then commit the line with its pick, here a $9,600 deposit applied to two invoices:
 
@@ -153,7 +156,7 @@ curl -X POST "https://api.robosystems.ai/extensions/roboledger/$GRAPH_ID/operati
          {"obligation_event_id": "evt_inv_10051", "amount": 480000}]}'
 ```
 
-Classify a settling line to the receivables or payables account, as the suggestion does: the settlement clears the item in the open-item reads, and the account side is what clears it in the ledger. A line settled while classified elsewhere shows up as a difference in the [tie-out](#the-tie-out). The other bank-line metadata keys are in [Event Block Reference § Bank-feed handlers](Event-Block-Reference.md#bank-feed-handlers).
+Classify a settling line to the account the item stands on, as the suggestion does: the settlement clears the item in the open-item reads, and the account side is what clears it in the ledger. A line classified elsewhere is refused, and one that ends up elsewhere later holds the close with [`settlements_off_account`](Period-Close.md#blockers). The other bank-line metadata keys are in [Event Block Reference § Bank-feed handlers](Event-Block-Reference.md#bank-feed-handlers).
 
 ## Reading Open Balances
 

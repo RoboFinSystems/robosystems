@@ -19,7 +19,7 @@ from robosystems.operations.roboledger.reads import ar_ap as reads_ar_ap
 from robosystems.operations.roboledger.reads.ar_ap import (
   _AP_ORIGINATING_TYPES,
   _AR_ORIGINATING_TYPES,
-  _OPEN_BALANCE_STATUSES,
+  OPEN_BALANCE_STATUSES,
   _build_open_balance_subquery,
 )
 
@@ -37,9 +37,9 @@ def test_originating_type_sets_are_disjoint_and_explicit() -> None:
 def test_open_balance_statuses_exclude_pending_and_voided() -> None:
   """Captured / classified are inbox-pending; voided / superseded are
   terminal off-ramps — neither should count toward an open balance."""
-  assert set(_OPEN_BALANCE_STATUSES) == {"committed", "fulfilled"}
-  assert "captured" not in _OPEN_BALANCE_STATUSES
-  assert "voided" not in _OPEN_BALANCE_STATUSES
+  assert set(OPEN_BALANCE_STATUSES) == {"committed", "fulfilled"}
+  assert "captured" not in OPEN_BALANCE_STATUSES
+  assert "voided" not in OPEN_BALANCE_STATUSES
 
 
 def test_subquery_filters_on_originating_types() -> None:

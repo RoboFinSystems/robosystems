@@ -377,14 +377,20 @@ class TestDualityLateBinding:
   def test_discharges_event_id_can_be_set_via_update(self) -> None:
     """Late-binding: mark a payment as discharging an invoice after the fact."""
     payment = _event("evt_payment", status="classified")
+    payment.amount = 1_000
     session = _session_with_events(payment)
 
     body = UpdateEventBlockRequest(
       event_id="evt_payment",
       discharges_event_id="evt_invoice",
     )
-    # The settlement's checks run against real rows in test_discharges_db.
-    with patch("robosystems.operations.event_block.discharges.check_settlement"):
+    # The settlement's checks run against real rows in test_discharges_db and
+    # test_settlement_standing_db.
+    checks = "robosystems.operations.event_block.discharges"
+    with (
+      patch(f"{checks}.check_settlement"),
+      patch(f"{checks}.check_posted_settlement"),
+    ):
       envelope = update_event_block(
         session, body, created_by="usr_test", graph_id="kg00000000000000aa"
       )

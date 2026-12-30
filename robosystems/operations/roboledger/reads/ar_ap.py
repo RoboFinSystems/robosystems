@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import calendar
 from collections import defaultdict
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Literal
@@ -76,7 +76,7 @@ _AR_ORIGINATING_TYPES: tuple[str, ...] = ("invoice_issued",)
 
 _AP_ORIGINATING_TYPES: tuple[str, ...] = ("bill_received",)
 
-_OPEN_BALANCE_STATUSES: tuple[str, ...] = ("committed", "fulfilled")
+OPEN_BALANCE_STATUSES: tuple[str, ...] = ("committed", "fulfilled")
 
 # A line waiting to be posted that already names what it settles.
 _CLAIMING_STATUSES: tuple[str, ...] = ("captured", "classified")
@@ -92,7 +92,7 @@ def _in_the_books(events):
     Entry.status == STANDING_ENTRY_STATUS,
   )
   return or_(
-    events.c.status.in_(_OPEN_BALANCE_STATUSES),
+    events.c.status.in_(OPEN_BALANCE_STATUSES),
     and_(events.c.status == "classified", landed),
   )
 
@@ -602,7 +602,7 @@ def _agent_rows(session: Session, items: list[OpenItem]) -> list[AgedAgentRow]:
   return sorted(rows, key=lambda r: (-abs(r.buckets.total_cents), r.agent_name or ""))
 
 
-def _control_accounts(
+def control_accounts(
   session: Session, kind: OpenItemKind, entity_id: str
 ) -> list[Element]:
   """The entity's accounts for ``kind``: mapped to its concept in the entity's
@@ -640,7 +640,7 @@ def _tie_out(
   entity_id: str,
   open_items_cents: int,
 ) -> ControlTieOut:
-  accounts = _control_accounts(session, kind, entity_id)
+  accounts = control_accounts(session, kind, entity_id)
   balance: int | None = None
   pending = 0
   if accounts:
@@ -670,7 +670,7 @@ def _tie_out(
       Entry.status == "draft",
       exists().where(
         Event.id == Entry.triggered_by_event_id,
-        Event.status.in_(_OPEN_BALANCE_STATUSES),
+        Event.status.in_(OPEN_BALANCE_STATUSES),
       ),
     )
   return ControlTieOut(
@@ -801,7 +801,7 @@ def find_settlement_match(
   is that line's, so two lines are never offered one item: by default the
   items the counterparty's other captured lines are offered, or the caller's
   ``offered_elsewhere`` when it hands the items out itself. None without
-  exactly one control account to clear it through."""
+  exactly one account to clear it through."""
   kind: OpenItemKind = "payables" if amount < 0 else "receivables"
   if offered_elsewhere is None:
     offered_elsewhere = items_offered_to_waiting_lines(
@@ -825,11 +825,39 @@ def find_settlement_match(
   ]
   if not exact:
     return None
-  accounts = _control_accounts(session, kind, entity_id)
+  item = min(exact, key=lambda i: (i.due_date, i.occurred_on))
+  [accounts] = _standing_accounts(session, [item]).values()
+  if len(accounts) > 1:
+    # Standing on several, it is cleared through payables or receivables.
+    control = {str(a.id) for a in control_accounts(session, kind, entity_id)}
+    accounts = [a for a in accounts if a.element_id in control]
   if len(accounts) != 1:
     return None
-  item = min(exact, key=lambda i: (i.due_date, i.occurred_on))
-  return SettlementMatch(item, str(accounts[0].id), str(accounts[0].name), kind)
+  return SettlementMatch(item, accounts[0].element_id, accounts[0].name, kind)
+
+
+def _standing_accounts(
+  session: Session, items: Sequence[OpenItem]
+) -> dict[str, list[ControlAccount]]:
+  """The accounts each open item stands on, by event id."""
+  from robosystems.operations.roboledger.reads.settlement_standing import (
+    account_refs,
+    document_accounts,
+  )
+
+  documents = list(
+    session.execute(
+      select(Event).where(Event.id.in_([item.event_id for item in items]))
+    ).scalars()
+  )
+  stands = document_accounts(session, documents)
+  refs = account_refs(session, (a for ids in stands.values() for a in ids))
+  return {
+    event_id: sorted(
+      (refs[a] for a in ids if a in refs), key=lambda ref: (ref.code or "", ref.name)
+    )
+    for event_id, ids in stands.items()
+  }
 
 
 def item_is_unsettled_at(
@@ -898,16 +926,19 @@ def list_discharge_candidates(
     for part in metadata.get("classified_allocations") or []
     if isinstance(part, dict)
   }
-  control = {
-    str(a.id) for a in _control_accounts(session, kind, str(payment.entity_id))
-  }
+  control = {str(a.id) for a in control_accounts(session, kind, str(payment.entity_id))}
+  stands = _standing_accounts(session, items)
+  control |= {a.element_id for accounts in stands.values() for a in accounts}
   return DischargeCandidates(
     event_id=event_id,
     kind=kind,
     amount_cents=magnitude,
     classified_to_control=bool(chosen & control),
     candidates=sorted(
-      items,
+      (
+        item.model_copy(update={"accounts": stands.get(item.event_id, [])})
+        for item in items
+      ),
       key=lambda i: (i.open_cents != magnitude, i.due_date, i.occurred_on),
     ),
   )

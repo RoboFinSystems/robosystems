@@ -102,6 +102,10 @@ class CloseableGateResult:
   held_bank_line_count: int = 0
   held_bank_line_sample: list[str] = field(default_factory=list)
 
+  # Payments that settle a bill or an invoice without posting to its account.
+  settlement_off_account_count: int = 0
+  settlement_off_account_sample: list[str] = field(default_factory=list)
+
   # The group close (the consolidation entity's): named items, populated
   # whenever their blocker would be, so an override is recorded with them.
   group_open_entities: list[str] = field(default_factory=list)
@@ -123,6 +127,7 @@ class CloseableGateResult:
   SCHEDULE_MISMATCHES = "schedule_mismatches"
   UNMAPPED_ACCOUNTS = "unmapped_accounts"
   HELD_BANK_LINES = "held_bank_lines"
+  SETTLEMENTS_OFF_ACCOUNT = "settlements_off_account"
   ENTITY_OPEN = "entity_open"
   ADJUSTMENTS_UNPOSTED = "adjustments_unposted"
   RESIDUAL_UNEXPLAINED = "residual_unexplained"
@@ -1146,7 +1151,8 @@ class FiscalCalendarService:
     bypass: an unmapped account's balances are in no statement, so the
     month cannot be stated until it is mapped); on a forward close, no bank
     line a sync held out of an earlier closed month left undecided (bypass:
-    `allow_held_bank_lines`).
+    `allow_held_bank_lines`); no payment settling a bill or an invoice
+    without posting to its account (no bypass: clear the settlement).
     On the consolidation entity the close is the group's: every entity the
     month consolidates closed; its consolidating entries posted or drafted;
     no residual or intercompany disagreement left (bypass:
@@ -1387,6 +1393,21 @@ class FiscalCalendarService:
       if held_count and not allow_held_bank_lines:
         blockers.append(CloseableGateResult.HELD_BANK_LINES)
 
+    # A payment posted off the account of the bill or invoice it settles books
+    # the amount twice while the document reads as paid. The save refuses it;
+    # this finds what a save did not see. Nothing lifts this gate: clearing
+    # the settlement always does, a closed month's payment included.
+    from robosystems.operations.roboledger.reads.settlement_standing import (
+      off_account_label,
+      settlements_off_account_for_close,
+    )
+
+    off_account = settlements_off_account_for_close(
+      session, entity_id, through=period_end
+    )
+    if off_account:
+      blockers.append(CloseableGateResult.SETTLEMENTS_OFF_ACCOUNT)
+
     group = None
     already_closed = CloseableGateResult.ALREADY_CLOSED in blockers
     if not already_closed and _is_consolidation_entity(session, entity_id):
@@ -1430,6 +1451,8 @@ class FiscalCalendarService:
       unmapped_account_sample=unmapped_sample,
       held_bank_line_count=held_count,
       held_bank_line_sample=held_sample,
+      settlement_off_account_count=len(off_account),
+      settlement_off_account_sample=[off_account_label(o) for o in off_account[:5]],
     )
 
   @staticmethod

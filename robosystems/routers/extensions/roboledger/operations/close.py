@@ -369,6 +369,11 @@ async def close_period_op(
       if e.gate.unmapped_account_count:
         detail["unmapped_account_count"] = e.gate.unmapped_account_count
         detail["unmapped_account_sample"] = list(e.gate.unmapped_account_sample)
+      if e.gate.settlement_off_account_count:
+        detail["settlement_off_account_count"] = e.gate.settlement_off_account_count
+        detail["settlement_off_account_sample"] = list(
+          e.gate.settlement_off_account_sample
+        )
       for name in GROUP_GATE_FIELDS:
         if getattr(e.gate, name):
           detail[name] = list(getattr(e.gate, name))

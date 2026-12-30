@@ -760,11 +760,14 @@ def create_event_block_in_session(
       session, held, body, created_by, entity_id=entity_id
     )
   if body.discharges_event_id:
-    discharges.check_settlement(
-      session,
-      Event(event_type=body.event_type, amount=body.amount, entity_id=entity_id),
-      [body.discharges_event_id],
+    payment = Event(
+      event_type=body.event_type,
+      amount=body.amount,
+      entity_id=entity_id,
+      source=body.source,
     )
+    discharges.refuse_a_link_with_no_amount(payment)
+    discharges.check_settlement(session, payment, [body.discharges_event_id])
 
   if body.apply_handlers:
     python_handler = get_python_handler(body.event_type)
@@ -786,6 +789,7 @@ def create_event_block_in_session(
 
       python_handler.dispatch(session, event, typed_metadata, created_by)
       inherit_event_dimensions(session, str(event.id))
+      discharges.check_posted_settlement(session, event)
       _acknowledge_settled_items(
         session, event, typed_metadata, created_by, graph_id=graph_id
       )
@@ -813,6 +817,7 @@ def create_event_block_in_session(
 
     apply_handler(session, event, handler, created_by=created_by)
     inherit_event_dimensions(session, str(event.id))
+    discharges.check_posted_settlement(session, event)
     _resuggest_after_obligation(session, event)
 
     envelope = _to_envelope(event, body.dimension_ids)
@@ -1629,6 +1634,9 @@ def update_event_block(
       _acknowledge_settled_items(
         session, event, typed_metadata, created_by, graph_id=graph_id
       )
+
+  if fire_handler or body.discharges_event_id or body.discharge_allocations:
+    discharges.check_posted_settlement(session, event)
 
   if body.transition_to == "committed":
     from robosystems.operations.roboledger.classification import learn_from_commit

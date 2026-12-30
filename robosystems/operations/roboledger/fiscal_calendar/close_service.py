@@ -67,6 +67,7 @@ SHADOW_FINDING_BLOCKERS = (
   CloseableGateResult.SCHEDULE_MISMATCHES,
   CloseableGateResult.UNMAPPED_ACCOUNTS,
   CloseableGateResult.HELD_BANK_LINES,
+  CloseableGateResult.SETTLEMENTS_OFF_ACCOUNT,
 )
 
 
@@ -94,6 +95,7 @@ def gate_finding_counts(gate: CloseableGateResult) -> dict[str, int]:
     CloseableGateResult.SCHEDULE_MISMATCHES: gate.schedule_mismatch_count,
     CloseableGateResult.UNMAPPED_ACCOUNTS: gate.unmapped_account_count,
     CloseableGateResult.HELD_BANK_LINES: gate.held_bank_line_count,
+    CloseableGateResult.SETTLEMENTS_OFF_ACCOUNT: gate.settlement_off_account_count,
     CloseableGateResult.ENTITY_OPEN: len(gate.group_open_entities),
     CloseableGateResult.ADJUSTMENTS_UNPOSTED: len(gate.group_pending_adjustments),
     CloseableGateResult.RESIDUAL_UNEXPLAINED: len(gate.group_unexplained),
