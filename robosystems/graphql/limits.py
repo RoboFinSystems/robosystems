@@ -1,7 +1,7 @@
-"""Depth and alias limits for a GraphQL document.
+"""Limits on a GraphQL document, checked before any of it is executed.
 
-They count what Strawberry's own limiters count, and read each fragment once
-however many times it is spread.
+Depth and aliases are counted as Strawberry's own limiters count them, with
+each fragment read once however many times it is spread.
 """
 
 from __future__ import annotations
@@ -73,8 +73,32 @@ def _field_depth(node: FieldNode, walk: _Walk) -> int:
   return 1 + walk(node.selection_set)
 
 
+def _any_depth(node: FieldNode, walk: _Walk) -> int:
+  return 1 + walk(node.selection_set) if node.selection_set else 0
+
+
+def _fields(node: FieldNode, walk: _Walk) -> int:
+  return 1 + walk(node.selection_set)
+
+
 def _field_aliases(node: FieldNode, walk: _Walk) -> int:
   return int(node.alias is not None) + walk(node.selection_set)
+
+
+def _deepest(depths: list[int]) -> int:
+  return max(depths, default=0)
+
+
+def operation_sizes(document: DocumentNode) -> list[tuple[int, int, int]]:
+  """(depth, fields, aliases) of each operation, with what it spreads counted
+  at every place it is spread and introspection counted as any field is."""
+  depth = _walker(document, _deepest, _any_depth)
+  fields = _walker(document, sum, _fields)
+  aliases = _walker(document, sum, _field_aliases)
+  return [
+    (1 + depth(o.selection_set), fields(o.selection_set), aliases(o.selection_set))
+    for o in _operations(document)
+  ]
 
 
 class DepthLimiter(AddValidationRules):
@@ -84,7 +108,7 @@ class DepthLimiter(AddValidationRules):
     class DepthRule(ValidationRule):
       def __init__(self, context: ValidationContext) -> None:
         super().__init__(context)
-        walk = _walker(context.document, lambda d: max(d, default=0), _field_depth)
+        walk = _walker(context.document, _deepest, _field_depth)
         for operation in _operations(context.document):
           if walk(operation.selection_set) > max_depth:
             name = operation.name.value if operation.name else "anonymous"
@@ -115,3 +139,27 @@ class AliasLimiter(AddValidationRules):
           )
 
     super().__init__([AliasRule])
+
+
+class SingleIntrospection(AddValidationRules):
+  """Refuse an alias on ``__schema`` or ``__type``, or beneath one. Without
+  aliases a document reads the schema once, however often it asks."""
+
+  def __init__(self) -> None:
+    class IntrospectionRule(ValidationRule):
+      def __init__(self, context: ValidationContext) -> None:
+        super().__init__(context)
+        aliases = _walker(context.document, sum, _field_aliases)
+
+        def of_field(node: FieldNode, walk: _Walk) -> int:
+          if node.name.value in ("__schema", "__type"):
+            return _field_aliases(node, aliases)
+          return walk(node.selection_set)
+
+        walk = _walker(context.document, sum, of_field)
+        if any(walk(o.selection_set) for o in _operations(context.document)):
+          context.report_error(
+            GraphQLError("Aliases are not allowed on or within __schema and __type")
+          )
+
+    super().__init__([IntrospectionRule])

@@ -8,6 +8,7 @@ a live DB or real Strawberry schema.
 from __future__ import annotations
 
 import json
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -15,6 +16,7 @@ import pytest
 from graphql import build_schema
 
 import robosystems.middleware.mcp.tools.graphql_tool as gt
+from robosystems.config import env
 
 MODULE = "robosystems.middleware.mcp.tools.graphql_tool"
 
@@ -411,6 +413,26 @@ class TestGraphqlQueryTool:
 
     # Should reach execution (no complexity error returned)
     assert "error" not in result or result.get("error") != "query_too_complex"
+
+  @pytest.mark.asyncio
+  async def test_a_fragment_spread_many_times_is_read_once(self, mock_client):
+    levels = 22
+    query = "{ ...F0 }"
+    for i in range(levels):
+      query += f" fragment F{i} on Query {{ ...F{i + 1} ...F{i + 1} }}"
+    query += f" fragment F{levels} on Query {{ hello }}"
+    started = time.monotonic()
+    result = await gt.GraphqlQueryTool(mock_client).execute({"query": query})
+    assert time.monotonic() - started < 1
+    assert result["error"] == "query_too_complex"
+
+  @pytest.mark.asyncio
+  async def test_a_query_past_the_token_limit_is_not_parsed(self, mock_client):
+    result = await gt.GraphqlQueryTool(mock_client).execute(
+      {"query": "{" + "a " * env.EXTENSIONS_GRAPHQL_MAX_TOKENS + "}"}
+    )
+    assert result["error"] == "parse_error"
+    assert "tokens" in result["message"]
 
   @pytest.mark.asyncio
   async def test_fragment_cycle_does_not_loop(self, mock_client, mock_user):

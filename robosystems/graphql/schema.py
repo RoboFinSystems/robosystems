@@ -23,7 +23,11 @@ from robosystems.graphql.execution import (
   MaskUnexpectedErrors,
   OffloadSyncResolvers,
 )
-from robosystems.graphql.limits import AliasLimiter, DepthLimiter
+from robosystems.graphql.limits import (
+  AliasLimiter,
+  DepthLimiter,
+  SingleIntrospection,
+)
 from robosystems.graphql.resolvers._common import (
   _MAX_LIMIT,
   _MIN_LIMIT,
@@ -175,6 +179,7 @@ schema = ExtensionsSchema(
   extensions=[
     lambda: DepthLimiter(max_depth=env.EXTENSIONS_GRAPHQL_MAX_DEPTH),
     lambda: AliasLimiter(max_alias_count=env.EXTENSIONS_GRAPHQL_MAX_ALIASES),
+    SingleIntrospection,
     lambda: MaxTokensLimiter(max_token_count=env.EXTENSIONS_GRAPHQL_MAX_TOKENS),
     OpenTelemetryExtensionSync,
     OffloadSyncResolvers,

@@ -13,7 +13,7 @@ import time
 
 import pytest
 import strawberry
-from graphql import parse, validate
+from graphql import get_introspection_query, parse, validate
 from strawberry.extensions import MaxAliasesLimiter, QueryDepthLimiter
 
 from robosystems.config import env
@@ -71,10 +71,10 @@ class TestAliasLimiter:
 class TestRealSchemaWiring:
   """The limiters must actually be attached to the served schema."""
 
-  def test_real_schema_configures_six_extensions(self) -> None:
-    # 3 query-bounding limiters + OpenTelemetry tracing + the two execution
+  def test_real_schema_configures_seven_extensions(self) -> None:
+    # 4 query-bounding limiters + OpenTelemetry tracing + the two execution
     # guards (resolver offload, error masking).
-    assert len(real_schema.extensions) == 6
+    assert len(real_schema.extensions) == 7
 
   def test_offload_is_outside_tracing_and_masking_is_last(self) -> None:
     """Resolve hooks compose with the last extension outermost, so the offload
@@ -172,3 +172,35 @@ def test_a_fragment_spread_many_times_is_read_once(root: str, on: str) -> None:
   started = time.monotonic()
   real_schema.execute_sync(query, context_value={"user": None, "graph_id": "library"})
   assert time.monotonic() - started < 2
+
+
+_ANONYMOUS = {"user": None, "graph_id": "library"}
+
+
+@pytest.mark.parametrize(
+  "query",
+  [
+    "{ s: __schema { queryType { name } } }",
+    '{ t: __type(name: "Query") { name } }',
+    "{ __schema { types { n: name } } }",
+    "{ __schema { ...S } } fragment S on __Schema { types { n: name } }",
+    "{ ...Q } fragment Q on Query { s: __schema { queryType { name } } }",
+    "{ ... { s: __schema { queryType { name } } } }",
+  ],
+)
+def test_the_schema_is_read_once_in_a_document(query: str) -> None:
+  result = real_schema.execute_sync(query, context_value=_ANONYMOUS)
+  assert result.data is None
+  assert [e.message for e in result.errors or []] == [
+    "Aliases are not allowed on or within __schema and __type"
+  ]
+
+
+def test_the_introspection_a_client_sends_is_answered() -> None:
+  for query in (
+    get_introspection_query(),
+    "{ kind: __typename __schema { queryType { name } } }",
+    '{ __type(name: "Query") { name fields { name } } }',
+  ):
+    result = real_schema.execute_sync(query, context_value=_ANONYMOUS)
+    assert result.errors is None and result.data

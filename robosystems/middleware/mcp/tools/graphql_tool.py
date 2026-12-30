@@ -14,10 +14,8 @@ from typing import Any, cast
 
 from graphql import (
   DocumentNode,
-  FragmentDefinitionNode,
   GraphQLObjectType,
   GraphQLSchema,
-  OperationDefinitionNode,
   OperationType,
   get_introspection_query,
   graphql_sync,
@@ -28,6 +26,7 @@ from graphql import (
   parse as gql_parse,
 )
 
+from robosystems.config import env
 from robosystems.logger import logger
 
 from .base_tool import BaseTool
@@ -161,78 +160,11 @@ def _reject_non_query(doc: DocumentNode) -> str | None:
   return None
 
 
-def _walk_complexity(
-  selections: Any,
-  depth: int,
-  fragments: dict[str, Any],
-  visited: set[str],
-) -> tuple[int, int, int]:
-  """Return (max_depth, fields, aliases).
-
-  Fragment spreads are expanded inline, or fields could hide behind named
-  fragments; ``visited`` guards against spread cycles.
-  """
-  max_depth = depth
-  total_fields = 0
-  total_aliases = 0
-
-  for sel in selections:
-    sel_kind = type(sel).__name__
-    if sel_kind == "FieldNode":
-      total_fields += 1
-      if sel.alias is not None:
-        total_aliases += 1
-      if sel.selection_set:
-        child_depth, child_fields, child_aliases = _walk_complexity(
-          sel.selection_set.selections, depth + 1, fragments, visited
-        )
-        max_depth = max(max_depth, child_depth)
-        total_fields += child_fields
-        total_aliases += child_aliases
-    elif sel_kind == "InlineFragmentNode":
-      if sel.selection_set:
-        child_depth, child_fields, child_aliases = _walk_complexity(
-          sel.selection_set.selections, depth, fragments, visited
-        )
-        max_depth = max(max_depth, child_depth)
-        total_fields += child_fields
-        total_aliases += child_aliases
-    elif sel_kind == "FragmentSpreadNode":
-      name = sel.name.value
-      if name in visited:
-        continue
-      fragment = fragments.get(name)
-      if fragment is None or not fragment.selection_set:
-        continue
-      visited.add(name)
-      try:
-        child_depth, child_fields, child_aliases = _walk_complexity(
-          fragment.selection_set.selections, depth, fragments, visited
-        )
-      finally:
-        visited.discard(name)
-      max_depth = max(max_depth, child_depth)
-      total_fields += child_fields
-      total_aliases += child_aliases
-
-  return max_depth, total_fields, total_aliases
-
-
 def _check_complexity(doc: DocumentNode) -> str | None:
   """Error string when an operation exceeds a limit; unused fragments cost nothing."""
-  fragments: dict[str, Any] = {}
-  for defn in doc.definitions:
-    if isinstance(defn, FragmentDefinitionNode):
-      fragments[defn.name.value] = defn
+  from robosystems.graphql.limits import operation_sizes
 
-  for defn in doc.definitions:
-    if not isinstance(defn, OperationDefinitionNode):
-      continue
-    if not getattr(defn, "selection_set", None):
-      continue
-    depth, fields, aliases = _walk_complexity(
-      defn.selection_set.selections, 1, fragments, set()
-    )
+  for depth, fields, aliases in operation_sizes(doc):
     if depth > _MAX_DEPTH:
       return f"Query depth {depth} exceeds limit of {_MAX_DEPTH}"
     if fields > _MAX_FIELDS:
@@ -455,7 +387,7 @@ class GraphqlQueryTool(BaseTool):
 
     # graphql-core raises more than GraphQLSyntaxError on malformed input.
     try:
-      doc = gql_parse(query)
+      doc = gql_parse(query, max_tokens=env.EXTENSIONS_GRAPHQL_MAX_TOKENS)
     except Exception as e:
       return {"error": "parse_error", "message": str(e)}
 
