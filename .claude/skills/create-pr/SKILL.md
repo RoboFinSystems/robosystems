@@ -103,11 +103,22 @@ If the review workflow does not fire (it is gated to `OWNER`/`MEMBER`/`COLLABORA
 
 This is normal, not a fault. Do not report it as a broken review, and do not go hunting for a misconfiguration — check whether the PR touches `claude.yml` first. It also means a change to the review workflow itself can never be validated by its own PR; it has to be merged and then exercised by the next unrelated PR.
 
-### 6. Stay with the PR — the review, the checks, the fixes
+### 6. Stay with the PR — the review, the fixes, then the checks
 
 Opening the pull request is not the end of the job. Reading the review, acting on it and watching the checks is the same work every time, so do it every time, in the same turn, without being asked.
 
-1. **Read the change class, then wait for the review only if one is coming.** Not every pull request gets a review. Read the label first (`gh pr view <n> --json labels`): on `change:standard` none is coming, so say so and go straight to step 4. On `change:normal` the `change-classification` job passes only once the review has been posted, usually a minute or two after the PR opens. Wait for that job, then read the review (`gh pr view <n> --json comments`, the comment from `claude`) and any inline comments (`gh api repos/<owner>/<repo>/pulls/<n>/comments`). If no review has arrived after 10 minutes, read the job's log, say what it shows, and go on to the checks.
+1. **Read the change class, then wait for the review and nothing else.** Not every pull request gets a review. Read the label first (`gh pr view <n> --json labels`): on `change:standard` none is coming, so say so and go straight to step 4. On `change:normal` the review is posted a minute or two after the PR opens, long before the tests finish. **Wait for the review itself, not for the checks**: poll for the finished comment, and do not run `gh pr checks --watch` yet. Watching every check at this point means sitting through a full test run, then pushing a fix and sitting through it again.
+
+   ```bash
+   for i in $(seq 1 24); do
+     gh pr view <n> --json comments \
+       --jq '[.comments[] | select(.author.login=="claude") | .body] | last // ""' \
+       | grep -q "Claude finished" && break
+     sleep 15
+   done
+   ```
+
+   The comment exists as a placeholder while the review runs, so wait for "Claude finished", not for the comment. Then read it (`gh pr view <n> --json comments`) and any inline comments (`gh api repos/<owner>/<repo>/pulls/<n>/comments`). If no finished review has arrived after six minutes, read the `change-classification` job's log, say what it shows, and go on.
 2. **Judge each finding against the code.** The reviewer saw the diff and nothing else, and it says so when it did not run the tests. Read the code or run something before agreeing or disagreeing. Each finding ends one of four ways:
    - **Right, and this PR's to fix** — a bug, a missing test for behaviour the PR changes, a claim in the description that is not true, a nit that costs a line. Fix it.
    - **A question, or "confirm that…"** — check it and keep the answer for the report.
@@ -115,14 +126,14 @@ Opening the pull request is not the end of the job. Reading the review, acting o
    - **Right, but outside this PR** — name it as a follow-up. Do not widen the PR, and do not open an issue unasked.
 
    A finding that would change the design or the public API surface, or that needs a decision, goes to the user as a question before any fix.
-3. **Push the fixes.**
+3. **Push the fixes — all of them in one push, before watching anything.** A push restarts the checks, so every finding that is this PR's to fix goes into one commit and one push.
    - Check the PR is still open first (`gh pr view <n> --json state`). A merged PR means the fix is a new branch, never a push to the old one.
    - Run the gate for what changed — the module's tests at least, `just test-all` when the fix is more than a line or two — then commit on the branch with files staged by name, and push.
    - If the fix makes the description untrue, update it with `gh pr edit`.
    - Do not ask for a second review. The workflow asks once per pull request; a second request is a second review of the same change.
    - Do not answer the review on the PR unless asked, and never edit or delete the review comment: it is the change-management record.
    - **On a security fix**, read the review for mechanics the description deliberately withheld. If it spells them out, tell the user at once; hiding the comment is their call.
-4. **Wait for the checks.** `gh pr checks <n> --watch --interval 30`, with a 10-minute timeout on the call; run it again if it times out. Read the result itself rather than a piped tail of it.
+4. **Now watch the checks, once, on the final commit.** Only after the review is read and its fixes are pushed (or it asked for none, or none was due): `gh pr checks <n> --watch --interval 30`, with a 10-minute timeout on the call; run it again if it times out. Read the result itself rather than a piped tail of it.
    - A check this PR broke: read the log (`gh run view <run> --log-failed`), fix it, push, and watch again.
    - A check this PR did not break — a flaky job, a runner fault: say so with the evidence, and rerun it once at most.
 5. **Never merge.** The maintainer merges. Hand back the link once the review is read and the checks are green, or as soon as something needs a person.
