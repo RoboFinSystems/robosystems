@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+from typing import Any
+
 from xbrlkit.model import Concept
 
-from robosystems.operations.roboledger.commands.report_import import _element_request
+from robosystems.operations.roboledger.commands.report_import import (
+  _element_request,
+  _member_qnames,
+)
 
 
 def _concept(**fields) -> Concept:
@@ -63,3 +69,36 @@ def test_the_base_types_map_onto_the_element_vocabulary() -> None:
   }
   for xbrl, expected in cases.items():
     assert _request("acme:X", _concept(item_type=xbrl)).item_type == expected
+
+
+def _model(line_is_flagged: bool) -> Any:
+  """A line that states a value broken out by one member, with a heading and a
+  domain no fact names, all three abstract or untyped as a file writes them."""
+  fact = SimpleNamespace(
+    concept_qname="acme:Revenue", dims=[SimpleNamespace(member_qname="acme:East")]
+  )
+  return SimpleNamespace(
+    facts=[fact],
+    concepts={
+      "acme:Revenue": _concept(
+        item_type="monetaryItemType", is_domain_member=line_is_flagged
+      ),
+      "acme:East": _concept(is_abstract=True, is_domain_member=True),
+      "acme:RegionDomain": _concept(is_abstract=True, is_domain_member=True),
+      "acme:RevenueAbstract": _concept(
+        is_abstract=True, is_domain_member=line_is_flagged
+      ),
+    },
+  )
+
+
+def test_a_file_that_flags_only_its_members_is_believed() -> None:
+  """A Tavi report marks its members abstract, the ones no fact names too."""
+  assert _member_qnames(_model(line_is_flagged=False)) == {
+    "acme:East",
+    "acme:RegionDomain",
+  }
+
+
+def test_a_file_that_flags_its_lines_is_read_by_use() -> None:
+  assert _member_qnames(_model(line_is_flagged=True)) == {"acme:East"}

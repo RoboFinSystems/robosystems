@@ -1545,23 +1545,22 @@ def _item_type(concept: Concept) -> ElementItemType:
 def _member_qnames(model: XbrlModel) -> set[str]:
   """The report's dimension members, read from how it uses each concept.
 
-  A published filing flags every line item as a member (the flag once meant
-  any item that could be one), so the flag alone says nothing. A member is
-  what a fact names as one, or a flagged concept typed as a domain item, or a
-  flagged one with no type or balance that is no heading. One that states a
-  value is a line whatever else it is.
+  What a fact names as a member is one, and what states a value is a line. For
+  the rest there is the file's own flag, which holds where no line carries it.
+  A published filing flags every line item (the flag once meant any item that
+  could be a member), so there a flagged concept is a member only when it is
+  typed as a domain item, or has no type or balance and is no heading.
   """
   named = {q.member_qname for f in model.facts for q in f.dims if q.member_qname}
   stated = {f.concept_qname for f in model.facts}
-  flagged = {
-    qname
-    for qname, concept in model.concepts.items()
-    if concept.is_domain_member
-    and (
-      concept.item_type == "domainItemType"
+  flagged = {q for q, concept in model.concepts.items() if concept.is_domain_member}
+  if flagged & stated:
+    flagged = {
+      q
+      for q in flagged
+      if (concept := model.concepts[q]).item_type == "domainItemType"
       or not (concept.item_type or concept.balance or concept.is_abstract)
-    )
-  }
+    }
   return (named | flagged) - stated
 
 
