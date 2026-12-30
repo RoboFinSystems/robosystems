@@ -4,6 +4,7 @@ import asyncio
 import inspect
 from typing import Any
 
+from robosystems.config.constants import MAX_ROWS_PER_QUERY
 from robosystems.logger import logger
 from robosystems.middleware.graph.query_queue import get_query_queue
 from robosystems.middleware.graph.router import GraphRouter
@@ -45,6 +46,7 @@ def setup_query_executor():
         "columns": columns,
         "execution_time_ms": 0,  # Repository doesn't provide this directly
         "row_count": len(data),
+        "truncated": len(data) >= MAX_ROWS_PER_QUERY,
       }
 
     except Exception as e:

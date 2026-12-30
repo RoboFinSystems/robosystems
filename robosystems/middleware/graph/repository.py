@@ -9,6 +9,7 @@ import asyncio
 import inspect
 from typing import Any
 
+from robosystems.config.constants import MAX_ROWS_PER_QUERY
 from robosystems.graph_api.client import GraphClient
 from robosystems.graph_api.core.ladybug import Repository
 from robosystems.logger import logger
@@ -112,6 +113,7 @@ class UniversalRepository:
           "is_last_chunk": i + chunk_size >= total_rows,
           "row_count": len(chunk_data),
           "total_rows_sent": min(i + chunk_size, total_rows),
+          "truncated": total_rows >= MAX_ROWS_PER_QUERY,
         }
         yield chunk
 
