@@ -73,7 +73,7 @@ dependencies = [
     "fastembed>=0.8.0,<1.0",
     "numpy>=2.4.0,<3.0",
     "pandas>=2.3.0,<3.0",                # hold: 3.0 changes concat dtype inference (SEC safe_concat test fails, #1632); migrate deliberately
-    "pyarrow>=24.0.0,<25",               # hold: each major feeds the duckdb/ladybug arrow seams and the memory-capped footer read; bump deliberately
+    "pyarrow>=24.0.0,<25",               # majors: check the duckdb/ladybug arrow seams and the memory-capped footer read
     "rdflib>=7.0.0,<8.0",
     "xbrlkit[xlsx,pdf]>=0.33.5,<0.34.0",
     # External API Integrations
