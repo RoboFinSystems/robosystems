@@ -13,8 +13,12 @@ def _concept(**fields) -> Concept:
   )
 
 
+def _request(qname: str, concept: Concept):
+  return _element_request(qname, concept, is_member=False)
+
+
 def test_a_type_derived_from_monetary_is_monetary_with_its_balance() -> None:
-  request = _element_request(
+  request = _request(
     "acme:X",
     _concept(
       item_type="nonNegativeMonetaryItemType", is_numeric=True, balance="credit"
@@ -30,7 +34,7 @@ def test_a_type_derived_from_monetary_is_monetary_with_its_balance() -> None:
 def test_a_filer_type_with_a_balance_is_monetary() -> None:
   """XBRL allows a balance on monetary items only, so a filer-defined type
   whose name says nothing is still monetary when the concept has one."""
-  request = _element_request(
+  request = _request(
     "acme:X",
     _concept(item_type="cashAmountItemType", is_numeric=True, balance="debit"),
   )
@@ -43,9 +47,7 @@ def test_a_filer_type_with_a_balance_is_monetary() -> None:
 
 def test_a_per_share_amount_is_a_decimal() -> None:
   """The element vocabulary has no per-share domain."""
-  request = _element_request(
-    "acme:X", _concept(item_type="perShareItemType", is_numeric=True)
-  )
+  request = _request("acme:X", _concept(item_type="perShareItemType", is_numeric=True))
   assert (request.item_type, request.is_monetary) == ("decimal", False)
 
 
@@ -60,4 +62,4 @@ def test_the_base_types_map_onto_the_element_vocabulary() -> None:
     "stringItemType": "string",
   }
   for xbrl, expected in cases.items():
-    assert _element_request("acme:X", _concept(item_type=xbrl)).item_type == expected
+    assert _request("acme:X", _concept(item_type=xbrl)).item_type == expected

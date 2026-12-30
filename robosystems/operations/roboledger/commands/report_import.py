@@ -1364,8 +1364,12 @@ def _write_vocabulary(
     )
   )
   new_qnames = sorted(cited - set(known))
+  members = _member_qnames(model)
   load = received_vocabulary.Load(
-    concepts=[_element_request(q, model.concepts.get(q)) for q in new_qnames]
+    concepts=[
+      _element_request(q, model.concepts.get(q), is_member=q in members)
+      for q in new_qnames
+    ]
   )
   extension = _received_taxonomy(session)
   keys: dict[str, str] = {}
@@ -1538,18 +1542,41 @@ def _item_type(concept: Concept) -> ElementItemType:
   return "decimal" if concept.is_numeric else "string"
 
 
+def _member_qnames(model: XbrlModel) -> set[str]:
+  """The report's dimension members, read from how it uses each concept.
+
+  A published filing flags every line item as a member (the flag once meant
+  any item that could be one), so the flag alone says nothing. A member is
+  what a fact names as one, or a flagged concept typed as a domain item, or a
+  flagged one with no type or balance that is no heading. One that states a
+  value is a line whatever else it is.
+  """
+  named = {q.member_qname for f in model.facts for q in f.dims if q.member_qname}
+  stated = {f.concept_qname for f in model.facts}
+  flagged = {
+    qname
+    for qname, concept in model.concepts.items()
+    if concept.is_domain_member
+    and (
+      concept.item_type == "domainItemType"
+      or not (concept.item_type or concept.balance or concept.is_abstract)
+    )
+  }
+  return (named | flagged) - stated
+
+
 def _element_request(
-  qname: str, concept: Concept | None
+  qname: str, concept: Concept | None, *, is_member: bool
 ) -> TaxonomyBlockElementRequest:
   local = qname.rpartition(":")[2]
   if concept is None:
     return TaxonomyBlockElementRequest(qname=qname, name=local)
   if concept.is_dimension_item:
     element_type = "axis"
-  elif concept.is_domain_member:
-    element_type = "member"
   elif concept.is_hypercube_item:
     element_type = "hypercube"
+  elif is_member:
+    element_type = "member"
   elif concept.is_abstract:
     element_type = "abstract"
   else:

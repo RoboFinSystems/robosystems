@@ -572,6 +572,42 @@ def test_received_concepts_keep_their_item_type_and_abstract_flag(tenant):
   assert revenue.balance_type == "credit"
 
 
+def test_a_line_flagged_as_a_member_is_stored_as_what_it_is(tenant):
+  """A published filing's holon flags its lines, headings and members alike as
+  members; only the one a fact names as a member is one."""
+  session = tenant["session"]
+  holon = json.loads(_holon(with_breakdown=True))
+
+  def flag(node) -> None:
+    if isinstance(node, dict):
+      if node.get("elementType") in ("concept", "abstract"):
+        node["elementType"] = "member"
+      for value in node.values():
+        flag(value)
+    elif isinstance(node, list):
+      for value in node:
+        flag(value)
+
+  flag(holon)
+  import_report(
+    session,
+    GRAPH,
+    holon_text=json.dumps(holon),
+    entity_id=ISSUER,
+    created_by="usr_1",
+  )
+  session.expire_all()
+  stored = {
+    str(e.qname): (e.element_type, e.is_abstract, e.item_type)
+    for e in session.execute(
+      select(Element).where(Element.qname.like("kpi:%"))
+    ).scalars()
+  }
+  assert stored["kpi:Headcount"] == ("concept", False, "integer")
+  assert stored["kpi:KpiHead"] == ("abstract", True, None)
+  assert stored["kpi:East"][0] == "member"
+
+
 def test_a_fact_on_two_sections_lands_on_both(tenant):
   """As a report the ledger writes holds it: one row per section, so neither
   section loses the line."""
