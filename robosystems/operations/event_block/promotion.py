@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from pydantic import ValidationError
+from sqlalchemy import and_, exists
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -92,7 +93,8 @@ def filter_stranded_obligations(session: Session, events: list[Event]) -> list[E
   """Return the subset of obligation `events` with no drafted closing entry.
 
   Mirrors ``ScheduleService.create_closing_entry``'s reconcile: any entry,
-  of any status and from any event, on the schedule within the period.
+  of any status and from any event, on the schedule within the period. A
+  draft left by a retracted event is none: the close does not post it.
   """
   windows: dict[str, tuple[str, date, date]] = {}
   for evt in events:
@@ -112,6 +114,13 @@ def filter_stranded_obligations(session: Session, events: list[Event]) -> list[E
     .filter(
       Entry.source_structure_id.in_(schedule_ids),
       Entry.reversal_of.is_(None),
+      ~and_(
+        Entry.status == "draft",
+        exists().where(
+          Event.id == Entry.triggered_by_event_id,
+          Event.status.in_(("voided", "superseded")),
+        ),
+      ),
     )
     .all()
   ):

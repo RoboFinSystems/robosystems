@@ -157,14 +157,15 @@ class ConnectionCredentials(Model):
 
   @classmethod
   def get_by_connection_id(
-    cls, connection_id: str, session: Session
+    cls, connection_id: str, session: Session, *, lock: bool = False
   ) -> ConnectionCredentials | None:
-    """Get credentials by connection ID."""
-    return (
-      session.query(cls)
-      .filter(cls.connection_id == connection_id, cls.is_active)
-      .first()
-    )
+    """Get credentials by connection ID. ``lock`` holds the row to the end of
+    the transaction and reads it as it stands, for a writer that merges into
+    the stored bundle."""
+    query = session.query(cls).filter(cls.connection_id == connection_id, cls.is_active)
+    if lock:
+      query = query.populate_existing().with_for_update()
+    return query.first()
 
   @classmethod
   def get_by_user_and_provider(

@@ -125,6 +125,65 @@ class ConnectionService:
         session.close()
 
   @staticmethod
+  def repark(
+    connection_id: str,
+    revise: Callable[[dict[str, Any]], dict[str, Any]],
+    db_session: Session,
+    *,
+    realm_id: str | None = None,
+    replace_realm: bool = False,
+  ) -> dict[str, Any] | None:
+    """Rewrite what a connection still waiting on its sign-in was asked for.
+
+    ``revise`` maps the stored bundle to the wanted one; a bank feed's row
+    follows the entity the new bundle names. ``realm_id`` applies only with
+    ``replace_realm``. Returns the connection, or None when nothing was
+    written: the row was signed in to meanwhile, or already says this. The
+    credentials are locked, here and where each callback merges its grant in,
+    so neither write loses the other's half.
+    """
+    conn = (
+      db_session.query(Connection)
+      .filter(Connection.id == connection_id)
+      .populate_existing()
+      .with_for_update()
+      .first()
+    )
+    cred = ConnectionCredentials.get_by_connection_id(
+      connection_id, db_session, lock=True
+    )
+    stored = dict(cred.get_credentials()) if cred is not None else {}
+    if (
+      conn is None
+      or cred is None
+      or conn.status != ConnectionStatus.PENDING_OAUTH.value
+      or stored.keys() & GRANT_KEYS
+    ):
+      db_session.commit()
+      return None
+
+    wanted = revise(stored)
+    entity_id = conn.entity_id
+    if conn.provider.lower() in BANK_FEED_PROVIDERS:
+      entity_id = books_entity_id(
+        conn.provider, wanted, group_parent_reader(conn.graph_id)
+      )
+    realm = realm_id if replace_realm else conn.realm_id
+    if wanted == stored and (entity_id, realm) == (conn.entity_id, conn.realm_id):
+      db_session.commit()
+      return None
+
+    now = datetime.now(UTC)
+    cred.set_credentials(wanted)
+    cred.updated_at = now
+    conn.entity_id = entity_id
+    conn.realm_id = realm
+    conn.updated_at = now
+    db_session.commit()
+    logger.info(f"Updated what pending connection {connection_id} was asked for")
+    return conn.to_dict()
+
+  @staticmethod
   async def get_connection(
     connection_id: str,
     user_id: str | None = None,
@@ -562,6 +621,9 @@ SYNCED_LEDGER_PROVIDERS: frozenset[str] = SEVERABLE_SOURCES
 
 # Bank activity into the inbox of native books: needs a chart, no synced GL.
 BANK_FEED_PROVIDERS: frozenset[str] = frozenset({"mercury", "plaid"})
+
+# What a stored bundle holds once its sign-in has completed.
+GRANT_KEYS: frozenset[str] = frozenset({"access_token", "refresh_token", "api_key"})
 
 
 def books_entity_id(
