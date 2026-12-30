@@ -14,7 +14,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from robosystems.operations.taxonomy_block import reads
-from robosystems.operations.taxonomy_block.envelope import PAGE_MAX, SECTIONS, Page
+from robosystems.operations.taxonomy_block.envelope import (
+  COUNTS,
+  PAGE_MAX,
+  SECTIONS,
+  Page,
+)
 
 
 def _make_row(taxonomy_type: str, taxonomy_id: str = "tx_1") -> MagicMock:
@@ -157,5 +162,5 @@ def test_list_summarizes_each_row_and_builds_no_envelope() -> None:
     result = reads.list_taxonomy_blocks(session)
 
   assert result == [fake_summary]
-  summarize.assert_called_once_with(session, coa_row, fake_entry.envelope_shape)
+  summarize.assert_called_once_with(session, coa_row, fake_entry.envelope_shape, COUNTS)
   fake_entry.dispatch_build_envelope.assert_not_called()

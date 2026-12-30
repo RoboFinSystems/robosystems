@@ -1553,6 +1553,9 @@ class TestTaxonomyBlocks:
       "sections": frozenset({"elements", "structures", "associations", "rules"}),
       "limit": 1000,
       "offset": 0,
+      "counts": frozenset(
+        {"element_count", "structure_count", "association_count", "rule_count"}
+      ),
     }
 
   def test_a_long_section_comes_a_page_at_a_time(self):
@@ -1585,6 +1588,35 @@ class TestTaxonomyBlocks:
         {"id": "tax_coa", "sections": ["elements"], "limit": 2, "offset": 4}
       )
     assert tool["truncated"] == []
+
+  def test_a_page_that_ends_on_the_last_row_is_not_truncated(self):
+    with (
+      _sessions(),
+      patch(
+        f"{_BLOCK_READS}.get_taxonomy_block", return_value=_block(elements=2, held=4)
+      ),
+    ):
+      tool = GetTaxonomyBlockTool(_client())._execute_sync(
+        {"id": "tax_coa", "sections": ["elements"], "limit": 2, "offset": 2}
+      )
+    assert tool["truncated"] == []
+
+  def test_a_section_longer_than_a_million_rows_is_read_to_its_end(self):
+    """Whatever a count names can be paged to: the offset has no ceiling
+    below the count's own type."""
+    with (
+      _sessions(),
+      patch(
+        f"{_BLOCK_READS}.get_taxonomy_block",
+        return_value=_block(elements=2, held=1_444_852),
+      ) as read,
+    ):
+      tool = GetTaxonomyBlockTool(_client())._execute_sync(
+        {"id": "tax_coa", "sections": ["elements"], "limit": 2, "offset": 1_444_000}
+      )
+    assert "error" not in tool
+    assert read.call_args.kwargs["offset"] == 1_444_000
+    assert tool["truncated"] == ["elements"]
 
   def test_a_container_that_lists_no_rows_has_no_next_page(self):
     container = TaxonomyBlockEnvelope(

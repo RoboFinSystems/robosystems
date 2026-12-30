@@ -1,9 +1,11 @@
 """One reader for every Taxonomy Block envelope.
 
 A block is a header, four counts and four sections (elements, structures,
-associations, rules). The counts are counted and a page is cut in SQL, so
-reading a block costs what the answer holds and not what the block holds. A
-graph's received reports share one block that grows with every report loaded.
+associations, rules). A count is counted and a page is cut in SQL, and
+neither is read unless it is asked for, so a read builds no more rows than it
+returns. A graph's received reports share one block that grows with every
+report loaded: there a count is a scan of that block's index, and a page
+costs its own rows and those before it.
 
 A block type differs from the next only by its :class:`Shape`.
 """
@@ -42,6 +44,7 @@ from robosystems.operations.taxonomy_block.coa_mappings import (
 from robosystems.operations.taxonomy_block.rule_reads import project_rule
 
 SECTIONS = ("elements", "structures", "associations", "rules")
+COUNTS = ("element_count", "structure_count", "association_count", "rule_count")
 
 # The most rows of one section a single read returns.
 PAGE_MAX = 1000
@@ -75,24 +78,32 @@ class Page:
   limit: int = PAGE_MAX
   offset: int = 0
   sections: frozenset[str] = frozenset(SECTIONS)
+  counts: frozenset[str] = frozenset(COUNTS)
+  """The counts to count; one left out comes back 0 and costs nothing."""
 
   def __post_init__(self) -> None:
     if not 1 <= self.limit <= PAGE_MAX:
       raise ValueError(f"limit must be between 1 and {PAGE_MAX}")
     if self.offset < 0:
       raise ValueError("offset must be 0 or greater")
-    unknown = self.sections - set(SECTIONS)
-    if unknown:
+    if self.sections - set(SECTIONS):
       raise ValueError(f"sections must be drawn from {list(SECTIONS)}")
+    if self.counts - set(COUNTS):
+      raise ValueError(f"counts must be drawn from {list(COUNTS)}")
 
 
 def page_of(
-  sections: Collection[str] | None = None, *, limit: int = PAGE_MAX, offset: int = 0
+  sections: Collection[str] | None = None,
+  *,
+  limit: int = PAGE_MAX,
+  offset: int = 0,
+  counts: Collection[str] | None = None,
 ) -> Page:
   return Page(
     limit=limit,
     offset=offset,
     sections=frozenset(SECTIONS if sections is None else sections),
+    counts=frozenset(COUNTS if counts is None else counts),
   )
 
 
@@ -339,30 +350,48 @@ def _header(session: Session, taxonomy: Taxonomy, shape: Shape) -> dict[str, obj
   }
 
 
-def _counts(session: Session, taxonomy_id: str, shape: Shape) -> dict[str, int]:
-  structures = _count(session, Structure, _structures_of(taxonomy_id, shape))
+def _counts(
+  session: Session,
+  taxonomy_id: str,
+  shape: Shape,
+  wanted: Collection[str] = COUNTS,
+) -> dict[str, int]:
+  """Each count in ``wanted``, counted in SQL. A container has only its
+  structure count."""
+  counted: dict[str, int] = {}
+  if "structure_count" in wanted:
+    counted["structure_count"] = _count(
+      session, Structure, _structures_of(taxonomy_id, shape)
+    )
   if not shape.sections:
-    return {"structure_count": structures}
-  return {
-    "element_count": _count(session, Element, Element.taxonomy_id == taxonomy_id),
-    "structure_count": structures,
-    "association_count": _count(
+    return counted
+  if "element_count" in wanted:
+    counted["element_count"] = _count(
+      session, Element, Element.taxonomy_id == taxonomy_id
+    )
+  if "association_count" in wanted:
+    counted["association_count"] = _count(
       session,
       Association,
       Association.structure_id.in_(_structure_ids(taxonomy_id, shape)),
-    ),
-    "rule_count": _count(session, Rule, _rules_of(taxonomy_id, shape)),
-  }
+    )
+  if "rule_count" in wanted:
+    counted["rule_count"] = _count(session, Rule, _rules_of(taxonomy_id, shape))
+  return counted
 
 
 def summarize(
-  session: Session, taxonomy: Taxonomy, shape: Shape
+  session: Session,
+  taxonomy: Taxonomy,
+  shape: Shape,
+  counts: Collection[str] = COUNTS,
 ) -> TaxonomyBlockSummary:
-  """A block's header and its counts, with none of its rows read."""
+  """A block's header and the ``counts`` asked for, with none of its rows
+  read."""
   return TaxonomyBlockSummary.model_validate(
     {
       **_header(session, taxonomy, shape),
-      **_counts(session, str(taxonomy.id), shape),
+      **_counts(session, str(taxonomy.id), shape, counts),
     }
   )
 
@@ -374,16 +403,18 @@ def build(
   another type.
 
   With a ``page``, only the sections it names are read, ``limit`` rows of
-  each from ``offset``, and the counts say how many rows each section holds.
-  Without one every section is read whole: what a write answers with.
+  each from ``offset``, and the counts it names say how many rows each
+  section holds. Without one every section is read whole: what a write
+  answers with.
   """
   taxonomy = session.get(Taxonomy, taxonomy_id)
   if taxonomy is None or taxonomy.taxonomy_type != shape.block_type:
     return None
   header = _header(session, taxonomy, shape)
   if not shape.sections:
+    asked = COUNTS if page is None else page.counts
     return TaxonomyBlockEnvelope.model_validate(
-      {**header, **_counts(session, taxonomy_id, shape)}
+      {**header, **_counts(session, taxonomy_id, shape, asked)}
     )
 
   wanted = frozenset(SECTIONS) if page is None else page.sections
@@ -409,7 +440,7 @@ def build(
       "rule_count": len(rules),
     }
     if page is None
-    else _counts(session, taxonomy_id, shape)
+    else _counts(session, taxonomy_id, shape, page.counts)
   )
   return TaxonomyBlockEnvelope.model_validate(
     {
@@ -424,6 +455,7 @@ def build(
 
 
 __all__ = [
+  "COUNTS",
   "PAGE_MAX",
   "SECTIONS",
   "Page",

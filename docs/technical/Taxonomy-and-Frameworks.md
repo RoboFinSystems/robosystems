@@ -322,7 +322,7 @@ curl -X POST "https://api.robosystems.ai/extensions/$GRAPH_ID/graphql" \
 
 The `origin` field on each element reports `library` for copied-from-public rows and `tenant` for your native additions — a quick way to see the immutability boundary in action.
 
-A block is read a page at a time. `taxonomyBlock` takes `limit` (1 to 1000, the default) and `offset`, and they cut each of `elements`, `structures`, `associations` and `rules` that the query selects; a section it does not select is not read. `elementCount`, `structureCount`, `associationCount` and `ruleCount` are the whole block's, so a section with more rows than came back has another page at `offset` + `limit`. Associations come a structure at a time, in each structure's own order. `taxonomyBlocks` lists every block by its header and the same four counts, with no rows.
+A block is read a page at a time. `taxonomyBlock` takes `limit` (1 to 1000, the default) and `offset`, and they cut each of `elements`, `structures`, `associations` and `rules` that the query selects; a section it does not select is not read. `elementCount`, `structureCount`, `associationCount` and `ruleCount` are the whole block's, so a section with more rows than came back has another page at `offset` + `limit`. A count is counted only when the query selects it, and a page costs its own rows and those before it, so on a very large block select the counts once and not on every page. A schedule container counts the structures it holds and lists none of them. Associations come a structure at a time, in each structure's own order. `taxonomyBlocks` lists every block by its header and the same four counts, with no rows.
 
 ## Reading the Library
 

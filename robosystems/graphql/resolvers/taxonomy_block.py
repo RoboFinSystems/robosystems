@@ -33,6 +33,21 @@ def _asked_sections(info: Info[GraphQLContext, None]) -> frozenset[str]:
   return frozenset(name for name in SECTIONS if selects(info, name))
 
 
+_COUNT_FIELDS = {
+  "elementCount": "element_count",
+  "structureCount": "structure_count",
+  "associationCount": "association_count",
+  "ruleCount": "rule_count",
+}
+
+
+def _asked_counts(info: Info[GraphQLContext, None]) -> frozenset[str]:
+  """The counts the query selects: a count is a read of its own."""
+  return frozenset(
+    count for field, count in _COUNT_FIELDS.items() if selects(info, field)
+  )
+
+
 @strawberry.type
 class TaxonomyBlockQuery:
   """Query root for the Taxonomy Block read surface.
@@ -60,16 +75,24 @@ class TaxonomyBlockQuery:
     read. With no `limit`, each selected section returns its first 1000 rows.
     `elementCount`, `structureCount`, `associationCount` and `ruleCount` are
     the whole block's, so a section with more rows than came back has another
-    page at `offset` + `limit`.
+    page at `offset` + `limit`. Each count is counted only when selected, and
+    a page costs its own rows and those before it: on a very large block,
+    select the counts once and not on every page.
 
     Args:
-      id: The taxonomy block's structure id.
+      id: The taxonomy block's id, which is its taxonomy's id.
     """
     limit, offset = _resolve_pagination(limit, offset, default_limit=PAGE_MAX)
     sections = _asked_sections(info)
+    counts = _asked_counts(info)
     with _open_session(info) as session:
       envelope = get_taxonomy_block(
-        session, str(id), sections=sections, limit=limit, offset=offset
+        session,
+        str(id),
+        sections=sections,
+        limit=limit,
+        offset=offset,
+        counts=counts,
       )
       return TaxonomyBlock.from_pydantic(envelope) if envelope else None
 
@@ -100,6 +123,7 @@ class TaxonomyBlockQuery:
     """
     limit, offset = _resolve_pagination(limit, offset, default_limit=50)
     graph_id = require_graph_id(info)
+    counts = _asked_counts(info)
     with _open_session(info) as session:
       rows = list_taxonomy_blocks(
         session,
@@ -111,6 +135,7 @@ class TaxonomyBlockQuery:
         limit=limit,
         offset=offset,
         library_sentinel=(graph_id == LIBRARY_GRAPH_ID),
+        counts=counts,
       )
       return [TaxonomyBlockSummary.from_pydantic(r) for r in rows]
 
