@@ -98,6 +98,9 @@ def dispatch(
     period_end=metadata.period_end,
     created_by=created_by,
     memo=metadata.memo,
+    # The schedule's own obligation carries the month-end by default, so it
+    # does not move a draft someone dated; an event made by hand does.
+    keep_draft_date=event.obligated_by_event_id is not None,
   )
 
   # The auto-reversal is linked too: write-back publishes an event's linked

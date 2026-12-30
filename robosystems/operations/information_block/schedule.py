@@ -87,14 +87,19 @@ def _load_schedule_mechanics(
   structure: Structure,
   periods_with_entries: int,
   posted_periods: list[str] | None = None,
+  outdated_drafts: list[str] | None = None,
 ) -> ScheduleMechanics:
   """Build the typed Schedule mechanics from ``artifact_mechanics``, falling
   back to the ``metadata_`` shape older rows carry. The definition fields
   read from ``metadata_``, which every write path keeps whole."""
-  from robosystems.operations.roboledger.commands.schedules import edit_warning
+  from robosystems.operations.roboledger.commands.schedules import (
+    draft_warning,
+    edit_warning,
+  )
 
   meta = structure.metadata_ or {}
   posted_periods = posted_periods or []
+  outdated_drafts = outdated_drafts or []
   definition = {
     "period_start": meta.get("period_start"),
     "period_end": meta.get("period_end"),
@@ -102,6 +107,8 @@ def _load_schedule_mechanics(
     "end_date": (meta.get("schedule_metadata") or {}).get("end_date"),
     "posted_periods": posted_periods,
     "edit_warning": edit_warning(posted_periods),
+    "outdated_draft_periods": outdated_drafts,
+    "draft_warning": draft_warning(outdated_drafts),
   }
   mechanics_blob = structure.artifact_mechanics
   if mechanics_blob:
@@ -183,10 +190,16 @@ def build_envelope(
     or 0
   )
 
-  from robosystems.operations.roboledger.commands.schedules import posted_periods
+  from robosystems.operations.roboledger.commands.schedules import (
+    outdated_draft_periods,
+    posted_periods,
+  )
 
   mechanics = _load_schedule_mechanics(
-    structure, periods_with_entries, posted_periods(session, structure_id)
+    structure,
+    periods_with_entries,
+    posted_periods(session, structure_id),
+    outdated_draft_periods(session, structure),
   )
 
   # Only in-scope facts: historical ones are already in opening balances and

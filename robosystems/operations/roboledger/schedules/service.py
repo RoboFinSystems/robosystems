@@ -1283,6 +1283,7 @@ class ScheduleService:
     period_end: date,
     created_by: str,
     memo: str | None = None,
+    keep_draft_date: bool = False,
   ) -> ClosingEntryResult:
     """Idempotently reconcile a schedule's draft closing entry for a period.
 
@@ -1290,8 +1291,8 @@ class ScheduleService:
 
     - **created** — no prior draft, fact exists → new draft created
     - **unchanged** — prior draft matches current schedule fact → no-op
-    - **regenerated** — prior draft is stale (schedule amount or template
-      changed) → old deleted, fresh draft created
+    - **regenerated** — prior draft is stale (lines, memo, entry type, posting
+      date or auto-reversal differ) → old deleted, fresh draft created
     - **removed** — prior draft exists but schedule no longer produces an
       in-scope fact for this period → old deleted, nothing created
     - **skipped** — no prior draft, no in-scope fact → nothing to do
@@ -1300,6 +1301,9 @@ class ScheduleService:
     entry template, or an entry for this period that is already posted (use
     the reopen flow to change a posted entry). Stale or non-existent drafts
     produce structured outcomes, not errors.
+
+    ``keep_draft_date`` leaves a prior draft on the date it has: the caller's
+    ``posting_date`` is a default, not a date someone asked for.
     """
     # Locked so two writers for the same period (the sweep and an operator)
     # cannot both see "no entry" and double-post. The unique index
@@ -1327,11 +1331,13 @@ class ScheduleService:
 
     # Same period fence the journal writers take.
     fence_dates = [posting_date]
+    # An auto-reversal posts on the first day of the next period.
+    reversal_date: date | None = None
     if template.get("auto_reverse", False):
-      if period_end.month == 12:
-        fence_dates.append(date(period_end.year + 1, 1, 1))
-      else:
-        fence_dates.append(date(period_end.year, period_end.month + 1, 1))
+      reversal_date = date(
+        period_end.year + period_end.month // 12, period_end.month % 12 + 1, 1
+      )
+      fence_dates.append(reversal_date)
     entity_id = owner_entity_id(session, structure)
     assert_period_not_closed(session, *fence_dates, entity_id=entity_id)
 
@@ -1341,7 +1347,7 @@ class ScheduleService:
     # deleted. Keyed on the reversal link, not entry_type (caller-authored).
     existing_row = session.execute(
       text(f"""
-        SELECT id, status
+        SELECT id, status, type, posting_date
         FROM entries
         WHERE source_structure_id = :structure_id
           AND {PRIMARY_ENTRY_SQL}
@@ -1367,6 +1373,13 @@ class ScheduleService:
         f"{'shadowed' if existing_row.status == SHADOWED_ENTRY_STATUS else 'posted'} "
         f"(status: {existing_row.status}). Use the reopen flow to modify it."
       )
+
+    # Nor does a date outside the month move the draft: the month would read as
+    # undrafted, and the sweep would book it a second time.
+    if existing_row and (
+      keep_draft_date or not period_start <= posting_date <= period_end
+    ):
+      posting_date = existing_row.posting_date
 
     # By period, not by the template's debit account: the facts keep the
     # account they were built on, and a template edit is prospective.
@@ -1436,11 +1449,23 @@ class ScheduleService:
     # Built before the staleness check, which compares memos too.
     memo_template = template.get("memo_template", "")
     entry_memo = memo or memo_template.replace("{structure_name}", structure.name)
+    entry_type = template.get("entry_type", "closing")
+    reversal_memo = f"Reverse: {entry_memo}"
 
-    if existing_entry_id:
+    if existing_row and existing_entry_id:
       existing_memo, existing_lines = self._draft_lines(session, existing_entry_id)
-      is_stale = existing_lines != sorted(lines) or (existing_memo or "") != (
-        entry_memo or ""
+      is_stale = (
+        existing_lines != sorted(lines)
+        or (existing_memo or "") != (entry_memo or "")
+        or existing_row.type != entry_type
+        or existing_row.posting_date != posting_date
+        or not self._reversal_matches(
+          session,
+          existing_entry_id,
+          reversal_date=reversal_date,
+          memo=reversal_memo,
+          lines=lines,
+        )
       )
 
       if not is_stale:
@@ -1479,7 +1504,7 @@ class ScheduleService:
     # rows. Reads anchor on Entry.
     entry = Entry(
       entity_id=entity_id,
-      type=template.get("entry_type", "closing"),
+      type=entry_type,
       status="draft",
       posting_date=posting_date,
       memo=entry_memo,
@@ -1504,16 +1529,8 @@ class ScheduleService:
     session.flush()
     self._tag_entries(session, [entry.id], template)
 
-    # Auto-reverse on the first day of the next period.
     reversal_result = None
-    if template.get("auto_reverse", False):
-      if period_end.month == 12:
-        reversal_date = date(period_end.year + 1, 1, 1)
-      else:
-        reversal_date = date(period_end.year, period_end.month + 1, 1)
-
-      reversal_memo = f"Reverse: {entry_memo}"
-
+    if reversal_date is not None:
       reversal_entry = Entry(
         entity_id=entity_id,
         type="reversing",
@@ -1565,6 +1582,34 @@ class ScheduleService:
       credit_element_id=credit_element_id,
       amount=amount_dollars,
       reversal=reversal_result,
+    )
+
+  def _reversal_matches(
+    self,
+    session: Session,
+    entry_id: str,
+    *,
+    reversal_date: date | None,
+    memo: str,
+    lines: list[tuple[str, int, int]],
+  ) -> bool:
+    """Whether a draft's auto-reversal is the one the schedule plans, or is
+    absent when it plans none (``reversal_date`` None). A landed reversal is
+    history, not a draft to judge."""
+    reversal = session.execute(
+      select(Entry.id, Entry.status, Entry.posting_date).where(
+        Entry.reversal_of == entry_id
+      )
+    ).one_or_none()
+    if reversal is None:
+      return reversal_date is None
+    if reversal.status != "draft":
+      return True
+    if reversal.posting_date != reversal_date:
+      return False
+    reversal_memo, reversal_lines = self._draft_lines(session, reversal.id)
+    return reversal_memo == memo and reversal_lines == sorted(
+      (element_id, credit, debit) for element_id, debit, credit in lines
     )
 
   @staticmethod

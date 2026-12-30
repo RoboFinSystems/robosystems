@@ -162,7 +162,10 @@ class TestBuildEnvelope:
   def _no_posted_periods(self):
     """The posted-months read has its own real-Postgres test
     (test_schedule_round_trip_db); these script the envelope's other reads."""
-    with patch(f"{COMMANDS}.posted_periods", return_value=[]):
+    with (
+      patch(f"{COMMANDS}.posted_periods", return_value=[]),
+      patch(f"{COMMANDS}.outdated_draft_periods", return_value=[]),
+    ):
       yield
 
   def test_returns_none_when_structure_missing(self) -> None:
