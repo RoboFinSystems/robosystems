@@ -88,6 +88,19 @@ def _all_accounts_mapped(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _settlements_stand(monkeypatch):
+  """The settlement gate reads entries and accounts this stub does not model;
+  it runs against a real database in
+  `tests/operations/event_block/test_settlement_standing_db.py`.
+  """
+  monkeypatch.setattr(
+    "robosystems.operations.roboledger.reads.settlement_standing."
+    "settlements_off_account_for_close",
+    lambda session, entity_id, *, through: [],
+  )
+
+
+@pytest.fixture(autouse=True)
 def _schedules_agree(monkeypatch):
   """And the schedule comparison: it resolves every schedule's balance and
   reads the ledger as the close will leave it. It runs against a real

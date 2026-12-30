@@ -496,6 +496,7 @@ class TestCreateDualityFields:
     body = _make_body(
       apply_handlers=False,
       metadata={},
+      amount=1_000,
       discharges_event_id="evt_invoice_issued",
     )
 

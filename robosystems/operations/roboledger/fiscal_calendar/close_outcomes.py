@@ -156,6 +156,11 @@ def _gate_payload(exc: CloseGateFailed, *, period: str) -> dict[str, Any]:
   if exc.gate.unmapped_account_count:
     payload["unmapped_account_count"] = exc.gate.unmapped_account_count
     payload["unmapped_account_sample"] = list(exc.gate.unmapped_account_sample)
+  if exc.gate.settlement_off_account_count:
+    payload["settlement_off_account_count"] = exc.gate.settlement_off_account_count
+    payload["settlement_off_account_sample"] = list(
+      exc.gate.settlement_off_account_sample
+    )
   for name in GROUP_GATE_FIELDS:
     if getattr(exc.gate, name):
       payload[name] = list(getattr(exc.gate, name))

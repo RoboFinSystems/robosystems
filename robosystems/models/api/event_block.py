@@ -314,7 +314,9 @@ class CreateEventBlockRequest(BaseModel):
     default=None,
     description=(
       "Settlement link: the obligation this event discharges (e.g. "
-      "cash_received pointing at the originating sale_invoiced)."
+      "cash_received pointing at the originating sale_invoiced). Needs an "
+      "`amount`, and the entry must post at least that much to the account "
+      "the invoice or bill stands on."
     ),
   )
   document_id: str | None = Field(
@@ -661,7 +663,8 @@ class UpdateEventBlockRequest(BaseModel):
     description=(
       "Set the settlement link: the one invoice or bill this payment "
       "settles, at its full amount; an empty string clears it. Replaces any "
-      "`discharge_allocations`. Checked as they are."
+      "`discharge_allocations`. Checked as they are, and refused on an "
+      "event with no `amount`."
     ),
   )
   discharge_allocations: list[DischargeAllocation] | None = Field(
@@ -673,8 +676,9 @@ class UpdateEventBlockRequest(BaseModel):
       "an empty list clears them, and the settlement link becomes the first "
       "row's. Each must be an obligation of this event's entity, not voided: "
       "an invoice for money in, a bill for money out; a journal entry, which "
-      "moves no cash, may settle either (bills converted into a note). A "
-      "person chooses them; "
+      "moves no cash, may settle either (bills converted into a note). Once "
+      "posted, the payment must post at least what it settles to the "
+      "accounts those documents stand on. A person chooses them; "
       "the open items a bank line may settle are `list-discharge-candidates` "
       "over MCP and `dischargeCandidates` over GraphQL."
     ),

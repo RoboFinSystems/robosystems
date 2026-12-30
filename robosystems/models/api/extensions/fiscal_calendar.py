@@ -509,7 +509,7 @@ class FiscalCalendarResponse(BaseModel):
       "'pending_obligations', 'stranded_obligations', "
       "'reconciling_items', 'unposted_source_events', "
       "'unreconciled_accounts', 'schedule_mismatches', 'unmapped_accounts', "
-      "'held_bank_lines'; on the "
+      "'held_bank_lines', 'settlements_off_account'; on the "
       "consolidation entity, whose close is "
       "the group's, also 'entity_open', 'adjustments_unposted', "
       "'residual_unexplained', 'consolidated_does_not_foot'"
@@ -670,6 +670,23 @@ class FiscalCalendarResponse(BaseModel):
       "is holding the close."
     ),
   )
+  settlement_off_account_count: int = Field(
+    default=0,
+    description=(
+      "Payments that settle a bill or an invoice without posting to the "
+      "account it stands on, so the document reads as paid while its balance "
+      "stays and the amount is booked twice. Correct the payment's account, or "
+      "clear the settlement with update-event-block (an empty "
+      "discharges_event_id). No override lifts it."
+    ),
+  )
+  settlement_off_account_sample: list[str] = Field(
+    default_factory=list,
+    description=(
+      "Up to 5 of those payments, oldest first: the date, event id, what it "
+      "settles and what it posts to the document's accounts."
+    ),
+  )
   group_open_entities: list[str] = Field(
     default_factory=list,
     description=(
@@ -811,8 +828,8 @@ class ClosePeriodResponse(BaseModel):
       "Blocker codes a shadow close recorded instead of enforcing: "
       "sync_stale, pending_obligations, stranded_obligations, "
       "reconciling_items, unposted_source_events, unreconciled_accounts, "
-      "schedule_mismatches, unmapped_accounts, held_bank_lines. Empty "
-      "outside shadow."
+      "schedule_mismatches, unmapped_accounts, held_bank_lines, "
+      "settlements_off_account. Empty outside shadow."
     ),
   )
   gate_finding_counts: dict[str, int] = Field(

@@ -69,6 +69,14 @@ class OpenBalanceByAgent(BaseModel):
   currency: str = Field(default="USD")
 
 
+class ControlAccount(BaseModel):
+  """An account the open items are tied out against."""
+
+  element_id: str = Field(..., description="The account's element id.")
+  code: str | None = Field(default=None, description="The account code.")
+  name: str = Field(..., description="The account name.")
+
+
 class OpenItem(BaseModel):
   """One open invoice or bill as of a date: what it was for, what has been
   settled against it by then, and what is left."""
@@ -113,6 +121,13 @@ class OpenItem(BaseModel):
     ...,
     description=(
       "Days from the due date to the as-of date; zero or negative when not yet due."
+    ),
+  )
+  accounts: list[ControlAccount] = Field(
+    default_factory=list,
+    description=(
+      "On a settlement candidate, the accounts the document stands on: a "
+      "payment settles it by posting there. Empty elsewhere."
     ),
   )
   bucket: str = Field(
@@ -196,14 +211,6 @@ class AgedAgentRow(BaseModel):
   oldest_due_date: date | None = Field(
     default=None, description="The earliest due date among its open items."
   )
-
-
-class ControlAccount(BaseModel):
-  """An account the open items are tied out against."""
-
-  element_id: str = Field(..., description="The account's element id.")
-  code: str | None = Field(default=None, description="The account code.")
-  name: str = Field(..., description="The account name.")
 
 
 class ControlTieOut(BaseModel):
@@ -301,7 +308,7 @@ class DischargeCandidates(BaseModel):
     ...,
     description=(
       "Whether the line is classified to a receivables or payables control "
-      "account, where a settlement is expected."
+      "account, or to one a candidate stands on, where a settlement is expected."
     ),
   )
   candidates: list[OpenItem] = Field(

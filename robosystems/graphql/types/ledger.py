@@ -453,6 +453,11 @@ class OpenBalanceByAgent:
   """Per-counterparty open balance row."""
 
 
+@pydantic_type(model=PydanticControlAccount, all_fields=True)
+class ControlAccount:
+  """An account open items are tied out against."""
+
+
 @pydantic_type(model=PydanticOpenItem, all_fields=True)
 class OpenItem:
   """One open invoice or bill as of a date."""
@@ -471,11 +476,6 @@ class AgingBuckets:
 @pydantic_type(model=PydanticAgedAgentRow, all_fields=True)
 class AgedAgentRow:
   """One counterparty's open items, bucketed."""
-
-
-@pydantic_type(model=PydanticControlAccount, all_fields=True)
-class ControlAccount:
-  """An account open items are tied out against."""
 
 
 @pydantic_type(model=PydanticControlTieOut, all_fields=True)

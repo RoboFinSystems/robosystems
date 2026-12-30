@@ -159,6 +159,11 @@ class GetFiscalCalendarTool:
     month (dated there, arriving after it closed) that no close has decided
     on — reopen that month, which gives them back to post, or close over
     them with allow_held_bank_lines (count + sample ride on the response)
+  - `settlements_off_account`: a payment settles a bill or an invoice but
+    does not post to the account it stands on, so the amount is booked
+    twice; nothing lifts this one (count + sample ride on the response)
+    - correct the payment's account, or clear its settlement with
+      update-event-block and an empty discharges_event_id
   - On the consolidation entity, whose close is the group's (each names
     its items in the matching `group_*` list):
     - `entity_open`: an entity the month consolidates has not closed it
@@ -665,6 +670,7 @@ The receipt:
   or by allow_unreconciled_accounts with the reconciliation gates)
 - bank lines a sync held out of an earlier closed month, undecided (lifted
   by allow_held_bank_lines)
+- a payment settles a bill or an invoice without posting to its account
 - on the consolidation entity, the group close: every entity the month
   consolidates closed it; its consolidating entries posted or drafted; no
   residual or intercompany disagreement left (lifted by
