@@ -10,6 +10,7 @@ from typing import Any
 from fastapi.responses import StreamingResponse
 from sse_starlette.sse import EventSourceResponse
 
+from robosystems.config.constants import MAX_ROWS_PER_QUERY
 from robosystems.graph_api.client.exceptions import (
   CALLER_STREAM_ERROR_TYPES,
   GraphAPIError,
@@ -85,6 +86,14 @@ async def execute_query_with_timeout(
     raise TimeoutError(f"Query exceeded timeout of {timeout} seconds")
 
 
+def _chunk_rows(chunk: Any) -> list[Any]:
+  """The rows of a streamed chunk: a bare list, or a dict holding them under
+  ``rows`` or, as the engine sends them, ``data``."""
+  if isinstance(chunk, dict):
+    return chunk.get("rows", chunk.get("data", []))
+  return chunk
+
+
 async def stream_ndjson_response(
   repository: Any,
   request: CypherStatementRequest,
@@ -104,6 +113,7 @@ async def stream_ndjson_response(
       total_rows = 0
       chunk_index = 0
       columns = None
+      truncated = False
 
       if hasattr(repository, "execute_query_streaming"):
         async for chunk in repository.execute_query_streaming(
@@ -117,11 +127,11 @@ async def stream_ndjson_response(
           if isinstance(chunk, dict) and chunk.get("error"):
             raise stream_error(chunk)
 
+          rows = _chunk_rows(chunk)
           if isinstance(chunk, dict):
-            rows = chunk.get("rows", chunk.get("data", []))
             chunk_columns = chunk.get("columns")
+            truncated = truncated or bool(chunk.get("truncated"))
           else:
-            rows = chunk
             chunk_columns = None
 
           total_rows += len(rows)
@@ -153,6 +163,7 @@ async def stream_ndjson_response(
 
         columns = list(result[0].keys()) if result else []
         total_rows = len(result)
+        truncated = total_rows >= MAX_ROWS_PER_QUERY
 
         for i in range(0, total_rows, chunk_size):
           chunk = result[i : i + chunk_size]
@@ -174,6 +185,7 @@ async def stream_ndjson_response(
       final_chunk = {
         "complete": True,
         "total_rows": total_rows,
+        "truncated": truncated,
         "execution_time_ms": execution_time,
         "graph_id": graph_id,
         "timestamp": datetime.now(UTC).isoformat(),
@@ -241,6 +253,7 @@ async def stream_sse_response(
       total_rows = 0
       chunk_count = 0
       columns = None
+      truncated = False
 
       yield {
         "event": "started",
@@ -261,18 +274,17 @@ async def stream_sse_response(
           if isinstance(chunk, dict) and chunk.get("error"):
             raise stream_error(chunk)
 
-          if columns is None and chunk:
-            if isinstance(chunk, dict):
-              columns = chunk.get("columns")
-              rows = chunk.get("rows", chunk.get("data", []))
-            else:
-              columns = list(chunk[0].keys()) if chunk else []
-              rows = chunk
+          if isinstance(chunk, dict) and chunk.get("truncated"):
+            truncated = True
 
+          rows = _chunk_rows(chunk)
+
+          if columns is None and chunk:
+            columns = (
+              chunk.get("columns") if isinstance(chunk, dict) else list(chunk[0].keys())
+            )
             if columns:
               yield {"event": "schema", "data": json.dumps({"columns": columns})}
-          else:
-            rows = chunk.get("rows", chunk) if isinstance(chunk, dict) else chunk
 
           chunk_count += 1
           total_rows += len(rows)
@@ -316,6 +328,7 @@ async def stream_sse_response(
 
         columns = list(result[0].keys()) if result else []
         total_rows = len(result)
+        truncated = total_rows >= MAX_ROWS_PER_QUERY
 
         yield {"event": "schema", "data": json.dumps({"columns": columns})}
 
@@ -355,6 +368,7 @@ async def stream_sse_response(
         "data": json.dumps(
           {
             "total_rows": total_rows,
+            "truncated": truncated,
             "total_chunks": chunk_count,
             "execution_time_seconds": execution_time,
             "graph_id": graph_id,
@@ -528,6 +542,7 @@ async def stream_sse_with_queue(
           complete_event_data = {
             "query_id": query_id,
             "total_rows": total_rows,
+            "truncated": bool(isinstance(payload, dict) and payload.get("truncated")),
             "message": "Query completed successfully",
           }
           if operation_id:

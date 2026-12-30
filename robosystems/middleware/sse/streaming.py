@@ -21,7 +21,20 @@ from robosystems.middleware.sse.event_storage import (
   EventType,
   OperationStatus,
   SSEEvent,
+  _next_status,
+  _transition_allowed,
   get_event_storage,
+)
+
+# Statuses after which nothing more arrives: the terminal ones, and a pause,
+# since the client reconnects once the operation is resumed.
+_SETTLED_STATUSES = frozenset(
+  {
+    OperationStatus.COMPLETED,
+    OperationStatus.FAILED,
+    OperationStatus.CANCELLED,
+    OperationStatus.AWAITING_INPUT,
+  }
 )
 
 
@@ -222,6 +235,46 @@ def get_connection_manager() -> SSEConnectionManager:
   return _connection_manager
 
 
+def _status_after(status: OperationStatus, events: list[SSEEvent]) -> OperationStatus:
+  """The status `events` leave an operation in. An event is stored before the
+  status it sets, so the events can be ahead of the stored status."""
+  for event in events:
+    # A dropped connection's notice is about the stream, not the operation.
+    if event.data.get("connection_closed"):
+      continue
+    new_status = _next_status(EventType(event.event_type))
+    if new_status and _transition_allowed(status, new_status):
+      status = new_status
+  return status
+
+
+def _event_frame(event: SSEEvent) -> dict[str, Any]:
+  return {
+    "event": str(event.event_type),
+    "data": json.dumps(
+      {
+        "operation_id": event.operation_id,
+        "timestamp": event.timestamp,
+        "sequence_number": event.sequence_number,
+        **event.data,
+      }
+    ),
+  }
+
+
+def _stream_end_frame(operation_id: str, status: OperationStatus) -> dict[str, Any]:
+  return {
+    "event": "stream_end",
+    "data": json.dumps(
+      {
+        "status": status,
+        "operation_id": operation_id,
+        "message": "Stream ended normally",
+      }
+    ),
+  }
+
+
 async def create_sse_stream_starlette(
   operation_id: str,
   user_id: str,
@@ -233,6 +286,11 @@ async def create_sse_stream_starlette(
   Emits `connected`, replays stored events from `from_sequence`, then
   streams live events until a terminal event or client disconnect, at
   which point it emits `stream_end`. Idle periods emit `keepalive`.
+  At `from_sequence` 0 a running operation replays nothing.
+
+  Live events reach only a connection that is already listening, so storage
+  is read again once it is, and whenever the stream goes idle: an operation
+  that settled unheard still ends its stream. Each stored event is sent once.
 
   Streams are owner-only: another user's operation yields an `error` event.
   """
@@ -241,6 +299,21 @@ async def create_sse_stream_starlette(
   connection_id = str(uuid.uuid4())
   event_storage = get_event_storage()
   connection_manager = get_connection_manager()
+  # Events sent, or passed over by a live-only stream. A set, not a high-water
+  # mark: concurrent writers can store their events out of order. Keyed with the
+  # timestamp: once an operation's keys expire its numbers start again.
+  accounted: set[tuple[int, str]] = set()
+
+  def key(event: SSEEvent) -> tuple[int, str]:
+    return event.sequence_number, event.timestamp
+
+  async def stored_status(known: OperationStatus) -> OperationStatus:
+    current = await event_storage.get_operation_metadata(operation_id)
+    return OperationStatus(current.status) if current else known
+
+  async def unsent_events() -> list[SSEEvent]:
+    events = await event_storage.get_events(operation_id, from_sequence=from_sequence)
+    return [event for event in events if key(event) not in accounted]
 
   try:
     metadata = await event_storage.get_operation_metadata(operation_id)
@@ -263,31 +336,11 @@ async def create_sse_stream_starlette(
       ),
     }
 
-    settled = metadata.status in [
-      OperationStatus.COMPLETED,
-      OperationStatus.FAILED,
-      OperationStatus.CANCELLED,
-      # Nothing more arrives until a resume; the client reconnects then.
-      OperationStatus.AWAITING_INPUT,
-    ]
-
-    # A settled operation replays once, below, after the connection is taken.
-    if from_sequence > 0 and not settled:
-      historical_events = await event_storage.get_events(operation_id, from_sequence)
-      for event in historical_events:
-        if request and await request.is_disconnected():
-          return
-        yield {
-          "event": str(event.event_type),
-          "data": json.dumps(
-            {
-              "operation_id": event.operation_id,
-              "timestamp": event.timestamp,
-              "sequence_number": event.sequence_number,
-              **event.data,
-            }
-          ),
-        }
+    status = OperationStatus(metadata.status)
+    if from_sequence == 0 and status not in _SETTLED_STATUSES:
+      past = await unsent_events()
+      if _status_after(status, past) not in _SETTLED_STATUSES:
+        accounted.update(key(event) for event in past)
 
     try:
       event_queue = await connection_manager.add_connection(
@@ -308,40 +361,21 @@ async def create_sse_stream_starlette(
         f"Failed to subscribe to Redis channel for operation {operation_id}: {e}"
       )
 
-    if settled:
-      # Nothing live will arrive: replay the history and close.
-      all_events = await event_storage.get_events(
-        operation_id, from_sequence=from_sequence
-      )
-      for event in all_events:
-        if request and await request.is_disconnected():
-          return
-        yield {
-          "event": str(event.event_type),
-          "data": json.dumps(
-            {
-              "operation_id": event.operation_id,
-              "timestamp": event.timestamp,
-              "sequence_number": event.sequence_number,
-              **event.data,
-            }
-          ),
-        }
-        await asyncio.sleep(0.01)
+    # Status before events: a settled status then has its event in the read.
+    status = await stored_status(status)
+    events = await unsent_events()
+    status = _status_after(status, events)
+    for event in events:
+      if request and await request.is_disconnected():
+        return
+      accounted.add(key(event))
+      yield _event_frame(event)
+      await asyncio.sleep(0.01)
 
+    if status in _SETTLED_STATUSES:
       # Hold the connection open briefly so the client drains the replay.
       await asyncio.sleep(1.0)
-
-      yield {
-        "event": "stream_end",
-        "data": json.dumps(
-          {
-            "status": metadata.status,
-            "operation_id": operation_id,
-            "message": "Stream ended normally",
-          }
-        ),
-      }
+      yield _stream_end_frame(operation_id, status)
       return
 
     while True:
@@ -352,42 +386,46 @@ async def create_sse_stream_starlette(
         event = await asyncio.wait_for(
           event_queue.get(), timeout=SSEDefaults.KEEPALIVE_INTERVAL
         )
+      except TimeoutError:
+        events = []
+        try:
+          current = await stored_status(status)
+          if current in _SETTLED_STATUSES:
+            events = await unsent_events()
+          status = _status_after(current, events)
+        except Exception as e:
+          # The stream is still good for live events; look again next time.
+          logger.warning(f"Could not re-read operation {operation_id}: {e}")
 
-        yield {
-          "event": str(event.event_type),
-          "data": json.dumps(
-            {
-              "operation_id": event.operation_id,
-              "timestamp": event.timestamp,
-              "sequence_number": event.sequence_number,
-              **event.data,
-            }
-          ),
-        }
-
-        if event.event_type in [
-          EventType.OPERATION_COMPLETED,
-          EventType.OPERATION_ERROR,
-          EventType.OPERATION_CANCELLED,
-          EventType.OPERATION_AWAITING_INPUT,
-        ]:
-          yield {
-            "event": "stream_end",
-            "data": json.dumps(
-              {
-                "status": metadata.status,
-                "operation_id": operation_id,
-                "message": "Stream ended normally",
-              }
-            ),
-          }
+        for event in events:
+          accounted.add(key(event))
+          yield _event_frame(event)
+        if status in _SETTLED_STATUSES:
+          yield _stream_end_frame(operation_id, status)
           break
 
-      except TimeoutError:
         yield {
           "event": "keepalive",
           "data": json.dumps({"timestamp": str(asyncio.get_event_loop().time())}),
         }
+        continue
+
+      # An event that was never stored carries sequence number 0.
+      if event.sequence_number:
+        if key(event) in accounted:
+          continue
+        accounted.add(key(event))
+      status = _status_after(status, [event])
+      yield _event_frame(event)
+
+      if event.event_type in [
+        EventType.OPERATION_COMPLETED,
+        EventType.OPERATION_ERROR,
+        EventType.OPERATION_CANCELLED,
+        EventType.OPERATION_AWAITING_INPUT,
+      ]:
+        yield _stream_end_frame(operation_id, status)
+        break
 
   except Exception as e:
     logger.error(f"Error in SSE stream for operation {operation_id}: {e}")

@@ -8,6 +8,7 @@ import time
 from collections.abc import AsyncIterator
 from typing import Any
 
+from robosystems.config.constants import MAX_ROWS_PER_QUERY
 from robosystems.logger import logger
 
 
@@ -122,6 +123,7 @@ class StreamingRepositoryWrapper:
 
       if is_last:
         chunk["execution_time_ms"] = (time.time() - start_time) * 1000
+        chunk["truncated"] = total_rows >= MAX_ROWS_PER_QUERY
 
       yield chunk
 

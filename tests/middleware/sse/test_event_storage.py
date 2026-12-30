@@ -475,7 +475,7 @@ class TestSSEEventStorage:
 
       mock_redis.incr.assert_called_with("sse:operation:seq:op456")
       mock_redis.zadd.assert_called_once()
-      mock_redis.expire.assert_called_once()
+      mock_redis.expire.assert_called_with("sse:operation:events:op456", 3600)
       mock_redis.publish.assert_called_once()
 
   def test_store_event_sync_operation_not_found(self):

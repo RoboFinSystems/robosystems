@@ -318,7 +318,15 @@ class SSEEventStorage:
     if not await redis.exists(metadata_key):
       raise ValueError(f"Operation {operation_id} not found")
 
+    # The counter lives at least as long as the metadata, and one that did
+    # expire carries on after the last stored event: a number is not reused
+    # while a client can still reconnect with it.
+    events_key = f"{self.event_prefix}{operation_id}"
     seq_key = f"{self.sequence_prefix}{operation_id}"
+    if not await redis.expire(seq_key, ttl, gt=True):
+      # Missing, or already set to live longer; NX leaves the second case alone.
+      last = await redis.zrevrange(events_key, 0, 0, withscores=True)
+      await redis.set(seq_key, int(last[0][1]) if last else 0, ex=ttl, nx=True)
     sequence_number = await redis.incr(seq_key)
 
     event = SSEEvent(
@@ -329,7 +337,6 @@ class SSEEventStorage:
       sequence_number=sequence_number,
     )
 
-    events_key = f"{self.event_prefix}{operation_id}"
     await redis.zadd(events_key, {json.dumps(event.to_dict()): sequence_number})
 
     await redis.expire(events_key, ttl)
@@ -367,7 +374,13 @@ class SSEEventStorage:
         f"Operation {operation_id} not found in metadata, continuing anyway"
       )
 
+    events_key = f"{self.event_prefix}{operation_id}"
     seq_key = f"{self.sequence_prefix}{operation_id}"
+    if not redis.expire(seq_key, ttl, gt=True):
+      last = cast(
+        "list[tuple[str, float]]", redis.zrevrange(events_key, 0, 0, withscores=True)
+      )
+      redis.set(seq_key, int(last[0][1]) if last else 0, ex=ttl, nx=True)
     sequence_number = cast(int, redis.incr(seq_key))
 
     event = SSEEvent(
@@ -378,7 +391,6 @@ class SSEEventStorage:
       sequence_number=sequence_number,
     )
 
-    events_key = f"{self.event_prefix}{operation_id}"
     redis.zadd(events_key, {json.dumps(event.to_dict()): sequence_number})
 
     redis.expire(events_key, ttl)
@@ -502,6 +514,7 @@ class SSEEventStorage:
       self.default_ttl,
       json.dumps(metadata.to_dict()),
     )
+    redis.expire(f"{self.sequence_prefix}{operation_id}", self.default_ttl, gt=True)
 
     logger.debug(
       f"Updated operation {operation_id} result data with keys: {list(result.keys())}"
