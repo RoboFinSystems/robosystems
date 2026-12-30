@@ -8,6 +8,7 @@ vocabulary is actually spoken:
 - the platform's JSON-LD context and xbrlkit's (the holon's)
 - the lineage context the platform splices into a holon
 - xbrlkit's holon shapes, and the platform's own ``shapes.ttl``
+- the properties xbrlkit writes on a Tavi document
 - the framework packages and chart templates themselves
 - the committed sample holons, and the class names in the writers' source
 
@@ -31,6 +32,11 @@ from pyshacl import validate
 from rdflib import RDF, RDFS, Dataset, Graph, Namespace, URIRef
 from xbrlkit.serialize._kernel.context import CANONICAL_CONTEXT as XBRLKIT_CONTEXT
 from xbrlkit.serialize.graph import LABEL_ROLE_TERMS
+from xbrlkit.serialize.tavi import (
+  PROVENANCE_PROPERTIES,
+  REPORT_PROPERTIES,
+  SECTIONS_PROPERTY,
+)
 
 from robosystems.arelle.context import CANONICAL_CONTEXT as PLATFORM_CONTEXT
 from robosystems.arelle.context import RS_VOCAB, context_document
@@ -122,6 +128,13 @@ def _source_classes() -> set[str]:
   return names
 
 
+def _tavi_terms() -> set[str]:
+  names = [qname for qname, *_ in REPORT_PROPERTIES]
+  names += [qname for _, qname, _ in PROVENANCE_PROPERTIES]
+  names.append(SECTIONS_PROPERTY)
+  return {n.removeprefix("rs:") for n in names if n.startswith("rs:")}
+
+
 @cache
 def _in_use() -> dict[str, set[str]]:
   sources: dict[str, set[str]] = {
@@ -129,6 +142,7 @@ def _in_use() -> dict[str, set[str]]:
     "xbrlkit's holon context": _context_terms(XBRLKIT_CONTEXT),
     "the lineage context": _context_terms(LINEAGE_CONTEXT),
     "the writers' source": _source_classes(),
+    "xbrlkit's Tavi properties": _tavi_terms(),
     "shapes.ttl": _shape_terms(ONTOLOGY_DIR / "shapes.ttl"),
   }
   for path in HOLON_SHAPES:

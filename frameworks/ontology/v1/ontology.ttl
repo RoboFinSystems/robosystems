@@ -15,8 +15,8 @@
 
 #################################################################
 # The RoboSystems vocabulary: every class and property under
-# https://robosystems.ai/vocab/ that a framework package or a holon
-# uses.
+# https://robosystems.ai/vocab/ that a framework package, a holon or
+# a Tavi document written by xbrlkit uses.
 #
 # This file declares the terms and says what each means. It does not
 # say what a valid document looks like: that is SHACL, and it lives
@@ -854,6 +854,29 @@ rs:structure a rdf:Property ;
   rdfs:comment "The structure a fact is pinned to, or the structure an information block fills." ;
   schema:domainIncludes rs:Fact , rs:InformationBlock ;
   rdfs:range rs:Structure .
+
+# A Tavi property holds a value and not a node, so a Tavi document gives
+# these as an id or a name where a holon links the node.
+rs:structureId a rdf:Property ;
+  rdfs:label "structure id" ;
+  rdfs:comment "The identifier of a structure in the system that produced the report, as a Tavi document carries it: on a network, its own; on a fact, that of the structure the fact is pinned to. A holon gives a structure's identifier as rs:internalId and links a fact to its structure with rs:structure." ;
+  schema:domainIncludes rs:Structure , rs:Fact ;
+  rdfs:range xsd:string .
+
+rs:factSetId a rdf:Property ;
+  rdfs:label "fact set id" ;
+  rdfs:comment "The identifier of the fact set that fills a structure, in the system that produced the report, as a Tavi document carries it on a network. A holon links the fact set itself with rs:factSet." ;
+  rdfs:domain rs:Structure ; rdfs:range xsd:string .
+
+rs:groups a rdf:Property ;
+  rdfs:label "groups" ;
+  rdfs:comment "The report sections a fact belongs to, as a Tavi document names them: a set of group names, written only on a fact that is in more than one. A fact in exactly one section carries Tavi's own xbrl:factLocation." ;
+  rdfs:domain rs:Fact .
+
+rs:domainElement a rdf:Property ;
+  rdfs:label "domain element" ;
+  rdfs:comment "The element that a domain class in a Tavi document stands in for. Tavi does not let one object be both a domain class and a member, so an element that is the domain of one axis and a member of another is written as the member, and the axis gets a class that names the element here. A holon needs no such class: it keeps the taxonomy's own arcs." ;
+  rdfs:range rs:Element .
 
 rs:factType a rdf:Property ;
   rdfs:label "fact type" ;
