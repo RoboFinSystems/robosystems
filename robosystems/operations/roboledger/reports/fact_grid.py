@@ -642,6 +642,8 @@ def _compute_prior_period(
   FactSets); a span longer than a year -> the span before it, so the two
   never overlap. Any other run of whole months, a year to date or three
   months that are not a fiscal quarter -> the same months a year earlier.
+  A run from the first of a month to part way through a later one, a year to
+  date, -> the same dates a year earlier, unless it is longer than a year.
   Otherwise the equal-length window ending the day before period_start.
   ``fiscal_year_start_month`` places the quarters; 1 is the calendar's.
   """
@@ -669,6 +671,16 @@ def _compute_prior_period(
     return (
       date(start_year, start_month, 1),
       date(end_year, end_month, last_day_of_month(end_year, end_month)),
+    )
+
+  spanned = (period_end.year - period_start.year) * 12 + (
+    period_end.month - period_start.month
+  )
+  if period_start.day == 1 and 1 <= spanned <= 11:
+    # Part way through its month, so never 29 February.
+    return (
+      period_start.replace(year=period_start.year - 1),
+      period_end.replace(year=period_end.year - 1),
     )
 
   duration = (period_end - period_start).days + 1

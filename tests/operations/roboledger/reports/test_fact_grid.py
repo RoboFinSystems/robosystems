@@ -232,6 +232,27 @@ class TestComputePriorPeriod:
     assert prior == (want_start, want_end)
     assert prior[1] < start
 
+  @pytest.mark.parametrize(
+    ("start", "end", "want_start", "want_end"),
+    [
+      (date(2026, 1, 1), date(2026, 11, 15), date(2025, 1, 1), date(2025, 11, 15)),
+      (date(2026, 1, 1), date(2026, 12, 30), date(2025, 1, 1), date(2025, 12, 30)),
+      (date(2026, 10, 1), date(2026, 11, 15), date(2025, 10, 1), date(2025, 11, 15)),
+      (date(2025, 7, 1), date(2026, 2, 10), date(2024, 7, 1), date(2025, 2, 10)),
+      (date(2024, 1, 1), date(2024, 2, 28), date(2023, 1, 1), date(2023, 2, 28)),
+    ],
+  )
+  def test_a_year_to_date_ending_mid_month_compares_the_same_dates(
+    self, start, end, want_start, want_end
+  ):
+    assert _compute_prior_period(start, end) == (want_start, want_end)
+
+  def test_a_mid_month_span_over_a_year_never_overlaps(self):
+    start, end = date(2025, 1, 1), date(2026, 1, 15)
+    prior = _compute_prior_period(start, end)
+    assert prior[1] == date(2024, 12, 31)
+    assert (prior[1] - prior[0]) == (end - start)
+
   def test_arbitrary_range_falls_back_to_equal_length(self):
     """Only whole-month ranges get calendar treatment.
 
