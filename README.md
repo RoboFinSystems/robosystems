@@ -62,7 +62,7 @@ App: [`roboledger-app`](https://github.com/RoboFinSystems/roboledger-app). Opera
 
 ### [RoboInvestor](https://roboinvestor.ai)
 
-A fund's positions with their terms, linked to the businesses that issued them, and those businesses' reports in the fund's own terms.
+What a fund holds, linked to the companies that issued it, with those companies' reports laid out in the fund's own framework.
 
 - **Portfolios, positions and securities**, with instrument terms (strike price, liquidation preference, vesting)
 - **Cross-graph research**: when a portfolio company on the platform shares a published report, the holding links through to that company's own reported facts
