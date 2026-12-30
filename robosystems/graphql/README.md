@@ -113,7 +113,7 @@ The schema carries five limiters, four of them its own (`graphql/limits.py`), si
 | `AliasLimiter` | `EXTENSIONS_GRAPHQL_MAX_ALIASES` (`graphql/MAX_ALIASES`) | 30 |
 | `MaxTokensLimiter` | `EXTENSIONS_GRAPHQL_MAX_TOKENS` (`graphql/MAX_TOKENS`) | 2000 |
 
-`SourceLimiter` refuses a document over 50,000 characters or 5,000 lines before it is parsed.
+`SourceLimiter` refuses a document over 50,000 characters or 1,000 lines before it is parsed. A request logs at most 20 errors, each as its message and path.
 
 `SingleIntrospection` takes no setting: it refuses an alias on or within `__schema` and `__type`, so a document reads the schema once.
 

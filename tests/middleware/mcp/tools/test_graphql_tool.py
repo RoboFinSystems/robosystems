@@ -437,7 +437,7 @@ class TestGraphqlQueryTool:
   @pytest.mark.asyncio
   async def test_a_query_past_the_size_limit_is_not_parsed(self, mock_client):
     result = await gt.GraphqlQueryTool(mock_client).execute(
-      {"query": "{" + "\n" * 5_001 + "hello }"}
+      {"query": "{" + "\n" * 1_001 + "hello }"}
     )
     assert result["error"] == "query_too_complex"
 

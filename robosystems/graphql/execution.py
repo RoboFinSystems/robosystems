@@ -12,7 +12,9 @@ message; a statement timeout gets its own code so a client can retry.
 
 `ExtensionsSchema`: Strawberry logs every error at ERROR. A caller's mistake
 (parse, validation, a deliberate refusal) is logged at WARNING instead, so
-ERROR stays the server's faults. `log_masked_fault` keeps a fault behind a
+ERROR stays the server's faults. A line is the message and the path, without
+the excerpt of the document ``str(error)`` adds, and a request logs a bounded
+number of them. `log_masked_fault` keeps a fault behind a
 deliberate "not initialized" refusal at ERROR too.
 """
 
@@ -27,7 +29,11 @@ from typing import Any
 
 import pydantic
 import strawberry
-from graphql import GraphQLError, GraphQLResolveInfo
+from graphql import (
+  GraphQLError,
+  GraphQLResolveInfo,
+  is_input_object_type,
+)
 from sqlalchemy.exc import ProgrammingError
 from strawberry.extensions import SchemaExtension
 from strawberry.extensions.utils import is_introspection_field
@@ -79,6 +85,13 @@ class OffloadSyncResolvers(SchemaExtension):
     *args: Any,
     **kwargs: Any,
   ) -> Any:
+    if (
+      info.field_name == "isOneOf"
+      and info.parent_type.name == "__Type"
+      and not is_input_object_type(root)
+    ):
+      # Strawberry's own resolver fails on a list or a non-null type.
+      return False
     if (
       not _on_event_loop()
       or is_introspection_field(info)
@@ -181,6 +194,16 @@ class MaskUnexpectedErrors(SchemaExtension):
       self._process_result(getattr(result, "initial_result", None))
 
 
+_LOGGED_ERRORS = 20
+_LOGGED_CHARACTERS = 500
+
+
+def _log_line(error: GraphQLError) -> str:
+  path = ".".join(str(key) for key in error.path or ())
+  line = f"{error.message} (at {path})" if path else error.message
+  return line[:_LOGGED_CHARACTERS]
+
+
 class ExtensionsSchema(strawberry.Schema):
   """Logs a caller's mistakes at WARNING, the server's faults at ERROR."""
 
@@ -189,11 +212,19 @@ class ExtensionsSchema(strawberry.Schema):
     errors: list[GraphQLError],
     execution_context: ExecutionContext | None = None,
   ) -> None:
-    for error in errors:
+    # Faults first, so a caller's mistakes cannot crowd one out.
+    ordered = sorted(errors, key=_is_deliberate)
+    for error in ordered[:_LOGGED_ERRORS]:
       if _is_deliberate(error):
-        StrawberryLogger.logger.warning(error)
+        StrawberryLogger.logger.warning("%s", _log_line(error))
       else:
-        StrawberryLogger.error(error, execution_context)
+        StrawberryLogger.logger.error(
+          "%s", _log_line(error), exc_info=error.original_error
+        )
+    if len(ordered) > _LOGGED_ERRORS:
+      StrawberryLogger.logger.warning(
+        "%d more errors in the same request", len(ordered) - _LOGGED_ERRORS
+      )
 
 
 __all__ = [

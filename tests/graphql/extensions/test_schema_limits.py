@@ -229,3 +229,12 @@ def test_the_largest_document_taken_is_answered() -> None:
   query = "\n" * MAX_LINES + "{ __typename }"
   result = real_schema.execute_sync(query, context_value=_ANONYMOUS)
   assert result.errors is None
+
+
+def test_is_one_of_is_answered_on_every_type() -> None:
+  query = "{ __schema { types { isOneOf fields { type { kind isOneOf } } } } }"
+  result = real_schema.execute_sync(query, context_value=_ANONYMOUS)
+  assert result.errors is None and result.data
+  fields = [f for t in result.data["__schema"]["types"] for f in t["fields"] or []]
+  assert {"NON_NULL", "LIST"} <= {f["type"]["kind"] for f in fields}
+  assert not any(f["type"]["isOneOf"] for f in fields)

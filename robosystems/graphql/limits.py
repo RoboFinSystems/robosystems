@@ -24,7 +24,7 @@ from strawberry.extensions.utils import is_introspection_key
 
 # A document's own text: blank space is no token, and an error reads the lines.
 MAX_CHARACTERS = 50_000
-MAX_LINES = 5_000
+MAX_LINES = 1_000
 
 _Walk = Callable[[SelectionSetNode | None], int]
 
