@@ -36,7 +36,7 @@ Open a report in **Reports → View Reports** and choose a format from its menu 
 
 - **Holon (JSON-LD)**, the complete report. It opens in the free viewer at [xbrlkit.com](https://xbrlkit.com).
 - **Holon with lineage (JSON-LD)**, the same holon with the ledger lines, entries and events behind each closed figure. It holds your books, not just the statements, so it's offered only on your own reports and never travels with a share. Send it only to someone who should see the ledger.
-- **DataBook (Markdown)**, the report as a document to read: each statement and note as a table, with every figure linked to its fact in the holon. It opens in any Markdown viewer or text editor. It leaves the detail behind the figures to the holon, which it names.
+- **DataBook (Markdown)**, the report as a document to read: each statement as a table and each note in full, with every figure linked to its fact in the holon. It opens in any Markdown viewer or text editor. It leaves the detail behind the figures to the holon, which it names.
 - **Workbook (Excel)**, the report as a spreadsheet: a sheet for each statement and note, a row for each line and a column for each period, with breakdowns by segment or another axis under the line they belong to. Every number is the figure the report states, and no cell holds a formula.
 - **Tavi JSON**, the report in XBRL International's Project Tavi format, which also opens in that viewer. It holds the same statements and notes as the holon.
 - **XBRL 2.1 package**, the standard behind public company SEC filings, for tools that read XBRL. It leaves out the report's notes.

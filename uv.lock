@@ -4055,7 +4055,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.48.0,<1.0" },
     { name = "uvloop", marker = "sys_platform != 'win32'", specifier = ">=0.21.0,<1.0" },
     { name = "webauthn", specifier = ">=2.7.0,<3.0" },
-    { name = "xbrlkit", extras = ["xlsx", "pdf"], specifier = ">=0.33.6,<0.34.0" },
+    { name = "xbrlkit", extras = ["xlsx", "pdf"], specifier = ">=0.34.0,<0.35.0" },
     { name = "zstandard", specifier = ">=0.23,<1" },
 ]
 provides-extras = ["dev"]
@@ -4879,7 +4879,7 @@ wheels = [
 
 [[package]]
 name = "xbrlkit"
-version = "0.33.6"
+version = "0.34.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "arelle-release" },
@@ -4891,9 +4891,9 @@ dependencies = [
     { name = "regex" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/98/86/e74e7a5899a4885e0ad093ef5290befd928374982038d4164406d3c926d5/xbrlkit-0.33.6.tar.gz", hash = "sha256:af31d2e289f4d6611144b11545bbcacd0bf6e1da7bd29f3b484ab0a23356df78", size = 2350574, upload-time = "2026-12-30T07:22:33.563Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/66/c2/f2c1b6c1048f4e5507118bb174a3c1aac69f5e22db12184651669b361ca2/xbrlkit-0.34.0.tar.gz", hash = "sha256:f86724ef26c3a12e6045ba031d560cbc0ed21406c86d8e0460fa3922be13c9f7", size = 2364961, upload-time = "2026-12-31T01:56:20.642Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ef/53/2b37893e86dec596322af9a95027d42a35ee68c167a266960cd7334aa13b/xbrlkit-0.33.6-py3-none-any.whl", hash = "sha256:15821b77e65d4165786850396900b2a9b17acb6686587515eba416a63c806698", size = 2213744, upload-time = "2026-12-30T07:22:31.749Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/6e/590b4d4dea129cc41038e7f52ae449ca664d73fde60e700cc2e5fdfa1fff/xbrlkit-0.34.0-py3-none-any.whl", hash = "sha256:a32438ba97326fb6417653e772e43f8336347c30897cec0bf532bd13c2fa7c95", size = 2220229, upload-time = "2026-12-31T01:56:18.852Z" },
 ]
 
 [package.optional-dependencies]

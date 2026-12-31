@@ -21,6 +21,7 @@ from robosystems.operations.serialization.bundle import (
   NEGATED_LABEL_ROLE,
   PERIOD_END_LABEL_ROLE,
   PERIOD_START_LABEL_ROLE,
+  TOTAL_LABEL_ROLE,
   BundleArc,
   BundleElement,
   BundleLinkbaseLink,
@@ -126,6 +127,77 @@ def test_a_subtracted_cash_flow_row_is_negated() -> None:
   assert labels == {NET_INCOME: None, GAIN: NEGATED_LABEL_ROLE}
   gain = next(c for c in concepts if c.qname == GAIN)
   assert gain.role_labels == {NEGATED_LABEL_ROLE: "Gain"}
+
+
+def test_a_subtotal_whose_summation_does_not_ship_says_it_is_one() -> None:
+  """Investing cash sums by its calculation arcs; operating cash has none in
+  the export, so its label role is what tells a reader it is a total."""
+  investing = "rs-gaap:NetCashProvidedByUsedInInvestingActivities"
+  capex = "rs-gaap:PaymentsToAcquirePropertyPlantAndEquipment"
+  change = "rs-gaap:CashPeriodIncreaseDecrease"
+  concepts = [
+    *_concepts(),
+    _element(investing, period_type="duration", label="Investing cash"),
+    _element(capex, period_type="duration", label="Capital expenditure"),
+  ]
+  linkbases = BundleLinkbases(
+    presentation_links=[
+      _link(
+        "presentation",
+        "cash_flow_statement",
+        [
+          _arc("presentation", change, OPERATING, 1.0),
+          _arc("presentation", OPERATING, NET_INCOME, 1.0),
+          _arc("presentation", OPERATING, GAIN, 2.0),
+          _arc("presentation", change, investing, 2.0),
+          _arc("presentation", investing, capex, 1.0),
+        ],
+      )
+    ],
+    calculation_links=[
+      _link(
+        "calculation",
+        "cash_flow_statement",
+        [_arc("calculation", investing, capex, 1.0, weight=-1.0)],
+      )
+    ],
+  )
+  _apply_preferred_labels(linkbases, concepts, {(OPERATING, GAIN), (investing, capex)})
+  labels = {
+    arc.to_qname: arc.preferred_label for arc in linkbases.presentation_links[0].arcs
+  }
+  assert labels == {
+    OPERATING: TOTAL_LABEL_ROLE,
+    NET_INCOME: None,
+    GAIN: NEGATED_LABEL_ROLE,
+    investing: None,
+    capex: NEGATED_LABEL_ROLE,
+  }
+  operating = next(c for c in concepts if c.qname == OPERATING)
+  assert operating.role_labels == {TOTAL_LABEL_ROLE: "Operating cash"}
+
+
+def test_a_heading_over_cash_flow_rows_is_not_a_total() -> None:
+  heading = _element("rs-gaap:AdjustmentsAbstract", label="Adjustments")
+  heading.is_abstract = True
+  linkbases = BundleLinkbases(
+    presentation_links=[
+      _link(
+        "presentation",
+        "cash_flow_statement",
+        [
+          _arc("presentation", OPERATING, heading.qname, 1.0),
+          _arc("presentation", heading.qname, NET_INCOME, 1.0),
+        ],
+      )
+    ],
+  )
+  _apply_preferred_labels(linkbases, [*_concepts(), heading])
+  assert [a.preferred_label for a in linkbases.presentation_links[0].arcs] == [
+    None,
+    None,
+  ]
+  assert heading.role_labels == {}
 
 
 def _cash_flow_row(
