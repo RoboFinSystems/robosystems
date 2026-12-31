@@ -6,7 +6,7 @@ quarter's packages to parquet) and the graph build (the staging file, then the
 graph file). All are started by hand; nothing schedules them yet.
 """
 
-from dagster import AssetSelection, define_asset_job
+from dagster import AssetSelection, PartitionedConfig, define_asset_job
 
 from robosystems.adapters.sec.pipeline.jobs import (
   ON_DEMAND_RUN_TASK_KWARGS,
@@ -41,15 +41,23 @@ esef_download_job = define_asset_job(
 
 # Reads nothing from the index: packages come from the raw bucket. One batch
 # per run; run it again while the result reports filings still pending,
-# and an hour later while it reports failed ones to retry. The
-# run queue admits one at a time (the `esef_process` tag), because a second
-# run would take the first's in-flight filing for one a dead run left behind.
+# and an hour later while it reports failed ones to retry. The run queue admits
+# one per quarter (the `esef_process` tag), because a second run of the quarter
+# would take the first's in-flight filing for one a dead run left behind. Runs
+# of different quarters share no filings and go side by side. A run launched
+# without the partition's own tags keeps the value "run", so those go one at a
+# time.
 # The SEC process job's task: the largest packages peak above 6 GB.
 esef_process_job = define_asset_job(
   name="esef_process",
   description="Process one batch of a quarter's ESEF report packages to parquet.",
   selection=AssetSelection.assets(esef_processed_filings),
   partitions_def=esef_quarter_partitions,
+  config=PartitionedConfig(
+    partitions_def=esef_quarter_partitions,
+    run_config_for_partition_key_fn=lambda quarter: {},
+    tags_for_partition_key_fn=lambda quarter: {"esef_process": quarter},
+  ),
   tags={
     "pipeline": "esef",
     "phase": "process",

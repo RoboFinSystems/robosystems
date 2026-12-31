@@ -16,7 +16,6 @@ from pathlib import Path
 
 from dagster import (
   AssetExecutionContext,
-  BackfillPolicy,
   MaterializeResult,
   asset,
 )
@@ -105,7 +104,6 @@ def failed_to_retry(session, quarter_prefix: str) -> int:
   partitions_def=esef_quarter_partitions,
   deps=["esef_raw_filings"],
   metadata={"pipeline": "esef", "graph_id": ESEF_GRAPH_ID, "stage": "process"},
-  backfill_policy=BackfillPolicy.single_run(),
 )
 def esef_processed_filings(
   context: AssetExecutionContext,
@@ -119,9 +117,9 @@ def esef_processed_filings(
   ``failed_to_retry`` is not: a failed filing is tried again only by a later
   run, and the graph is built without it until then. Part files are named
   by UUID, so a filing processed twice writes its rows twice and the staging
-  build drops the copies. One run at a time: a second would return the
-  first's in-flight filing to ``pending`` and process it again (the job's
-  ``esef_process`` tag is limited to one in the run queue).
+  build drops the copies. One run per quarter at a time: a second would return
+  the first's in-flight filing to ``pending`` and process it again (the run
+  queue admits one run per value of the job's ``esef_process`` tag, the quarter).
   """
   quarter = context.partition_key
   quarter_prefix = f"{quarter}_"
