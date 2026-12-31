@@ -980,6 +980,7 @@ def _associations_to_linkbases(
 
 
 NEGATED_LABEL_ROLE = "http://www.xbrl.org/2009/role/negatedLabel"
+TOTAL_LABEL_ROLE = "http://www.xbrl.org/2003/role/totalLabel"
 PERIOD_START_LABEL_ROLE = "http://www.xbrl.org/2003/role/periodStartLabel"
 PERIOD_END_LABEL_ROLE = "http://www.xbrl.org/2003/role/periodEndLabel"
 _PARENT_CHILD = "http://www.xbrl.org/2003/arcrole/parent-child"
@@ -1021,6 +1022,9 @@ def _apply_preferred_labels(
     statement fact, an asset's change in balance) takes ``negatedLabel``,
     shown at its cash effect, whether or not the summation ships
     (``subtracted``);
+  - a cash flow subtotal whose summation does not ship (operating cash under
+    the indirect method) takes ``totalLabel``: a reader told what sums by the
+    calculation arcs alone would show it as an ordinary line;
   - an equity roll-forward, whose capital concept the engine holds as the
     parent of its movements, takes the XBRL shape: a header with the capital
     concept first under ``periodStartLabel``, the movements, and the capital
@@ -1042,14 +1046,20 @@ def _apply_preferred_labels(
   }
   for pair in subtracted or ():
     weights.setdefault(pair, -1.0)
+  summed = {arc.from_qname for link in linkbases.calculation_links for arc in link.arcs}
   added: dict[str, BundleElement] = {}
   for link in linkbases.presentation_links:
     if link.block_type == "cash_flow_statement":
+      parents = {arc.from_qname for arc in link.arcs}
       for arc in link.arcs:
         weight = weights.get((arc.from_qname, arc.to_qname))
         concept = by_qname.get(arc.to_qname)
         if weight is not None and weight < 0:
           arc.preferred_label = NEGATED_LABEL_ROLE
+        elif arc.to_qname in parents and arc.to_qname not in summed:
+          arc.preferred_label = TOTAL_LABEL_ROLE
+          _add_role_label(concept, TOTAL_LABEL_ROLE, "")
+          continue
         else:
           continue
         # The role, not the text, is what flips a negated row's sign.

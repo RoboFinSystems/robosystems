@@ -31,7 +31,7 @@ A published report is not a rendered document. It is a structured object: the re
 | --- | --- | --- |
 | **Holon JSON-LD** | `HOLON_JSONLD` | The report's anchor file, stored at publish, and the default download: JSON-LD in dataset form, as named graphs; opens in xbrlkit, and reads with any RDF library |
 | **Holon JSON-LD with lineage** | `HOLON_JSONLD_LINEAGE` | The same holon with a fourth named graph, `#lineage`: the ledger lines, entries and events behind every frozen figure, so a reader with the file can trace a number to the books. For the graph's own members; built on first download. See [Lineage](#lineage) |
-| **DataBook** | `DATABOOK` | The holon as a document to read: Markdown tables whose values link to their facts in the holon, with the same facts as RDF beneath each. Written from the stored holon on first download. See [DataBook](#databook) |
+| **DataBook** | `DATABOOK` | The holon as a document to read: Markdown tables whose values link to their facts in the holon, the text blocks in full, and the same facts as RDF beneath each section. Written from the stored holon on first download. See [DataBook](#databook) |
 | **Workbook** | `WORKBOOK` | The holon as an Excel file: a sheet per section, a row per line, a column per period, each line's breakdowns beneath it. Every number is the reported fact and no cell is a formula. Written from the stored holon on first download. See [Workbook](#workbook) |
 | **Tavi** | `TAVI` | One compact JSON file in XBRL International's Project Tavi format, the form the SEC pipeline also publishes beside each filing; opens in xbrlkit |
 | **XBRL 2.1** | `XBRL_2_1` | A standard XBRL 2.1 package for regulators and XBRL tooling |
@@ -210,7 +210,7 @@ The lineage does not cross a graph boundary. A report shared to another graph is
 
 The holon as a document a person reads. It is to the holon what inline XBRL is to XBRL: a rendering with the facts in it, where the full structure lives in the other file. A [DataBook](https://github.com/kurtcagle/databook) is a Markdown file with YAML frontmatter that says what the document is and how it was made, prose and tables, and typed data blocks.
 
-Each section of the report is a table of its consolidated values. Every value is a link to its fact in the holon's `#scene` graph, and beneath the table the same facts are given as a Turtle block:
+Each section of the report is one of its information blocks: a table of its consolidated values with a column for every period, then its text blocks in full, with their own headings, lists and tables. A total reads beneath the lines it sums. Every value, and every text block's label, is a link to its fact in the holon's `#scene` graph:
 
 ```markdown
 | | 2025-01-01 to 2025-12-31 |
@@ -220,6 +220,10 @@ Each section of the report is a table of its consolidated values. Every value is
 
 [f20]: <https://robosystems.ai/report/rpt_01M5…/fact/fact_01M5…>
 ```
+
+Beneath each section a Turtle block gives its `rs:InformationBlock` node, which names the section's fact set and structure, and the facts in the table. The structure itself, which says how the section is arranged and adds up, stays in the holon. The blocks name `#scene` as where they come from (`xbrl:source-graph`) and never as a graph to load into, so a DataBook tool that pushes the document to a triplestore cannot replace the holon's graph with this extract.
+
+The document adds no commentary of its own. Where the holon has more of a section than is printed, one line counts it.
 
 The document carries the facts and points at the rest. Its frontmatter names the holon as its primary input, by IRI and by SHA-256, and lists the holon's named graphs with what the document does with each: `#scene` is projected, while `#projection`, `#boundary` and `#lineage` are referenced by IRI. So `omittedContent` on this format names what stays in the holon: `dimensional_facts` (values broken out by segment or another axis), `presentation_links`, `calculation_links`, `definition_links`, `ib_envelopes`, `framework_pins` and `filing_lifecycle`. It also carries the holon's validation verdict: each named graph against the holon format's shapes, and whether the report foots and balances.
 
@@ -303,7 +307,7 @@ XBRL 2.1 has no standard place for the platform-specific content, so the package
 | --- | --- | --- | --- | --- | --- |
 | Statement facts | Yes | The consolidated values, as tables and as RDF; values broken out by an axis stay in the holon | Yes, and the values broken out by an axis; not facts on a sparse period | Yes | Yes |
 | Presentation and calculation networks | Yes | No (named by their graph in the holon) | No (the lines are in presentation order; the arcs stay in the holon) | Yes | Yes |
-| Disclosure notes | Yes | Yes, long text as an excerpt | Yes, long text cut at a cell's limit | Yes | No |
+| Disclosure notes | Yes | Yes, in full | Yes, long text cut at a cell's limit | Yes | No |
 | Information Block envelopes | No (each section's structure, FactSet and block type only) | No | No | No | No |
 | Definition arcs | No | No | No | No | Yes, when present |
 | Reporting Style, FactSets | Yes | The Reporting Style only | No | Yes | No |
