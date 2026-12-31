@@ -12,11 +12,14 @@ import os
 import tempfile
 from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from robosystems.adapters.sec.processors.processing import ProcessedFilingResult
 from robosystems.adapters.sec.processors.xbrl_graph import XBRLGraphProcessor
 from robosystems.logger import logger
+
+if TYPE_CHECKING:
+  from xbrlkit.serialize.lpg import GraphTables
 
 FILINGS_BASE_URL = "https://filings.xbrl.org"
 
@@ -99,8 +102,44 @@ def apply_index_identity(model: Any, record: dict[str, Any], lei: str) -> None:
     entity.legal_name = entity.legal_name or name
 
 
+def scope_own_taxonomy(tables: GraphTables, namespace: str | None, lei: str) -> None:
+  """Make the filer's own taxonomy and elements its own nodes, in place.
+
+  xbrlkit derives an element's id from its namespace and name, which takes the
+  namespace to be the filer's. In this corpus it may not be: filing software
+  leaves its template's namespace in place, so companies with nothing to do
+  with each other share one, and their elements would become one node under
+  whichever prefix loaded last. The id of anything in the filer's namespace
+  takes the LEI as well. The URI is left as filed.
+  """
+  if not namespace:
+    return
+  from xbrlkit.serialize.lpg import graph_id
+
+  own: dict[str, str] = {}
+  for kind, rows, mine in (
+    ("element", tables.nodes["Element"], lambda uri: uri.startswith(f"{namespace}#")),
+    ("taxonomy", tables.nodes["Taxonomy"], lambda uri: uri == namespace),
+  ):
+    for row in rows:
+      uri = str(row["uri"] or "")
+      if mine(uri):
+        scoped = graph_id(kind, f"{lei}:{uri}")
+        own[row["identifier"]] = scoped
+        row["identifier"] = scoped
+  for rows in tables.relationships.values():
+    for row in rows:
+      row["from"] = own.get(row["from"], row["from"])
+      row["to"] = own.get(row["to"], row["to"])
+
+
 class ESEFGraphProcessor(XBRLGraphProcessor):
   """The SEC lane's processor, from the parsed model on."""
+
+  def _bind_tables(self, tables: GraphTables) -> None:
+    assert self.model is not None and self.entityId
+    scope_own_taxonomy(tables, self.model.filing.extension_namespace, self.entityId)
+    super()._bind_tables(tables)
 
   def classify_structures(self) -> None:
     """Type each primary statement.
