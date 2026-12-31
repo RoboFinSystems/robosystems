@@ -95,9 +95,11 @@ run_coordinator:
       # Parity with dagster_prod.yaml: one job at a time against filings.xbrl.org.
       - key: "filings_index"
         limit: 1
-      # Parity with dagster_prod.yaml: one ESEF process run at a time.
+      # Parity with dagster_prod.yaml: one ESEF process run per quarter.
       - key: "esef_process"
         limit: 1
+        value:
+          applyLimitPerUniqueValue: true
 
 # Run monitoring - fail runs whose process died (a container restart mid-run)
 # so they stop holding the two run slots. DefaultRunLauncher can't check worker

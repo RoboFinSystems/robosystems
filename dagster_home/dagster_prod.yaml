@@ -132,10 +132,12 @@ run_coordinator:
       # host. The ESEF index walk and download carry `filings_index: pull`.
       - key: "filings_index"
         limit: 1
-      # One ESEF process run at a time: a second would reset the first's
-      # in-flight filing and process it again.
+      # One ESEF process run per quarter: a second would reset the first's
+      # in-flight filing and process it again. Quarters share no filings.
       - key: "esef_process"
         limit: 1
+        value:
+          applyLimitPerUniqueValue: true
 
 # Telemetry - disable for privacy
 telemetry:
