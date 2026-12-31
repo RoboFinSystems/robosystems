@@ -1,5 +1,5 @@
-"""The download's look-back: an intraday pass discovers the last days of the
-quarter, not the quarter."""
+"""The download's discovery: an intraday pass reads the last days of the quarter,
+not the quarter, and a search that fails is tried again later."""
 
 import json
 import re
@@ -8,8 +8,14 @@ from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+import requests
 import responses
-from dagster import build_asset_context
+from dagster import (
+  ResourceDefinition,
+  RetryRequested,
+  build_asset_context,
+  materialize,
+)
 
 from robosystems.adapters.sec.pipeline import download as module
 from robosystems.adapters.sec.pipeline.configs import SECDownloadConfig
@@ -74,3 +80,47 @@ def test_without_a_look_back_the_whole_quarter_is_read():
   assert {(q["startdt"][0], q["enddt"][0]) for q in queries} == {
     ("2025-10-01", "2025-12-31")
   }
+
+
+@pytest.mark.parametrize(
+  "error", [RuntimeError("EFTS server error 500"), requests.ConnectionError("reset")]
+)
+def test_a_failed_search_asks_for_a_retry_later(error):
+  with (
+    patch("xbrlkit.edgar.EftsClient.query_by_quarter", side_effect=error),
+    pytest.raises(RetryRequested) as raised,
+  ):
+    _discover("2025-Q4", date(2025, 11, 5), since_days=None)
+  assert raised.value.max_retries == 3
+  assert raised.value.seconds_to_wait == 600
+  assert raised.value.__cause__ is error
+
+
+def _materialize(partition: str, search: MagicMock):
+  config = SECDownloadConfig(form_types=["10-K"], dry_run=True, skip_submissions=True)
+  with (
+    patch("xbrlkit.edgar.EftsClient.query_by_quarter", search),
+    patch.object(module, "_DISCOVERY_RETRY_WAIT", 0),
+  ):
+    return materialize(
+      [sec_raw_filings],
+      partition_key=partition,
+      resources={
+        "s3": ResourceDefinition.mock_resource(),
+        "db": ResourceDefinition.mock_resource(),
+      },
+      run_config={"ops": {"sec_raw_filings": {"config": config.model_dump()}}},
+      raise_on_error=False,
+    )
+
+
+def test_a_run_recovers_when_the_search_does():
+  search = MagicMock(side_effect=[RuntimeError("500"), RuntimeError("500"), []])
+  assert _materialize("2025-Q4", search).success
+  assert search.call_count == 3
+
+
+def test_a_search_that_stays_down_fails_the_run():
+  search = MagicMock(side_effect=RuntimeError("500"))
+  assert not _materialize("2025-Q4", search).success
+  assert search.call_count == 4

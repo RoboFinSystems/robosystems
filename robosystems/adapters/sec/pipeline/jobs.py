@@ -61,7 +61,8 @@ sec_download_job = define_asset_job(
     "phase": "download",
     **EDGAR_PULL_TAGS,
     # Like sec_process: a run that never starts or loses its worker would end
-    # the chain. A retry skips the ZIPs already stored (`skip_existing`).
+    # the chain. A retry skips the ZIPs already stored (`skip_existing`). A
+    # failed EFTS discovery is retried by the step itself.
     "dagster/max_retries": "3",
     "dagster/retry_on_asset_or_op_failure": "false",
     "ecs/run_task_kwargs": ON_DEMAND_RUN_TASK_KWARGS,
