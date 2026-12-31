@@ -1056,7 +1056,12 @@ def _apply_preferred_labels(
         concept = by_qname.get(arc.to_qname)
         if weight is not None and weight < 0:
           arc.preferred_label = NEGATED_LABEL_ROLE
-        elif arc.to_qname in parents and arc.to_qname not in summed:
+        elif (
+          arc.to_qname in parents
+          and arc.to_qname not in summed
+          and concept is not None
+          and not concept.is_abstract
+        ):
           arc.preferred_label = TOTAL_LABEL_ROLE
           _add_role_label(concept, TOTAL_LABEL_ROLE, "")
           continue

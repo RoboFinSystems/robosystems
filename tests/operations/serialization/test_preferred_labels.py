@@ -177,6 +177,29 @@ def test_a_subtotal_whose_summation_does_not_ship_says_it_is_one() -> None:
   assert operating.role_labels == {TOTAL_LABEL_ROLE: "Operating cash"}
 
 
+def test_a_heading_over_cash_flow_rows_is_not_a_total() -> None:
+  heading = _element("rs-gaap:AdjustmentsAbstract", label="Adjustments")
+  heading.is_abstract = True
+  linkbases = BundleLinkbases(
+    presentation_links=[
+      _link(
+        "presentation",
+        "cash_flow_statement",
+        [
+          _arc("presentation", OPERATING, heading.qname, 1.0),
+          _arc("presentation", heading.qname, NET_INCOME, 1.0),
+        ],
+      )
+    ],
+  )
+  _apply_preferred_labels(linkbases, [*_concepts(), heading])
+  assert [a.preferred_label for a in linkbases.presentation_links[0].arcs] == [
+    None,
+    None,
+  ]
+  assert heading.role_labels == {}
+
+
 def _cash_flow_row(
   qname: str, label: str, weight: float
 ) -> tuple[BundleLinkbases, BundleElement]:
