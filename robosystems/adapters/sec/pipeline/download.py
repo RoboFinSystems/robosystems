@@ -6,6 +6,7 @@ from dagster import (
   AssetExecutionContext,
   BackfillPolicy,
   MaterializeResult,
+  RetryRequested,
   asset,
 )
 
@@ -23,6 +24,11 @@ from .documents import discovery_window
 
 _MAX_429_RETRIES = 3
 _MAX_RETRY_AFTER = 300
+
+# EFTS has bad spells that outlast the client's own retries on a page. Nothing
+# else picks a failed download up, so the step waits one out and starts again.
+_DISCOVERY_RETRIES = 3
+_DISCOVERY_RETRY_WAIT = 600  # seconds
 
 
 def _eastern_today() -> date:
@@ -117,6 +123,7 @@ def sec_raw_filings(
 
   async def run_efts_download():
     import aiohttp
+    import requests
     from xbrlkit.edgar import EftsClient, EftsHit
 
     from robosystems.adapters.sec.client.edgar import edgar_client
@@ -166,22 +173,28 @@ def sec_raw_filings(
     hits = []
     for batch_idx, batch_forms in enumerate(form_batches):
       context.log.info(f"EFTS batch {batch_idx + 1}/{len(form_batches)}: {batch_forms}")
-      if window is not None:
-        batch_hits = await asyncio.to_thread(
-          efts.query,
-          forms=batch_forms,
-          start_date=window[0].isoformat(),
-          end_date=window[1].isoformat(),
-          ciks=cik_filter,
-        )
-      else:
-        batch_hits = await asyncio.to_thread(
-          efts.query_by_quarter,
-          year,
-          quarter,
-          forms=batch_forms,
-          ciks=cik_filter,
-        )
+      try:
+        if window is not None:
+          batch_hits = await asyncio.to_thread(
+            efts.query,
+            forms=batch_forms,
+            start_date=window[0].isoformat(),
+            end_date=window[1].isoformat(),
+            ciks=cik_filter,
+          )
+        else:
+          batch_hits = await asyncio.to_thread(
+            efts.query_by_quarter,
+            year,
+            quarter,
+            forms=batch_forms,
+            ciks=cik_filter,
+          )
+      except (RuntimeError, requests.RequestException) as e:
+        context.log.warning(f"EFTS discovery failed: {e}")
+        raise RetryRequested(
+          max_retries=_DISCOVERY_RETRIES, seconds_to_wait=_DISCOVERY_RETRY_WAIT
+        ) from e
       context.log.info(f"  Batch {batch_idx + 1} found {len(batch_hits)} filings")
       hits.extend(batch_hits)
 
