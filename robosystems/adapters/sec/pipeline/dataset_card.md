@@ -246,9 +246,11 @@ This dataset — the compiled graph, its schema, and the cross-filer normalisati
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it for anything, including commercially, with
 attribution (citation below). The source data is SEC EDGAR XBRL, public domain. The pipeline that parses,
 normalises, classifies, and materialises it is [RoboSystems](https://github.com/RoboFinSystems/robosystems),
-Apache-2.0. Filed facts are as filed: restatements appear as later
-filings, not as corrections to earlier ones, and their element names follow the filer's taxonomy (`us-gaap`,
-`ifrs-full`, extensions). The standardized facts (see *What is filed and what is ours*), the `Industry` nodes
+which is open source under Apache-2.0.
+
+We never change a filed fact. When a company restates a number, the new value appears under the later filing and
+the original stays under the earlier one, so the same period can have two values. Filed facts keep the element
+names the filer used (`us-gaap`, `ifrs-full`, or the filer's own extensions). The standardized facts (see *What is filed and what is ours*), the `Industry` nodes
 and `Structure.canonical_type` are RoboSystems' own work on top.
 
 ```
