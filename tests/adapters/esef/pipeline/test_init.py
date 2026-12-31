@@ -11,7 +11,7 @@ from robosystems.adapters.esef.pipeline import (
 
 @pytest.mark.unit
 class TestGetDagsterComponents:
-  def test_five_assets_four_jobs_and_nothing_scheduled(self):
+  def test_seven_assets_six_jobs_and_nothing_scheduled(self):
     components = get_dagster_components()
     assert [a.key.to_user_string() for a in components["assets"]] == [
       "esef_filing_index",
@@ -19,12 +19,16 @@ class TestGetDagsterComponents:
       "esef_processed_filings",
       "esef_staging_built",
       "esef_graph_built",
+      "esef_lbug_r2_published",
+      "esef_lbug_hf_published",
     ]
     assert [j.name for j in components["jobs"]] == [
       "esef_index",
       "esef_download",
       "esef_process",
       "esef_graph_build",
+      "esef_lbug_r2_publish",
+      "esef_lbug_hf_publish",
     ]
     assert components["sensors"] == [] and components["schedules"] == []
     # Nothing here is handed to the shared replicas yet.

@@ -14,9 +14,12 @@ from .jobs import (
   esef_download_job,
   esef_graph_build_job,
   esef_index_job,
+  esef_lbug_hf_publish_job,
+  esef_lbug_r2_publish_job,
   esef_process_job,
 )
 from .process import esef_processed_filings
+from .publish import esef_lbug_hf_published, esef_lbug_r2_published
 
 
 def get_dagster_components():
@@ -28,12 +31,16 @@ def get_dagster_components():
       esef_processed_filings,
       esef_staging_built,
       esef_graph_built,
+      esef_lbug_r2_published,
+      esef_lbug_hf_published,
     ],
     "jobs": [
       esef_index_job,
       esef_download_job,
       esef_process_job,
       esef_graph_build_job,
+      esef_lbug_r2_publish_job,
+      esef_lbug_hf_publish_job,
     ],
     "sensors": [],
     "schedules": [],
@@ -50,6 +57,10 @@ __all__ = [
   "esef_graph_build_job",
   "esef_graph_built",
   "esef_index_job",
+  "esef_lbug_hf_publish_job",
+  "esef_lbug_hf_published",
+  "esef_lbug_r2_publish_job",
+  "esef_lbug_r2_published",
   "esef_process_job",
   "esef_processed_filings",
   "esef_quarter_partitions",

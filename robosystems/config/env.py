@@ -418,10 +418,13 @@ class EnvConfig:
   )  # public artifacts bucket
   R2_PUBLIC_URL = get_secret_value("R2_PUBLIC_URL", "")
 
-  # Hugging Face (public SEC dataset publish — a manual Dagster job)
+  # Hugging Face (public dataset publishes — manual Dagster jobs)
   HF_TOKEN = get_secret_value("HF_TOKEN", "")  # write token; also runs HF Jobs
   HF_SEC_DATASET_REPO = get_str_env(
     "HF_SEC_DATASET_REPO", "robosystems/sec-xbrl-knowledge-graphs"
+  )
+  HF_ESEF_DATASET_REPO = get_str_env(
+    "HF_ESEF_DATASET_REPO", "robosystems/esef-xbrl-knowledge-graphs"
   )
 
   # ==========================================================================

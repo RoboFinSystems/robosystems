@@ -29,8 +29,8 @@ def _scalar(query: Query, cypher: str) -> Any:
   return next(iter(rows[0].values())) if rows else None
 
 
-def capture_snapshot_stats(query: Query) -> dict[str, Any]:
-  """Count what the SEC graph holds, for the dataset card."""
+def count_nodes(query: Query) -> tuple[dict[str, int], int]:
+  """Rows in each node table, and the number of relationship tables."""
   tables = query("CALL show_tables() RETURN name, type")
   node_tables = sorted(t["name"] for t in tables if t["type"] == "NODE")
   rel_tables = [t["name"] for t in tables if t["type"] == "REL"]
@@ -42,6 +42,12 @@ def capture_snapshot_stats(query: Query) -> dict[str, Any]:
     node_counts[name] = int(
       _scalar(query, f"MATCH (n:{name}) RETURN count(n) AS n") or 0
     )
+  return node_counts, len(rel_tables)
+
+
+def capture_snapshot_stats(query: Query) -> dict[str, Any]:
+  """Count what the SEC graph holds, for the dataset card."""
+  node_counts, relationship_types = count_nodes(query)
 
   form_rows = query("MATCH (r:Report) RETURN r.form AS form, count(r) AS n")
   forms = {row["form"] or "": int(row["n"]) for row in form_rows}
@@ -81,8 +87,8 @@ def capture_snapshot_stats(query: Query) -> dict[str, Any]:
     ),
     "nodes": sum(node_counts.values()),
     "node_counts": node_counts,
-    "node_types": len(node_tables),
-    "relationship_types": len(rel_tables),
+    "node_types": len(node_counts),
+    "relationship_types": relationship_types,
     "coverage_start": str(coverage["first"])[:10],
     "coverage_end": str(coverage["last"])[:10],
   }
@@ -112,33 +118,24 @@ def _forms_line(forms: dict[str, int]) -> str:
   return line
 
 
-def render_dataset_card(snapshot: dict[str, Any]) -> str:
-  """Render the Hugging Face README for one snapshot.
+def fill_card(
+  template_path: Path, snapshot: dict[str, Any], counts: dict[str, str]
+) -> str:
+  """Fill a card template for one snapshot.
 
   ``snapshot`` carries ``snapshot_at``, ``compressed_size_bytes``,
-  ``original_size_bytes``, ``engine_version``, ``storage_version`` and the
-  ``stats`` captured at cut time. Raises if any placeholder goes unfilled, so
-  a card is never published with a hole in it.
+  ``original_size_bytes``, ``engine_version`` and ``storage_version``;
+  ``counts`` is what the repository's own stats add. Raises if any placeholder
+  goes unfilled, so a card is never published with a hole in it.
   """
-  stats = snapshot["stats"]
   snapshot_at: datetime = snapshot["snapshot_at"]
   compressed = snapshot["compressed_size_bytes"]
   uncompressed = snapshot["original_size_bytes"]
   storage_version = snapshot.get("storage_version")
 
   values = {
+    **counts,
     "snapshot_date": f"{snapshot_at:%Y-%m-%d}",
-    "coverage_start": stats["coverage_start"],
-    "coverage_end": stats["coverage_end"],
-    "filers": f"{stats['filers']:,}",
-    "filers_with_ticker": f"{stats['filers_with_ticker']:,}",
-    "filings": f"{stats['filings']:,}",
-    "forms": _forms_line(stats["forms"]),
-    "filed_facts_millions": _millions(stats["facts"] - stats["standardized_facts"]),
-    "standardized_facts_millions": _millions(stats["standardized_facts"]),
-    "nodes_millions": _millions(stats["nodes"]),
-    "node_types": str(stats["node_types"]),
-    "relationship_types": str(stats["relationship_types"]),
     "engine_version": snapshot["engine_version"],
     "storage_format": f"v{storage_version}" if storage_version else "unknown",
     "compressed_gib": f"{_gib(compressed):.1f}",
@@ -149,8 +146,31 @@ def render_dataset_card(snapshot: dict[str, Any]) -> str:
     "free_gib": str(math.ceil(_gib(compressed + uncompressed) / 10) * 10),
   }
 
-  template = CARD_TEMPLATE_PATH.read_text()
+  template = template_path.read_text()
   missing = sorted(set(_PLACEHOLDER.findall(template)) - values.keys())
   if missing:
     raise ValueError(f"Dataset card placeholders without a value: {missing}")
   return _PLACEHOLDER.sub(lambda m: values[m.group(1)], template)
+
+
+def render_dataset_card(snapshot: dict[str, Any]) -> str:
+  """Render the SEC dataset's Hugging Face README for one snapshot, from the
+  ``stats`` captured at cut time."""
+  stats = snapshot["stats"]
+  return fill_card(
+    CARD_TEMPLATE_PATH,
+    snapshot,
+    {
+      "coverage_start": stats["coverage_start"],
+      "coverage_end": stats["coverage_end"],
+      "filers": f"{stats['filers']:,}",
+      "filers_with_ticker": f"{stats['filers_with_ticker']:,}",
+      "filings": f"{stats['filings']:,}",
+      "forms": _forms_line(stats["forms"]),
+      "filed_facts_millions": _millions(stats["facts"] - stats["standardized_facts"]),
+      "standardized_facts_millions": _millions(stats["standardized_facts"]),
+      "nodes_millions": _millions(stats["nodes"]),
+      "node_types": str(stats["node_types"]),
+      "relationship_types": str(stats["relationship_types"]),
+    },
+  )
