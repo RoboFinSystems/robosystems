@@ -63,13 +63,15 @@ def _graph_file(path):
     "CREATE NODE TABLE Entity(identifier STRING PRIMARY KEY, ticker STRING)",
     "CREATE NODE TABLE Report(identifier STRING PRIMARY KEY, form STRING, "
     "filing_date DATE)",
-    "CREATE NODE TABLE Fact(identifier STRING PRIMARY KEY, numeric_value DOUBLE)",
+    "CREATE NODE TABLE Fact(identifier STRING PRIMARY KEY, numeric_value DOUBLE, "
+    "value_type STRING)",
     "CREATE REL TABLE ENTITY_HAS_REPORT(FROM Entity TO Report)",
     "CREATE (:Entity {identifier: 'a', ticker: 'NVDA'})",
     "CREATE (:Entity {identifier: 'b', ticker: ''})",
     "CREATE (:Report {identifier: 'r', form: '10-K', filing_date: date('2026-02-25')})",
-    "CREATE (:Fact {identifier: 'f', numeric_value: 1.5})",
-    "CREATE (:Fact {identifier: 'g'})",
+    "CREATE (:Fact {identifier: 'f', numeric_value: 1.5, value_type: 'inline'})",
+    "CREATE (:Fact {identifier: 'g', value_type: 'external'})",
+    "CREATE (:Fact {identifier: 'h', numeric_value: 1.5, value_type: 'standardized'})",
     "CHECKPOINT",
   ):
     con.execute(statement)
@@ -146,7 +148,8 @@ def test_the_archive_is_the_published_file_and_the_stats_are_counted_from_it(
     "snapshot_at": "2026-12-21T04:00:00+00:00",
   }
   assert (stats["filers"], stats["filers_with_ticker"]) == (2, 1)
-  assert (stats["facts"], stats["numeric_facts"]) == (2, 1)
+  assert (stats["facts"], stats["numeric_facts"]) == (3, 2)
+  assert stats["standardized_facts"] == 1
   assert stats["forms"] == {"10-K": 1}
   assert stats["coverage_start"] == stats["coverage_end"] == "2026-02-25"
   assert stats["relationship_types"] == 1

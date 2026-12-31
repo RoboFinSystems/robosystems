@@ -65,6 +65,13 @@ def capture_snapshot_stats(query: Query) -> dict[str, Any]:
     "filings": node_counts.get("Report", 0),
     "forms": forms,
     "facts": node_counts.get("Fact", 0),
+    "standardized_facts": int(
+      _scalar(
+        query,
+        "MATCH (f:Fact) WHERE f.value_type = 'standardized' RETURN count(f) AS n",
+      )
+      or 0
+    ),
     "numeric_facts": int(
       _scalar(
         query,
@@ -127,8 +134,8 @@ def render_dataset_card(snapshot: dict[str, Any]) -> str:
     "filers_with_ticker": f"{stats['filers_with_ticker']:,}",
     "filings": f"{stats['filings']:,}",
     "forms": _forms_line(stats["forms"]),
-    "facts_millions": _millions(stats["facts"]),
-    "numeric_facts_millions": _millions(stats["numeric_facts"]),
+    "filed_facts_millions": _millions(stats["facts"] - stats["standardized_facts"]),
+    "standardized_facts_millions": _millions(stats["standardized_facts"]),
     "nodes_millions": _millions(stats["nodes"]),
     "node_types": str(stats["node_types"]),
     "relationship_types": str(stats["relationship_types"]),
