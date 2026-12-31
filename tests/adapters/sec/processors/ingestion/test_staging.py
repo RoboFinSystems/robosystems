@@ -1075,10 +1075,19 @@ async def test_a_filer_keeps_the_row_of_the_last_quarter_it_filed_in(tmp_path):
 
   quarter(
     "2024-Q4",
-    "SELECT * FROM (VALUES ('a', 'Old Name'), ('b', 'Only Name')) t(identifier, name)",
+    "SELECT * FROM (VALUES ('a', 'Old Name', 'operating'), "
+    "('b', 'Only Name', NULL), ('c', 'Real Name', 'operating')) "
+    "t(identifier, name, entity_type)",
   )
   # A column the earlier files lack, and the columns in another order.
-  quarter("2025-Q1", "SELECT 'NV' AS state, 'New Name' AS name, 'a' AS identifier")
+  # 'c' and 'd' are other registrants a later filing reports for: bare rows.
+  quarter(
+    "2025-Q1",
+    "SELECT * FROM (VALUES ('operating', 'NV', 'New Name', 'a'), "
+    "('subsidiary', NULL, '0000000003', 'c'), "
+    "('subsidiary', NULL, '0000000004', 'd')) "
+    "t(entity_type, state, name, identifier)",
+  )
 
   class Local(_DuckDBClient):
     async def execute_write(self, graph_id, sql, parameters=None, timeout=None):
@@ -1087,9 +1096,10 @@ async def test_a_filer_keeps_the_row_of_the_last_quarter_it_filed_in(tmp_path):
 
   client = Local(tmp_path)
   client.con.execute(
-    'CREATE TABLE "Entity" (identifier VARCHAR, name VARCHAR, state VARCHAR)'
+    'CREATE TABLE "Entity" '
+    "(identifier VARCHAR, name VARCHAR, state VARCHAR, entity_type VARCHAR)"
   )
-  client.con.execute("INSERT INTO \"Entity\" VALUES ('a', 'Old Name', NULL)")
+  client.con.execute("INSERT INTO \"Entity\" VALUES ('a', 'Old Name', NULL, NULL)")
   stager = _make_stager()
 
   with patch.object(
@@ -1102,8 +1112,11 @@ async def test_a_filer_keeps_the_row_of_the_last_quarter_it_filed_in(tmp_path):
   ):
     kept = await stager.keep_latest_entities(client, start_year=2024)
 
-  assert kept == 2
+  assert kept == 4
   assert client.con.execute('SELECT * FROM "Entity" ORDER BY 1').fetchall() == [
-    ("a", "New Name", "NV"),
-    ("b", "Only Name", None),
+    ("a", "New Name", "NV", "operating"),
+    ("b", "Only Name", None, None),
+    # The filer's own row outlasts a later bare one, which stands only alone.
+    ("c", "Real Name", None, "operating"),
+    ("d", "0000000004", None, "subsidiary"),
   ]
