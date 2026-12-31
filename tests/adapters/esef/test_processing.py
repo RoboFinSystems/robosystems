@@ -14,6 +14,7 @@ from robosystems.adapters.esef.processing import (
   filing_system,
   index_record_key,
   process_esef_filing,
+  scope_own_taxonomy,
   split_partition_key,
 )
 
@@ -113,6 +114,79 @@ class TestKeys:
   def test_partition_key_parts(self):
     assert split_partition_key(f"2026-Q2_{LEI}_{FXO}") == ("2026-Q2", LEI, FXO)
     assert split_partition_key("2026-Q2") is None
+
+
+TEMPLATE = "http://xbrl.example.com/2025-12-31"
+IFRS = "https://xbrl.ifrs.org/taxonomy/2024-03-27/ifrs-full"
+
+
+def _tables():
+  """One filing's rows: an element of its own, a standard one, and what points
+  at them."""
+  from xbrlkit.serialize.lpg import GraphTables, graph_id
+
+  own = graph_id("element", f"{TEMPLATE}#OtherExternalExpenses")
+  standard = graph_id("element", f"{IFRS}#Revenue")
+  taxonomy = graph_id("taxonomy", TEMPLATE)
+  tables = GraphTables()
+  tables.nodes["Element"] = [
+    {"identifier": own, "uri": f"{TEMPLATE}#OtherExternalExpenses"},
+    {"identifier": standard, "uri": f"{IFRS}#Revenue"},
+  ]
+  tables.nodes["Taxonomy"] = [{"identifier": taxonomy, "uri": TEMPLATE}]
+  tables.relationships["FACT_HAS_ELEMENT"] = [
+    {"from": "fact-1", "to": own},
+    {"from": "fact-2", "to": standard},
+  ]
+  tables.relationships["ELEMENT_HAS_LABEL"] = [{"from": own, "to": "label-1"}]
+  tables.relationships["REPORT_USES_TAXONOMY"] = [{"from": "report-1", "to": taxonomy}]
+  return tables, own, standard, taxonomy
+
+
+@pytest.mark.unit
+class TestOwnTaxonomy:
+  OTHER_LEI = "529900ZYXWVUTSRQPO98"
+
+  def test_two_filers_on_one_template_keep_their_own_elements(self):
+    ids = []
+    for lei in (LEI, self.OTHER_LEI):
+      tables, *_ = _tables()
+      scope_own_taxonomy(tables, TEMPLATE, lei)
+      ids.append([row["identifier"] for row in tables.nodes["Element"]])
+      ids[-1].append(tables.nodes["Taxonomy"][0]["identifier"])
+    (own_a, standard_a, taxonomy_a), (own_b, standard_b, taxonomy_b) = ids
+    assert own_a != own_b
+    assert taxonomy_a != taxonomy_b
+    assert standard_a == standard_b
+
+  def test_every_link_follows_and_the_uri_stays_as_filed(self):
+    tables, own, standard, taxonomy = _tables()
+    scope_own_taxonomy(tables, TEMPLATE, LEI)
+    scoped = tables.nodes["Element"][0]["identifier"]
+    assert scoped != own
+    assert tables.nodes["Element"][0]["uri"] == f"{TEMPLATE}#OtherExternalExpenses"
+    assert tables.relationships["FACT_HAS_ELEMENT"] == [
+      {"from": "fact-1", "to": scoped},
+      {"from": "fact-2", "to": standard},
+    ]
+    assert tables.relationships["ELEMENT_HAS_LABEL"][0]["from"] == scoped
+    assert (
+      tables.relationships["REPORT_USES_TAXONOMY"][0]["to"]
+      == (tables.nodes["Taxonomy"][0]["identifier"])
+    )
+
+  def test_the_same_filer_gets_the_same_ids_again(self):
+    first, *_ = _tables()
+    second, *_ = _tables()
+    scope_own_taxonomy(first, TEMPLATE, LEI)
+    scope_own_taxonomy(second, TEMPLATE, LEI)
+    assert first.nodes == second.nodes
+
+  def test_a_report_with_no_taxonomy_of_its_own_is_left_alone(self):
+    tables, *_ = _tables()
+    before, *_ = _tables()
+    scope_own_taxonomy(tables, None, LEI)
+    assert tables.nodes == before.nodes
 
 
 def _arc(parent, child):
