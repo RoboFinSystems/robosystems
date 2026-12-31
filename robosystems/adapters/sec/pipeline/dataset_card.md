@@ -20,7 +20,8 @@ viewer: false
 # SEC XBRL Knowledge Graph — one embedded LadybugDB file
 
 The XBRL filings made with the SEC since January 2024 — annual and quarterly reports (10-K, 10-Q), foreign-filer annuals (20-F, 40-F), proxy statements (DEF 14A) and registration statements (S-1) — as a single
-queryable property graph: **{{filers}} filers, {{filings}} filings, {{facts_millions}} million facts** on
+queryable property graph: **{{filers}} filers, {{filings}} filings, {{filed_facts_millions}} million facts as filed** and
+{{standardized_facts_millions}} million more that RoboSystems derived from them, on
 **{{nodes_millions}} million nodes**, in one **{{uncompressed_gib}} GiB** [LadybugDB](https://github.com/LadybugDB/ladybug)
 file that ships as a **{{compressed_gib}} GiB** zstd archive, written by **LadybugDB {{engine_version}}** — open it with that release
 (see *Engine version* below).
@@ -40,7 +41,8 @@ This is not a Parquet dataset: it is a database file. The dataset viewer is disa
 | **Coverage** | filings dated {{coverage_start}} → {{coverage_end}}; prior-period comparatives inside those filings reach further back |
 | **Forms** | {{forms}} |
 | **Filers** | {{filers}} entities ({{filers_with_ticker}} with a ticker), with CIK, SIC code and description, legal name, fiscal year end |
-| **Facts** | {{facts_millions}} million XBRL facts ({{numeric_facts_millions}} million numeric), each linked to its element, entity, period, unit, dimensions, and the presentation/calculation structure it appears in |
+| **Filed facts** | {{filed_facts_millions}} million XBRL facts, each linked to its element, entity, period, unit, dimensions, and the presentation/calculation structure it appears in |
+| **Derived facts** | {{standardized_facts_millions}} million standardized facts, computed by RoboSystems and marked as such; see *What is filed and what is ours* below |
 | **Graph** | {{node_types}} node types · {{relationship_types}} relationship types · {{nodes_millions}} million nodes |
 | **Engine** | LadybugDB **{{engine_version}}** (storage format {{storage_format}}) — the release that wrote the file and the one to open it with; see *Engine version* below |
 | **Sizes** | `sec.lbdb.zst` {{compressed_gib}} GiB ({{compressed_bytes}} bytes) → `sec.lbdb` {{uncompressed_gib}} GiB ({{uncompressed_bytes}} bytes) |
@@ -50,6 +52,46 @@ Node types: `Entity`, `Report`, `Fact`, `FactSet`, `Element`, `Label`, `Referenc
 `Dimension`, `Structure`, `Association`, `Taxonomy`, `Industry`. The full schema — every
 property and relationship — is one call away once the file is open (`CALL show_tables()`), and is
 documented in [Querying the Analytical Graph](https://robosystems.ai/docs/technical/querying-the-analytical-graph).
+
+## What is filed and what is ours
+
+The filed facts are the filers' own, under the elements they used. Beside them the file holds a second set that
+RoboSystems computed: most 10-K and 10-Q statements read onto one shared set of rows, so that companies can be
+compared and a series does not break when a filer changes tags. **They are not SEC data and no company
+reported them in that form.** Nothing filed is changed or replaced by them.
+
+**How to tell them apart.** Every derived fact has `Fact.value_type = 'standardized'`, and its element's name
+starts with `rs-` (`rs-gaap:Revenues`, for example). To read only what was filed:
+
+```cypher
+MATCH (f:Fact)-[:FACT_HAS_ELEMENT]->(e:Element)
+WHERE f.value_type <> 'standardized'
+```
+
+A match through `(:Report)-[:REPORT_HAS_FACT]->(f)` reaches filed facts only. The fact sets that hold ours have
+`FactSet.factset_type` of `'standardized'` or `'corrected'`.
+
+**How a value came about** is on the fact, in `Fact.basis`: `stated` (the filer's own line for that row),
+`placed` (one or more filed lines put on the row), `derived` (a total added up from its rows), `difference` (a
+quarter read from two longer spans, such as a fourth quarter as the year less nine months) or `metric` (a ratio
+or trailing figure). `Fact.check_status` says how a total compared with the one the filer states, and
+`FACT_DERIVED_FROM_FACT` leads from a derived fact to the facts it was made from.
+
+**How they are made.** Code places the lines and checks the totals. Where a filer's totals did not hold, some
+statements carry a fix: a line moved to another row, or an amount added. Some of those fixes were
+proposed by an AI language model. Code tests each one against the totals the filer states and applies it only
+if a failing total then holds and no other breaks, but people have not reviewed every fix.
+
+**Known problems.**
+- **Metrics with a negative divisor are wrong.** They are computed when they should be left out: a company with
+  negative equity and a loss shows a positive return on equity. Check the sign of the divisor before you use a
+  ratio.
+- Bank, insurer and REIT statements use earlier drafts of their rows than other companies' do, and more of
+  their totals fail the check.
+- Some filers have no standardized rows, among them utilities, funds, blank-check companies and filers that
+  report under IFRS.
+- A derived value can be wrong even where its totals hold. When a number matters, follow it back to the filed
+  facts and the filing.
 
 ## Don't need it on your own disk?
 
@@ -203,10 +245,10 @@ This dataset — the compiled graph, its schema, and the cross-filer normalisati
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): use it for anything, including commercially, with
 attribution (citation below). The source data is SEC EDGAR XBRL, public domain. The pipeline that parses,
 normalises, classifies, and materialises it is [RoboSystems](https://github.com/RoboFinSystems/robosystems),
-Apache-2.0. Facts are as filed: restatements appear as later
-filings, not as corrections to earlier ones. Element names follow the filer's taxonomy (`us-gaap`,
-`ifrs-full`, extensions); the standardized `rs-gaap` rows and `Structure.canonical_type` are RoboSystems'
-cross-filer normalisation on top.
+Apache-2.0. Filed facts are as filed: restatements appear as later
+filings, not as corrections to earlier ones, and their element names follow the filer's taxonomy (`us-gaap`,
+`ifrs-full`, extensions). The standardized facts (see *What is filed and what is ours*), the `Industry` nodes
+and `Structure.canonical_type` are RoboSystems' own work on top.
 
 ```
 RoboSystems. SEC XBRL Knowledge Graph (LadybugDB). Hugging Face, snapshot {{snapshot_date}}.

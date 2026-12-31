@@ -11,7 +11,7 @@ from robosystems.adapters.sec.pipeline.dataset_card import (
   render_dataset_card,
 )
 
-# The 2026-08-31 snapshot, as its card was written by hand.
+# The 2026-08-31 snapshot, with a standardized count from a later build.
 STATS = {
   "filers": 8525,
   "filers_with_ticker": 6875,
@@ -27,6 +27,7 @@ STATS = {
     "": 1,
   },
   "facts": 84094356,
+  "standardized_facts": 9069501,
   "numeric_facts": 72966418,
   "nodes": 294505525,
   "node_counts": {},
@@ -55,12 +56,14 @@ class TestRenderDatasetCard:
   def test_renders_the_snapshot_figures(self):
     card = render_dataset_card(_snapshot())
 
-    assert "**8,525 filers, 76,816 filings, 84.1 million facts**" in card
+    assert "**8,525 filers, 76,816 filings, 75.0 million facts as filed** and" in card
+    assert "9.1 million more that RoboSystems derived from them" in card
     assert "**294.5 million nodes**, in one **130.3 GiB**" in card
     assert "| **Snapshot** | 2026-08-31 (filings through 2026-08-28)" in card
     assert "filings dated 2024-01-02 → 2026-08-28" in card
     assert "8,525 entities (6,875 with a ticker)" in card
-    assert "84.1 million XBRL facts (73.0 million numeric)" in card
+    assert "| **Filed facts** | 75.0 million XBRL facts," in card
+    assert "| **Derived facts** | 9.1 million standardized facts," in card
     assert "14 node types · 22 relationship types · 294.5 million nodes" in card
     assert "LadybugDB **0.18.1** (storage format v42)" in card
     assert (
@@ -133,6 +136,7 @@ class TestCaptureSnapshotStats:
         "min(r.filing_date)": [{"first": "2024-01-02", "last": "2026-08-28"}],
         "e.ticker IS NOT NULL": [{"n": 8}],
         "f.numeric_value IS NOT NULL": [{"n": 900}],
+        "f.value_type = 'standardized'": [{"n": 100}],
       }
     )
 
@@ -144,6 +148,7 @@ class TestCaptureSnapshotStats:
       "filings": 25,
       "forms": {"10-K": 20, "": 5},
       "facts": 1000,
+      "standardized_facts": 100,
       "numeric_facts": 900,
       "nodes": 1035,
       "node_counts": {"Entity": 10, "Fact": 1000, "Report": 25},
