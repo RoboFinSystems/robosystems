@@ -3883,7 +3883,7 @@ wheels = [
 
 [[package]]
 name = "robosystems"
-version = "1.30.2"
+version = "1.30.3"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
