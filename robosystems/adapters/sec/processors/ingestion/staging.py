@@ -245,8 +245,11 @@ class DuckDBStager:
 
     A filer is written again in every quarter it files, and what it says of
     itself changes (its address, its fiscal year end, its status). The table's
-    own deduplication keeps any one of those rows. A failure here fails the
-    stage: the table is empty between the two statements.
+    own deduplication keeps any one of those rows. A filing that reports for
+    other registrants also writes a bare row for each, under the identifier the
+    registrant's own filings use, so such a row is kept only when the filer has
+    no row of its own. A failure here fails the stage: the table is empty
+    between the two statements.
     """
     patterns = self._table_patterns("nodes", "Entity", year, start_year, end_year)
     files = [patterns] if isinstance(patterns, str) else patterns
@@ -262,6 +265,7 @@ class DuckDBStager:
         f"FROM read_parquet([{listed}], union_by_name=true, "
         "hive_partitioning=false, filename=true) "
         "QUALIFY row_number() OVER (PARTITION BY identifier ORDER BY "
+        "entity_type IS NOT DISTINCT FROM 'subsidiary', "
         "regexp_extract(filename, 'filed=(\\d{4}-Q\\d)', 1) DESC, filename DESC) = 1"
       ),
       timeout=timeout,
