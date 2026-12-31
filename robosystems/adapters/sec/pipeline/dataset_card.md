@@ -64,8 +64,9 @@ reported them in that form.** Nothing filed is changed or replaced by them.
 starts with `rs-` (`rs-gaap:Revenues`, for example). To read only what was filed:
 
 ```cypher
-MATCH (f:Fact)-[:FACT_HAS_ELEMENT]->(e:Element)
+MATCH (f:Fact)
 WHERE f.value_type <> 'standardized'
+RETURN count(f)
 ```
 
 A match through `(:Report)-[:REPORT_HAS_FACT]->(f)` reaches filed facts only. The fact sets that hold ours have
