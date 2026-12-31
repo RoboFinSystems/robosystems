@@ -28,11 +28,19 @@ R2_MULTIPART_CHUNKSIZE = 100 * 1024 * 1024  # 100 MB
 R2_MAX_CONCURRENCY = 8
 
 
+# Repositories we build and publish that are not in the shared repository
+# registry, so nobody can subscribe to them. Their R2 copy gets no backup
+# record, which is what would list it as a subscriber download.
+UNREGISTERED_REPOSITORIES = frozenset({"esef"})
+
+
 def _validate_shared_graph_id(graph_id: str) -> None:
   """Raise ValueError if graph_id is not a shared repository or subgraph of one."""
   from robosystems.middleware.graph.utils import MultiTenantUtils
   from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
 
+  if graph_id in UNREGISTERED_REPOSITORIES:
+    return
   if MultiTenantUtils.is_shared_repository(graph_id):
     return
   subgraph_info = parse_subgraph_id(graph_id)
@@ -112,7 +120,7 @@ def publish_to_r2(
 
   Creates/updates a GraphBackup record (via ``db_resource``) so the file appears
   in the backup list and can be downloaded via presigned URL with zero egress
-  fees.
+  fees. An unregistered repository has no subscribers and gets no record.
 
   ``original_size`` is the size of the file ``archive`` was made from. ``stats``,
   counted from that file by the caller, is written beside the archive only once
@@ -169,16 +177,17 @@ def publish_to_r2(
     f"ratio: {compression_ratio:.1%}, modified: {last_modified})"
   )
 
-  _upsert_r2_backup_record(
-    graph_id=graph_id,
-    bucket=bucket,
-    key=r2_key,
-    original_size=original_size,
-    compressed_size=compressed_size,
-    backup_type="r2_download",
-    db_resource=db_resource,
-    dagster_run_id=context.run_id,
-  )
+  if graph_id not in UNREGISTERED_REPOSITORIES:
+    _upsert_r2_backup_record(
+      graph_id=graph_id,
+      bucket=bucket,
+      key=r2_key,
+      original_size=original_size,
+      compressed_size=compressed_size,
+      backup_type="r2_download",
+      db_resource=db_resource,
+      dagster_run_id=context.run_id,
+    )
 
   stats_key = None
   if stats is not None:
