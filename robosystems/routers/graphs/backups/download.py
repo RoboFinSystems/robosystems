@@ -211,7 +211,11 @@ async def get_backup_download_url(
         if not allowed:
           raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Monthly backup download limit ({tier_limit}) exceeded. Limit resets at {resets_at.isoformat()}.",
+            detail=(
+              f"This graph's monthly backup download limit ({tier_limit}) is "
+              f"reached. It is shared by everyone who can download from the "
+              f"graph and resets at {resets_at.isoformat()}."
+            ),
             headers={
               "X-RateLimit-Limit": str(tier_limit),
               "X-RateLimit-Remaining": "0",
