@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
@@ -35,6 +36,7 @@ from robosystems.operations.operators.base import (
 )
 from robosystems.operations.operators.implementations.standardize.asking import (
   ANSWER_TOOL,
+  NOTES_SYSTEM,
   SYSTEM,
   answer_tool,
   build_user,
@@ -62,6 +64,7 @@ from robosystems.operations.standardization import (
 )
 from robosystems.operations.standardization.agreement import Pick, agree
 from robosystems.operations.standardization.mapping import Drafted, draft
+from robosystems.operations.standardization.note_lines import note_lines
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +105,9 @@ class _Request:
   # "all": a line settles only where every run agrees. "majority": where more
   # than half do.
   agreement: str
+  # Whether a framework line the face leaves empty is offered the report's
+  # figures from outside the statements.
+  from_notes: bool
   rules: str | None
   rules_document_id: str | None
   memories: tuple[str, ...]
@@ -150,6 +156,9 @@ def _request(extra: dict[str, Any]) -> _Request:
     except ValueError as exc:
       raise StandardizeRunError(f"`{name}` is a date, as YYYY-MM-DD.") from exc
 
+  from_notes = extra.get("from_notes", False)
+  if not isinstance(from_notes, bool):
+    raise StandardizeRunError("`from_notes` is true or false.")
   replace_reviewed = extra.get("replace_reviewed", False)
   if not isinstance(replace_reviewed, bool):
     raise StandardizeRunError("`replace_reviewed` is true or false.")
@@ -161,6 +170,7 @@ def _request(extra: dict[str, Any]) -> _Request:
     taxonomy_id=taxonomy_id,
     runs=runs,
     agreement=agreement,
+    from_notes=from_notes,
     rules=extra.get("rules") if isinstance(extra.get("rules"), str) else None,
     rules_document_id=extra.get("rules_document_id")
     if isinstance(extra.get("rules_document_id"), str)
@@ -440,6 +450,7 @@ class StandardizeOperator(Operator):
     stated: dict[str, dict[str, str]] = {}
     split: dict[str, dict[str, tuple[Pick | None, ...]]] = {}
     outvoted: list[dict[str, Any]] = []
+    from_notes: list[dict[str, Any]] = []
     asked = 0
     unanswered = 0
     stopped: str | None = None
@@ -492,8 +503,60 @@ class StandardizeOperator(Operator):
         }
         for name, picks in agreed.outvoted.items()
       ]
+      answers = dict(agreed.answers)
+      if request.from_notes and not stopped:
+        # Only for a line no run placed anything on: a line the face fills,
+        # or leans to, is never offered a second figure.
+        leaned = {answer.choice for answer in agreed.answers.values() if answer.choice}
+        wanted = {
+          line.id: line.label
+          for line in framework.target.lines_of(statement)
+          if line.id not in leaned
+        }
+        offered = await asyncio.to_thread(
+          note_lines, model, statement, loaded.period_end, period_start, wanted
+        )
+        if offered:
+          said: list[dict[str, Pick]] = []
+          for _ in range(request.runs):
+            picks = await self._ask(
+              ctx,
+              request,
+              loaded.company,
+              statement,
+              offered,
+              framework,
+              rules,
+              only=set(wanted),
+            )
+            asked += 1
+            unanswered += not picks
+            said.append(picks)
+          read = agree(offered, said, needed)
+          taken: dict[str, list[ReportLine]] = {}
+          for row in offered:
+            answer = read.answers[row.name]
+            if answer.fits == 1.0 and answer.choice:
+              taken.setdefault(answer.choice, []).append(row)
+          for target, found in taken.items():
+            # Two figures for one line would be added together: neither is
+            # taken, and both are named for a person.
+            if len(found) == 1:
+              rows.append(found[0])
+              lines.append(found[0])
+              answers[found[0].name] = read.answers[found[0].name]
+            from_notes += [
+              {
+                "line": row.name,
+                "label": row.label,
+                "target": target,
+                "value": row.value,
+                "placed": len(found) == 1,
+              }
+              for row in found
+            ]
       decisions[statement] = resolve(
-        rows, agreed.answers, additive=statement in framework.target.additive
+        rows, answers, additive=statement in framework.target.additive
       )
       stated[statement] = agreed.totals
       split[statement] = agreed.split
@@ -530,6 +593,9 @@ class StandardizeOperator(Operator):
       # Lines settled with a run dissenting; empty unless `agreement` is
       # `majority`.
       "outvoted": outvoted,
+      # Figures read from outside the statements for a line the face left
+      # empty; empty unless `from_notes` is set.
+      "from_notes": from_notes,
       "model_calls": asked,
       # Calls that came back with no readable answer: a statement left
       # unsettled by these was not a disagreement.
@@ -814,12 +880,19 @@ class StandardizeOperator(Operator):
     rows: list[ReportLine],
     framework: Framework,
     rules: str | None,
+    only: Collection[str] | None = None,
   ) -> dict[str, Pick]:
     """One run of one statement's question. An answer that cannot be read is
-    an empty run: every line then counts as not agreed."""
-    by_qname = {line.id: line for line in framework.target.lines_of(statement)}
+    an empty run: every line then counts as not agreed. With ``only``, the
+    rows are figures from outside the statements and those are the framework
+    lines still empty: the question is whether any may fill one."""
+    by_qname = {
+      line.id: line
+      for line in framework.target.lines_of(statement)
+      if only is None or line.id in only
+    }
     target_lines = {q: (line.label, line.definition) for q, line in by_qname.items()}
-    totals = framework.totals.get(statement, {})
+    totals = framework.totals.get(statement, {}) if only is None else {}
     by_line = line_options(target_lines)
     by_total = {option_name(qname): qname for qname in totals}
     response = await ctx.ai.create_message(
@@ -837,7 +910,7 @@ class StandardizeOperator(Operator):
           ),
         )
       ],
-      system=SYSTEM,
+      system=SYSTEM if only is None else SYSTEM + NOTES_SYSTEM,
       max_tokens=16000,
       # Agreement means something only between independent answers.
       temperature=1.0,

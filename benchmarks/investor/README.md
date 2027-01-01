@@ -210,9 +210,11 @@ uv run python -m benchmarks.investor.operator KHC --skill --runs 3
 Each company gets a new fund graph, the stand-in framework and its holon, then
 one operator run queued through the API and scored by `score.py`, the same
 code that scores a rung. Records are written under `runs/operator/`. The
-operator reads the face of the statements only, so a framework line the key
-fills from a note (interest paid, for a filer that states it nowhere on the
-face) comes out as not placed.
+operator reads the face of the statements, so a framework line the key fills
+from a note (interest paid, for a filer that states it nowhere on the face)
+comes out as not placed unless the run is given `--from-notes`, which has the
+operator offer such a line the report's figures from outside the statements.
+`--agreement majority` settles a line on more than half the runs.
 
 **A reader outside the stack.** `--readings DIR` receives, in place of the
 filing's holon, what a reader of your own read from the filing's PDF: one

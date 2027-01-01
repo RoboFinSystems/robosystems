@@ -53,6 +53,20 @@ Answer by calling `answer` once, with every line's `n` exactly once. Write no \
 prose."""
 
 
+# Added to the system prompt when the lines shown are not a statement's own.
+NOTES_SYSTEM = """
+
+The lines in this request are NOT on the face of the statement. The report \
+states them elsewhere, in a note or a schedule, and they are shown because \
+each of `framework_lines` is still empty after the statement itself was read.
+
+Place a line on a framework line only where BOTH hold: the framework line's \
+definition says it may be read from a note, a schedule or a supplemental \
+disclosure where the face does not state it; and the line is that figure, for \
+the whole company and the whole period. Answer `none` for every other line. A \
+definition that says nothing of notes does not allow one."""
+
+
 def _amount(value: float) -> str:
   return f"{value / 1e6:,.1f} million"
 

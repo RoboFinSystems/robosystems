@@ -155,6 +155,11 @@ def main() -> None:
     default=None,
     help="how many runs must agree to settle a line (the operator's default: all)",
   )
+  ap.add_argument(
+    "--from-notes",
+    action="store_true",
+    help="offer a framework line the face leaves empty the report's figures from its notes",
+  )
   ap.add_argument("--skill", action="store_true", help="give the rules document")
   ap.add_argument(
     "--given-period",
@@ -239,6 +244,8 @@ def main() -> None:
       context["model"] = args.model
     if args.agreement:
       context["agreement"] = args.agreement
+    if args.from_notes:
+      context["from_notes"] = True
     if args.skill:
       context["rules_document_id"] = load_skill(mcp, skill_text())
     if args.given_period:
