@@ -68,6 +68,8 @@ logger = logging.getLogger(__name__)
 OPERATOR_TYPE = "standardize"
 SUGGESTED_BY = "standardize-operator"
 DEFAULT_RUNS = 3
+AGREE_ALL = "all"
+AGREE_MAJORITY = "majority"
 MAX_RUNS = 5
 # A fiscal year of 52 or 53 weeks, with room for a date a day either side.
 _LONGEST_YEAR = 372
@@ -82,6 +84,12 @@ _STORE_ATTEMPTS = 3
 _WARNINGS_SAID = 3
 
 
+def _pick_text(pick: Pick | None) -> str:
+  if pick is None:
+    return "no answer"
+  return "none" if pick.kind == "none" else f"{pick.kind} {pick.target}"
+
+
 class StandardizeRunError(ValueError):
   """The run cannot start or cannot go on; the message is for the caller."""
 
@@ -91,6 +99,9 @@ class _Request:
   report_id: str
   taxonomy_id: str
   runs: int
+  # "all": a line settles only where every run agrees. "majority": where more
+  # than half do.
+  agreement: str
   rules: str | None
   rules_document_id: str | None
   memories: tuple[str, ...]
@@ -126,6 +137,9 @@ def _request(extra: dict[str, Any]) -> _Request:
   runs = extra.get("runs", DEFAULT_RUNS)
   if not isinstance(runs, int) or isinstance(runs, bool) or not 1 <= runs <= MAX_RUNS:
     raise StandardizeRunError(f"`runs` is a whole number from 1 to {MAX_RUNS}.")
+  agreement = extra.get("agreement", AGREE_ALL)
+  if agreement not in (AGREE_ALL, AGREE_MAJORITY):
+    raise StandardizeRunError(f"`agreement` is `{AGREE_ALL}` or `{AGREE_MAJORITY}`.")
 
   def day(name: str) -> date | None:
     raw = extra.get(name)
@@ -146,6 +160,7 @@ def _request(extra: dict[str, Any]) -> _Request:
     report_id=report_id,
     taxonomy_id=taxonomy_id,
     runs=runs,
+    agreement=agreement,
     rules=extra.get("rules") if isinstance(extra.get("rules"), str) else None,
     rules_document_id=extra.get("rules_document_id")
     if isinstance(extra.get("rules_document_id"), str)
@@ -424,6 +439,7 @@ class StandardizeOperator(Operator):
     decisions: dict[str, dict[str, Decision]] = {}
     stated: dict[str, dict[str, str]] = {}
     split: dict[str, dict[str, tuple[Pick | None, ...]]] = {}
+    outvoted: list[dict[str, Any]] = []
     asked = 0
     unanswered = 0
     stopped: str | None = None
@@ -464,7 +480,18 @@ class StandardizeOperator(Operator):
         )
       if stopped:
         break
-      agreed = agree(rows, runs)
+      # Every run asked counts, answered or not: a call that came back empty
+      # is a run that did not agree.
+      needed = len(runs) // 2 + 1 if request.agreement == AGREE_MAJORITY else None
+      agreed = agree(rows, runs, needed)
+      outvoted += [
+        {
+          "line": name,
+          "statement": statement,
+          "picks": [_pick_text(pick) for pick in picks],
+        }
+        for name, picks in agreed.outvoted.items()
+      ]
       decisions[statement] = resolve(
         rows, agreed.answers, additive=statement in framework.target.additive
       )
@@ -499,6 +526,10 @@ class StandardizeOperator(Operator):
       "period_start": period_start.isoformat() if period_start else None,
       "period_end": loaded.period_end.isoformat(),
       "runs": request.runs,
+      "agreement": request.agreement,
+      # Lines settled with a run dissenting; empty unless `agreement` is
+      # `majority`.
+      "outvoted": outvoted,
       "model_calls": asked,
       # Calls that came back with no readable answer: a statement left
       # unsettled by these was not a disagreement.

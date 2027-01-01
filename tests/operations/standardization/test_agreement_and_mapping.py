@@ -61,6 +61,42 @@ class TestAgree:
     assert decisions["Sales"].target_line == "Revenue"
     assert decisions["Fees"].how == "unsettled"
 
+  def test_more_than_half_settles_a_line_when_asked_and_names_it_outvoted(self):
+    rows = [line("Sales"), line("Fees"), line("Other")]
+    runs = [
+      {"Sales": Pick("line", "Revenue"), "Fees": Pick("line", "Revenue")},
+      {"Sales": Pick("line", "Revenue"), "Fees": Pick("none")},
+      {"Sales": Pick("line", "Revenue"), "Fees": Pick("line", "Revenue")},
+    ]
+    agreed = agree(rows, runs, needed=2)
+    assert agreed.answers["Fees"].fits == 1.0
+    assert agreed.answers["Fees"].choice == "Revenue"
+    assert list(agreed.outvoted) == ["Fees"]
+    assert agreed.outvoted["Fees"][1] == Pick("none")
+    # one answer of three is not more than half, and no answer is never a pick
+    assert agreed.answers["Other"].fits == 0.5
+    assert list(agreed.split) == ["Other"]
+    assert "Sales" not in agreed.outvoted
+
+  def test_two_runs_saying_none_outvote_one_that_places_the_line(self):
+    rows = [line("Fees")]
+    runs = [
+      {"Fees": Pick("none")},
+      {"Fees": Pick("line", "Revenue")},
+      {"Fees": Pick("none")},
+    ]
+    agreed = agree(rows, runs, needed=2)
+    assert agreed.answers["Fees"].fits == 0.0
+    assert not agreed.split
+
+  def test_less_than_more_than_half_is_refused(self):
+    rows = [line("Sales")]
+    runs = [{"Sales": Pick("line", "Revenue")}] * 4
+    for needed in (0, 2, 5):
+      with pytest.raises(ValueError, match="more than half"):
+        agree(rows, runs, needed=needed)
+    assert agree(rows, runs, needed=3).answers["Sales"].fits == 1.0
+
   def test_a_run_that_did_not_answer_counts_against_agreement(self):
     rows = [line("Sales")]
     agreed = agree(rows, [{"Sales": Pick("line", "Revenue")}, {}])

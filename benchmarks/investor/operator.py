@@ -149,6 +149,12 @@ def main() -> None:
   ap.add_argument("tickers", nargs="*", default=list(KEYED))
   ap.add_argument("--runs", type=int, default=3)
   ap.add_argument("--model", default=None, help="a registered model or profile")
+  ap.add_argument(
+    "--agreement",
+    choices=("all", "majority"),
+    default=None,
+    help="how many runs must agree to settle a line (the operator's default: all)",
+  )
   ap.add_argument("--skill", action="store_true", help="give the rules document")
   ap.add_argument(
     "--given-period",
@@ -231,6 +237,8 @@ def main() -> None:
     }
     if args.model:
       context["model"] = args.model
+    if args.agreement:
+      context["agreement"] = args.agreement
     if args.skill:
       context["rules_document_id"] = load_skill(mcp, skill_text())
     if args.given_period:

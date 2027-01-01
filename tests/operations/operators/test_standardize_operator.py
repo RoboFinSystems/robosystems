@@ -135,6 +135,16 @@ class TestRequest:
     with pytest.raises(StandardizeRunError, match="report_id"):
       _request({"report_id": "rpt_1"})
 
+  @pytest.mark.parametrize("agreement", ["most", 2, None, ""])
+  def test_agreement_is_all_or_majority(self, agreement):
+    with pytest.raises(StandardizeRunError, match="agreement"):
+      _request({"report_id": "r", "target_taxonomy_id": "t", "agreement": agreement})
+
+  def test_agreement_is_every_run_unless_asked(self):
+    assert _request({"report_id": "r", "target_taxonomy_id": "t"}).agreement == "all"
+    asked = {"report_id": "r", "target_taxonomy_id": "t", "agreement": "majority"}
+    assert _request(asked).agreement == "majority"
+
   @pytest.mark.parametrize("runs", [0, 6, True, "3"])
   def test_runs_is_bounded(self, runs):
     with pytest.raises(StandardizeRunError, match="runs"):
