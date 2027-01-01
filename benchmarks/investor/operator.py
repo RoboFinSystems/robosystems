@@ -6,6 +6,12 @@ that scores a model holding the tools (``score.py``).
 
   uv run python -m benchmarks.investor.operator [TICKER ...] --runs 3
   uv run python -m benchmarks.investor.operator KHC --model claude-haiku-5-5
+  uv run python -m benchmarks.investor.operator --readings DIR --read-only
+
+With ``--readings`` the report is not the filing's holon: it is built from the
+statements as a reader outside the stack read them from the filing's PDF, one
+``<ticker>.json`` a company holding a ``reading``. ``--read-only`` stops there
+and scores what was received.
 
 Local stack only. Each run calls the model the stack's operators are
 configured for, so it spends that key's credit.
@@ -27,11 +33,18 @@ from benchmarks.investor.fixture import (
   load_key,
   load_skill,
   new_graph,
+  pdf_file,
   skill_text,
 )
 from benchmarks.investor.score import score
 from benchmarks.investor.tasks import run_upload
 from benchmarks.ledger.mcp import McpClient
+from robosystems.operations.roboinvestor.reading import (
+  Built,
+  Reading,
+  build_report,
+  report_id,
+)
 
 HERE = Path(__file__).parent
 KEYED = ("KHC", "MDLZ", "HSY", "GIS")
@@ -42,9 +55,35 @@ def _result(answer: dict[str, Any]) -> dict[str, Any]:
   return answer.get("result", answer)
 
 
-def receive(mcp: McpClient, key: dict[str, Any]) -> tuple[str, str]:
-  """The company and its report in the graph: (entity id, report id)."""
-  path = holon_file(key)
+def read_holon(key: dict[str, Any], readings: Path, out: Path) -> tuple[Path, Built]:
+  """A reader's reading of the filing's PDF built into a report the way the
+  report reader builds one: every value looked for on its page, every printed
+  total footed. Returns the holon as a file and what the build found."""
+  from xbrlkit.locate import locate
+
+  pdf = pdf_file(key)
+  held = json.loads((readings / f"{key['ticker'].lower()}.json").read_text())
+  reading = Reading.model_validate(held["reading"])
+  built = build_report(
+    reading,
+    lambda tables: [
+      locate(pdf, page, [(label, list(values)) for label, values in rows])
+      for page, rows in tables
+    ],
+    pdf.name,
+    report_id(reading),
+  )
+  path = out / f"{key['ticker'].lower()}.holon.jsonld"
+  path.write_text(built.holon)
+  return path, built
+
+
+def receive(
+  mcp: McpClient, key: dict[str, Any], path: Path | None = None
+) -> tuple[str, str]:
+  """The company and its report in the graph: (entity id, report id). The
+  report is the filing's holon unless another is given."""
+  path = path or holon_file(key)
   issuer = _result(
     mcp.read("create-issuer", {"name": key["company"], "cik": key["cik"]})
   )
@@ -116,6 +155,21 @@ def main() -> None:
     action="store_true",
     help="pass the key's period and face sections instead of the report's own",
   )
+  ap.add_argument(
+    "--readings",
+    type=Path,
+    help="a folder of <ticker>.json readings of the PDF to receive in place of the holon",
+  )
+  ap.add_argument(
+    "--doubted",
+    action="store_true",
+    help="receive a reading even when a value is not on its page or a total does not foot",
+  )
+  ap.add_argument(
+    "--read-only",
+    action="store_true",
+    help="receive and score the report; do not run the operator",
+  )
   ap.add_argument("--timeout", type=int, default=1200)
   ap.add_argument("--keep-graphs", action="store_true")
   args = ap.parse_args()
@@ -123,11 +177,55 @@ def main() -> None:
   out.mkdir(parents=True, exist_ok=True)
   for ticker in [t.upper() for t in args.tickers]:
     key = load_key(ticker)
+    holon: Path | None = None
+    read: dict[str, Any] | None = None
+    if args.readings:
+      holon, built = read_holon(key, args.readings, out)
+      read = {
+        "facts": built.facts,
+        "boxed": built.boxed,
+        "calculations_checked": built.calculations_checked,
+        "rounded": built.rounded,
+        "problems": built.problems,
+        "not_boxed": built.not_boxed,
+      }
+      print(
+        f"{ticker:5} read: {built.facts} values, {built.boxed} found on the page, "
+        f"{len(built.not_boxed)} not, {len(built.problems)} totals or checks off",
+        flush=True,
+      )
+      for problem in (built.problems + built.not_boxed)[:8]:
+        print(f"      {problem[:200]}", flush=True)
+      if not built.ok and not args.doubted:
+        (out / f"{ticker}.json").write_text(
+          json.dumps({"ticker": ticker, "read": read, "received": False}, indent=1)
+        )
+        print("      not received: the report reader loads no reading with a doubt")
+        continue
     mcp = new_graph(time.strftime("%m%d-%H%M%S"))
     framework = load_framework(mcp)
-    _, report_id = receive(mcp, key)
+    _, received_id = receive(mcp, key, holon)
+    if args.read_only:
+      scored = score(mcp, key, False)
+      got = scored.received
+      record = {
+        "ticker": ticker,
+        "graph_id": mcp.graph_id,
+        "read": read,
+        "score": asdict(scored),
+      }
+      (out / f"{ticker}.json").write_text(json.dumps(record, indent=1, default=str))
+      print(
+        f"{ticker:5} received: {got.held}+{got.sign_only}± of {got.truth_values} face "
+        f"values, {got.not_in_truth} the filing does not state, "
+        f"{got.names_page} of {got.face_values} name a page",
+        flush=True,
+      )
+      if not args.keep_graphs:
+        delete_graph(mcp)
+      continue
     context: dict[str, Any] = {
-      "report_id": report_id,
+      "report_id": received_id,
       "target_taxonomy_id": framework.taxonomy_id,
       "runs": args.runs,
     }
@@ -150,6 +248,7 @@ def main() -> None:
     record = {
       "ticker": ticker,
       "graph_id": mcp.graph_id,
+      "read": read,
       "context": context,
       "seconds": seconds,
       "operation": state,
