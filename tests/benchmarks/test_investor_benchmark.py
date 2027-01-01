@@ -337,3 +337,80 @@ def test_keys_are_whole_and_only_a_reviewed_one_carries_lines():
     assert bool(key["lines"]) == bool(key.get("mapping")), path.name
     if key["lines"]:
       assert any(end == key["period_end"] for _q, end, _v in key["lines"]), path.name
+
+
+def test_a_filer_style_is_a_framework_with_one_element_a_value():
+  from benchmarks.investor.fixture import style_block, style_qname
+  from robosystems.operations.standardization.styles import load_style
+
+  style = load_style("CorporateFiler")
+  block = style_block("CorporateFiler")
+  names = [e["qname"] for e in block["elements"]]
+  assert len(names) == len(set(names))
+  declared = set(names)
+  for arc in block["associations"]:
+    assert arc["from_ref"] in declared and arc["to_ref"] in declared
+  # Depreciation is on the income statement and among the cash flow
+  # adjustments, and a filer states a different amount on each.
+  row = "rs-gaap:DepreciationDepletionAndAmortization"
+  assert style_qname(style, "income", row) != style_qname(style, "cashflow", row)
+  assert block["metadata"]["identities"][0]["terms"] == [
+    ["fs:Assets", 1],
+    ["fs:LiabilitiesAndStockholdersEquity", -1],
+  ]
+
+
+def test_a_style_key_takes_its_lines_from_the_graphs_rows(tmp_path):
+  from benchmarks.investor.graph_key import style_key
+
+  graph = tmp_path / "sec.lbdb"
+  graph.write_text("")
+  rows = [
+    {
+      "row": "rs-gaap:Goodwill",
+      "value": 5.0,
+      "period_end": "2024-12-31",
+      "basis": "placed",
+      "check": None,
+      "statement": "balance",
+      "style": "CorporateFiler",
+    },
+    {
+      "row": "rs-gaap:Assets",
+      "value": 9.0,
+      "period_end": "2024-12-31",
+      "basis": "stated",
+      "check": "holds",
+      "statement": "balance",
+      "style": "CorporateFiler",
+    },
+    {
+      "row": "rs-gaap:NoSuchRow",
+      "value": 1.0,
+      "period_end": "2024-12-31",
+      "basis": "placed",
+      "check": None,
+      "statement": "balance",
+      "style": "CorporateFiler",
+    },
+  ]
+  made, dropped = style_key(load_key("HSY"), rows, graph)
+  assert made["lines"] == [
+    ["fs:Assets", "2024-12-31", 9.0],
+    ["fs:Goodwill", "2024-12-31", 5.0],
+  ]
+  assert dropped == ["balance rs-gaap:NoSuchRow"]
+  assert "mapping" not in made and made["style"] == "CorporateFiler"
+  assert made["provenance"]["stated_totals"] == {"holds": 1}
+
+
+def test_the_style_keys_name_rows_the_style_has():
+  from benchmarks.investor.fixture import style_block
+
+  declared = {e["qname"] for e in style_block("CorporateFiler")["elements"]}
+  folder = Path(__file__).parents[2] / "benchmarks/investor/keys/style/CorporateFiler"
+  keys = sorted(folder.glob("*.json"))
+  assert keys
+  for path in keys:
+    key = load_key(path.stem, "CorporateFiler")
+    assert {qname for qname, _, _ in key["lines"]} <= declared

@@ -160,6 +160,12 @@ def main() -> None:
     action="store_true",
     help="offer a framework line the face leaves empty the report's figures from its notes",
   )
+  ap.add_argument(
+    "--style",
+    default=None,
+    help="map into this rs-gaap filer style, scored against the key read from "
+    "the SEC graph (keys/style/<style>), in place of the stand-in framework",
+  )
   ap.add_argument("--skill", action="store_true", help="give the rules document")
   ap.add_argument(
     "--given-period",
@@ -187,7 +193,7 @@ def main() -> None:
   out = HERE / "runs" / "operator" / time.strftime("%Y%m%d-%H%M%S")
   out.mkdir(parents=True, exist_ok=True)
   for ticker in [t.upper() for t in args.tickers]:
-    key = load_key(ticker)
+    key = load_key(ticker, args.style)
     holon: Path | None = None
     read: dict[str, Any] | None = None
     if args.readings:
@@ -214,7 +220,7 @@ def main() -> None:
         print("      not received: the report reader loads no reading with a doubt")
         continue
     mcp = new_graph(time.strftime("%m%d-%H%M%S"))
-    framework = load_framework(mcp)
+    framework = load_framework(mcp, args.style)
     _, received_id = receive(mcp, key, holon)
     if args.read_only:
       scored = score(mcp, key, False)
