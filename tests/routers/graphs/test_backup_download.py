@@ -442,9 +442,33 @@ class TestBackupDownloadEndpoint:
       assert response.status_code == 200
       data = response.json()
       assert "download_url" in data
+      assert data["expires_in"] == 900
 
-      mock_reserve_graph.assert_called_once()
+      # Counted on the graph, not on the caller.
+      mock_reserve_graph.assert_called_once_with(
+        graph_id="kg0123456789abcdef", graph_tier="ladybug-standard"
+      )
       mock_release.assert_not_called()
+
+      # A longer lifetime is accepted from an older client and reduced.
+      response = client.get(
+        "/v1/graphs/kg0123456789abcdef/backups/backup123/download?expires_in=86400"
+      )
+      assert response.status_code == 200
+      assert response.json()["expires_in"] == 900
+      assert (
+        mock_backup_mgr.get_backup_download_url.call_args.kwargs["expires_in"] == 900
+      )
+
+      # A subgraph draws on its parent's allowance.
+      mock_reserve_graph.reset_mock()
+      response = client.get(
+        "/v1/graphs/kg0123456789abcdef_dev/backups/backup123/download"
+      )
+      assert response.status_code == 200
+      mock_reserve_graph.assert_called_once_with(
+        graph_id="kg0123456789abcdef", graph_tier="ladybug-standard"
+      )
     finally:
       if get_current_user_with_deprovisioned_graph in app.dependency_overrides:
         del app.dependency_overrides[get_current_user_with_deprovisioned_graph]
@@ -643,7 +667,7 @@ class TestBackupDownloadEndpoint:
       assert "not found" in response.json()["detail"].lower()
       # No URL was issued, so the reservation goes back.
       mock_release.assert_called_once_with(
-        user_id="test-user-123", resource_id="kg0123456789abcdef"
+        user_id=None, resource_id="kg0123456789abcdef"
       )
     finally:
       if get_current_user_with_deprovisioned_graph in app.dependency_overrides:

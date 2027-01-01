@@ -31,7 +31,7 @@ DEFAULT_GRAPH_BILLING_PLANS: list[dict[str, Any]] = [
     "description": "Enhanced performance and expanded subgraph capacity for growing teams",
     "base_price_cents": 24900,  # $249/month
     "monthly_credit_allocation": 32000,  # ~800 agent calls/month
-    "backup_downloads_per_month": 20,
+    "backup_downloads_per_month": 10,
     "max_documents": 1000,
     "priority_support": True,
   },
@@ -41,7 +41,7 @@ DEFAULT_GRAPH_BILLING_PLANS: list[dict[str, Any]] = [
     "description": "Maximum performance and scale with the highest subgraph capacity",
     "base_price_cents": 59900,  # $599/month
     "monthly_credit_allocation": 100000,  # ~2,600 agent calls/month
-    "backup_downloads_per_month": 40,
+    "backup_downloads_per_month": 10,
     "max_documents": 10000,
     "priority_support": True,
   },

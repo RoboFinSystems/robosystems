@@ -346,14 +346,14 @@ Downloading is a read, not an operation. Ask for a time-limited presigned URL, t
 
 ```bash
 # Returns { "download_url": "...", "expires_at": "...", "backup_id": "..." }
-curl -s "https://api.robosystems.ai/v1/graphs/kg1a2b3c4d5e6f7a8b/backups/backup_01J9ZK8N4R5T6V7W8X9YABCDEF/download?expires_in=3600" \
+curl -s "https://api.robosystems.ai/v1/graphs/kg1a2b3c4d5e6f7a8b/backups/backup_01J9ZK8N4R5T6V7W8X9YABCDEF/download?expires_in=900" \
   -H "X-API-Key: $ROBOSYSTEMS_API_KEY"
 
 # Fetch the file — the presigned URL carries its own auth, so no API key here
 curl -L -o backup.zip "PASTE_THE_DOWNLOAD_URL"
 ```
 
-The URL expires after `expires_in` seconds (300–86400, default 3600), and each download counts against your graph tier's or repository plan's monthly download allowance.
+The URL expires after `expires_in` seconds (300–900, default 900; a larger value is reduced to 900). Start the download inside that window and it runs to its end. Each URL counts against a monthly allowance: 10 for a graph, shared by everyone who can download from it and by its subgraphs, or your repository plan's own.
 
 ### Which File You Get
 

@@ -146,15 +146,43 @@ class TestDownloadRateLimiter:
       ):
         results = await asyncio.gather(
           *(
-            DownloadRateLimiter.reserve_graph_download(
-              "user123", "kg1", "ladybug-standard"
-            )
+            DownloadRateLimiter.reserve_graph_download("kg1", "ladybug-standard")
             for _ in range(5)
           )
         )
 
     assert sum(1 for allowed, _, _ in results if allowed) == 1
-    assert redis.values[DownloadRateLimiter._get_key("user123", "kg1")] == 1
+    assert redis.values[DownloadRateLimiter._get_key(None, "kg1")] == 1
+
+  def test_graph_key_carries_no_user(self):
+    key = DownloadRateLimiter._get_key(None, "kg1")
+    month = datetime.now(UTC).strftime("%Y%m")
+    assert key == f"download_limit:kg1:{month}"
+
+  @pytest.mark.parametrize(
+    "tier", ["ladybug-standard", "ladybug-large", "ladybug-xlarge"]
+  )
+  def test_every_graph_tier_has_the_same_allowance(self, tier):
+    assert DownloadRateLimiter.get_graph_tier_monthly_limit(tier) == 10
+
+  @pytest.mark.asyncio
+  async def test_graph_allowance_is_shared_by_its_users(self):
+    """Two admins draw on one counter, so a second admin adds no downloads."""
+    redis = FakeRedis()
+    with patch.object(DownloadRateLimiter, "_get_redis_client", return_value=redis):
+      with patch.object(
+        DownloadRateLimiter, "get_graph_tier_monthly_limit", return_value=1
+      ):
+        first, _, _ = await DownloadRateLimiter.reserve_graph_download(
+          "kg1", "ladybug-standard"
+        )
+        second, _, _ = await DownloadRateLimiter.reserve_graph_download(
+          "kg1", "ladybug-standard"
+        )
+        await DownloadRateLimiter.release_download(None, "kg1")
+
+    assert (first, second) == (True, False)
+    assert redis.values[DownloadRateLimiter._get_key(None, "kg1")] == 0
 
   @pytest.mark.asyncio
   async def test_release_returns_a_reservation(self):

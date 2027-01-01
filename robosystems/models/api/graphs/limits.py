@@ -65,7 +65,7 @@ class BackupLimits(BaseModel):
   )
   max_downloads_per_month: int | None = Field(
     default=None,
-    description="Backup downloads allowed per user per calendar month (UTC)",
+    description="Backup downloads allowed on the graph per calendar month (UTC)",
   )
 
 

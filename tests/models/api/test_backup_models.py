@@ -166,12 +166,12 @@ class TestBackupDownloadUrlResponse:
   def test_valid_response(self):
     model = BackupDownloadUrlResponse(
       download_url="https://s3.amazonaws.com/bucket/backup.tar.gz?signed=true",
-      expires_in=3600,
+      expires_in=600,
       expires_at=1705315200.0,
       backup_id="bk_123",
       graph_id="kg1234567890abcdef",
     )
-    assert model.expires_in == 3600
+    assert model.expires_in == 600
 
   def test_expires_in_minimum(self):
     model = BackupDownloadUrlResponse(
@@ -196,18 +196,18 @@ class TestBackupDownloadUrlResponse:
   def test_expires_in_maximum(self):
     model = BackupDownloadUrlResponse(
       download_url="https://example.com",
-      expires_in=86400,
+      expires_in=900,
       expires_at=1705315200.0,
       backup_id="bk_123",
       graph_id="kg123",
     )
-    assert model.expires_in == 86400
+    assert model.expires_in == 900
 
   def test_expires_in_above_maximum(self):
     with pytest.raises(ValidationError):
       BackupDownloadUrlResponse(
         download_url="https://example.com",
-        expires_in=86401,
+        expires_in=901,
         expires_at=1705315200.0,
         backup_id="bk_123",
         graph_id="kg123",
