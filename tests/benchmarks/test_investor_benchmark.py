@@ -416,18 +416,15 @@ def test_the_style_keys_name_rows_the_style_has():
     assert {qname for qname, _, _ in key["lines"]} <= declared
 
 
-def test_a_style_block_carries_the_names_the_style_places_by_name():
+def test_a_style_block_says_it_is_a_style_and_names_each_row():
   from benchmarks.investor.fixture import style_block
+  from robosystems.operations.standardization.styles import load_style
 
-  anchors = style_block("CorporateFiler")["metadata"]["anchors"]
-  cash = anchors["fs:CashAndCashEquivalentsAtCarryingValue"]
-  assert cash[0] == "us-gaap:CashAndCashEquivalentsAtCarryingValue"
-  assert (
-    "us-gaap:CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations"
-    in cash
-  )
-  # An element is anchored once a statement: each cash flow row that is on
-  # another statement too is an element of its own.
-  flow = [n for q, names in anchors.items() if q.endswith("_CashFlow") for n in names]
-  assert len(flow) == len(set(flow))
-  assert "anchors" not in style_block("CorporateFiler", anchors=False)["metadata"]
+  block = style_block("CorporateFiler")
+  said = block["metadata"]["style"]
+  style = load_style("CorporateFiler")
+  assert said["name"] == "CorporateFiler" and said["version"] == style.target.version
+  declared = {e["qname"] for e in block["elements"]}
+  for statement, rows in style.rows.items():
+    assert set(said["rows"][statement]) == set(rows)
+    assert set(said["rows"][statement].values()) <= declared

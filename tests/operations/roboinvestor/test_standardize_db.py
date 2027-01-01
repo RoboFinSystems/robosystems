@@ -2396,7 +2396,7 @@ US_GAAP = "us-gaap"
 def _style_framework(session) -> str:
   from benchmarks.investor.fixture import style_block
 
-  block = style_block("CorporateFiler", anchors=False)
+  block = style_block("CorporateFiler")
   return create_taxonomy_block(
     session, CreateTaxonomyBlockRequest.model_validate(block), "usr_1"
   ).id
@@ -2508,7 +2508,8 @@ def test_a_report_is_placed_into_a_reporting_style_by_code(tenant):
   assert cash["source_concepts"] == ["us-gaap:CashAndCashEquivalentsAtCarryingValue"]
 
 
-def test_a_fix_moves_a_line_to_the_row_it_names(tenant):
+@pytest.mark.parametrize("move", ["is", "answered"])
+def test_a_fix_moves_a_line_to_the_row_it_names(tenant, move):
   taxonomy_id = _style_framework(tenant)
   report_id, model = _filed(tenant)
   mapping = _style_map(
@@ -2518,7 +2519,7 @@ def test_a_fix_moves_a_line_to_the_row_it_names(tenant):
       {
         "statement": "balance",
         "line": "co:DepositsWithSuppliers",
-        "move": "is",
+        "move": move,
         "row": "fs:PrepaidExpenseCurrent",
       }
     ],

@@ -2096,16 +2096,20 @@ class MappingFix(BaseModel):
     ..., description="The statement the line is on."
   )
   line: str = Field(..., description="The line, as the report names it.")
-  move: Literal["is", "is not", "no value"] = Field(
+  move: Literal["is", "is not", "no value", "answered"] = Field(
     ...,
     description=(
       "`is`: the line is read as the row named in `row`. `is not`: it is not "
       "what its name says, and is placed as a line with no name the style "
-      "knows. `no value`: it carries nothing."
+      "knows. `no value`: it carries nothing. `answered`: an answer for a "
+      "line code left on the line for what a total's named lines do not take; "
+      "it moves the line to `row` only where no total the report states "
+      "changes by it, and is ignored otherwise."
     ),
   )
   row: str | None = Field(
-    default=None, description="For `is`: the framework's line or total."
+    default=None,
+    description="For `is` and `answered`: the framework's line or total.",
   )
 
 

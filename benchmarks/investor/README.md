@@ -236,29 +236,25 @@ uv run python -m benchmarks.investor.graph_key          # the four keys, from th
 uv run python -m benchmarks.investor.operator HSY --style CorporateFiler
 ```
 
-The style block carries the style's own knowledge of standard element names
-as the framework's anchors (`fixture.style_anchors`): a row takes the element
-of its own name, and the names the style anchors to it. The operator places
-those lines itself and asks a model about the rest; `--no-anchors` loads the
-style without them, so every line is asked, as for a statement read from a
-page.
+The style block says it is a style (`metadata.style`), so the platform places
+the report's lines by code, as it does for the public SEC repository, and the
+operator asks a model only about the lines code leaves under a total with no
+named line. An answer every run agrees on is stored as a fix on the mapping.
 
-A shakedown. With anchors, on the four keyed filings and one model, 53 to 64
-of the lines the operator placed are on the row the graph has them on and 4
-to 11 are not, most of those a judgement between two rows. No run stored a
-report, for causes that are the engine's and not the model's, each of which
-the corpus code handles and a mapping cannot yet say:
+Read a score on this target for what it is. The key is what code alone makes
+of the filing, so the lines code places match it by construction, and a line
+an agreed answer moves differs from it by design. The run prints each answer:
+those are proposals for a person to judge, and one that holds across filers
+belongs in the style as an anchor. A run is `stored` when the report was
+stored with every check holding.
 
-- a line the filing states only by member (common stock by class) cannot be
-  a term of a mapping, so the total above it does not add up;
-- a style lists some rows on two statements, and the cash flow copy is an
-  element of its own here (`fixture.style_qname`), but a mapping lets a
-  reported element feed one line, so a gain stated on the income statement
-  and again among the cash flow adjustments is placed once;
-- a total the filer states as one figure with no parts (revenue) has nothing
-  to be computed from;
-- total equity with minority interests is a second name for the style's
-  equity total, and where a filer states both the tie is to the wrong one.
+A shakedown: the four keyed filings, one model, one pass. All four stored
+with every check holding; 75 to 82 of 77 to 83 keyed lines equal the key, and
+the rest follow from 0 to 6 answers a filing. A style lists some rows on two
+statements with a different amount on each, and a framework in a graph holds
+one value an element, so the cash flow statement's copy of such a row is an
+element of its own here (`fixture.style_qname`). Only the period asked for is
+standardized.
 
 **A reader outside the stack.** `--readings DIR` receives, in place of the
 filing's holon, what a reader of your own read from the filing's PDF: one

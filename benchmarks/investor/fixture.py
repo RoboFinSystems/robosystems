@@ -259,39 +259,10 @@ def style_qname(style: Style, statement: str, row: str) -> str:
   return f"{STYLE_PREFIX}:{local}{'_CashFlow' if shared else ''}"
 
 
-def style_anchors(style: Style) -> dict[str, list[str]]:
-  """What the style says of standard element names, as a framework's anchors:
-  a row takes the element of its own name, and each name the style anchors to
-  a row that is not a total, or gives as a second name for a row."""
-  out: dict[str, list[str]] = {}
-  for statement, rows in style.rows.items():
-    seen: set[str] = set()
-    named = [(row, row) for row in rows]
-    named += [
-      (element, "")
-      for at, element in sorted([*style.anchors, *style.options])
-      if at == statement
-    ]
-    for element, own in named:
-      local = element.rsplit(":", 1)[-1]
-      if local in seen:
-        continue
-      row = own
-      if not row:
-        found = style.row_for(element, statement)
-        second_name = (statement, element) in style.options
-        if not found or (style.is_total(found[0], statement) and not second_name):
-          continue
-        row = found[0]
-      seen.add(local)
-      out.setdefault(style_qname(style, statement, row), []).append(f"us-gaap:{local}")
-  return out
-
-
-def style_block(name: str, anchors: bool = True) -> dict[str, Any]:
+def style_block(name: str) -> dict[str, Any]:
   """An rs-gaap filer style as the body `create-taxonomy-block` takes: a
   statement's rows in the style's order, the style's own sums as its totals,
-  and, with ``anchors``, the element names the style places by name."""
+  and the record that makes it a reporting style to the platform."""
   style = load_style(name)
   declared: dict[str, Any] = {}
   for package in _STYLE_PACKAGES:
@@ -387,17 +358,14 @@ def style_block(name: str, anchors: bool = True) -> dict[str, Any]:
           for statement, rows in style.rows.items()
         },
       },
-      **({"anchors": style_anchors(style)} if anchors else {}),
     },
   }
 
 
-def load_framework(
-  mcp: McpClient, style: str | None = None, anchors: bool = True
-) -> Framework:
+def load_framework(mcp: McpClient, style: str | None = None) -> Framework:
   """The stand-in framework, or a filer style as one, loaded through the same
   tool a person would use."""
-  block = style_block(style, anchors) if style else framework_block()
+  block = style_block(style) if style else framework_block()
   made = mcp.read("create-taxonomy-block", block)
   made = made.get("result", made)
   if "id" not in made:

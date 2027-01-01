@@ -321,13 +321,13 @@ def set_report_mapping(
       )
     for fix in body.fixes:
       rows = style.rows.get(fix.statement, {})
-      if fix.move == "is" and fix.row not in rows.values():
+      if fix.move in ("is", "answered") and fix.row not in rows.values():
         problems.append(
           f"'{fix.row}' is not a row of {taxonomy.name} on the {fix.statement} "
           "statement"
         )
-      if fix.move != "is" and fix.row is not None:
-        problems.append(f"'{fix.line}': only an `is` fix names a row")
+      if fix.move not in ("is", "answered") and fix.row is not None:
+        problems.append(f"'{fix.line}': only `is` and `answered` name a row")
   wanted = {term.element for rule in body.rules for term in rule.terms}
   wanted |= {term.element for tie in body.ties for term in tie.reported}
   wanted |= {rule.remainder.reported for rule in body.rules if rule.remainder}
@@ -1466,6 +1466,7 @@ def standardize_report(
       raise StandardizeError(str(exc)) from exc
     lines = face_lines(model, end, start)
     fixes: dict[str, list[Override]] = {}
+    answers: dict[str, dict[str, str]] = {}
     for fix in meta.get("fixes") or []:
       row = next(
         (
@@ -1475,6 +1476,10 @@ def standardize_report(
         ),
         None,
       )
+      if fix["move"] == "answered":
+        if row:
+          answers.setdefault(fix["statement"], {})[fix["line"]] = row
+        continue
       fixes.setdefault(fix["statement"], []).append(
         Override(line=fix["line"], move=fix["move"], row=row)
       )
@@ -1485,6 +1490,7 @@ def standardize_report(
     checks: list[dict[str, Any]] = []
     problems: list[str] = []
     left: list[dict[str, Any]] = []
+    warnings: list[str] = []
     coverage: Counter[str] = Counter()
     unfooted: set[str] = set()
     for statement, own in style.rows.items():
@@ -1492,8 +1498,12 @@ def standardize_report(
       if not stated:
         continue
       found, sources = standardized(
-        stated, read, Fixes(overrides=tuple(fixes.get(statement, ())))
+        stated,
+        read,
+        Fixes(overrides=tuple(fixes.get(statement, ()))),
+        answers.get(statement),
       )
+      stating = {source.total: source.line for source in sources if source.total}
       for row in found:
         if row.reading != STANDARDIZED or row.value is None:
           continue
@@ -1504,11 +1514,21 @@ def standardize_report(
         values[qname], status[qname] = row.value, row.how
         counted[qname] = max(row.parts, 1)
         if row.is_total and row.check is not None:
+          # A total the report does not foot as received fails in the report,
+          # not in the reading of it: said, and not held against the reading.
+          own_total = stating.get(row.row)
+          as_received = row.check == "fails" and own_total in broken
+          if as_received:
+            warnings.append(
+              f"{own_total} does not foot in the report as received; it is "
+              f"what {qname} is read from"
+            )
           checks.append(
             {
               "check": "tie-back",
-              "ok": row.check != "fails",
-              "detail": f"{qname}: the report's own total, {row.check}",
+              "ok": row.check != "fails" or as_received,
+              "detail": f"{qname}: the report's own total, "
+              + ("does not foot as received" if as_received else row.check),
             }
           )
       for source in sources:
@@ -1586,7 +1606,7 @@ def standardize_report(
       coverage=dict(coverage),
       left=left,
       problems=problems,
-      warnings=[],
+      warnings=warnings,
       lines=lines_out,
       rounding=unit_size,
       unfooted=frozenset(unfooted),
