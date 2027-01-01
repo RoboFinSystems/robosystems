@@ -212,8 +212,8 @@ Parameters:
     Type: String
   BackupDownloadAlarmBytesPerHour:
     Type: Number
-    Default: 107374182400
-    Description: Bytes read from the graph backup prefix in one hour that raise the alarm (default 100 GiB). The platform's own reads of an archive count too.
+    Default: 5368709120
+    Description: Bytes read from the graph backup prefix in one hour that raise the alarm (default 5 GiB). The platform's own reads of an archive count too, so keep it well above a night's backups.
   PublicDataBucketArn:
     Type: String
   PublicDataCDNURL:
