@@ -214,6 +214,25 @@ operator reads the face of the statements only, so a framework line the key
 fills from a note (interest paid, for a filer that states it nowhere on the
 face) comes out as not placed.
 
+**A reader outside the stack.** `--readings DIR` receives, in place of the
+filing's holon, what a reader of your own read from the filing's PDF: one
+`<ticker>.json` a company, holding a `reading` (the report reader's record,
+`robosystems/operations/roboinvestor/reading.py`). It is built into a report
+the way the report reader builds one, every value looked for on its page and
+every printed total footed, and a reading with a doubt is not received unless
+`--doubted` says to. `--read-only` stops there and scores tier A, with no
+model call:
+
+```bash
+uv run python -m benchmarks.investor.operator --readings DIR --read-only
+uv run python -m benchmarks.investor.operator --readings DIR --model openai-compat
+```
+
+A reading made from the filing's own tags holds 203 of Kraft Heinz's 215 face
+values: 8 are not printed on the three statement pages, a dash the filer tags
+as zero is read as a blank, and the date of the earliest opening cash balance
+is not on the page.
+
 `framework.json` gives four cash flow lines a `credit` balance (capital
 expenditure, interest paid, dividends paid, share repurchases): they state
 cash going out as a positive amount. The operator reads that to sign a cash
