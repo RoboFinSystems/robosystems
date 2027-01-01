@@ -165,15 +165,15 @@ class BackupDownloadUrlResponse(BaseModel):
       "examples": [
         {
           "download_url": "https://s3.amazonaws.com/robosystems-user-prod/graph-backups/databases/kg1a2b3c4d5/full/backup-20240115_100000.lbdb.zip?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=...",
-          "expires_in": 3600,
-          "expires_at": 1705315200.0,
+          "expires_in": 900,
+          "expires_at": 1705312500.0,
           "backup_id": "bk1a2b3c4d5",
           "graph_id": "kg1a2b3c4d5",
         },
         {
           "download_url": "https://s3.amazonaws.com/robosystems-user-prod/graph-backups/databases/kg9f8e7d6c5/full/backup-20240114_183000.lbdb.zip?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=...",
-          "expires_in": 86400,
-          "expires_at": 1705401600.0,
+          "expires_in": 600,
+          "expires_at": 1705315800.0,
           "backup_id": "bk9f8e7d6c5",
           "graph_id": "kg9f8e7d6c5",
         },
@@ -198,9 +198,9 @@ class BackupDownloadUrlResponse(BaseModel):
   expires_in: int = Field(
     ...,
     description="URL expiration time in seconds from now",
-    examples=[3600],
+    examples=[900],
     ge=300,
-    le=86400,
+    le=900,
   )
   expires_at: float = Field(
     ...,

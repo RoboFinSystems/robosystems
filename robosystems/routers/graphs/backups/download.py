@@ -19,6 +19,7 @@ from robosystems.middleware.auth.dependencies import (
 )
 from robosystems.middleware.graph.types import GRAPH_OR_SUBGRAPH_ID_PATTERN
 from robosystems.middleware.graph.utils import MultiTenantUtils
+from robosystems.middleware.graph.utils.subgraph import parse_subgraph_id
 from robosystems.middleware.otel.metrics import (
   endpoint_metrics_decorator,
   get_endpoint_metrics,
@@ -33,6 +34,10 @@ from robosystems.models.core import Graph, User, UserRepository
 from .utils import get_backup_manager, verify_admin_access
 
 router = APIRouter()
+
+# The link only has to be live when the download starts; a transfer already
+# under way runs to its end.
+MAX_DOWNLOAD_URL_SECONDS = 900
 
 
 @router.get(
@@ -70,7 +75,13 @@ async def get_backup_download_url(
     ..., description="Graph database identifier", pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN
   ),
   expires_in: int = Query(
-    3600, ge=300, le=86400, description="URL expiration time in seconds"
+    MAX_DOWNLOAD_URL_SECONDS,
+    ge=300,
+    le=86400,
+    description=(
+      "URL expiration time in seconds. A value above 900 is reduced to 900; "
+      "the response carries the lifetime the URL was issued with."
+    ),
   ),
   # Export grace period: see list_backups.
   current_user: User = Depends(get_current_user_with_deprovisioned_graph),
@@ -97,12 +108,21 @@ async def get_backup_download_url(
     zstd-compressed LadybugDB file; `zstd -d` it. Allow disk for roughly 2x the download size.
 
   Returns the download URL and its expiration. `expires_in` ranges from 5
-  minutes to 24 hours.
+  to 15 minutes: start the download inside that window, and it runs to its
+  end however long it takes. A larger value is accepted and reduced to 15
+  minutes.
+
+  Each URL counts against a monthly allowance: the graph's own, shared by
+  everyone who can download from it and by its subgraphs, or the
+  subscriber's on a shared repository.
   """
   # The id the monthly counter keys on; a reservation and its release must
   # resolve a subgraph to its parent (`sec_historical` → `sec`).
   quota_resource_id = graph_id
+  # Shared repositories count per subscriber, dedicated graphs per graph.
+  quota_user_id: str | None = str(current_user.id)
   reserved = False
+  expires_in = min(expires_in, MAX_DOWNLOAD_URL_SECONDS)
   try:
     is_shared = MultiTenantUtils.is_shared_repository_or_subgraph(graph_id)
     has_tier_limit = False
@@ -171,6 +191,10 @@ async def get_backup_download_url(
 
       if graph_record.graph_tier:
         has_tier_limit = True
+        quota_user_id = None
+        subgraph = parse_subgraph_id(graph_id)
+        if subgraph:
+          quota_resource_id = subgraph.parent_graph_id
         tier_limit = DownloadRateLimiter.get_graph_tier_monthly_limit(
           str(graph_record.graph_tier)
         )
@@ -180,8 +204,7 @@ async def get_backup_download_url(
           remaining,
           resets_at,
         ) = await DownloadRateLimiter.reserve_graph_download(
-          user_id=str(current_user.id),
-          graph_id=graph_id,
+          graph_id=quota_resource_id,
           graph_tier=str(graph_record.graph_tier),
         )
 
@@ -250,5 +273,5 @@ async def get_backup_download_url(
     # A reservation that issued no URL goes back to the allowance.
     if reserved:
       await DownloadRateLimiter.release_download(
-        user_id=str(current_user.id), resource_id=quota_resource_id
+        user_id=quota_user_id, resource_id=quota_resource_id
       )

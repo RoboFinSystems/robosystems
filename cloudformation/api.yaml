@@ -210,6 +210,10 @@ Parameters:
     Type: String
   UserDataBucketArn:
     Type: String
+  BackupDownloadAlarmBytesPerHour:
+    Type: Number
+    Default: 107374182400
+    Description: Bytes read from the graph backup prefix in one hour that raise the alarm (default 100 GiB). The platform's own reads of an archive count too.
   PublicDataBucketArn:
     Type: String
   PublicDataCDNURL:
@@ -1301,6 +1305,27 @@ Resources:
       Dimensions:
         - Name: LoadBalancer
           Value: !GetAtt ApiALB.LoadBalancerFullName
+      TreatMissingData: notBreaching
+      AlarmActions:
+        !If [HasAlertEmail, [!Ref SecurityAlertTopic], !Ref "AWS::NoValue"]
+
+  BackupDownloadVolumeAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub robosystems-${Environment}-backup-download-volume
+      AlarmDescription: Unusual volume read from the graph backup prefix in one hour
+      MetricName: BytesDownloaded
+      Namespace: AWS/S3
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: !Ref BackupDownloadAlarmBytesPerHour
+      ComparisonOperator: GreaterThanThreshold
+      Dimensions:
+        - Name: BucketName
+          Value: !Select [5, !Split [":", !Ref UserDataBucketArn]]
+        - Name: FilterId
+          Value: graph-backups
       TreatMissingData: notBreaching
       AlarmActions:
         !If [HasAlertEmail, [!Ref SecurityAlertTopic], !Ref "AWS::NoValue"]

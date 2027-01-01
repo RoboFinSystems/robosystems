@@ -1,6 +1,7 @@
-"""Monthly backup-download limits, counted per user and resource per
-calendar month (UTC). Shared-repository limits come from the adapter
-manifests, dedicated-graph limits from ``config/billing/core.py``."""
+"""Monthly backup-download limits per calendar month (UTC). A shared
+repository counts per subscriber, with limits from the adapter manifests; a
+dedicated graph counts once for the whole graph, whoever asks, with limits
+from ``config/billing/core.py``."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -24,8 +25,12 @@ class DownloadRateLimiter:
     return create_async_redis_client(ValkeyDatabase.RATE_LIMITS)
 
   @classmethod
-  def _get_key(cls, user_id: str, resource_id: str) -> str:
+  def _get_key(cls, user_id: str | None, resource_id: str) -> str:
+    """One counter per user on a resource, or per resource when no user is
+    given."""
     month = datetime.now(UTC).strftime("%Y%m")
+    if user_id is None:
+      return f"download_limit:{resource_id}:{month}"
     return f"download_limit:{resource_id}:{user_id}:{month}"
 
   @classmethod
@@ -62,7 +67,7 @@ class DownloadRateLimiter:
   @classmethod
   async def _reserve(
     cls,
-    user_id: str,
+    user_id: str | None,
     resource_id: str,
     monthly_limit: int,
   ) -> tuple[bool, int, datetime]:
@@ -106,16 +111,18 @@ class DownloadRateLimiter:
   @classmethod
   async def reserve_graph_download(
     cls,
-    user_id: str,
     graph_id: str,
     graph_tier: str,
   ) -> tuple[bool, int, datetime]:
+    """Take one download from the graph's own allowance. Pass the parent's id
+    for a subgraph: the allowance belongs to the instance."""
     monthly_limit = cls.get_graph_tier_monthly_limit(graph_tier)
-    return await cls._reserve(user_id, graph_id, monthly_limit)
+    return await cls._reserve(None, graph_id, monthly_limit)
 
   @classmethod
-  async def release_download(cls, user_id: str, resource_id: str) -> None:
-    """Return a reserved download that produced no URL."""
+  async def release_download(cls, user_id: str | None, resource_id: str) -> None:
+    """Return a reserved download that produced no URL. ``user_id`` is None
+    for a dedicated graph, as it was on the reservation."""
     redis_client = None
     try:
       redis_client = cls._get_redis_client()

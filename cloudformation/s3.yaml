@@ -226,6 +226,11 @@ Resources:
       # actually reclaims space, so keep them paired.
       VersioningConfiguration:
         Status: Enabled
+      # Request metrics for the backup prefix, so bytes read from it can be
+      # alarmed on (the alarm is in api.yaml, beside the alert topic).
+      MetricsConfigurations:
+        - Id: graph-backups
+          Prefix: graph-backups/
       LifecycleConfiguration:
         Rules:
           # Pre-ingestion uploads expire after 30 days. S3 prefix matching is
