@@ -414,3 +414,20 @@ def test_the_style_keys_name_rows_the_style_has():
   for path in keys:
     key = load_key(path.stem, "CorporateFiler")
     assert {qname for qname, _, _ in key["lines"]} <= declared
+
+
+def test_a_style_block_carries_the_names_the_style_places_by_name():
+  from benchmarks.investor.fixture import style_block
+
+  anchors = style_block("CorporateFiler")["metadata"]["anchors"]
+  cash = anchors["fs:CashAndCashEquivalentsAtCarryingValue"]
+  assert cash[0] == "us-gaap:CashAndCashEquivalentsAtCarryingValue"
+  assert (
+    "us-gaap:CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations"
+    in cash
+  )
+  # An element is anchored once a statement: each cash flow row that is on
+  # another statement too is an element of its own.
+  flow = [n for q, names in anchors.items() if q.endswith("_CashFlow") for n in names]
+  assert len(flow) == len(set(flow))
+  assert "anchors" not in style_block("CorporateFiler", anchors=False)["metadata"]

@@ -253,6 +253,24 @@ def _held_standardized(
     )
 
 
+def _anchored(
+  lines: list[ReportLine], statement: str, framework: Framework
+) -> dict[str, Pick]:
+  """The lines of one statement the framework anchors, each as the pick a run
+  would have made. Only a line the report states under an element of its own:
+  a second line on an element, stated by member, is a question."""
+  anchors = framework.anchors.get(statement, {})
+  totals = framework.totals.get(statement, {})
+  out: dict[str, Pick] = {}
+  for line in lines:
+    if line.statement != statement or line.element or line.adjusted:
+      continue
+    target = anchors.get(line.name)
+    if target:
+      out[line.name] = Pick("total" if target in totals else "line", target)
+  return out
+
+
 def _reviewed(held: tuple[HeldMapping, ...]) -> ReportMappingRef | None:
   return next((m.ref for m in held if m.ref.status == "reviewed"), None)
 
@@ -460,11 +478,23 @@ class StandardizeOperator(Operator):
       if any(line.statement == s for line in lines)
       and any(at == s for at in framework.lines.values())
     ]
-    total_calls = len(statements) * request.runs
+    # A line the framework anchors is placed by code, the same in every run;
+    # a model is asked about the rest.
+    anchored = {s: _anchored(lines, s, framework) for s in statements}
+    asking = {
+      s: [
+        line for line in lines if line.statement == s and line.name not in anchored[s]
+      ]
+      for s in statements
+    }
+    total_calls = sum(1 for s in statements if asking[s]) * request.runs
     for statement in statements:
       rows = [line for line in lines if line.statement == statement]
       runs: list[dict[str, Pick]] = []
       for _ in range(request.runs):
+        if not asking[statement]:
+          runs.append(dict(anchored[statement]))
+          continue
         if await ctx.progress.is_cancelled():
           stopped = "cancelled"
           break
@@ -475,11 +505,11 @@ class StandardizeOperator(Operator):
           stopped = "credit ceiling reached"
           break
         picks = await self._ask(
-          ctx, request, loaded.company, statement, rows, framework, rules
+          ctx, request, loaded.company, statement, asking[statement], framework, rules
         )
         if not picks:
           unanswered += 1
-        runs.append(picks)
+        runs.append(anchored[statement] | picks)
         asked += 1
         if getattr(ctx.ai, "last_call_unbilled", False) is True:
           # Answers that could not be paid for are not stored.
@@ -596,6 +626,8 @@ class StandardizeOperator(Operator):
       # Figures read from outside the statements for a line the face left
       # empty; empty unless `from_notes` is set.
       "from_notes": from_notes,
+      # Lines the framework's own anchors placed, with no model asked.
+      "anchored": sum(len(placed) for placed in anchored.values()),
       "model_calls": asked,
       # Calls that came back with no readable answer: a statement left
       # unsettled by these was not a disagreement.

@@ -637,3 +637,115 @@ class TestWhatARunMayReplace:
     answer = translate_error(refusal, spec.error_map)
     assert answer["error"] == module.REVIEWED_REPORT_KEPT
     assert "rpt_std_before" in answer["message"]
+
+
+class TestAnchors:
+  """A framework may name the elements a report states that each of its lines
+  takes. Those are placed by code, and a model is asked about the rest."""
+
+  @pytest.fixture
+  def anchored(self, monkeypatch, stage):
+    from dataclasses import replace
+
+    framework = replace(
+      FRAMEWORK,
+      anchors={
+        "income": {"co:Sales": "tgt:Revenue", "co:Operating": "tgt:OperatingIncome"}
+      },
+    )
+    monkeypatch.setattr(
+      module,
+      "_load",
+      lambda graph_id, request: module._Loaded(
+        "Example Co", "ent_1", date(2024, 12, 31), framework
+      ),
+    )
+    return framework
+
+  async def test_an_anchored_line_is_placed_and_only_the_rest_is_asked(self, anchored):
+    rest = {"lines": [{"n": 0, "kind": "line", "pick": "costs"}]}
+    ai, tools = FakeAI([rest] * 3), FakeTools()
+    result = await StandardizeOperator().run(context(ai, tools))
+    body = tools.calls[0][1]
+    assert body["rules"] == [
+      {"target": "tgt:Revenue", "terms": [{"element": "co:Sales", "weight": 1.0}]},
+      {"target": "tgt:Costs", "terms": [{"element": "co:Selling", "weight": 1.0}]},
+    ]
+    assert body["ties"][0]["target"] == "tgt:OperatingIncome"
+    assert result.metadata["anchored"] == 2 and result.metadata["model_calls"] == 3
+    asked = ai.calls[0]["messages"][0].content
+    assert '"Selling"' in asked and '"Sales"' not in asked
+    assert result.metadata["outcome"] == "stored"
+
+  async def test_a_statement_anchored_whole_asks_no_model(self, monkeypatch, anchored):
+    from dataclasses import replace
+
+    whole = replace(
+      anchored,
+      anchors={"income": anchored.anchors["income"] | {"co:Selling": "tgt:Costs"}},
+    )
+    monkeypatch.setattr(
+      module,
+      "_load",
+      lambda graph_id, request: module._Loaded(
+        "Example Co", "ent_1", date(2024, 12, 31), whole
+      ),
+    )
+    ai, tools = FakeAI([]), FakeTools()
+    result = await StandardizeOperator().run(context(ai, tools))
+    assert ai.calls == [] and result.metadata["model_calls"] == 0
+    assert result.metadata["anchored"] == 3 and result.metadata["outcome"] == "stored"
+
+  async def test_a_line_stated_by_member_is_still_asked(self, monkeypatch, anchored):
+    from dataclasses import replace
+
+    rows = [replace(ROWS[0], element="co:Sales"), *ROWS[1:]]
+    monkeypatch.setattr(module, "face_lines", lambda *a, **k: list(rows))
+    ai = FakeAI([{"lines": RIGHT[:2]}] * 3)
+    result = await StandardizeOperator().run(context(ai, FakeTools()))
+    assert result.metadata["anchored"] == 1
+    assert '"Sales"' in ai.calls[0]["messages"][0].content
+
+  def test_anchors_are_read_from_the_frameworks_metadata(self):
+    from types import SimpleNamespace
+
+    from robosystems.operations.operators.implementations.standardize.framework import (
+      _anchors,
+    )
+
+    taxonomy = SimpleNamespace(
+      name="Example",
+      metadata_={
+        "anchors": {
+          "tgt:Revenue": ["us-gaap:Revenues", "us-gaap:SalesRevenueNet"],
+          "tgt:OperatingIncome": ["us-gaap:OperatingIncomeLoss"],
+          "tgt:NotThere": ["us-gaap:Goodwill"],
+        }
+      },
+    )
+    lines = {"tgt:Revenue": "income"}
+    totals = {"income": {"tgt:OperatingIncome": "Operating income"}}
+    assert _anchors(taxonomy, lines, totals) == {
+      "income": {
+        "us-gaap:Revenues": "tgt:Revenue",
+        "us-gaap:SalesRevenueNet": "tgt:Revenue",
+        "us-gaap:OperatingIncomeLoss": "tgt:OperatingIncome",
+      }
+    }
+
+  def test_an_element_anchored_to_two_lines_is_refused(self):
+    from types import SimpleNamespace
+
+    from robosystems.operations.operators.implementations.standardize.framework import (
+      _anchors,
+    )
+    from robosystems.operations.roboinvestor.commands.standardize import (
+      StandardizeError,
+    )
+
+    taxonomy = SimpleNamespace(
+      name="Example",
+      metadata_={"anchors": {"tgt:A": ["us-gaap:X"], "tgt:B": ["us-gaap:X"]}},
+    )
+    with pytest.raises(StandardizeError, match="both"):
+      _anchors(taxonomy, {"tgt:A": "income", "tgt:B": "income"}, {})

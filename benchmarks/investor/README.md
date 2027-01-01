@@ -236,15 +236,29 @@ uv run python -m benchmarks.investor.graph_key          # the four keys, from th
 uv run python -m benchmarks.investor.operator HSY --style CorporateFiler
 ```
 
-A shakedown, with three things a first run showed. The graph places a line
-whose tag is a row's own name on that row, and the operator asks a model by
-label, so the two differ where the style has two rows a label fits (property
-with and without finance leases); a score by exact row counts those as
-misses. A line the filing states only by member (common stock by class) is
-not offered to the operator, so a total built from it does not foot and no
-report is stored. And a style lists some rows on two statements with a
-different amount on each, so the cash flow statement's copy of such a row is
-an element of its own here (`fixture.style_qname`).
+The style block carries the style's own knowledge of standard element names
+as the framework's anchors (`fixture.style_anchors`): a row takes the element
+of its own name, and the names the style anchors to it. The operator places
+those lines itself and asks a model about the rest; `--no-anchors` loads the
+style without them, so every line is asked, as for a statement read from a
+page.
+
+A shakedown. With anchors, on the four keyed filings and one model, 53 to 64
+of the lines the operator placed are on the row the graph has them on and 4
+to 11 are not, most of those a judgement between two rows. No run stored a
+report, for causes that are the engine's and not the model's, each of which
+the corpus code handles and a mapping cannot yet say:
+
+- a line the filing states only by member (common stock by class) cannot be
+  a term of a mapping, so the total above it does not add up;
+- a style lists some rows on two statements, and the cash flow copy is an
+  element of its own here (`fixture.style_qname`), but a mapping lets a
+  reported element feed one line, so a gain stated on the income statement
+  and again among the cash flow adjustments is placed once;
+- a total the filer states as one figure with no parts (revenue) has nothing
+  to be computed from;
+- total equity with minority interests is a second name for the style's
+  equity total, and where a filer states both the tie is to the wrong one.
 
 **A reader outside the stack.** `--readings DIR` receives, in place of the
 filing's holon, what a reader of your own read from the filing's PDF: one

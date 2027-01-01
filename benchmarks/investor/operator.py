@@ -166,6 +166,12 @@ def main() -> None:
     help="map into this rs-gaap filer style, scored against the key read from "
     "the SEC graph (keys/style/<style>), in place of the stand-in framework",
   )
+  ap.add_argument(
+    "--no-anchors",
+    action="store_true",
+    help="with --style: load the style without the element names it places by "
+    "name, so a model is asked about every line",
+  )
   ap.add_argument("--skill", action="store_true", help="give the rules document")
   ap.add_argument(
     "--given-period",
@@ -220,7 +226,7 @@ def main() -> None:
         print("      not received: the report reader loads no reading with a doubt")
         continue
     mcp = new_graph(time.strftime("%m%d-%H%M%S"))
-    framework = load_framework(mcp, args.style)
+    framework = load_framework(mcp, args.style, not args.no_anchors)
     _, received_id = receive(mcp, key, holon)
     if args.read_only:
       scored = score(mcp, key, False)

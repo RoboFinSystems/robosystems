@@ -369,6 +369,7 @@ A received report keeps the company's own lines, so two companies' reports do no
 - A structure per statement, with `block_type` `income_statement`, `balance_sheet` or `cash_flow_statement`, and `presentation` associations that list its lines in order.
 - `calculation` associations for each total, from the total to its terms with a `weight`. A total is always computed from these, never mapped.
 - Optionally a `metric` structure with `Derive` rules for ratios, and `metadata.identities` for sums that must come to zero: `[{"name": "Balance sheet balances", "terms": [["fw:Assets", 1], ["fw:Liabilities", -1], ["fw:Equity", -1]]}]`.
+- Optionally `metadata.anchors`, for a framework that knows where some reported elements always go: `{"fw:Goodwill": ["us-gaap:Goodwill"], "fw:Revenue": ["us-gaap:Revenues", "us-gaap:SalesRevenueNet"]}`, a line or total of the framework and the elements it takes whoever reports them. The standardize operator places an anchored line itself and asks a model only about the rest. An element anchored to two lines on one statement is refused.
 
 **2. The mapping.** `set-report-mapping` stores, for one company and one framework, how each framework line is filled:
 
