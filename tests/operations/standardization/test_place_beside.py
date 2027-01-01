@@ -190,6 +190,15 @@ def test_a_cash_flow_opens_on_one_row_whatever_the_filer_tags(name, tag):
   assert "rs-gaap:NetIncomeLoss" in filer.rows["income"]
 
 
+@pytest.mark.parametrize(
+  "name", ["CorporateFiler", "BankFiler", "InsurerFiler", "ReitFiler"]
+)
+def test_cash_tagged_with_discontinued_operations_is_on_the_cash_row(name):
+  tag = "us-gaap:CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations"
+  cash = "rs-gaap:CashAndCashEquivalentsAtCarryingValue"
+  assert load_style(name).row_for(tag, "balance") == (cash, False)
+
+
 def test_the_shipped_styles_are_what_the_generator_leaves():
   nodes = json.loads(OUT.read_text())["@graph"]
   assert open_on_profit_loss(nodes) == nodes

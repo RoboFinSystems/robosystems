@@ -167,6 +167,11 @@ _ANCHORS: dict[str, dict[str, tuple[str, ...]]] = {
       "ConvertibleNotesPayableNoncurrent",
       "DebtInstrumentCarryingAmount",
     ),
+    # A filer that once held a business for sale keeps this name for the cash
+    # line on the face. Left unnamed, its cash sat on the other row.
+    "CashAndCashEquivalentsAtCarryingValue": (
+      "CashAndCashEquivalentsAtCarryingValueIncludingDiscontinuedOperations",
+    ),
   },
   "cashflow": {
     # Where income is split into continuing and discontinued operations, the
