@@ -450,6 +450,12 @@ def _is_external_text(model: XbrlModel, fact: Any) -> bool:
   return concept is not None and concept.is_textblock
 
 
+def tenant_report_model(graph_id: str, report_id: str) -> XbrlModel:
+  """A tenant graph's report as xbrlkit's model, built now and not cached: for
+  a command already running off the loop, in a thread of its own."""
+  return _tenant_model(graph_id, report_id)
+
+
 def _tenant_model(graph_id: str, report_id: str) -> XbrlModel:
   from robosystems.db.extensions import extensions_session
   from robosystems.models.extensions import Report

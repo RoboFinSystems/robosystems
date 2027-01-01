@@ -67,7 +67,14 @@ from robosystems.models.extensions.entity import Entity
 from robosystems.operations.information_block.metrics import cmd_compute_metrics
 from robosystems.operations.roboledger.commands.report_import import import_report
 from robosystems.operations.roboledger.report_budget import rehearse
-from robosystems.operations.standardization import statement_of
+from robosystems.operations.standardization import Override, face_lines, statement_of
+from robosystems.operations.standardization.layers import Fixes
+from robosystems.operations.standardization.place import UNPLACED
+from robosystems.operations.standardization.standardized import (
+  STANDARDIZED,
+  standardized,
+)
+from robosystems.operations.standardization.styles import StyleError, load_style
 
 MAPPING_KIND = "report_mapping"
 STATEMENT_BLOCK_TYPES = ("income_statement", "balance_sheet", "cash_flow_statement")
@@ -239,6 +246,40 @@ def _recompute_other_periods(
     )
 
 
+@dataclass(frozen=True)
+class FrameworkStyle:
+  """A framework that is an rs-gaap reporting style held in the graph: code
+  places a report's lines into it, and a mapping into it holds only fixes."""
+
+  name: str
+  version: str
+  # statement -> the style's row -> the framework's element for it
+  rows: dict[str, dict[str, str]]
+
+
+def framework_style(taxonomy: Taxonomy) -> FrameworkStyle | None:
+  """The style a framework says it is, in its metadata as
+  ``style: {name, version, rows: {statement: {row: element}}}``; None for a
+  framework of a firm's own."""
+  given = (taxonomy.metadata_ or {}).get("style")
+  if given is None:
+    return None
+  try:
+    return FrameworkStyle(
+      name=str(given["name"]),
+      version=str(given["version"]),
+      rows={
+        str(statement): {str(row): str(q) for row, q in rows.items()}
+        for statement, rows in given["rows"].items()
+      },
+    )
+  except (AttributeError, KeyError, TypeError) as exc:
+    raise StandardizeError(
+      f"{taxonomy.name}: `style` must be {{name, version, rows: "
+      "{statement: {row: element}}}}."
+    ) from exc
+
+
 def set_report_mapping(
   session: Session, body: SetReportMappingRequest, created_by: str
 ) -> ReportMappingResponse:
@@ -264,8 +305,29 @@ def set_report_mapping(
       f"Taxonomy '{body.target_taxonomy_id}' is not in this graph."
     )
   target = _target(session, taxonomy)
+  style = framework_style(taxonomy)
 
   problems: list[str] = []
+  if style is None:
+    if not body.rules:
+      problems.append("a mapping takes at least one rule")
+    if body.fixes:
+      problems.append(f"{taxonomy.name} is not a reporting style, so it takes no fixes")
+  else:
+    if body.rules or body.ties:
+      problems.append(
+        f"{taxonomy.name} is a reporting style: code places a report's lines "
+        "into it, so a mapping holds `fixes` and no rules or ties"
+      )
+    for fix in body.fixes:
+      rows = style.rows.get(fix.statement, {})
+      if fix.move == "is" and fix.row not in rows.values():
+        problems.append(
+          f"'{fix.row}' is not a row of {taxonomy.name} on the {fix.statement} "
+          "statement"
+        )
+      if fix.move != "is" and fix.row is not None:
+        problems.append(f"'{fix.line}': only an `is` fix names a row")
   wanted = {term.element for rule in body.rules for term in rule.terms}
   wanted |= {term.element for tie in body.ties for term in tie.reported}
   wanted |= {rule.remainder.reported for rule in body.rules if rule.remainder}
@@ -348,6 +410,7 @@ def set_report_mapping(
         for rule in body.rules
       },
       "ties": [tie.model_dump() for tie in body.ties],
+      **({"fixes": [fix.model_dump() for fix in body.fixes]} if style else {}),
       **_run_stamp(run_id, replaced),
     },
     created_by=created_by,
@@ -702,6 +765,9 @@ class _Projection:
   rounding: float = 1.0
   # A remainder line -> (the reported total, the framework terms taken out).
   remainder_of: dict[str, tuple[str, list[str]]] = field(default_factory=dict)
+  # Totals stored without their terms beside them: ones the report states and
+  # the values under them do not come to.
+  unfooted: frozenset[str] = frozenset()
 
 
 class ReportedFact(NamedTuple):
@@ -971,6 +1037,7 @@ def standardize_report(
   if target is None or target.taxonomy.id != taxonomy.id:
     target = _target(session, taxonomy)
   meta = mapping.metadata_ or {}
+  style = framework_style(taxonomy)
 
   # Layer 1: the report's own facts for the year, and its own tree.
   sets = session.execute(
@@ -1062,8 +1129,13 @@ def standardize_report(
     if isinstance(detail, dict)
   }
 
-  def project(end: date, start: date | None, unit: str | None) -> _Projection:
-    """One period of the report, through the mapping, with its checks."""
+  def period_facts(
+    end: date, start: date | None, unit: str | None
+  ) -> tuple[
+    date | None, str, dict[str, ReportedFact], dict[str, str | None], dict[str, str]
+  ]:
+    """What the report states for one period in one unit: the period's start,
+    the unit, and each element's fact, name and any other unit it is in."""
     if start is None:
       spans = Counter(
         f.period_start
@@ -1103,6 +1175,12 @@ def standardize_report(
       raise StandardizeError(
         f"The report states no value in {unit} for the period to {end.isoformat()}."
       )
+    return start, unit, facts, names, other_unit
+
+  def project(end: date, start: date | None, unit: str | None) -> _Projection:
+    """One period of the report, through the mapping, with its checks."""
+    given = unit
+    start, unit, facts, names, other_unit = period_facts(end, start, unit)
     face = {q for q in qname_of.values() if q in facts}
     problems = list(arc_problems)
 
@@ -1359,14 +1437,173 @@ def standardize_report(
       remainder_of=remainder_of,
     )
 
+  def project_style(end: date, start: date | None, unit: str | None) -> _Projection:
+    """One period of the report placed into a reporting style by code, with
+    the mapping's fixes applied: the same values, sources and checks a
+    projection through rules gives, made by the standardization core."""
+    assert style is not None
+    start, unit, facts, names, _ = period_facts(end, start, unit)
+    unit_size = body.stated_in or _rounding(facts.values())
+    try:
+      read = load_style(style.name)
+    except StyleError as exc:
+      raise StandardizeError(f"{taxonomy.name}: {exc}") from exc
+    if read.target.version != style.version:
+      raise StandardizeError(
+        f"{taxonomy.name} was made from version {style.version} of the "
+        f"{style.name} style and this deployment has {read.target.version}: "
+        "load the style again."
+      )
+    # Imported here: the reader of a report held whole builds on the ledger.
+    from robosystems.operations.roboledger.views.information_blocks import (
+      ReportNotFoundError,
+      tenant_report_model,
+    )
+
+    try:
+      model = tenant_report_model(graph_id, str(report.id))
+    except ReportNotFoundError as exc:
+      raise StandardizeError(str(exc)) from exc
+    lines = face_lines(model, end, start)
+    fixes: dict[str, list[Override]] = {}
+    for fix in meta.get("fixes") or []:
+      row = next(
+        (
+          own
+          for own, q in style.rows.get(fix["statement"], {}).items()
+          if q == fix.get("row")
+        ),
+        None,
+      )
+      fixes.setdefault(fix["statement"], []).append(
+        Override(line=fix["line"], move=fix["move"], row=row)
+      )
+    values: dict[str, float | None] = {}
+    status: dict[str, str] = {}
+    made_from: dict[str, list[tuple[str, float]]] = {}
+    counted: dict[str, int] = {}
+    checks: list[dict[str, Any]] = []
+    problems: list[str] = []
+    left: list[dict[str, Any]] = []
+    coverage: Counter[str] = Counter()
+    unfooted: set[str] = set()
+    for statement, own in style.rows.items():
+      stated = [line for line in lines if line.statement == statement]
+      if not stated:
+        continue
+      found, sources = standardized(
+        stated, read, Fixes(overrides=tuple(fixes.get(statement, ())))
+      )
+      for row in found:
+        if row.reading != STANDARDIZED or row.value is None:
+          continue
+        qname = own.get(row.row)
+        if qname is None or qname not in target.elements:
+          problems.append(f"{taxonomy.name} has no element for the row {row.row}")
+          continue
+        values[qname], status[qname] = row.value, row.how
+        counted[qname] = max(row.parts, 1)
+        if row.is_total and row.check is not None:
+          checks.append(
+            {
+              "check": "tie-back",
+              "ok": row.check != "fails",
+              "detail": f"{qname}: the report's own total, {row.check}",
+            }
+          )
+      for source in sources:
+        if source.reading != STANDARDIZED:
+          continue
+        qname = own.get(source.row or "")
+        if qname and source.weight is not None:
+          coverage["mapped"] += 1
+          if source.line in facts:
+            made_from.setdefault(qname, []).append((source.line, source.weight))
+        elif source.how == UNPLACED and source.value:
+          coverage["left"] += 1
+          left.append(
+            {
+              "element": source.line,
+              "name": source.label,
+              "value": source.value,
+              "is_total": False,
+            }
+          )
+        else:
+          coverage[source.how] += 1
+    # A total is stored with its terms beside it only where they come to it:
+    # one the report states over lines the style places elsewhere is kept as
+    # stated, and the importer is not asked to foot it.
+    for total, terms in target.totals.items():
+      value = values.get(total)
+      if value is None:
+        continue
+      have = [(t, w) for t, w in terms if values.get(t) is not None]
+      allowed = unit_size / 2 * max(1, sum(counted.get(t, 1) for t, _ in have))
+      if not have or abs(_weighted(have, values) - value) > allowed:
+        unfooted.add(total)
+    for identity_name, parts in identities:
+      if any(values.get(t) is None for t, _ in parts):
+        checks.append(
+          {
+            "check": "footing",
+            "ok": False,
+            "detail": f"{identity_name}: an input is not available",
+          }
+        )
+        continue
+      off = _weighted(parts, values)
+      allowed = unit_size / 2 * max(1, sum(counted.get(t, 0) for t, _ in parts))
+      checks.append(
+        {
+          "check": "footing",
+          "ok": abs(off) <= allowed,
+          "exact": abs(off) < 1,
+          "difference": off,
+          "detail": identity_name,
+        }
+      )
+    lines_out = [
+      {
+        "element": q,
+        "name": target.elements[q].name,
+        "kind": "total" if q in target.totals else "line",
+        "value": values.get(q),
+        "status": status.get(q, "not stated"),
+      }
+      for _, listed in target.statements
+      for q in listed
+    ]
+    return _Projection(
+      end=end,
+      start=start,
+      unit=unit,
+      values=values,
+      status=status,
+      made_from=made_from,
+      facts=facts,
+      checks=checks,
+      coverage=dict(coverage),
+      left=left,
+      problems=problems,
+      warnings=[],
+      lines=lines_out,
+      rounding=unit_size,
+      unfooted=frozenset(unfooted),
+    )
+
   first_end = body.period_end or report.period_end
   if first_end is None:
     raise StandardizeError("The report states no period end; give `period_end`.")
-  main = project(first_end, body.period_start, None)
+  if style is not None:
+    main = project_style(first_end, body.period_start, None)
+  else:
+    main = project(first_end, body.period_start, None)
   # Earlier periods the report also states, each kept when the mapping fills
   # at least one of the framework's statements whole.
   earlier: list[_Projection] = []
-  if body.all_periods:
+  # A style is read for the period asked for; the earlier ones are not built.
+  if body.all_periods and style is None:
     ends = sorted(
       {
         f.period_end
@@ -1484,6 +1721,7 @@ def standardize_report(
       term: (total, weight)
       for total in listed
       if total in target.totals
+      and total not in main.unfooted
       and all(term in here for term, _ in target.totals[total])
       for term, weight in target.totals[total]
     }

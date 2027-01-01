@@ -377,6 +377,16 @@ def style_block(name: str, anchors: bool = True) -> dict[str, Any]:
     "rules": [],
     "metadata": {
       "identities": identities,
+      # What makes the framework a reporting style to the platform: code
+      # places a report's lines into it, and a mapping into it holds fixes.
+      "style": {
+        "name": name,
+        "version": style.target.version,
+        "rows": {
+          statement: {row: style_qname(style, statement, row) for row in rows}
+          for statement, rows in style.rows.items()
+        },
+      },
       **({"anchors": style_anchors(style)} if anchors else {}),
     },
   }

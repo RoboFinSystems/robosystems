@@ -2385,3 +2385,186 @@ def test_a_line_stated_twice_is_read_from_the_value_with_the_first_id(tenant):
   assert next(t for t in revenue["terms"] if t["element"] == "co:Sales")["values"] == {
     at: 1234
   }
+
+
+# A framework that is an rs-gaap reporting style: code places the report's
+# lines, and the mapping holds only fixes.
+
+US_GAAP = "us-gaap"
+
+
+def _style_framework(session) -> str:
+  from benchmarks.investor.fixture import style_block
+
+  block = style_block("CorporateFiler", anchors=False)
+  return create_taxonomy_block(
+    session, CreateTaxonomyBlockRequest.model_validate(block), "usr_1"
+  ).id
+
+
+def _filed(session):
+  """A balance sheet in standard names, with one line of the company's own
+  among the current assets. Returns the report's id and its model."""
+  stocks = {
+    "us-gaap:CashAndCashEquivalentsAtCarryingValue": 250,
+    "co:DepositsWithSuppliers": 50,
+    "us-gaap:InventoryNet": 200,
+    "us-gaap:AssetsCurrent": 500,
+    "us-gaap:Assets": 500,
+    "us-gaap:LongTermDebtNoncurrent": 100,
+    "us-gaap:Liabilities": 100,
+    "us-gaap:StockholdersEquity": 400,
+    "us-gaap:LiabilitiesAndStockholdersEquity": 500,
+  }
+
+  def line(concept: str, parent: str | None = None) -> LineRow:
+    return LineRow(concept=concept, parent=parent, weight=1 if parent else None)
+
+  model = build_report(
+    ReportRows(
+      report_id="northgate-filed-2026",
+      entity=EntityRow(identifier="northgate", name="Northgate Provisions Example"),
+      reporting_style="authored-package",
+      period_end=END,
+      form="Annual report",
+      namespaces={
+        "co": "https://example.com/northgate",
+        US_GAAP: "http://fasb.org/us-gaap/2026",
+      },
+      concepts=[
+        ConceptRow(qname=q, label=q.split(":")[1], period_type="instant")
+        for q in stocks
+      ]
+      + [ConceptRow(qname="co:BalanceHead", label="Balance sheet", abstract=True)],
+      sections=[
+        SectionRow(
+          name="Balance sheet",
+          block_type="balance_sheet",
+          head="co:BalanceHead",
+          lines=[
+            line(
+              "us-gaap:CashAndCashEquivalentsAtCarryingValue", "us-gaap:AssetsCurrent"
+            ),
+            line("co:DepositsWithSuppliers", "us-gaap:AssetsCurrent"),
+            line("us-gaap:InventoryNet", "us-gaap:AssetsCurrent"),
+            line("us-gaap:AssetsCurrent", "us-gaap:Assets"),
+            line("us-gaap:Assets"),
+            line("us-gaap:LongTermDebtNoncurrent", "us-gaap:Liabilities"),
+            line("us-gaap:Liabilities", "us-gaap:LiabilitiesAndStockholdersEquity"),
+            line(
+              "us-gaap:StockholdersEquity", "us-gaap:LiabilitiesAndStockholdersEquity"
+            ),
+            line("us-gaap:LiabilitiesAndStockholdersEquity"),
+          ],
+        )
+      ],
+      facts=[
+        FactRow(concept=q, value=v, end=END, unit="USD", decimals=0, source="filed.htm")
+        for q, v in stocks.items()
+      ],
+    )
+  )
+  report_id = import_report(
+    session, GRAPH, holon_text=to_holon(model), entity_id=ISSUER, created_by="usr_1"
+  ).report_id
+  return report_id, model
+
+
+def _style_map(session, taxonomy_id: str, **more):
+  return set_report_mapping(
+    session,
+    SetReportMappingRequest.model_validate(
+      {"entity_id": ISSUER, "target_taxonomy_id": taxonomy_id, **more}
+    ),
+    "usr_1",
+  )
+
+
+_MODEL = (
+  "robosystems.operations.roboledger.views.information_blocks.tenant_report_model"
+)
+
+
+def test_a_report_is_placed_into_a_reporting_style_by_code(tenant):
+  taxonomy_id = _style_framework(tenant)
+  report_id, model = _filed(tenant)
+  mapping = _style_map(tenant, taxonomy_id)
+  assert (mapping.rule_count, mapping.arc_count) == (0, 0)
+  with patch(_MODEL, return_value=model):
+    result = _standardize(tenant, report_id, mapping.mapping_id)
+  assert result.problems == [] and result.left == []
+  assert [c for c in result.checks if not c["ok"]] == []
+  facts = {q: float(f.value) for q, f in _facts(tenant, result.report_id).items()}
+  assert facts["fs:CashAndCashEquivalentsAtCarryingValue"] == 250
+  assert facts["fs:InventoryNet"] == 200
+  # A line of the company's own goes to the row for what its total's named
+  # rows do not take.
+  assert facts["fs:OtherAssetsCurrent"] == 50
+  assert facts["fs:AssetsCurrent"] == 500 and facts["fs:Assets"] == 500
+  assert facts["fs:LiabilitiesAndStockholdersEquity"] == 500
+  cash = _facts(tenant, result.report_id)[
+    "fs:CashAndCashEquivalentsAtCarryingValue"
+  ].provenance
+  assert cash["source_concepts"] == ["us-gaap:CashAndCashEquivalentsAtCarryingValue"]
+
+
+def test_a_fix_moves_a_line_to_the_row_it_names(tenant):
+  taxonomy_id = _style_framework(tenant)
+  report_id, model = _filed(tenant)
+  mapping = _style_map(
+    tenant,
+    taxonomy_id,
+    fixes=[
+      {
+        "statement": "balance",
+        "line": "co:DepositsWithSuppliers",
+        "move": "is",
+        "row": "fs:PrepaidExpenseCurrent",
+      }
+    ],
+  )
+  with patch(_MODEL, return_value=model):
+    result = _standardize(tenant, report_id, mapping.mapping_id)
+  facts = {q: float(f.value) for q, f in _facts(tenant, result.report_id).items()}
+  assert facts["fs:PrepaidExpenseCurrent"] == 50
+  assert "fs:OtherAssetsCurrent" not in facts
+  assert facts["fs:AssetsCurrent"] == 500
+
+
+def test_a_style_takes_fixes_and_a_firms_framework_takes_rules(tenant):
+  style_id = _style_framework(tenant)
+  with pytest.raises(StandardizeError, match="reporting style"):
+    _style_map(tenant, style_id, rules=_rules())
+  with pytest.raises(StandardizeError, match="not a row"):
+    _style_map(
+      tenant,
+      style_id,
+      fixes=[{"statement": "balance", "line": "co:X", "move": "is", "row": "fs:Nope"}],
+    )
+  firm_id, _ = _framework(tenant)
+  with pytest.raises(StandardizeError, match="at least one rule"):
+    _style_map(tenant, firm_id)
+  with pytest.raises(StandardizeError, match="takes no fixes"):
+    _style_map(
+      tenant,
+      firm_id,
+      rules=_rules(),
+      fixes=[{"statement": "balance", "line": "co:Cash", "move": "no value"}],
+    )
+
+
+def test_a_style_loaded_from_another_version_is_refused(tenant):
+  taxonomy_id = _style_framework(tenant)
+  taxonomy = tenant.get(Taxonomy, taxonomy_id)
+  taxonomy.metadata_ = {
+    **taxonomy.metadata_,
+    "style": {**taxonomy.metadata_["style"], "version": "an-older-one"},
+  }
+  tenant.flush()
+  report_id, model = _filed(tenant)
+  mapping = _style_map(tenant, taxonomy_id)
+  with (
+    patch(_MODEL, return_value=model),
+    pytest.raises(StandardizeError, match="load the style again"),
+  ):
+    _standardize(tenant, report_id, mapping.mapping_id)
