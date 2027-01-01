@@ -597,6 +597,10 @@ sec-dump *flags="":
 sec-dump-no-restart *flags="":
     UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.sec_dump {{flags}}
 
+# Download the public ESEF .lbdb dump from Hugging Face (a few GiB) for direct queries: just lbug-query esef "MATCH ..."
+esef-dump *flags="":
+    UV_ENV_FILE={{_local_env}} uv run python -m robosystems.scripts.sec_dump --repo robosystems/esef-xbrl-knowledge-graphs --filename esef.lbdb.zst {{flags}}
+
 # --- Full Pipeline (convenience) ---
 
 # Full pipeline: download → process → materialize (top N companies by market cap)

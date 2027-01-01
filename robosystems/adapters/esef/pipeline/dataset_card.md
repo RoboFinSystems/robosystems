@@ -81,6 +81,16 @@ zstd -d esef.lbdb.zst -o esef.lbdb
 You need about {{free_gib}} GiB free while decompressing. Open the file with the engine version above: a newer release may
 convert it in place.
 
+With a [RoboSystems](https://github.com/RoboFinSystems/robosystems) checkout, one command does the same: it checks the
+archive as it decompresses, lands `data/lbug-dbs/esef.lbdb`, and warns if the checkout pins a different engine.
+
+```bash
+just esef-dump
+just lbug-query esef "MATCH (e:Entity) RETURN count(e)"
+```
+
+That is a direct read of the file. The local API and MCP server do not serve this graph.
+
 ```python
 import ladybug as lbug
 
