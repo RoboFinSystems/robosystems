@@ -157,6 +157,7 @@ just sec-load NVDA 2025    # Load company filings
 just sec-health            # SEC database health
 just sec-reset             # Reset SEC database
 just sec-dump              # Pull the public SEC .lbdb dump from Hugging Face (tens of GiB down, >100 GiB on disk)
+just esef-dump             # Pull the public ESEF .lbdb dump from Hugging Face (a few GiB); direct queries only: just lbug-query esef "..."
 ```
 
 ### Demo Scripts

@@ -19,6 +19,7 @@ Usage:
     just sec-dump --force            # replace an existing data/lbug-dbs/sec.lbdb
     just sec-dump --keep-archive     # keep the .zst after decompression
     just sec-dump-no-restart         # same, without the graph-api restart afterwards
+    just esef-dump                   # the ESEF dump instead (--repo and --filename set for it)
 
 The `just` recipe restarts the graph-api container after a successful run (it
 holds a replaced file open until restarted); this script never touches the
