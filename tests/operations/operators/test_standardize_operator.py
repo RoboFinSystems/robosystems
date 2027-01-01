@@ -135,6 +135,16 @@ class TestRequest:
     with pytest.raises(StandardizeRunError, match="report_id"):
       _request({"report_id": "rpt_1"})
 
+  @pytest.mark.parametrize("from_notes", ["yes", 1, None])
+  def test_from_notes_is_true_or_false(self, from_notes):
+    with pytest.raises(StandardizeRunError, match="from_notes"):
+      _request({"report_id": "r", "target_taxonomy_id": "t", "from_notes": from_notes})
+
+  def test_notes_are_not_read_unless_asked(self):
+    assert _request({"report_id": "r", "target_taxonomy_id": "t"}).from_notes is False
+    asked = {"report_id": "r", "target_taxonomy_id": "t", "from_notes": True}
+    assert _request(asked).from_notes is True
+
   @pytest.mark.parametrize("agreement", ["most", 2, None, ""])
   def test_agreement_is_all_or_majority(self, agreement):
     with pytest.raises(StandardizeRunError, match="agreement"):
