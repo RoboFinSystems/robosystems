@@ -46,6 +46,7 @@ from robosystems.dagster.jobs.graph import (
   backup_graph_job,
   materialize_file_job,
   materialize_graph_job,
+  restage_table_job,
   restore_graph_job,
   stage_file_job,
 )
@@ -245,6 +246,7 @@ all_jobs = [
   backup_graph_job,
   restore_graph_job,
   stage_file_job,
+  restage_table_job,
   materialize_file_job,
   materialize_graph_job,
   # Platform: Graph lifecycle

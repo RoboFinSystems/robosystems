@@ -382,7 +382,8 @@ class DeleteFileOp(BaseModel):
   file_id: str = Field(..., min_length=1, description="File id to delete")
   cascade: bool = Field(
     default=False,
-    description="Also delete the file's rows from DuckDB tables and mark the graph stale",
+    description="Accepted for compatibility and ignored: a delete always "
+    "removes the file's rows from staging",
   )
 
 

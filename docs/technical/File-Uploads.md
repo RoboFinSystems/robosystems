@@ -270,25 +270,24 @@ curl "https://api.robosystems.ai/v1/graphs/kg1a2b3c4d5e6f7a8b/files/<file_id>" \
   -H "X-API-Key: $ROBOSYSTEMS_API_KEY"
 ```
 
-A file's upload status is `pending` or `uploaded` (the enum also defines `failed`, which nothing sets today). Nothing sets it directly — `pending` is minted by `create-file-upload`, and `ingest-file` moves it to `uploaded` once the object has passed its checks. An `ingest-file` call that is refused leaves the file `pending`; fix the cause and call it again, or remove the file with `delete-file`.
+A file's upload status is `pending`, `uploaded` or `deleting` (the enum also defines `failed`, which nothing sets today). Nothing sets it directly — `pending` is minted by `create-file-upload`, `ingest-file` moves it to `uploaded` once the object has passed its checks, and `delete-file` sets `deleting` while a large table is rebuilt without the file. An `ingest-file` call that is refused leaves the file `pending`; fix the cause and call it again, or remove the file with `delete-file`.
 
-**Delete a file** with `POST /v1/graphs/{graph_id}/operations/delete-file`. A plain delete removes the S3 object and the database record. Set `cascade: true` in the body to also remove the file's rows from DuckDB and mark the graph stale (a rebuild is then recommended).
+**Delete a file** with `POST /v1/graphs/{graph_id}/operations/delete-file`. The file's rows leave staging with it: its staging table is rebuilt from the files that remain, or dropped when none do, and the graph is marked stale. The graph itself keeps the rows until it is rebuilt. Then the database record and the S3 object are removed.
 
 ```bash
-# Remove S3 object + DB record only (DuckDB rows excluded from queries, not physically removed)
 curl -X POST "https://api.robosystems.ai/v1/graphs/kg1a2b3c4d5e6f7a8b/operations/delete-file" \
   -H "X-API-Key: $ROBOSYSTEMS_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "file_id": "<file_id>" }'
-
-# Full cascade: also removes DuckDB rows and marks the graph stale
-curl -X POST "https://api.robosystems.ai/v1/graphs/kg1a2b3c4d5e6f7a8b/operations/delete-file" \
-  -H "X-API-Key: $ROBOSYSTEMS_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{ "file_id": "<file_id>", "cascade": true }'
 ```
 
-The envelope's `result` reports what happened: `cascade_deleted`, `tables_affected`, and `graph_marked_stale`.
+The envelope's `result` reports what happened: `status`, `tables_affected`, and `graph_marked_stale`.
+
+- **`status` is `deleted`** when the file is gone. If staging could not be changed the call fails with 503 and nothing is removed, so it can be repeated.
+- **`status` is `deleting`** when the files that remain are large (50 MB or more together): the rebuild runs in the background, and the result carries an `operation_id` to follow at `/v1/operations/{operation_id}/stream`. The file is removed when it finishes.
+- **A file that is still being loaded is refused with 409.** Delete it once its load has finished.
+- **`cascade` in the body is accepted and ignored.** It once chose whether the rows left staging; they always do now.
+- **When two files carry the same key, the one uploaded first supplies the row.** Deleting that file hands the row to the next file that carries it.
 
 ## Monitoring Async Work
 
@@ -353,7 +352,7 @@ For the full request and response schemas (`FileUploadRequest`, `IngestFileOp`, 
 - **Storage tier limit.** `ingest-file` gates on the **measured instance footprint**, not on the sum of staged bytes — the check is scoped to the parent graph, so a subgraph is measured against its parent's box, and blue/green `-wip`/`-prev` build artifacts are excluded so an in-flight rebuild does not reject an upload the durable footprint can absorb. Over the limit returns HTTP 413; usage that cannot be verified returns HTTP 503 with a `Retry-After: 30` header.
 - **Presigned URLs expire in 1 hour.** Re-request the URL if it lapses before you upload.
 - **`Content-Type` on the S3 `PUT` must match** the `content_type` used to generate the URL, or S3 rejects the signature.
-- **Delete without `cascade` leaves DuckDB rows.** A non-cascade delete removes the S3 object and DB record only; DuckDB excludes the file from queries but does not physically remove the data. Set `cascade: true` to remove DuckDB rows and mark the graph stale.
+- **Deleting a file does not change the graph until a rebuild.** The rows leave staging at once and the graph is marked stale; run `materialize` to bring the graph in line.
 - **Main graphs are read-only to Cypher.** Verify ingested data with `POST /query/cypher` reads; you cannot write nodes via Cypher on a main graph (subgraphs are writable).
 
 ## Self-hosted deployments

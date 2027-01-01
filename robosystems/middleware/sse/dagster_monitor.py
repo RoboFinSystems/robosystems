@@ -345,6 +345,7 @@ def build_graph_job_config(
     "restore_graph_job": ["restore_backup"],
     "stage_file_job": ["stage_file_in_duckdb", "materialize_file_to_graph"],
     "materialize_file_job": ["materialize_staged_file"],
+    "restage_table_job": ["restage_table_after_delete"],
     "materialize_graph_job": ["materialize_graph_tables"],
   }
 
