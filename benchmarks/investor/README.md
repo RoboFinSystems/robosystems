@@ -172,6 +172,12 @@ were reworded the same day from what those trials showed. Read a score on
 these three as agreement with a reviewed draft, and each key's `provenance`
 for how it was made.
 
+The lease wording in six balance sheet definitions was made plainer later, from
+two models' misses on Mondelez: a right-of-use asset or a lease liability
+printed as a line of its own belongs with property and with debt. The ruling
+is the one the keys already held, so no key changed. A pass on Mondelez after
+that rewording shows the wording was loose, and nothing more.
+
 A company with no reviewed mapping is scored on tiers A and B, its outcome is
 `stored` when a standardized report was stored, and it has no dry run and no
 loop. Each record keeps every standardized value as stored, so tier C can be
