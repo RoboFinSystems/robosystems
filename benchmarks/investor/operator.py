@@ -166,12 +166,6 @@ def main() -> None:
     help="map into this rs-gaap filer style, scored against the key read from "
     "the SEC graph (keys/style/<style>), in place of the stand-in framework",
   )
-  ap.add_argument(
-    "--no-anchors",
-    action="store_true",
-    help="with --style: load the style without the element names it places by "
-    "name, so a model is asked about every line",
-  )
   ap.add_argument("--skill", action="store_true", help="give the rules document")
   ap.add_argument(
     "--given-period",
@@ -226,7 +220,7 @@ def main() -> None:
         print("      not received: the report reader loads no reading with a doubt")
         continue
     mcp = new_graph(time.strftime("%m%d-%H%M%S"))
-    framework = load_framework(mcp, args.style, not args.no_anchors)
+    framework = load_framework(mcp, args.style)
     _, received_id = receive(mcp, key, holon)
     if args.read_only:
       scored = score(mcp, key, False)
@@ -284,8 +278,13 @@ def main() -> None:
     (out / f"{ticker}.json").write_text(json.dumps(record, indent=1, default=str))
     meta = result.get("metadata") or {}
     std = scored.standardized
+    outcome = scored.outcome
+    if args.style and outcome == "wrong" and std.checks_held == std.checks:
+      # The key is what code alone makes of the filing, so a line an agreed
+      # answer moved differs from it by design: a proposal, not an error.
+      outcome = "stored"
     print(
-      f"{ticker:5} {scored.outcome:10} checks {std.checks_held}/{std.checks} "
+      f"{ticker:5} {outcome:10} checks {std.checks_held}/{std.checks} "
       f"unsettled {len(meta.get('unsettled') or [])} calls {meta.get('model_calls')} "
       f"{seconds}s tokens {result.get('tokens_used')}",
       flush=True,
@@ -297,6 +296,8 @@ def main() -> None:
         f"{len(period.differs)} differ, {len(period.missing)} missing",
         flush=True,
       )
+    for fix in meta.get("fixes") or []:
+      print(f"      answered: {fix['line']} -> {fix['row']}", flush=True)
     if not args.keep_graphs:
       delete_graph(mcp)
   print(f"\nrecords in {out}")

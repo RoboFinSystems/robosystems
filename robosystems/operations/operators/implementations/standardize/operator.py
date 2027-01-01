@@ -36,6 +36,7 @@ from robosystems.operations.operators.base import (
 )
 from robosystems.operations.operators.implementations.standardize.asking import (
   ANSWER_TOOL,
+  LEFTOVER_SYSTEM,
   NOTES_SYSTEM,
   SYSTEM,
   answer_tool,
@@ -63,8 +64,11 @@ from robosystems.operations.standardization import (
   resolve,
 )
 from robosystems.operations.standardization.agreement import Pick, agree
-from robosystems.operations.standardization.mapping import Drafted, draft
+from robosystems.operations.standardization.leftover import leftovers
+from robosystems.operations.standardization.mapping import Drafted, Unsettled, draft
 from robosystems.operations.standardization.note_lines import note_lines
+from robosystems.operations.standardization.place import place
+from robosystems.operations.standardization.styles import StyleError, load_style
 
 logger = logging.getLogger(__name__)
 
@@ -464,6 +468,8 @@ class StandardizeOperator(Operator):
       )
 
     framework = loaded.framework
+    if framework.style is not None:
+      return await self._run_style(ctx, request, loaded, lines, rules, period_start)
     decisions: dict[str, dict[str, Decision]] = {}
     stated: dict[str, dict[str, str]] = {}
     split: dict[str, dict[str, tuple[Pick | None, ...]]] = {}
@@ -650,6 +656,23 @@ class StandardizeOperator(Operator):
     }
     body = _body(loaded.entity_id, framework.taxonomy_id, drafted)
     lead = _counts(loaded.company, drafted)
+    return await self._store(
+      ctx, request, loaded, period_start, metadata, body, lead, drafted
+    )
+
+  async def _store(
+    self,
+    ctx: OperatorContext,
+    request: _Request,
+    loaded: _Loaded,
+    period_start: date | None,
+    metadata: dict[str, Any],
+    body: dict[str, Any],
+    lead: str,
+    drafted: Drafted,
+  ) -> OperatorResult:
+    """Store the draft and the standardized report made through it, or say
+    why not."""
     if not request.store:
       metadata["mapping"] = body
       metadata["outcome"] = "not_stored"
@@ -903,6 +926,181 @@ class StandardizeOperator(Operator):
       "draft, so nothing was stored. Run it again."
     )
 
+  async def _run_style(
+    self,
+    ctx: OperatorContext,
+    request: _Request,
+    loaded: _Loaded,
+    lines: list[ReportLine],
+    rules: str | None,
+    period_start: date | None,
+  ) -> OperatorResult:
+    """A report into a framework that is a reporting style. Code places the
+    lines. A model is asked only about the ones code leaves on a total's line
+    for what is left, and where every run agrees the answer is kept as a fix
+    on the company's mapping. No answer changes a total."""
+    framework = loaded.framework
+    held = framework.style
+    assert held is not None
+    try:
+      style = load_style(held.name)
+    except StyleError as exc:
+      raise StandardizeRunError(str(exc)) from exc
+    fixes: list[dict[str, Any]] = []
+    unsettled: list[Unsettled] = []
+    outvoted: list[dict[str, Any]] = []
+    by_code = asked_lines = asked = unanswered = 0
+    stopped: str | None = None
+    questions: list[tuple[str, list[ReportLine], set[str]]] = []
+    for statement, own in held.rows.items():
+      stated = [line for line in lines if line.statement == statement]
+      if not stated:
+        continue
+      placed = place(stated, style)
+      left = leftovers(stated, placed, style)
+      asking = {i for one in left for i in one.indices}
+      by_code += sum(
+        1
+        for i, line in enumerate(stated)
+        if i not in asking and placed[line.name].carries_value
+      )
+      for one in left:
+        offered = {own[row.id] for row in one.target.lines if row.id in own}
+        offered &= set(framework.lines)
+        if len(offered) >= 2:
+          questions.append((statement, [stated[i] for i in one.indices], offered))
+    total_calls = len(questions) * request.runs
+    for statement, rows, offered in questions:
+      runs: list[dict[str, Pick]] = []
+      for _ in range(request.runs):
+        if await ctx.progress.is_cancelled():
+          stopped = "cancelled"
+          break
+        if (
+          request.max_credits is not None
+          and getattr(ctx.ai, "total_credits", 0.0) >= request.max_credits
+        ):
+          stopped = "credit ceiling reached"
+          break
+        picks = await self._ask(
+          ctx,
+          request,
+          loaded.company,
+          statement,
+          rows,
+          framework,
+          rules,
+          only=offered,
+          said=LEFTOVER_SYSTEM,
+        )
+        unanswered += not picks
+        runs.append(picks)
+        asked += 1
+        if getattr(ctx.ai, "last_call_unbilled", False) is True:
+          stopped = "a model call could not be billed"
+          break
+        await ctx.progress.report(
+          f"Asked {asked} of {total_calls} ({statement})",
+          percent=5 + 75 * asked / max(total_calls, 1),
+        )
+      if stopped:
+        break
+      asked_lines += len(rows)
+      needed = len(runs) // 2 + 1 if request.agreement == AGREE_MAJORITY else None
+      agreed = agree(rows, runs, needed)
+      outvoted += [
+        {
+          "line": name,
+          "statement": statement,
+          "picks": [_pick_text(pick) for pick in picks],
+        }
+        for name, picks in agreed.outvoted.items()
+      ]
+      for row in rows:
+        answer = agreed.answers[row.name]
+        if answer.fits == 1.0 and answer.choice in offered:
+          fixes.append(
+            {
+              "statement": statement,
+              "line": row.name,
+              "move": "answered",
+              "row": answer.choice,
+            }
+          )
+        elif 0.0 < answer.fits < 1.0:
+          unsettled.append(
+            Unsettled(
+              row.name,
+              row.label,
+              statement,
+              row.value,
+              "the runs did not agree; left on the line for what its total's "
+              "named lines do not take",
+              tuple(_pick_text(p) for p in agreed.split.get(row.name, ())),
+            )
+          )
+    if stopped:
+      return OperatorResult(
+        content=f"Standardization stopped ({stopped}) after {asked} model calls; "
+        "nothing was stored.",
+        metadata={
+          "outcome": "stopped",
+          "stop_reason": stopped,
+          "cancelled": stopped == "cancelled",
+          "model_calls": asked,
+        },
+      )
+    drafted = Drafted(unsettled=unsettled)
+    metadata: dict[str, Any] = {
+      "report_id": request.report_id,
+      "entity_id": loaded.entity_id,
+      "target_taxonomy_id": framework.taxonomy_id,
+      "period_start": period_start.isoformat() if period_start else None,
+      "period_end": loaded.period_end.isoformat(),
+      "runs": request.runs,
+      "agreement": request.agreement,
+      "outvoted": outvoted,
+      "from_notes": [],
+      "anchored": 0,
+      "style": held.name,
+      # Lines code placed, lines a model was asked about, and the answers
+      # kept: the fixes stored on the mapping.
+      "placed_by_code": by_code,
+      "asked_lines": asked_lines,
+      "fixes": fixes,
+      "model_calls": asked,
+      "unanswered_calls": unanswered,
+      "face_lines": len(lines),
+      "placed": by_code + len(fixes),
+      "ties": 0,
+      "widened_ties": [],
+      "unsettled": [
+        {
+          "line": u.line,
+          "label": u.label,
+          "statement": u.statement,
+          "value": u.value,
+          "reason": u.reason,
+          "picks": list(u.picks),
+        }
+        for u in unsettled
+      ],
+    }
+    body = {
+      "entity_id": loaded.entity_id,
+      "target_taxonomy_id": framework.taxonomy_id,
+      "fixes": fixes,
+      "suggested_by": SUGGESTED_BY,
+    }
+    lead = (
+      f"{loaded.company}: {by_code} lines placed by code, {len(fixes)} of "
+      f"{asked_lines} left over placed by an agreed answer, {len(unsettled)} "
+      "left for a reviewer."
+    )
+    return await self._store(
+      ctx, request, loaded, period_start, metadata, body, lead, drafted
+    )
+
   async def _ask(
     self,
     ctx: OperatorContext,
@@ -913,6 +1111,7 @@ class StandardizeOperator(Operator):
     framework: Framework,
     rules: str | None,
     only: Collection[str] | None = None,
+    said: str | None = None,
   ) -> dict[str, Pick]:
     """One run of one statement's question. An answer that cannot be read is
     an empty run: every line then counts as not agreed. With ``only``, the
@@ -942,7 +1141,7 @@ class StandardizeOperator(Operator):
           ),
         )
       ],
-      system=SYSTEM if only is None else SYSTEM + NOTES_SYSTEM,
+      system=SYSTEM + (said or (NOTES_SYSTEM if only is not None else "")),
       max_tokens=16000,
       # Agreement means something only between independent answers.
       temperature=1.0,

@@ -749,3 +749,101 @@ class TestAnchors:
     )
     with pytest.raises(StandardizeError, match="both"):
       _anchors(taxonomy, {"tgt:A": "income", "tgt:B": "income"}, {})
+
+
+class TestAReportingStyle:
+  """A framework that is a reporting style: code places the lines, a model is
+  asked only about what code leaves, and the answers are kept as fixes."""
+
+  @pytest.fixture
+  def styled(self, monkeypatch, stage):
+    from robosystems.operations.roboinvestor.commands.standardize import (
+      FrameworkStyle,
+    )
+    from robosystems.operations.standardization.styles import load_style
+
+    style = load_style("CorporateFiler")
+
+    def own(row: str) -> str:
+      return "fs:" + row.split(":")[1]
+
+    balance = style.rows["balance"]
+    framework = Framework(
+      taxonomy_id="tax_style",
+      target=Target(
+        name="Corporate filer style",
+        version=style.target.version,
+        lines=tuple(
+          TargetLine(own(line.id), line.label, "balance", line.definition)
+          for line in style.target.lines_of("balance")
+        ),
+      ),
+      lines={own(line.id): "balance" for line in style.target.lines_of("balance")},
+      totals={"balance": {own(t): t for t in style.totals["balance"]}},
+      style=FrameworkStyle(
+        name="CorporateFiler",
+        version=style.target.version,
+        rows={"balance": {row: own(row) for row in balance}},
+      ),
+    )
+
+    def line(name: str, value: float, parent: str | None, subtotal=False):
+      return ReportLine(
+        name=name,
+        label=name.split(":")[-1],
+        statement="balance",
+        value=value,
+        statement_name="Balance sheet",
+        calc_parent=parent,
+        is_subtotal=subtotal,
+      )
+
+    rows = [
+      line(
+        "us-gaap:CashAndCashEquivalentsAtCarryingValue", 250, "us-gaap:AssetsCurrent"
+      ),
+      line("co:DepositsWithSuppliers", 50, "us-gaap:AssetsCurrent"),
+      line("us-gaap:InventoryNet", 200, "us-gaap:AssetsCurrent"),
+      line("us-gaap:AssetsCurrent", 500, None, subtotal=True),
+    ]
+    monkeypatch.setattr(module, "face_lines", lambda *a, **k: list(rows))
+    monkeypatch.setattr(
+      module,
+      "_load",
+      lambda graph_id, request: module._Loaded(
+        "Example Co", "ent_1", date(2024, 12, 31), framework
+      ),
+    )
+    return framework
+
+  async def test_only_the_line_code_leaves_is_asked_and_its_answer_is_a_fix(
+    self, styled
+  ):
+    answer = {"lines": [{"n": 0, "kind": "line", "pick": "prepaid_expense_current"}]}
+    ai, tools = FakeAI([answer] * 3), FakeTools()
+    result = await StandardizeOperator().run(context(ai, tools))
+    asked = ai.calls[0]["messages"][0].content
+    assert '"DepositsWithSuppliers"' in asked and '"InventoryNet"' not in asked
+    body = tools.calls[0][1]
+    assert "rules" not in body and body["fixes"] == [
+      {
+        "statement": "balance",
+        "line": "co:DepositsWithSuppliers",
+        "move": "answered",
+        "row": "fs:PrepaidExpenseCurrent",
+      }
+    ]
+    assert result.metadata["placed_by_code"] == 2
+    assert result.metadata["asked_lines"] == 1 and result.metadata["model_calls"] == 3
+    assert result.metadata["outcome"] == "stored"
+
+  async def test_runs_that_split_leave_the_line_where_code_put_it(self, styled):
+    yes = {"lines": [{"n": 0, "kind": "line", "pick": "prepaid_expense_current"}]}
+    no = {"lines": [{"n": 0, "kind": "none", "pick": ""}]}
+    ai, tools = FakeAI([yes, no, yes]), FakeTools()
+    result = await StandardizeOperator().run(context(ai, tools))
+    assert tools.calls[0][1]["fixes"] == []
+    assert [u["line"] for u in result.metadata["unsettled"]] == [
+      "co:DepositsWithSuppliers"
+    ]
+    assert result.metadata["outcome"] == "stored"

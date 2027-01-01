@@ -16,7 +16,7 @@ lines, or a figure an adjustment computed from the report or cited from it.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from robosystems.operations.standardization.layers import Fixes
@@ -102,10 +102,17 @@ class LineSource:
 
 
 def standardized(
-  lines: Sequence[ReportLine], style: Style, fixes: Fixes | None = None
+  lines: Sequence[ReportLine],
+  style: Style,
+  fixes: Fixes | None = None,
+  settled: Mapping[str, str] | None = None,
 ) -> tuple[list[RowValue], list[LineSource]]:
   """One statement's rows and line sources, in the standardized reading and,
-  where the statement has an adjustment that corrects it, the corrected one."""
+  where the statement has an adjustment that corrects it, the corrected one.
+
+  ``settled`` is line -> row for lines an answer has put on a row: ``place``
+  reads it only for a line code leaves on a total's other row, and only where
+  no total the report states would come to something else by it."""
   if not lines:
     return [], []
   fixes = fixes or Fixes()
@@ -127,17 +134,21 @@ def standardized(
       # their own they stay only where no total is the worse for them.
       if not judge(read, style, fixes.overrides).harmless:
         with_fixes = Fixes(adjustments=fixes.adjustments)
-    found = _one(read, style, with_fixes, reading)
+    found = _one(read, style, with_fixes, reading, settled)
     rows.extend(found[0])
     sources.extend(found[1])
   return rows, sources
 
 
 def _one(
-  lines: Sequence[ReportLine], style: Style, fixes: Fixes, reading: str
+  lines: Sequence[ReportLine],
+  style: Style,
+  fixes: Fixes,
+  reading: str,
+  settled: Mapping[str, str] | None = None,
 ) -> tuple[list[RowValue], list[LineSource]]:
   statement = lines[0].statement
-  placed = place(lines, style, overrides=fixes.overrides)
+  placed = place(lines, style, settled, overrides=fixes.overrides)
   rolled = rollup(lines, placed, style)
   status = {check.total: check.status for check in rolled.checks}
   above = totals_above(style, statement)

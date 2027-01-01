@@ -2088,13 +2088,54 @@ class MappingTie(BaseModel):
   )
 
 
+class MappingFix(BaseModel):
+  """How one line of a report is read, in place of what code makes of it, for
+  a framework that is a reporting style. It never changes a value."""
+
+  statement: Literal["income", "balance", "cashflow"] = Field(
+    ..., description="The statement the line is on."
+  )
+  line: str = Field(..., description="The line, as the report names it.")
+  move: Literal["is", "is not", "no value", "answered"] = Field(
+    ...,
+    description=(
+      "`is`: the line is read as the row named in `row`. `is not`: it is not "
+      "what its name says, and is placed as a line with no name the style "
+      "knows. `no value`: it carries nothing. `answered`: an answer for a "
+      "line code left on the line for what a total's named lines do not take; "
+      "it moves the line to `row` only where no total the report states "
+      "changes by it, and is ignored otherwise."
+    ),
+  )
+  row: str | None = Field(
+    default=None,
+    description="For `is` and `answered`: the framework's line or total.",
+  )
+
+
 class SetReportMappingRequest(BaseModel):
   """CQRS body for `POST /operations/set-report-mapping`."""
 
   entity_id: str = Field(..., description="The company the mapping is for.")
   target_taxonomy_id: str = Field(..., description="The framework it maps into.")
-  rules: list[MappingRule] = Field(..., min_length=1, max_length=2000)
+  rules: list[MappingRule] = Field(
+    default_factory=list,
+    max_length=2000,
+    description=(
+      "One rule a framework line. Required, at least one, unless the "
+      "framework is a reporting style: code places a report's lines into a "
+      "style, and the mapping holds only `fixes`."
+    ),
+  )
   ties: list[MappingTie] = Field(default_factory=list, max_length=500)
+  fixes: list[MappingFix] = Field(
+    default_factory=list,
+    max_length=2000,
+    description=(
+      "For a framework that is a reporting style only: the lines read "
+      "otherwise than code reads them."
+    ),
+  )
   suggested_by: str | None = Field(
     default=None, description="Who or what proposed the mapping."
   )

@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session
 
 from robosystems.models.extensions.taxonomy import Taxonomy
 from robosystems.operations.roboinvestor.commands.standardize import (
+  FrameworkStyle,
   StandardizeError,
   _target,
+  framework_style,
 )
 from robosystems.operations.standardization import Target, TargetLine
 
@@ -37,6 +39,9 @@ class Framework:
   # framework that takes it, where the framework says so itself. A line named
   # here is placed without a model being asked.
   anchors: dict[str, dict[str, str]] = field(default_factory=dict)
+  # Set for a framework that is an rs-gaap reporting style: code places a
+  # report's lines into it, and a model is asked only about what code leaves.
+  style: FrameworkStyle | None = None
 
 
 def load_framework(session: Session, taxonomy_id: str) -> Framework:
@@ -89,6 +94,7 @@ def load_framework(session: Session, taxonomy_id: str) -> Framework:
     computed=computed,
     outflows=frozenset(outflows),
     anchors=_anchors(taxonomy, lines, totals),
+    style=framework_style(taxonomy),
   )
 
 

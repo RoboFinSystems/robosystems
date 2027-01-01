@@ -67,6 +67,13 @@ the whole company and the whole period. Answer `none` for every other line. A \
 definition that says nothing of notes does not allow one."""
 
 
+# Added when the lines shown are the ones code left under one total of a
+# reporting style.
+LEFTOVER_SYSTEM = """
+
+The lines in this request all add into one total of the company's statement, and code could not tell which line of the framework each belongs on. `framework_lines` are the lines under that total. Place a line where one of them is what the line states. Answer `none` where none is: the line then stays on the framework's line for what is left under the total, and the total is right either way. Never answer `total`."""
+
+
 def _amount(value: float) -> str:
   return f"{value / 1e6:,.1f} million"
 

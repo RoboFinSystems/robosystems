@@ -229,7 +229,7 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
       raise StyleError(f"{name}: rows that are not rs-gaap elements: {missing}")
     stated = [q for q in ordered if not elements[q].is_abstract]
     in_style = set(stated)
-    terms: dict[str, list[tuple[str, float]]] = defaultdict(list)
+    found: dict[str, list[tuple[float, str, float]]] = defaultdict(list)
     # The library's calculations are one network a statement, shared by its
     # Styles; a filer style has one of its own beside each presentation network.
     head, _, tail = role.rpartition("/")
@@ -246,7 +246,13 @@ def read_style(name: str = "Default", root: Path = _PACKAGES) -> Style:
         and arc.to_qname in in_style
       ):
         weight = 1.0 if arc.weight is None else float(arc.weight)
-        terms[arc.from_qname].append((arc.to_qname, weight))
+        found[arc.from_qname].append((arc.order or 0.0, arc.to_qname, weight))
+    # In the network's own order, whatever order the package was read in: a
+    # style, and the version made from it, is the same in every process.
+    terms = {
+      total: [(term, weight) for _, term, weight in sorted(parts)]
+      for total, parts in found.items()
+    }
     rows[statement] = tuple(stated)
     totals[statement] = {q: tuple(terms[q]) for q in stated if q in terms}
     if own_networks:
