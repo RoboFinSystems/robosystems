@@ -35,6 +35,7 @@ from xbrlkit.author import (
   ReportRows,
   SectionRow,
 )
+from xbrlkit.check import tolerance
 
 from robosystems.db.extensions import operator_run_id
 from robosystems.models.api.extensions.investor import (
@@ -1551,15 +1552,17 @@ def standardize_report(
           )
         else:
           coverage[source.how] += 1
-    # A total is stored with its terms beside it only where they come to it:
-    # one the report states over lines the style places elsewhere is kept as
-    # stated, and the importer is not asked to foot it.
+    # A total is stored with its terms beside it only where they come to it
+    # by the importer's own measure, which foots what it is given to the
+    # precision the values are stated at. One the report states over lines the
+    # style places elsewhere, or over terms each rounded on its own, is kept
+    # as stated with its terms in its provenance.
+    allowed = tolerance(str(-round(math.log10(unit_size))))
     for total, terms in target.totals.items():
       value = values.get(total)
       if value is None:
         continue
       have = [(t, w) for t, w in terms if values.get(t) is not None]
-      allowed = unit_size / 2 * max(1, sum(counted.get(t, 1) for t, _ in have))
       if not have or abs(_weighted(have, values) - value) > allowed:
         unfooted.add(total)
     for identity_name, parts in identities:

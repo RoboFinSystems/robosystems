@@ -428,3 +428,45 @@ def test_a_style_block_says_it_is_a_style_and_names_each_row():
   for statement, rows in style.rows.items():
     assert set(said["rows"][statement]) == set(rows)
     assert set(said["rows"][statement].values()) <= declared
+
+
+def test_a_filer_with_no_stand_in_key_is_keyed_from_its_latest_annual_report():
+  from benchmarks.investor.graph_key import filer
+
+  class Rows:
+    def __init__(self, rows):
+      self.rows = list(rows)
+
+    def has_next(self):
+      return bool(self.rows)
+
+    def get_next(self):
+      return self.rows.pop(0)
+
+  class Graph:
+    def execute(self, query, parameters):
+      said = '{"scope": "filing", "filing": "%s", "statement": "cashflow"}'
+      return Rows(
+        [
+          ["Example Foods", "0000000001", "2024-01-01", "2024-12-31", said % "a-24"],
+          ["Example Foods", "0000000001", "2025-01-01", "2025-12-31", said % "a-25"],
+          # A quarterly report states its year to date, never a year.
+          ["Example Foods", "0000000001", "2026-01-01", "2026-06-30", said % "q-26"],
+          [
+            "Example Foods",
+            "0000000001",
+            "2025-01-01",
+            "2025-12-31",
+            '{"scope": "entity"}',
+          ],
+        ]
+      )
+
+  key = filer(Graph(), "EXMP")
+  assert key is not None
+  assert (key["accession"], key["period_start"], key["period_end"]) == (
+    "a-25",
+    "2025-01-01",
+    "2025-12-31",
+  )
+  assert key["company"] == "Example Foods" and key["face"] == []

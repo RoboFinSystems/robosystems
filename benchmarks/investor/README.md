@@ -234,6 +234,9 @@ fix goes into the standardization rules and the key is read again.
 ```bash
 uv run python -m benchmarks.investor.graph_key          # the four keys, from the graph
 uv run python -m benchmarks.investor.operator HSY --style CorporateFiler
+# any filer the graph holds: keyed from its latest annual report, into a folder of your own
+uv run python -m benchmarks.investor.graph_key AAPL XOM --out runs/keys
+uv run python -m benchmarks.investor.operator AAPL XOM --style CorporateFiler --keys runs/keys
 ```
 
 The style block says it is a style (`metadata.style`), so the platform places

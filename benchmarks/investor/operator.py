@@ -166,6 +166,13 @@ def main() -> None:
     help="map into this rs-gaap filer style, scored against the key read from "
     "the SEC graph (keys/style/<style>), in place of the stand-in framework",
   )
+  ap.add_argument(
+    "--keys",
+    type=Path,
+    default=None,
+    help="with --style: a folder of style keys `graph_key --out` wrote, for "
+    "filers beyond the four shipped",
+  )
   ap.add_argument("--skill", action="store_true", help="give the rules document")
   ap.add_argument(
     "--given-period",
@@ -193,7 +200,7 @@ def main() -> None:
   out = HERE / "runs" / "operator" / time.strftime("%Y%m%d-%H%M%S")
   out.mkdir(parents=True, exist_ok=True)
   for ticker in [t.upper() for t in args.tickers]:
-    key = load_key(ticker, args.style)
+    key = load_key(ticker, args.style, args.keys)
     holon: Path | None = None
     read: dict[str, Any] | None = None
     if args.readings:

@@ -47,9 +47,14 @@ class Framework:
   prefix: str
 
 
-def load_key(ticker: str, style: str | None = None) -> dict[str, Any]:
-  """A company's key: into the stand-in framework, or into a filer style."""
+def load_key(
+  ticker: str, style: str | None = None, keys: Path | None = None
+) -> dict[str, Any]:
+  """A company's key: into the stand-in framework, or into a filer style,
+  from the shipped keys or from a folder of style keys made elsewhere."""
   folder = _HERE / "keys" / "style" / style if style else _HERE / "keys"
+  if style and keys:
+    folder = keys / style
   path = folder / f"{ticker.upper()}.json"
   if not path.is_file():
     have = sorted(p.stem for p in folder.glob("*.json"))
