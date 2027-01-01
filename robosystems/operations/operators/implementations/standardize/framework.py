@@ -33,6 +33,10 @@ class Framework:
   # Cash flow lines that state cash going out as a positive amount: the ones
   # the framework declares with a credit balance.
   outflows: frozenset[str] = frozenset()
+  # statement -> an element as a report states it -> the line or total of the
+  # framework that takes it, where the framework says so itself. A line named
+  # here is placed without a model being asked.
+  anchors: dict[str, dict[str, str]] = field(default_factory=dict)
 
 
 def load_framework(session: Session, taxonomy_id: str) -> Framework:
@@ -72,9 +76,46 @@ def load_framework(session: Session, taxonomy_id: str) -> Framework:
       version=str(taxonomy.version or ""),
       lines=tuple(rows),
       totals={s: tuple(named.values()) for s, named in totals.items()},
+      # A cash flow statement the framework adds up inside itself is read
+      # like the other two: a line's sign comes from the framework's own
+      # weights, and a subtotal's parts are not counted twice. One that only
+      # lists a few lines is not.
+      additive=frozenset(
+        {"income", "balance"} | ({"cashflow"} if computed.get("cashflow") else set())
+      ),
     ),
     lines=lines,
     totals=totals,
     computed=computed,
     outflows=frozenset(outflows),
+    anchors=_anchors(taxonomy, lines, totals),
   )
+
+
+def _anchors(
+  taxonomy: Taxonomy, lines: dict[str, str], totals: dict[str, dict[str, str]]
+) -> dict[str, dict[str, str]]:
+  """The framework's anchors, kept in its metadata as
+  ``anchors: {<line or total>: [<reported element>, …]}``: the elements a
+  report may state that the framework takes on that line whoever reports them.
+  An anchor for something the framework does not have on a statement is
+  ignored; an element anchored to two places on one statement is refused."""
+  given = (taxonomy.metadata_ or {}).get("anchors") or {}
+  out: dict[str, dict[str, str]] = {}
+  try:
+    for target, names in given.items():
+      on = {lines[target]} if target in lines else set()
+      on |= {statement for statement, named in totals.items() if target in named}
+      for statement in on:
+        for name in names:
+          held = out.setdefault(statement, {}).setdefault(str(name), str(target))
+          if held != target:
+            raise StandardizeError(
+              f"{taxonomy.name}: `anchors` puts '{name}' on both '{held}' and "
+              f"'{target}'."
+            )
+  except (AttributeError, TypeError) as exc:
+    raise StandardizeError(
+      f"{taxonomy.name}: `anchors` must be {{line: [reported element, …]}}."
+    ) from exc
+  return out
