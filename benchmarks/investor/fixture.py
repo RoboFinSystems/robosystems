@@ -15,6 +15,9 @@ from urllib.parse import urlparse
 import httpx
 
 from benchmarks.ledger.mcp import McpClient, McpError
+from robosystems.operations.standardization.styles import Style, load_style
+from robosystems.taxonomy.discovery import FRAMEWORKS_DIR
+from robosystems.taxonomy.loader import load_taxonomy_package
 
 _ROOT = Path(__file__).resolve().parents[2]
 _CONFIG = _ROOT / ".local" / "config.json"
@@ -44,11 +47,13 @@ class Framework:
   prefix: str
 
 
-def load_key(ticker: str) -> dict[str, Any]:
-  path = _HERE / "keys" / f"{ticker.upper()}.json"
+def load_key(ticker: str, style: str | None = None) -> dict[str, Any]:
+  """A company's key: into the stand-in framework, or into a filer style."""
+  folder = _HERE / "keys" / "style" / style if style else _HERE / "keys"
+  path = folder / f"{ticker.upper()}.json"
   if not path.is_file():
-    have = sorted(p.stem for p in (_HERE / "keys").glob("*.json"))
-    raise SystemExit(f"no key for {ticker}; have {have}")
+    have = sorted(p.stem for p in folder.glob("*.json"))
+    raise SystemExit(f"no key for {ticker} in {folder}; have {have}")
   return json.loads(path.read_text())
 
 
@@ -234,9 +239,121 @@ def framework_block() -> dict[str, Any]:
   }
 
 
-def load_framework(mcp: McpClient) -> Framework:
-  """The stand-in framework, loaded through the same tool a person would use."""
-  block = framework_block()
+STYLE_PREFIX = "fs"
+_STYLE_NAMESPACE = "https://robosystems.ai/benchmarks/investor/filer-style/"
+_STYLE_PACKAGES = ("rs-gaap", "rs-gaap-filer-styles")
+_BALANCE_TOTALS = ("rs-gaap:Assets", "rs-gaap:LiabilitiesAndStockholdersEquity")
+
+
+def style_qname(style: Style, statement: str, row: str) -> str:
+  """A style row as an element of the framework made from the style.
+
+  A style lists some rows on two statements (depreciation on the income
+  statement and among the cash flow adjustments) and a filer states a
+  different amount on each. A framework in a graph holds one value an element,
+  so the cash flow statement's copy of such a row is an element of its own."""
+  local = row.rsplit(":", 1)[-1]
+  shared = statement == "cashflow" and any(
+    row in rows for other, rows in style.rows.items() if other != statement
+  )
+  return f"{STYLE_PREFIX}:{local}{'_CashFlow' if shared else ''}"
+
+
+def style_block(name: str) -> dict[str, Any]:
+  """An rs-gaap filer style as the body `create-taxonomy-block` takes: a
+  statement's rows in the style's order, and the style's own sums as its
+  totals."""
+  style = load_style(name)
+  declared: dict[str, Any] = {}
+  for package in _STYLE_PACKAGES:
+    path = FRAMEWORKS_DIR / "rs-gaap" / "packages" / package / "v1" / "taxonomy.jsonld"
+    declared |= {e.qname: e for e in load_taxonomy_package(path).elements}
+  texts = {line.id: (line.label, line.definition) for line in style.target.lines}
+  elements: list[dict[str, Any]] = []
+  structures: list[dict[str, Any]] = []
+  arcs: list[dict[str, Any]] = []
+  for statement, (title, block_type) in _STATEMENTS.items():
+    rows = style.rows.get(statement, ())
+    if not rows:
+      continue
+    head = f"{STYLE_PREFIX}:{statement}Heading"
+    elements.append(
+      {"qname": head, "name": title, "element_type": "abstract", "is_monetary": False}
+    )
+    structures.append(
+      {"name": title, "block_type": block_type, "concept_arrangement": "roll_up"}
+    )
+    totals = style.totals.get(statement, {})
+    for order, row in enumerate(rows):
+      qname = style_qname(style, statement, row)
+      source = declared[row]
+      label, definition = texts.get(row, (source.name, ""))
+      elements.append(
+        {
+          "qname": qname,
+          "name": label,
+          "period_type": "instant" if row in style.balances else "duration",
+          "is_monetary": True,
+          "item_type": "monetary",
+          "metadata": {"kind": "total" if row in totals else "line"},
+          **({"description": definition} if definition else {}),
+          **({"balance_type": source.balance_type} if source.balance_type else {}),
+        }
+      )
+      arcs.append(
+        {
+          "structure_ref": title,
+          "from_ref": head,
+          "to_ref": qname,
+          "association_type": "presentation",
+          "order_value": float(order),
+        }
+      )
+      for n, (term, weight) in enumerate(totals.get(row, ())):
+        arcs.append(
+          {
+            "structure_ref": title,
+            "from_ref": qname,
+            "to_ref": style_qname(style, statement, term),
+            "association_type": "calculation",
+            "weight": float(weight),
+            "order_value": float(n),
+          }
+        )
+  balance = style.rows.get("balance", ())
+  identities = []
+  if all(total in balance for total in _BALANCE_TOTALS):
+    identities.append(
+      {
+        "name": "Assets equal liabilities and equity",
+        "terms": [
+          [style_qname(style, "balance", _BALANCE_TOTALS[0]), 1],
+          [style_qname(style, "balance", _BALANCE_TOTALS[1]), -1],
+        ],
+      }
+    )
+  return {
+    "name": f"{style.target.name} {style.code}",
+    "taxonomy_type": "custom_ontology",
+    "version": style.target.version,
+    "standard": STYLE_PREFIX,
+    "namespace_uri": _STYLE_NAMESPACE + name,
+    "description": (
+      f"The rs-gaap {name} style as a framework a report is mapped into: its "
+      "rows as lines, its sums as totals."
+    ),
+    "elements": elements,
+    "structures": structures,
+    "associations": arcs,
+    "rules": [],
+    "metadata": {"identities": identities},
+  }
+
+
+def load_framework(mcp: McpClient, style: str | None = None) -> Framework:
+  """The stand-in framework, or a filer style as one, loaded through the same
+  tool a person would use."""
+  block = style_block(style) if style else framework_block()
   made = mcp.read("create-taxonomy-block", block)
   made = made.get("result", made)
   if "id" not in made:

@@ -222,6 +222,30 @@ comes out as not placed unless the run is given `--from-notes`, which has the
 operator offer such a line the report's figures from outside the statements.
 `--agreement majority` settles a line on more than half the runs.
 
+**An rs-gaap filer style as the target.** `--style CorporateFiler` maps into
+the filer style in place of the stand-in framework: the style's rows are the
+lines and its own sums are the totals (`fixture.style_block`). The key is then
+`keys/style/<style>/<TICKER>.json`, the rows the public SEC graph holds for
+that filing, written by `graph_key.py` from a local copy of the graph
+(`just sec-dump`). That key is made by code and reviewed by no one. Where a
+careful read of the filing disagrees with it, the graph is what is wrong: the
+fix goes into the standardization rules and the key is read again.
+
+```bash
+uv run python -m benchmarks.investor.graph_key          # the four keys, from the graph
+uv run python -m benchmarks.investor.operator HSY --style CorporateFiler
+```
+
+A shakedown, with three things a first run showed. The graph places a line
+whose tag is a row's own name on that row, and the operator asks a model by
+label, so the two differ where the style has two rows a label fits (property
+with and without finance leases); a score by exact row counts those as
+misses. A line the filing states only by member (common stock by class) is
+not offered to the operator, so a total built from it does not foot and no
+report is stored. And a style lists some rows on two statements with a
+different amount on each, so the cash flow statement's copy of such a row is
+an element of its own here (`fixture.style_qname`).
+
 **A reader outside the stack.** `--readings DIR` receives, in place of the
 filing's holon, what a reader of your own read from the filing's PDF: one
 `<ticker>.json` a company, holding a `reading` (the report reader's record,
@@ -303,7 +327,8 @@ which is git-ignored.
 | `score.py` | the three tiers |
 | `framework.json` | the stand-in framework and each line's definition |
 | `skill.md` | the skill document |
-| `keys/` | one key per company |
+| `keys/` | one key per company; `keys/style/<style>/` holds the keys into a filer style |
+| `graph_key.py` | writes a filer style key from the public SEC graph |
 | `planted/` | the memories written to be wrong, per company |
 
 The model loop, the providers, the MCP client and the price table are the
