@@ -675,7 +675,7 @@ def restage_table_after_delete(
     RestageError,
     files_still_staged,
     finish_file_delete,
-    restage_without_file,
+    restage_until_settled,
   )
 
   with db.get_session() as session:
@@ -698,8 +698,8 @@ def restage_table_after_delete(
       client = await GraphClientFactory.create_client(
         graph_id=config.graph_id, operation_type="write"
       )
-      return await restage_without_file(
-        client, config.graph_id, table.table_name, remaining
+      return await restage_until_settled(
+        client, config.graph_id, table, config.file_id, session
       )
 
     loop = asyncio.new_event_loop()

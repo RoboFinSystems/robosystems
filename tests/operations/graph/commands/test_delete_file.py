@@ -20,6 +20,7 @@ from robosystems.operations.graph.engine.table_restage import (
   DROPPED,
   REBUILT,
   UNTOUCHED,
+  AlreadyDeleted,
   RestageError,
   finish_file_delete,
 )
@@ -74,7 +75,7 @@ class _Harness:
     enter(patch.object(module.GraphTable, "get_by_id", return_value=self.table))
     enter(patch.object(module.Graph, "get_by_id", return_value=self.graph))
     enter(patch.object(module, "files_still_staged", return_value=self.remaining))
-    enter(patch.object(module, "restage_without_file", self.restage))
+    enter(patch.object(module, "restage_until_settled", self.restage))
     enter(patch.object(module, "finish_file_delete", self.finish))
     enter(patch(FACTORY, AsyncMock(return_value=MagicMock())))
     return self
@@ -110,7 +111,7 @@ async def test_a_delete_always_takes_the_rows_out_of_staging(cascade):
     result = await h.run(cascade=cascade)
 
   h.restage.assert_awaited_once()
-  assert h.restage.await_args.args[1:] == (GRAPH, "Item", [])
+  assert h.restage.await_args.args[1:] == (GRAPH, h.table, "gf_1", h.db)
   h.graph.mark_stale.assert_called_once()
   h.finish.assert_called_once_with(h.db, h.file, h.table)
   assert result.status == "deleted"
@@ -121,13 +122,22 @@ async def test_a_delete_always_takes_the_rows_out_of_staging(cascade):
 
 
 @pytest.mark.unit
-async def test_the_table_is_rebuilt_from_the_files_that_remain():
-  kept = _file(id="gf_2")
-  with _Harness(_file(), remaining=[kept], outcome=REBUILT) as h:
+async def test_a_rebuilt_table_is_reported_and_marks_the_graph_stale():
+  with _Harness(_file(), remaining=[_file(id="gf_2")], outcome=REBUILT) as h:
     result = await h.run()
 
-  assert h.restage.await_args.args[3] == [kept]
   assert result.tables_affected == ["Item"]
+  h.graph.mark_stale.assert_called_once()
+
+
+@pytest.mark.unit
+async def test_a_record_another_request_removed_first_answers_404():
+  with _Harness(_file()) as h:
+    h.finish.side_effect = AlreadyDeleted("gone")
+    with pytest.raises(HTTPException) as refused:
+      await h.run()
+
+  assert refused.value.status_code == 404
 
 
 @pytest.mark.unit
@@ -191,8 +201,10 @@ async def test_a_large_rebuild_is_handed_to_a_job():
     result = await h.run(background_tasks=tasks)
 
   assert result.status == "deleting"
-  assert result.operation_id == h.file.operation_id
-  assert h.file.upload_status == "deleting"
+  claim = h.db.query.return_value.filter.return_value.update
+  (values,), _ = claim.call_args
+  assert values[module.GraphFile.upload_status] == "deleting"
+  assert values[module.GraphFile.operation_id] == result.operation_id
   h.db.commit.assert_called_once()
   h.restage.assert_not_awaited()
   h.finish.assert_not_called()
@@ -200,6 +212,25 @@ async def test_a_large_rebuild_is_handed_to_a_job():
   assert task.kwargs["job_name"] == "restage_table_job"
   config = task.kwargs["run_config"]["ops"]["restage_table_after_delete"]["config"]
   assert config == {"file_id": "gf_1", "graph_id": GRAPH, "table_id": "gt_1"}
+
+
+@pytest.mark.unit
+async def test_a_second_request_for_the_same_large_delete_is_refused():
+  """The claim is one statement: whoever changes the row first has the job."""
+  big = _file(id="gf_2", file_size_bytes=SMALL_FILE_STAGING_THRESHOLD_MB * 1024 * 1024)
+  tasks = BackgroundTasks()
+  storage = _operation(None)
+  with (
+    _Harness(_file(), remaining=[big]) as h,
+    patch(STORAGE, return_value=storage),
+  ):
+    h.db.query.return_value.filter.return_value.update.return_value = 0
+    with pytest.raises(HTTPException) as refused:
+      await h.run(background_tasks=tasks)
+
+  assert refused.value.status_code == 409
+  assert tasks.tasks == []
+  storage.create_operation.assert_not_awaited()
 
 
 @pytest.mark.unit
@@ -254,3 +285,21 @@ def test_an_object_that_will_not_delete_does_not_undo_the_delete():
     finish_file_delete(db, _file(), None)
 
   db.commit.assert_called_once()
+
+
+@pytest.mark.unit
+def test_a_record_that_is_already_gone_is_reported_not_raised_as_a_fault():
+  from sqlalchemy.orm.exc import StaleDataError
+
+  db = MagicMock()
+  db.commit.side_effect = StaleDataError("0 rows matched")
+  s3 = MagicMock()
+
+  with (
+    patch("robosystems.operations.aws.s3.S3Client", return_value=s3),
+    pytest.raises(AlreadyDeleted),
+  ):
+    finish_file_delete(db, _file(), None)
+
+  db.rollback.assert_called_once()
+  s3.s3_client.delete_object.assert_not_called()

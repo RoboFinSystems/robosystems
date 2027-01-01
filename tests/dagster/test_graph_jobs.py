@@ -302,7 +302,7 @@ def _run_restage_op(restage):
       return_value=[],
     ),
     patch(
-      "robosystems.operations.graph.engine.table_restage.restage_without_file",
+      "robosystems.operations.graph.engine.table_restage.restage_until_settled",
       restage,
     ),
     patch(

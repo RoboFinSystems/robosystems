@@ -8,7 +8,7 @@ skipping any identifier the table already holds.
 
 from contextlib import contextmanager
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import duckdb
 import pytest
@@ -21,6 +21,7 @@ from robosystems.operations.graph.engine.table_restage import (
   REBUILT,
   UNTOUCHED,
   RestageError,
+  restage_until_settled,
   restage_without_file,
 )
 
@@ -213,3 +214,61 @@ async def test_a_table_not_built_from_files_is_left_alone(staging):
 @pytest.mark.unit
 async def test_a_table_that_was_never_staged_is_untouched(staging):
   assert await restage_without_file(staging, GRAPH, "Item", []) == UNTOUCHED
+
+
+async def _settle(staging, answers):
+  """Run the settling rebuild with a file list that changes between reads."""
+  reads = iter(answers)
+  table = SimpleNamespace(id="gt_1", table_name="Item")
+  with patch.object(table_restage, "files_still_staged", lambda *_: next(reads)):
+    return await restage_until_settled(staging, GRAPH, table, "gf_bad", MagicMock())
+
+
+@pytest.mark.unit
+async def test_a_file_staged_during_the_rebuild_is_not_lost(staging):
+  """An upload that lands mid-rebuild is in the table when the delete answers."""
+  bad = _file(staging, "gf_bad", BAD)
+  fixed = _file(staging, "gf_fixed", FIXED)
+  late = _file(staging, "gf_late", "SELECT 'z' AS identifier, 'late' AS name")
+  await staging.create_table(GRAPH, "Item", _s3(bad, fixed), _ids(bad, fixed))
+
+  # Read before the rebuild: only `fixed`. Read after it: `late` has arrived.
+  outcome = await _settle(staging, [[fixed], [fixed, late], [fixed, late]])
+
+  assert outcome == REBUILT
+  assert staging.rows() == [
+    ("a", "right a"),
+    ("b", "right b"),
+    ("c", "right c"),
+    ("z", "late"),
+  ]
+
+
+@pytest.mark.unit
+async def test_a_quiet_table_is_rebuilt_once(staging):
+  bad = _file(staging, "gf_bad", BAD)
+  fixed = _file(staging, "gf_fixed", FIXED)
+  await staging.create_table(GRAPH, "Item", _s3(bad, fixed), _ids(bad, fixed))
+  builds = []
+  create = staging.create_table
+
+  async def counting(*args, **kwargs):
+    builds.append(1)
+    return await create(*args, **kwargs)
+
+  staging.create_table = counting
+  assert await _settle(staging, [[fixed], [fixed]]) == REBUILT
+  assert len(builds) == 1
+
+
+@pytest.mark.unit
+async def test_files_that_never_stop_arriving_fail_the_delete(staging):
+  bad = _file(staging, "gf_bad", BAD)
+  await staging.create_table(GRAPH, "Item", _s3(bad), _ids(bad))
+  arrivals = [
+    [_file(staging, f"gf_{n}", f"SELECT '{n}' AS identifier, 'n' AS name")]
+    for n in "pqrs"
+  ]
+
+  with pytest.raises(RestageError, match="kept arriving"):
+    await _settle(staging, arrivals)

@@ -22,10 +22,11 @@ from robosystems.models.api.graphs.tables import DeleteFileResponse, FileUploadS
 from robosystems.models.core import Graph, GraphFile, GraphTable, User
 from robosystems.operations.graph.engine.table_restage import (
   UNTOUCHED,
+  AlreadyDeleted,
   RestageError,
   files_still_staged,
   finish_file_delete,
-  restage_without_file,
+  restage_until_settled,
 )
 
 __all__ = ["delete_file_cmd"]
@@ -37,7 +38,11 @@ async def _operation_running(operation_id: str | None) -> bool:
   """Whether the file's last background operation has not finished.
 
   An operation that is unknown or expired counts as finished, so a file whose
-  job died without a word can still be deleted.
+  job died without a word can still be deleted. For the same reason this
+  answers "finished" when the operation store cannot be read: a store that is
+  down must not make every such file undeletable. The cost is that a delete
+  can then run beside a load that is still going; the rebuild is repeated
+  when the table's staged files change under it, which covers that case.
   """
   if not operation_id:
     return False
@@ -133,9 +138,7 @@ async def delete_file_cmd(
 
     try:
       client = await get_graph_client(graph_id=graph_id, operation_type="write")
-      outcome = await restage_without_file(
-        client, graph_id, table.table_name, remaining
-      )
+      outcome = await restage_until_settled(client, graph_id, table, file_id, db)
     except Exception as e:
       logger.error(f"Delete of file {file_id} stopped, staging not updated: {e}")
       detail = (
@@ -159,7 +162,13 @@ async def delete_file_cmd(
       )
       graph_marked_stale = True
 
-  finish_file_delete(db, file, table)
+  try:
+    finish_file_delete(db, file, table)
+  except AlreadyDeleted as e:
+    raise HTTPException(
+      status_code=status.HTTP_404_NOT_FOUND,
+      detail=f"File {file_id} not found in graph {graph_id}",
+    ) from e
 
   execution_time = (datetime.now(UTC) - start_time).total_seconds() * 1000
 
@@ -232,17 +241,39 @@ async def _delete_through_job(
   )
   from robosystems.middleware.sse.event_storage import get_event_storage
 
+  file_id, file_name = file.id, file.file_name
   operation_id = str(uuid.uuid4())
+
+  # Claimed in one statement, so two requests for the same file cannot both
+  # start a job: the second finds the row already changed.
+  claimed = (
+    db.query(GraphFile)
+    .filter(
+      GraphFile.id == file.id,
+      GraphFile.upload_status == file.upload_status,
+      GraphFile.operation_id.is_not_distinct_from(file.operation_id),
+    )
+    .update(
+      {
+        GraphFile.upload_status: FileUploadStatus.DELETING.value,
+        GraphFile.operation_id: operation_id,
+      },
+      synchronize_session=False,
+    )
+  )
+  db.commit()
+  if not claimed:
+    raise HTTPException(
+      status_code=status.HTTP_409_CONFLICT,
+      detail=f"File {file.id} is already being deleted.",
+    )
+
   await get_event_storage().create_operation(
     operation_type="file_delete",
     user_id=str(current_user.id),
     graph_id=graph_id,
     operation_id=operation_id,
   )
-
-  file.upload_status = FileUploadStatus.DELETING.value
-  file.operation_id = operation_id
-  db.commit()
 
   background_tasks.add_task(
     run_and_monitor_dagster_job,
@@ -263,11 +294,12 @@ async def _delete_through_job(
 
   return DeleteFileResponse(
     status="deleting",
-    file_id=file.id,
-    file_name=file.file_name,
+    file_id=file_id,
+    file_name=file_name,
     message=(
       f"The staging table {table.table_name} is being rebuilt without this "
-      "file. The file is removed when that finishes."
+      "file. The file is removed, and the graph marked stale, when that "
+      "finishes."
     ),
     cascade_deleted=True,
     tables_affected=[table.table_name],
