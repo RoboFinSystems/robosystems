@@ -847,3 +847,58 @@ class TestAReportingStyle:
       "co:DepositsWithSuppliers"
     ]
     assert result.metadata["outcome"] == "stored"
+
+  async def test_lines_with_no_name_the_style_knows_are_asked_what_they_are(
+    self, monkeypatch, styled
+  ):
+    """A statement read from a page: the report's own subtotal is not one the
+    style recognises, so nothing under it can be placed until it is named."""
+
+    def line(name: str, value: float, parent: str | None, subtotal=False):
+      return ReportLine(
+        name=name,
+        label=name.split(":")[-1],
+        statement="balance",
+        value=value,
+        statement_name="Balance sheet",
+        calc_parent=parent,
+        is_subtotal=subtotal,
+      )
+
+    rows = [
+      line("co:CashAtBank", 300, "co:TotalCurrentAssets"),
+      line("co:Stock", 200, "co:TotalCurrentAssets"),
+      line("co:TotalCurrentAssets", 500, None, subtotal=True),
+    ]
+    monkeypatch.setattr(module, "face_lines", lambda *a, **k: list(rows))
+    said = {
+      "lines": [
+        {"n": 0, "kind": "line", "pick": "cash_and_cash_equivalents_at_carrying_value"},
+        {"n": 1, "kind": "line", "pick": "inventory_net"},
+        {"n": 2, "kind": "total", "pick": "assets_current"},
+      ]
+    }
+    ai, tools = FakeAI([said] * 3), FakeTools()
+    result = await StandardizeOperator().run(context(ai, tools))
+    assert tools.calls[0][1]["fixes"] == [
+      {
+        "statement": "balance",
+        "line": "co:CashAtBank",
+        "move": "is",
+        "row": "fs:CashAndCashEquivalentsAtCarryingValue",
+      },
+      {
+        "statement": "balance",
+        "line": "co:Stock",
+        "move": "is",
+        "row": "fs:InventoryNet",
+      },
+      {
+        "statement": "balance",
+        "line": "co:TotalCurrentAssets",
+        "move": "is",
+        "row": "fs:AssetsCurrent",
+      },
+    ]
+    assert result.metadata["placed_by_code"] == 0
+    assert result.metadata["asked_lines"] == 3 and result.metadata["model_calls"] == 3

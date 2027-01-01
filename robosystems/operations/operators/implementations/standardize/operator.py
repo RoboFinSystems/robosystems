@@ -57,6 +57,7 @@ from robosystems.operations.roboinvestor.commands.standardize import (
 )
 from robosystems.operations.standardization import (
   Decision,
+  Override,
   ReportLine,
   face_lines,
   face_spans,
@@ -67,7 +68,7 @@ from robosystems.operations.standardization.agreement import Pick, agree
 from robosystems.operations.standardization.leftover import leftovers
 from robosystems.operations.standardization.mapping import Drafted, Unsettled, draft
 from robosystems.operations.standardization.note_lines import note_lines
-from robosystems.operations.standardization.place import place
+from robosystems.operations.standardization.place import SUBTOTAL, UNPLACED, place
 from robosystems.operations.standardization.styles import StyleError, load_style
 
 logger = logging.getLogger(__name__)
@@ -951,37 +952,23 @@ class StandardizeOperator(Operator):
     outvoted: list[dict[str, Any]] = []
     by_code = asked_lines = asked = unanswered = 0
     stopped: str | None = None
-    questions: list[tuple[str, list[ReportLine], set[str]]] = []
-    for statement, own in held.rows.items():
-      stated = [line for line in lines if line.statement == statement]
-      if not stated:
-        continue
-      placed = place(stated, style)
-      left = leftovers(stated, placed, style)
-      asking = {i for one in left for i in one.indices}
-      by_code += sum(
-        1
-        for i, line in enumerate(stated)
-        if i not in asking and placed[line.name].carries_value
-      )
-      for one in left:
-        offered = {own[row.id] for row in one.target.lines if row.id in own}
-        offered &= set(framework.lines)
-        if len(offered) >= 2:
-          questions.append((statement, [stated[i] for i in one.indices], offered))
-    total_calls = len(questions) * request.runs
-    for statement, rows, offered in questions:
+
+    async def put(
+      statement: str, rows: list[ReportLine], only: set[str] | None
+    ) -> list[dict[str, Pick]] | None:
+      """One question asked ``runs`` times; None where the run has to stop."""
+      nonlocal asked, unanswered, stopped
       runs: list[dict[str, Pick]] = []
       for _ in range(request.runs):
         if await ctx.progress.is_cancelled():
           stopped = "cancelled"
-          break
+          return None
         if (
           request.max_credits is not None
           and getattr(ctx.ai, "total_credits", 0.0) >= request.max_credits
         ):
           stopped = "credit ceiling reached"
-          break
+          return None
         picks = await self._ask(
           ctx,
           request,
@@ -990,55 +977,119 @@ class StandardizeOperator(Operator):
           rows,
           framework,
           rules,
-          only=offered,
-          said=LEFTOVER_SYSTEM,
+          only=only,
+          said=LEFTOVER_SYSTEM if only is not None else "",
         )
         unanswered += not picks
         runs.append(picks)
         asked += 1
         if getattr(ctx.ai, "last_call_unbilled", False) is True:
           stopped = "a model call could not be billed"
-          break
-        await ctx.progress.report(
-          f"Asked {asked} of {total_calls} ({statement})",
-          percent=5 + 75 * asked / max(total_calls, 1),
+          return None
+        await ctx.progress.report(f"Asked {asked} ({statement})", percent=None)
+      return runs
+
+    def split_on(statement: str, row: ReportLine, agreed: Any, why: str) -> None:
+      unsettled.append(
+        Unsettled(
+          row.name,
+          row.label,
+          statement,
+          row.value,
+          why,
+          tuple(_pick_text(p) for p in agreed.split.get(row.name, ())),
         )
-      if stopped:
-        break
-      asked_lines += len(rows)
-      needed = len(runs) // 2 + 1 if request.agreement == AGREE_MAJORITY else None
-      agreed = agree(rows, runs, needed)
-      outvoted += [
-        {
-          "line": name,
-          "statement": statement,
-          "picks": [_pick_text(pick) for pick in picks],
-        }
-        for name, picks in agreed.outvoted.items()
+      )
+
+    for statement, own in held.rows.items():
+      stated = [line for line in lines if line.statement == statement]
+      if not stated:
+        continue
+      back = {q: row for row, q in own.items()}
+      placed = place(stated, style)
+      # A report whose lines carry no name the style knows (one read from a
+      # page) leaves code nothing to start from: its own subtotals are not
+      # recognised, so the lines under them are placed nowhere. Those lines
+      # and subtotals are put to the whole statement's question first, and
+      # what every run agrees on is read as the line or total it names.
+      unknown = [
+        line
+        for line in stated
+        if line.value
+        and placed[line.name].how in (UNPLACED, SUBTOTAL)
+        and style.row_for(line.element or line.name, statement) is None
       ]
-      for row in rows:
-        answer = agreed.answers[row.name]
-        if answer.fits == 1.0 and answer.choice in offered:
-          fixes.append(
-            {
-              "statement": statement,
-              "line": row.name,
-              "move": "answered",
-              "row": answer.choice,
-            }
+      named: list[Override] = []
+      if any(placed[line.name].how == UNPLACED for line in unknown):
+        runs = await put(statement, unknown, None)
+        if runs is None:
+          break
+        asked_lines += len(unknown)
+        needed = len(runs) // 2 + 1 if request.agreement == AGREE_MAJORITY else None
+        agreed = agree(unknown, runs, needed)
+        for row in unknown:
+          answer = agreed.answers[row.name]
+          target = agreed.totals.get(row.name) or (
+            answer.choice if answer.fits == 1.0 else None
           )
-        elif 0.0 < answer.fits < 1.0:
-          unsettled.append(
-            Unsettled(
-              row.name,
-              row.label,
+          if target in back:
+            fixes.append(
+              {"statement": statement, "line": row.name, "move": "is", "row": target}
+            )
+            named.append(Override(row.name, "is", back[target]))
+          elif row.name in agreed.split:
+            split_on(statement, row, agreed, "the runs did not agree on what it is")
+        placed = place(stated, style, overrides=named)
+      left = leftovers(stated, placed, style)
+      asking = {i for one in left for i in one.indices}
+      by_code += sum(
+        1
+        for i, line in enumerate(stated)
+        if i not in asking
+        and placed[line.name].carries_value
+        and not placed[line.name].overridden
+      )
+      for one in left:
+        offered = {own[row.id] for row in one.target.lines if row.id in own}
+        offered &= set(framework.lines)
+        rows = [stated[i] for i in one.indices]
+        if len(offered) < 2:
+          continue
+        runs = await put(statement, rows, offered)
+        if runs is None:
+          break
+        asked_lines += len(rows)
+        needed = len(runs) // 2 + 1 if request.agreement == AGREE_MAJORITY else None
+        agreed = agree(rows, runs, needed)
+        outvoted += [
+          {
+            "line": name,
+            "statement": statement,
+            "picks": [_pick_text(pick) for pick in picks],
+          }
+          for name, picks in agreed.outvoted.items()
+        ]
+        for row in rows:
+          answer = agreed.answers[row.name]
+          if answer.fits == 1.0 and answer.choice in offered:
+            fixes.append(
+              {
+                "statement": statement,
+                "line": row.name,
+                "move": "answered",
+                "row": answer.choice,
+              }
+            )
+          elif 0.0 < answer.fits < 1.0:
+            split_on(
               statement,
-              row.value,
+              row,
+              agreed,
               "the runs did not agree; left on the line for what its total's "
               "named lines do not take",
-              tuple(_pick_text(p) for p in agreed.split.get(row.name, ())),
             )
-          )
+      if stopped:
+        break
     if stopped:
       return OperatorResult(
         content=f"Standardization stopped ({stopped}) after {asked} model calls; "

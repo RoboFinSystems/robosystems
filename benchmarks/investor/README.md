@@ -259,6 +259,15 @@ one value an element, so the cash flow statement's copy of such a row is an
 element of its own here (`fixture.style_qname`). Only the period asked for is
 standardized.
 
+From a PDF (`--readings` with `--style`) nothing carries a tag, so nearly
+every line goes to a model: on the four filings, 5 to 14 lines placed by code
+and 57 to 75 by an agreed answer, every report stored with every check
+holding, and 60 to 63 of 77 to 83 keyed lines equal to the key. Most of the
+rest sit on a row of nearly the same meaning as the key's (long-term debt
+with and without lease obligations), which the key, made from the filer's
+tags, counts as a difference. Some working-capital changes on the cash flow
+statement come out with the printed sign where the key has the tag's.
+
 **A reader outside the stack.** `--readings DIR` receives, in place of the
 filing's holon, what a reader of your own read from the filing's PDF: one
 `<ticker>.json` a company, holding a `reading` (the report reader's record,
