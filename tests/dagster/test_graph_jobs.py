@@ -11,10 +11,12 @@ import pytest
 from dagster import Failure, build_op_context
 
 from robosystems.dagster.jobs.graph import (
+  RestageTableConfig,
   StageFileConfig,
   _emit_completion_sync,
   _emit_failure_sync,
   _emit_progress_sync,
+  restage_table_after_delete,
   stage_file_in_duckdb,
 )
 
@@ -273,3 +275,66 @@ def test_completed_staging_marks_file_staged():
   result = _run_stage_op(graph_file, {"status": "completed"})
   assert result["duckdb_status"] == "staged"
   graph_file.mark_duckdb_staged.assert_called_once()
+
+
+# restage_table_after_delete removes the file only once staging is right.
+def _run_restage_op(restage):
+  @contextmanager
+  def _session_cm():
+    yield MagicMock()
+
+  db = MagicMock()
+  db.get_session = _session_cm
+  graph_file = MagicMock(id="gf_1", graph_id="kg1", file_name="items.parquet")
+  finish = MagicMock()
+  graph_row = MagicMock()
+
+  with (
+    patch("robosystems.models.core.GraphFile") as file_cls,
+    patch("robosystems.models.core.GraphTable") as table_cls,
+    patch("robosystems.models.core.Graph") as graph_cls,
+    patch(
+      "robosystems.graph_api.client.factory.GraphClientFactory.create_client",
+      AsyncMock(return_value=MagicMock()),
+    ),
+    patch(
+      "robosystems.operations.graph.engine.table_restage.files_still_staged",
+      return_value=[],
+    ),
+    patch(
+      "robosystems.operations.graph.engine.table_restage.restage_until_settled",
+      restage,
+    ),
+    patch(
+      "robosystems.operations.graph.engine.table_restage.finish_file_delete", finish
+    ),
+  ):
+    file_cls.get_by_id.return_value = graph_file
+    table_cls.get_by_id.return_value = MagicMock(table_name="Item")
+    graph_cls.get_by_id.return_value = graph_row
+    config = RestageTableConfig(file_id="gf_1", graph_id="kg1", table_id="gt_1")
+    try:
+      result = restage_table_after_delete(build_op_context(), db, MagicMock(), config)
+    except Failure as failure:
+      return failure, finish, graph_row
+    return result, finish, graph_row
+
+
+@pytest.mark.unit
+def test_restage_job_removes_the_file_after_the_rebuild():
+  result, finish, graph_row = _run_restage_op(AsyncMock(return_value="dropped"))
+  assert result["staging"] == "dropped"
+  finish.assert_called_once()
+  graph_row.mark_stale.assert_called_once()
+
+
+@pytest.mark.unit
+def test_restage_job_keeps_the_file_when_the_rebuild_fails():
+  from robosystems.operations.graph.engine.table_restage import RestageError
+
+  failure, finish, graph_row = _run_restage_op(
+    AsyncMock(side_effect=RestageError("instance unreachable"))
+  )
+  assert isinstance(failure, Failure)
+  finish.assert_not_called()
+  graph_row.mark_stale.assert_not_called()

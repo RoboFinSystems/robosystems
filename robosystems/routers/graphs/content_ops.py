@@ -773,8 +773,12 @@ async def ingest_file_op(
   response_model=OperationEnvelope,
   operation_id="deleteFile",
   summary="Delete a File",
-  description="Delete a file from S3 and PostgreSQL. `cascade=true` also removes "
-  "its rows from DuckDB staging tables and marks the graph stale.",
+  description="Delete an uploaded file and take its rows out of staging: the "
+  "file's staging table is rebuilt from the files that remain, or dropped when "
+  "none do, and the graph is marked stale. The graph itself keeps the rows "
+  "until it is rebuilt. A file that is still being loaded is refused with 409. "
+  "When the remaining files are large the rebuild runs in the background and "
+  "the result's `status` is `deleting` with an `operation_id` to follow.",
   tags=[_CONTENT_OP_TAG],
   dependencies=[_RATE_LIMIT],
   responses={**OPERATION_ERROR_RESPONSES},
@@ -786,6 +790,7 @@ async def ingest_file_op(
 )
 async def delete_file_op(
   body: DeleteFileOp,
+  background_tasks: BackgroundTasks,
   graph_id: str = Path(..., pattern=GRAPH_OR_SUBGRAPH_ID_PATTERN),
   user: User = Depends(get_current_user_with_graph),
   idempotency_key: str | None = Header(None, alias="Idempotency-Key"),
@@ -816,6 +821,7 @@ async def delete_file_op(
       cascade=body.cascade,
       current_user=user,
       db=db,
+      background_tasks=background_tasks,
     )
     return result.model_dump(mode="json")
 

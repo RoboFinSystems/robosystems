@@ -128,6 +128,14 @@ class StageFileConfig(Config):
   ingest_to_graph: bool = False
 
 
+class RestageTableConfig(Config):
+  """Rebuild a staging table without a file that is being deleted."""
+
+  file_id: str
+  graph_id: str
+  table_id: str
+
+
 class MaterializeFileConfig(Config):
   """Configuration for single file graph materialization."""
 
@@ -644,6 +652,97 @@ def stage_file_job():
   """Stage a file in DuckDB with optional graph materialization."""
   result = stage_file_in_duckdb()
   materialize_file_to_graph(result)
+
+
+@op(out={"restage_result": Out(dict)})
+def restage_table_after_delete(
+  context: OpExecutionContext,
+  db: DatabaseResource,
+  graph: GraphResource,
+  config: RestageTableConfig,
+) -> dict[str, Any]:
+  """Rebuild a table from the files that remain, then remove the deleted file.
+
+  The file stays marked ``deleting`` if the rebuild fails, so the delete can
+  be asked for again.
+  """
+  import asyncio
+
+  from robosystems.graph_api.client.factory import GraphClientFactory
+  from robosystems.models.core import Graph, GraphFile, GraphTable
+  from robosystems.operations.graph.engine.table_restage import (
+    UNTOUCHED,
+    RestageError,
+    files_still_staged,
+    finish_file_delete,
+    restage_until_settled,
+  )
+
+  with db.get_session() as session:
+    graph_file = GraphFile.get_by_id(config.file_id, session)
+    if not graph_file or graph_file.graph_id != config.graph_id:
+      context.log.warning(f"File {config.file_id} is already gone")
+      return {"status": "skipped", "file_id": config.file_id}
+
+    table = GraphTable.get_by_id(config.table_id, session)
+    if not table:
+      raise Failure(f"Table {config.table_id} not found")
+
+    remaining = files_still_staged(config.table_id, config.file_id, session)
+    context.log.info(
+      f"Rebuilding {table.table_name} in {config.graph_id} from "
+      f"{len(remaining)} remaining file(s)"
+    )
+
+    async def _restage() -> str:
+      client = await GraphClientFactory.create_client(
+        graph_id=config.graph_id, operation_type="write"
+      )
+      return await restage_until_settled(
+        client, config.graph_id, table, config.file_id, session
+      )
+
+    loop = asyncio.new_event_loop()
+    try:
+      outcome = loop.run_until_complete(_restage())
+    except RestageError as e:
+      raise Failure(f"Staging was not updated, the file is kept: {e}") from e
+    finally:
+      loop.close()
+
+    if outcome != UNTOUCHED:
+      graph_row = Graph.get_by_id(config.graph_id, session)
+      if graph_row:
+        graph_row.mark_stale(
+          session=session,
+          reason=f"file_deleted: {graph_file.file_name} from table {table.table_name}",
+        )
+
+    finish_file_delete(session, graph_file, table)
+
+    return {
+      "status": "success",
+      "file_id": config.file_id,
+      "graph_id": config.graph_id,
+      "table_name": table.table_name,
+      "staging": outcome,
+      "files_remaining": len(remaining),
+    }
+
+
+@job(
+  tags={
+    "dagster/priority": "1",
+    "ecs/run_task_kwargs": {
+      "capacityProviderStrategy": [
+        {"capacityProvider": "FARGATE", "weight": 1, "base": 1},
+      ],
+    },
+  }
+)
+def restage_table_job():
+  """Rebuild a staging table without a deleted file, then remove the file."""
+  restage_table_after_delete()
 
 
 @op(out={"materialize_result": Out(dict)})

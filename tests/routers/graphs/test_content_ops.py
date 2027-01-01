@@ -258,6 +258,7 @@ async def test_delete_file():
   with g1, g2, g3, patch(DELETE_FILE_CMD, new=AsyncMock(return_value=resp)):
     env = await delete_file_op(
       body,
+      background_tasks=MagicMock(),
       graph_id="kg_test",
       user=_user(),
       idempotency_key=None,
@@ -529,6 +530,7 @@ async def test_delete_file_still_allowed_on_subgraph():
   ):
     env = await delete_file_op(
       DeleteFileOp(file_id="gf_1", cascade=False),
+      background_tasks=MagicMock(),
       graph_id=SUBGRAPH_ID,
       user=_user(),
       idempotency_key=None,

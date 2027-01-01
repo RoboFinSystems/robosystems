@@ -11,11 +11,14 @@ class FileUploadStatus(str, Enum):
   - PENDING: Upload URL generated, awaiting file upload
   - UPLOADED: File successfully uploaded to S3 and validated
   - FAILED: Upload or validation failed
+  - DELETING: A delete was accepted and its staging table is being rebuilt
+    without the file; the file is removed when that finishes
   """
 
   PENDING = "pending"
   UPLOADED = "uploaded"
   FAILED = "failed"
+  DELETING = "deleting"
 
 
 class TableCreate(BaseModel):
@@ -304,17 +307,27 @@ class GetFileInfoResponse(BaseModel):
 
 
 class DeleteFileResponse(BaseModel):
-  status: str = Field(..., description="Deletion status")
+  status: str = Field(
+    ...,
+    description="`deleted` when the file is gone, or `deleting` when its "
+    "staging table is large and is being rebuilt by a background operation",
+  )
   file_id: str = Field(..., description="Deleted file ID")
   file_name: str = Field(..., description="Deleted file name")
   message: str = Field(..., description="Operation message")
   cascade_deleted: bool = Field(
-    default=False, description="Whether cascade deletion was performed"
+    default=False,
+    description="Whether the file's rows were removed from a staging table",
   )
   tables_affected: list[str] | None = Field(
     default=None,
-    description="Tables from which file data was deleted (if cascade=true)",
+    description="The staging table rebuilt without the file, or dropped",
   )
   graph_marked_stale: bool = Field(
     default=False, description="Whether graph was marked as stale"
+  )
+  operation_id: str | None = Field(
+    default=None,
+    description="Set when `status` is `deleting`: the operation to follow at "
+    "`/v1/operations/{operation_id}/stream`",
   )
