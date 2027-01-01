@@ -9,6 +9,10 @@ lands ``sec.lbdb`` in the graph directory the local stack mounts, and warns if
 the engine that wrote the file differs from the ``ladybug`` version pinned in
 this checkout.
 
+The script is not tied to the SEC dataset: ``--repo`` and ``--filename`` point it
+at another published dump, and the graph id follows the filename
+(``just esef-dump`` does this for the ESEF file).
+
 Both sizes — the archive and what it expands to — are read from the dataset at
 run time and checked against free space before each step, so no figure is
 repeated here; the dataset card carries the current ones. Expect tens of GiB to
@@ -61,7 +65,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
   from robosystems.config import env
 
   parser = argparse.ArgumentParser(
-    description="Download the public SEC .lbdb dump from Hugging Face",
+    description=(
+      "Download a public .lbdb dump from Hugging Face: the SEC one by default, "
+      "another dataset with --repo and --filename"
+    ),
     formatter_class=argparse.RawDescriptionHelpFormatter,
   )
   parser.add_argument(
