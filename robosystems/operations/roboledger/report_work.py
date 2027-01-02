@@ -50,6 +50,47 @@ def _refuse(code: str, message: str) -> ReportImportRefusedError:
   return ReportImportRefusedError([{"code": code, "message": message}])
 
 
+class HolonContextError(ValueError):
+  """A holon that uses a context its own text does not carry."""
+
+
+def require_inline_context(holon_text: str) -> None:
+  """Raise unless every context the holon uses is written in the file.
+
+  A holon is read from its own text and nothing else, whichever reader takes
+  it. So a context is an object in the file (or a list of them): never a name
+  for one kept elsewhere, and never one that imports another. That holds at
+  every depth, since a node or a term can carry a context of its own. The
+  import door checks it, and so does everything that writes from a stored
+  holon, since a file stored before this rule is read the same way.
+  """
+  try:
+    document = json.loads(holon_text)
+  except ValueError as exc:
+    raise HolonContextError("it is not JSON") from exc
+  pending: list[Any] = [document]
+  while pending:
+    node = pending.pop()
+    if isinstance(node, dict):
+      for key, value in node.items():
+        if key == "@import" or (key == "@context" and not _is_inline(value)):
+          raise HolonContextError(
+            "it names a context it does not carry; a holon holds its context "
+            "in the file"
+          )
+        pending.append(value)
+    elif isinstance(node, list):
+      pending.extend(node)
+
+
+def _is_inline(context: Any) -> bool:
+  if context is None or isinstance(context, dict):
+    return True
+  return isinstance(context, list) and all(
+    item is None or isinstance(item, dict) for item in context
+  )
+
+
 def read_holon(holon_text: str) -> XbrlModel:
   """Parse a holon. Raises ``ReportImportRefusedError`` for one that is too large,
   unreadable, or that cites what it does not define."""
@@ -61,6 +102,10 @@ def read_holon(holon_text: str) -> XbrlModel:
     model, gaps = from_holon_report(holon_text)
   except HolonError as exc:
     raise _refuse("unreadable", f"The file is not a readable holon: {exc}") from exc
+  try:
+    require_inline_context(holon_text)
+  except HolonContextError as exc:
+    raise _refuse("unreadable", f"The file is not a readable holon: {exc}.") from exc
   if gaps.unresolved_references:
     raise _refuse(
       "facts_dropped",

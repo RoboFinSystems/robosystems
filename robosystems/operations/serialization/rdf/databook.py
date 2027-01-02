@@ -13,6 +13,8 @@ from __future__ import annotations
 from xbrlkit import __version__ as XBRLKIT_VERSION
 from xbrlkit.holon.databook import databook_from_holon
 
+from robosystems.operations.roboledger.report_work import require_inline_context
+
 DATABOOK_EXTENSION = ".databook.md"
 # Where a built DataBook is kept. The writer's version is in the name, so a
 # file an earlier xbrlkit wrote is not served after an upgrade: the next
@@ -33,5 +35,9 @@ DATABOOK_OMITTED_CONTENT: tuple[str, ...] = (
 
 
 def serialize_holon_to_databook(holon: str, *, holon_filename: str) -> str:
-  """The DataBook for ``holon``, naming ``holon_filename`` as where to get it."""
+  """The DataBook for ``holon``, naming ``holon_filename`` as where to get it.
+
+  Raises ``HolonContextError`` for a holon that does not carry its own context.
+  """
+  require_inline_context(holon)
   return databook_from_holon(holon, href=holon_filename)

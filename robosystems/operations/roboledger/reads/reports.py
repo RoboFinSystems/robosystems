@@ -1019,6 +1019,7 @@ def _materialize_and_presign_databook(
   """
   from xbrlkit.holon.pivot import PivotTooLargeError
 
+  from robosystems.operations.roboledger.report_work import HolonContextError
   from robosystems.operations.serialization.rdf.databook import (
     DATABOOK_CACHE_EXTENSION,
     DATABOOK_CONTENT_TYPE,
@@ -1046,7 +1047,7 @@ def _materialize_and_presign_databook(
       databook = serialize_holon_to_databook(
         holon, holon_filename=f"{report_id}-g{generation_count}.holon.jsonld"
       )
-    except PivotTooLargeError as exc:
+    except (PivotTooLargeError, HolonContextError) as exc:
       raise ReportBundleNotAvailableError(
         f"Report '{report_id}' has no DataBook: {exc}."
       ) from exc
@@ -1105,6 +1106,7 @@ def _materialize_and_presign_workbook(
   """
   from xbrlkit.holon.pivot import PivotTooLargeError
 
+  from robosystems.operations.roboledger.report_work import HolonContextError
   from robosystems.operations.serialization.rdf.workbook import (
     WORKBOOK_CACHE_EXTENSION,
     WORKBOOK_CONTENT_TYPE,
@@ -1132,7 +1134,7 @@ def _materialize_and_presign_workbook(
       workbook = serialize_holon_to_workbook(
         holon, holon_filename=f"{report_id}-g{generation_count}.holon.jsonld"
       )
-    except PivotTooLargeError as exc:
+    except (PivotTooLargeError, HolonContextError) as exc:
       raise ReportBundleNotAvailableError(
         f"Report '{report_id}' has no workbook: {exc}."
       ) from exc
