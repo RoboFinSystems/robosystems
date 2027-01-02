@@ -145,6 +145,27 @@ def rollup(
   reported = {
     p.row: by_name[p.line] for p in placed.values() if p.how == TOTAL and p.row
   }
+
+  def sense(row: str) -> float:
+    """1, or -1 where the report states a total the other way round from the
+    style: net interest and other as an expense, taken off, where the style's
+    non-operating total is income, added on. How the line adds into a total
+    the report states above it, against how the style's total adds into that
+    same total, says which."""
+    line = reported[row]
+    for higher, weight in above.get(row, {}).items():
+      up = reported.get(higher)
+      if up is None or up is line:
+        continue
+      into = carried(line.name, up.name)
+      if into:
+        return -1.0 if into * weight < 0 else 1.0
+    return 1.0
+
+  def stated(row: str) -> float:
+    """A total the report states, in the sense the style's total has."""
+    return reported[row].value * sense(row)
+
   made: dict[str, list[tuple[str, float]]] = defaultdict(list)
   weight_of: dict[str, float] = {}
   for line in lines:
@@ -160,7 +181,7 @@ def rollup(
         # What the line adds to the filer's total, stated as the row adds to
         # the same total in the style: an expense the filer subtracts, placed
         # on a row the style adds, changes sign.
-        weight = in_report / in_style
+        weight = in_report * sense(placement.under or "") / in_style
     made[placement.row].append((line.name, weight))
     weight_of[line.name] = weight
   values = {
@@ -174,8 +195,8 @@ def rollup(
   has_parts = {line.calc_parent for line in lines}
   for row, line in reported.items():
     if line.name not in has_parts:
-      values[row] = line.value
-      made[row].append((line.name, 1.0))
+      values[row] = stated(row)
+      made[row].append((line.name, sense(row)))
 
   def compute(row: str, path: frozenset[str] = frozenset()) -> tuple[float, int]:
     if row not in totals or row in path or row in values:
@@ -196,13 +217,13 @@ def rollup(
     moved: list[tuple[str, float]] = []
     for name, weight in weight_of.items():
       placed_row = placed[name].row or ""
-      in_report = carried(name, line.name) or 0.0
+      in_report = (carried(name, line.name) or 0.0) * sense(row)
       in_style = weight * above.get(placed_row, {}).get(row, 0.0)
       # In one total and not the other: the line was moved, not lost.
       if (in_report != 0.0) != (in_style != 0.0):
         moved.append((name, (in_report - in_style) * by_name[name].value))
     checks.append(
-      TotalCheck(row, line.value, computed, allowance(unit, count), tuple(moved))
+      TotalCheck(row, stated(row), computed, allowance(unit, count), tuple(moved))
     )
   status = {check.total: check.status for check in checks}
   # The totals the filer states whose own sum and the style's do not hold the
@@ -224,7 +245,7 @@ def rollup(
     if row in no_figure:
       met.add(row)
     if row in reported and row not in moved_in:
-      return reported[row].value
+      return stated(row)
     if row in values:
       return values[row]
     if row not in totals or row in path:
@@ -332,7 +353,7 @@ def rollup(
     if row not in totals:
       continue
     if row in reported:
-      standings[row] = StyleTotal(row, STATED, reported[row].value)
+      standings[row] = StyleTotal(row, STATED, stated(row))
       continue
     met.clear()
     terms = tuple(

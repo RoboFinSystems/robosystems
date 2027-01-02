@@ -25,7 +25,13 @@ For every line in `statement_lines`, answer exactly one of:
 - `line`: the line's amount is counted in exactly one of `framework_lines`. \
 Pick it by its key.
 - `total`: the line states a total the framework computes itself. Pick it by \
-its key in `framework_totals`.
+its key in `framework_totals`. Each is described by what the framework adds up \
+to make it, and a line states it only where it covers the same things. A \
+printed total that takes in more or less is not it: "total operating expenses" \
+that include the cost of sales do not state a total of operating expenses that \
+leaves the cost of sales out, and a total of "other non-current liabilities" \
+does not state a total of non-current liabilities that includes debt. Answer \
+`none` for such a total.
 - `none`: neither. A per-share amount, a share count, a total or subtotal the \
 framework has no equal for, a line that only reconciles the statement, or a \
 line no framework line carries.
@@ -93,8 +99,8 @@ def build_user(
   memories: Sequence[str] = (),
 ) -> str:
   """What the model is shown for one statement. ``target_lines`` is qname ->
-  (label, definition) and ``target_totals`` qname -> label, both for this
-  statement only."""
+  (label, definition) and ``target_totals`` qname -> its label with what it
+  adds up (``describe_total``), both for this statement only."""
   labels = {row.name: row.label for row in rows}
   state: dict[str, Any] = {
     "company": company,
@@ -132,6 +138,27 @@ def build_user(
       + "\n".join(f"- {memory}" for memory in memories)
     )
   return "\n\n".join(parts)
+
+
+# How many of a total's terms are named before the rest are counted.
+MOST_TERMS = 12
+
+
+def describe_total(
+  label: str, terms: Sequence[tuple[str, float]], names: Mapping[str, str]
+) -> str:
+  """A framework total as the model reads it: its label, then the lines and
+  totals the framework adds up to make it. A label alone lets a printed total
+  of another scope pass for it."""
+  if not terms:
+    return label
+  said = [
+    ("less " if weight < 0 else "") + names.get(term, term.rsplit(":", 1)[-1])
+    for term, weight in terms[:MOST_TERMS]
+  ]
+  more = len(terms) - len(said)
+  rest = f"; and {more} more" if more > 0 else ""
+  return f"{label}. The sum of: {'; '.join(said)}{rest}."
 
 
 def answer_tool(

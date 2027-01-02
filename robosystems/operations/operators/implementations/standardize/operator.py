@@ -41,6 +41,7 @@ from robosystems.operations.operators.implementations.standardize.asking import 
   SYSTEM,
   answer_tool,
   build_user,
+  describe_total,
   line_options,
   read_picks,
 )
@@ -1190,6 +1191,12 @@ class StandardizeOperator(Operator):
     }
     target_lines = {q: (line.label, line.definition) for q, line in by_qname.items()}
     totals = framework.totals.get(statement, {}) if only is None else {}
+    names = {line.id: line.label for line in framework.target.lines} | totals
+    computed = framework.computed.get(statement, {})
+    described = {
+      qname: describe_total(label, computed.get(qname, []), names)
+      for qname, label in totals.items()
+    }
     by_line = line_options(target_lines)
     by_total = {option_name(qname): qname for qname in totals}
     response = await ctx.ai.create_message(
@@ -1201,7 +1208,7 @@ class StandardizeOperator(Operator):
             rows[0].statement_name or statement,
             rows,
             target_lines,
-            totals,
+            described,
             rules,
             request.memories,
           ),
