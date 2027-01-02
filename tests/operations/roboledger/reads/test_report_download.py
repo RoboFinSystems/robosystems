@@ -371,6 +371,26 @@ class TestDataBook:
     build.assert_not_called()
 
   @pytest.mark.unit
+  @pytest.mark.parametrize("flavor", ["databook", "workbook"])
+  def test_a_stored_holon_that_does_not_carry_its_context_has_none(self, flavor):
+    """A holon is read from its own text, so one that is not is not written from."""
+    report = _report()
+    report.origin, report.is_received = "uploaded", True
+    session = _session(report)
+    with patch(f"{_REPORTS}.S3Client") as s3_cls:
+      s3 = s3_cls.return_value
+      s3.object_exists.side_effect = self._exists({"g3.holon.jsonld"})
+      s3.read_string.return_value = (
+        '{"@context": "https://context.invalid/terms", "@graph": []}'
+      )
+      with pytest.raises(ReportBundleNotAvailableError, match="context"):
+        get_report_download_url(session, "kg1", "rpt_1", flavor=flavor)
+
+    s3.upload_string.assert_not_called()
+    s3.upload_bytes.assert_not_called()
+    s3.generate_presigned_url.assert_not_called()
+
+  @pytest.mark.unit
   def test_an_unpublished_report_has_no_databook(self):
     session = _session(_report(generation_status="generating"))
     with pytest.raises(ReportBundleNotAvailableError, match="DataBook"):

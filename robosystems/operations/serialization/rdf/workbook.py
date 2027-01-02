@@ -12,6 +12,8 @@ from __future__ import annotations
 from xbrlkit import __version__ as XBRLKIT_VERSION
 from xbrlkit.holon.workbook import CONTENT_TYPE, EXTENSION, workbook_from_holon
 
+from robosystems.operations.roboledger.report_work import require_inline_context
+
 WORKBOOK_EXTENSION = EXTENSION
 # Where a built workbook is kept; the writer's version is in the name, as for
 # the DataBook, so an upgrade of xbrlkit is not answered from an older file.
@@ -34,4 +36,5 @@ WORKBOOK_OMITTED_CONTENT: tuple[str, ...] = (
 
 def serialize_holon_to_workbook(holon: str, *, holon_filename: str) -> bytes:
   """The workbook for ``holon``, naming ``holon_filename`` as where to get it."""
+  require_inline_context(holon)
   return workbook_from_holon(holon, href=holon_filename)
