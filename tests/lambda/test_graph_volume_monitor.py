@@ -250,3 +250,92 @@ def test_monitor_all_reports_the_instance_sync(gvmon):
 
   assert result["instance_registry_synced"] is True
   assert result["stale_instances_removed"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Writer liveness: the metric behind the writers-not-serving alarm
+# ---------------------------------------------------------------------------
+
+
+def _not_serving_points() -> list[float]:
+  now = datetime.now(UTC)
+  stats = boto3.client("cloudwatch", region_name="us-east-1").get_metric_statistics(
+    Namespace="RoboSystems/Graph/test",
+    MetricName="WritersNotServing",
+    StartTime=now - timedelta(minutes=10),
+    EndTime=now + timedelta(minutes=10),
+    Period=3600,
+    Statistics=["Maximum"],
+  )
+  return [point["Maximum"] for point in stats["Datapoints"]]
+
+
+class _Health:
+  """Stands in for the HTTP pool: one answer per writer, by private IP."""
+
+  def __init__(self, answers):
+    self.answers = answers
+
+  def request(self, method, url, **_):
+    answer = self.answers[url.split("//")[1].split(":")[0]]
+    if isinstance(answer, Exception):
+      raise answer
+    return type("Response", (), {"status": answer})()
+
+
+def test_writers_that_answer_publish_a_zero(gvmon, monkeypatch):
+  _launch_tagged_instance("writer")
+  [writer] = gvmon.discover_lbug_instances()
+  monkeypatch.setattr(gvmon, "http", _Health({writer["private_ip"]: 200}))
+
+  result = gvmon.handler({"action": "check_writers_serving"}, None)
+
+  assert result["writers_checked"] == 1
+  assert result["not_serving"] == []
+  assert _not_serving_points() == [0.0]
+
+
+def test_a_dead_container_and_an_unhealthy_one_are_both_counted(gvmon, monkeypatch):
+  for _ in range(3):
+    _launch_tagged_instance("writer")
+  serving, dead, unhealthy = gvmon.discover_lbug_instances()
+  monkeypatch.setattr(
+    gvmon,
+    "http",
+    _Health(
+      {
+        serving["private_ip"]: 200,
+        dead["private_ip"]: ConnectionRefusedError(),
+        unhealthy["private_ip"]: 503,
+      }
+    ),
+  )
+
+  result = gvmon.handler({"action": "check_writers_serving"}, None)
+
+  assert {w["instance_id"]: w["reason"] for w in result["not_serving"]} == {
+    dead["instance_id"]: "ConnectionRefusedError",
+    unhealthy["instance_id"]: "HTTP 503",
+  }
+  assert _not_serving_points() == [2.0]
+
+
+def test_replicas_are_left_to_their_own_alarms(gvmon, monkeypatch):
+  _launch_tagged_instance("shared_replica")
+  monkeypatch.setattr(gvmon, "http", _Health({}))
+
+  result = gvmon.handler({"action": "check_writers_serving"}, None)
+
+  assert result["writers_checked"] == 0
+  assert _not_serving_points() == [0.0]
+
+
+def test_a_check_that_cannot_list_the_writers_fails_loudly(gvmon, monkeypatch):
+  def refuse():
+    raise RuntimeError("DescribeInstances refused")
+
+  monkeypatch.setattr(gvmon, "discover_lbug_instances", refuse)
+
+  with pytest.raises(RuntimeError):
+    gvmon.handler({"action": "check_writers_serving"}, None)
+  assert _not_serving_points() == []

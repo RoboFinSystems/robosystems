@@ -11,13 +11,15 @@ of the same volume, and each tier has a volume ceiling derived from its product
 storage cap, so a runaway tenant cannot expand toward the EBS maximum.
 
 Also reconciles the instance registry against live EC2 instances; see
-`sync_instance_registry`.
+`sync_instance_registry`. On a schedule of its own it asks every writer's Graph
+API whether it is serving; see `check_writers_serving`.
 """
 
 import json
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -122,6 +124,8 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
       # On-demand path so a known-stale registry can be reconciled without
       # waiting for the next scheduled run.
       return {"statusCode": 200, **sync_instance_registry()}
+    elif action == "check_writers_serving":
+      return check_writers_serving()
     else:
       return {"statusCode": 400, "error": f"Unknown action: {action}"}
   else:
@@ -265,6 +269,67 @@ def discover_lbug_instances() -> list[dict]:
     raise
 
   return instances
+
+
+def writer_not_serving_reason(instance: dict) -> str | None:
+  """Why a writer's Graph API is not serving, or None when it is.
+
+  `/health` needs no key and reads no database. A container that is down, that
+  never started or that keeps restarting refuses the connection; one that is up
+  and cannot serve answers something other than 200.
+  """
+  try:
+    response = http.request(
+      "GET",
+      f"http://{instance['private_ip']}:{GRAPH_API_PORT}/health",
+      timeout=10.0,
+      retries=False,
+    )
+  except Exception as e:
+    return type(e).__name__
+  return None if response.status == 200 else f"HTTP {response.status}"
+
+
+def check_writers_serving() -> dict[str, Any]:
+  """Count the running writers whose Graph API is not serving.
+
+  The count is published on every run, zero included, and the writers-not-serving
+  alarm wants several in a row, which a container refresh or a boot does not
+  reach. Errors are raised, so a check that cannot run counts as a Lambda error
+  and never as a fleet in good health.
+  """
+  instances = discover_lbug_instances()
+  not_serving = []
+  if instances:
+    with ThreadPoolExecutor(max_workers=16) as pool:
+      reasons = list(pool.map(writer_not_serving_reason, instances))
+    not_serving = [
+      {"instance_id": i["instance_id"], "tier": i["tier"], "reason": reason}
+      for i, reason in zip(instances, reasons, strict=True)
+      if reason is not None
+    ]
+
+  for writer in not_serving:
+    logger.error(
+      f"Writer not serving: {writer['instance_id']} "
+      f"(tier={writer['tier']}, reason={writer['reason']})"
+    )
+
+  cloudwatch.put_metric_data(
+    Namespace=f"RoboSystems/Graph/{ENVIRONMENT}",
+    MetricData=[
+      {
+        "MetricName": "WritersNotServing",
+        "Value": len(not_serving),
+        "Unit": "Count",
+      }
+    ],
+  )
+  return {
+    "statusCode": 200,
+    "writers_checked": len(instances),
+    "not_serving": not_serving,
+  }
 
 
 def discover_replica_instance_ids() -> set[str]:

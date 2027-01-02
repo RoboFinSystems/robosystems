@@ -530,23 +530,20 @@ Resources:
   # ========================================
   # LAMBDA LIVENESS ALARMS
   # ========================================
-  # These watch AWS-emitted metrics (Lambda Invocations, EventBridge
-  # FailedInvocations), not the Lambdas' own, so they still fire when a Lambda
-  # is dead or Inactive.
+  # These fire when a Lambda is dead or Inactive: they watch AWS-emitted metrics,
+  # or treat the absence of the Lambda's own metric as the symptom.
 
-  # Heartbeat: the scheduled monitor runs every 15 min (4+/hour). No invocations
-  # in an hour means it has silently stopped for some reason. Missing data is
-  # breaching precisely because "no Invocations datapoint at all" is the symptom.
+  # Heartbeat: the scheduled monitor publishes VolumeMonitorExecutions on every
+  # run, every 15 min (4/hour), so an hour without one means it has stopped.
+  # Not the Lambda's Invocations: the writer liveness check invokes the same
+  # function, and would hide a volume check that no longer runs.
   VolumeMonitorHeartbeatAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub "robosystems-graph-volumes-${Environment}-monitor-not-running"
-      AlarmDescription: Volume monitor Lambda has not been invoked in the last hour (expected every 15 min) — likely Inactive/dead
-      MetricName: Invocations
-      Namespace: AWS/Lambda
-      Dimensions:
-        - Name: FunctionName
-          Value: !Ref VolumeMonitorFunction
+      AlarmDescription: Volume monitor Lambda has not completed a volume check in the last hour (expected every 15 min) — likely Inactive/dead
+      MetricName: VolumeMonitorExecutions
+      Namespace: !Sub "RoboSystems/Graph/${Environment}"
       Statistic: Sum
       Period: 3600
       EvaluationPeriods: 1
@@ -615,6 +612,36 @@ Resources:
       ComparisonOperator: GreaterThanThreshold
       TreatMissingData: notBreaching
       AlarmActions:
+        - !Ref VolumeAlertTopic
+
+  # ========================================
+  # WRITER LIVENESS ALARM
+  # ========================================
+
+  # A writer whose Graph API does not answer: container down, never started, or
+  # restarting in a loop. Nothing else notices, because the writer groups check
+  # the EC2 instance and not the container. Three checks in a row (about 15
+  # minutes) ride out a container refresh and a boot. Notify-only: the log of
+  # the volume monitor names the instance and the reason.
+  WritersNotServingAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub "robosystems-graph-writers-${Environment}-not-serving"
+      AlarmDescription: A running graph writer's Graph API has not answered its health check for about 15 minutes - the container is down, never started or keeps restarting. The volume monitor Lambda's log names the instance
+      MetricName: WritersNotServing
+      Namespace: !Sub "RoboSystems/Graph/${Environment}"
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      # A missed check says nothing about the writers, and the liveness alarms
+      # above cover the Lambda.
+      TreatMissingData: missing
+      AlarmActions:
+        - !Ref VolumeAlertTopic
+      OKActions:
         - !Ref VolumeAlertTopic
 
   # ========================================
@@ -748,6 +775,28 @@ Resources:
       Action: lambda:InvokeFunction
       Principal: events.amazonaws.com
       SourceArn: !GetAtt ScheduledVolumeMonitoringRule.Arn
+
+  # Writer liveness check, more often than the volume check
+  WritersServingCheckRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: !Sub "${AWS::StackName}-writers-serving-check"
+      Description: Checks every 5 minutes that each graph writer's API answers
+      ScheduleExpression: "rate(5 minutes)"
+      State: ENABLED
+      Targets:
+        - Arn: !GetAtt VolumeMonitorFunction.Arn
+          Id: "1"
+          Input: '{"action": "check_writers_serving"}'
+
+  # Permission for EventBridge to invoke the writer liveness check
+  WritersServingCheckPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref VolumeMonitorFunction
+      Action: lambda:InvokeFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt WritersServingCheckRule.Arn
 
   # Daily Orphaned Volume Cleanup
   OrphanedVolumeCleanupRule:
