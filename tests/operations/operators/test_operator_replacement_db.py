@@ -124,8 +124,9 @@ def tenant():
 # ── what the tenant holds ────────────────────────────────────────────────
 
 
-def _holon(year: int, scale: float = 1.0) -> str:
-  """The company's annual report for ``year``, in its own names."""
+def _holon(year: int, scale: float = 1.0, new_line: bool = False) -> str:
+  """The company's annual report for ``year``, in its own names. With
+  ``new_line`` it states a cost it never stated before."""
   start, end = date(year, 1, 1), date(year, 12, 31)
   flows = {
     "co:Sales": 1000 * scale,
@@ -134,6 +135,9 @@ def _holon(year: int, scale: float = 1.0) -> str:
     "co:Admin": -50 * scale,
     "co:OperatingProfit": 200 * scale,
   }
+  if new_line:
+    flows["co:Restructuring"] = -40 * scale
+    flows["co:OperatingProfit"] -= 40 * scale
   stocks = {
     "co:Cash": 300 * scale,
     "co:Stock": 200 * scale,
@@ -174,7 +178,7 @@ def _holon(year: int, scale: float = 1.0) -> str:
           block_type="income_statement",
           head="co:IncomeHead",
           lines=under(
-            "co:OperatingProfit", "co:Sales", "co:CostOfSales", "co:Selling", "co:Admin"
+            "co:OperatingProfit", *[q for q in flows if q != "co:OperatingProfit"]
           ),
         ),
         SectionRow(
@@ -651,37 +655,77 @@ async def _read(
 
 
 class TestAReviewedMappingStands:
-  async def test_a_run_is_refused_before_any_model_call_and_names_the_mapping(
+  async def test_a_run_goes_through_it_with_no_model_call_and_leaves_it_alone(
     self, company
   ):
     reviewed = _persons_mapping(company["taxonomy_id"], reviewed=True)
     before = _mappings()
-    ai, tools = PlacingModel(PLACED), CommandTools()
-    with pytest.raises(ValueError) as refusal:
-      await StandardizeOperator().run(
-        _context(
-          ai,
-          tools,
-          report_id=company["report_id"],
-          target_taxonomy_id=company["taxonomy_id"],
-        )
-      )
-    said = str(refusal.value)
-    assert reviewed in said and "reviewed" in said
-    assert REVIEWER in said and before[0]["reviewed_at"][:10] in said
-    assert "replace_reviewed" in said
-    assert ai.calls == 0 and tools.calls == []
+    ai = PlacingModel(PLACED)
+    result, tools = await _standardize(company, ai)
+    assert result.metadata["outcome"] == "stored", result.metadata
+    assert ai.calls == 0 and result.metadata["model_calls"] == 0
+    assert tools.named("set-report-mapping") == []
+    assert result.metadata["mapping_id"] == reviewed and reviewed in result.content
+    record = _standardized_records()[result.metadata["standardized_report_id"]]
+    assert record["mapping_id"] == reviewed and record["mapping_status"] == "reviewed"
     after = _mappings()
     assert after == before
     assert after[0]["status"] == "reviewed" and after[0]["reviewed_by"] == REVIEWER
-    assert after[0]["review_note"] == "Read against the notes."
     assert after[0]["rules"]["fw:Costs"]["note"] == PERSONS_NOTE
-    assert len(after[0]["terms"]) == 8
-    # With `store` off the run replaces nothing, so it is made.
+    # With `store` off the run replaces nothing, so a draft is made.
     result, tools = await _standardize(company, PlacingModel(PLACED), store=False)
     assert result.metadata["outcome"] == "not_stored" and tools.calls == []
     assert result.metadata["mapping"]["entity_id"] == ISSUER
     assert _mappings() == before
+
+  async def test_the_next_years_report_goes_through_it_too(self, held, stored_reports):
+    holon = _holon(2025, 1.5)
+    next_year = _receive(holon)
+    stored_reports[next_year] = holon
+    ai = PlacingModel(PLACED)
+    result, _ = await _standardize({**held, "report_id": next_year}, ai)
+    assert result.metadata["outcome"] == "stored", result.metadata
+    assert ai.calls == 0
+    assert result.metadata["replaced_standardized_reports"] == []
+    assert {
+      held["standardized_id"],
+      result.metadata["standardized_report_id"],
+    } <= _report_ids()
+
+  async def test_a_line_it_does_not_cover_is_named_and_nothing_is_stored(
+    self, company, stored_reports
+  ):
+    reviewed = _persons_mapping(company["taxonomy_id"], reviewed=True)
+    before = _mappings()
+    holon = _holon(2025, new_line=True)
+    next_year = _receive(holon)
+    stored_reports[next_year] = holon
+    reports = _report_ids()
+    ai = PlacingModel(PLACED)
+    result, _ = await _standardize({**company, "report_id": next_year}, ai)
+    assert ai.calls == 0
+    assert result.metadata["outcome"] == "not_stored"
+    assert result.metadata["not_stored_reason"] == "reviewed_mapping_failed_checks"
+    assert result.metadata["failing"]
+    assert [line["element"] for line in result.metadata["left"]] == ["co:Restructuring"]
+    assert "Restructuring" in result.content and reviewed in result.content
+    assert _mappings() == before and _report_ids() == reports
+
+  async def test_the_same_period_again_is_refused_and_names_the_report(self, held):
+    before = _report_ids()
+    ai, tools = PlacingModel(PLACED), CommandTools()
+    with pytest.raises(ValueError, match=held["standardized_id"]):
+      await _standardize(held, ai, tools)
+    assert ai.calls == 0 and _report_ids() == before
+
+  async def test_a_run_started_again_after_it_stored_is_not_refused(self, company):
+    _persons_mapping(company["taxonomy_id"], reviewed=True)
+    ai = PlacingModel(PLACED)
+    with pytest.raises(Killed):
+      await _standardize(company, ai, StoppedTools("op_1", after="standardize-report"))
+    result, _ = await _standardize(company, ai, CommandTools("op_1"))
+    assert result.metadata["outcome"] == "stored" and ai.calls == 0
+    assert list(_standardized_records()) == [result.metadata["standardized_report_id"]]
 
   async def test_asked_to_the_run_replaces_it_and_says_what_it_replaced(self, company):
     reviewed = _persons_mapping(company["taxonomy_id"], reviewed=True)

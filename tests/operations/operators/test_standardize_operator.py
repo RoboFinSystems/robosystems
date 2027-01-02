@@ -457,16 +457,22 @@ class TestWhatARunMayReplace:
     """The company's mapping into the framework has been reviewed."""
     self.holds(monkeypatch, held_mapping(REVIEWED))
 
-  async def test_a_reviewed_mapping_refuses_the_run_before_any_model_call(
+  async def test_a_reviewed_mapping_is_used_as_it_stands_with_no_model_call(
     self, reviewed
   ):
     ai, tools = FakeAI([{"lines": RIGHT}] * 3), FakeTools()
-    with pytest.raises(ValueError) as refusal:
-      await StandardizeOperator().run(context(ai, tools))
-    said = str(refusal.value)
-    assert "map_reviewed" in said and "version 4" in said
-    assert "usr_reviewer" in said and "2026-03-02" in said
-    assert ai.calls == [] and tools.calls == []
+    result = await StandardizeOperator().run(context(ai, tools))
+    assert ai.calls == []
+    assert [name for name, _ in tools.calls] == ["standardize-report"] * 2
+    assert [c[1].get("dry_run", False) for c in tools.calls] == [True, False]
+    for _, arguments in tools.calls:
+      assert arguments["mapping_id"] == "map_reviewed"
+      assert arguments["replace_reviewed"] is False
+    assert result.metadata["outcome"] == "stored"
+    assert result.metadata["reviewed_mapping_used"] is True
+    assert result.metadata["model_calls"] == 0
+    assert result.metadata["mapping_version"] == 4
+    assert "map_reviewed" in result.content and "usr_reviewer" in result.content
 
   async def test_a_run_that_stores_nothing_is_made_whatever_the_company_has(
     self, reviewed
