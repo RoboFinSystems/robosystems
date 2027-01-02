@@ -121,6 +121,16 @@ async def create_checkout_session(
     # taken without a card leaves no card on file, so the check above lets a
     # second checkout through and the seat would be billed twice.
     if request.resource_type == "repository" and repo_name:
+      if BillingSubscription.get_seat_in_setup(
+        resolve_shared_repository_parent(repo_name), current_user.id, db
+      ):
+        raise HTTPException(
+          status_code=409,
+          detail=(
+            f"Your subscription to the {repo_name} repository is still being "
+            "set up. Check your subscriptions in a few minutes."
+          ),
+        )
       held = BillingSubscription.get_by_resource_and_user(
         resource_type="repository",
         resource_id=resolve_shared_repository_parent(repo_name),

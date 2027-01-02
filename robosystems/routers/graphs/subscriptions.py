@@ -239,6 +239,14 @@ async def create_repository_subscription(
     subscribing_for_other = target_user_id != current_user.id
 
     parent_repo_id = resolve_shared_repository_parent(graph_id)
+    if BillingSubscription.get_seat_in_setup(parent_repo_id, target_user_id, db):
+      raise HTTPException(
+        status_code=409,
+        detail=(
+          f"A subscription to the {graph_id} repository is still being set up. "
+          "Check your organization's subscriptions in a few minutes."
+        ),
+      )
     # Only the subscriber's own in-force subscription conflicts: a colleague's
     # is an upsell, and canceled/failed rows are history (else a past failure
     # would block every retry).

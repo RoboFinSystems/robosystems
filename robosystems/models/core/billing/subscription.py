@@ -283,6 +283,33 @@ class BillingSubscription(Base):
     ).first()
 
   @classmethod
+  def get_seat_in_setup(
+    cls, repository_id: str, user_id: str, session: Session
+  ) -> BillingSubscription | None:
+    """A paid checkout for the user's seat that is still provisioning.
+
+    `resource_id` is null until provisioning finishes, so neither
+    `get_by_resource_and_user` nor the unique index sees this row.
+    """
+    rows = (
+      session.query(cls)
+      .filter(
+        cls.resource_type == "repository",
+        cls.resource_id.is_(None),
+        cls.user_id == user_id,
+        cls.status == SubscriptionStatus.PROVISIONING.value,
+      )
+      .all()
+    )
+    for row in rows:
+      config = (row.subscription_metadata or {}).get("resource_config") or {}
+      # Compared as text: a stored name may be a repository since retired.
+      name = config.get("repository_name") or ""
+      if name == repository_id or name.startswith(f"{repository_id}_"):
+        return row
+    return None
+
+  @classmethod
   def get_active_subscriptions_for_org(
     cls, org_id: str, session: Session
   ) -> list[Self]:
