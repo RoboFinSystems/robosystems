@@ -266,11 +266,12 @@ holding. A report read from a page has no tag to choose between two lines of
 nearly one meaning (long-term debt with and without lease obligations), and
 the key, made from the filer's tags, names one of them. So the run says, of
 the keyed lines not stored as keyed, how many hold the keyed amount on
-another line under the same total (`score.beside`): 59 to 63 of 77 to 83
-keyed lines are as keyed, 6 to 10 more are on such a line, and 8 to 15 are
-neither. Most of those are a difference of grain: two printed lines the key
-has on one row, or a line the key leaves on a total's line for what is left
-and an answer put on a named one.
+another line under the same total (`score.beside`), and how many are a zero
+the filer tags and the page prints as a dash: 61 to 70 of 77 to 83 keyed
+lines are as keyed, 6 to 12 more are on such a line, 2 or 3 are such a zero,
+and 2 to 8 are neither. Those are a difference of grain: two printed lines
+the key has on one row, or a line the key leaves on a total's line for what
+is left and an answer put on a named one.
 
 **A reader outside the stack.** `--readings DIR` receives, in place of the
 filing's holon, what a reader of your own read from the filing's PDF: one

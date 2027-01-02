@@ -185,7 +185,9 @@ def beside(
   A report read from a page carries no tag to choose between two lines of
   nearly one meaning (long-term debt with and without lease obligations), and
   a key made from the filer's tags names one of them. The first list is what
-  that costs: the right amount, under the right total, on the other line."""
+  that costs: the right amount, under the right total, on the other line. A
+  keyed zero the stored report has no line for is listed apart: a filer tags a
+  dash, and a page prints it as one."""
   end, allowed = key["period_end"], key["tolerance"]
   keyed = {q: v for q, at, v in key["lines"] if at == end}
   have = {q: float(v) for q, at, v in stored if at == end}
@@ -195,8 +197,12 @@ def beside(
   for q, v in have.items():
     if q in group_of and (q not in keyed or abs(keyed[q] - v) > allowed):
       free.setdefault(group_of[q], []).append((q, v))
-  out: dict[str, list[str]] = {"another_line": [], "not_there": []}
+  out: dict[str, list[str]] = {"another_line": [], "zero": [], "not_there": []}
   for q in off:
+    if q not in have and abs(keyed[q]) <= allowed:
+      # A line the filer tags as zero and prints as a dash, or not at all.
+      out["zero"].append(q)
+      continue
     among = free.get(group_of.get(q, ""), [])
     match = next((one for one in among if abs(one[1] - keyed[q]) <= allowed), None)
     if match is not None:
