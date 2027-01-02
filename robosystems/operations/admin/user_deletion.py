@@ -101,6 +101,23 @@ def _org_must_be_retained(org_id: str, session: Session) -> bool:
   return bool(session.query(Graph).filter_by(org_id=org_id).count())
 
 
+def _other_owner(org_id: str | None, user_id: str, session: Session) -> str | None:
+  """An owner of the org other than the user, or None."""
+  if org_id is None:
+    return None
+  return (
+    session.query(OrgUser.user_id)
+    .filter(
+      OrgUser.org_id == org_id,
+      OrgUser.role == OrgRole.OWNER,
+      OrgUser.user_id != user_id,
+    )
+    .order_by(OrgUser.user_id)
+    .limit(1)
+    .scalar()
+  )
+
+
 def _pool_successors(user_id: str, session: Session) -> dict[str, str | None]:
   """``GraphCredits.id -> successor`` for every pool that names the user.
 
@@ -116,23 +133,32 @@ def _pool_successors(user_id: str, session: Session) -> dict[str, str | None]:
     )
     .all()
   )
-  successors: dict[str, str | None] = {}
-  for pool_id, org_id in pools:
-    owner = None
-    if org_id is not None:
-      owner = (
-        session.query(OrgUser.user_id)
-        .filter(
-          OrgUser.org_id == org_id,
-          OrgUser.role == OrgRole.OWNER,
-          OrgUser.user_id != user_id,
-        )
-        .order_by(OrgUser.user_id)
-        .limit(1)
-        .scalar()
-      )
-    successors[pool_id] = owner
-  return successors
+  return {pool_id: _other_owner(org_id, user_id, session) for pool_id, org_id in pools}
+
+
+def _live_graph_successors(user_id: str, session: Session) -> dict[str, str | None]:
+  """``graph_id -> successor`` for every live graph holding a connection or
+  document the user created.
+
+  Those records are the graph's: a former member's QuickBooks connection is
+  still the one the org syncs through. None marks a graph with no one to take
+  them, which blocks.
+  """
+  graphs = (
+    session.query(Graph.graph_id, Graph.org_id)
+    .filter(
+      Graph.status.in_(LIVE_GRAPH_STATUSES),
+      Graph.graph_id.in_(
+        session.query(Connection.graph_id)
+        .filter(Connection.user_id == user_id)
+        .union(session.query(Document.graph_id).filter(Document.user_id == user_id))
+      ),
+    )
+    .all()
+  )
+  return {
+    graph_id: _other_owner(org_id, user_id, session) for graph_id, org_id in graphs
+  }
 
 
 def plan_user_deletion(user_id: str, session: Session) -> UserDeletionPlan:
@@ -245,13 +271,35 @@ def plan_user_deletion(user_id: str, session: Session) -> UserDeletionPlan:
       )
     )
 
+  graph_successors = _live_graph_successors(user_id, session)
+  unowned_graphs = sum(1 for owner in graph_successors.values() if owner is None)
+  if unowned_graphs:
+    blockers.append(
+      DeletionBlocker(
+        code="live_graph_records",
+        detail=(
+          f"User created connections or documents on {unowned_graphs} live "
+          "graph(s) with no other organization owner to take them. Delete "
+          "those graphs or add an owner first."
+        ),
+      )
+    )
+
   removals = {
     "api_keys": session.query(UserAPIKey).filter_by(user_id=user_id).count(),
     "tokens": session.query(UserToken).filter_by(user_id=user_id).count(),
     "oauth_grants": session.query(OAuthGrant).filter_by(user_id=user_id).count(),
     "graph_grants": session.query(GraphUser).filter_by(user_id=user_id).count(),
-    "connections": session.query(Connection).filter_by(user_id=user_id).count(),
-    "documents": session.query(Document).filter_by(user_id=user_id).count(),
+    "connections": session.query(Connection)
+    .filter(
+      Connection.user_id == user_id, Connection.graph_id.notin_(graph_successors.keys())
+    )
+    .count(),
+    "documents": session.query(Document)
+    .filter(
+      Document.user_id == user_id, Document.graph_id.notin_(graph_successors.keys())
+    )
+    .count(),
     "repository_grants": session.query(UserRepository)
     .filter_by(user_id=user_id)
     .count(),
@@ -392,10 +440,13 @@ def execute_user_deletion(
   session.query(OrgInvitation).filter_by(invited_by=user_id).delete(
     synchronize_session=False
   )
-  # Graph teardown owns documents and connections; this by-creator delete is a
-  # backstop that is safe only because the org_has_live_graphs blocker means
-  # every reachable graph is deprovisioned. Relaxing that blocker would let a
-  # departing member's deletion take the org's live QB connection with it.
+  # A live graph's connections and documents pass to the org's owner (the plan
+  # refused any without one). The rest sit on graphs already torn down.
+  for graph_id, successor in _live_graph_successors(user_id, session).items():
+    for model in (Connection, Document):
+      session.query(model).filter_by(user_id=user_id, graph_id=graph_id).update(
+        {"user_id": successor}, synchronize_session=False
+      )
   session.query(Document).filter_by(user_id=user_id).delete(synchronize_session=False)
   session.query(Connection).filter_by(user_id=user_id).delete(synchronize_session=False)
   session.query(GraphUser).filter_by(user_id=user_id).delete(synchronize_session=False)
