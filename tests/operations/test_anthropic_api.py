@@ -304,6 +304,46 @@ class TestClient:
     assert len(seen) == 1
 
 
+def _connection_error(cause: Exception) -> anthropic.APIConnectionError:
+  request = httpx.Request("POST", "https://api.anthropic.com/v1/messages")
+  error = anthropic.APIConnectionError(request=request)
+  error.__cause__ = cause
+  return error
+
+
+class TestAConnectionThatWasNeverMade:
+  @pytest.fixture(autouse=True)
+  def _no_backoff(self, monkeypatch):
+    async def _instant(_seconds):
+      return None
+
+    monkeypatch.setattr(anthropic_api.asyncio, "sleep", _instant)
+
+  @pytest.mark.asyncio
+  async def test_it_sent_nothing_so_it_is_tried_again(self):
+    seen: list[dict] = []
+    refused = _connection_error(httpx.ConnectError("connect call failed"))
+    sdk = _fake_sdk([refused, _payload([{"type": "text", "text": "hello"}])], seen)
+    with patch.object(anthropic_api.anthropic, "AsyncAnthropic", sdk):
+      response = await _call(AnthropicAPIClient("sk-test"))
+
+    assert response.content == "hello"
+    assert len(seen) == 2
+
+  @pytest.mark.asyncio
+  async def test_a_connection_lost_after_the_request_left_is_not_sent_again(self):
+    seen: list[dict] = []
+    dropped = _connection_error(httpx.ReadError("connection reset"))
+    sdk = _fake_sdk([dropped], seen)
+    with (
+      patch.object(anthropic_api.anthropic, "AsyncAnthropic", sdk),
+      pytest.raises(AIProviderError, match="before reaching the model"),
+    ):
+      await _call(AnthropicAPIClient("sk-test"))
+
+    assert len(seen) == 1
+
+
 class TestRouting:
   @pytest.mark.asyncio
   async def test_a_row_served_by_the_api_never_reaches_bedrock(self):

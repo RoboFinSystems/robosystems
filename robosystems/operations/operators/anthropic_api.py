@@ -80,6 +80,13 @@ class AnthropicAPIClient:
           "billed); it was not re-sent."
         ) from e
       except anthropic.APIConnectionError as e:
+        # A connection that was never made sent nothing, so it is tried again
+        # like a refusal that precedes generation. Any other connection error
+        # may have followed the request out, and is not.
+        never_connected = type(e.__cause__).__name__ == "ConnectError"
+        if never_connected and attempt < _UNSTARTED_MAX_ATTEMPTS:
+          await asyncio.sleep(2**attempt)
+          continue
         raise AIProviderError(
           f"Anthropic API call to {spec.model_id} failed before reaching the model: {e}"
         ) from e
