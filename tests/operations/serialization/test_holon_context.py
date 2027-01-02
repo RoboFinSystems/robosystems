@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from xbrlkit.deserialize import from_holon_report
 
 from robosystems.operations.roboledger.report_work import (
   HolonContextError,
@@ -155,3 +156,24 @@ def test_writing_from_a_stored_holon_never_asks_anyone_for_its_context(
   # The platform's own holon is still written, and still asks nobody.
   assert write(_SAMPLE.read_text(encoding="utf-8"))
   assert seen == []
+
+
+@pytest.mark.unit
+def test_the_import_door_never_asks_anyone_for_a_context(listener) -> None:
+  address, seen = listener
+  for case, text in _not_carried(address).items():
+    with pytest.raises(ReportImportRefusedError):
+      read_holon(text)
+    assert seen == [], case
+  assert read_holon(_SAMPLE.read_text(encoding="utf-8")).facts
+  assert seen == []
+
+
+@pytest.mark.unit
+def test_the_json_reader_asks_nobody_whatever_a_context_names(listener) -> None:
+  """Why a view that reads a stored holon with this reader needs no check of its own."""
+  address, seen = listener
+  for case, text in _not_carried(address).items():
+    model, _gaps = from_holon_report(text)
+    assert model.facts, case
+    assert seen == [], case

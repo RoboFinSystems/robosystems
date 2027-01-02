@@ -98,14 +98,16 @@ def read_holon(holon_text: str) -> XbrlModel:
     raise _refuse(
       "too_large", f"The file is larger than {MAX_HOLON_BYTES // (1024 * 1024)} MB."
     )
-  try:
-    model, gaps = from_holon_report(holon_text)
-  except HolonError as exc:
-    raise _refuse("unreadable", f"The file is not a readable holon: {exc}") from exc
+  # Checked before anything reads the file. It is a second pass over the JSON,
+  # linear in a file already held to MAX_HOLON_BYTES.
   try:
     require_inline_context(holon_text)
   except HolonContextError as exc:
     raise _refuse("unreadable", f"The file is not a readable holon: {exc}.") from exc
+  try:
+    model, gaps = from_holon_report(holon_text)
+  except HolonError as exc:
+    raise _refuse("unreadable", f"The file is not a readable holon: {exc}") from exc
   if gaps.unresolved_references:
     raise _refuse(
       "facts_dropped",
