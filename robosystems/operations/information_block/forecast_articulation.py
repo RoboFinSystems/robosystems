@@ -183,6 +183,10 @@ def _load_schedule_projection(
   Not filtered on ``fact_scope``: the base month's facts are ``historical``
   but are the delta basis; without them every forward month re-adds the
   base month's expense.
+
+  A schedule that names its asset account also states net book value on it.
+  Nothing posts that balance: the credited account carries the movement, so
+  counting both would write the asset down twice.
   """
   projection = ScheduleProjection()
   if mapping_id is None:
@@ -206,6 +210,7 @@ def _load_schedule_projection(
       JOIN elements target ON target.id = m.to_element_id
         AND target.element_type = 'concept'
         AND target.is_abstract = false
+      LEFT JOIN structures s ON s.id = f.structure_id
       LEFT JOIN (
         SELECT et.element_id, t.identifier
         FROM element_traits et
@@ -224,6 +229,11 @@ def _load_schedule_projection(
         AND f.value IS NOT NULL
         AND f.period_end >= :window_start
         AND f.period_end <= :window_end
+        AND (
+          f.element_id = s.metadata->'schedule_metadata'->>'asset_element_id'
+          AND f.element_id IS DISTINCT FROM
+            s.metadata->'entry_template'->>'credit_element_id'
+        ) IS NOT TRUE
     """),
     {
       "mapping_id": mapping_id,
