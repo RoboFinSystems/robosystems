@@ -165,3 +165,51 @@ def test_a_mapping_fix_that_harms_a_total_alone_stays_out_of_the_reading_as_file
 
 def test_an_empty_statement_has_nothing(style):
   assert standardized([], style) == ([], [])
+
+
+def test_a_total_the_report_states_the_other_way_round_is_read_in_the_styles_sense():
+  """Net interest stated as an expense and taken off, named as the style's
+  non-operating total, which is income and added on."""
+  from robosystems.operations.standardization import Override
+  from robosystems.operations.standardization.layers import Fixes
+  from robosystems.operations.standardization.styles import load_style
+  from robosystems.operations.standardization.types import ReportLine
+
+  def row(name, value, parent=None, weight=1.0, subtotal=False):
+    return ReportLine(
+      name=f"co:{name}",
+      label=name,
+      statement="income",
+      value=value,
+      calc_parent=f"co:{parent}" if parent else None,
+      calc_weight=weight,
+      is_subtotal=subtotal,
+    )
+
+  lines = [
+    row("Operating", 100.0, "Pretax", subtotal=True),
+    row("InterestCost", 25.0, "InterestNet"),
+    row("InterestEarned", -5.0, "InterestNet"),
+    row("InterestNet", 20.0, "Pretax", -1.0, subtotal=True),
+    row("Pretax", 80.0, subtotal=True),
+  ]
+  pretax = (
+    "rs-gaap:IncomeLossFromContinuingOperationsBeforeIncomeTaxes"
+    "ExtraordinaryItemsNoncontrollingInterest"
+  )
+  named = {
+    "Operating": "rs-gaap:OperatingIncomeLoss",
+    "InterestCost": "rs-gaap:InterestExpenseNonoperating",
+    "InterestEarned": "rs-gaap:InvestmentIncomeInterest",
+    "InterestNet": "rs-gaap:NonoperatingIncomeExpense",
+    "Pretax": pretax,
+  }
+  fixes = Fixes(
+    overrides=tuple(Override(f"co:{line}", "is", to) for line, to in named.items())
+  )
+  rows, _ = standardized(lines, load_style("CorporateFiler"), fixes)
+  got = {r.row: r for r in rows}
+  assert got["rs-gaap:NonoperatingIncomeExpense"].value == -20.0
+  assert got["rs-gaap:InterestExpenseNonoperating"].value == 25.0
+  assert got["rs-gaap:InvestmentIncomeInterest"].value == 5.0
+  assert got[pretax].check == "holds"

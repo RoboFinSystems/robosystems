@@ -940,3 +940,28 @@ class TestAReportingStyle:
       }
     ]
     assert result.metadata["placed_by_code"] == 2
+
+
+class TestATotalDescribed:
+  def test_a_total_says_what_it_adds_up(self):
+    from robosystems.operations.operators.implementations.standardize.asking import (
+      describe_total,
+    )
+
+    names = {"fw:Selling": "Selling", "fw:Research": "Research"}
+    said = describe_total(
+      "Operating expenses", [("fw:Selling", 1.0), ("fw:Research", 1.0)], names
+    )
+    assert said == "Operating expenses. The sum of: Selling; Research."
+    assert describe_total(
+      "Gross profit", [("fw:Revenue", 1.0), ("fw:Cost", -1.0)], {}
+    ) == ("Gross profit. The sum of: Revenue; less Cost.")
+    assert describe_total("Assets", [], {}) == "Assets"
+    many = [(f"fw:L{n}", 1.0) for n in range(15)]
+    assert describe_total("All", many, {}).endswith("; and 3 more.")
+
+  async def test_the_model_is_shown_each_total_with_its_terms(self, stage):
+    ai = FakeAI([{"lines": RIGHT}] * 3)
+    await StandardizeOperator().run(context(ai, FakeTools()))
+    asked = ai.calls[0]["messages"][0].content
+    assert "Operating income. The sum of: Revenue; less Costs." in asked
