@@ -428,3 +428,90 @@ def test_a_style_block_says_it_is_a_style_and_names_each_row():
   for statement, rows in style.rows.items():
     assert set(said["rows"][statement]) == set(rows)
     assert set(said["rows"][statement].values()) <= declared
+
+
+def test_a_filer_with_no_stand_in_key_is_keyed_from_its_latest_annual_report():
+  from benchmarks.investor.graph_key import filer
+
+  class Rows:
+    def __init__(self, rows):
+      self.rows = list(rows)
+
+    def has_next(self):
+      return bool(self.rows)
+
+    def get_next(self):
+      return self.rows.pop(0)
+
+  class Graph:
+    def execute(self, query, parameters):
+      said = '{"scope": "filing", "filing": "%s", "statement": "cashflow"}'
+      return Rows(
+        [
+          ["Example Foods", "0000000001", "2024-01-01", "2024-12-31", said % "a-24"],
+          ["Example Foods", "0000000001", "2025-01-01", "2025-12-31", said % "a-25"],
+          # A quarterly report states its year to date, never a year.
+          ["Example Foods", "0000000001", "2026-01-01", "2026-06-30", said % "q-26"],
+          [
+            "Example Foods",
+            "0000000001",
+            "2025-01-01",
+            "2025-12-31",
+            '{"scope": "entity"}',
+          ],
+        ]
+      )
+
+  key = filer(Graph(), "EXMP")
+  assert key is not None
+  assert (key["accession"], key["period_start"], key["period_end"]) == (
+    "a-25",
+    "2025-01-01",
+    "2025-12-31",
+  )
+  assert key["company"] == "Example Foods" and key["face"] == []
+
+
+def test_a_keyed_amount_on_another_line_of_its_total_is_told_from_one_not_there():
+  from benchmarks.investor.score import beside
+
+  key = {
+    "period_end": "2030-12-31",
+    "tolerance": 0.5,
+    "lines": [
+      ["fs:DebtWithLeases", "2030-12-31", 90.0],
+      ["fs:Goodwill", "2030-12-31", 40.0],
+      ["fs:Cash", "2030-12-31", 10.0],
+      ["fs:Inventory", "2030-12-31", 7.0],
+    ],
+  }
+  stored = [
+    ["fs:Debt", "2030-12-31", 90.0],
+    ["fs:Goodwill", "2030-12-31", 40.0],
+    ["fs:Cash", "2030-12-31", 12.0],
+    ["fs:OtherCurrent", "2030-12-31", 7.0],
+  ]
+  groups = {
+    "fs:DebtWithLeases": "balance:noncurrent liabilities",
+    "fs:Debt": "balance:noncurrent liabilities",
+    "fs:Goodwill": "balance:noncurrent assets",
+    "fs:Cash": "balance:current assets",
+    "fs:Inventory": "balance:current assets",
+    "fs:OtherCurrent": "balance:current assets",
+  }
+  assert beside(key, stored, groups) == {
+    "another_line": ["fs:DebtWithLeases as fs:Debt", "fs:Inventory as fs:OtherCurrent"],
+    "not_there": ["fs:Cash"],
+  }
+
+
+def test_every_line_of_a_style_has_a_group():
+  from benchmarks.investor.fixture import style_block, style_groups
+
+  groups = style_groups("CorporateFiler")
+  lines = {
+    e["qname"]
+    for e in style_block("CorporateFiler")["elements"]
+    if (e.get("metadata") or {}).get("kind") == "line"
+  }
+  assert lines <= set(groups)

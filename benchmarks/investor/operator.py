@@ -35,8 +35,9 @@ from benchmarks.investor.fixture import (
   new_graph,
   pdf_file,
   skill_text,
+  style_groups,
 )
-from benchmarks.investor.score import score
+from benchmarks.investor.score import beside, score
 from benchmarks.investor.tasks import run_upload
 from benchmarks.ledger.mcp import McpClient
 from robosystems.operations.roboinvestor.reading import (
@@ -166,6 +167,13 @@ def main() -> None:
     help="map into this rs-gaap filer style, scored against the key read from "
     "the SEC graph (keys/style/<style>), in place of the stand-in framework",
   )
+  ap.add_argument(
+    "--keys",
+    type=Path,
+    default=None,
+    help="with --style: a folder of style keys `graph_key --out` wrote, for "
+    "filers beyond the four shipped",
+  )
   ap.add_argument("--skill", action="store_true", help="give the rules document")
   ap.add_argument(
     "--given-period",
@@ -193,7 +201,7 @@ def main() -> None:
   out = HERE / "runs" / "operator" / time.strftime("%Y%m%d-%H%M%S")
   out.mkdir(parents=True, exist_ok=True)
   for ticker in [t.upper() for t in args.tickers]:
-    key = load_key(ticker, args.style)
+    key = load_key(ticker, args.style, args.keys)
     holon: Path | None = None
     read: dict[str, Any] | None = None
     if args.readings:
@@ -296,8 +304,18 @@ def main() -> None:
         f"{len(period.differs)} differ, {len(period.missing)} missing",
         flush=True,
       )
+    if args.style and scored.periods:
+      apart = beside(key, scored.stored, style_groups(args.style))
+      record["beside"] = apart
+      (out / f"{ticker}.json").write_text(json.dumps(record, indent=1, default=str))
+      print(
+        f"      of the lines not as keyed: {len(apart['another_line'])} hold the "
+        f"keyed amount on another line under the same total, "
+        f"{len(apart['not_there'])} do not",
+        flush=True,
+      )
     for fix in meta.get("fixes") or []:
-      print(f"      answered: {fix['line']} -> {fix['row']}", flush=True)
+      print(f"      {fix['move']}: {fix['line']} -> {fix['row']}", flush=True)
     if not args.keep_graphs:
       delete_graph(mcp)
   print(f"\nrecords in {out}")

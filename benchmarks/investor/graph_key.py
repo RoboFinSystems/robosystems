@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -105,24 +106,76 @@ def style_key(
   return out, sorted(set(dropped))
 
 
+_FILER = """
+MATCH (ent:Entity {ticker: $ticker})<-[:FACT_HAS_ENTITY]-(f:Fact {has_dimensions: false})
+  -[:FACT_HAS_ELEMENT]->(e:Element),
+  (f)-[:FACT_HAS_PERIOD]->(p:Period), (fs:FactSet)-[:FACT_SET_CONTAINS_FACT]->(f)
+WITH ent, e, f, p, fs
+WHERE fs.factset_type = 'standardized'
+  AND e.qname = 'rs-gaap:NetCashProvidedByUsedInOperatingActivities'
+RETURN ent.name, ent.cik, p.start_date, p.end_date, fs.provenance
+"""
+
+
+def filer(connection: Any, ticker: str) -> dict[str, Any] | None:
+  """What a key needs to say of a filer with no stand-in key: its name, and
+  its latest annual report in the graph with the year that report covers."""
+  found = connection.execute(_FILER, {"ticker": ticker})
+  latest: dict[str, Any] | None = None
+  while found.has_next():
+    name, cik, start, end, provenance = found.get_next()
+    said = json.loads(provenance or "{}")
+    if said.get("scope") != "filing" or not said.get("filing") or not start:
+      continue
+    # A year's cash flow: a quarterly report states its year to date.
+    if (date.fromisoformat(str(end)) - date.fromisoformat(str(start))).days < 300:
+      continue
+    if latest is None or str(end) > latest["period_end"]:
+      latest = {
+        "ticker": ticker,
+        "company": name,
+        "cik": str(cik),
+        "accession": str(said["filing"]),
+        "period_start": str(start),
+        "period_end": str(end),
+        "unit": "USD",
+        "tolerance": 500_000,
+        "face": [],
+        "face_sections": [],
+        "provenance": {"face": "not read: a key made from the graph alone"},
+      }
+  return latest
+
+
 def main() -> None:
   import ladybug
 
   ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
   ap.add_argument("tickers", nargs="*", default=list(KEYED))
   ap.add_argument("--graph", type=Path, default=GRAPH)
+  ap.add_argument(
+    "--out",
+    type=Path,
+    default=HERE / "keys" / "style",
+    help="where the keys go, a folder a style; a filer with no stand-in key "
+    "is keyed from the graph alone (its latest annual report, no face values)",
+  )
   args = ap.parse_args()
   if not args.graph.is_file():
     raise SystemExit(f"{args.graph} is not there: `just sec-dump` fetches it")
   connection = ladybug.Connection(ladybug.Database(str(args.graph), read_only=True))
   for ticker in [t.upper() for t in args.tickers]:
-    key = load_key(ticker)
+    held = HERE / "keys" / f"{ticker}.json"
+    key = load_key(ticker) if held.is_file() else filer(connection, ticker)
+    if key is None:
+      print(f"{ticker:5} the graph has no standardized annual report")
+      continue
     rows = graph_rows(connection, ticker, key["accession"])
     if not rows:
       print(f"{ticker:5} the graph has no standardized rows for {key['accession']}")
       continue
     made, dropped = style_key(key, rows, args.graph)
-    folder = HERE / "keys" / "style" / made["style"]
+    folder = args.out / made["style"]
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{ticker}.json").write_text(json.dumps(made, indent=1) + "\n")
     year = sum(1 for _, end, _ in made["lines"] if end == key["period_end"])

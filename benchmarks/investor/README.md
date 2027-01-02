@@ -234,6 +234,9 @@ fix goes into the standardization rules and the key is read again.
 ```bash
 uv run python -m benchmarks.investor.graph_key          # the four keys, from the graph
 uv run python -m benchmarks.investor.operator HSY --style CorporateFiler
+# any filer the graph holds: keyed from its latest annual report, into a folder of your own
+uv run python -m benchmarks.investor.graph_key AAPL XOM --out runs/keys
+uv run python -m benchmarks.investor.operator AAPL XOM --style CorporateFiler --keys runs/keys
 ```
 
 The style block says it is a style (`metadata.style`), so the platform places
@@ -255,6 +258,19 @@ statements with a different amount on each, and a framework in a graph holds
 one value an element, so the cash flow statement's copy of such a row is an
 element of its own here (`fixture.style_qname`). Only the period asked for is
 standardized.
+
+From a PDF (`--readings` with `--style`) nothing carries a tag, so nearly
+every line goes to a model: on the four filings, 5 to 14 lines placed by code
+and about 60 to 75 by an agreed answer, every report stored with every check
+holding. A report read from a page has no tag to choose between two lines of
+nearly one meaning (long-term debt with and without lease obligations), and
+the key, made from the filer's tags, names one of them. So the run says, of
+the keyed lines not stored as keyed, how many hold the keyed amount on
+another line under the same total (`score.beside`): 59 to 63 of 77 to 83
+keyed lines are as keyed, 6 to 10 more are on such a line, and 8 to 15 are
+neither. Most of those are a difference of grain: two printed lines the key
+has on one row, or a line the key leaves on a total's line for what is left
+and an answer put on a named one.
 
 **A reader outside the stack.** `--readings DIR` receives, in place of the
 filing's holon, what a reader of your own read from the filing's PDF: one

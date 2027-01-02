@@ -47,9 +47,14 @@ class Framework:
   prefix: str
 
 
-def load_key(ticker: str, style: str | None = None) -> dict[str, Any]:
-  """A company's key: into the stand-in framework, or into a filer style."""
+def load_key(
+  ticker: str, style: str | None = None, keys: Path | None = None
+) -> dict[str, Any]:
+  """A company's key: into the stand-in framework, or into a filer style,
+  from the shipped keys or from a folder of style keys made elsewhere."""
   folder = _HERE / "keys" / "style" / style if style else _HERE / "keys"
+  if style and keys:
+    folder = keys / style
   path = folder / f"{ticker.upper()}.json"
   if not path.is_file():
     have = sorted(p.stem for p in folder.glob("*.json"))
@@ -257,6 +262,23 @@ def style_qname(style: Style, statement: str, row: str) -> str:
     row in rows for other, rows in style.rows.items() if other != statement
   )
   return f"{STYLE_PREFIX}:{local}{'_CashFlow' if shared else ''}"
+
+
+def style_groups(name: str) -> dict[str, str]:
+  """Each line of a style, by its framework element, with the total it adds
+  into: the lines of one group are the ones a label alone may not tell apart.
+  A line that adds into nothing is grouped with its statement's others."""
+  style = load_style(name)
+  out: dict[str, str] = {}
+  for statement, rows in style.rows.items():
+    totals = style.totals.get(statement, {})
+    parent = {term: total for total, terms in totals.items() for term, _ in terms}
+    for row in rows:
+      if row not in totals:
+        out[style_qname(style, statement, row)] = (
+          f"{statement}:{parent.get(row, 'outside')}"
+        )
+  return out
 
 
 def style_block(name: str) -> dict[str, Any]:
