@@ -347,7 +347,11 @@ def _amount(value: object) -> str:
 def _reason(problem: dict) -> str:
   """One refusal reason as a sentence, with its amounts written out."""
   if problem.get("code") == "does_not_foot":
-    when = f" ({problem['when']})" if problem.get("when") else ""
+    column = ", ".join(
+      f"{axis} {member}" for axis, member in (problem.get("breakdown") or {}).items()
+    )
+    at = ", ".join(str(part) for part in (problem.get("when"), column) if part)
+    when = f" ({at})" if at else ""
     terms = "".join(
       f" {'+' if (term.get('weight') or 0) >= 0 else '-'} {term.get('concept')} "
       f"{_amount(term.get('value'))}"
@@ -372,11 +376,14 @@ _PERIODS_NAMED = 4
 def _refusal(exc: ReportImportRefusedError) -> str:
   """Every reason once. A total that fails in several periods is written out
   for its latest one, with the others named: a report with history would
-  otherwise repeat the same sentence per period."""
+  otherwise repeat the same sentence per period. A column is its own total: a
+  budget that fails is not another period of the actual."""
   groups: dict[object, list[dict]] = {}
   for index, problem in enumerate(exc.problems):
     by_total = problem.get("code") == "does_not_foot" and problem.get("concept")
-    groups.setdefault(problem["concept"] if by_total else index, []).append(problem)
+    column = tuple(sorted((problem.get("breakdown") or {}).items()))
+    key = (problem["concept"], column) if by_total else index
+    groups.setdefault(key, []).append(problem)
   reasons = []
   for problems in groups.values():
     latest = max(problems, key=lambda p: str(p.get("when") or ""))

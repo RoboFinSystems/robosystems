@@ -27,7 +27,9 @@ A second load for the same company, period and kind of report replaces the first
 - The company's name, and an identifier if you have one (a tax ID or an LEI), so the same company is not added twice.
 - Anything the file does not say: whether figures are in dollars or thousands, and which columns are actual results.
 
-Budget and forecast columns are not loaded yet. Neither are columns that only restate other columns, such as a variance or a percentage change.
+If the package has a **budget** column beside the actual results, ask for it to be loaded too. Each budget figure is kept on the same line as the actual and labelled as budget, so what the company reported is never mixed with what it planned, and the budget's own totals can be checked the same way. Your assistant can then give you the difference line by line. The budget is not shown on the report's page in the app, and a comparison in your own framework uses the actuals only.
+
+Forecast columns are not loaded yet. Columns that only restate other columns, such as a variance or a percentage change, are left out.
 
 One report read out of a file holds up to 3,000 values and 750 concepts, a concept being one named line. A monthly package is a few hundred values, so the limit leaves room for a full annual report with its comparative years. A larger one is refused before anything is saved.
 
@@ -58,6 +60,7 @@ Ask your assistant to delete the report. Its values go, and so do the line names
 - "Load this board package for [company] as their June quarterly report. Check it before you save it."
 - "Do a dry run first and tell me what doesn't add up."
 - "Read back the income statement you just loaded and compare it with the file."
+- "Load the budget column too, then show me actual against budget for every line of the income statement."
 - "How does [company]'s gross margin this quarter compare with the last four?"
 
 ## Go deeper

@@ -39,7 +39,8 @@ What each phase proves:
    an issuer entity, and its monthly package is ingested from rows read out
    of a workbook: assembled into a holon, checked (a mistyped total is
    refused with the numbers), stored, and loaded. The traversal then reaches
-   its facts the same way.
+   its facts the same way. Its income statement carries a budget column, which
+   loads beside the actuals and is compared with them line by line.
 7. **A report is the same by either route.** The issuer's published holon is
    downloaded and ingested as a file; it lands with the same facts and the
    same values as the copy the share delivered.
@@ -708,10 +709,28 @@ def receive_package(
     f"    Mistyped:      HTTP {out['refused_status']}: {out['refused_detail'][:110]}"
   )
 
+  # Only the budget is mistyped. `check_breakdowns` foots that column too.
+  try:
+    investor.ingest_report(
+      investor_graph,
+      {
+        "entity_id": issuer_id,
+        "report": portfolio_data.package_with_a_budget_that_does_not_foot(),
+        "check_breakdowns": True,
+      },
+    )
+    out["budget_status"], out["budget_detail"] = None, "the report loaded"
+  except RuntimeError as exc:
+    out["budget_status"], out["budget_detail"] = _refusal(exc)
+  print(
+    f"    Mistyped budget: HTTP {out['budget_status']}: {out['budget_detail'][:150]}"
+  )
+
   body = {
     "entity_id": issuer_id,
     "report": portfolio_data.monthly_package(),
     "require_source": True,
+    "check_breakdowns": True,
   }
   try:
     out["dry_run"] = investor.ingest_report(
@@ -728,7 +747,8 @@ def receive_package(
     return out
   print(
     f"    Ingested:      {out['result']['report_id']} "
-    f"({out['result']['fact_count']} facts; added to the fund's vocabulary: "
+    f"({out['result']['fact_count']} facts, "
+    f"{out['result']['breakdown_fact_count']} of them budget; added to the fund's vocabulary: "
     f"{', '.join(out['result'].get('concepts_added') or []) or 'nothing'})"
   )
   return out
@@ -824,7 +844,7 @@ MATCH (p:Portfolio)-[:PORTFOLIO_HAS_POSITION]->(pos:Position)
 MATCH (issuer:Entity)-[:ENTITY_ISSUES_SECURITY]->(s)
 MATCH (issuer)-[:ENTITY_HAS_REPORT]->(r:Report)-[:REPORT_HAS_FACT]->(f:Fact)
       -[:FACT_HAS_ELEMENT]->(e:Element)
-WHERE e.qname IN $qnames
+WHERE e.qname IN $qnames AND f.has_dimensions = false
 RETURN p.name AS portfolio,
        s.name AS security,
        issuer.name AS issuer,
@@ -865,6 +885,75 @@ def run_traversal(investor_graph: str) -> list[dict[str, Any]]:
     print(
       f"    {str(row.get('security'))[:38]:<38} "
       f"{row.get('concept')!s:<48} {rendered:>18}"
+    )
+  return rows
+
+
+def read_budget_on_the_statement(
+  investor_graph: str, report_id: str
+) -> dict[str, float]:
+  """The budget as `information-block` shows it, which is how an assistant
+  reads a statement: each line's actual with its budget beside it."""
+  from robosystems_client.api.robo_ledger_analytical_views.information_block import (
+    sync_detailed,
+  )
+  from robosystems_client.models.information_block_request import (
+    InformationBlockRequest,
+  )
+
+  response = sync_detailed(
+    graph_id=investor_graph,
+    client=_authenticated_client(),
+    body=InformationBlockRequest.from_dict(
+      {"report_id": report_id, "block": "Income Statement"}
+    ),
+  )
+  result = (json.loads(response.content) or {}).get("result") or {}
+  return {
+    row["concept"]: next(iter(column.values()))
+    for row in result.get("rows") or []
+    if (column := (row.get("members") or {}).get(portfolio_data.PACKAGE_BUDGET))
+  }
+
+
+BUDGET_CYPHER = """
+MATCH (issuer:Entity {identifier: $issuer})-[:ENTITY_HAS_REPORT]->(r:Report)
+MATCH (r)-[:REPORT_HAS_FACT]->(actual:Fact)-[:FACT_HAS_ELEMENT]->(e:Element)
+MATCH (r)-[:REPORT_HAS_FACT]->(budget:Fact)-[:FACT_HAS_ELEMENT]->(e)
+MATCH (budget)-[:FACT_HAS_DIMENSION]->(d:Dimension)
+MATCH (actual)-[:FACT_HAS_PERIOD]->(t:Period)<-[:FACT_HAS_PERIOD]-(budget)
+WHERE actual.has_dimensions = false AND d.axis = $axis AND d.member = $member
+RETURN e.qname AS concept,
+       actual.numeric_value AS actual,
+       budget.numeric_value AS budget,
+       actual.numeric_value - budget.numeric_value AS variance
+ORDER BY concept
+"""
+
+
+def run_budget_comparison(investor_graph: str, issuer_id: str) -> list[dict[str, Any]]:
+  """The package's budget against its actuals, line by line. The variance is
+  computed here and never loaded: it is arithmetic on two values that are."""
+  try:
+    result = _query_client().query(
+      investor_graph,
+      BUDGET_CYPHER,
+      {
+        "issuer": issuer_id,
+        # A dimension carries its axis and member by name, without the prefix.
+        "axis": portfolio_data.PACKAGE_SCENARIO_AXIS.split(":")[1],
+        "member": portfolio_data.PACKAGE_BUDGET.split(":")[1],
+      },
+    )
+  except Exception as exc:
+    print(f"    FAIL  budget query failed: {str(exc)[:200]}")
+    return []
+  rows = result.data or []
+  print(f"    {'':<32} {'Actual':>12} {'Budget':>12} {'Variance':>12}")
+  for row in rows:
+    print(
+      f"    {str(row['concept'])[:32]:<32} {row['actual']:>12,.0f} "
+      f"{row['budget']:>12,.0f} {row['variance']:>12,.0f}"
     )
   return rows
 
@@ -1095,6 +1184,14 @@ def main(argv: list[str] | None = None) -> None:
   if shared:
     print("\n  Portfolio → Position → Security → Entity → Report → Fact")
     rows = run_traversal(investor_graph)
+    if package.get("result"):
+      print("\n  The off-platform company's budget against its actuals:")
+      package["budget_rows"] = run_budget_comparison(
+        investor_graph, package["issuer_id"]
+      )
+      package["budget_on_statement"] = read_budget_on_the_statement(
+        investor_graph, package["result"]["report_id"]
+      )
 
   print("\n  GraphQL reads:")
   show_graphql_reads(investor_graph, portfolio_id)

@@ -322,10 +322,14 @@ def _with_terms(model: XbrlModel, problem: dict) -> dict:
   )
   if period is None or network is None:
     return problem
+  # A total in a column is short of that column's lines, never the report's.
+  column = problem.get("breakdown") or {}
   values = {
     fact.concept_qname: fact.numeric_value
     for fact in model.facts
-    if fact.period_id == period.id and not fact.dims
+    if fact.period_id == period.id
+    and {d.axis_qname: d.member_qname or d.typed_value or "" for d in fact.dims}
+    == column
   }
   terms = [
     {"concept": arc.to_qname, "weight": arc.weight, "value": values[arc.to_qname]}

@@ -708,6 +708,29 @@ def test_a_total_that_does_not_foot_shows_what_was_counted() -> None:
   )
 
 
+def test_a_total_that_fails_in_a_column_names_the_column() -> None:
+  from robosystems.operations.roboledger.commands.report_import import (
+    ReportImportRefusedError,
+  )
+  from robosystems.routers.extensions.roboinvestor.operations import _refusal
+
+  actual = {
+    "code": "does_not_foot",
+    "message": "x",
+    "concept": "rs-gaap:GrossProfit",
+    "reported": 10.0,
+    "computed": 9.0,
+    "when": "2026-09-30",
+  }
+  budget = {**actual, "reported": 20.0, "breakdown": {"kpi:Scenario": "kpi:Budget"}}
+
+  assert _refusal(ReportImportRefusedError([actual, budget])) == (
+    "The report was not loaded. rs-gaap:GrossProfit (2026-09-30) is reported as "
+    "10 and its terms sum to 9. rs-gaap:GrossProfit (2026-09-30, kpi:Scenario "
+    "kpi:Budget) is reported as 20 and its terms sum to 9."
+  )
+
+
 def test_a_total_that_fails_in_several_periods_is_written_out_once() -> None:
   from robosystems.operations.roboledger.commands.report_import import (
     ReportImportRefusedError,

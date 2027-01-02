@@ -166,6 +166,14 @@ def _validate_received(
     f"HTTP {package.get('refused_status')}: {package.get('refused_detail', '')[:120]}",
   )
 
+  checks.check(
+    "a budget column that does not foot is refused, naming the column",
+    package.get("budget_status") == 422
+    and "sum to" in package.get("budget_detail", "")
+    and portfolio_data.PACKAGE_BUDGET in package.get("budget_detail", ""),
+    f"HTTP {package.get('budget_status')}: {package.get('budget_detail', '')[:160]}",
+  )
+
   expected_facts = len(portfolio_data.monthly_package()["facts"])
   dry = package.get("dry_run") or {}
   checks.check(
@@ -179,10 +187,15 @@ def _validate_received(
   report_id = str(result.get("report_id") or "")
   if not checks.equal("package ingested", result.get("fact_count"), expected_facts):
     return
+  checks.equal(
+    "the budget column loaded beside the actuals",
+    result.get("breakdown_fact_count"),
+    len(portfolio_data.PACKAGE_BUDGET_COLUMN),
+  )
   checks.equal("its three sections loaded", result.get("section_count"), 3)
   checks.check(
-    "every total footed and the balance sheet balanced",
-    result.get("calculations_checked") == 4 and result.get("balance_checked") is True,
+    "every total footed, the budget's too, and the balance sheet balanced",
+    result.get("calculations_checked") == 6 and result.get("balance_checked") is True,
     f"got {result}",
   )
   checks.equal(
@@ -196,13 +209,19 @@ def _validate_received(
     True,
   )
   checks.equal(
-    "only the fund's own KPIs were added to its vocabulary",
+    "only the fund's own KPIs and its budget label were added to its vocabulary",
     sorted(
       q
       for q in result.get("concepts_added") or []
       if q.startswith("kpi:") and not q.endswith("Head")
     ),
-    sorted(portfolio_data.PACKAGE_KPIS),
+    sorted(
+      [
+        *portfolio_data.PACKAGE_KPIS,
+        portfolio_data.PACKAGE_SCENARIO_AXIS,
+        portfolio_data.PACKAGE_BUDGET,
+      ]
+    ),
   )
 
   listed = {_field(r, "id", None) for r in (ledger.list_reports(investor_graph) or [])}
@@ -230,6 +249,35 @@ def _validate_received(
     reached.get("rs-gaap:Assets"),
     4_180_000,
   )
+  revenue = [
+    r.get("value")
+    for r in traversal_rows
+    if r.get("issuer") == issuer_name and r.get("concept") == "rs-gaap:Revenues"
+  ]
+  checks.equal("its revenue is the actual alone, never the budget", revenue, [385_000])
+  actuals = {
+    f["concept"]: f["value"]
+    for f in portfolio_data.monthly_package()["facts"]
+    if not f.get("dims")
+  }
+  checks.equal(
+    "the budget reads back against the actuals, line by line",
+    {
+      r["concept"]: (r["actual"], r["budget"], r["variance"])
+      for r in package.get("budget_rows") or []
+    },
+    {
+      concept: (actuals[concept], value, actuals[concept] - value)
+      for concept, (value, _) in portfolio_data.PACKAGE_BUDGET_COLUMN.items()
+    },
+  )
+
+  checks.equal(
+    "the statement an assistant reads shows the budget beside each line",
+    package.get("budget_on_statement"),
+    {c: value for c, (value, _) in portfolio_data.PACKAGE_BUDGET_COLUMN.items()},
+  )
+
   query = _query_client()
   kpi = _first_row(
     query,
