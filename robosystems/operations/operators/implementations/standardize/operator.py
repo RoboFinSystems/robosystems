@@ -76,6 +76,9 @@ logger = logging.getLogger(__name__)
 OPERATOR_TYPE = "standardize"
 SUGGESTED_BY = "standardize-operator"
 DEFAULT_RUNS = 3
+# The namespaces a filed report's standard lines carry. A report with none of
+# them on a statement names its lines itself, as one read from a page does.
+_STANDARD_PREFIXES = frozenset({"us-gaap", "ifrs-full", "srt", "dei"})
 AGREE_ALL = "all"
 AGREE_MAJORITY = "majority"
 MAX_RUNS = 5
@@ -1012,15 +1015,27 @@ class StandardizeOperator(Operator):
       # recognised, so the lines under them are placed nowhere. Those lines
       # and subtotals are put to the whole statement's question first, and
       # what every run agrees on is read as the line or total it names.
+      # A statement none of whose lines carries a standard name was read
+      # from a page. There a subtotal code does not recognise is one nobody
+      # has named yet, and a line code put on the row for what sits outside
+      # the totals (interest paid, below the statement) is one it could not
+      # read, so both are asked about as well.
+      tagged = any(line.name.split(":")[0] in _STANDARD_PREFIXES for line in stated)
+      outside = style.outside.get(statement)
       unknown = [
         line
         for line in stated
         if line.value
-        and placed[line.name].how in (UNPLACED, SUBTOTAL)
         and style.row_for(line.element or line.name, statement) is None
+        and (
+          placed[line.name].how in (UNPLACED, SUBTOTAL)
+          or (not tagged and outside is not None and placed[line.name].row == outside)
+        )
       ]
       named: list[Override] = []
-      if any(placed[line.name].how == UNPLACED for line in unknown):
+      if unknown and (
+        not tagged or any(placed[line.name].how == UNPLACED for line in unknown)
+      ):
         runs = await put(statement, unknown, None)
         if runs is None:
           break

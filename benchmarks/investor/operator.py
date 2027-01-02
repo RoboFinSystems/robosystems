@@ -311,7 +311,8 @@ def main() -> None:
       print(
         f"      of the lines not as keyed: {len(apart['another_line'])} hold the "
         f"keyed amount on another line under the same total, "
-        f"{len(apart['not_there'])} do not",
+        f"{len(apart['zero'])} are a keyed zero not stated, "
+        f"{len(apart['not_there'])} are neither",
         flush=True,
       )
     for fix in meta.get("fixes") or []:

@@ -902,3 +902,41 @@ class TestAReportingStyle:
     ]
     assert result.metadata["placed_by_code"] == 0
     assert result.metadata["asked_lines"] == 3 and result.metadata["model_calls"] == 3
+
+  async def test_on_a_page_read_statement_an_unnamed_subtotal_is_asked_about(
+    self, monkeypatch, styled
+  ):
+    """Its lines happen to carry names the style knows, so code places them,
+    but nobody has said what the report's own subtotal is."""
+
+    def line(name: str, value: float, parent: str | None, subtotal=False):
+      return ReportLine(
+        name=name,
+        label=name.split(":")[-1],
+        statement="balance",
+        value=value,
+        statement_name="Balance sheet",
+        calc_parent=parent,
+        is_subtotal=subtotal,
+      )
+
+    rows = [
+      line("co:CashAndCashEquivalentsAtCarryingValue", 300, "co:TotalCurrentAssets"),
+      line("co:InventoryNet", 200, "co:TotalCurrentAssets"),
+      line("co:TotalCurrentAssets", 500, None, subtotal=True),
+    ]
+    monkeypatch.setattr(module, "face_lines", lambda *a, **k: list(rows))
+    said = {"lines": [{"n": 0, "kind": "total", "pick": "assets_current"}]}
+    ai, tools = FakeAI([said] * 3), FakeTools()
+    result = await StandardizeOperator().run(context(ai, tools))
+    asked = ai.calls[0]["messages"][0].content
+    assert '"TotalCurrentAssets"' in asked and '"InventoryNet"' not in asked
+    assert tools.calls[0][1]["fixes"] == [
+      {
+        "statement": "balance",
+        "line": "co:TotalCurrentAssets",
+        "move": "is",
+        "row": "fs:AssetsCurrent",
+      }
+    ]
+    assert result.metadata["placed_by_code"] == 2

@@ -483,6 +483,7 @@ def test_a_keyed_amount_on_another_line_of_its_total_is_told_from_one_not_there(
       ["fs:Goodwill", "2030-12-31", 40.0],
       ["fs:Cash", "2030-12-31", 10.0],
       ["fs:Inventory", "2030-12-31", 7.0],
+      ["fs:Dash", "2030-12-31", 0.0],
     ],
   }
   stored = [
@@ -501,6 +502,7 @@ def test_a_keyed_amount_on_another_line_of_its_total_is_told_from_one_not_there(
   }
   assert beside(key, stored, groups) == {
     "another_line": ["fs:DebtWithLeases as fs:Debt", "fs:Inventory as fs:OtherCurrent"],
+    "zero": ["fs:Dash"],
     "not_there": ["fs:Cash"],
   }
 
