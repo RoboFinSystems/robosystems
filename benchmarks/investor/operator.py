@@ -35,8 +35,9 @@ from benchmarks.investor.fixture import (
   new_graph,
   pdf_file,
   skill_text,
+  style_groups,
 )
-from benchmarks.investor.score import score
+from benchmarks.investor.score import beside, score
 from benchmarks.investor.tasks import run_upload
 from benchmarks.ledger.mcp import McpClient
 from robosystems.operations.roboinvestor.reading import (
@@ -303,8 +304,18 @@ def main() -> None:
         f"{len(period.differs)} differ, {len(period.missing)} missing",
         flush=True,
       )
+    if args.style and scored.periods:
+      apart = beside(key, scored.stored, style_groups(args.style))
+      record["beside"] = apart
+      (out / f"{ticker}.json").write_text(json.dumps(record, indent=1, default=str))
+      print(
+        f"      of the lines not as keyed: {len(apart['another_line'])} hold the "
+        f"keyed amount on another line under the same total, "
+        f"{len(apart['not_there'])} do not",
+        flush=True,
+      )
     for fix in meta.get("fixes") or []:
-      print(f"      answered: {fix['line']} -> {fix['row']}", flush=True)
+      print(f"      {fix['move']}: {fix['line']} -> {fix['row']}", flush=True)
     if not args.keep_graphs:
       delete_graph(mcp)
   print(f"\nrecords in {out}")

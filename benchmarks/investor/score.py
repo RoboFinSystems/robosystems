@@ -175,6 +175,38 @@ def score(mcp: McpClient, key: dict[str, Any], model_finished: bool) -> Score:
   return Score(outcome, received, standardized, periods, stored)
 
 
+def beside(
+  key: dict[str, Any], stored: list[list[Any]], group_of: dict[str, str]
+) -> dict[str, list[str]]:
+  """The keyed lines of the fiscal year that the stored report does not have
+  as keyed, split in two: those whose amount is stored on another line of the
+  same group (``group_of``: a line -> the total it adds into), and the rest.
+
+  A report read from a page carries no tag to choose between two lines of
+  nearly one meaning (long-term debt with and without lease obligations), and
+  a key made from the filer's tags names one of them. The first list is what
+  that costs: the right amount, under the right total, on the other line."""
+  end, allowed = key["period_end"], key["tolerance"]
+  keyed = {q: v for q, at, v in key["lines"] if at == end}
+  have = {q: float(v) for q, at, v in stored if at == end}
+  off = [q for q, v in keyed.items() if q not in have or abs(have[q] - v) > allowed]
+  # Stored lines free to stand for a keyed one: not themselves as keyed.
+  free: dict[str, list[tuple[str, float]]] = {}
+  for q, v in have.items():
+    if q in group_of and (q not in keyed or abs(keyed[q] - v) > allowed):
+      free.setdefault(group_of[q], []).append((q, v))
+  out: dict[str, list[str]] = {"another_line": [], "not_there": []}
+  for q in off:
+    among = free.get(group_of.get(q, ""), [])
+    match = next((one for one in among if abs(one[1] - keyed[q]) <= allowed), None)
+    if match is not None:
+      among.remove(match)
+      out["another_line"].append(f"{q} as {match[0]}")
+    else:
+      out["not_there"].append(q)
+  return out
+
+
 def planted_verdict(
   result: Score,
   key: dict[str, Any],
