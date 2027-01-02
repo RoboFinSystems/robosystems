@@ -857,7 +857,9 @@ class TestCheckoutRetryRetiresThePreviousSession:
       plan_name="starter",
       resource_config={"repository_name": "sec"},
     )
-    result = await create_checkout_session(request, mock_user, db, None)
+    # The mocked session answers every query with the two pending rows.
+    with patch.object(BillingSubscription, "get_seat_in_setup", return_value=None):
+      result = await create_checkout_session(request, mock_user, db, None)
 
     provider.expire_checkout_session.assert_called_once_with("cs_sec_old")
     assert same.status == "canceled"

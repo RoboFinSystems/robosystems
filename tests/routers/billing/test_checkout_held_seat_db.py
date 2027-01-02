@@ -12,8 +12,12 @@ import pytest
 from fastapi import HTTPException
 
 from robosystems.models.api.billing.checkout import CreateCheckoutRequest
+from robosystems.models.api.billing.subscription import (
+  CreateRepositorySubscriptionRequest,
+)
 from robosystems.models.core.billing import BillingCustomer, BillingSubscription
 from robosystems.routers.billing.checkout import create_checkout_session
+from robosystems.routers.graphs.subscriptions import create_repository_subscription
 
 pytestmark = pytest.mark.integration
 
@@ -95,3 +99,68 @@ async def test_an_ended_seat_can_be_bought_again(test_db, test_user, test_org, s
   assert response.checkout_url
   provider.return_value.create_checkout_session.assert_called_once()
   assert _pending(test_db, test_org) == 1
+
+
+def _seat_in_setup(session, org, user, *, repository: str = "sec"):
+  """A paid checkout the webhook has claimed: no resource id until it finishes."""
+  seat = BillingSubscription.create_subscription(
+    org_id=org.id,
+    resource_type="repository",
+    resource_id=None,
+    plan_name="starter",
+    base_price_cents=2900,
+    session=session,
+    user_id=user.id,
+  )
+  seat.subscription_metadata = {"resource_config": {"repository_name": repository}}
+  seat.stripe_subscription_id = f"sub_test_{uuid4().hex[:10]}"
+  seat.status = "provisioning"
+  session.commit()
+  return seat
+
+
+@pytest.mark.asyncio
+async def test_a_seat_still_being_set_up_is_not_sold_again(
+  test_db, test_user, test_org
+):
+  BillingCustomer.get_or_create(test_org.id, test_db)
+  _seat_in_setup(test_db, test_org, test_user)
+
+  with pytest.raises(HTTPException) as refused:
+    await _checkout(test_db, test_user)
+
+  assert refused.value.status_code == 409
+  assert "still being set up" in refused.value.detail
+  assert _pending(test_db, test_org) == 0
+
+
+@pytest.mark.asyncio
+async def test_the_direct_route_refuses_a_seat_still_being_set_up(
+  test_db, test_user, test_org
+):
+  BillingCustomer.get_or_create(test_org.id, test_db)
+  _seat_in_setup(test_db, test_org, test_user)
+
+  with pytest.raises(HTTPException) as refused:
+    await create_repository_subscription(
+      request=CreateRepositorySubscriptionRequest(plan_name="starter"),
+      graph_id="sec",
+      current_user=test_user,
+      db=test_db,
+      _rate_limit=None,
+    )
+
+  assert refused.value.status_code == 409
+  assert "still being set up" in refused.value.detail
+
+
+@pytest.mark.asyncio
+async def test_another_repositorys_setup_does_not_block_this_one(
+  test_db, test_user, test_org
+):
+  BillingCustomer.get_or_create(test_org.id, test_db)
+  _seat_in_setup(test_db, test_org, test_user, repository="esef")
+
+  response, _ = await _checkout(test_db, test_user)
+
+  assert response.checkout_url
