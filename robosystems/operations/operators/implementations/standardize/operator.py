@@ -94,6 +94,7 @@ REVIEWED_MAPPING_KEPT = "reviewed_mapping"
 REVIEWED_REPORT_KEPT = "reviewed_report"
 _STORE_ATTEMPTS = 3
 _WARNINGS_SAID = 3
+_LEFT_SAID = 5
 
 
 def _pick_text(pick: Pick | None) -> str:
@@ -374,10 +375,11 @@ class StandardizeOperator(Operator):
     description=(
       "Maps a received report into a framework held in the graph and "
       "standardizes it: a draft mapping, the standardized report when its "
-      "checks hold, and the lines left for a reviewer. A mapping a person "
-      "has reviewed, and a standardized report made through one, are kept "
-      "unless `replace_reviewed` is set, and the result names whatever was "
-      "replaced"
+      "checks hold, and the lines left for a reviewer. A company whose "
+      "mapping a person has reviewed is standardized through that mapping, "
+      "with no model call. A reviewed mapping, and a standardized report made "
+      "through one, are kept unless `replace_reviewed` is set, and the result "
+      "names whatever was replaced"
     ),
     capabilities=[OperatorCapability.FINANCIAL_ANALYSIS],
     version="0.1.0",
@@ -397,9 +399,9 @@ class StandardizeOperator(Operator):
 
   async def run(self, ctx: OperatorContext) -> OperatorResult:
     """A run that cannot be made (no such report or framework, a report that
-    cannot be read, a draft the platform refuses, a company whose mapping has
-    been reviewed, or whose standardized report for the period was made
-    through a reviewed mapping, when the request does not say to replace it)
+    cannot be read, a draft the platform refuses, or a company whose
+    standardized report for the period was made through a reviewed mapping,
+    when the request does not say to replace it)
     raises, so its operation is recorded as failed with the reason. A run
     that was made ends as completed, and ``outcome`` says how: ``stored``
     (the standardized report is stored), ``draft_only`` (the draft mapping is
@@ -407,6 +409,10 @@ class StandardizeOperator(Operator):
     made through a reviewed mapping was kept: ``kept_standardized_report``
     names it), ``not_stored`` (``store`` was off, or a reviewed mapping was
     kept: ``kept_mapping`` names it) or ``stopped``.
+
+    A company whose mapping has been reviewed is standardized through it and
+    the model is not asked (``reviewed_mapping_used``), unless the request
+    replaces reviewed work or stores nothing.
 
     A run requeued after its worker died is the same operation. Where its
     earlier attempt had stored the draft, it finishes with that draft and
@@ -438,11 +444,14 @@ class StandardizeOperator(Operator):
       (m for m in loaded.held if ctx.operation_id and m.run_id == ctx.operation_id),
       None,
     )
+    through = None
     if request.store and own is None and not request.replace_reviewed:
-      # Known from the request alone, so said before anything is spent. A run
-      # with a draft of its own already stored is finished with it instead,
-      # whoever has reviewed that draft since.
-      _refuse_reviewed_work(loaded)
+      # A run with a draft of its own already stored is finished with it
+      # instead, whoever has reviewed that draft since.
+      through = _reviewed(loaded.held)
+      if through is None:
+        # Known from the request alone, so said before anything is spent.
+        _refuse_reviewed_report(loaded, _reviewed_report(loaded.standardized))
     try:
       model, _ = await load_report_model(ctx.graph_id, request.report_id)
     except Exception as exc:
@@ -454,6 +463,8 @@ class StandardizeOperator(Operator):
     period_start = request.period_start or _period_start(model, loaded.period_end)
     if own is not None and request.store:
       return await self._resume(ctx, request, loaded, own, period_start)
+    if through is not None:
+      return await self._through_reviewed(ctx, request, loaded, through, period_start)
     lines = await asyncio.to_thread(face_lines, model, loaded.period_end, period_start)
     if not lines:
       raise StandardizeRunError(
@@ -746,6 +757,106 @@ class StandardizeOperator(Operator):
     )
     return await self._finish(ctx, request, loaded, period_start, metadata, lead, None)
 
+  async def _through_reviewed(
+    self,
+    ctx: OperatorContext,
+    request: _Request,
+    loaded: _Loaded,
+    mapping: ReportMappingRef,
+    period_start: date | None,
+  ) -> OperatorResult:
+    """Standardize the report through the mapping a person reviewed, as it
+    stands: no model is asked and the mapping is not changed. Stored when its
+    checks hold. The lines it does not cover are named either way."""
+    standardize = _standardize_arguments(
+      request, loaded, mapping.mapping_id, period_start
+    )
+    metadata: dict[str, Any] = {
+      "report_id": request.report_id,
+      "entity_id": loaded.entity_id,
+      "target_taxonomy_id": loaded.framework.taxonomy_id,
+      "period_start": period_start.isoformat() if period_start else None,
+      "period_end": loaded.period_end.isoformat(),
+      "reviewed_mapping_used": True,
+      "model_calls": 0,
+      "mapping_id": mapping.mapping_id,
+      "mapping_version": mapping.version,
+      "replaced_mappings": [],
+    }
+
+    async def project(**more: Any) -> dict[str, Any]:
+      # The command knows a report an earlier attempt of this same run stored
+      # and lets it be stored again; any other made through a reviewed mapping
+      # is kept.
+      answer = await ctx.tools.call_tool(
+        "standardize-report", {**standardize, **more}, return_raw=True
+      )
+      if _is(answer, REVIEWED_REPORT_KEPT):
+        held = await asyncio.to_thread(_held_standardized, ctx.graph_id, loaded)
+        _refuse_reviewed_report(loaded, _reviewed_report(held))
+      return _unwrap(answer)
+
+    await ctx.progress.report("Checking the reviewed mapping", percent=50)
+    checked = await project(dry_run=True)
+    failing = _failing(checked)
+    left = _left(checked)
+    metadata |= {
+      "checks": len(checked.get("checks", [])),
+      "checks_held": checked.get("checks_held", 0),
+      "failing": failing,
+      "warnings": list(checked.get("warnings") or []),
+      "left": left,
+    }
+    lead = (
+      f"{loaded.company}: put through its reviewed mapping {_named(mapping)}, "
+      f"with no model call; {metadata['checks_held']} of {metadata['checks']} "
+      "checks hold."
+    )
+    uncovered = _left_note(left)
+    if failing:
+      metadata["outcome"] = "not_stored"
+      metadata["not_stored_reason"] = "reviewed_mapping_failed_checks"
+      return OperatorResult(
+        content=(
+          f"{lead} Nothing was stored and the mapping was not changed: "
+          f"{'; '.join(failing[:5])}.{uncovered} For a new draft, set `store` "
+          "to false in `context` to get it without storing it, or "
+          "`replace_reviewed` to true to have a draft that holds its checks "
+          "take the mapping's place."
+        ),
+        metadata=metadata,
+      )
+    await ctx.progress.report("Storing the standardized report", percent=90)
+    stored = await project()
+    if not stored.get("report_id"):
+      raise StandardizeRunError(
+        f"{loaded.company}'s report or its mapping changed while the run was "
+        "checking it, so nothing was stored. Run it again."
+      )
+    earlier = [r for r in stored.get("replaced") or [] if isinstance(r, dict)]
+    ctx.writes.append(
+      {
+        "tool": "standardize-report",
+        "report_id": stored["report_id"],
+        "replaced": earlier,
+      }
+    )
+    metadata |= {
+      "standardized_report_id": stored["report_id"],
+      "replaced_standardized_reports": earlier,
+      "warnings": list(stored.get("warnings") or []),
+      "outcome": "stored",
+    }
+    return OperatorResult(
+      content=(
+        f"{lead} Standardized report stored as {stored['report_id']}."
+        f"{uncovered}{_took_place_note(earlier)}"
+        f"{_warnings_note(metadata['warnings'])}"
+      ),
+      metadata=metadata,
+      tools_called=[w["tool"] for w in ctx.writes],
+    )
+
   async def _finish(
     self,
     ctx: OperatorContext,
@@ -760,17 +871,7 @@ class StandardizeOperator(Operator):
     standardized report. ``metadata`` names the draft and what it replaced."""
     mapping_id = str(metadata["mapping_id"])
     replaced = metadata["replaced_mappings"]
-    standardize: dict[str, Any] = {
-      "report_id": request.report_id,
-      "mapping_id": mapping_id,
-      "period_end": loaded.period_end.isoformat(),
-      "all_periods": True,
-      "replace_reviewed": request.replace_reviewed,
-    }
-    if period_start:
-      standardize["period_start"] = period_start.isoformat()
-    if request.face_sections:
-      standardize["face_sections"] = list(request.face_sections)
+    standardize = _standardize_arguments(request, loaded, mapping_id, period_start)
     # The draft is stored by now. Whatever stops the rest, the caller is told
     # where the draft is, so a run is never reported failed with a mapping it
     # does not name.
@@ -789,10 +890,7 @@ class StandardizeOperator(Operator):
       metadata["failing"] = failing
       metadata["warnings"] = list(checked.get("warnings") or [])
       metadata["outcome"] = "draft_only"
-      metadata["left"] = [
-        {k: v.get(k) for k in ("element", "name", "value", "is_total")}
-        for v in checked.get("left", [])
-      ]
+      metadata["left"] = _left(checked)
       if not failing:
         await ctx.progress.report("Storing the standardized report", percent=95)
         answer = await ctx.tools.call_tool(
@@ -837,12 +935,7 @@ class StandardizeOperator(Operator):
     earlier = metadata.get("replaced_standardized_reports") or []
     return OperatorResult(
       content=_summary(lead, checked, stored)
-      + (
-        " It took the place of the standardized report "
-        f"{'; '.join(_named_report(r) for r in earlier)}."
-        if earlier
-        else ""
-      )
+      + _took_place_note(earlier)
       + _replaced_note(replaced, [r.get("report_id") for r in earlier])
       + _warnings_note(metadata["warnings"]),
       metadata=metadata,
@@ -1303,38 +1396,65 @@ def _body(entity_id: str, taxonomy_id: str, drafted: Drafted) -> dict[str, Any]:
   }
 
 
-def _refuse_reviewed_work(loaded: _Loaded) -> None:
-  """Raise for a company whose mapping has been reviewed, or whose
-  standardized report for the period was made through a reviewed mapping:
-  a run that was not asked to replace either is not made."""
-  framework = loaded.framework.target.name
-  mapping = _reviewed(loaded.held)
-  report = _reviewed_report(loaded.standardized)
-  if mapping is not None:
-    what = (
-      f"{loaded.company} has a reviewed mapping into {framework}: "
-      f"{_named(mapping)}. An unattended run does not replace a reviewed "
-      "mapping"
-    )
-    instead = (
-      " `standardize-report` with that mapping standardizes the report "
-      "through it as reviewed."
-    )
-  elif report is not None:
-    what = (
-      f"{loaded.company} has a standardized report into {framework} for the "
-      f"period to {loaded.period_end.isoformat()}: {_named_report(report)}. "
-      "An unattended run does not replace a standardized report made through "
-      "a reviewed mapping"
-    )
-    instead = ""
-  else:
+def _refuse_reviewed_report(
+  loaded: _Loaded, report: ReplacedStandardizedReport | None
+) -> None:
+  """Raise for a company whose standardized report for the period was made
+  through a reviewed mapping: a run that was not asked to replace it is not
+  made."""
+  if report is None:
     return
   raise StandardizeRunError(
-    f"{what}, so this one was not made: no model call was made and nothing "
-    f"was changed.{instead} For a new draft, set `store` to false in "
-    "`context` to get it without storing it, or `replace_reviewed` to true "
-    "to have a draft that holds its checks take its place."
+    f"{loaded.company} has a standardized report into "
+    f"{loaded.framework.target.name} for the period to "
+    f"{loaded.period_end.isoformat()}: {_named_report(report)}. An unattended "
+    "run does not replace a standardized report made through a reviewed "
+    "mapping, so this one was not made: no model call was made and nothing "
+    "was changed. For a new draft, set `store` to false in `context` to get "
+    "it without storing it, or `replace_reviewed` to true to have a draft "
+    "that holds its checks take its place."
+  )
+
+
+def _standardize_arguments(
+  request: _Request, loaded: _Loaded, mapping_id: str, period_start: date | None
+) -> dict[str, Any]:
+  arguments: dict[str, Any] = {
+    "report_id": request.report_id,
+    "mapping_id": mapping_id,
+    "period_end": loaded.period_end.isoformat(),
+    "all_periods": True,
+    "replace_reviewed": request.replace_reviewed,
+  }
+  if period_start:
+    arguments["period_start"] = period_start.isoformat()
+  if request.face_sections:
+    arguments["face_sections"] = list(request.face_sections)
+  return arguments
+
+
+def _left(checked: dict[str, Any]) -> list[dict[str, Any]]:
+  """The face lines the mapping does not cover."""
+  return [
+    {k: v.get(k) for k in ("element", "name", "value", "is_total")}
+    for v in checked.get("left", [])
+  ]
+
+
+def _left_note(left: list[dict[str, Any]]) -> str:
+  if not left:
+    return ""
+  named = ", ".join(str(v.get("name") or v["element"]) for v in left[:_LEFT_SAID])
+  more = f" and {len(left) - _LEFT_SAID} more" if len(left) > _LEFT_SAID else ""
+  return f" Lines the mapping does not cover, in `left`: {named}{more}."
+
+
+def _took_place_note(earlier: list[dict[str, Any]]) -> str:
+  if not earlier:
+    return ""
+  return (
+    " It took the place of the standardized report "
+    f"{'; '.join(_named_report(r) for r in earlier)}."
   )
 
 
