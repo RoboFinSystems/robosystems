@@ -84,10 +84,32 @@ lays them out from the library and checks every total against the lines
 beneath it. It assembles the rows into a holon, checks it, stores it, and
 loads it. A copy of the package
 with cash mistyped is sent first and refused with the two numbers that
-disagree; a dry run then reports what would load and writes nothing. After
+disagree, and so is one where only the budget is mistyped; a dry run then reports what would load and writes nothing. After
 materialization the traversal reaches Halyard's facts exactly as it reaches
 Cadence's, and the two KPIs the library does not have sit in the fund's own
 vocabulary.
+
+The income statement has a budget column. Its five values load on the same
+lines as the actuals, each labelled as budget (`dims` on the row), and
+`check_breakdowns` foots the column on its own. They are kept apart: a query
+for what the company reported reads the actuals alone. One query then puts the
+two side by side:
+
+```
+                                       Actual       Budget     Variance
+    rs-gaap:CostOfRevenue             240,000      250,000      -10,000
+    rs-gaap:GrossProfit               145,000      170,000      -25,000
+    rs-gaap:NetIncomeLoss            -265,000     -225,000      -40,000
+    rs-gaap:OperatingExpenses         410,000      395,000       15,000
+    rs-gaap:Revenues                  385,000      420,000      -35,000
+```
+
+The statement names the budget as two lines of its own (the axis and its
+member), which is what makes `information-block`, the tool an assistant reads a
+statement with, show the budget beside each actual.
+
+The variance is computed, not loaded: it is arithmetic on two values the graph
+already holds.
 
 **7 · The same report by either route.** The holon of the report Cadence
 shared is downloaded from the fund's graph and ingested as a file onto a

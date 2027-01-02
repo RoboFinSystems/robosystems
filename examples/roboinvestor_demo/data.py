@@ -334,12 +334,24 @@ PACKAGE_PERIOD_START = date(2026, 9, 1)
 PACKAGE_KPI_NAMESPACE = "https://meridian.example/taxonomy/kpi/v1/"
 # What the fund's own vocabulary adds to the library.
 PACKAGE_KPIS = ["kpi:Headcount", "kpi:UnitsShipped"]
+# The income statement's second column. A budget is not a second actual, so its
+# values carry a label of the fund's own; a value with no label is the actual.
+PACKAGE_SCENARIO_AXIS = "kpi:ScenarioAxis"
+PACKAGE_BUDGET = "kpi:Budget"
+PACKAGE_BUDGET_COLUMN = {
+  "rs-gaap:Revenues": (420_000, "D5"),
+  "rs-gaap:CostOfRevenue": (250_000, "D8"),
+  "rs-gaap:GrossProfit": (170_000, "D10"),
+  "rs-gaap:OperatingExpenses": (395_000, "D22"),
+  "rs-gaap:NetIncomeLoss": (-225_000, "D29"),
+}
 
 
 def monthly_package() -> dict:
   """Halyard's September package as rows: the values of a balance sheet and
   an income statement on library concepts, which the server lays out and
-  foots; two KPIs of the fund's own with their table; and the cell each value
+  foots; the budget beside the income statement's actuals, as a labelled
+  column; two KPIs of the fund's own with their table; and the cell each value
   was read from."""
 
   def bs(concept: str, value: float, cell: str) -> dict:
@@ -361,6 +373,12 @@ def monthly_package() -> dict:
       "unit": "USD",
       "decimals": 0,
       "source": f"halyard-2026-09.xlsx#sheet=P%26L&cell={cell}",
+    }
+
+  def budget(concept: str, value: float, cell: str) -> dict:
+    return {
+      **pl(concept, value, cell),
+      "dims": {PACKAGE_SCENARIO_AXIS: PACKAGE_BUDGET},
     }
 
   def kpi(concept: str, value: float, page: int) -> dict:
@@ -393,12 +411,23 @@ def monthly_package() -> dict:
         "kind": "integer",
         "period_type": "instant",
       },
+      {"qname": PACKAGE_SCENARIO_AXIS, "label": "Scenario", "abstract": True},
+      {"qname": PACKAGE_BUDGET, "label": "Budget", "abstract": True},
     ],
     # A statement is named, not described: its lines and totals come from
     # the library. The KPI table is the fund's own, so it gives its lines.
     "sections": [
       {"name": "Balance Sheet", "block_type": "balance_sheet"},
-      {"name": "Income Statement", "block_type": "income_statement"},
+      # Naming the budget on the statement is what shows its column there.
+      {
+        "name": "Income Statement",
+        "block_type": "income_statement",
+        "layout": "library",
+        "lines": [
+          {"concept": PACKAGE_SCENARIO_AXIS},
+          {"concept": PACKAGE_BUDGET, "parent": PACKAGE_SCENARIO_AXIS},
+        ],
+      },
       {
         "name": "Operating KPIs",
         "head": "kpi:KpiHead",
@@ -418,6 +447,10 @@ def monthly_package() -> dict:
       pl("rs-gaap:GrossProfit", 145_000, "C10"),
       pl("rs-gaap:OperatingExpenses", 410_000, "C22"),
       pl("rs-gaap:NetIncomeLoss", -265_000, "C29"),
+      *(
+        budget(concept, value, cell)
+        for concept, (value, cell) in PACKAGE_BUDGET_COLUMN.items()
+      ),
       kpi("kpi:Headcount", 31, 4),
       kpi("kpi:UnitsShipped", 12, 4),
     ],
@@ -430,4 +463,14 @@ def package_that_does_not_foot() -> dict:
   for fact in package["facts"]:
     if fact["concept"] == "rs-gaap:CashAndCashEquivalentsAtCarryingValue":
       fact["value"] = 2_590_000
+  return package
+
+
+def package_with_a_budget_that_does_not_foot() -> dict:
+  """The same package with the budget's cost of revenue mistyped. Every actual
+  is right, so only a check of the budget column itself can refuse it."""
+  package = monthly_package()
+  for fact in package["facts"]:
+    if fact.get("dims") and fact["concept"] == "rs-gaap:CostOfRevenue":
+      fact["value"] = 205_000
   return package

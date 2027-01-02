@@ -272,7 +272,13 @@ def test_a_value_in_a_column_loads_with_its_column_and_is_checked_when_asked(fun
   rows["facts"][-1]["value"] = 310
   with pytest.raises(ReportImportRefusedError) as refused:
     _ingest(fund, report=rows, check_breakdowns=True)
-  assert refused.value.problems[0]["breakdown"] == {"kpi:RegionAxis": "kpi:East"}
+  [problem, *_] = refused.value.problems
+  assert problem["breakdown"] == {"kpi:RegionAxis": "kpi:East"}
+  # The lines counted are the column's own, not the report's totals.
+  assert {t["concept"]: t["value"] for t in problem["terms"]} == {
+    "rs-gaap:Cash": 400,
+    "rs-gaap:AccountsReceivableNetCurrent": 310,
+  }
 
 
 def test_an_ingested_report_is_listed_for_the_fund_and_for_its_issuer(fund):
