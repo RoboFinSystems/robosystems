@@ -26,12 +26,18 @@ For every line in `statement_lines`, answer exactly one of:
 Pick it by its key.
 - `total`: the line states a total the framework computes itself. Pick it by \
 its key in `framework_totals`. Each is described by what the framework adds up \
-to make it, and a line states it only where it covers the same things. A \
-printed total that takes in more or less is not it: "total operating expenses" \
-that include the cost of sales do not state a total of operating expenses that \
-leaves the cost of sales out, and a total of "other non-current liabilities" \
-does not state a total of non-current liabilities that includes debt. Answer \
-`none` for such a total.
+to make it. Name a printed total by what it is, not by its wording:
+  - It is the framework's total where it is the company's figure for the same \
+thing, even if the company counts a line in it that the framework lists \
+elsewhere, or leaves one out. Operating income that takes in income from \
+affiliates is still operating income. Code deals with the line that moved.
+  - It is not the framework's total where it has another reach: it takes in, \
+or leaves out, a whole part of the statement. "Total operating expenses" that \
+include the cost of sales are the framework's total of all costs and expenses \
+if it has one, and never its total of operating expenses, which leaves the \
+cost of sales out. A total of "other non-current liabilities" is not the \
+total of non-current liabilities, which includes debt. Where the framework has \
+no total of that reach, answer `none`.
 - `none`: neither. A per-share amount, a share count, a total or subtotal the \
 framework has no equal for, a line that only reconciles the statement, or a \
 line no framework line carries.
